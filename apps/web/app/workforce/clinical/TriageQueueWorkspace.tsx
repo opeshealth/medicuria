@@ -201,10 +201,12 @@ export default function TriageQueueWorkspace(){
    // Still no answer: the list is read again so the row shows whether the step was recorded. The command id is kept for an unchanged repeat.
    if(!r){await load(true);announce("x2","lost");return;}
    clientIntents.settle(intent,r.status);
+   // The answer is read in full even when only its status matters: left unread, the request stays open until the wait above ends it.
+   const answer=await r.text().catch(()=>"");
    if(r.status===200){await load(true);announce(begin?"x2":"c",begin?"started":"done");return;}
    if(r.status===412){await load(true);announce("t","changed");return;}
    if(r.status===401||r.status===403){announce("t",r.status===401?"session":"noRight");return;}
-   const code=((await r.json().catch(()=>({}))) as {code?:string}).code??"";
+   let code="";try{code=(JSON.parse(answer) as {code?:string}|null)?.code??"";}catch{/* no reason given */}
    if(["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"].includes(code))announce("c",code);
    else announce(begin?"x2":"c",begin?"startFailed":"failed");
   }catch{announce(begin?"x2":"c",begin?"startFailed":"failed");}

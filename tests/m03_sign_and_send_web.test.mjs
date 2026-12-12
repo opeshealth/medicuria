@@ -182,3 +182,11 @@ test("a disabled sign button says why, and signing waits while the consultation 
  assert.equal(typeof T.assess.en.holdSign,"string");assert.equal(typeof T.assess.fr.holdSign,"string");
 });
 
+// The journey's recorder could not read the answer to "Start assessment": the screen looked at the status only and left the body unread,
+// so the request stayed open until the wait ended it and was then reported as failed.
+test("the answer to a row's command is read in full, whatever its status",()=>{
+ const send=queue.slice(queue.indexOf("async function send(row:Row"),queue.indexOf("const why:Record<string,string>"));
+ assert.match(send,/const answer=await r\.text\(\)\.catch\(\(\)=>""\);/);
+ assert.ok(send.indexOf("const answer=await r.text()")<send.indexOf("if(r.status===200)"),"the answer is read before the status decides what is shown");
+ assert.doesNotMatch(send,/r\.json\(\)/);
+});

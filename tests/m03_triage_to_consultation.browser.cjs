@@ -371,6 +371,23 @@ function attachRecorder(ctx, persona) {
     })().catch(() => {}));
   });
 }
+/** What went wrong on a page lately (script errors, console errors, failed requests, refused pages), told with a failed step. */
+const trouble = new WeakMap();
+function watch(page, persona) {
+  const notes = [], add = s => { notes.push(s); if (notes.length > 30) notes.shift(); };
+  const short = u => { try { const x = new URL(u); return x.pathname + (x.search ? "?…" : ""); } catch { return String(u).slice(0, 80); } };
+  trouble.set(page, notes);
+  page.on("pageerror", e => { add("script error: " + String(e).slice(0, 200)); console.log(`[${persona}] pageerror: ${String(e).slice(0, 200)}`); });
+  page.on("console", m => { if (m.type() === "error") add("console error: " + m.text().slice(0, 200)); });
+  page.on("requestfailed", r => add(`request failed: ${r.method()} ${short(r.url())} ${(r.failure() || {}).errorText || ""}`));
+  page.on("response", r => { if (r.status() >= 400 && !new URL(r.url()).pathname.startsWith("/api/")) add(`${r.status()} ${short(r.url())}`); });
+}
+const whereAndWhy = page => {
+  if (!page || page.isClosed()) return "";
+  const notes = trouble.get(page) || [];
+  let at = ""; try { const u = new URL(page.url()); at = u.pathname; } catch { /* no address */ }
+  return ` | page at ${at}${notes.length ? " | " + notes.slice(-6).join(" ; ") : " | no script error, console error or failed request seen"}`;
+};
 const shot = (page, name) => page && !page.isClosed() ? page.screenshot({ path: path.join(OUT, screenEvidenceName(`t2c-${name}.png`)), fullPage: true }).catch(() => {}) : null;
 async function step(id, title, pageOf, run, { independent = false } = {}) {
   current.step = id;
@@ -381,8 +398,9 @@ async function step(id, title, pageOf, run, { independent = false } = {}) {
     console.log(`${id} PASS ${title}${detail ? " - " + detail : ""}`);
   } catch (e) {
     if (!independent) broken = true;
-    results.push({ id, title, status: e instanceof Blocked ? "BLOCKED" : "FAIL", detail: String((e && e.message) || e).slice(0, 900) });
-    console.log(`${id} ${e instanceof Blocked ? "BLOCKED" : "FAIL"} ${title} - ${String((e && e.message) || e).slice(0, 900)}`);
+    const told = String((e && e.message) || e).slice(0, 900) + (e instanceof Blocked ? "" : whereAndWhy(pageOf && pageOf()).slice(0, 900));
+    results.push({ id, title, status: e instanceof Blocked ? "BLOCKED" : "FAIL", detail: told });
+    console.log(`${id} ${e instanceof Blocked ? "BLOCKED" : "FAIL"} ${title} - ${told}`);
   } finally { await shot(pageOf && pageOf(), id); }
 }
 /** A soft observation is reported; it fails the journey only with MEDICURIA_T2C_STRICT=1. */
@@ -492,7 +510,7 @@ async function as(persona) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA", viewport: { width: 1280, height: 900 } });
   attachRecorder(ctx, persona);
   const page = await ctx.newPage();
-  page.on("pageerror", e => console.log(`[${persona}] pageerror: ${String(e).slice(0, 200)}`));
+  watch(page, persona);
   const session = { persona, ctx, page };
   sessions.set(persona, session);
   await signInInto(ctx, page, persona);
@@ -587,7 +605,7 @@ async function ensureDirective(patientId) {
       const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA", viewport: { width: 1280, height: 900 } });
       attachRecorder(ctx, "triagenurse");
       const page = await ctx.newPage();
-      page.on("pageerror", e => console.log(`[triagenurse] pageerror: ${String(e).slice(0, 200)}`));
+      watch(page, "triagenurse");
       sessions.set("triagenurse", nurse = { persona: "triagenurse", ctx, page });
       await until("the staff sign-in form behind the web host", async () => { await openSignInForm(page); return true; }, { timeout: 180000, interval: 3000 });
       const info = { persona: "triagenurse", wrongPassword: true };
@@ -701,7 +719,9 @@ async function ensureDirective(patientId) {
       const page = nurse.page, row = page.locator(`tr:has(a[href*="case=${A.caseId}"])`).first();
       const [begun] = await Promise.all([page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_BEGIN", { timeout: 30000 }), el(row, "triageStart").click()]);
       must(begun.status() === 200, `Start assessment answered ${begun.status()}`);
-      await Promise.all([page.waitForURL(u => u.pathname === ROUTES.assessment, { timeout: 30000 }), el(row, "triageContinue").click()]);
+      // The click and the arrival are told apart: a link that cannot be pressed and a page that does not open are different faults.
+      await el(row, "triageContinue").click({ timeout: 20000 });
+      await page.waitForURL(u => u.pathname === ROUTES.assessment, { timeout: 45000 });
       await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
       await el(page, "assessSystolic").waitFor({ state: "visible", timeout: 30000 });
       if (await el(page, "assessCase").inputValue() !== A.caseId) await el(page, "assessCase").selectOption(A.caseId);
