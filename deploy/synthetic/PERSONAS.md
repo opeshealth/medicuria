@@ -13,7 +13,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M02 | `waitlistcoordinator` | M02 waitlist coordinator | scheduling | m02:read, m02:read_patient, m02:waitlist, m02:waitlist_accept, m02:offer, m02:cancel, m02:no_show, m02:remind, m02:fulfil |
 | M02 | `schedulingsupervisor` | M02 scheduling supervisor | scheduling | m02:read, m02:slot_block, m02:override_request, m02:link |
 | M03 | `triagenurse` | triage nurse | existing | see init/secrets.sh |
-| M03 | `queuedisplay` | waiting-room display (called numbers and doors, no names) | clinical | consultation:display, facility:view (clinical roster grant in init/secrets.sh; no patient scope) |
+| M03 | `queuedisplay` | waiting-room display (called numbers and doors, no names) | clinical | clinical roster grant in init/secrets.sh (no patient scope): consultation:display, facility:view |
 | M04 | `wardclerk` | ward clerk | existing | see init/secrets.sh |
 | M04 | `wardmanager` | ward manager | existing | see init/secrets.sh |
 | M04 | `admissionapprover` | admission approver | existing | see init/secrets.sh |
@@ -116,7 +116,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M28 | `analyticsviewer` | M28 report viewer | analytics | m28:read_operations, m28:read_financial, m28:report_read, m28:report_run, m28:export_request |
 | M28 | `analyticsengineer` | M28 analytics engineer (maker) | analytics | m28:read_operations, m28:report_read, m28:source_manage, m28:metric_manage, m28:report_manage, m28:schedule_manage, m28:quarantine_manage, m28:policy_manage |
 | M28 | `analyticschecker` | M28 analytics checker | analytics | m28:read_operations, m28:report_read, m28:source_verify, m28:metric_approve, m28:report_approve, m28:policy_approve, m28:export_approve, m28:export_download |
-| M29 | `orgeditor` | M29 hierarchy editor | operations | m29:read, m29:create, m29:supersede, m29:settings_manage |
+| M29 | `orgeditor` | M29 hierarchy editor | operations | m29:read, m29:create, m29:supersede, m29:settings_manage; clinical roster grant in init/secrets.sh (no patient scope): consultation:manage, triage:read, facility:view |
 | M29 | `orgreviewer` | M29 hierarchy reviewer | operations | m29:read, m29:review, m29:publish, m29:rollback |
 | M30 | `contentauthor` | M30 content author | content | m30:stocklist_manage, m30:package_read, m30:package_author, m30:package_validate, m30:formulary_read, m30:formulary_edit, m30:mapping_propose, m30:terminology_read, m30:terminology_import, m30:activation_read, m30:governance_read, m30:governance_submit |
 | M30 | `contentclinicalreviewer` | M30 clinical reviewer | content | m30:package_read, m30:terminology_read, m30:review_clinical, m30:formulary_read, m30:formulary_approve, m30:mapping_approve, m30:approval_revoke, m30:governance_read |
@@ -162,7 +162,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | SHARED | `registrar` | registration clerk | existing | see init/secrets.sh |
 | M28 | `hospitaldirector` | hospital director (facility aggregates only) | analytics | m28:read_operations, m28:read_financial, m28:read_clinical, m28:report_read, m28:report_run, m28:stat_read |
 | M28 | `statsubmitter` | statistics report submitter | analytics | m28:report_read, m28:stat_read, m28:stat_submit, m28:stat_reopen, m28:stat_template_manage |
-| M24 | `gateattendant` | gate attendance clerk | hr | m24:roster_read, m24:attendance_capture, m24:gate_record, m24:visitor_issue, m24:visitor_read, m24:visitor_block |
+| M24 | `gateattendant` | gate attendance clerk | hr | m24:roster_read, m24:attendance_capture, m24:gate_record, m24:visitor_issue, m24:visitor_read, m24:visitor_block; clinical roster grant in init/secrets.sh (no patient scope): consultation:arrival, facility:view |
 | M32 | `privacyclerk` | M32 consent clerk | existing | see init/secrets.sh |
 | M28 | `reportdesigner` | M28 report designer | existing | see init/secrets.sh |
 | M38 | `contractauthor` | M38 contract author | existing | see init/secrets.sh |
@@ -201,10 +201,4 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M26 | `dietchecker` | M26 diet order checker | existing | see init/secrets.sh |
 | M26 | `kitchen` | M26 kitchen and delivery | existing | see init/secrets.sh |
 
-## Directed nursing tasks (M10, V496/V497, pilot roles)
-
-| Persona | Permission | What it allows |
-| --- | --- | --- |
-| `wardmanager` (head of department: ward manager, nurse in charge, matron) | `nursing_task:create`, `nursing_task:assign` | Create a task for a patient or the ward and assign or reassign it to a named nurse on the roster; follow its status (Tasks I assigned) |
-| `orgeditor` (hospital administrator) | `nursing_task:ward_assign` | Ward-level tasks only: create, assign, reassign and follow the ones it assigned. No patient task, task list or patient data |
-| `wardnurse` (existing) | `nursing_task:perform`, `nursing_handover:*` | Accept the assigned task, record done or not done with a reason; hand over in SBAR with open tasks and doses due; tasks move to the receiving nurse when she acknowledges |
+This file is generated: do not edit it by hand, `e2e/persona-table.cjs --check` fails when it differs. Change `init/personas.catalog` (or the roster grant in `init/secrets.sh`) and run the script again. Hand-written notes on what a group of personas may do are in [PERSONAS-NOTES.md](PERSONAS-NOTES.md).
