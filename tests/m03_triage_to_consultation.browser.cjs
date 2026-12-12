@@ -411,6 +411,10 @@ async function step(id, title, pageOf, run, { independent = false } = {}) {
   } finally { await shot(pageOf && pageOf(), id); }
 }
 /** A soft observation is reported; it fails the journey only with MEDICURIA_T2C_STRICT=1. */
+/** The patient's name where staff can see it. Hidden text (screen-reader announcements) carries the name too and does not count. */
+function seenName(page, name) {
+  return page.getByText(new RegExp(escapeRe(name))).locator("visible=true").first().waitFor({ state: "visible", timeout: 20000 });
+}
 function observe(name, value, note) {
   observations[name] = { value, note };
   if (STRICT && value === false) throw new Error(`strict: ${name}: ${note}`);
@@ -872,7 +876,7 @@ async function ensureDirective(patientId) {
       await el(page, "visit").waitFor({ state: "visible", timeout: 30000 });
       await el(page, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
       await el(page, "chart").waitFor({ state: "visible", timeout: 30000 });
-      await page.getByText(new RegExp(escapeRe(A.name))).first().waitFor({ state: "visible", timeout: 20000 });
+      await seenName(page, A.name);
       const summary = (await get(page, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/summary`, "visit summary")).data;
       must(summary.encounterId === ui.encounterA && summary.stage === "ACTIVE", `the visit summary says ${summary.stage}`);
       const again = await api(page, "POST", actions, ui.start.text, ui.start.key ? { "Idempotency-Key": ui.start.key } : {});
@@ -907,7 +911,7 @@ async function ensureDirective(patientId) {
         return false;
       }, { timeout: 45000, interval: 1000 });
       await el(fresh, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
-      await fresh.getByText(new RegExp(escapeRe(A.name))).first().waitFor({ state: "visible", timeout: 20000 });
+      await seenName(fresh, A.name);
       await el(fresh, "chartNoteTitles").filter({ hasText: title }).first().waitFor({ state: "visible", timeout: 30000 });
       await el(fresh, "visitFinish").first().waitFor({ state: "visible", timeout: 20000 });
       const index = (await get(fresh, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes;
