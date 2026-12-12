@@ -3765,6 +3765,62 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (1 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound of the setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (1 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Default of MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (how long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityZone.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the hospital's time zone read from M02 (facility setting m02.facilityTimeZone) is kept before it is read again; cache timing, as in FacilityZones of the other services."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityZone.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Delay before M02 is asked again after a failed read of the hospital's time zone; retry timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the setting MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (0 to 720 hours); the deployment chooses the value inside it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Default of MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (how old an open visit may be and still be continued by a new consultation). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
   }
  ]
 }

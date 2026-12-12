@@ -19,6 +19,13 @@
    Words are never split; an emergency row carries a danger edge as well as its banner. */
 .rows tbody td{vertical-align:top;word-break:normal;overflow-wrap:normal;hyphens:manual}
 .rows tbody tr{cursor:default}
+/* The list has more columns than a desktop window leaves beside the staff menu, so it scrolls sideways. The actions stay pinned at its
+   end: the row's next step is in view at every width. Flat: a line, no shadow. */
+@media (min-width:768px){
+ .rows :is(thead th,tbody td):last-child{position:sticky;inset-inline-end:0;z-index:var(--z-base)}
+ .rows thead th:last-child{background:var(--canvas)}
+ .rows tbody td:last-child{border-inline-start:1px solid var(--border)}
+}
 @media (min-width:768px){.rows tbody tr[data-emergency]>td:first-child{border-inline-start:var(--space-1) solid var(--danger)}}
 @media (max-width:767px){.rows tbody tr[data-emergency]{border-inline-start:var(--space-1) solid var(--danger)}}
 .open{display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--link)}
@@ -28,6 +35,17 @@
 .flags{display:flex;flex-wrap:wrap;gap:var(--space-1);margin:0 0 var(--space-2)}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .actions :is(button,a){word-break:normal;overflow-wrap:normal;hyphens:manual}
+/* Signed patients who are in no doctor's queue, said at the top of the page with a way down to their list. Flat, warning tokens, icon and words. */
+.signedTop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:0;padding:var(--space-2) var(--space-3);border:1px solid var(--warning-border);border-radius:var(--radius-card);background:var(--warning-bg);color:var(--warning);font-weight:600;line-height:var(--lh-body)}
+.signedTop>svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0}
+.signedTop>span{flex:1 1 calc(var(--space-9)*3);min-width:0}
+/* The filters are always open on a wide screen; the control that opens them exists only on a phone. */
+.filterToggle{display:none}
 @media (max-width:767px){
  .actions :is(button,a),.nextSteps a{min-height:var(--control-height);width:100%}
+ /* A phone reaches the patients without a long scroll: figures two to a row, and only the search open until "More filters" is pressed. */
+ .tiles>ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .filterToggle{display:inline-flex;justify-self:start}
+ .filters:not([data-open])>:not(:first-child){display:none}
+ .signedTop a{width:100%;justify-content:flex-start}
 }

@@ -57,11 +57,11 @@ test("the card is bilingual, flat and reads through the audited routes only",()=
 
 test("a queue row shows number, age and sex only when the server sent them",async()=>{
  const {queueRowFacts}=await import("../apps/web/lib/consultation/patient-summary.mjs");
- assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:34,ageEstimated:false,administrativeSex:"female"},"en"),"No. A-012 · 34 y · Female");
- assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:2,ageEstimated:true,administrativeSex:"MALE"},"fr"),"N° A-012 · 2 ans (estimé) · Homme");
+ assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:34,ageEstimated:false,administrativeSex:"female"},"en"),"No. A-012 · 34 yrs · Female","the age is worded as everywhere else in the app (yrs)");
+ assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:2,ageEstimated:true,administrativeSex:"MALE"},"fr"),"N°\u00a0A-012 · 2 ans (estimé) · Homme","the number never separates from its sign");
  assert.equal(queueRowFacts({ageYears:null,administrativeSex:"x"},"en"),"");
  assert.equal(queueRowFacts(null,"en"),"");
  // The live queue read sends the arrival number as a JSON number.
- assert.equal(queueRowFacts({queueNumber:7,ageYears:61,administrativeSex:"male"},"en"),"No. 7 · 61 y · Male");
+ assert.equal(queueRowFacts({queueNumber:7,ageYears:61,administrativeSex:"male"},"en"),"No. 7 · 61 yrs · Male");
  assert.equal(queueRowFacts({queueNumber:0},"en"),"");
 });

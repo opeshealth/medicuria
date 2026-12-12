@@ -1,5 +1,6 @@
 // Dates in the hospital's format (M29 facility profile). Pure, so it is unit tested without a browser.
-export type DateStyle={utc?:boolean;seconds?:boolean};
+/** part: only the date, or only the time, of the moment. */
+export type DateStyle={utc?:boolean;seconds?:boolean;part?:"date"|"time"};
 const two=(n:number)=>String(n).padStart(2,"0");
 /** The clock of a time zone at one moment, as if it were UTC. Null for a zone this browser does not know. */
 function clockIn(zone:string,d:Date):Date|null{
@@ -20,5 +21,24 @@ export function showDateTime(value:string|number|Date,format:{dateFormat:string;
  const date=format.dateFormat==="MM/DD/YYYY"?month+"/"+day+"/"+year:format.dateFormat==="YYYY-MM-DD"?year+"-"+month+"-"+day:day+"/"+month+"/"+year;
  const rest=":"+two(at.getUTCMinutes())+(style.seconds?":"+two(at.getUTCSeconds()):"");
  const time=format.timeFormat==="12H"?(hour%12||12)+rest+(hour<12?" AM":" PM"):two(hour)+rest;
- return date+" "+time+(style.utc?" UTC":other);
+ if(style.part==="date")return date+(style.utc?" UTC":"");
+ return (style.part==="time"?time:date+" "+time)+(style.utc?" UTC":other);
+}
+/** The calendar day (YYYY-MM-DD) of a moment at the hospital: in the facility time zone (M02), or on this device's clock while that is not known. Empty for no date. */
+export function facilityDay(value:string|number|Date,zone?:string|null):string{
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ return ((zone?clockIn(zone,d):null)??new Date(d.getTime()-d.getTimezoneOffset()*60000)).toISOString().slice(0,10);
+}
+/** The hospital's day of a moment written in words, in the reader's language: 3 August 2026, 3 août 2026. */
+export function showLongDate(value:string|number|Date,lang:"en"|"fr",zone?:string|null):string{
+ const day=facilityDay(value,zone);
+ if(!day)return "—";
+ return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(new Date(day+"T00:00:00Z"));
+}
+const DAY=/^\d{4}-\d{2}-\d{2}$/;
+/** Whole years from a birth date to a day (both YYYY-MM-DD; the day is the hospital's today). Null for a date that is not one, or a birth after the day. */
+export function yearsOld(birthDate:string,today:string):number|null{
+ if(!DAY.test(birthDate)||!DAY.test(today)||Number.isNaN(Date.parse(birthDate+"T00:00:00Z"))||birthDate>today)return null;
+ return Number(today.slice(0,4))-Number(birthDate.slice(0,4))-(today.slice(5)<birthDate.slice(5)?1:0);
 }

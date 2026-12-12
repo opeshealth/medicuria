@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.events.ClinicalOutboxRunner;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.facility.ScopedDbTransaction;
 import org.medicuria.safety.ContentJson;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
@@ -18,11 +19,16 @@ import org.medicuria.security.TrustedAccessContext;
  * Decides when a patient assigned to a consultation point (triage destination, QR check-in or manual add) appears in that point's queue:
  * an emergency or the highest acuity appears at once and never waits for payment; everyone else appears once the triage assessment (with
  * its vital signs) is signed and
- * M19 and the facility payment policy clear the visit. A patient who is not yet eligible is held as a clinical outbox event holding references
- * only; the outbox relay re-checks it until it can be queued (never dead-lettered while waiting). Queueing is idempotent: one live entry per
- * patient and point, and a visit already queued at a point is not queued again by an old held event.
+ * M19 and the facility payment policy clear the visit. A patient who is not yet eligible is held: a row by reference (V488) and a clinical outbox
+ * event, written in one transaction. The outbox relay re-checks the request until it is queued, no longer wanted, or older than the hold period
+ * (a hospital setting), after which it is closed with the reason. A patient has one open request at a time: a newer request closes the older ones
+ * in the transaction that stores it, and a ticket closes the requests it fulfils or replaces in the transaction that places it, so an open request
+ * is always the latest wish. Every closing writes an audit row. Queueing is idempotent: one live ticket per patient.
+ *
+ * Sign and send ({@link TriageAuthenticatedCommandGateway.SignDestination}): the request to send is written in the transaction that records the
+ * signature, so a refused or repeated signature writes nothing and a recorded one cannot lose its request.
  */
-public final class ConsultationEligibility implements ClinicalOutboxDispatcher.Sink {
+public final class ConsultationEligibility implements ClinicalOutboxDispatcher.Sink,TriageAuthenticatedCommandGateway.SignDestination {
  public static final String AGGREGATE="consultation_intent",EVENT="consultation.eligibility.held";
  public static final String AWAITING_TRIAGE="AWAITING_TRIAGE",AWAITING_VITALS="AWAITING_VITALS",AWAITING_PAYMENT="AWAITING_PAYMENT";
  public static final String EMERGENCY_BYPASS="EMERGENCY_BYPASS";
@@ -38,12 +44,28 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  private final Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections;
  private final TriagePersistencePort cases;private final OpenCases openCases;private final TriagePaymentClearance payment;
  private final TriageAcuityPolicy.Source acuity;private final Clock clock;
+ private final Duration holdPeriod;
 
+ /** With the hold period of the setting's default ({@link #holdPeriod(String)}). */
  public ConsultationEligibility(Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,TriagePersistencePort cases,OpenCases openCases,
    TriagePaymentClearance payment,TriageAcuityPolicy.Source acuity,Clock clock){
+  this(connections,cases,openCases,payment,acuity,clock,holdPeriod(null));
+ }
+ /** {@code holdPeriod}: how long a held request is re-checked before it is closed as expired. A hospital setting, not a constant. */
+ public ConsultationEligibility(Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,TriagePersistencePort cases,OpenCases openCases,
+   TriagePaymentClearance payment,TriageAcuityPolicy.Source acuity,Clock clock,Duration holdPeriod){
   this.connections=Objects.requireNonNull(connections);this.stores=a->new ConsultationJdbc(connections.apply(a));
   this.cases=Objects.requireNonNull(cases);this.openCases=Objects.requireNonNull(openCases);this.payment=Objects.requireNonNull(payment);
   this.acuity=Objects.requireNonNull(acuity);this.clock=Objects.requireNonNull(clock);
+  if(holdPeriod==null||holdPeriod.compareTo(Duration.ofHours(1))<0||holdPeriod.compareTo(Duration.ofDays(30))>0)throw new IllegalArgumentException("consultation hold period");
+  this.holdPeriod=holdPeriod;
+ }
+
+ /** The setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS: how long a patient who is not yet eligible stays held for a consultation point. 1 to 720, default 24. */
+ public static Duration holdPeriod(String hours){
+  if(hours==null||hours.isBlank())return Duration.ofHours(24);
+  if(!hours.strip().matches("[0-9]{1,3}")||Integer.parseInt(hours.strip())<1||Integer.parseInt(hours.strip())>720)throw new IllegalArgumentException("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS must be a whole number of hours from 1 to 720");
+  return Duration.ofHours(Integer.parseInt(hours.strip()));
  }
 
  /** The store every caller that assigns a patient uses: its {@code admit} goes through this gate. */
@@ -95,90 +117,212 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   if(e==null||e.patient()==null||e.pointId()==null||!ConsultationJdbc.SOURCES.contains(e.source()))throw new ConsultationJdbc.Refused("invalid_request");
   var point=db.point(e.pointId()).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
   if(!point.active())throw new ConsultationJdbc.Refused("point_inactive");
+  // A patient who is with a doctor is not sent anywhere else, and is told so now rather than held (V500).
+  var live=db.liveFor(e.patient());
+  if(live.isPresent()&&live.get().state().equals("IN_CONSULTATION")&&!live.get().pointId().equals(e.pointId()))throw new ConsultationJdbc.Refused("in_consultation");
+  // The patient's own check-in (door scan, self check-in) does not undo where staff sent them: a ticket at another point stays, and so does a
+  // request that staff hold for another point. The answer names the point the patient is expected at.
+  if(e.source().equals("SCAN")){
+   if(live.isPresent()&&!live.get().pointId().equals(e.pointId()))return new ConsultationJdbc.Enqueued(live.get().entryId(),false,live.get().state(),false,live.get().pointId());
+   if(live.isEmpty())for(var held:openHolds(a,e.patient()))
+    if(!held.point().equals(e.pointId())&&!held.source().equals("SCAN"))return new ConsultationJdbc.Enqueued(null,false,waitingNow(a,held,null),false,held.point());
+  }
   TriageCase c=null;Decision d;
   try{c=load(a,e.patient(),e.triageCaseId());d=evaluate(a,e,c);}
   catch(RuntimeException unreadable){
    // A declared emergency is queued even when the case cannot be read; anything else waits for the relay.
    d=e.emergency()?new Decision(null,true,EMERGENCY_BYPASS):new Decision(AWAITING_TRIAGE,false,null);
   }
+  // A patient goes to one place (V500). The ticket, or the held request, replaces what was held for the patient before, in its own transaction.
   if(d.waiting()==null)return db.enqueue(a,ready(e,c,d),clock.instant());
   hold(a,e,c==null?e.triageCaseId():c.id(),d.waiting());
-  return new ConsultationJdbc.Enqueued(null,false,d.waiting());
+  return new ConsultationJdbc.Enqueued(null,false,d.waiting(),false,e.pointId());
  }
 
+ /**
+  * Where the patient stands for a triage case: in a doctor's queue (with the live ticket's state), held with the reason, or sent nowhere.
+  * {@code ticketState} is null unless the outcome is QUEUED.
+  */
+ public record Handoff(String outcome,UUID pointId,UUID entryId,String waitingReason,String ticketState){
+  static final Handoff NONE=new Handoff("NONE",null,null,null,null);
+ }
+
+ /**
+  * Sign and send, asked before the signature: the refusal for a destination that is unknown or closed, or null. It is handed back, not thrown,
+  * so that the signing transaction decides in its own order (a case the caller cannot see is answered first, a repeat of a recorded signature
+  * gets its first answer). A wrong destination must refuse the signature, not vanish later.
+  */
+ @Override public RuntimeException refusal(TrustedAccessContext a,UUID pointId){
+  if(stores.apply(a).point(pointId).filter(ConsultationJdbc.Point::active).isEmpty())return new IllegalArgumentException("consultation point unknown or closed");
+  return null;
+ }
+ /**
+  * Sign and send, inside the transaction that records the signature (the transactional outbox): the nurse's choice of consultation point is
+  * stored as a held request and its outbox event, replacing whatever was held for the patient before. Signature, request and event are
+  * committed together or not at all, so a refused or repeated signature leaves nothing behind, and a recorded one cannot lose its request.
+  * Nobody is queued here: after the commit the step that follows every signature ({@link #releaseAfterTriageSigned}) queues a patient who is
+  * already eligible, and the relay does it if the service stops in between. Payment is not asked under the case lock; the stored reason is
+  * payment because the assessment is signed by this very transaction.
+  */
+ @Override public void record(java.sql.Connection signature,TrustedAccessContext a,TriageCase signed,UUID pointId,Instant now) throws java.sql.SQLException {
+  ScopedDbTransaction.bind(signature,a);
+  ConsultationJdbc.lockPatient(signature,a,signed.patient());
+  // Already with a doctor, or this triage case was already seen: there is nothing left to send, and what is held stays as it is.
+  if(SafetySql.one(signature,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND (state='IN_CONSULTATION' OR state='COMPLETED' AND triage_case_id=?) LIMIT 1",r->1,signed.patient(),signed.id()).isPresent())return;
+  for(var held:open(signature,signed.patient()))
+   ConsultationJdbc.closeHold(signature,a,held.holdId(),signed.patient(),"NOT_NEEDED",null,"hold.superseded","replaced by the destination given at signing",now);
+  writeHold(signature,a,signed.patient(),pointId,"TRIAGE",signed.id(),null,AWAITING_PAYMENT,now);
+ }
+ /**
+  * Where the patient stands for this triage case, as the nurse is told after signing and as her screen reads it again later. It reads only:
+  * nothing is queued, released or written, so it can be asked any number of times. A live ticket, wherever it is, comes first; else a
+  * consultation a doctor finished for this case; else the request held for this case (or for no case in particular) with the reason it is
+  * waiting for now; else nothing. The routine payment rule and the
+  * emergency bypass are those of {@link #decide}.
+  */
+ public Handoff handoff(TrustedAccessContext a,UUID patient,UUID caseId){
+  var live=stores.apply(a).liveFor(patient);
+  if(live.isPresent())return new Handoff("QUEUED",live.get().pointId(),live.get().entryId(),null,live.get().state());
+  // A doctor has finished with this very case: said as such, so that nobody is told the patient was never sent or offered to send them again.
+  var seen=caseId==null?Optional.<ConsultationJdbc.Entry>empty():stores.apply(a).consultedFor(patient,caseId);
+  if(seen.isPresent())return new Handoff("CONSULTED",seen.get().pointId(),seen.get().entryId(),null,null);
+  for(var held:openHolds(a,patient)){
+   if(held.triageCaseId()!=null&&!held.triageCaseId().equals(caseId))continue;
+   return new Handoff("HELD",held.point(),null,waitingNow(a,held,caseId),null);
+  }
+  return Handoff.NONE;
+ }
+ /** The reason a held request is waiting for at this moment; the reason stored with it when that cannot be worked out, or when only the next re-check is awaited. Reads only. */
+ private String waitingNow(TrustedAccessContext a,Held held,UUID caseId){
+  try{
+   var e=new ConsultationJdbc.NewEntry(held.patient(),held.point(),held.source(),caseId!=null?caseId:held.triageCaseId(),held.encounterId(),null,false,null);
+   Decision d=evaluate(a,e,load(a,e.patient(),e.triageCaseId()));
+   if(d.waiting()!=null)return d.waiting();
+  }catch(RuntimeException unreadable){/* the stored reason stands */}
+  return held.waiting();
+ }
+
+ /**
+  * Holds the request, in one transaction: the patient's requests for other points are closed (a patient goes to one place), a request for this
+  * point is kept when it is the same one (same triage case, same reason) and replaced otherwise, so a request left by an earlier visit never
+  * stands in for the new one and the stored reason is the one the caller is told. Every closing is audited.
+  */
  private void hold(TrustedAccessContext a,ConsultationJdbc.NewEntry e,UUID caseId,String waiting){
-  var payload=new LinkedHashMap<String,Object>();
-  payload.put("patientId",e.patient().toString());payload.put("pointId",e.pointId().toString());payload.put("source",e.source());
-  if(caseId!=null)payload.put("triageCaseId",caseId.toString());
-  if(e.encounterId()!=null)payload.put("encounterId",e.encounterId().toString());
-  UUID intent=UUID.randomUUID();
+  Instant now=clock.instant();
   try(var c=connections.apply(a).open()){
    try{
-    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb)",
-     a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,intent,EVENT,intent,ContentJson.canonical(payload));
-    // V488: the same hold, readable by reference, so signing triage releases it at once (releaseAfterTriageSigned). One open hold per patient and point.
-    SafetySql.exec(c,"INSERT INTO consultation_held_requests (tenant_id,facility_id,hold_id,patient_id,point_id,source,triage_case_id,encounter_id,waiting_reason,held_by,held_at) "
-      +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?) ON CONFLICT (tenant_id,facility_id,patient_id,point_id) WHERE released_at IS NULL DO NOTHING",
-     a.tenantId(),a.facilityId(),intent,e.patient(),e.pointId(),e.source(),caseId==null?null:caseId.toString(),e.encounterId()==null?null:e.encounterId().toString(),
-     waiting,a.actorId(),clock.instant());
+    ConsultationJdbc.lockPatient(c,a,e.patient());
+    boolean kept=false;
+    for(var held:open(c,e.patient())){
+     if(!held.point().equals(e.pointId()))ConsultationJdbc.closeHold(c,a,held.holdId(),e.patient(),"NOT_NEEDED",null,"hold.superseded","replaced by a request for another consultation point",now);
+     else if(Objects.equals(held.triageCaseId(),caseId)&&held.waiting().equals(waiting))kept=true;
+     else ConsultationJdbc.closeHold(c,a,held.holdId(),e.patient(),"NOT_NEEDED",null,"hold.superseded",
+       Objects.equals(held.triageCaseId(),caseId)?"replaced by the same request with its present reason":"replaced by a request for another triage case",now);
+    }
+    if(!kept)writeHold(c,a,e.patient(),e.pointId(),e.source(),caseId,e.encounterId(),waiting,now);
     c.commit();
    }catch(java.sql.SQLException|RuntimeException failure){c.rollback();throw failure;}
   }catch(java.sql.SQLException failure){throw new ConsultationJdbc.Refused(SafetySql.map(failure));}
+ }
+ /**
+  * Writes one held request (V488) with the outbox event that survives a restart and an audit row, on the caller's transaction, which already
+  * holds the patient's lock and has closed any request this one replaces. The event carries the hold's id; an event whose hold is closed is spent.
+  */
+ private static void writeHold(java.sql.Connection c,TrustedAccessContext a,UUID patient,UUID point,String source,UUID caseId,UUID encounter,String waiting,Instant now) throws java.sql.SQLException {
+  var payload=new LinkedHashMap<String,Object>();
+  payload.put("patientId",patient.toString());payload.put("pointId",point.toString());payload.put("source",source);
+  if(caseId!=null)payload.put("triageCaseId",caseId.toString());
+  if(encounter!=null)payload.put("encounterId",encounter.toString());
+  UUID intent=UUID.randomUUID();
+  SafetySql.exec(c,"INSERT INTO consultation_held_requests (tenant_id,facility_id,hold_id,patient_id,point_id,source,triage_case_id,encounter_id,waiting_reason,held_by,held_at) "
+    +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?)",
+   a.tenantId(),a.facilityId(),intent,patient,point,source,caseId==null?null:caseId.toString(),encounter==null?null:encounter.toString(),waiting,a.actorId(),now);
+  SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,intent,EVENT,intent,ContentJson.canonical(payload));
+  ConsultationJdbc.audit(c,a,intent,patient,"hold.recorded",waiting,now);
  }
 
  private static UUID id(Map<String,Object> p,String key){Object v=p.get(key);return v==null?null:UUID.fromString(String.valueOf(v));}
 
- /** The outcome of one re-check of a held request: QUEUED (with the entry), NOT_NEEDED (no longer wanted) or WAITING (with the reason). */
- record Recheck(String outcome,UUID entryId,String waiting){
-  static final Recheck NOT_NEEDED=new Recheck("NOT_NEEDED",null,null);
+ /**
+  * The outcome of one re-check of a held request: QUEUED (with the entry; the transaction that placed the ticket closed the request), WAITING
+  * (with the reason), DROPPED (no longer wanted, with the reason to record when it is closed) or SPENT (it was closed meanwhile; nothing to do).
+  */
+ record Recheck(String outcome,UUID entryId,String waiting,String reason){
+  static final Recheck SPENT=new Recheck("SPENT",null,null,null);
+  static Recheck dropped(String reason){return new Recheck("DROPPED",null,null,reason);}
   boolean waits(){return "WAITING".equals(outcome);}
+  boolean dropped(){return "DROPPED".equals(outcome);}
  }
- /** Re-checks one held request as {@code a}: queues it when it is now eligible, drops it when it is no longer wanted. */
- Recheck recheck(TrustedAccessContext a,ConsultationJdbc.NewEntry e){
+ /**
+  * Re-checks one held request as {@code a}: queues it when it is now eligible, says why when it is no longer wanted. {@code holdId} is the open
+  * request it is done for; null for an outbox event from before requests were stored by reference (V488), which keeps the older rule that a
+  * triage case already queued, or sent to another destination, is not queued from an old event.
+  */
+ Recheck recheck(TrustedAccessContext a,UUID holdId,ConsultationJdbc.NewEntry e){
   ConsultationJdbc db=stores.apply(a);
   var point=db.point(e.pointId()).orElse(null);
-  if(point==null||!point.active())return Recheck.NOT_NEEDED;
+  if(point==null||!point.active())return Recheck.dropped("the consultation point is closed");
   TriageCase c=load(a,e.patient(),e.triageCaseId());
+  // A request that names a triage case which does not exist can never clear.
+  if(c==null&&e.triageCaseId()!=null)return Recheck.dropped("the triage case does not exist");
   if(c!=null){
-   if(c.stage()==TriageCase.Stage.CLOSED)return Recheck.NOT_NEEDED;
-   String destination=c.metadata().get("handoverDestination");
-   if("TRIAGE".equals(e.source())&&destination!=null&&!destination.equals(point.code()))return Recheck.NOT_NEEDED;
-   if(db.queuedForCase(e.patient(),e.pointId(),c.id()))return Recheck.NOT_NEEDED;
+   if(c.stage()==TriageCase.Stage.CLOSED)return Recheck.dropped("the triage case is closed");
+   if(holdId==null){
+    String destination=c.metadata().get("handoverDestination");
+    if("TRIAGE".equals(e.source())&&destination!=null&&!destination.equals(point.code()))return Recheck.dropped("the destination changed");
+    if(db.queuedForCase(e.patient(),c.id()))return Recheck.dropped("the triage case already has a ticket");
+   }
   }
   Decision d=evaluate(a,e,c);
-  if(d.waiting()!=null)return new Recheck("WAITING",null,d.waiting());
-  return new Recheck("QUEUED",db.enqueue(a,ready(e,c,d),clock.instant()).entryId(),null);
- }
-
- /** Records once that a hold ended. Best effort: the queue entry is the fact that matters, and an unrecorded release is re-checked harmlessly. */
- private void releaseHold(TrustedAccessContext a,UUID holdId,UUID patient,UUID point,Recheck r){
-  try(var c=connections.apply(a).open()){
-   try{
-    String where=holdId!=null?"hold_id=?":"patient_id=? AND point_id=?";
-    Object[] keys=holdId!=null?new Object[]{holdId}:new Object[]{patient,point};
-    Object[] args=new Object[4+keys.length];
-    args[0]=a.actorId();args[1]=clock.instant();args[2]=r.outcome();args[3]=r.entryId()==null?null:r.entryId().toString();
-    System.arraycopy(keys,0,args,4,keys.length);
-    SafetySql.exec(c,"UPDATE consultation_held_requests SET released_by=?,released_at=?,release_outcome=?,release_entry_id=?::uuid WHERE "+where+" AND released_at IS NULL",args);
-    c.commit();
-   }catch(java.sql.SQLException|RuntimeException failure){c.rollback();throw failure;}
-  }catch(java.sql.SQLException|RuntimeException failure){
-   System.err.println("consultation hold release not recorded: "+failure.getClass().getSimpleName());
+  if(d.waiting()!=null)return new Recheck("WAITING",null,d.waiting(),null);
+  try{
+   var placed=db.enqueue(a,ready(e,c,d),holdId,clock.instant());
+   // A check-in request never moves a ticket: the patient stays where staff sent them, and the request is spent.
+   if(!placed.pointId().equals(e.pointId()))return Recheck.dropped("the patient has a ticket at the point staff chose");
+   return new Recheck("QUEUED",placed.entryId(),null,null);
+  }catch(ConsultationJdbc.HoldSpent closedMeanwhile){return Recheck.SPENT;}
+  catch(ConsultationJdbc.Refused r){
+   // The patient is with a doctor, or this triage case was already seen: the held request is spent.
+   if(r.code().equals("in_consultation"))return Recheck.dropped("the patient is with a doctor");
+   if(r.code().equals("already_consulted"))return Recheck.dropped("the triage case was already seen by a doctor");
+   throw r;
   }
  }
 
- /** An open hold, by reference only. */
- record Held(UUID holdId,UUID patient,UUID point,String source,UUID triageCaseId,UUID encounterId){}
- List<Held> openHolds(TrustedAccessContext a,UUID patient){
+ /** Closes a held request that is no longer wanted, with the audit row that says why. A request that was closed already is left as it is. */
+ private void drop(TrustedAccessContext a,UUID holdId,UUID patient,String action,String reason){
+  Instant now=clock.instant();
   try(var c=connections.apply(a).open()){
    try{
-    var rows=SafetySql.query(c,"SELECT hold_id,patient_id,point_id,source,triage_case_id,encounter_id FROM consultation_held_requests WHERE patient_id=? AND released_at IS NULL ORDER BY held_at,hold_id LIMIT 20",
-     r->new Held(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getObject(5,UUID.class),r.getObject(6,UUID.class)),patient);
+    ConsultationJdbc.lockPatient(c,a,patient);
+    ConsultationJdbc.closeHold(c,a,holdId,patient,"NOT_NEEDED",null,action,reason,now);
     c.commit();
-    return rows;
    }catch(java.sql.SQLException|RuntimeException failure){c.rollback();throw failure;}
   }catch(java.sql.SQLException failure){throw new ConsultationJdbc.Refused(SafetySql.map(failure));}
  }
+
+ /** A held request, by reference only, with the reason stored when it was held and the time it was held. */
+ record Held(UUID holdId,UUID patient,UUID point,String source,UUID triageCaseId,UUID encounterId,String waiting,Instant heldAt,boolean open){}
+ private static final String HELD="SELECT hold_id,patient_id,point_id,source,triage_case_id,encounter_id,waiting_reason,held_at,released_at IS NULL FROM consultation_held_requests ";
+ private static Held held(java.sql.ResultSet r) throws java.sql.SQLException {
+  return new Held(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getObject(5,UUID.class),r.getObject(6,UUID.class),r.getString(7),
+   r.getTimestamp(8).toInstant(),r.getBoolean(9));
+ }
+ /** The patient's open requests, oldest first, on the caller's transaction. */
+ private static List<Held> open(java.sql.Connection c,UUID patient) throws java.sql.SQLException {
+  return SafetySql.query(c,HELD+"WHERE patient_id=? AND released_at IS NULL ORDER BY held_at,hold_id LIMIT 20",ConsultationEligibility::held,patient);
+ }
+ private interface Read<T>{T from(java.sql.Connection c) throws java.sql.SQLException;}
+ private <T> T read(TrustedAccessContext a,Read<T> work){
+  try(var c=connections.apply(a).open()){
+   try{T out=work.from(c);c.commit();return out;}
+   catch(java.sql.SQLException|RuntimeException failure){c.rollback();throw failure;}
+  }catch(java.sql.SQLException failure){throw new ConsultationJdbc.Refused(SafetySql.map(failure));}
+ }
+ List<Held> openHolds(TrustedAccessContext a,UUID patient){return read(a,c->open(c,patient));}
+ /** The request an outbox event was written for, open or closed; empty for an event from before requests were stored by reference (V488). */
+ private Optional<Held> heldFor(TrustedAccessContext a,UUID holdId){return read(a,c->SafetySql.one(c,HELD+"WHERE hold_id=?",ConsultationEligibility::held,holdId));}
 
  /**
   * Owner flow 2026-12-09, step 4: once the triage nurse signs the assessment, every point the patient was held for (the department chosen at
@@ -192,29 +336,39 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   for(var h:openHolds(a,signed.patient())){
    if(h.triageCaseId()!=null&&!h.triageCaseId().equals(signed.id()))continue;
    var e=new ConsultationJdbc.NewEntry(h.patient(),h.point(),h.source(),signed.id(),h.encounterId(),null,false,null);
-   Recheck r;
-   try{r=recheck(a,e);}
-   catch(RuntimeException failure){System.err.println("consultation hold not released after triage sign: "+failure.getClass().getSimpleName());continue;}
-   if(r.waits())continue;
-   releaseHold(a,h.holdId(),h.patient(),h.point(),r);
-   if("QUEUED".equals(r.outcome()))queued++;
+   try{
+    Recheck r=recheck(a,h.holdId(),e);
+    if(r.dropped())drop(a,h.holdId(),h.patient(),"hold.dropped",r.reason());
+    if("QUEUED".equals(r.outcome()))queued++;
+   }catch(RuntimeException failure){System.err.println("consultation hold not released after triage sign: "+failure.getClass().getSimpleName());}
   }
   return queued;
  }
 
- /** One re-check of a held patient. Returning marks the event done (queued, or no longer wanted); Unavailable keeps it pending. */
+ /**
+  * One re-check of a held patient. Returning marks the event done (queued, no longer wanted, or expired); Unavailable keeps it pending. A request
+  * that has waited longer than the hold period is closed as expired instead of being re-checked for ever; staff send the patient again if needed.
+  */
  @Override public void publish(ClinicalOutboxDispatcher.Event event) throws Exception {
   if(!AGGREGATE.equals(event.aggregateType())||!EVENT.equals(event.eventType()))throw new IllegalStateException("not a held consultation request");
   var a=new TrustedAccessContext(event.tenantId(),event.facilityId(),SENDER,Set.of(),Set.of());
-  Recheck r;ConsultationJdbc.NewEntry e;
+  Recheck r;
   try{
+   // The hold carries the event's aggregate id. Once it is closed the event is spent: re-queueing from it could move the patient back.
+   var held=heldFor(a,event.aggregateId());
+   if(held.isPresent()&&!held.get().open())return;
    var p=ContentJson.object(ContentJson.parse(event.payload().getBytes(StandardCharsets.UTF_8)));
-   e=new ConsultationJdbc.NewEntry(id(p,"patientId"),id(p,"pointId"),String.valueOf(p.get("source")),id(p,"triageCaseId"),id(p,"encounterId"),null,false,null);
-   r=recheck(a,e);
+   UUID patient=id(p,"patientId");
+   if(held.isPresent()&&!clock.instant().isBefore(held.get().heldAt().plus(holdPeriod))){
+    drop(a,event.aggregateId(),patient,"hold.expired","not eligible within the hold period");
+    return;
+   }
+   r=recheck(a,held.isPresent()?event.aggregateId():null,
+    new ConsultationJdbc.NewEntry(patient,id(p,"pointId"),String.valueOf(p.get("source")),id(p,"triageCaseId"),id(p,"encounterId"),null,false,null));
+   if(r.dropped()&&held.isPresent())drop(a,event.aggregateId(),patient,"hold.dropped",r.reason());
   }catch(RuntimeException failure){
    throw new ClinicalOutboxDispatcher.Unavailable("CONSULTATION_RECHECK_FAILED",RECHECK);
   }
   if(r.waits())throw new ClinicalOutboxDispatcher.Unavailable(r.waiting(),RECHECK);
-  releaseHold(a,null,e.patient(),e.pointId(),r);
  }
 }

@@ -15,4 +15,6 @@ export function parseSummary(body:unknown,expectedPatientId?:string|null):Patien
 export function parseAllergies(body:unknown):AllergySummary|null;
 export function parseCoverages(rows:unknown,payers:unknown):Coverage[]|null;
 export function contactLabel(c:{use:string|null;labelEn:string|null;labelFr:string|null},lang:"en"|"fr"):string;
+export function queueNumberText(entry:{queueNumber?:string|number|null}|null|undefined):string|null;
+export function rowIdentified(entry:{queueNumber?:string|number|null},nameLoading:boolean):boolean;
 export function queueRowFacts(entry:{queueNumber?:string|number|null;ageYears?:number|null;ageEstimated?:boolean;administrativeSex?:string|null},lang:"en"|"fr"):string;

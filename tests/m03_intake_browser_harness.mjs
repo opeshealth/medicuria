@@ -25,7 +25,7 @@ try {
   const compiler=webpack({mode:"development",devtool:false,entry,output:{path:temp,filename:"bundle.js"},
     plugins:[new webpack.ProvidePlugin({process:require.resolve("next/dist/compiled/process/browser")})],
     module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},
-    resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules")]}});
+    resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:process.env.WEB_HARNESS_NODE_MODULES?process.env.WEB_HARNESS_NODE_MODULES.split(path.delimiter):[path.join(root,"node_modules")]}});
   await new Promise((resolve,reject)=>compiler.run((error,stats)=>compiler.close(()=>{
     if(error||stats?.hasErrors())reject(error||new Error(stats.toString({all:false,errors:true})));else resolve();
   })));

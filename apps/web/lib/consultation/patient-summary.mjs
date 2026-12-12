@@ -61,6 +61,19 @@ export function parseCoverages(rows,payers){
 /** A contact's governed label in the reader's language, or its code when the hospital gave no label. */
 export const contactLabel=(c,lang)=>(lang==="fr"?c.labelFr??c.labelEn:c.labelEn??c.labelFr)??c.use??"";
 
+/** The day's queue number of a row as text, or null. The queue read sends it as a JSON number (V484); a printed ticket may carry a text number. */
+export function queueNumberText(entry){
+ if(!isObj(entry))return null;
+ return Number.isInteger(entry.queueNumber)&&entry.queueNumber>0?String(entry.queueNumber):str(entry.queueNumber);
+}
+/**
+ * Whether a queue row already says who the patient is, so Call and Start may be pressed: the name has been read (or is known to be
+ * unavailable), or the row shows the day's queue number, which is what the doctor calls. While neither is there the row is not acted on.
+ */
+export function rowIdentified(entry,nameLoading){
+ return !nameLoading||queueNumberText(entry)!==null;
+}
+
 const SEX={male:["Male","Homme"],female:["Female","Femme"],other:["Other","Autre"],unknown:["Unknown","Inconnu"]};
 /**
  * The facts a doctor's queue row shows next to the name (owner flow 2026-12-09, step 5): queue number, age, sex. Each part is left out when the
@@ -69,10 +82,9 @@ const SEX={male:["Male","Homme"],female:["Female","Femme"],other:["Other","Autre
 export function queueRowFacts(entry,lang){
  if(!isObj(entry))return "";
  const fr=lang==="fr",parts=[];
- // The queue read sends the day's arrival number as a JSON number (V484); a printed ticket may carry a text number.
- const number=Number.isInteger(entry.queueNumber)&&entry.queueNumber>0?String(entry.queueNumber):str(entry.queueNumber);
- if(number)parts.push((fr?"N° ":"No. ")+number);
- if(Number.isInteger(entry.ageYears)&&entry.ageYears>=0)parts.push(entry.ageYears+(fr?" ans":" y")+(entry.ageEstimated===true?(fr?" (estimé)":" (est.)"):""));
+ const number=queueNumberText(entry);
+ if(number)parts.push((fr?"N°\u00a0":"No. ")+number);
+ if(Number.isInteger(entry.ageYears)&&entry.ageYears>=0)parts.push(entry.ageYears+(fr?" ans":" yrs")+(entry.ageEstimated===true?(fr?" (estimé)":" (est.)"):""));
  const sex=str(entry.administrativeSex)?.toLowerCase();
  if(sex&&Object.hasOwn(SEX,sex))parts.push(SEX[sex][fr?1:0]);
  return parts.join(" · ");

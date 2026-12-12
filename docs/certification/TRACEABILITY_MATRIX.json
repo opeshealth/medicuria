@@ -826,6 +826,8 @@
    "services/clinical-core/db/migration/V497__m10_nursing_handover_carry_over.sql",
    "services/clinical-core/db/migration/V498__order_flow_settings.sql",
    "services/clinical-core/db/migration/V499__clinical_foreign_key_indexes.sql",
+   "services/clinical-core/db/migration/V500__m03_one_live_ticket_and_queue_commands.sql",
+   "services/clinical-core/db/migration/V501__m03_one_live_ticket_audit_backfill.sql",
    "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
    "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
    "services/insurance-core/db/migration/V132__m39_cell_write_fence.sql",
@@ -999,7 +1001,7 @@
    "services/staff-signin/db/migration/V002__password_only.sql",
    "services/staff-signin/db/migration/V003__row_security.sql"
   ],
-  "total": 391
+  "total": 393
  },
  "modules": [
   {
@@ -1059,10 +1061,10 @@
    "candidate_counts": {
     "contracts": 4,
     "migrations": 7,
-    "source": 48,
-    "tests": 50,
-    "web": 18,
-    "workflows": 4
+    "source": 49,
+    "tests": 59,
+    "web": 20,
+    "workflows": 5
    },
    "engineeringAccepted": false,
    "module": "M03",
@@ -1082,8 +1084,8 @@
    "candidate_counts": {
     "contracts": 3,
     "migrations": 9,
-    "source": 67,
-    "tests": 76,
+    "source": 68,
+    "tests": 77,
     "web": 11,
     "workflows": 1
    },
@@ -1106,7 +1108,7 @@
     "contracts": 5,
     "migrations": 4,
     "source": 2,
-    "tests": 14,
+    "tests": 15,
     "web": 8,
     "workflows": 1
    },
@@ -13559,6 +13561,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -13621,6 +13625,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -13631,8 +13636,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -13640,6 +13647,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -13669,8 +13677,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -13685,7 +13699,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13710,7 +13725,8 @@
     "apps/web/components/registry/PatientIdentityPanel.tsx",
     "apps/web/components/registry/PatientSearch.tsx",
     "apps/web/components/registry/RegistrationForm.tsx",
-    "apps/web/components/scheduling/SchedulingWorkbench.tsx"
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "apps/web/components/triage/TriageAssessmentWorkspace.tsx"
    ],
    "status": "unverified",
    "test_paths": [
@@ -13721,7 +13737,9 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_arrival_recovery.browser.mjs",
     "tests/m03_intake_browser_harness.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
@@ -13734,7 +13752,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13779,7 +13798,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13805,6 +13825,7 @@
     "apps/web/components/programmes/CareWorkspace.tsx",
     "apps/web/components/triage/ConsultationAssignStep.tsx",
     "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+    "apps/web/components/triage/SignedPatients.tsx",
     "apps/web/components/triage/TriageAssessmentWorkspace.tsx",
     "apps/web/components/triage/TriagePriorityPanel.tsx"
    ],
@@ -13815,8 +13836,11 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_intake_confirmation_web.test.mjs",
     "tests/m03_emergency_intake_web.test.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/no_internal_codes_in_ui.test.mjs",
     "tests/r05_triage_officer.browser.mjs",
@@ -13830,7 +13854,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13874,7 +13899,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13919,7 +13945,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -13949,6 +13976,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14011,6 +14040,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14021,8 +14051,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -14030,6 +14062,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -14059,8 +14092,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -14075,7 +14114,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14097,6 +14137,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14159,6 +14201,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14184,7 +14227,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14213,12 +14257,15 @@
    "test_paths": [
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageAcuityPolicyPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/TriageFakeAtomicStore.java",
     "tests/m03_triage_bff_pg.mjs"
@@ -14229,7 +14276,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14246,6 +14294,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14276,8 +14326,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
-    "tests/m03_triage_bff_pg.mjs"
+    "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "gate",
@@ -14285,7 +14341,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14330,6 +14387,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14392,6 +14451,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14402,8 +14462,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -14411,6 +14473,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -14440,8 +14503,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -14456,7 +14525,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14481,7 +14551,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14503,6 +14574,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14565,6 +14638,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14575,8 +14649,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -14584,6 +14660,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -14613,8 +14690,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -14629,7 +14712,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14654,7 +14738,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14679,7 +14764,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14704,7 +14790,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14734,6 +14821,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14796,6 +14885,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14806,8 +14896,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -14815,6 +14907,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -14844,8 +14937,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -14860,7 +14959,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -14890,6 +14990,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -14952,6 +15054,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -14962,8 +15065,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -14971,6 +15076,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -15000,8 +15106,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -15016,7 +15128,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15046,6 +15159,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -15108,6 +15223,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -15118,8 +15234,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -15127,6 +15245,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -15156,8 +15275,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -15172,7 +15297,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15197,7 +15323,8 @@
     "apps/web/components/registry/PatientIdentityPanel.tsx",
     "apps/web/components/registry/PatientSearch.tsx",
     "apps/web/components/registry/RegistrationForm.tsx",
-    "apps/web/components/scheduling/SchedulingWorkbench.tsx"
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "apps/web/components/triage/TriageAssessmentWorkspace.tsx"
    ],
    "status": "unverified",
    "test_paths": [
@@ -15208,7 +15335,9 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_arrival_recovery.browser.mjs",
     "tests/m03_intake_browser_harness.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
@@ -15221,7 +15350,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15246,7 +15376,8 @@
     "apps/web/components/registry/PatientIdentityPanel.tsx",
     "apps/web/components/registry/PatientSearch.tsx",
     "apps/web/components/registry/RegistrationForm.tsx",
-    "apps/web/components/scheduling/SchedulingWorkbench.tsx"
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "apps/web/components/triage/TriageAssessmentWorkspace.tsx"
    ],
    "status": "unverified",
    "test_paths": [
@@ -15257,7 +15388,9 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_arrival_recovery.browser.mjs",
     "tests/m03_intake_browser_harness.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
@@ -15270,7 +15403,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15315,7 +15449,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15360,7 +15495,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15386,6 +15522,7 @@
     "apps/web/components/programmes/CareWorkspace.tsx",
     "apps/web/components/triage/ConsultationAssignStep.tsx",
     "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+    "apps/web/components/triage/SignedPatients.tsx",
     "apps/web/components/triage/TriageAssessmentWorkspace.tsx",
     "apps/web/components/triage/TriagePriorityPanel.tsx"
    ],
@@ -15396,8 +15533,11 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_intake_confirmation_web.test.mjs",
     "tests/m03_emergency_intake_web.test.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/no_internal_codes_in_ui.test.mjs",
     "tests/r05_triage_officer.browser.mjs",
@@ -15411,7 +15551,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15437,6 +15578,7 @@
     "apps/web/components/programmes/CareWorkspace.tsx",
     "apps/web/components/triage/ConsultationAssignStep.tsx",
     "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+    "apps/web/components/triage/SignedPatients.tsx",
     "apps/web/components/triage/TriageAssessmentWorkspace.tsx",
     "apps/web/components/triage/TriagePriorityPanel.tsx"
    ],
@@ -15447,8 +15589,11 @@
     "tests/m03_connected_screens_web.test.mjs",
     "tests/m03_emergency_intake_confirmation_web.test.mjs",
     "tests/m03_emergency_intake_web.test.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/nav_m03_triage_browser.cjs",
     "tests/no_internal_codes_in_ui.test.mjs",
     "tests/r05_triage_officer.browser.mjs",
@@ -15462,7 +15607,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15506,7 +15652,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15550,7 +15697,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15595,7 +15743,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15640,7 +15789,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15670,6 +15820,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -15732,6 +15884,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -15742,8 +15895,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -15751,6 +15906,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -15780,8 +15936,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -15796,7 +15958,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15826,6 +15989,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -15888,6 +16053,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -15898,8 +16064,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -15907,6 +16075,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -15936,8 +16105,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -15952,7 +16127,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -15982,6 +16158,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16044,6 +16222,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16054,8 +16233,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16063,6 +16244,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16092,8 +16274,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16108,7 +16296,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16138,6 +16327,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16200,6 +16391,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16210,8 +16402,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16219,6 +16413,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16248,8 +16443,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16264,7 +16465,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16294,6 +16496,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16356,6 +16560,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16366,8 +16571,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16375,6 +16582,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16404,8 +16612,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16420,7 +16634,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16450,6 +16665,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16512,6 +16729,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16522,8 +16740,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16531,6 +16751,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16560,8 +16781,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16576,7 +16803,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16606,6 +16834,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16668,6 +16898,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16678,8 +16909,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16687,6 +16920,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16716,8 +16950,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16732,7 +16972,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16762,6 +17003,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16824,6 +17067,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16834,8 +17078,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16843,6 +17089,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -16872,8 +17119,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -16888,7 +17141,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -16918,6 +17172,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -16980,6 +17236,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -16990,8 +17247,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -16999,6 +17258,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -17028,8 +17288,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -17044,7 +17310,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -17074,6 +17341,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -17136,6 +17405,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -17146,8 +17416,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -17155,6 +17427,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -17184,8 +17457,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -17200,7 +17479,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -17230,6 +17510,8 @@
    "register_status": "unverified",
    "screenId": null,
    "source_paths": [
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/assessment/route.ts",
+    "apps/web/app/api/clinical/triage/[patientId]/[caseId]/handoff/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",
     "apps/web/app/api/clinical/triage/[patientId]/[caseId]/route.ts",
     "apps/web/app/api/clinical/triage/acuity-labels/route.ts",
@@ -17292,6 +17574,7 @@
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageRecordView.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageRoutineCallRefused.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java",
     "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
@@ -17302,8 +17585,10 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationArrivalHttpHandlerTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationEncounterTriagePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationOneTicketPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/FacilityDayBoundaryPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TestPatientGates.java",
@@ -17311,6 +17596,7 @@
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageOpenPatientIndexPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationEligibilityTest.java",
     "services/clinical-core/src/test/java/org/medicuria/triage/ConsultationTriageSignedHandoffTest.java",
@@ -17340,8 +17626,14 @@
     "tests/m03_emergency_intake_web.test.mjs",
     "tests/m03_intake_browser_harness.mjs",
     "tests/m03_reassess_handover_web.test.mjs",
+    "tests/m03_sign_and_send.browser.mjs",
+    "tests/m03_sign_and_send_bff.test.mjs",
+    "tests/m03_sign_and_send_harness.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
     "tests/m03_triage_assessment_web.test.mjs",
     "tests/m03_triage_bff_pg.mjs",
+    "tests/m03_triage_handoff_lib.test.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/test_m03_acuity_policy_contract.py",
     "tests/test_m03_emergency_intake_contract.py",
     "tests/test_m03_queue_annotations_contract.py",
@@ -17356,7 +17648,8 @@
     ".github/workflows/m03-triage-bridge.yml",
     ".github/workflows/m03-triage-java25-ci.yml",
     ".github/workflows/m03-triage-java25.yml",
-    ".github/workflows/m03-triage-pg18.yml"
+    ".github/workflows/m03-triage-pg18.yml",
+    ".github/workflows/m03-triage-to-consultation.yml"
    ]
   },
   {
@@ -18207,6 +18500,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -18275,6 +18569,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -18646,6 +18941,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -18714,6 +19010,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -18828,6 +19125,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -18937,6 +19235,7 @@
    "source_paths": [],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -19053,6 +19352,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -19121,6 +19421,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -19257,6 +19558,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -19325,6 +19627,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -19515,6 +19818,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -19583,6 +19887,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -19707,6 +20012,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -19775,6 +20081,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -19899,6 +20206,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -19967,6 +20275,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -20585,6 +20894,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -20653,6 +20963,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -20777,6 +21088,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -20845,6 +21157,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -20969,6 +21282,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21037,6 +21351,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -21161,6 +21476,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21229,6 +21545,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -21353,6 +21670,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21421,6 +21739,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -21545,6 +21864,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21613,6 +21933,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -21737,6 +22058,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21805,6 +22127,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -21929,6 +22252,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -21997,6 +22321,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -22121,6 +22446,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -22189,6 +22515,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -22313,6 +22640,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -22381,6 +22709,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -22505,6 +22834,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -22573,6 +22903,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -22697,6 +23028,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -22765,6 +23097,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -22889,6 +23222,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -22957,6 +23291,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -23081,6 +23416,7 @@
     "apps/web/components/beds/nurse-assignments.module.css",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterProvisioningHttpHandler.java",
     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java",
@@ -23149,6 +23485,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ConsultationVisitOpenerPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
@@ -24196,6 +24533,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24263,12 +24601,15 @@
    "status": "unverified",
    "test_paths": [
     "tests/a11y_queue_search_drawer_semantics.test.mjs",
+    "tests/consultation_doctor_screens_web.test.mjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m03_consultation_missed_call.browser.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/m04_clinical_entry.browser.mjs",
     "tests/m04_clinical_entry.test.mjs",
     "tests/m04_encounter_overview_context.browser.mjs",
     "tests/m04_encounter_screens_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",
@@ -24497,6 +24838,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24580,8 +24922,10 @@
    "screenId": null,
    "source_paths": [],
    "status": "unverified",
-   "test_paths": [],
-   "trace_state": "no_candidate_test",
+   "test_paths": [
+    "tests/m05_consultation_restore.browser.mjs"
+   ],
+   "trace_state": "candidate_links_present",
    "type": "gate",
    "workflow_paths": [
     ".github/workflows/m05-documentation-ci.yml"
@@ -24613,6 +24957,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24683,6 +25028,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24759,6 +25105,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24884,6 +25231,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -24943,6 +25291,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25002,6 +25351,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25069,12 +25419,15 @@
    "status": "unverified",
    "test_paths": [
     "tests/a11y_queue_search_drawer_semantics.test.mjs",
+    "tests/consultation_doctor_screens_web.test.mjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m03_consultation_missed_call.browser.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/m04_clinical_entry.browser.mjs",
     "tests/m04_clinical_entry.test.mjs",
     "tests/m04_encounter_overview_context.browser.mjs",
     "tests/m04_encounter_screens_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",
@@ -25145,12 +25498,15 @@
    "status": "unverified",
    "test_paths": [
     "tests/a11y_queue_search_drawer_semantics.test.mjs",
+    "tests/consultation_doctor_screens_web.test.mjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m03_consultation_missed_call.browser.mjs",
+    "tests/m03_triage_to_consultation.browser.cjs",
     "tests/m04_clinical_entry.browser.mjs",
     "tests/m04_clinical_entry.test.mjs",
     "tests/m04_encounter_overview_context.browser.mjs",
     "tests/m04_encounter_screens_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",
@@ -25545,6 +25901,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25604,6 +25961,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25663,6 +26021,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25722,6 +26081,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25781,6 +26141,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25840,6 +26201,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25899,6 +26261,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -25958,6 +26321,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -26017,6 +26381,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -26076,6 +26441,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -26135,6 +26501,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",
@@ -26194,6 +26561,7 @@
    "status": "unverified",
    "test_paths": [
     "tests/m05_attachments_web.test.mjs",
+    "tests/m05_consultation_restore.browser.mjs",
     "tests/m05_diagnoses_web.test.mjs",
     "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "tests/m05_handoff_navigation.browser.mjs",

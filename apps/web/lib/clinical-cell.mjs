@@ -371,5 +371,8 @@ export async function readFacilityTriageQueue(request,options={}){
   if(typeof emergency!=="boolean"||![null,"EMERGENCY","NO_EMERGENCY_SIGNS"].includes(firstLook)||!QUEUE_PAYMENT.has(paymentState)||!(paymentCheckedAt===null||typeof paymentCheckedAt==="string"&&Number.isFinite(Date.parse(paymentCheckedAt))))return reject(503,"invalid_source_record");
   if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");
  }
- return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view});
+ // Whether this session may send a patient on to a consultation point (triage:queue or triage:handover): the triage screens then offer
+ // "Sign and send to the doctor". A display hint only; the command route and clinical-core check the right itself on every request.
+ const canSendToConsultation=["triage:queue","triage:handover"].some(x=>scope.staff.capabilities.includes(x));
+ return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation});
 }

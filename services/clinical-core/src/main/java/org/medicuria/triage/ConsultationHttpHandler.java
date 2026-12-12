@@ -20,7 +20,10 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET      /api/v1/triage/consultation-points/resolve?token=      which point a scanned QR belongs to (grants nothing)
  *   POST     /api/v1/triage/consultation-points/{id}[/staff|/staff-removal|/qr-token]   (consultation:manage)
  *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
+ *   GET      /api/v1/triage/consultation-queue?scope=mine-in-consultation   the consultations the caller started and has not finished
  *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete or remove an entry
+ * Contract: contracts/openapi/medicuria-triage-to-consultation-v1.json. One live ticket per patient; START and COMPLETE belong to a receiving
+ * clinician assigned to the point; an action sent with a commandId is replayed, not repeated, when the same request arrives again.
  *   GET      /api/v1/triage/consultation-queue/{entryId}/triage     what triage recorded for a queued patient (triage:read)
  *   GET      /api/v1/triage/consultation-queue/encounter/{encounterId}/triage   the same for a visit, from its latest triaged queue entry
  * A queued patient is shown only to a caller whose care scope and current evidence cover that patient; the others are counted, never disclosed.
@@ -51,6 +54,14 @@ public final class ConsultationHttpHandler implements HttpHandler {
   }
  }
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
+ /**
+  * Opens the visit a started consultation is written in and answers its id: the visit already on the ticket, else the patient's open visit, else a
+  * new one. It must be safe to call again for the same ticket. Null means the caller may not open visits; the consultation still starts.
+  */
+ @FunctionalInterface public interface EncounterOpener { UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Instant now); }
+ private volatile EncounterOpener opener;
+ /** Without it START only changes the ticket, as before the first delivery. */
+ public ConsultationHttpHandler opening(EncounterOpener encounters){this.opener=encounters;return this;}
  private final BearerAdmission bearer;private final Function<TrustedAccessContext,ConsultationJdbc> store;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
  private final TriageCommandCoordinator.PatientGate patients;private final TriageAcuityPolicy.Source acuity;private final Clock clock;
  public ConsultationHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,ConsultationJdbc> store,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,
@@ -91,7 +102,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private static int status(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
-   case "code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict"->409;
+   case "code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","in_consultation","already_consulted"->409;
    case "invalid_request","constraint_violation"->422;
    default->503;
   };
@@ -133,6 +144,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
      }
      if(read){
       UUID only=null;
+      if("scope=mine-in-consultation".equals(query)){ownConsultations(x,a,db,now,rid);return;}
       if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}
       list(x,a,db,only,now,rid);return;
      }
@@ -210,15 +222,31 @@ public final class ConsultationHttpHandler implements HttpHandler {
   visible.sort(Comparator.comparing((ConsultationJdbc.Entry e)->!e.emergency()).thenComparingInt(e->label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(Integer.MAX_VALUE))
     .thenComparing(ConsultationJdbc.Entry::queuedAt).thenComparing(ConsultationJdbc.Entry::entryId));
   boolean truncated=visible.size()>100;
+  send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
+ }
+ private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
-  var numbers=db.arrivalNumbers(visible.stream().limit(100).toList());
-  var rows=visible.stream().limit(100).map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
+  var numbers=db.arrivalNumbers(shown);
+  var rows=shown.stream().map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
     "source",e.source(),"state",e.state(),"revision",e.revision(),"triageCaseId",e.triageCaseId(),"encounterId",e.encounterId(),"priorityCode",e.priorityCode(),
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
-    "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"queueNumber",numbers.get(e.entryId()))).toList();
+    "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()))).toList();
   addPatientBasics(a,rows,now);
-  send(x,200,map("entries",rows,"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
+  return rows;
+ }
+ /** The consultations the caller started and has not finished, wherever they are assigned now: what the chart reopens after a reload. Same patient scope and evidence as the queue. */
+ private void ownConsultations(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Instant now,UUID rid)throws IOException{
+  need(a,"triage:read");
+  var found=db.inConsultationBy(a.actorId());
+  // One more than is shown was read: when it came back, the answer says that there are more.
+  boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;
+  var started=truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found;
+  var visible=started.stream().filter(e->covered(a,e.patient(),"triage:read",now)).toList();
+  var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
+  Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label=e->policy==null||e.priorityCode()==null?Optional.empty():policy.label(e.priorityCode());
+  long assigned=db.points().stream().filter(p->mine(a,p)).count();
+  send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",truncated),rid);
  }
  /** What triage recorded for a queued patient: complaint, observations and priority. Same patient scope and evidence as the queue, and audited. */
  private void triage(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Instant now,UUID rid)throws IOException{
@@ -242,11 +270,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   TriageCase c=port.transaction(tx->tx.loadShared(scope));
   if(c==null||!TriageAudit.verify(c))throw new ConsultationJdbc.Refused("not_found");
   db.viewed(a,entryId,e.patient(),now);
-  var replaced=c.observations().values().stream().map(TriageCase.Observation::replaces).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
-  send(x,200,map("caseId",c.id(),"patientId",e.patient(),"encounterId",e.encounterId(),"signed",c.assessedSigned(),"arrivalReason",c.metadata().get("arrivalReason"),"narrative",c.metadata().get("assessmentNarrative"),
-    "addenda",c.metadata().entrySet().stream().filter(m->m.getKey().startsWith("addendum-")).map(Map.Entry::getValue).toList(),"priorityCode",c.clinicianPriority(),
-    "observations",c.observations().values().stream().filter(o->!replaced.contains(o.id())).sorted(Comparator.comparing(TriageCase.Observation::takenAt).thenComparing(TriageCase.Observation::code))
-      .map(o->map("code",o.code(),"value",o.value(),"unit",o.unit(),"takenAt",o.takenAt())).toList()),rid);
+  // Built by the one builder that also serves the nurse's read of the same case (TriageRecordView), so the two answers cannot drift.
+  send(x,200,TriageRecordView.forTicket(c,e.patient(),e.encounterId()),rid);
  }
  private void add(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("patientId","source"),"pointId","pointToken","triageCaseId","encounterId","priorityCode","emergency");
@@ -265,19 +290,38 @@ public final class ConsultationHttpHandler implements HttpHandler {
   UUID point=b.get("pointId")!=null?id(b,"pointId"):db.byToken(match(b,"pointToken","[A-Za-z0-9_-]{43}")).orElseThrow(()->new ConsultationJdbc.Refused("not_found")).pointId();
   // Acuity and emergency are never taken from the caller (priorityCode and emergency are accepted and ignored): the eligibility gate reads them from the triage case.
   var r=db.admit(a,new ConsultationJdbc.NewEntry(patient,point,source,b.get("triageCaseId")==null?null:id(b,"triageCaseId"),b.get("encounterId")==null?null:id(b,"encounterId"),null,false,null),now);
-  // No entry id: held until vital signs and payment allow it (the state says which is missing).
-  send(x,r.entryId()==null?202:r.created()?201:200,map("entryId",r.entryId(),"created",r.created(),"state",r.state()),rid);
+  // No entry id: held until vital signs and payment allow it (the state says which is missing). pointId is where the patient is expected.
+  send(x,r.entryId()==null?202:r.created()?201:200,map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved(),"pointId",r.pointId()),rid);
  }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
-  fields(b,Set.of("action","expectedRevision"),"reason");
+  fields(b,Set.of("action","expectedRevision"),"reason","commandId");
   String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE");
-  need(a,"triage:queue","triage:receive");
-  var current=db.find(entryId);
-  if(!covered(a,current.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
-  if(!any(a,"triage:queue")&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");
+  // Starting and finishing a consultation is the receiving clinician's act, at a point they are assigned to. Running the waiting room
+  // (call, no answer, remove) is also open to whoever manages the queue.
+  boolean clinicians=action.equals("START")||action.equals("COMPLETE");
   String reason=b.get("reason")==null?null:text(b,"reason",1,200);
   if(action.equals("REMOVE")&&reason==null)throw new IllegalArgumentException("reason");
-  var done=db.act(a,entryId,action,revision(b),reason,now);
-  send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision()),rid);
+  UUID command=b.get("commandId")==null?null:id(b,"commandId");
+  int expected=revision(b);
+  // A repeat after a lost reply is answered first, from the stored answer: only to the person who made the request, for the same ticket and
+  // the same request, so it tells them nothing they were not already told. It must not fail because the ticket, their assignment or their
+  // permissions changed after the action was carried out. Anything else goes through every check below.
+  var repeat=db.replayed(a,entryId,action,expected,reason,command);
+  if(repeat.isPresent()){
+   var first=repeat.get();
+   send(x,200,map("entryId",entryId,"state",first.state(),"revision",first.revision(),"encounterId",first.encounterId(),"replay",first.replay()),rid);
+   return;
+  }
+  if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");
+  var current=db.find(entryId);
+  if(!covered(a,current.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
+  if((clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");
+  // The visit is opened before the ticket changes: opening is repeatable for one ticket, so a failure between the two leaves nothing to undo
+  // and the retry finds the same visit. Not asked for a request that cannot start (stale, wrong state or a replay).
+  UUID visit=null;
+  var open=opener;
+  if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,now);
+  var done=db.act(a,entryId,action,expected,reason,command,visit,now);
+  send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
  }
 }

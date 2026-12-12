@@ -9,10 +9,19 @@ import java.time.*;
 import java.util.*;
 
 /** Opt-in patient-scoped GET transport; no production bootstrap/OIDC/RLS certification provided.
- * Never accepts caller-supplied tenant/facility/actor/clinical evidence or exposes free-text notes.
+ * Never accepts caller-supplied tenant/facility/actor/clinical evidence. The case summary and the history hold no free text; the
+ * assessment read returns what the nurse saved on the case (texts and measurements) under the same access rule; the handoff read says
+ * where the patient stands for the doctor's queue. Every read here changes nothing.
  */
 public final class TriageReadHttpHandler implements HttpHandler {
-  public record Route(UUID patient,UUID caseId,boolean history,int afterRevision) {}
+  /** {@code part}: null for the case summary, else "history", "handoff" or "assessment". */
+  public record Route(UUID patient,UUID caseId,boolean history,int afterRevision,String part) {}
+  /** Where the patient stands for the doctor's queue (ConsultationEligibility.handoff): the same three outcomes a signature answers with, and the live ticket's state when queued. */
+  public record Handoff(String outcome,UUID pointId,String waitingReason,String ticketState){}
+  @FunctionalInterface public interface HandoffSource { Handoff of(TrustedAccessContext actor,UUID patient,UUID caseId); }
+  private volatile HandoffSource handoffs;
+  /** Without it the handoff read is not served (404), as before the first delivery. */
+  public TriageReadHttpHandler reportingHandoff(HandoffSource source){this.handoffs=source;return this;}
   static final int HISTORY_PAGE_SIZE=100;
   private final BearerAdmission admission;
   private final TriageCommandHttpHandler.ClinicalEvidenceSource evidence;
@@ -26,17 +35,18 @@ public final class TriageReadHttpHandler implements HttpHandler {
   public static Route route(URI uri){
     if(uri==null||uri.getRawFragment()!=null)return null;
     String path=uri.getRawPath();if(path==null)return null;
-    var matcher=java.util.regex.Pattern.compile("/api/v1/triage/patients/([0-9a-f-]{36})/cases/([0-9a-f-]{36})(/history)?").matcher(path);
+    var matcher=java.util.regex.Pattern.compile("/api/v1/triage/patients/([0-9a-f-]{36})/cases/([0-9a-f-]{36})(/history|/handoff|/assessment)?").matcher(path);
     if(!matcher.matches())return null;
     try{
       var patient=UUID.fromString(matcher.group(1));var caseId=UUID.fromString(matcher.group(2));
       if(!patient.toString().equals(matcher.group(1))||!caseId.toString().equals(matcher.group(2)))return null;
-      boolean history=matcher.group(3)!=null;int afterRevision=0;
+      String part=matcher.group(3)==null?null:matcher.group(3).substring(1);
+      boolean history="history".equals(part);int afterRevision=0;
       if(uri.getRawQuery()!=null){
         if(!history||!uri.getRawQuery().matches("afterRevision=(0|[1-9][0-9]{0,9})"))return null;
         afterRevision=Integer.parseInt(uri.getRawQuery().substring("afterRevision=".length()));
       }
-      return new Route(patient,caseId,history,afterRevision);
+      return new Route(patient,caseId,history,afterRevision,part);
     }catch(IllegalArgumentException ex){return null;}
   }
   private static int validate(HttpExchange x){
@@ -88,6 +98,19 @@ public final class TriageReadHttpHandler implements HttpHandler {
       if(actor.isEmpty()){reply(x,401,"authentication_required",requestId);return;}
       var proof=evidence.resolve(actor.get(),r.patient(),"triage:read",now);
       if(proof==null||proof.isEmpty()){reply(x,404,"not_found",requestId);return;}
+      if("assessment".equals(r.part())){
+        // What is saved on the case, under the rule of the case summary. Built by the builder of the doctor's read by ticket (TriageRecordView).
+        ClinicalResponse.send(x,200,ConsultationHttpHandler.json(TriageRecordView.forCase(reader.readCase(actor.get(),proof.get(),r.patient(),r.caseId(),now))),requestId);
+        return;
+      }
+      if("handoff".equals(r.part())){
+        var source=handoffs;
+        if(source==null){reply(x,404,"not_found",requestId);return;}
+        // The case is read first, under the rule of the case summary: a case the caller may not read is answered 404 before the queue is looked at.
+        reader.read(actor.get(),proof.get(),r.patient(),List.of(r.caseId()),TriageAuthenticatedReadGateway.View.CASE_SUMMARY,now,null,null);
+        ClinicalResponse.send(x,200,handoff(source.of(actor.get(),r.patient(),r.caseId())),requestId);
+        return;
+      }
       var view=r.history()?TriageAuthenticatedReadGateway.View.CASE_HISTORY:TriageAuthenticatedReadGateway.View.CASE_SUMMARY;
       var response=reader.read(actor.get(),proof.get(),r.patient(),List.of(r.caseId()),view,now,null,null);
       String payload;
@@ -103,6 +126,15 @@ public final class TriageReadHttpHandler implements HttpHandler {
     }catch(SecurityException ex){reply(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reply(x,400,"invalid_request",requestId);}
      catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
+  }
+  /** The handoff member is written as the answer to a signature writes it (TriageCommandHttpHandler); ticketState is null unless the patient is queued. */
+  private static String handoff(Handoff h){
+    if(h==null||!Set.of("QUEUED","HELD","CONSULTED","NONE").contains(h.outcome()))throw new IllegalStateException("handoff unavailable");
+    boolean queued="QUEUED".equals(h.outcome());
+    if(queued&&(h.ticketState()==null||!Set.of("WAITING","CALLED","IN_CONSULTATION").contains(h.ticketState())))throw new IllegalStateException("handoff unavailable");
+    return "{\"handoff\":{\"outcome\":\""+h.outcome()+"\",\"pointId\":"+safeId(h.pointId())
+      +("HELD".equals(h.outcome())&&h.waitingReason()!=null&&h.waitingReason().matches("[A-Z_]{2,40}")?",\"waitingReason\":\""+h.waitingReason()+"\"":"")+"}"
+      +",\"ticketState\":"+(queued?"\""+h.ticketState()+"\"":"null")+"}";
   }
   private static void reply(HttpExchange x,int code,String reason,UUID id)throws IOException{
     ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),id);

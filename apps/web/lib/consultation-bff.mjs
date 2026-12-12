@@ -6,7 +6,11 @@ import {randomUUID} from "node:crypto";
 import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
 
-const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","invalid_request","constraint_violation"];
+const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","invalid_request","constraint_violation",
+ // First delivery (one live ticket per patient): a patient being seen cannot be moved, and a triage case already seen is not queued again.
+ "in_consultation","already_consulted"];
+/** The one list scope a screen may ask for: the consultations the caller started and has not finished (the chart restores itself from it). */
+const OWN_SCOPE="scope=mine-in-consultation";
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const TOKEN=/^token=[A-Za-z0-9_-]{43}$/;
 
@@ -35,7 +39,7 @@ export function upstream(method,segments,query){
  if(area!=="queue")return null;
  const base="/api/v1/triage/consultation-queue";
  if(method==="GET"){
-  if(a===undefined)return !query?base:query.startsWith("pointId=")&&validUuid(query.slice(8))?base+"?"+query:null;
+  if(a===undefined)return !query||query===OWN_SCOPE?base+(query?"?"+query:""):query.startsWith("pointId=")&&validUuid(query.slice(8))?base+"?"+query:null;
   return validUuid(a)&&b==="triage"&&!query?base+"/"+a+"/triage":null;
  }
  if(query||b!==undefined)return null;
@@ -60,7 +64,10 @@ async function jsonBody(request){
 export async function consultation(request,segments,options={}){
  const method=request.method;
  if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");
- const path=upstream(method,segments,new URL(request.url).search.slice(1));
+ const query=new URL(request.url).search.slice(1);
+ const path=upstream(method,segments,query);
+ // A queue list asked with a scope the table does not know is a malformed request (400, as clinical-core answers it), not an unknown path.
+ if(!path&&method==="GET"&&segments.length===1&&segments[0]==="queue"&&new URLSearchParams(query).has("scope"))return reject(400,"invalid_request");
  if(!path)return reject(404,"not_found");
  let body=null;
  if(method==="POST"){
@@ -71,6 +78,8 @@ export async function consultation(request,segments,options={}){
   if(!csrfMatches(request))return reject(403,"csrf_denied");
   body=await jsonBody(request);
   if(!body)return reject(400,"invalid_request");
+  // A ticket action may carry the screen's command id, which makes a retry after a lost reply the same command. It is forwarded unchanged.
+  if(body.commandId!==undefined&&path.startsWith("/api/v1/triage/consultation-queue/")&&!(validUuid(body.commandId)&&body.commandId===body.commandId.toLowerCase()))return reject(400,"invalid_request");
   // A new point needs a command id: the caller's Idempotency-Key makes a retried save the same command.
   if(path==="/api/v1/triage/consultation-points"&&body.commandId===undefined){
    const key=request.headers.get("idempotency-key");

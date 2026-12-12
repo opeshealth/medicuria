@@ -6,15 +6,18 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import q from "./triage-queue.module.css";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {yearsOld} from "../../../lib/facility-format";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
+import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
+import {countText,fill,lostReply,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
 import {Badge,InFrontDisclosure,PatientBanner,StatTile,StateMessage,TileList} from "../../../components/dashboards/kit";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
-import {BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,UserRoundCheck,UserRoundPlus,X} from "lucide-react";
+import {ArrowDown,BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,SlidersHorizontal,TriangleAlert,UserRoundCheck,UserRoundPlus,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
 type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null;
@@ -22,43 +25,51 @@ type Row={patientId:string;caseId:string;stage:string;revision:number;station:st
  paymentCleared?:boolean|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
 const REFRESH_MS=30_000,STALE_MS=90_000;
-const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
+/** Longer than the web service waits for clinical-core, so its own answer normally arrives first. */
+const REPLY_WAIT_MS=20_000;
+const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",resume:"Continue assessment",lost:"The answer did not arrive. The list has been refreshed: check the patient's row, then repeat the step if it is still offered.",pending:"Recording…",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",resume:"Poursuivre l'évaluation",lost:"La réponse n'est pas arrivée. La liste a été actualisée\u00a0: vérifiez la ligne du patient, puis répétez l'étape si elle est encore proposée.",pending:"Enregistrement…",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
 /** Routine call rules (decision 1): first look, then payment. An emergency skips both and its debt stays with billing. */
 const routine={
- en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
+ en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",lookAction:"First look: no emergency signs",lookEmergencyAction:"First look: emergency",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
   first_look_required:"Record the first look before calling this patient.",payment_not_cleared:"Payment is not cleared. The patient keeps the original place. If the condition worsens, record an emergency first look.",payment_clearance_unavailable:"Billing cannot confirm payment now. Emergency patients can still be called.",payment_policy_not_configured:"The hospital payment policy is not set up, so routine patients cannot be called yet. Emergency patients can still be called. Ask the administrator to configure it.",
   NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption",POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",
   FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",consultation_fee_not_configured:"The consultation fee is not set up, so routine patients cannot be released to triage. Emergency patients can still be called. Ask the administrator to set it up in billing.",
   fPay:"Payment",payReady:"Released to triage (paid or emergency)",payCashier:"Waiting at the cashier",cashierHidden:"{n} patients are waiting at the cashier and are not shown. They appear here once the consultation fee is paid.",showCashier:"Show them",feeMissing:"The consultation fee is not set up: {n} patients cannot be released to triage. Ask the administrator to set it up in billing."},
- fr:{emergency:"Urgence : aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
-  first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne peut pas confirmer le paiement maintenant. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée : les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
-  NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",NO_CHARGE:"En attente de caisse : aucune prestation saisie",UNPAID:"En attente de caisse : impayé",PARTIAL:"En attente de caisse : payé en partie",DISPUTED:"En attente de caisse : litige",UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",
-  FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés : les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez à l’administrateur de les configurer dans la facturation.",
-  fPay:"Paiement",payReady:"Admis au triage (payé ou urgence)",payCashier:"En attente à la caisse",cashierHidden:"{n} patients attendent à la caisse et ne sont pas affichés. Ils apparaissent ici une fois les frais de consultation payés.",showCashier:"Les afficher",feeMissing:"Les frais de consultation ne sont pas configurés : {n} patients ne peuvent pas passer au triage. Demandez à l’administrateur de les configurer dans la facturation."}
+ fr:{emergency:"Urgence\u00a0: aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",lookAction:"Premier regard\u00a0: aucun signe d'urgence",lookEmergencyAction:"Premier regard\u00a0: urgence",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
+  first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne peut pas confirmer le paiement maintenant. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée\u00a0: les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
+  NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse\u00a0: aucun compte de facturation",NO_CHARGE:"En attente de caisse\u00a0: aucune prestation saisie",UNPAID:"En attente de caisse\u00a0: impayé",PARTIAL:"En attente de caisse\u00a0: payé en partie",DISPUTED:"En attente de caisse\u00a0: litige",UNVERIFIED_ELECTRONIC:"En attente de caisse\u00a0: virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",
+  FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés\u00a0: les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez à l’administrateur de les configurer dans la facturation.",
+  fPay:"Paiement",payReady:"Admis au triage (payé ou urgence)",payCashier:"En attente à la caisse",cashierHidden:"{n} patients attendent à la caisse et ne sont pas affichés. Ils apparaissent ici une fois les frais de consultation payés.",showCashier:"Les afficher",feeMissing:"Les frais de consultation ne sont pas configurés\u00a0: {n} patients ne peuvent pas passer au triage. Demandez à l’administrateur de les configurer dans la facturation."}
 } as const;
 type Phase="loading"|"ready"|"login"|"denied"|"unavailable";
 const text={
- en:{refresh:"Refresh",loading:"Loading the triage queue.",ready:"Triage queue",login:"Your session has ended. Sign in again to continue.",denied:"Your role cannot see the triage queue. Ask the administrator if you need it.",unavailable:"The triage queue could not be loaded. Check the connection and try again.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
+ en:{refresh:"Refresh",loading:"Loading the triage queue.",ready:"Triage queue",login:"Your session has ended. Sign in again.",session:"Your session has ended. Sign in again.",noRight:"Your role cannot do this action.",denied:"Your role cannot see the triage queue. Ask the administrator if you need it.",unavailable:"The triage queue could not be loaded. Check the connection and try again.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
   updated:"Updated",stale:"This list may be out of date: the last refresh did not succeed.",offline:"This device is offline. The list is not being updated.",
-  patient:"Patient",position:"No.",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",unnamed:"Name not known",years:"yrs",
+  patient:"Patient",position:"No.",queueNo:"Queue no. {n}",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",unnamed:"Name not known",years:"yrs",
   stage:"Stage",arrived:"Arrival",firstLook:"First look",acuity:"Acuity",reassess:"Reassessment due",station:"Station",assigned:"Assigned",actions:"Actions",
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
   fSearch:"Search patient",fSearchPlaceholder:"Name, queue no. or stage…",
   fStation:"Station",fUrgency:"Urgency",fLook:"First look",fReassess:"Reassessment",fReady:"Ready or held",all:"All",lookNeeded:"Needed",lookNone:"No emergency signs",lookEmergency:"Emergency",due:"Due",overdue:"Overdue",notDue:"Not due",ready_:"Ready",held:"Held or paused",
-  enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",results:"patients shown",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
+  enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",shown1:"{n} patient shown",shownN:"{n} patients shown",filters:"More filters",filtersActive:"More filters ({n} in use)",
+  signedOut1:"{n} patient with a signed assessment is not in a doctor's queue.",signedOutN:"{n} patients with a signed assessment are not in a doctor's queue.",
+  signedUnchecked1:"Where {n} patient with a signed assessment is could not be checked.",signedUncheckedN:"Where {n} patients with a signed assessment are could not be checked.",
+  signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again.",
   toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient"},
- fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
-  updated:"Mis à jour",stale:"Cette liste peut être périmée : la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
-  patient:"Patient",position:"N°",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
+ fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session a expiré. Reconnectez-vous.",session:"Votre session a expiré. Reconnectez-vous.",noRight:"Votre rôle ne permet pas cette action.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
+  updated:"Mis à jour",stale:"Cette liste n'est peut-être plus à jour\u00a0: la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
+  patient:"Patient",position:"N°",queueNo:"N° {n} dans la file",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
   stage:"Étape",arrived:"Arrivée",firstLook:"Premier regard",acuity:"Gravité",reassess:"Réévaluation prévue",station:"Poste",assigned:"Affecté",actions:"Actions",
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
-  hold:"Blocage de sécurité : ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
+  hold:"Blocage de sécurité\u00a0: ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
   fSearch:"Rechercher un patient",fSearchPlaceholder:"Nom, rang ou étape…",
   fStation:"Poste",fUrgency:"Urgence",fLook:"Premier regard",fReassess:"Réévaluation",fReady:"Prêt ou bloqué",all:"Tous",lookNeeded:"À faire",lookNone:"Aucun signe d'urgence",lookEmergency:"Urgence",due:"Prévue",overdue:"En retard",notDue:"Non prévue",ready_:"Prêt",held:"Bloqué ou suspendu",
-  enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",results:"patients affichés",truncated:"Cette liste est longue : tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
-  open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez.",
+  enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",shown1:"{n} patient affiché",shownN:"{n} patients affichés",filters:"Plus de filtres",filtersActive:"Plus de filtres ({n} utilisés)",
+  signedOut1:"{n} patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",signedOutN:"{n} patients dont l'évaluation est signée ne sont dans la file d'aucun médecin.",
+  signedUnchecked1:"L'emplacement de {n} patient dont l'évaluation est signée n'a pas pu être vérifié.",signedUncheckedN:"L'emplacement de {n} patients dont l'évaluation est signée n'a pas pu être vérifié.",
+  signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
+  open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée\u00a0; vérifiez-la puis réessayez.",
   toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient"}
 };
 const actionIcons:Record<string,typeof Check>={start:Play,call:PhoneCall,look:UserRoundCheck,lookE:Siren,enq:ListPlus,pay:CreditCard};
@@ -68,16 +79,20 @@ export default function TriageQueueWorkspace(){
  useFacilityProfile();
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
  const [arriving,setArriving]=useState<string|null>(null),[arrivalOpen,setArrivalOpen]=useState(false);
- const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
+ const [note,setNote]=useState<{from:"x2"|"c"|"t";key:string}|null>(null),[pressed,setPressed]=useState<{caseId:string;key:string}|null>(null),[filtersOpen,setFiltersOpen]=useState(false),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
  const [fSearch,setFSearch]=useState(""),[fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all"),[fPay,setFPay]=useState("released");
  const [focusedCaseId,setFocusedCaseId]=useState<string>("");
  const deepLinkApplied=useRef(false);
  const dialogRef=useRef<HTMLDialogElement|null>(null),abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
  const say=(key:string)=>(c as Record<string,string>)[key]??key;
- const announce=(message:string)=>{setNote(message);requestAnimationFrame(()=>noteRef.current?.focus());};
+ /** The answer to the last press, kept as the name of its sentence so that it follows a change of language. */
+ const announce=(from:"x2"|"c"|"t",key:string)=>{setNote({from,key});requestAnimationFrame(()=>noteRef.current?.focus());};
+ const noteText=note?(({x2,c,t} as Record<string,Record<string,unknown>>)[note.from][note.key] as string|undefined)??"":"";
+ /** The signed assessments, read once for the count at the top of the page and for the list at its foot. */
+ const signed=useSignedCases(phase==="ready");
  async function annotate(result:Row[],controller:AbortController){
   // Annotations are per patient: one call for each patient group, so a case is only ever annotated in its own patient's scope.
   const groups=new Map<string,string[]>();
@@ -105,8 +120,8 @@ export default function TriageQueueWorkspace(){
     if(v.patientId!==patient||controller.signal.aborted)continue;
     const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
-    const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
+    const age=dob?yearsOld(dob,facilityToday()):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
     setIdentity(p=>({...p,[patient]:{status,name,age}}));
    }catch{/* identity stays unknown */}
   }
@@ -126,11 +141,11 @@ export default function TriageQueueWorkspace(){
    if(controller.signal.aborted)return;
    if(r.status===401||r.status===403||r.status===404){setRows([]);setPhase(r.status===401?"login":"denied");return;}
    if(r.status!==200||!r.headers.get("content-type")?.includes("application/json")){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
-   const raw=await r.json() as {items?:unknown;truncated?:unknown};
+   const raw=await r.json() as {items?:unknown;truncated?:unknown;canSendToConsultation?:unknown};
    if(controller.signal.aborted)return;
    const result=Array.isArray(raw.items)?raw.items as Row[]:null;
    if(!result||result.some(row=>!uuid.test(row.caseId)||!uuid.test(row.patientId)||!Number.isInteger(row.revision))){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
-   setRows(result);setTruncated(raw.truncated===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
+   setRows(result);setTruncated(raw.truncated===true);setCanSend(raw.canSendToConsultation===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
    if(!deepLinkApplied.current&&typeof window!=="undefined"){
     deepLinkApplied.current=true;
     const params=new URLSearchParams(window.location.search);
@@ -168,28 +183,41 @@ export default function TriageQueueWorkspace(){
  // One command id per intent (case, revision, action, inputs): a retry after a lost 200 replays and reads "done", not "changed".
  // One command at a time from this screen, so a double press cannot send two.
  const sending=useRef(false);
- async function send(row:Row,action:string,extraBody:Record<string,string>={}){
+ async function send(row:Row,action:string,extraBody:Record<string,string>={},key=""){
   if(sending.current)return;
-  sending.current=true;setNote("");
+  sending.current=true;setNote({from:"x2",key:"pending"});setPressed({caseId:row.caseId,key});
+  const begin=action==="ASSESSMENT_BEGIN";
   const path="/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId);
   const plain={screen:"M03-S01",expectedRevision:row.revision,action,...extraBody},intent=requestIntent("POST",path,plain);
   try{
-   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...plain,commandId:clientIntents.id(intent)}),...fetchOpts});
+   // A lost reply (no answer, or a gateway answering for the service) is repeated once, unchanged: the service then returns its first answer.
+   const text=JSON.stringify({...plain,commandId:clientIntents.id(intent)});
+   let r:Response|null=null;
+   for(let attempt=0;attempt<2&&!r;attempt++){
+    // The wait ends: a request that never answers must not leave the row waiting for ever. A timed-out wait (408) is a lost reply, not a refusal.
+    try{const reply=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,...fetchOpts,signal:AbortSignal.timeout(REPLY_WAIT_MS)});if(!lostReply(reply.status))r=reply;}
+    catch{/* sent again unchanged */}
+   }
+   // Still no answer: the list is read again so the row shows whether the step was recorded. The command id is kept for an unchanged repeat.
+   if(!r){await load(true);announce("x2","lost");return;}
    clientIntents.settle(intent,r.status);
-   if(r.status===200){await load(true);announce(action==="ASSESSMENT_BEGIN"?x2.started:c.done);return;}
-   if(r.status===412){await load(true);announce(t.changed);return;}
-   if(r.status===401||r.status===403){announce(r.status===401?(locale==="fr"?"Votre session a pris fin. Reconnectez-vous puis réessayez.":"Your session has ended. Sign in again, then retry."):(locale==="fr"?"Votre rôle ne permet pas cette action.":"Your role cannot do this action."));return;}
-   const code=((await r.json().catch(()=>({}))) as {code?:string}).code??"";
-   announce(["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"].includes(code)?say(code):action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);
-  }catch{announce(action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);}
-  finally{sending.current=false;}
+   // The answer is read in full even when only its status matters: left unread, the request stays open until the wait above ends it.
+   const answer=await r.text().catch(()=>"");
+   if(r.status===200){await load(true);announce(begin?"x2":"c",begin?"started":"done");return;}
+   if(r.status===412){await load(true);announce("t","changed");return;}
+   if(r.status===401||r.status===403){announce("t",r.status===401?"session":"noRight");return;}
+   let code="";try{code=(JSON.parse(answer) as {code?:string}|null)?.code??"";}catch{/* no reason given */}
+   if(["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"].includes(code))announce("c",code);
+   else announce(begin?"x2":"c",begin?"startFailed":"failed");
+  }catch{announce(begin?"x2":"c",begin?"startFailed":"failed");}
+  finally{sending.current=false;setPressed(null);}
  }
  const why:Record<string,string>=reason.trim()?{rationale:reason.trim()}:{};
  /** Emergency first look and queue entry need extra input; it is asked in a dialog for that row only. */
  useEffect(()=>{const d=dialogRef.current;if(!d)return;if(pending&&!d.open)d.showModal();else if(!pending&&d.open)d.close();},[pending]);
  const ask=(row:Row,kind:"lookE"|"enq")=>{setReason("");setQueueStation("");setPending({row,kind});};
  const confirmPending=()=>{if(!pending)return;const {row,kind}=pending;setPending(null);
-  if(kind==="lookE")void send(row,"FIRST_LOOK",{text:"EMERGENCY",...why});else void send(row,"QUEUE_ENQUEUE",{reference:enqueueTo});};
+  if(kind==="lookE")void send(row,"FIRST_LOOK",{text:"EMERGENCY",...why},"lookE");else void send(row,"QUEUE_ENQUEUE",{reference:enqueueTo},"enq");};
  const caseQs=(r:Row)=>new URLSearchParams({patient:r.patientId,case:r.caseId}).toString();
  const caseHref=(r:Row)=>screenPath("M03-S03")+"?"+caseQs(r);
  const handoff=(patientId:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);};
@@ -240,15 +268,19 @@ export default function TriageQueueWorkspace(){
   const held=r.safetyHold||r.paused;
   const list:{key:string;label:string;run:()=>void;disabled?:boolean}[]=[];
   const early=["ARRIVED","WAITING"].includes(r.stage);
-  if(r.stage==="CALLED"&&canAssess&&!held)list.push({key:"start",label:x2.start,run:()=>void send(r,"ASSESSMENT_BEGIN")});
-  if(r.stage==="WAITING"&&!held)list.push({key:"call",label:c.call,run:()=>void send(r,"QUEUE_CALL")});
-  if(early&&canAssess&&r.firstLook===null){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"})});list.push({key:"lookE",label:c.lookEmergency,run:()=>ask(r,"lookE")});}
+  if(r.stage==="CALLED"&&canAssess&&!held)list.push({key:"start",label:x2.start,run:()=>void send(r,"ASSESSMENT_BEGIN",{},"start")});
+  if(r.stage==="WAITING"&&!held)list.push({key:"call",label:c.call,run:()=>void send(r,"QUEUE_CALL",{},"call")});
+  if(early&&canAssess&&r.firstLook===null){list.push({key:"look",label:c.lookAction,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"},"look")});list.push({key:"lookE",label:c.lookEmergencyAction,run:()=>ask(r,"lookE")});}
   if(r.stage==="ARRIVED")list.push({key:"enq",label:c.enqueue,run:()=>ask(r,"enq")});
-  if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
-  if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
+  if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK",{},"pay")});
+  // One next step per row, filled and first: the first look, the queue, the call, the start of the assessment, then its continuation.
+  const next=triageNextStep(r,canAssess);
+  const main=next==="firstLook"?"look":next==="enqueue"?"enq":next==="call"?"call":next==="start"?"start":"";
+  const i=list.findIndex(a=>a.key===main);if(i>0)list.unshift(...list.splice(i,1));
   return <div className={q.actions} role="group" aria-label={t.actions}>
-   {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
-   <Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+   {next==="continue"&&<Link className="button-primary" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{x2.resume}</Link>}
+   {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} aria-busy={(pressed?.caseId===r.caseId&&pressed.key===a.key)||undefined} className={a.key===main?"button-primary":"button-secondary"} onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
+   {next!=="continue"&&<Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>}
    <Link className="button-quiet" href={`${screenPath("M03-S04")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
    <Link className="button-quiet" href={`${screenPath("M03-S05")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
    {/* Chart and bed board were reachable only after a mouse click on the row; each row now carries them as links. */}
@@ -265,6 +297,11 @@ export default function TriageQueueWorkspace(){
  const emergencies=rows.filter(r=>r.emergency||r.firstLook==="EMERGENCY").length,overdueCount=Object.values(ann).filter(a=>a.overdue).length,heldCount=rows.filter(r=>r.safetyHold||r.paused).length;
  const longest=Object.values(ann).some(a=>a.waitSeconds!==null)?Math.floor(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60)+" min":"—";
  const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";
+ const filtersInUse=[fStation,fUrgency,fLook,fReassess,fReady].filter(v=>v!=="all").length+(fPay!=="released"?1:0);
+ // Signed patients who are in no doctor's queue are said at the top of the page; the list itself is at its foot.
+ const signedNow=signed.read?.state==="ready"?signedCounts(signed.read.rows,signed.read.standings):null;
+ const signedTop=signed.read?.state==="failed"?[t.signedFailed]:signedNow?[...(signedNow.notInQueue?[countText(signedNow.notInQueue,t.signedOut1,t.signedOutN)]:[]),...(signedNow.unchecked?[countText(signedNow.unchecked,t.signedUnchecked1,t.signedUncheckedN)]:[])]:[];
+ const toSigned=(e:MouseEvent<HTMLAnchorElement>)=>{const heading=document.getElementById(SIGNED_LIST_ID);if(!heading)return;e.preventDefault();heading.scrollIntoView({block:"start"});heading.focus({preventScroll:true});};
  return <section className={q.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
   <header className={q.head}><h1>{screenLabel("M03-S01",locale)}</h1>
    <div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
@@ -280,8 +317,7 @@ export default function TriageQueueWorkspace(){
    <section className={q.focusedWrap} aria-label={t.handoffNav}>
     <PatientBanner
      name={identity[focusedRow.patientId]?.name??t.unnamed}
-     identifier={`${t.position} ${position(focusedRow)}`}
-     demographics={`${t.arrived}: ${showTime(focusedRow.arrivedAt)}`}
+     demographics={`${fill(t.queueNo,{n:String(position(focusedRow))})} · ${t.arrived} ${showTime(focusedRow.arrivedAt)}`}
      location={`${stateLabel(focusedRow.stage,locale)} · ${stationName(focusedRow.station)}`}
      allergy={focusedAllergy}
      lang={locale}
@@ -297,19 +333,23 @@ export default function TriageQueueWorkspace(){
    </section>
   )}
   {phase==="ready"&&<>
+   {signedTop.length>0&&<p role="note" className={q.signedTop} data-m03-signed-count=""><TriangleAlert aria-hidden="true"/><span>{signedTop.join(" ")}</span>
+    <a className="button-quiet" href={"#"+SIGNED_LIST_ID} onClick={toSigned}><ArrowDown aria-hidden="true"/>{t.signedShow}</a></p>}
    <div data-triage-arrival=""><InFrontDisclosure label={t.arrival} icon={UserRoundPlus} title={t.arrival} size="wide" lang={locale==="fr"?"fr":"en"} onOpenChange={open=>{setArrivalOpen(open);if(!open)setArriving(null);}}>
     {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
     {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
    </InFrontDisclosure></div>
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
-   <TileList label={t.ready}>
+   <div className={q.tiles}><TileList label={t.ready}>
     <StatTile label={x2.sWaiting} value={rows.length}/>
     <StatTile label={x2.sEmergency} value={emergencies}/>
     <StatTile label={x2.sOverdue} value={overdueCount}/>
     <StatTile label={x2.sHeld} value={heldCount}/>
     <StatTile label={x2.sLongest} value={longest}/>
-   </TileList>
-   <div className={q.filters}>
+   </TileList></div>
+   {/* On a phone only the search stays open; the other filters open with one control, which says how many are in use. */}
+   <button type="button" className={"button-secondary "+q.filterToggle} aria-expanded={filtersOpen} aria-controls="m03-queue-filters" onClick={()=>setFiltersOpen(open=>!open)}><SlidersHorizontal aria-hidden="true"/>{filtersInUse?fill(t.filtersActive,{n:String(filtersInUse)}):t.filters}</button>
+   <div id="m03-queue-filters" className={q.filters} data-open={filtersOpen||undefined}>
     <label>{t.fSearch}<input type="search" value={fSearch} onChange={e=>setFSearch(e.target.value)} placeholder={t.fSearchPlaceholder} autoComplete="off"/></label>
     {sel(t.fStation,fStation,setFStation,[...stations.map(s=>[s,stationName(s)] as [string,string]),["__none",t.noStation]])}
     {sel(t.fUrgency,fUrgency,setFUrgency,urgencies.map(u=>{const a=Object.values(ann).find(x=>(x.priority?.code??"__none")===u);return [u,u==="__none"?x2.unassessed:((locale==="fr"?a?.priority?.labelFr:a?.priority?.labelEn)??u)] as [string,string];}))}
@@ -320,12 +360,13 @@ export default function TriageQueueWorkspace(){
    </div>
    {feeMissing>0&&<p role="alert" className="form-note"><CreditCard aria-hidden="true"/>{c.feeMissing.replace("{n}",String(feeMissing))}</p>}
    {fPay==="released"&&atCashier>0&&<p role="note" className="form-note"><CreditCard aria-hidden="true"/>{c.cashierHidden.replace("{n}",String(atCashier))} <button type="button" className="button-quiet" onClick={()=>setFPay("cashier")}><ListPlus aria-hidden="true"/>{c.showCashier}</button></p>}
-   <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
+   <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{noteText}</p>
    {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
-    <p className="form-note">{visible.length} {t.results}</p>
+    <p className="form-note">{countText(visible.length,t.shown1,t.shownN)}</p>
     <div className={"list-rows-wrap "+q.rows}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-time="" data-label={t.arrived}><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td data-label={t.firstLook}>{look(r)}</td><td data-label={c.column}>{payment(r)}</td><td data-label={t.acuity}>{priorityOf(r)??x2.notAnnotated}</td><td data-label={x2.wait}>{wait(ann[r.caseId])}</td><td data-label={t.reassess}>{due(ann[r.caseId])}</td><td data-label={t.stage}>{stateLabel(r.stage,locale)}</td><td data-label={t.station}>{stationName(r.station)}</td><td data-label={t.assigned}>{r.assignee?t.yes:t.noneAssigned}</td><td data-label={t.actions}>{rowActions(r)}</td></tr>)}</tbody></table></div>
    </>}
+   <SignedPatients lang={locale==="fr"?"fr":"en"} canSend={canSend} signed={signed}/>
   </>}
   <dialog ref={dialogRef} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>
    {pending&&<form method="dialog" className="form-stack" onSubmit={e=>{e.preventDefault();confirmPending();}}>

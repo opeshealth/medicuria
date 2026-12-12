@@ -12,9 +12,9 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 79/45/3/12/2/12 |  |
 | M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 92/92/2/21/3/11 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 48/50/4/7/4/18 |  |
-| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 67/76/3/9/1/11 |  |
-| M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/14/5/4/1/8 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 49/59/4/7/5/20 |  |
+| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 68/77/3/9/1/11 |  |
+| M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/15/5/4/1/8 |  |
 | M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 11/15/2/1/1/15 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M08 Medication prescribing and reconciliation | 81 | 77 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
@@ -65,7 +65,7 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-391 service migrations; 99 attributed to one of the 20 modules; 292 belong to other modules or shared foundations (not listed here).
+393 service migrations; 99 attributed to one of the 20 modules; 294 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 
