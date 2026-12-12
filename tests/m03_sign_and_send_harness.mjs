@@ -382,6 +382,23 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      });
     }
    },
+   // The staff menu takes about 300px of a desktop window. The row's next step must be in view in what is left, without scrolling the
+   // list sideways: seen in the signed-in journey at 1280px, where "Start assessment" was outside the visible list.
+   async "the row's next step is in view beside the staff menu, without scrolling the list sideways"(view){
+    if(view.width<768)return;
+    for(const [lang,width] of [["en",768],["en",980],["fr",980],["en",1066],["fr",1140]]){
+     await visit(syntheticHospital({}),{lang,width,pathname:"/queue"},async c=>{
+      const link="__t.find('a',"+JSON.stringify(T[lang].resume)+")";
+      await c.until("!!"+link,"the next step of the row");
+      const inView=await c.ask("(e=>{const r=e.getBoundingClientRect(),w=e.closest('.list-rows-wrap').getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"+
+       "return r.left>=w.left-0.5&&r.right<=Math.min(w.right,innerWidth)+0.5&&!!hit&&(hit===e||e.contains(hit));})("+link+")");
+      assert.equal(inView,true,"the next step is inside the visible list ["+lang+" "+width+"]");
+      // The patient's name stays readable beside it: the pinned actions never cover the first column.
+      assert.equal(await c.ask("(()=>{const row="+link+".closest('tr'),a=row.cells[0].getBoundingClientRect(),z=row.cells[row.cells.length-1].getBoundingClientRect();return a.right<=z.left+0.5;})()"),true,"the name is not covered ["+lang+" "+width+"]");
+      await c.fits("on the queue");
+     });
+    }
+   },
    // D. The queue: one worded next step per row; where a signed patient is, is a state, not a button.
    async "the triage queue shows one next step per patient and where a signed patient is"(view,t){
     await visit(syntheticHospital({}),{...view,pathname:"/queue"},async c=>{

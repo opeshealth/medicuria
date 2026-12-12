@@ -19,6 +19,13 @@
    Words are never split; an emergency row carries a danger edge as well as its banner. */
 .rows tbody td{vertical-align:top;word-break:normal;overflow-wrap:normal;hyphens:manual}
 .rows tbody tr{cursor:default}
+/* The list has more columns than a desktop window leaves beside the staff menu, so it scrolls sideways. The actions stay pinned at its
+   end: the row's next step is in view at every width. Flat: a line, no shadow. */
+@media (min-width:768px){
+ .rows :is(thead th,tbody td):last-child{position:sticky;inset-inline-end:0;z-index:var(--z-base)}
+ .rows thead th:last-child{background:var(--canvas)}
+ .rows tbody td:last-child{border-inline-start:1px solid var(--border)}
+}
 @media (min-width:768px){.rows tbody tr[data-emergency]>td:first-child{border-inline-start:var(--space-1) solid var(--danger)}}
 @media (max-width:767px){.rows tbody tr[data-emergency]{border-inline-start:var(--space-1) solid var(--danger)}}
 .open{display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--link)}
