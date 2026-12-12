@@ -48,3 +48,31 @@ test("the nurse can escalate from the assessment, and the proxy lets ESCALATION_
  assert.match(nurse,/action:"ESCALATION_RAISED",extra:\{rationale/);
  assert.match(nurse,/data-escalate-prompt/);
 });
+
+// Review on PR #630: room air and on-oxygen readings are one sign. The newest of them is scored, with the oxygen context of that reading.
+test("the newest saturation is scored across room-air and on-oxygen readings", () => {
+ const at=m=>`2026-12-12T08:${String(m).padStart(2,"0")}:00Z`;
+ const r=triageNews([
+  {code:"SPO2_ROOM_AIR",value:"98",takenAt:at(10)},
+  {code:"SPO2_ON_OXYGEN",value:"98",takenAt:at(20)},
+  {code:"SPO2_ROOM_AIR",value:"90",takenAt:at(30)},
+ ]);
+ assert.equal(r.total,3,"room air 90% scores 3, no oxygen point");
+ assert.equal(r.response,"urgent");
+ // Out of time order in the list: the time decides, not the position.
+ const s=triageNews([{code:"SPO2_ROOM_AIR",value:"90",takenAt:at(30)},{code:"SPO2_ON_OXYGEN",value:"98",takenAt:at(20)}]);
+ assert.equal(s.total,3);
+ // On oxygen last: the oxygen point counts and the earlier room-air value does not.
+ const o=triageNews([{code:"SPO2_ROOM_AIR",value:"90",takenAt:at(10)},{code:"SPO2_ON_OXYGEN",value:"97",takenAt:at(20)}]);
+ assert.equal(o.total,2,"on oxygen scores 2; 97% on scale 1 scores 0");
+ assert.equal(o.points.SPO2_ROOM_AIR,undefined,"the replaced reading has no points");
+ // The doctor's view keeps one saturation for the score.
+ const src=readFileSync("apps/web/components/triage/QueueTriageRecord.tsx","utf8");
+ assert.match(src,/newsSign\(o\.code\)/);
+});
+
+// Review on PR #630: an escalation reason typed for one patient never stays on screen for the next one.
+test("the escalation form starts empty for each patient", () => {
+ const src=readFileSync("apps/web/components/triage/TriageAssessmentWorkspace.tsx","utf8");
+ assert.match(src,/<RecordedForVisit key=\{row\.caseId\}/,"the recorded section, which holds the escalation form, is keyed on the case");
+});

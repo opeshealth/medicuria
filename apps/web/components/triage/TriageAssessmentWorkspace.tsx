@@ -604,7 +604,7 @@ export function TriageAssessmentWorkspace(){
       {noticeLine("save")}
      </div>
     </form>
-    <RecordedForVisit t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
+    <RecordedForVisit key={row.caseId} t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
      escalation={{escalated:row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done"),failed:escalation?.caseId===row.caseId&&escalation.state==="failed",busy:busy==="escalate",disabled:!!busy,onEscalate:reason=>void escalate(reason)}}/>
     {signCardShown&&<div className={styles.card} id="m03-s03-sign"><h2><PenLine aria-hidden="true"/>{sendMode||pointsPending?t.signSendHeading:t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
      {pointsPending&&<div id="m03-s03-sign-wait"><StateMessage kind="loading" message={t.pointsLoading}/></div>}

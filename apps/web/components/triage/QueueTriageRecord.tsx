@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {showTime} from "../../lib/facility-profile";
 import {TriangleAlert} from "lucide-react";
 import {Badge,StateMessage} from "../dashboards/kit";
-import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
+import {NEWS_RESPONSE,newsSign,triageNews} from "../../lib/triage-news.mjs";
 import styles from "./TriageAssessmentWorkspace.module.css";
 const BASE="/api/clinical/triage/consultation/queue";
 const labels={
@@ -38,8 +38,8 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"
  if(record==="failed")return <StateMessage kind="error" message={t.viewFailed}/>;
  if(record==="none")return <StateMessage kind="empty" message={t.none}/>;
  if(record==="other")return <StateMessage kind="error" message={t.otherPatient}/>;
- // The latest reading of each sign, for the score; every reading stays listed below with its time.
- const latest=Object.values(record.observations.reduce<Record<string,Triage["observations"][number]>>((m,o)=>{const k=o.code;if(!m[k]||Date.parse(o.takenAt)>=Date.parse(m[k].takenAt))m[k]=o;return m;},{}));
+ // The latest reading of each sign (room-air and on-oxygen saturation are one sign), for the score; every reading stays listed below with its time.
+ const latest=Object.values(record.observations.reduce<Record<string,Triage["observations"][number]>>((m,o)=>{const k=newsSign(o.code);if(!m[k]||Date.parse(o.takenAt)>=Date.parse(m[k].takenAt))m[k]=o;return m;},{}));
  const news=triageNews(latest);
  const label=(code:string)=>VITALS[code]?.[lang==="fr"?1:0]??t.other;
  const declined=Array.isArray(record.declinedMeasurements)?record.declinedMeasurements:[];

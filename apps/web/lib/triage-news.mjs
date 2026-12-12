@@ -24,8 +24,19 @@ export function newsPointsOf(code,value){
  return calculateNews2({[key]:n}).total;
 }
 
+/** The sign a code belongs to: room-air and on-oxygen saturation are one sign. */
+export function newsSign(code){return SINGLE[code]==="spo2"?"SPO2":code;}
+
+/** One reading per sign: the newest by time taken, or the later one in the list when a time is missing. */
+function newestPerSign(rows){
+ const at=r=>{const t=Date.parse(r?.takenAt);return Number.isFinite(t)?t:-Infinity;};
+ const kept=new Map();
+ for(const r of rows){const k=newsSign(r.code),old=kept.get(k);if(!old||at(r)>=at(old))kept.set(k,r);}
+ return [...kept.values()];
+}
+
 export function triageNews(readings){
- const rows=Array.isArray(readings)?readings.filter(r=>r&&typeof r.code==="string"):[];
+ const rows=newestPerSign(Array.isArray(readings)?readings.filter(r=>r&&typeof r.code==="string"):[]);
  const input={},points={};
  for(const r of rows){
   const p=newsPointsOf(r.code,r.value);
