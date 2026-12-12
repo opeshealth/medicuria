@@ -9,7 +9,11 @@ await withIntakeBrowser(async({browser,origin})=>{
     const page=await context.newPage();page.setDefaultTimeout(7000);
     const errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
     await page.goto(origin+"/workforce/clinical/M03-S01");
-    await page.getByRole("link",{name:lang==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}).click();
+    // The queue no longer carries its own link to emergency intake: the sidebar is the one place for it (32b074062). The queue must
+    // not offer a second one, and the test opens the intake page at its own address.
+    await page.getByRole("heading").first().waitFor();
+    assert.equal(await page.getByRole("link",{name:lang==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}).count(),0);
+    await page.goto(origin+"/workforce/triage/emergency-intake");
     const receipt={patientId:"81111111-1111-4111-8111-111111111111",caseId:"82222222-2222-4222-8222-222222222222",identityStatus:"PROVISIONAL",stage:"ARRIVED",revision:1,replay:true};
     const bodies=[];const commits=new Set();
     await page.route("**/api/clinical/triage/emergency-intake",async route=>{
@@ -19,7 +23,7 @@ await withIntakeBrowser(async({browser,origin})=>{
     });
     const submit=page.locator('button[type="submit"]');
     await submit.click();
-    await page.getByRole("status").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
+    await page.getByRole("alert").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
     assert.equal(JSON.parse(bodies[0]).birthInformation,"UNKNOWN");
     assert.deepEqual(Object.keys(JSON.parse(bodies[0])).sort(),["arrivalMode","birthInformation","commandId","language"]);
@@ -43,14 +47,14 @@ await withIntakeBrowser(async({browser,origin})=>{
       return route.fulfill({json:{...receipt,caseId:"invalid"}});
     });
     await submit.click();
-    await page.getByRole("status").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
+    await page.getByRole("alert").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
     await page.getByRole("button",{name:lang==="fr"?"Enregistrer un autre patient":"Register a different patient"}).click();
     await page.getByRole("dialog").getByText(lang==="fr"?"Annuler":"Cancel",{exact:true}).click();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=rotated-test-session; Path=/; Secure; SameSite=Strict";});
     await submit.click();
-    await page.getByRole("status").filter({hasText:lang==="fr"?"Vérifiez l’arrivée précédente":"Check the previous arrival"}).waitFor();
+    await page.getByRole("alert").filter({hasText:lang==="fr"?"Vérifiez l’arrivée précédente":"Check the previous arrival"}).waitFor();
     assert.equal(malformedRequests,1,"changing the session must not retransmit the previous arrival");
     assert.equal(await page.locator("#ei-name").isEnabled(),true);
     assert.deepEqual(errors,[]);
