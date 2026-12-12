@@ -95,3 +95,4 @@ ConsultationOneTicketPgIntegrationTest
 ConsultationVisitOpenerPgIntegrationTest
 FacilityDayBoundaryPgIntegrationTest
 TriageSignAndSendPgIntegrationTest
+WorkflowRulesPgIntegrationTest

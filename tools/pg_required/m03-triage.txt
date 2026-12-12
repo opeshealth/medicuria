@@ -16,3 +16,4 @@ ConsultationOneTicketPgIntegrationTest
 TriageSignAndSendPgIntegrationTest
 ConsultationVisitOpenerPgIntegrationTest
 FacilityDayBoundaryPgIntegrationTest
+WorkflowRulesPgIntegrationTest

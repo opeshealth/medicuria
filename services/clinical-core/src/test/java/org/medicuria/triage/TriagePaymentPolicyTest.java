@@ -67,6 +67,18 @@ public final class TriagePaymentPolicyTest {
   ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.CALLED,null,null,3,TriageWorkflowBatchesTest.NOW,false,false,false,"NO_EMERGENCY_SIGNS","PAID",TriageWorkflowBatchesTest.NOW,false,null,null)),"already called is not looked up");
   var called=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED);
   ok(called.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(called.metadata().get("paymentState")),"emergency bypass without policy");
+  // Hospital workflow rules (V504): the first look and the payment before a routine call are settings; the decision is recorded on the case.
+  ok(TriageRoutineCallRefused.FIRST_LOOK.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,true,false))),"payment off, first look on: still refused without a first look");
+  var noLook=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,false,false);
+  ok(noLook.stage()==TriageCase.Stage.CALLED&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(noLook.metadata().get("paymentState")),"both off: called at once, payment recorded as not required");
+  var noPay=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),null,true,false);
+  ok(noPay.stage()==TriageCase.Stage.CALLED&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(noPay.metadata().get("paymentState")),"payment off: billing is not asked");
+  ok(TriageRoutineCallRefused.ASK.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,false,true))),"first look off, payment on: goes straight to the payment question");
+  var paidNoLook=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),new TriagePaymentClearance.Answer("PAID",true,"acc:9"),false,true);
+  ok(paidNoLook.stage()==TriageCase.Stage.CALLED&&"PAID".equals(paidNoLook.metadata().get("paymentState")),"first look off: paid patient is called without one");
+  ok(TriageRoutineCallRefused.NOT_CLEARED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),new TriagePaymentClearance.Answer("UNPAID",false,"acc:8"),true,true))),"both on behave as before");
+  var urgentAnyRules=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),null,true,true);
+  ok(urgentAnyRules.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgentAnyRules.metadata().get("paymentState")),"emergency bypass whatever the rules");
   System.out.println("TriagePaymentPolicyTest PASS: "+assertions+" assertions");
  }
  static String refusal(Runnable r){try{r.run();}catch(TriageRoutineCallRefused x){return x.code();}throw new AssertionError("expected refusal");}

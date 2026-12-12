@@ -1,5 +1,8 @@
 package org.medicuria.triage;
 
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -79,12 +82,28 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,RECHECK,Duration.ofMinutes(1)),Set.of(AGGREGATE),this,clock);
  }
 
+ /**
+  * The hospital's workflow rules (V504) that decide who reaches the doctor's queue: triage.triage_before_consultation,
+  * triage.signed_assessment_before_consultation and triage.payment_before_consultation. Emergencies never wait, whatever they say.
+  */
+ record Rules(boolean triageRequired,boolean signedRequired,boolean paymentRequired){
+  static final Rules ALL=new Rules(true,true,true);
+ }
  static Decision decide(boolean declaredEmergency,TriageCase c,boolean highestAcuity,Supplier<TriagePaymentClearance.Answer> clearance){
+  return decide(declaredEmergency,c,highestAcuity,clearance,Rules.ALL);
+ }
+ static Decision decide(boolean declaredEmergency,TriageCase c,boolean highestAcuity,Supplier<TriagePaymentClearance.Answer> clearance,Rules rules){
   if(declaredEmergency||highestAcuity||c!=null&&TriageQueueService.emergency(c))return new Decision(null,true,EMERGENCY_BYPASS);
-  if(c==null)return new Decision(AWAITING_TRIAGE,false,null);
+  if(c==null){
+   // Payment is cleared per visit, and a visit is opened at triage: without a case it can only be skipped, not checked.
+   if(rules.triageRequired()||rules.paymentRequired())return new Decision(AWAITING_TRIAGE,false,null);
+   return new Decision(null,false,TriageQueueService.PAYMENT_NOT_REQUIRED);
+  }
   // Owner flow 2026-12-09: a routine patient reaches the doctor's queue once triage is complete, i.e. the nurse has signed the assessment
   // (signing needs recorded vital signs or a documented narrative). A first reading alone no longer lists a patient who is still being triaged.
-  if(!c.assessedSigned())return new Decision(AWAITING_VITALS,false,null);
+  // Both are hospital settings (V504).
+  if(rules.signedRequired()&&!c.assessedSigned())return new Decision(AWAITING_VITALS,false,null);
+  if(!rules.paymentRequired())return new Decision(null,false,TriageQueueService.PAYMENT_NOT_REQUIRED);
   TriagePaymentClearance.Answer answer=clearance.get();
   if(answer==null||!answer.cleared())return new Decision(AWAITING_PAYMENT,false,answer==null?null:answer.state());
   return new Decision(null,false,answer.state());
@@ -104,8 +123,15 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   String priority=e.priorityCode()!=null?e.priorityCode():c==null?null:c.clinicianPriority();
   // The emergency answer is reached without asking M19 or the acuity store.
   boolean declared=e.emergency()||c!=null&&TriageQueueService.emergency(c);
-  return decide(declared,c,!declared&&highest(a,priority),()->payment.current(a,e.patient(),c.id()));
+  if(declared)return decide(true,c,false,()->null);
+  var r=rules;
+  var in=new Rules(WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_TRIAGE_BEFORE_CONSULTATION),
+   WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION),WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION));
+  return decide(false,c,highest(a,priority),()->payment.current(a,e.patient(),c.id()),in);
  }
+ /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
+ private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;
+ public ConsultationEligibility workflowRules(WorkflowRules.Reader reader){this.rules=Objects.requireNonNull(reader);return this;}
  private static ConsultationJdbc.NewEntry ready(ConsultationJdbc.NewEntry e,TriageCase c,Decision d){
   return new ConsultationJdbc.NewEntry(e.patient(),e.pointId(),e.source(),c==null?e.triageCaseId():c.id(),
    e.encounterId(),e.priorityCode()!=null||c==null?e.priorityCode():c.clinicianPriority(),

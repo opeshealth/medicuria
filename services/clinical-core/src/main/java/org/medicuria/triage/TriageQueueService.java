@@ -17,11 +17,24 @@ public final class TriageQueueService {
  }
  /** Routine call in the decided order: emergency bypass, then the first look, then the payment. The payment facts used are part of the audited case. */
  public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment){
+  return call(a,e,c,q,payment,true,true);
+ }
+ /** The payment state recorded when the hospital does not require payment before a routine call (workflow rule triage.payment_before_consultation off). */
+ public static final String PAYMENT_NOT_REQUIRED="NOT_REQUIRED";
+ /**
+  * As above, with the hospital's workflow rules (V504): {@code firstLookRequired} is triage.first_look_before_call and {@code paymentRequired} is
+  * triage.payment_before_consultation. A rule that is off is skipped and recorded on the case, so the audit shows why the call went ahead.
+  */
+ public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment,boolean firstLookRequired,boolean paymentRequired){
   return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_CALL",d->{
    d.require(TriageCase.Stage.WAITING);d.requireNotHeld();if(d.paused)throw new IllegalStateException("queue paused");
    if(emergency(c))record(d,q,"EMERGENCY_BYPASS",null);
+   else if(!paymentRequired){
+    if(firstLookRequired&&!d.metadata.containsKey("firstLook"))throw new TriageRoutineCallRefused(TriageRoutineCallRefused.FIRST_LOOK);
+    record(d,q,PAYMENT_NOT_REQUIRED,null);
+   }
    else{
-    if(!d.metadata.containsKey("firstLook"))throw new TriageRoutineCallRefused(TriageRoutineCallRefused.FIRST_LOOK);
+    if(firstLookRequired&&!d.metadata.containsKey("firstLook"))throw new TriageRoutineCallRefused(TriageRoutineCallRefused.FIRST_LOOK);
     if(payment==null)throw new TriageRoutineCallRefused(TriageRoutineCallRefused.ASK);
     if(!payment.cleared())throw new TriageRoutineCallRefused(switch(payment.state()){
      case "UNAVAILABLE"->TriageRoutineCallRefused.UNAVAILABLE;

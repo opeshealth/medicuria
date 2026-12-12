@@ -829,6 +829,8 @@
    "services/clinical-core/db/migration/V500__m03_one_live_ticket_and_queue_commands.sql",
    "services/clinical-core/db/migration/V501__m03_one_live_ticket_audit_backfill.sql",
    "services/clinical-core/db/migration/V502__patient_reference_binding_for_queue_and_round_tables.sql",
+   "services/clinical-core/db/migration/V503__triage_priority_second_check_setting.sql",
+   "services/clinical-core/db/migration/V504__clinical_workflow_rules.sql",
    "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
    "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
    "services/insurance-core/db/migration/V132__m39_cell_write_fence.sql",
@@ -1002,7 +1004,7 @@
    "services/staff-signin/db/migration/V002__password_only.sql",
    "services/staff-signin/db/migration/V003__row_security.sql"
   ],
-  "total": 394
+  "total": 396
  },
  "modules": [
   {
@@ -1063,7 +1065,7 @@
     "contracts": 4,
     "migrations": 7,
     "source": 49,
-    "tests": 59,
+    "tests": 60,
     "web": 20,
     "workflows": 5
    },
@@ -13692,6 +13694,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -13847,7 +13850,8 @@
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
     "tests/real_clinical_screen_browser.mjs",
-    "tests/triage_dashboard.test.mjs"
+    "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen",
@@ -14107,6 +14111,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -14518,6 +14523,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -14705,6 +14711,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -14952,6 +14959,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -15121,6 +15129,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -15290,6 +15299,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -15544,7 +15554,8 @@
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
     "tests/real_clinical_screen_browser.mjs",
-    "tests/triage_dashboard.test.mjs"
+    "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen_fields",
@@ -15600,7 +15611,8 @@
     "tests/r05_triage_officer.browser.mjs",
     "tests/r05_triage_officer_patterns.test.mjs",
     "tests/real_clinical_screen_browser.mjs",
-    "tests/triage_dashboard.test.mjs"
+    "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs"
    ],
    "trace_state": "candidate_links_present",
    "type": "screen_primary_action",
@@ -15951,6 +15963,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16120,6 +16133,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16289,6 +16303,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16458,6 +16473,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16627,6 +16643,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16796,6 +16813,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -16965,6 +16983,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -17134,6 +17153,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -17303,6 +17323,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -17472,6 +17493,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -17641,6 +17663,7 @@
     "tests/triage_acuity_policy_bff.test.mjs",
     "tests/triage_audit_integration.test.mjs",
     "tests/triage_dashboard.test.mjs",
+    "tests/triage_news.test.mjs",
     "tests/triage_stations.test.mjs"
    ],
    "trace_state": "candidate_links_present",

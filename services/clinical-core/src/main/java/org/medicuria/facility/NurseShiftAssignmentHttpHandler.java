@@ -49,7 +49,7 @@ public final class NurseShiftAssignmentHttpHandler implements HttpHandler {
    default->{if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}
   return b.append('"').toString();
  }
- static String render(Object o){
+ public static String render(Object o){
   if(o==null)return "null";
   if(o instanceof Map<?,?> m){StringBuilder b=new StringBuilder("{");boolean f=true;for(var e:m.entrySet()){if(!f)b.append(',');f=false;b.append(json(String.valueOf(e.getKey()))).append(':').append(render(e.getValue()));}return b.append('}').toString();}
   if(o instanceof List<?> l){StringBuilder b=new StringBuilder("[");boolean f=true;for(var e:l){if(!f)b.append(',');f=false;b.append(render(e));}return b.append(']').toString();}

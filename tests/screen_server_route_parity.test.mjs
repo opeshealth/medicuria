@@ -166,6 +166,7 @@ const MODULES=[
  {proxy:"scheduling",policy:"lib/scheduling/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"scheduling-core",contracts:["medicuria-m02-scheduling-v1.yaml"]},
  {proxy:"specialty",policy:"lib/specialty/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"specialty-core",contracts:[]},
  {proxy:"billing-and-cashier",policy:"lib/billing-and-cashier/proxy-policy.ts",allow:m=>m.isAllowed,up:(m,_,r)=>m.upstreamPath(r),service:"operations-core",contracts:["medicuria-operations-m19-billing-v1.json"]},
+ {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json"],routes:2}, // one path, read and change
  {proxy:"blood-bank",policy:"lib/blood-bank/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"operations-core",contracts:[]},
  {proxy:"devices-and-gateways",policy:"lib/devices-and-gateways/proxy-policy.mjs",allow:m=>m.allowed,up:(_,__,r)=>"/api/v1/operations/M36/"+r,service:"operations-core",contracts:[]},
  {proxy:"beds",policy:"lib/beds/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),handlers:"clinical-core",contracts:["medicuria-m04-bed-occupancy-v1.json","medicuria-m04-adt-workflow-v1.json","medicuria-m040506-restricted-v1.json"]},
@@ -307,7 +308,7 @@ test("the regex expander produces concrete routes the policy itself accepts",asy
 test("A. every route a proxy allows is served by the module (known gaps can only shrink)",async()=>{
  const gaps=(await proxyGaps()).filter(g=>!g.startsWith("screen "));
  const known=Object.keys(KNOWN_GAPS).filter(k=>!k.startsWith("screen "));
- for(const spec of MODULES)assert.ok((ENUMERATED[spec.proxy]??0)>=3,spec.proxy+": the allow-list was not enumerated ("+(ENUMERATED[spec.proxy]??0)+" routes)");
+ for(const spec of MODULES)assert.ok((ENUMERATED[spec.proxy]??0)>=(spec.routes??3),spec.proxy+": the allow-list was not enumerated ("+(ENUMERATED[spec.proxy]??0)+" routes)");
  if(process.env.PARITY_REPORT)console.log(JSON.stringify(ENUMERATED));
  assert.deepEqual(gaps.filter(g=>!known.includes(g)),[],"new proxy routes with no server route");
  assert.deepEqual(known.filter(k=>!gaps.includes(k)),[],"fixed: remove these from KNOWN_GAPS");
