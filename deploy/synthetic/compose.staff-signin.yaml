@@ -30,6 +30,8 @@ services:
     networks: [backend]
     hostname: staff-signin
     read_only: true
+    # Spring Boot's embedded Tomcat needs a writable scratch folder; the rest of the disk stays read-only.
+    tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     volumes:
