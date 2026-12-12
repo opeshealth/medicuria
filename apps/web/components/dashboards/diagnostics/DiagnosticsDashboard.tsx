@@ -11,6 +11,7 @@ import {stashOrder,stashDispense} from "../../pharmacy/task-context";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
+import {labPrintPath} from "../../../lib/lab/events";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -408,6 +409,40 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
 }
 
 // ---------------- laboratory ----------------
+/** Every laboratory order of one patient, each with its preview and, once results exist, the existing correction screen. */
+function PatientTests({patient,name,t,lang,onClose}:{patient:string;name:string;t:T;lang:Lang;onClose:()=>void}){
+ const fr=lang==="fr",l=t.laboratory,c=l.cols;
+ const [orders,setOrders]=useState<Row[]|null>(null);const [failed,setFailed]=useState(false);
+ useEffect(()=>{
+  const controller=new AbortController();setOrders(null);setFailed(false);
+  fetch("/api/lab/proxy/patients/"+patient+"/orders",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
+   .then(async res=>{const body=await res.json() as {orders?:Row[]};if(!res.ok||!Array.isArray(body.orders))throw new Error();setOrders(body.orders);})
+   .catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+  return ()=>controller.abort();
+ },[patient]);
+ const actions=(r:Row)=>{
+  const order=String(r.orderId??"");
+  if(!UUID_RE.test(order))return <span>—</span>;
+  const fix=r.status==="PROCESSED"?"M11-S07":r.status==="VERIFIED"?"M11-S09":null;
+  return <span className={styles.moreActions}>
+   {r.status==="VERIFIED"?<a className={styles.chipPrimary} href={labPrintPath(order)} target="_blank" rel="noopener">{fr?"Aperçu":"Preview"}</a>
+    :<Link className={styles.chipPrimary} href={"/workforce/laboratory/orders/"+order}>{fr?"Aperçu":"Preview"}</Link>}
+   {fix&&<RowChip screen={fix} onNavigate={()=>handoffLabTask(fix,{order})} variant="secondary">{fr?"Proposer une correction":"Suggest correction"}</RowChip>}
+  </span>;
+ };
+ return <Panel id="diag-lab-patient" span={12} icon={TestTubes} title={(fr?"Examens de ":"Tests of ")+name}
+  action={<button type="button" className={styles.chipAction} onClick={onClose}><X aria-hidden="true"/>{fr?"Fermer":"Close"}</button>}>
+  {failed?<StateMessage kind="unavailable" message={fr?"La liste des examens n’a pas pu être lue.":"The patient’s tests could not be read."}/>
+  :orders===null?<p role="status">{fr?"Chargement…":"Loading…"}</p>
+  :<Rows t={t} lang={lang} screen="M11-S01" phase={orders.length?"ready":"empty"} caption={(fr?"Examens de ":"Tests of ")+name} rows={orders} rowKey={r=>show(r.orderId)} columns={[
+    {key:"requested",label:c.raised,render:r=>when(lang,r.requestedAt)},
+    {key:"tests",label:l.tests,render:r=><strong>{(Array.isArray(r.testCodes)?r.testCodes:[]).map(x=>plainCode(x,lang)).join(", ")||"—"}</strong>},
+    {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
+    {key:"status",label:c.state,render:r=>(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang)},
+    {key:"act",label:"Action",render:actions}]}/>}
+ </Panel>;
+}
+
 function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const fr=lang==="fr";
  const l=t.laboratory,c=l.cols,v=labView(reads,now),g=TARGETS.laboratory;
@@ -416,6 +451,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const [overdueOnly,setOverdueOnly]=useState(false);
  const [search,setSearch]=useState("");
  const [filter,setFilter]=useState<""|"urgent"|"routine"|"verify">("");
+ const [opened,setOpened]=useState("");
  const patientName=usePatientNames([...v.toCollect,...v.bench].map(r=>typeof r.patientId==="string"?r.patientId:null));
  const filteredCritical=useMemo(()=>{
   const term=critSearch.trim().toLowerCase();
@@ -501,13 +537,15 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
      <Rows t={t} lang={lang} screen={g.bench} phase={queuePhase} capped={(reads.bench as Read)?.capped} caption={fr?"File des échantillons":"Sample queue"} rows={shownRows}
       filteredEmpty={queue.length>0&&shownRows.length===0} rowKey={r=>show(r.specimenId??r.orderId)} rowTone={r=>isUrgent(r)?"urgent":undefined} columns={[
       {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
-      {key:"patient",label:l.patient,render:r=><strong>{patientName(r.patientId)}</strong>},
+      {key:"patient",label:l.patient,render:r=>{const id=String(r.patientId??"");return UUID_RE.test(id)
+       ?<button type="button" className={styles.pick} aria-pressed={opened===id} onClick={()=>setOpened(opened===id?"":id)}>{patientName(id)}</button>:<strong>{patientName(r.patientId)}</strong>;}},
       {key:"tests",label:l.tests,render:r=>onBench(r)?<span className={styles.cell}><span className={styles.mono}>{show(r.accessionNo)}</span><span>{show(r.specimenTypeCode)}</span></span>:tests(r)},
       {key:"status",label:c.state,render:stageOf},
       {key:"waiting",label:l.waiting,numeric:true,render:r=>{const mins=elapsedMinutes(onBench(r)?r.receivedAt:r.requestedAt,now);return <span className={styles.waitValue}>{mins===null?"—":formatDuration(mins,lang)}</span>;}},
       {key:"act",label:fr?"Prochaine étape":"Next step",render:nextStep}]}/>
     </Panel>
    </div>
+   {opened&&<div className={styles.lab} data-span={12}><PatientTests patient={opened} name={patientName(opened)} t={t} lang={lang} onClose={()=>setOpened("")}/></div>}
    <Panel id="diag-lab-status" span={4} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
     <StatusRows label={l.statusTitle} t={t} rows={v.statuses.map(x=>({key:x.status,label:(l.status as Record<string,string>)[x.status]??x.status,phase:x.phase,count:x.count,capped:x.capped,
      tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
