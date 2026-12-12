@@ -1,7 +1,8 @@
 /**
  * M33 screens HTTP core (framework-free, fail closed). Identity comes ONLY from the verified staff
  * session (resolveAdminIdentity -> verifiedOperationsSession). Bodies carrying identity/scope fields
- * are rejected. Reuses the strictness conventions of grant-admin-http.mjs.
+ * are rejected. Reuses the strictness conventions of grant-admin-http.mjs. Every read is refused (403)
+ * unless the person holds an authority that works with that list; writes are decided by the database.
  */
 import {GrantAdminError} from "./grant-admin-service.mjs";
 export {resolveAdminIdentity} from "./grant-admin-http.mjs";
@@ -53,6 +54,29 @@ const note=(v,min,max=1000)=>{
  return v.trim();
 };
 
+// Every read lists other people's accounts, privileges, sessions or emergency access: a signed-in member of
+// staff is not enough. Each needs one of the authorities the write functions already check, by the same
+// names: m33s_authority (m33_authorities) for the screens, bg_assert_authority (bg_authorities) for emergency access.
+const SCREENS_ANY=["ONBOARD","VERIFY","PRIV_REQUEST","PRIV_APPROVE","SESSION_REVOKE"];
+const READS={
+ accounts:{list:"listAccounts",ask:"screensAuthority",any:["ONBOARD","VERIFY","PRIV_REQUEST"]},
+ roles:{list:"listRoles",ask:"screensAuthority",any:["ONBOARD","VERIFY"]},
+ privileges:{list:"listPrivileges",ask:"screensAuthority",any:["PRIV_REQUEST","PRIV_APPROVE"]},
+ procedures:{list:"listProcedures",ask:"screensAuthority",any:["PRIV_REQUEST","PRIV_APPROVE"]},
+ sessions:{list:"listSessions",ask:"screensAuthority",any:["SESSION_REVOKE"]},
+ audit:{list:"listAudit",ask:"screensAuthority",any:SCREENS_ANY},
+ "break-glass":{list:"listBreakGlass",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},
+ "break-glass-eligible":{list:"listBgEligible",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},
+ "break-glass-audit":{ask:"breakGlassAuthority",any:["REVIEW"]},
+};
+/** The authorities this person holds, as answered by the service. Denied unless the service positively answers a list of names. */
+async function held(service,ask,identity){
+ if(typeof service[ask]!=="function")throw new GrantAdminError("authority_denied",403);
+ const names=await service[ask](identity);
+ if(!Array.isArray(names))throw new GrantAdminError("authority_denied",403);
+ return names;
+}
+
 /** @returns {Promise<{status:number,body:object}>} */
 export async function handleScreens({method,segments,body,idempotencyKey,identity,service}){
  try{
@@ -60,11 +84,14 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
   if(!service)throw new GrantAdminError("m33_not_configured",503);
   const route=segments.join("/");
   if(method==="GET"){
-   const lists={accounts:"listAccounts",privileges:"listPrivileges",sessions:"listSessions",audit:"listAudit",
-    "break-glass":"listBreakGlass","break-glass-eligible":"listBgEligible",procedures:"listProcedures",roles:"listRoles"};
-   if(Object.hasOwn(lists,route))return {status:200,body:{items:await service[lists[route]](identity)}};
+   if(!Object.hasOwn(READS,route))throw new GrantAdminError("route_denied",404);
+   const read=READS[route];
+   const names=await held(service,read.ask,identity);
+   if(!read.any.some(name=>names.includes(name)))throw new GrantAdminError("authority_denied",403);
    if(route==="break-glass-audit")return {status:200,body:await service.readBreakGlassAudit(identity)};
-   throw new GrantAdminError("route_denied",404);
+   // A reviewer reads the whole queue. A person who may only request emergency access reads their own grants, to follow or end them.
+   if(route==="break-glass")return {status:200,body:{items:await service.listBreakGlass(identity,{everyone:names.includes("REVIEW")})}};
+   return {status:200,body:{items:await service[read.list](identity)}};
   }
   if(method==="POST"){
    if(route==="accounts")return {status:201,body:await service.submitAccount(identity,parseAccount(body,idempotencyKey))};
