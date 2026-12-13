@@ -72,6 +72,16 @@ test("cashier home in French",()=>{
  assert.match(html,/Encaisser le suivant/);assert.match(html,/À encaisser, par catégorie/);assert.match(html,/18\s000\sFCFA/);
  assert.doesNotMatch(html,/Take next payment|Quick actions|Latest receipts/);
 });
+// Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
+test("cashier home: the six drawn quick actions, Print a report last, opening the drawn Reports page",()=>{
+ for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Cover & permission","Print a report"]],["fr",["Encaisser un paiement","Ma session de caisse","Réimprimer ou rembourser","Vérifier un prix","Couverture et accord","Imprimer un rapport"]]]){
+  const html=cashier(base,lang),start=html.indexOf('data-finance-card="quick"'),quick=html.slice(start,html.indexOf("</ul>",start));
+  assert.deepEqual([...quick.matchAll(/<span>([^<]*)<\/span><\/a>/g)].map(m=>m[1].replaceAll("&amp;","&")),words,lang);
+  assert.match(quick,/<a[^>]*href="\/workforce\/billing\/billing-account\?tab=reports"[^>]*>[\s\S]*?<span>(?:Print a report|Imprimer un rapport)<\/span><\/a><\/li>$/);
+ }
+ // Without billing open to the session the action is not offered (a home grants nothing).
+ assert.doesNotMatch(cashier(base,"en",{M20:"available",M28:"available"}),/Print a report/);
+});
 test("cashier home: with categories in the read, the chart shows them",()=>{
  const items=unpaid.data.items.map((r,i)=>({...r,orderCategory:i?"LAB_TEST":"CONSULTATION"}));
  const html=cashier({...base,unpaid:R({total:2,items})});

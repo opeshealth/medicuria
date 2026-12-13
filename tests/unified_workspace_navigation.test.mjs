@@ -300,6 +300,44 @@ test("top bar: lock-screen button (PIN screen lock, session-lock fallback), seal
  // The name is not repeated as a title when the sign-in name already is the job title.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"JOB-DOCTOR",user:"Doctor"}}),/data-shell-job-title/);
 });
+// Added 2026-12-13 (side-by-side check against 1-cashier-billing-finance.html): under the hospital and its seal the bar shows the drawn line of each finance job.
+test("cashier, billing officer and finance manager bars: the hospital seal and name over the drawn line, in English and French",()=>{
+ for(const [profile,en,fr] of [["R25","Cashier","Caisse"],["JOB-CASHIER","Cashier","Caisse"],["R26","Billing and insurance","Facturation et assurance"],["JOB-BILLINGANDINSURANCEOFFICER","Billing and insurance","Facturation et assurance"],["JOB-FINANCEMANAGER","Finance","Finances"]]){
+  for(const [language,line] of [["en",en],["fr",fr]]){
+   const bar=render({language,statuses:allAvailable(),extra:{roleProfile:profile}}).match(/<header[\s\S]*?<\/header>/)[0];
+   assert.match(bar,new RegExp('data-shell-place="true"><img class="placeSeal"[^>]*><span><strong>Synthetic facility</strong><span data-shell-department="true">'+line+'</span>'),profile+" "+language);
+   assert.doesNotMatch(bar,/>Revenue<|>Recettes</,profile+": not the work area");
+  }
+ }
+ // The hospital comes from the facility profile only: nothing in the menus names a hospital.
+ assert.doesNotMatch(JSON.stringify(nav.drawn),/Padre Pio/);
+});
+// Added 2026-12-13 (side-by-side check against 5-pharmacy.html): the pharmacist's own drawn shell; nothing of the common bar is lost.
+test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode button, bell, hospital button, the person; language, lock and server in the menu",()=>{
+ for(const [language,words,scan,lang,lock] of [["en","Search patient, prescription, medicine, or scan barcode...","Scan barcode. Not available yet: no barcode scanner is connected","EN, show this page in English","Lock screen"],
+  ["fr","Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres...","Scanner un code-barres. Pas encore disponible : aucun lecteur de codes-barres n’est connecté","EN, afficher cette page en anglais","Verrouiller l’écran"]]){
+  for(const profile of ["R11","JOB-PHARMACIST"]){
+   const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile,user:"Synthetic Pharmacist"}}),bar=html.match(/<header[\s\S]*?<\/header>/)[0];
+   assert.match(html,/<div class="shell"[^>]*data-drawn-bar=""/,profile);
+   assert.match(sidebar(html),/<div class="sideBrand" aria-hidden="true" data-drawn-logo=""><img[^>]*height="44"/,"the white logo at the top of the sidebar");
+   assert.doesNotMatch(bar,/class="brand"|data-shell-place|class="onlineWord"|data-bar-lang|data-shell-lock[ >=]/,"the drawn bar has no wordmark, place, server chip, language or lock");
+   assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.?()]/g,"\\$&")+'</span></button>'));
+   assert.match(bar,new RegExp('<button type="button" class="barScan" aria-disabled="true" aria-label="'+scan+'"'),"the barcode button says why it does nothing");
+   assert.match(bar,/<button type="button" class="hospitalPick" aria-disabled="true" aria-label="(?:Hospital|Hôpital): Synthetic facility\. [^"]+"[^>]*data-shell-hospital="true"><svg[\s\S]*?<\/svg><span>Synthetic facility<\/span><svg/);
+   assert.match(bar,/<span class="avatar" aria-hidden="true" data-drawn-avatar=""><svg/);
+   assert.match(bar,/<span class="profileName">Synthetic Pharmacist<\/span><span class="profileTitle" data-shell-job-title="true">/);
+   // Still reachable from the account menu: language, lock, the server state and sign-out.
+   assert.match(bar,new RegExp('data-menu-lang[\\s\\S]*aria-label="'+lang+'"'));
+   assert.match(bar,/data-shell-lock-menu/);assert.match(bar,/data-shell-signout-menu/);
+   assert.match(bar,language==="en"?/class="menuConnection"[^>]*><svg[\s\S]*?<\/svg><span>Server: (?:<!-- -->)?Online<\/span>/:/class="menuConnection"[^>]*><svg[\s\S]*?<\/svg><span>Serveur : (?:<!-- -->)?En ligne<\/span>/);
+   assert.ok(bar.includes(lock));
+  }
+ }
+ // The menu, CSS and layout: the bar sits right of a full-height sidebar on a desktop; other drawn jobs keep the common bar.
+ assert.match(css,/@media\(min-width:1280px\)\{\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:100dvh\}/);
+ assert.match(css,/\.shell\[data-drawn-bar\] \.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}/);
+ for(const profile of ["R01","R15","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);
+});
 test("the critical-results count is read only when its page is on the menu, and a failed read never shows zero",()=>{
  assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open";/);
  assert.match(source,/if\(!criticalGroup\)\{setCriticalCount\(null\);return;\}/);

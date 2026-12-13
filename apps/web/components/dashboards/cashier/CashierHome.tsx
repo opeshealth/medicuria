@@ -51,7 +51,8 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const catName=(c:string)=>CATEGORY[c]?.[lang==="fr"?1:0]??words(c);
 
  const quick:[string,typeof Banknote,string,string|undefined][]=[["take",Banknote,t.takePayment,desk],["shift",Clock,t.myShift,shiftHref],["reprint",Receipt,t.reprint,refundHref],
-  ["price",Tags,t.checkPrice,billingHref(statuses,"setup")],["cover",ShieldCheck,t.cover,screenHref(statuses,"M20-S01")],["report",Printer,t.printReport,screenHref(statuses,"M28-S04")]];
+  ["price",Tags,t.checkPrice,billingHref(statuses,"setup")],["cover",ShieldCheck,t.cover,screenHref(statuses,"M20-S01")],["report",Printer,t.printReport,billingHref(statuses,"reports")]];
+ // "Print a report" opens the cashier's drawn Reports page (sidebar Reports, ?tab=reports), as the drawing's sixth quick action does.
  const alerts:Task[]=[
   ...(emergencies?[{key:"emergency",icon:TriangleAlert,title:plural(t.emergencyWaitingOne,t.emergencyWaiting,emergencies),sub:t.treatFirst,href:desk,tone:"urg" as const}]:[]),
   ...(src.shifts?.phase==="ready"&&!myShift?[{key:"shift",icon:Lock,title:t.shiftClosed,sub:t.shiftClosedSub,href:shiftHref,tone:"warn" as const}]:[]),
