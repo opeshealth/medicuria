@@ -186,7 +186,7 @@ jobs:
       - name: Workspaces from the drawings (finance homes, pharmacy pages, letterhead, screen lock, sample data seed)
         run: >-
           node --test tests/finance_homes.test.mjs tests/pharmacy_detail_pages.test.mjs tests/pharmacy_stock_pages.test.mjs
-          tests/print_universal_letterhead.test.mjs tests/screen_lock.test.mjs tests/seed_drawings.test.mjs tests/lab_drawn_pages.test.mjs tests/doctor_home_drawing.test.mjs tests/doctor_queue_row_words.test.mjs
+          tests/print_universal_letterhead.test.mjs tests/screen_lock.test.mjs tests/seed_drawings.test.mjs tests/lab_drawn_pages.test.mjs tests/doctor_home_drawing.test.mjs tests/doctor_drawn_pages.test.mjs tests/doctor_queue_row_words.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
