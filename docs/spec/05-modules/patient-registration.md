@@ -1,0 +1,100 @@
+# Patient registration
+
+**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+
+## Purpose
+
+Registers each patient once, finds them again, keeps their identifiers and merges duplicates without losing either history.
+
+## Who uses it
+
+- Jobs (approved job-roles mapping, 10 December): Medical records officer, Receptionist.
+- Users named in the source architecture: Registration officer; identity steward.
+- A person sees only the menu items, panels and records their job and assignment allow.
+
+## Screens
+
+Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+
+| Screen | Address | What it holds | Main action |
+|---|---|---|---|
+| Patient search | `/workforce/patients/patient-search` | Identifier, name, birth date or estimated age, contact, match confidence | Open selected patient |
+| New patient registration | `/workforce/patients/new-patient-registration` | Names, identifiers and issuer, birth date or estimated flag, relevant demographic fields, contacts, address, language | Register patient |
+| Patient identity profile | `/workforce/patients/patient-identity-profile` | Identifiers, demographic source, contacts, verification status, duplicate flags | Request demographic correction |
+| Demographic correction | `/workforce/patients/demographic-correction` | Current and proposed values, source, reason, effective time | Submit correction |
+| Duplicate identity review | `/workforce/patients/duplicate-identity-review` | Candidate records, distinguishing identifiers, encounters, merge impact | Propose merge |
+| Merge approval and lineage | `/workforce/patients/merge-approval-and-lineage` | Survivor, absorbed record, reference changes, approvals, reversal history | Approve reviewed merge |
+| Global patient search | `/workforce/workspace/global-patient-search` | Identifiers, demographics, scope and permitted matching results | Open verified patient context |
+
+## Main workflows
+
+- Life cycle: provisional → identified → merged; reversible reviewed merge; IDs never reassigned.
+- Search before registration; possible matches require comparison; provisional identities remain visibly provisional; merge requires independent review and must preserve both histories.
+- Health IDs come from OHN (national Health ID and patient index). Medicuria stores the OHN Health ID as an identifier from that issuer and never invents one. Lookup and link go through the OHN exchange connection, which is off by default (`programmes.health_id_link`).
+- Sex is male or female. It may be left empty only in emergency (unidentified) or mass-casualty quick registration; it is then shown as "Not recorded" and is never an option in a list. Statistics count it as missing data. Older records are not rewritten.
+- Emergency registration never requires an invented name or birth date.
+- Check-in by QR code with no account (owner, 12 December): staff create a consultation point, Medicuria shows its QR code, the patient scans it and enters their details, joins the queue and is called for vitals. The routine payment rule and the emergency bypass apply.
+- Cross-module journey led from here: Outpatient visit.
+- Printed output owned here: patient identity card.
+
+## Settings
+
+Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+
+| Setting key | Meaning | Default |
+|---|---|---|
+| `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` |
+| `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` |
+| `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` |
+| `m01.identityProof.intakeMinutes` | Time to use a proof for a new booking (minutes) | `30` |
+| `m01.identityProof.verifiedPurposes` | Purposes that need a verified identity | none (entered at installation) |
+| `m01.identityProof.evidenceKinds` | Accepted identity checks | `"DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD"` |
+| `m01.identityProof.documentTypes` | Accepted identity documents | `"NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERM...` |
+
+Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+
+| Rule | Setting | Default | Today | Reason |
+|---|---|---|---|---|
+| A second clerk must verify an identity the first clerk registered | `workflowRules.registration.verifier_differs_from_registrar` | Off | hardcoded | The clerk sees the identity document at the desk. Which purposes need a verified identity is already a setting. |
+| A patient merge (and unmerge) is decided by a second person | `workflowRules.registration.merge_second_person` | On | hardcoded | A wrong merge mixes two patients' records; records-management norm. Administrator may switch off. |
+| Patient searches allowed per minute per user (zero refuses every search) | `registration.search_rate_per_minute` | 30 | environment value | Today an environment value only; zero blocks search on a fresh install. |
+
+Refuses until configured (installation must supply a value):
+
+- Patient search limit zero: search refused. The installation supplies: 30 per minute as the starting value.
+
+Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+
+## Safety
+
+- Hazards this module helps control (architecture hazard register): Wrong patient/action.
+- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+
+## Current state
+
+- Partly built. Registration code in clinical-core (about 3,400 lines), 9 migrations, 3 contracts. Emergency arrival is used in the proven first workflow. The OHN Health ID link is a fail-closed adapter.
+- Acceptance: 0 of 47 items in `registers/acceptance/modules/patient-registration.json` are verified. Engineering accepted: no.
+
+## Known gaps
+
+- QR self check-in code exists (poster, self-registration form, arrival handler) but has not been run; it answers "not configured" until the self check-in actor and facility are set at installation.
+- Identity verification needs a second clerk and merges need a second person; both become settings (see Settings).
+- The patient search limit is an environment value; zero refuses every search.
+- Check the code, contracts, database checks and demo data against the male/female rule.
+
+## Open decisions for the owner
+
+- Should the QR self check-in actor and facility become hospital settings instead of installation environment values?
+
+## Traceability
+
+| Item | Values |
+|---|---|
+| Module ID | M01 |
+| File stem | patient-registration |
+| Issue #71 gate | not gated |
+| Contracts (`contracts/openapi/`) | medicuria-m01-identity-extensions-fail-closed-v1.json, medicuria-m01-patient-attributes-v1.json, medicuria-m01-patient-registry-v1.json, medicuria-registration-draft.yaml, medicuria-registration-release-gate.yaml |
+| Screens | M01-S01, M01-S02, M01-S03, M01-S04, M01-S05, M01-S06, G-S05 |
+| Requirement IDs (`registers/acceptance/specifications/patient-registration.json`) | M01-SPEC-LIFECYCLE, M01-UX-PERSONAS, M01-UX-WORKFLOW, M01-S01-FIELDS, M01-S01-ACTION, M01-S02-FIELDS, M01-S02-ACTION, M01-S03-FIELDS, M01-S03-ACTION, M01-S04-FIELDS, M01-S04-ACTION, M01-S05-FIELDS, M01-S05-ACTION, M01-S06-FIELDS, M01-S06-ACTION, M01-FLOW-W01, M01-PRINT-P01, M01-SAFETY-H01, M01-UX01, M01-UX02, M01-UX03, M01-UX04, M01-UX05, M01-UX06, M01-UX07, M01-UX08, M01-UX09, M01-UX10, M01-ARCH-001 |
+| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W01, PLATFORM-P01, PLATFORM-H01 |
+| Other acceptance items (`registers/acceptance/modules/patient-registration.json`) | M01-LIFECYCLE, M01-GATE-FUNCTIONAL, M01-GATE-API, M01-GATE-DATABASE, M01-GATE-WEB, M01-GATE-NATIVE, M01-GATE-SECURITY, M01-GATE-RELIABILITY, M01-GATE-INTEGRATION, M01-GATE-REPORTS, M01-GATE-OPERATIONS, M01-GATE-CLINICAL |

@@ -1,0 +1,98 @@
+# Identity and access
+
+**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+
+## Purpose
+
+Signs staff in with their staff ID and password or PIN, assigns jobs, grants and revokes access, handles emergency (break-glass) access, and provides the shared workspace screens.
+
+## Who uses it
+
+- Jobs (approved job-roles mapping, 10 December): Access administrator.
+- Users named in the source architecture: Security administrator; credentialing approver.
+- A person sees only the menu items, panels and records their job and assignment allow.
+
+## Screens
+
+Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+
+| Screen | Address | What it holds | Main action |
+|---|---|---|---|
+| Workforce accounts | `/workforce/access/workforce-accounts` | Identity, account status, organization, roles and expiry | Open workforce account |
+| Account onboarding and verification | `/workforce/access/account-onboarding-and-verification` | Identity evidence, organization, contact, employment reference and verifier | Activate verified account |
+| Role and permission policy | `/workforce/access/role-and-permission-policy` | Role, actions, tenant scope, department, purpose and restrictions | Submit policy change |
+| Clinical privilege review | `/workforce/access/clinical-privilege-review` | Credentials, authorized procedures, dates, evidence and approver | Approve scoped privilege |
+| Access reviews and revocation | `/workforce/access/access-reviews-and-revocation` | Current grants, usage, reviewer, revocation scope and effective time | Revoke selected access |
+| Sessions and authentication security | `/workforce/access/sessions-and-authentication-security` | Active sessions, authenticators, last activity, local grants and revocation status | Revoke session |
+| Emergency access review | `/workforce/access/emergency-access-review` | Named actor, patient scope, reason, duration, actions and retrospective reviewer | Record emergency access review |
+| Sign in | `/workforce/workspace/sign-in` | Organization, identity, authentication method, local service availability | Authenticate |
+| MFA and account recovery | `/workforce/workspace/mfa-and-account-recovery` | Challenge, approved recovery method, expiry and safe retry | Verify challenge |
+| Facility role and shift selection | `/workforce/workspace/facility-role-and-shift-selection` | Permitted facility, role, shift and active scope | Enter selected workspace |
+| Role home and task hub | `/workforce/workspace/role-home-and-task-hub` | Assigned work, urgent exceptions, quick actions, service status and secondary statistics | Open assigned task |
+| Personal settings and accessibility | `/workforce/workspace/personal-settings-and-accessibility` | Language, time display, density, accessibility preferences and notification choices | Save preferences |
+| Session lock and reauthentication | `/workforce/workspace/session-lock-and-reauthentication` | Named account, safe draft status, reason and reauthentication | Resume session |
+| Access denied and access request | `/workforce/workspace/access-denied-and-access-request` | Safe reason, request reference, support route and permitted access request | Request authorized review |
+| Emergency access request | `/workforce/workspace/emergency-access-request` | Named actor, patient scope, permitted reason, duration and acknowledgement | Activate policy-approved access |
+| Help and support | `/workforce/workspace/help-and-support` | Contextual guide, accessible help, support contact and redacted incident reference | Open support request |
+| Not found or retired feature | `/workforce/workspace/not-found-or-retired-feature` | Safe navigation context, replacement route where authorized and support reference | Return to permitted workspace |
+
+## Main workflows
+
+- Life cycle: invited → verified → credentialed → active → revoked; role/privilege approval and expiry.
+- Verify workforce, grant scoped and expiring access, review and revoke; privileged access is independently approved.
+- Sign-in is the existing staff ID with password or PIN, through the staff sign-in service and the platform's own issuer. No Keycloak (owner, 12 December).
+- 39 approved jobs plus an assignment (facility, department, ward, shift) replace the 191 demo accounts; one merged home per job; nobody sees or fetches what they may not access (owner, 10 December).
+- Emergency access: 30 minutes, reason required, visible banner, reviewed afterwards by a different person; must exist before go-live (owner, 9 December).
+- This file also holds the shared workspace screens (sign-in, role home, session lock, access denied, emergency access request, help, not found).
+
+## Settings
+
+Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+
+| Setting key | Meaning | Default |
+|---|---|---|
+| `m33.roleProfiles` | Hospital role profiles | none (entered at installation) |
+
+Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+
+| Rule | Setting | Default | Today | Reason |
+|---|---|---|---|---|
+| A job assignment or permission grant approved by a second administrator | `workflowRules.access.assignment_second_admin` | Off | hardcoded | Hospitals with one administrator cannot onboard staff otherwise; always audited. |
+| A change to a job definition approved by a second administrator | `workflowRules.access.job_change_second_admin` | On | hardcoded | Approved job-roles specification (10 Dec). |
+
+Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+
+## Safety
+
+- Hazards this module helps control (architecture hazard register): Unauthorized disclosure.
+- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+
+## Current state
+
+- Partly built. staff-signin on Spring Boot (about 1,500 lines, no connection pool, not in the production chart); identity administration, sessions and audit in the Next.js app with direct database access (about 870 lines); job menus generated; break-glass database and admin screen built; no contract.
+- Acceptance: 0 of 47 items in `registers/acceptance/modules/identity-and-access.json` are verified. Engineering accepted: no.
+
+## Known gaps
+
+- Identity administration lives in the web app and reads PostgreSQL directly; the plan moves it to a Java service.
+- No OpenAPI contract.
+- Break-glass is connected in clinical-core; the clinician's request screen and banner are still to be built.
+- Multi-factor sign-in for administrators is not decided.
+
+## Open decisions for the owner
+
+- Multi-factor sign-in for privileged administrators: required, optional setting, or not used?
+- Where PIN-only sign-in is allowed (staff sign-in decision D6) should be confirmed against the job list.
+
+## Traceability
+
+| Item | Values |
+|---|---|
+| Module ID | M33 |
+| File stem | identity-and-access |
+| Issue #71 gate | not gated |
+| Contracts (`contracts/openapi/`) | none |
+| Screens | M33-S01, M33-S02, M33-S03, M33-S04, M33-S05, M33-S06, M33-S07, G-S01, G-S02, G-S03, G-S04, G-S06, G-S07, G-S08, G-S09, G-S11, G-S12 |
+| Requirement IDs (`registers/acceptance/specifications/identity-and-access.json`) | M33-SPEC-LIFECYCLE, M33-UX-PERSONAS, M33-UX-WORKFLOW, M33-S01-FIELDS, M33-S01-ACTION, M33-S02-FIELDS, M33-S02-ACTION, M33-S03-FIELDS, M33-S03-ACTION, M33-S04-FIELDS, M33-S04-ACTION, M33-S05-FIELDS, M33-S05-ACTION, M33-S06-FIELDS, M33-S06-ACTION, M33-S07-FIELDS, M33-S07-ACTION, M33-SAFETY-H07, M33-UX01, M33-UX02, M33-UX03, M33-UX04, M33-UX05, M33-UX06, M33-UX07, M33-UX08, M33-UX09, M33-UX10 |
+| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T16 |
+| Other acceptance items (`registers/acceptance/modules/identity-and-access.json`) | M33-LIFECYCLE, M33-GATE-FUNCTIONAL, M33-GATE-API, M33-GATE-DATABASE, M33-GATE-WEB, M33-GATE-NATIVE, M33-GATE-SECURITY, M33-GATE-RELIABILITY, M33-GATE-INTEGRATION, M33-GATE-REPORTS, M33-GATE-OPERATIONS, M33-GATE-CLINICAL |

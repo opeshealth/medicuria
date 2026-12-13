@@ -1,5 +1,7 @@
 # Claude assignment: complete UI/UX and specialty clinics
 
+> **Historical record (13 December 2026).** This file no longer gives instructions. The current rules are in [AGENTS.md](../../AGENTS.md) and the current specification starts at [docs/spec/README.md](../../docs/spec/README.md). Kept because it records an earlier owner assignment.
+
 Owner instruction published 5 December 2026. Continue MEDICURIA implementation: complete all remaining UI/UX, styling and specialty-clinic engineering, test the actual behavior, and push the changes to GitHub.
 
 Repository: https://github.com/opeshealth/medicuria

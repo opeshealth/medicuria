@@ -1,6 +1,6 @@
 # Medicuria: what we are building
 
-**Read this first.** Updated 12 December 2026. It records the owner's decisions in one place. Where an older instruction in `AGENTS.md`, a handoff or a status page disagrees with this page, this page wins. It grants no clinical, legal or production approval.
+**Read this first.** Updated 12 December 2026. It records the owner's decisions in one place. The working rules are in `AGENTS.md` and the full specification in `docs/spec/`. Where a handoff, status page or older document disagrees with them, `AGENTS.md` and `docs/spec/` win; the owner's own words win over everything. It grants no clinical, legal or production approval.
 
 ## 1. The product
 
