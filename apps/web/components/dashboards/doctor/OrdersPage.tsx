@@ -82,7 +82,10 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   l3=useJsonRead<Result[]>(LAB_URLS[3],parseLab),l4=useJsonRead<Result[]>(LAB_URLS[4],parseLab),l5=useJsonRead<Result[]>(LAB_URLS[5],parseLab),l6=useJsonRead<Result[]>(LAB_URLS[6],parseLab);
  const img=useJsonRead<Order[]>(IMAGING_URL,parseImagingRequests);
  const labReads=[l0,l1,l2,l3,l4,l5,l6];
- const labPhase:ReadPhase=labReads.some(r=>r.phase==="ready")?"ready":labReads.some(r=>r.phase==="reading")?"reading":labReads.find(r=>r.phase!=="off")?.phase??"off";
+ // One failed, refused or signed-out status read makes the laboratory part incomplete: it is said, and no laboratory count is shown, even
+ // when other status reads answered (their rows still show). A list is only "ready" when every status that is switched on answered.
+ const labPhases=labReads.map(r=>r.phase);
+ const labPhase:ReadPhase=labPhases.includes("failed")?"failed":labPhases.includes("login")?"login":labPhases.includes("denied")?"denied":labPhases.includes("reading")?"reading":labPhases.includes("ready")?"ready":"off";
  const labData=labReads.flatMap(r=>r.data??[]);
  const orders=useMemo<Order[]>(()=>{
   const out:Order[]=[

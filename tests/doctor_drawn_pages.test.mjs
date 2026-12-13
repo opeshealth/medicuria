@@ -87,3 +87,19 @@ test("the Results inbox draws the Blood chip and the department under each resul
  assert.match(inbox,/deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie"/);
  assert.match(inbox,/<CountRing label=\{t\.byKind\+" \("\+all\.length\+" "\+t\.toReview\+"\)"\}/,"the drawn ring, '7 to review'");
 });
+
+// Review on #650: a task link to the same address (Results inbox "Open" on a critical result) must open the existing screen on the
+// hand-over, and one failed laboratory status read must never leave the orders list looking complete.
+test("a same-address task link on a drawn page opens the existing screen on its hand-over", () => {
+  const more = read("apps/web/components/dashboards/doctor/DrawnMore.tsx");
+  assert.match(more, /closest\?\.\("a\[data-patient-task\]"\)/);
+  assert.match(more, /if\(path!==window\.location\.pathname\)return;/);
+  assert.match(more, /const taken=takeActivePatient\(\);\n  if\(!taken\)return;\n  handOffActivePatient\(/);
+  assert.match(more, /setMode\("task"\);/);
+  assert.match(more, /content:<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
+});
+test("a failed, refused or signed-out laboratory status read is reported, never shown as a complete list", () => {
+  const orders = read("apps/web/components/dashboards/doctor/OrdersPage.tsx");
+  assert.match(orders, /labPhases\.includes\("failed"\)\?"failed":labPhases\.includes\("login"\)\?"login":labPhases\.includes\("denied"\)\?"denied":labPhases\.includes\("reading"\)\?"reading":labPhases\.includes\("ready"\)\?"ready":"off"/);
+  assert.doesNotMatch(orders, /labReads\.some\(r=>r\.phase==="ready"\)\?"ready"/);
+});
