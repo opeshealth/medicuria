@@ -1,11 +1,33 @@
-/* Doctor / clinician home. Layout of the lists only: the frame comes from the shared role home (app-shell/RoleDashboard),
-   panels, tables, tabs, tiles and states from ../kit. Tokens only; flat. */
-/* Consultation queue and results side by side from tablet landscape up. */
-.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-.pair>*{min-width:0}
-@media(min-width:1600px){.pair:has(>[data-consultation-queue]){grid-template-columns:minmax(0,1fr) minmax(280px,320px)}}
+/* Doctor / clinician home ("My work"). Its own frame (welcome card, large actions) and the list layout;
+   panels, tables, tabs, tiles and states come from ../kit. Tokens only; flat. */
+/* "My work" as the approved drawing: welcome card, three large actions, one critical alert, count tiles, then the queue and lists
+   (two thirds) with needs attention, results ready, follow-ups and notes beside them (one third). */
+.home{display:grid;gap:var(--space-5);min-width:0}
+.welcome{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-5);padding:var(--space-4) var(--space-6);
+ background:var(--info-bg);border:1px solid var(--divider);border-radius:var(--radius-card);min-width:0}
+.welcomeText{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;font-size:var(--type-body);line-height:var(--lh-body)}
+.welcomeText strong{font-size:var(--type-page-title);line-height:var(--lh-kpi);font-weight:var(--weight-title);color:var(--navy);overflow-wrap:anywhere}
+.welcomeLine{color:var(--muted);font-size:var(--type-label)}
+.welcomeNote{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.welcomeTools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.dayControl{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:var(--type-label);font-weight:600}
+.dayControl:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.dayControl svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.dayControl input{border:0;background:transparent;font:inherit;color:var(--text);min-width:0;outline:none}
+.bigActions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+@media(min-width:768px){.bigActions{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
+.bigActions li{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.bigActions .bigAction{width:100%;min-height:var(--control-height-touch);font-size:var(--type-body)}
+.bigActions .bigAction svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.bigHint{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);overflow-wrap:anywhere}
+.attendStatus{margin:var(--space-2) 0 0;font-size:var(--type-label);color:var(--text)}
+.attendStatus:empty{display:none}
+.moreActions{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
+.main{display:grid;gap:var(--space-5);align-content:start;min-width:0}
+.queueSlot{min-width:0;scroll-margin-top:var(--space-6)}
+.queueSlot:empty{display:none}
 /* One card holds the patient lists as tabs: the lists inside it carry no border of their own, and the selected tab already names the list. */
 .queue{background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding);min-width:0}
 .queue section{border:0;padding:var(--space-4) 0 0;border-radius:0}

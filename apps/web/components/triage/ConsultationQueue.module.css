@@ -80,3 +80,15 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
  .listBar>button{flex:1 1 auto}
 }
 @media(forced-colors:active){.listBar[data-queue-held],.note{border-color:CanvasText}}
+
+/* Drawing 2026-12-13: a row number, the "More" menu of a row and the pages of the list. */
+table.table thead th[data-number],table.table tbody td[data-number]{inline-size:1%;white-space:nowrap}
+.number{font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+.moreBox{display:grid;justify-items:end;gap:var(--space-1)}
+/* The menu opens in the row, under its button (the list scrolls sideways on narrow screens, so a floating menu would be cut off there).
+   Flat, with the card border; its buttons stack, each with its icon and words. */
+.menu{display:grid;gap:var(--space-1);min-inline-size:max-content;padding:var(--space-2);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
+.menu.menu>button{justify-content:flex-start;white-space:nowrap;padding-inline:var(--space-3)}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-width:0}
+@container (max-width:30rem){.zone .moreBox{flex:1 1 auto;justify-items:stretch}.zone .menu{min-inline-size:0}}
+@media(forced-colors:active){.menu{border-color:CanvasText}}

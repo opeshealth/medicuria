@@ -74,7 +74,9 @@ test("reads are gated on server-derived module status",()=>{
  assert.deepEqual(doc.selectSources({}).map(s=>s.id),[]);
  const ids=doc.selectSources({M04:"available",M05:"check",M11:"unavailable",M14:"available"}).map(s=>s.id);
  // V492 adds "assigned" (My patients), gated on M04 like the care-scope list.
+ // The consultation queue is not read here: the counts and the large actions come from the queue panel's own read (onRead).
  assert.deepEqual(ids,["encounters","assigned","notes","theatre"]);
+ assert.ok(!doc.SOURCES.some(s=>s.id==="queue"||/consultation\/queue/.test(doc.sourceUrl(s,NOW))),"the queue is read once, by the queue panel");
  assert.deepEqual(doc.quickActions({M05:"available",M11:"available",M16:"available"}).map(a=>a.id+":"+a.screen),["note:M05-S02","order:M11-S02","handover:M16-S04"]);
  const every=Object.fromEntries(["M01","M03","M05","M08","M11","M14","M16","M17"].map(m=>[m,"available"]));
  const row=area=>doc.quickActions(every,area).map(a=>a.id+":"+a.screen);
@@ -152,6 +154,14 @@ function fixture(over={}){
   placements:{[id(11)]:{ward:"MED-A",bed:"12",assignedAt:"2026-12-01T12:00:00Z"}},
   allergies:{[id(1)]:{state:"present",count:1,high:true}},allergiesConnected:true,updatedAt:NOW,refresh(){},...over.top};
 }
+/** The consultation queue as doctor.mjs parses it: two waiting (one called in), one in consultation started by someone else. */
+const QUEUE=[{entryId:id(61),patientId:id(2),encounterId:null,triageCaseId:id(71),state:"CALLED",revision:3,emergency:false,startedBy:null,startedAt:null,queuedAt:"2026-12-04T11:30:00Z",queueNumber:7},
+ {entryId:id(62),patientId:id(3),encounterId:null,triageCaseId:null,state:"WAITING",revision:1,emergency:false,startedBy:null,startedAt:null,queuedAt:"2026-12-04T11:40:00Z",queueNumber:8},
+ {entryId:id(63),patientId:id(4),encounterId:id(14),triageCaseId:null,state:"IN_CONSULTATION",revision:5,emergency:false,startedBy:"someone-else",startedAt:"2026-12-04T11:50:00Z",queuedAt:"2026-12-04T11:00:00Z",queueNumber:3}];
+function withQueue(over={}){
+ const f=fixture(over);
+ return {...f,phases:{...f.phases,queue:"ready",...over.queuePhase},data:{...f.data,queue:QUEUE}};
+}
 const render=(lang,data=fixture(),workArea="M05")=>renderToStaticMarkup(React.createElement(DoctorDashboardView,{data,state:STATE,lang,workArea,now:NOW}));
 
 test("renders real rows with names, location, stay, flags and canonical links; failures are not shown as empty",()=>{
@@ -159,7 +169,11 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/data-doctor-dashboard/);
  assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
  assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
- assert.match(html,/Critical value/);assert.match(html,/critical lab results to acknowledge/i);assert.match(html,/Act now/);
+ assert.match(html,/Critical value/);
+ // One critical alert for critical results, naming the first patient, with "Review result".
+ assert.equal((html.match(/data-critical-alert=/g)||[]).length,1);
+ assert.match(html,/1 critical result awaiting review/);assert.match(html,/Synthetic Patient One: laboratory result \(critical\) requires your review\./);
+ assert.match(html,/class="criticalAction" href="\/workforce\/laboratory\/critical-result-acknowledgement">Review result/);
  // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
  assert.match(html,/Co-sign/);
@@ -170,7 +184,7 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.doesNotMatch(html,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
  const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
  // Rows open their canonical screen with the patient and encounter as context (opaque identifiers, no names); the path is canonical.
- assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok([...routes.values()].includes(h.split("?")[0]),h);
+ assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok(/^#doctor-[a-z]+$/.test(h)||[...routes.values()].includes(h.split("?")[0]),h);
  assert.match(html,/href="\/workforce\/clinical-notes\/note-editor"[^>]*>.*?New note/,"new note quick action");
  assert.match(html,/New order/);
  assert.match(html,/No medical record number scheme|no medical record number scheme/);
@@ -180,30 +194,35 @@ test("renders real rows with names, location, stay, flags and canonical links; f
 
 test("French render and persona ordering",()=>{
  const fr=render("fr");
- assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/À traiter maintenant/);
+ assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique en attente d’examen/);assert.match(fr,/Examiner le résultat/);
  // The patient lists are tabs of one card: the clinic list is a labelled tab with its count, its rows open with the tab.
  assert.match(fr,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
- assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting/);
+ assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting|Welcome back|Follow-ups/);
  const surgeon=render("en",fixture(),"M14");
  assert.match(surgeon,/role="tablist"[^>]*><button[^>]*id="doctor-tab-theatre" aria-selected="true"/,"surgeons see the theatre list first");
  assert.ok(surgeon.indexOf('id="doctor-tab-theatre"')<surgeon.indexOf('id="doctor-tab-patients"'));
  assert.match(surgeon,/data-lead="theatre"/);assert.match(surgeon,/data-doctor-panel="theatre" data-phase="ready"/);assert.match(surgeon,/LAP-CHOLE/);assert.match(surgeon,/Readiness not confirmed/);
  assert.match(render("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
- const surgeonActions=surgeon.slice(surgeon.indexOf("data-home-actions"),surgeon.indexOf("</nav>",surgeon.indexOf("data-home-actions")));
- assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first quick action opens the theatre schedule");
+ // The work area's own actions follow the three large actions, at most three, none primary (Attend next patient is the primary).
+ const surgeonActions=surgeon.slice(surgeon.indexOf("data-doctor-more-actions"),surgeon.indexOf("</ul>",surgeon.indexOf("data-doctor-more-actions")));
+ assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first area action opens the theatre schedule");
  assert.ok(surgeonActions.indexOf("Open surgical case")<surgeonActions.indexOf("Review readiness")&&surgeonActions.indexOf("Review readiness")<surgeonActions.indexOf("Record operation"));
- assert.equal((surgeonActions.match(/<li/g)||[]).length,3,"at most three page actions (UI rules 2.3)");
- assert.equal((surgeonActions.match(/data-primary="true"/g)||[]).length,1);assert.match(surgeonActions,/data-primary="true">(?:<svg[\s\S]*?<\/svg>)?Open surgical case/,"the first is the primary");
+ assert.equal((surgeonActions.match(/<li/g)||[]).length,3,"at most three further page actions (UI rules 2.3)");
+ assert.doesNotMatch(surgeonActions,/data-primary/);
  const surgeonFr=render("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);assert.match(surgeonFr,/Programmé/,"the lead list shows its rows with French status words");
  assert.doesNotMatch(render("en"),/Open surgical case|Emergency intake|Open pending referral/,"another work area's actions are not shown");
- const quiet=render("en",fixture({phases:{labCritical:"empty"},data:{labCritical:[]}}));
- // UI rules 2.4: a list behind the strip that failed to load says so and offers "Try again"; the strip never reads as "nothing urgent".
- const strip=html=>html.slice(html.indexOf("data-doctor-urgent"),html.indexOf("data-consultation-queue"));
- assert.match(strip(quiet),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"an unreadable list keeps the urgent strip honest");
- assert.doesNotMatch(strip(quiet),/No urgent exceptions/);
- assert.match(strip(render("en")),/data-home-failed[\s\S]*critical lab results to acknowledge/i,"the failed read is reported beside the urgent items that were read");
+ // UI rules 2.4: a list behind "Needs attention" that failed to load says so and offers "Try again"; it never reads as "nothing urgent".
+ const attention=html=>{const at=html.indexOf("data-doctor-attention");return at<0?"":html.slice(at,html.indexOf('data-doctor-panel="results"'));};
+ assert.match(attention(render("en")),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"the failed medication read keeps the panel honest");
+ assert.doesNotMatch(attention(render("en")),/Nothing else needs your attention/);
  const calm=render("en",fixture({phases:{labCritical:"empty",medication:"empty",reassessment:"empty"},data:{labCritical:[],medication:[],reassessment:[]}}));
- assert.match(strip(calm),/No urgent exceptions in the lists that could be read\./);assert.doesNotMatch(strip(calm),/data-home-failed|data-tone="urgent"/);
+ assert.match(attention(calm),/Nothing else needs your attention in the lists that could be read\./);assert.doesNotMatch(attention(calm),/data-home-failed/);
+ assert.doesNotMatch(calm,/data-doctor-urgent|data-critical-alert=/,"no critical result, no failed critical read: no alert");
+ const critDown=render("en",fixture({phases:{labCritical:"unavailable"},data:{labCritical:[]}}));
+ assert.match(critDown.slice(critDown.indexOf("data-doctor-urgent")),/^[^]*?data-home-failed/,"a failed critical-results read is said where the alert would be");
+ const stop=render("en",fixture({phases:{medication:"ready"},data:{medication:[{id:id(81),patientId:id(1),medication:"X",status:"AUTHORIZED",priority:null,reviewRequired:false,openStop:true,at:null}]}}));
+ assert.match(attention(stop),/Medication orders with an open stop/,"other urgent exceptions are listed under Needs attention");
+ assert.doesNotMatch(attention(stop),/Critical lab results/,"critical results are the alert, not repeated here");
 });
 
 test("the workforce home switches to the doctor dashboard only for clinician areas",()=>{
@@ -228,15 +247,57 @@ test("doctor styles use tokens only: no hex colours, shadows, gradients or text 
 });
 
 
-// Owner, 2026-12-10: the consultation queue sits to the left of the results to review (two columns), above the patient lists.
-test("doctor home reading order: page actions, needs attention, queue with results beside it, the main list, then notes; each list once",()=>{
+// Owner, 2026-12-13: "My work" follows the approved drawing (doctor-dashboard.html): welcome card, three large actions, one critical alert,
+// count tiles, then the consultation queue and the patient lists, with needs attention, results ready, follow-ups and notes beside them.
+test("doctor home reading order follows the drawing; each list once",()=>{
  for(const lang of ["en","fr"]){
-  const html=render(lang);
-  const order=['<h1 id="my-work"','data-home-actions','data-doctor-urgent','data-doctor-pair','data-doctor-panel="results"','data-doctor-panel="patients"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
+  const html=render(lang,withQueue());
+  const order=['<h1 id="my-work"','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-panel="patients"','data-doctor-attention','data-doctor-panel="results"','data-doctor-followups','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
-  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
-  // No second block of figures repeating the lists (UI rules 2.2).
-  assert.doesNotMatch(html,/id="doctor-stats"|At a glance|En bref/);
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);assert.match(html,/<h1 id="my-work" class="visually-hidden">/);
   for(const panel of ["patients","results","notes"])assert.equal(html.split('data-doctor-panel="'+panel+'"').length,2,panel+" appears once");
+  assert.equal((html.match(/data-critical-alert=/g)||[]).length,1,"one critical alert");
  }
+});
+
+test("queue parser, counts, next patient and the consultation to resume",()=>{
+ assert.equal(doc.parseQueue({items:[]}),null,"the queue answers entries");
+ const rows=doc.parseQueue({entries:[{entryId:id(1),patientId:id(2).toUpperCase(),state:"WAITING",revision:2,queueNumber:4},{entryId:id(3),patientId:id(4),state:"DONE",revision:1},{entryId:"x",patientId:id(4),state:"WAITING",revision:1},{entryId:id(5),patientId:id(6),state:"CALLED"}]});
+ assert.equal(rows.length,1,"unknown states, bad ids and a missing revision are dropped");
+ assert.equal(rows[0].entryId,id(1),"the entry id travels unchanged to the START command");assert.equal(rows[0].patientId,id(2));assert.equal(rows[0].revision,2);
+ assert.deepEqual(doc.queueCounts(QUEUE),{waiting:2,inConsultation:1});assert.deepEqual(doc.queueCounts(undefined),{waiting:0,inConsultation:0});
+ assert.equal(doc.nextToAttend(QUEUE).entryId,id(61),"server order is kept: the first waiting or called ticket");
+ assert.equal(doc.nextToAttend([QUEUE[2]]),null);
+ assert.equal(doc.consultationToResume(QUEUE,"me"),null,"a colleague's consultation is not offered");
+ assert.equal(doc.consultationToResume(QUEUE,"SOMEONE-ELSE").entryId,id(63),"the starter may resume");
+ assert.equal(doc.consultationToResume([{...QUEUE[2],startedBy:null}],"me").entryId,id(63),"no recorded starter keeps the queue's behaviour");
+ const crit=doc.criticalResults({labCritical:[{id:"a",patientId:id(1),status:"OPEN",at:"2026-12-04T10:00:00Z",critical:true},{id:"b",patientId:id(1),status:"ACKNOWLEDGED",critical:true}],imagingResults:[{id:"c",patientId:id(2),critical:true,at:"2026-12-04T09:00:00Z"},{id:"d",patientId:id(2),critical:false}]});
+ assert.deepEqual(crit.map(r=>r.id),["c","a"],"open critical values and critical findings, oldest first");
+ assert.deepEqual(doc.attentionItems({labCritical:[{status:"OPEN"}],imagingResults:[{critical:true}],medication:[{openStop:true}]}).map(u=>u.id),["medicationStop"]);
+});
+
+test("welcome card, large actions, count tiles and follow-ups say only what was read",()=>{
+ const {CurrentStaff}=load("apps/web/components/app-shell/CurrentStaff.tsx");
+ const as=(me,data)=>renderToStaticMarkup(React.createElement(CurrentStaff.Provider,{value:me},React.createElement(DoctorDashboardView,{data,state:STATE,lang:"en",workArea:"M05",now:NOW,timeZone:"Africa/Douala",
+  who:{name:"Synthetic Doctor",job:"Physician",department:"General Medicine"},onDay(){}})));
+ const html=as("me",withQueue());
+ const mine=as("someone-else",withQueue());
+ assert.match(mine,/<a href="\/workforce\/clinical-notes\/clinical-workspace"[^>]*data-doctor-resume="true"[^>]*>[\s\S]*?Resume consultation<\/a>/,"the clinician who started it resumes it");
+ assert.match(html,/Welcome back,<\/span><strong>Synthetic Doctor<\/strong><span class="welcomeLine">Physician \| General Medicine · Friday, 4 December 2026<\/span>/);
+ assert.match(html,/type="date"[^>]*value="2026-12-04"/,"the date control shows the hospital's day");
+ const actions=html.slice(html.indexOf("data-doctor-actions"),html.indexOf("</nav>",html.indexOf("data-doctor-actions")));
+ assert.ok(actions.indexOf("Attend next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
+ assert.match(actions,/class="button-primary bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Attend next patient is the primary and is enabled");
+ assert.match(actions,/Next: Name not available|Next: patient No\. 7/,"the next patient is said before pressing");
+ assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
+ const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
+ assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
+ assert.match(tiles,/Awaiting investigations<\/h3><div class="state" data-kind="unavailable"[\s\S]*Not available yet/,"no API: said, never a zero");
+ assert.match(tiles,/Results to review<\/h3><p class="tileValue">1<\/p>[\s\S]*href="#doctor-results"/);
+ assert.match(html,/id="doctor-queue"/);assert.match(html,/data-doctor-followups="true" data-phase="not-connected"[\s\S]*no follow-up list is connected/);
+ const failed=render("en",withQueue({queuePhase:{queue:"unavailable"}}));
+ assert.match(failed.slice(failed.indexOf("data-doctor-counts")),/^[^]*?Waiting<\/h3><div class="state" data-kind="unavailable"/,"a failed queue read is never a zero");
+ assert.match(failed,/data-doctor-attend="true" disabled=""/);
+ const noQueue=render("en",fixture());
+ assert.doesNotMatch(noQueue,/Attend next patient|Resume consultation|>Waiting<\/h3>/,"without the queue read there is no attend action and no queue count");
 });

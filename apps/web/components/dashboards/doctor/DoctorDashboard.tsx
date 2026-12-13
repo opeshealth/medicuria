@@ -1,19 +1,29 @@
 "use client";
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X} from "lucide-react";
+import {Activity,BedDouble,CalendarCheck,CalendarClock,CalendarDays,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X,Microscope,Bell} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,codeLabel,myPatients,panelOrder,patientNeeds,quickActions,resultsToReview,shortRef,urgentItems,
- type MyPatient,type Need,type NeedRow,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
-import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,parseQueue,attentionItems,codeLabel,consultationToResume,criticalResults,myPatients,navigable,nextToAttend,panelOrder,patientNeeds,queueCounts,quickActions,resultsToReview,shortRef,
+ type MyPatient,type Need,type NeedRow,type PanelId,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
+import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,PriorityList,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../kit/Controls";
-import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
+import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
+import {facilityDay} from "../../../lib/facility-format";
+import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,handoffQueueWorkspace} from "../../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
+import {newIntentKey} from "../../../lib/clinical-bff";
+import {postQueueAction} from "../../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand} from "../../../lib/consultation/queue-commands.mjs";
+import {queueNumberText,rowIdentified} from "../../../lib/consultation/patient-summary.mjs";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
-import {ConsultationQueue} from "../../triage/ConsultationQueue";
+import {ConsultationQueue,type QueueRead} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
@@ -122,27 +132,128 @@ const URGENT_ICON={labCritical:FlaskConical,imagingCritical:Activity,obsCritical
 const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight,allergy:TriangleAlert,intake:Siren,assess:Activity,reassess:RefreshCw,surgicalCase:Scissors,readiness:CalendarClock,operation:FilePen,
  referral:Send,prepareReferral:FilePen,handoverReview:ArrowLeftRight,result:FlaskConical} as const;
 
+/** Who is signed in, for the welcome card: the name and, when the staff directory knows them, the job and department. */
+export type DoctorWho={name:string|null;job:string|null;department:string|null};
+type Attend={kind:"idle"}|{kind:"busy"}|{kind:"said";words:string};
+
+/** The patient in a sentence: the name read from the registry, else the day's queue number, else a neutral phrase. */
+function ticketName(ticket:QueueTicket,data:DoctorData,t:T){
+ const n=data.names[ticket.patientId],name=data.queueNames?.[ticket.patientId]?.name??(typeof n==="object"?n.name:null),number=queueNumberText(ticket);
+ return name??(number?fill(t.queueNumber,number):t.thisPatient);
+}
+
 /**
- * Doctor / clinician role home on the shared template (RoleHome): needs attention, the consultation queue, then the patient lists as tabs with results and notes beside them.
+ * The three large actions of the drawing. "Attend next patient" sends the queue's own START command for the first waiting ticket
+ * (server order: emergency, acuity, longest wait), with a new command id, exactly as the queue row's "Start consultation" does, then
+ * hands the ticket to the chart in memory. "Resume consultation" opens the consultation this clinician started. Nothing is decided here:
+ * clinical-core checks the permission, the consultation point and the ticket revision on every command.
+ */
+function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
+ const me=useCurrentStaff();
+ const queuePhase=data.phases.queue??"off",rows=data.data.queue??[];
+ const next=nextToAttend(rows),resume=consultationToResume(rows,me);
+ // As on the queue row, Start waits until the patient can be named: the name has been read (or refused), or the day's queue number is there.
+ const identified=next?rowIdentified(next,data.queueNames?.[next.patientId]?.loading===true):false;
+ const [attend,setAttend]=useState<Attend>({kind:"idle"});
+ const sending=useRef(false);
+ const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
+ const findHref=navigable(statuses.M01)?routes.get("M01-S01"):undefined;
+ const queueOn=queuePhase!=="off"&&queuePhase!=="denied";
+ async function attendNext(){
+  if(!next||sending.current)return;
+  sending.current=true;setAttend({kind:"busy"});
+  const command=queueCommand(next,"START",newIntentKey());
+  const outcome=await sendQueueCommand(command,body=>postQueueAction(command.entryId,body));
+  sending.current=false;
+  if(outcome.kind==="done"){
+   const allowed=handoffQueueWorkspace({patient:next.patientId,encounter:outcome.receipt.encounterId??next.encounterId??"",...(next.triageCaseId?{triageEntryId:next.entryId}:{}),ticketId:next.entryId},clinicalWorkspaceSessionBoundary());
+   if(allowed){setAttend({kind:"idle"});setGo(CLINICAL_WORKSPACE_ROUTE);}else setAttend({kind:"said",words:t.handoffFailed});
+   data.refresh();return;
+  }
+  setAttend({kind:"said",words:outcome.kind==="stale"?t.attendStale:outcome.kind==="unreachable"?t.attendNoReply:t.attendRefused});
+  data.refresh();
+ }
+ const nextWords=queuePhase==="loading"?t.queueLoading:queuePhase==="unavailable"||queuePhase==="login"?t.queueFailed:next?t.nextIs.replace("{name}",ticketName(next,data,t)):t.noneWaiting;
+ const read=queuePhase==="ready"||queuePhase==="empty";
+ const resumeWords=!read?nextWords:resume?ticketName(resume,data,t):t.noneInProgress;
+ return <nav aria-label={t.pageActions} data-home-actions data-doctor-actions>
+  {go&&<Link ref={goRef} href={go} hidden tabIndex={-1} aria-hidden="true"/>}
+  <ul className={styles.bigActions}>
+   {queueOn&&<li><button type="button" className={"button-primary "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+    aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Stethoscope aria-hidden="true"/>{t.attendNext}</button>
+    <span id="doctor-attend-next" className={styles.bigHint}>{nextWords}</span></li>}
+   {findHref&&<li><Link href={findHref} className={"button-secondary "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
+   {queueOn&&<li>{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
+     onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
+      if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><RefreshCw aria-hidden="true"/>{t.resume}</Link>
+    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><RefreshCw aria-hidden="true"/>{t.resume}</button>}
+    <span id="doctor-resume-who" className={styles.bigHint}>{resumeWords}</span></li>}
+  </ul>
+  {/* What the last press did: said once, kept until the next press. */}
+  <p className={styles.attendStatus} role="status" data-doctor-attend-status>{attend.kind==="busy"?t.attending:attend.kind==="said"?attend.words:""}</p>
+ </nav>;
+}
+
+/** The welcome card: the doctor's name, job · department · the day at the hospital, and the day the day lists show. */
+function Welcome({who,t,lang,now,timeZone,day,onDay,role,note,onRefresh,busy}:{who?:DoctorWho;t:T;lang:Lang;now:Date;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;
+ role?:string;note?:string;onRefresh:()=>void;busy:boolean}){
+ const today=facilityDay(now,timeZone);
+ const words=today?new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(today+"T00:00:00Z")):"";
+ const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):role;
+ const line=[[job,who?.department].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
+ return <header className={styles.welcome} data-doctor-welcome>
+  <div className={styles.welcomeText}>
+   <span>{t.welcome}</span>
+   <strong>{who?.name??"—"}</strong>
+   <span className={styles.welcomeLine} suppressHydrationWarning>{line}</span>
+   {note&&<span className={styles.welcomeNote} aria-live="polite">{note}</span>}
+  </div>
+  <div className={styles.welcomeTools}>
+   {onDay&&today&&<label className={styles.dayControl}><CalendarDays aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
+    {(day??today)===today&&<span aria-hidden="true">{t.today}</span>}
+    <input type="date" value={day??today} onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>}
+   <button type="button" className="button-secondary" onClick={onRefresh} aria-busy={busy||undefined} data-home-refresh><RefreshCw aria-hidden="true"/>{t.refresh}</button>
+  </div>
+ </header>;
+}
+
+/**
+ * Doctor / clinician home ("My work"), laid out as the approved drawing: welcome card, three large actions, one critical alert, the count tiles,
+ * then the consultation queue and the patient lists with needs attention, results ready, follow-ups and notes beside them.
  * Rows come only from authorised BFF reads (see lib/dashboards/doctor.mjs); each service re-authorises and scopes them to the clinician's care.
  */
 export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
- useFacilityProfile();
- const data=useDoctorData(state);
- return <DoctorDashboardView data={data} state={state} lang={lang} workArea={workArea}/>;
+ const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
+ const [day,setDay]=useState<string|null>(null);
+ const read=useDoctorData(state,day);
+ // The queue is read once, by the queue panel; its answer feeds the counts and the large actions (QueueRead -> rows and a phase).
+ const [queue,setQueue]=useState<QueueRead|null>(null),[reload,setReload]=useState(0);
+ const queuePhase:Loaded=!queue?"loading":queue.state==="ready"?(queue.entries.length?"ready":"empty"):queue.state==="failed"?"unavailable":queue.state==="hidden"?"off":queue.state;
+ const data:DoctorData={...read,phases:{...read.phases,queue:queuePhase},data:{...read.data,queue:queue?parseQueue({entries:queue.entries})??[]:undefined},queueNames:queue?.names,
+  refresh:()=>{read.refresh();setReload(n=>n+1);}};
+ const directory=useStaffDirectory(),entry=directory.find(state.staffId);
+ const who:DoctorWho={name:entry?.displayName?.trim()||state.user,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
+ return <DoctorDashboardView data={data} state={state} lang={lang} workArea={workArea} who={who} timeZone={profile?.timeZone} day={day} onDay={setDay} onQueueRead={setQueue} queueReload={reload}/>;
 }
 
 /** The rendering, separate from the reads so it can be checked with fixed data. */
-export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{data:DoctorData;state:ShellState;lang:Lang;workArea?:string;now?:Date}){
+export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who,timeZone,day,onDay,onQueueRead,queueReload}:{data:DoctorData;state:ShellState;lang:Lang;workArea?:string;now?:Date;
+ who?:DoctorWho;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;onQueueRead?:(read:QueueRead)=>void;queueReload?:number}){
  const t=DOCTOR_TEXT[lang] as T;
  const ph=(id:SourceId)=>data.phases[id]??"off";
  const d=data.data;
  const anyLoading=Object.values(data.phases).includes("loading");
- const urgent=urgentItems(d);
- // A list behind the strip that failed to load: the strip says so (rule 2.4) and never reads as "nothing urgent".
- const urgentDown=(["labCritical","imagingResults","alerts","triage","referrals","medication"] as SourceId[]).some(id=>ph(id)==="unavailable");
- // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
- const actions:HomeAction[]=quickActions(state.statuses,workArea).flatMap(a=>{const href=routes.get(a.screen);return href?[{key:a.id,href,label:t["qa_"+a.id],icon:ACTION_ICON[a.id]}]:[];});
+ const critical=criticalResults(d);
+ const criticalDown=(["labCritical","imagingResults"] as SourceId[]).some(id=>ph(id)==="unavailable");
+ const attention=attentionItems(d);
+ const attentionSources:SourceId[]=["alerts","triage","referrals","medication"];
+ // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
+ const attentionDown=attentionSources.some(id=>ph(id)==="unavailable");
+ const attentionOn=attentionSources.some(id=>ph(id)!=="off");
+ // Further page actions of the work area (surgeon, emergency, referrals...): what the role menu already offers is left out, at most three.
+ const sidebar=useSidebarRoutes();
+ const moreActions=quickActions(state.statuses,workArea).filter(a=>a.id!=="find").flatMap(a=>{const href=routes.get(a.screen);return href&&!sidebar.includes(href)?[{key:a.id,href,label:t["qa_"+a.id],icon:ACTION_ICON[a.id]}]:[];}).slice(0,3);
  // "My patients": the visits assigned to this clinician (V492). "Everyone in my care" keeps the earlier care-scope list.
  const [scope,setScope]=useState<"mine"|"all">("mine");
  const assignedOn=ph("assigned")!=="off";
@@ -227,7 +338,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"resource",label:t.clinicResource,render:a=>a.resource??"—"},
     {key:"status",label:t.status,render:a=><Badge tone={a.status==="ARRIVED"?"good":a.status==="NO_SHOW"?"warning":undefined}>{codeLabel(a.status,lang)}</Badge>},
    ]}/>,
-  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t} onRetry={data.refresh}
+  results:<ListPanel key="results" id="results" span={span("results")} title={t.resultsReady} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t} onRetry={data.refresh}
    phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} expanded={Boolean(expandedPanels.results)} onToggleExpand={()=>toggleExpand("results")} lang={lang}
    rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
    columns={[
@@ -297,38 +408,78 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  // A menu entry may open a list directly: ?list=mine (My patients) or ?list=needs (Patients to attend). Nothing identifying is read from the address.
  useEffect(()=>{const list=new URLSearchParams(window.location.search).get("list");if(list==="mine"){setPicked("patients");setScope("mine");}else if(list==="needs")setPicked("needs");},[]);
 
- return <RoleHome lang={lang} now={now} role={workArea?moduleLabel(workArea,lang):undefined} note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}
-  actions={actions} onRefresh={data.refresh} busy={anyLoading} attributes={{"data-doctor-dashboard":true,"data-work-area":workArea}}>
-  {urgent.length>0?<div id="doctor-urgent" data-doctor-urgent>{urgentDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}<CriticalAlerts label={t.urgent}>{urgent.map(u=><CriticalAlert key={u.id} id={u.id} title={u.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t[u.id])} detail={t.act} href={routes.get(u.target)} actionLabel={t.open}/>)}</CriticalAlerts></div>:<div data-doctor-urgent>{anyLoading?<HomeSkeleton lang={lang} rows={1}/>:urgentDown?<HomeFailed lang={lang} onRetry={data.refresh}/>:<StateMessage kind="empty" message={t.urgentNone}/>}</div>}
+ const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
+ const firstCritical=critical[0];
+ const criticalName=firstCritical?(()=>{const n=data.names[firstCritical.patientId];return typeof n==="object"&&n.name?n.name:t.ref+" "+shortRef(firstCritical.patientId);})():"";
+ const tileState=(phase:Loaded)=>phase==="loading"?{kind:"loading" as const,message:t.loading}:stateOf(phase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>);
+ const queueHref="#doctor-queue";
+ return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
+  {/* The drawing has no visible page title: the one h1 still names the page "My work", like its tab and menu entry (UI rules 1.5, 2.1). */}
+  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
+  <Welcome who={who??{name:state.user,job:null,department:null}} t={t} lang={lang} now={now} timeZone={timeZone} day={day} onDay={onDay} role={workArea?moduleLabel(workArea,lang):undefined}
+   note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined} onRefresh={data.refresh} busy={anyLoading}/>
 
-  {/* The consultation queue on the left, results to review on the right; one column on a narrow screen or when the queue is not shown. */}
-  <div className={styles.pair} data-doctor-pair><ConsultationQueue lang={lang}/>{panels.results}</div>
+  <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
+  {moreActions.length>0&&<ul className={styles.moreActions} aria-label={t.pageActions} data-doctor-more-actions>{moreActions.map(a=>{const I=a.icon;
+   return <li key={a.key}><Link href={a.href} className="button-quiet" onClick={e=>workspaceNavigationIntent(e,a.href)}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul>}
+
+  {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
+  {(critical.length>0||criticalDown)&&<div id="doctor-urgent" data-doctor-urgent>
+   {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
+   {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
+    detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
+    href={routes.get(firstCritical.source==="imaging"?"M12-S07":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
+  </div>}
+
+  <div id="doctor-counts" data-doctor-counts><TileList label={t.counts}>
+   {queuePhase!=="off"&&queuePhase!=="denied"&&<StatTile icon={Users} label={t.countWaiting} value={counts_.waiting} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
+   {queuePhase!=="off"&&queuePhase!=="denied"&&<StatTile icon={Stethoscope} label={t.countConsulting} value={counts_.inConsultation} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
+   <StatTile icon={Microscope} label={t.countInvestigations} state={{kind:"unavailable",message:t.investigationsNotYet}}/>
+   {resultsPhase!=="off"&&<StatTile icon={FlaskConical} label={t.countResults} value={results.length}
+    state={resultsPhase==="ready"||resultsPhase==="empty"?undefined:tileState(resultsPhase)} href="#doctor-results" linkLabel={t.openCount}/>}
+  </TileList></div>
 
   <div className={styles.board} data-lead={lead??"patients"}>
-   <div className={styles.queue} data-doctor-queue>
-    {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
-    {tabs.length>0&&<div className={styles.panelToolbar}>
-     <div className={styles.searchBox}>
-      <Search aria-hidden="true"/>
-      <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
-       placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
-       aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
-      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
+   <div className={styles.main}>
+    <div id="doctor-queue" className={styles.queueSlot}><ConsultationQueue lang={lang} onRead={onQueueRead} reload={queueReload}/></div>
+    {tabs.length>0&&<div className={styles.queue} data-doctor-queue>
+     {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
+     <div className={styles.panelToolbar}>
+      <div className={styles.searchBox}>
+       <Search aria-hidden="true"/>
+       <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+        placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
+        aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
+       {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
+      </div>
+      {tab==="patients"&&assignedOn&&<label className={styles.searchBox} data-doctor-scope={scope}>{t.scope}
+       <select value={scope} onChange={e=>setScope(e.target.value==="all"?"all":"mine")}><option value="mine">{t.scopeMine}</option><option value="all">{t.scopeAll}</option></select></label>}
+      {tab==="needs"&&<label className={styles.searchBox} data-doctor-need={needFilter}>{t.needFilter}
+       <select value={needFilter} onChange={e=>{const v=e.target.value;setNeedFilter((NEEDS as readonly string[]).includes(v)?v as Need:"all");}}>
+        <option value="all">{t.allNeeds}{" ("+needs.length+")"}</option>{NEEDS.map(n=><option key={n} value={n}>{t["need_"+n]+" ("+needs.filter(r=>r.need===n).length+")"}</option>)}</select></label>}
+      <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
+       <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
+      </button>
      </div>
-     {tab==="patients"&&assignedOn&&<label className={styles.searchBox} data-doctor-scope={scope}>{t.scope}
-      <select value={scope} onChange={e=>setScope(e.target.value==="all"?"all":"mine")}><option value="mine">{t.scopeMine}</option><option value="all">{t.scopeAll}</option></select></label>}
-     {tab==="needs"&&<label className={styles.searchBox} data-doctor-need={needFilter}>{t.needFilter}
-      <select value={needFilter} onChange={e=>{const v=e.target.value;setNeedFilter((NEEDS as readonly string[]).includes(v)?v as Need:"all");}}>
-       <option value="all">{t.allNeeds}{" ("+needs.length+")"}</option>{NEEDS.map(n=><option key={n} value={n}>{t["need_"+n]+" ("+needs.filter(r=>r.need===n).length+")"}</option>)}</select></label>}
-     <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
-      <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
-     </button>
+     {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
     </div>}
-    {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
    </div>
-   <div className={styles.side}>{SIDE.filter(p=>p!=="results").map(p=>panels[p])}</div>
+   <div className={styles.side}>
+    {attentionOn&&<Panel id="doctor-attention" title={t.attention} icon={Bell} span={4}>
+     <div data-doctor-attention>
+      {attentionDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
+      {attention.length>0?<PriorityList label={t.attention} items={attention.map(u=>({key:u.id,title:t[u.id],badge:String(u.count),tone:"urgent" as Tone,icon:URGENT_ICON[u.id],href:routes.get(u.target),actionLabel:t.open}))}/>
+       :anyLoading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&<StateMessage kind="empty" message={t.attentionNone}/>}
+     </div>
+    </Panel>}
+    {panels.results}
+    <Panel id="doctor-followups" title={t.followUps} icon={CalendarCheck} span={4}>
+     <div data-doctor-followups data-phase="not-connected"><StateMessage kind="unavailable" message={t.followUpsNotYet}/></div>
+    </Panel>
+    {SIDE.filter(p=>p!=="results").map(p=>panels[p])}
+   </div>
   </div>
 
   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
- </RoleHome>;
+ </section>;
 }

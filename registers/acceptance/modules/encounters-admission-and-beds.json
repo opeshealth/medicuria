@@ -10,7 +10,8 @@
     "M04-S04",
     "M04-S05",
     "M04-S06",
-    "M04-S07"
+    "M04-S07",
+    "M04-S08"
   ],
   "coverageComplete": false,
   "coverageReview": null,
@@ -88,6 +89,15 @@
       "evidence": [],
       "source": "registers/canonical-screens.json",
       "screenId": "M04-S07"
+    },
+    {
+      "id": "M04-S08",
+      "type": "screen",
+      "description": "Ward round: inputs [beds, allergies, checks that fit the admission, readings, doctor's review]; primary action [See patient]. Added after the baseline specification; not yet extracted from an authority document or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M04-S08"
     },
     {
       "id": "M04-GATE-FUNCTIONAL",
@@ -407,6 +417,34 @@
       "screenId": "M04-S07"
     },
     {
+      "id": "M04-S08-FIELDS",
+      "type": "screen_fields",
+      "description": "Ward round: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M04-S08-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M04-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M04-S08-ACTION",
+      "type": "screen_primary_action",
+      "description": "Ward round: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "sourceLine": null,
+      "sourceVerbatim": null,
+      "specificationId": "M04-S08-ACTION",
+      "sourceDerived": true,
+      "screenId": "M04-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M04-FLOW-W01",
       "type": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
@@ -579,10 +617,11 @@
   "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/encounters-admission-and-beds.json",
-    "extractedItems": 31,
+    "extractedItems": 33,
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
+    "runtimeVerification": "pending",
+    "pendingExtractionItems": 2
   },
   "implementationProgress": [
     "2026-12-08 clinical-workspaces repair. Encounter selection from the consultation queue carries patient and visit through the authorized chart. Two-visit and unlinked-visit browser checks used synthetic responses. Independent acceptance remains pending.",

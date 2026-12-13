@@ -33,7 +33,12 @@ test("the queue words its actions in full: Start consultation and Resume consult
  assert.match(queue,/start:"Start consultation"/);assert.match(queue,/start:"Commencer la consultation"/);
  assert.match(queue,/resume:"Resume consultation"/);assert.match(queue,/resume:"Reprendre la consultation"/);
  assert.doesNotMatch(queue,/t\.consult\b|consult:"/,"the short label is gone");
- assert.equal(queue.match(/\{t\.start\}<\/RowButton>/g)?.length,2,"the start button shows its words while waiting (outlined) and once called (main)");
+ // Drawing 2026-12-13: the row's main action is "Attend", which sends the queue's START, while waiting and once called; the rest is under "More".
+ assert.match(queue,/attend:"Attend"/);assert.match(queue,/attend:"Prendre en charge"/);
+ assert.equal(queue.match(/onPress=\{event=>press\(event,e,"START"\)\}>\{t\.attend\}<\/RowButton>/g)?.length,2,"Attend shows its words while waiting and once called, and sends START");
+ assert.match(queue,/START:"attend"/,"a sentence about START names the button's word");
+ assert.match(queue,/data-more=\{more\?"":undefined\} aria-expanded=\{expanded\}/,"More is a disclosure button");
+ for(const action of ["CALL","NO_ANSWER"])assert.match(queue,new RegExp('\\{setMenuFor\\(""\\);act\\(e,"'+action+'"\\);\\}'),action+" stays a row command, in the More menu");
  assert.doesNotMatch(queue,/title=\{t\.start\}/,"the words are on the button, not in a tooltip");
 });
 
@@ -182,4 +187,20 @@ test("French follows the hospital's typography: a no-break space before : ; ? ! 
    assert.doesNotMatch(words,/'/,words);
   }
  }
+});
+
+// Drawing 2026-12-13: the doctor's Patient queue: Waiting and In consultation tabs, a # column, record number and reason when sent, pages, and one read shared with the home.
+test("the queue follows the drawing's Patient queue and hands its one read to the page around it",()=>{
+ assert.match(queue,/type QueueStage="waiting"\|"in_consultation"/,"only the stages the queue API can fill");
+ assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":e\.state==="IN_CONSULTATION"/);
+ assert.match(queue,/<th scope="col" data-number="">\{t\.colNumber\}<\/th>/);assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
+ assert.match(queue,/\{hasRecord&&<th scope="col">\{t\.colRecord\}<\/th>\}\{hasReason&&<th scope="col">\{t\.colReason\}<\/th>\}/,"columns only when the server sends them");
+ assert.match(queue,/\{e\.triagedAt&&<span className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/span>\}/);
+ assert.match(queue,/pageRows=shown\.rows\.slice\(first,first\+PAGE_SIZE\)/);assert.match(queue,/data-queue-pager=""/);
+ assert.match(queue,/told\.current\?\.\(\{state,entries:data\?\.entries\?\?\[\]/,"each read goes to onRead");
+ assert.match(queue,/if\(reload!==reloadSeen\.current\)\{reloadSeen\.current=reload;void load\(\);\}/);
+ assert.match(queue,/"\[data-remove\],\[data-more\]"/,"after a cancelled removal the focus returns to the row's More button");
+ const home=read("components/dashboards/doctor/DoctorDashboard.tsx");
+ assert.match(home,/<ConsultationQueue lang=\{lang\} onRead=\{onQueueRead\} reload=\{queueReload\}\/>/);
+ assert.doesNotMatch(read("lib/dashboards/doctor.mjs"),/url:\(\)=>"\/api\/clinical\/triage\/consultation\/queue"/,"the home does not read the queue a second time");
 });

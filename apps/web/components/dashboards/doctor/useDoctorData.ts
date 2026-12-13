@@ -16,6 +16,8 @@ export type DoctorData={
  /** True once the name, bed and allergy lookups of the current read have all answered: a detail still missing then falls back, it is not "loading". */
  settled:boolean;
  updatedAt:Date|null;refresh:()=>void;
+ /** Names the consultation queue panel read for its own rows (the home adds them from the queue's read; never read twice). */
+ queueNames?:Record<string,{name:string|null;loading:boolean}>;
 };
 
 /** One bounded same-origin GET. Never throws; offline, network and parse failures are status 0. */
@@ -32,11 +34,18 @@ export async function getJson(url:string,signal:AbortSignal):Promise<{status:num
 const NAME_TTL_MS=30_000,PLACEMENT_TTL_MS=25_000,ALLERGY_TTL_MS=0;
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
+/** The instant whose calendar day the day lists (clinic, theatre) read: noon of a chosen YYYY-MM-DD day, or now. */
+export function dayInstant(day?:string|null):Date{
+ if(typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)){const [y,m,d]=day.split("-").map(Number);const at=new Date(y,m-1,d,12);if(!Number.isNaN(at.getTime()))return at;}
+ return new Date();
+}
+
 /**
  * Reads every panel the session may open, then enriches the rows with names (M01), beds (M04) and allergy flags (M07).
  * Restarts when the user, facility, module statuses or a refresh change; an aborted read never writes state.
+ * `day` (YYYY-MM-DD, from the home's date control) moves the day lists to that day; every other list is "now".
  */
-export function useDoctorData(state:ShellState):DoctorData{
+export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
  const sources=useMemo(()=>selectSources(state.statuses),[state.statuses]);
  const key=[state.scopeKey,state.user,state.facility,...sources.map(s=>s.id)].join("|");
  const offPhases=()=>Object.fromEntries(SOURCES.map(s=>[s.id,sources.includes(s)?"loading":"off"])) as Record<SourceId,Loaded>;
@@ -54,7 +63,7 @@ export function useDoctorData(state:ShellState):DoctorData{
  const forced=useRef(false);
  useAutoRefresh(()=>setTick(n=>n+1));
  useEffect(()=>{
-  const controller=new AbortController(),signal=controller.signal,now=new Date(),fresh=forced.current;
+  const controller=new AbortController(),signal=controller.signal,now=dayInstant(day),fresh=forced.current;
   forced.current=false;
   setRequestCacheScope([state.scopeKey,state.user,state.facility].join("|"));
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
@@ -100,6 +109,6 @@ export function useDoctorData(state:ShellState):DoctorData{
   })();
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[key,tick]);
+ },[key,tick,day]);
  return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,settled,updatedAt,refresh:()=>{forced.current=true;setTick(n=>n+1);}};
 }
