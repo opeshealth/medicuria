@@ -272,8 +272,9 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  const requestScope=useRef(screen),admissionDenied=useRef(false),pending=useRef(false);requestScope.current=screen;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
  const [s03Tab,setS03Tab]=useState<"review"|"settings">("review");
- // The component stays mounted when the screen changes, so the tab is chosen again for each screen.
- useEffect(()=>{setS03Tab(screen==="M13-S03"&&takeSettingsTab()?"settings":"review");},[screen]);
+ // The component stays mounted when the screen changes, so the tab is chosen again for each screen. The drawn sidebar's Settings
+ // (5-pharmacy.html: the pharmacy rules) opens this tab with ?view=settings.
+ useEffect(()=>{const handoff=screen==="M13-S03"&&takeSettingsTab();setS03Tab(screen==="M13-S03"&&(handoff||viewParam==="settings")?"settings":"review");},[screen,viewParam]);
  const {value:reads,track,reset}=useListReads(),[attempt,setAttempt]=useState(0);
  useEffect(()=>{admissionDenied.current=false;setBlocked("");setNotice("");return()=>{admissionDenied.current=true;reset();};},[screen,reset]);
  const explain=useCallback((status:number,error:string,action=false)=>{

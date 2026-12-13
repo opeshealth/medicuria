@@ -976,6 +976,22 @@
    "medication:read",
    "medication:administer",
    "medication:witness"
+  ],
+  "/workforce/stock-requests": [
+   "operations",
+   "m22:request"
+  ],
+  "/workforce/stores/request-queue": [
+   "operations",
+   "m22:read"
+  ],
+  "/workforce/stores/picking-queue": [
+   "operations",
+   "m22:read"
+  ],
+  "/workforce/stores/approval-queue": [
+   "operations",
+   "m22:approve"
   ]
  },
  "roles": {
@@ -4220,7 +4236,7 @@
   ]
  },
  "drawn": {
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus.",
   "R01": {
    "home": {
     "en": "My work",
@@ -4228,6 +4244,7 @@
     "icon": "House"
    },
    "help": true,
+   "total": true,
    "sections": [
     {
      "en": "OPD · Outpatients",
@@ -4384,9 +4401,9 @@
        "fr": "Ma journée",
        "icon": "Calendar",
        "ids": [
+        "G-S04",
         "M37-S01",
-        "M37-S02",
-        "G-S04"
+        "M37-S02"
        ]
       },
       {
@@ -4441,7 +4458,17 @@
      ]
     }
    ],
-   "helpGap": 3
+   "helpGap": 3,
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
+     ]
+    }
+   ]
   },
   "R06": {
    "home": {
@@ -4473,7 +4500,9 @@
         "M06-S01",
         "M06-S04",
         "M06-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=vitals",
+       "area": "M10"
       },
       {
        "en": "Doctor's orders",
@@ -4481,7 +4510,9 @@
        "icon": "ClipboardList",
        "ids": [
         "M08-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=orders",
+       "area": "M10"
       },
       {
        "en": "Samples",
@@ -4489,7 +4520,9 @@
        "icon": "TestTube",
        "ids": [
         "M11-S03"
-       ]
+       ],
+       "href": "/workforce/nurse?view=samples",
+       "area": "M10"
       }
      ]
     },
@@ -4544,9 +4577,7 @@
        "ids": [
         "M01-S01",
         "M01-S03"
-       ],
-       "href": "/workforce/nurse?view=patients",
-       "area": "M10"
+       ]
       },
       {
        "en": "Clinical documents",
@@ -4573,7 +4604,9 @@
         "M37-S01",
         "M37-S02",
         "G-S04"
-       ]
+       ],
+       "href": "/workforce/nurse?view=workday",
+       "area": "M10"
       },
       {
        "en": "Tasks",
@@ -4602,7 +4635,9 @@
        "icon": "OctagonAlert",
        "ids": [
         "M40-S02"
-       ]
+       ],
+       "href": "/workforce/nurse?view=incidents",
+       "area": "M10"
       },
       {
        "en": "Team & roster",
@@ -4612,8 +4647,31 @@
         "M24-S03",
         "M24-S01",
         "M24-S04"
-       ]
+       ],
+       "href": "/workforce/nurse?view=team",
+       "area": "M10"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/nurse?view=reports",
+       "area": "M10"
       }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
      ]
     }
    ]
@@ -4624,161 +4682,270 @@
     "fr": "Mon travail",
     "icon": "House"
    },
-   "help": true,
+   "help": false,
    "sections": [
     {
      "en": "Front desk",
      "fr": "Accueil",
+     "gap": 3,
      "items": [
       {
        "en": "Arrivals",
        "fr": "Arrivées",
        "icon": "UserCheck",
-       "href": "/workforce?desk=arrivals"
+       "href": "/workforce?desk=arrivals",
+       "gap": -1
       },
       {
        "en": "Register patient",
        "fr": "Enregistrer un patient",
        "icon": "UserPlus",
+       "href": "/workforce?desk=register",
+       "area": "M01",
        "ids": [
         "M01-S02",
         "M01-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Appointments",
        "fr": "Rendez-vous",
        "icon": "Calendar",
+       "href": "/workforce?desk=appointments",
+       "area": "M02",
        "ids": [
         "M02-S01",
         "M02-S02",
         "M02-S03",
         "M02-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Today's queue",
        "fr": "File du jour",
        "icon": "Users",
+       "href": "/workforce?desk=queue",
+       "area": "M03",
        "ids": [
         "M03-S01"
-       ]
+       ],
+       "gap": -1
       }
      ]
     },
     {
      "en": "Self check-in",
      "fr": "Enregistrement autonome",
-     "gap": 11,
+     "gap": 3,
      "items": [
       {
        "en": "Check-in points",
        "fr": "Points d’enregistrement",
        "icon": "QrCode",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=points",
+       "gap": -1
       },
       {
        "en": "Patient phone",
        "fr": "Téléphone du patient",
        "icon": "Smartphone",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=phone",
+       "gap": -1
       },
       {
        "en": "Waiting room screen",
        "fr": "Écran de la salle d’attente",
        "icon": "Tv",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=screen",
+       "gap": -1
       }
      ]
     },
     {
      "en": "Records",
      "fr": "Dossiers",
-     "gap": 21,
+     "gap": 3,
      "items": [
       {
        "en": "Patients",
        "fr": "Patients",
-       "icon": "Users",
+       "icon": "Folders",
+       "href": "/workforce?desk=patients",
+       "area": "M01",
        "ids": [
         "M01-S01",
         "M01-S03",
         "M01-S05",
         "M01-S06"
-       ]
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Patient documents",
+       "fr": "Documents du patient",
+       "icon": "FileText",
+       "href": "/workforce?desk=documents",
+       "area": "M01",
+       "ids": [
+        "M31-S04",
+        "M31-S06"
+       ],
+       "gap": -1
       },
       {
        "en": "Messages",
        "fr": "Messages",
        "icon": "MessagesSquare",
+       "href": "/workforce?desk=messages",
+       "area": "M37",
        "ids": [
         "M37-S01",
         "M37-S02"
-       ]
+       ],
+       "gap": -1
       }
      ]
     },
     {
      "en": "My department",
      "fr": "Mon service",
-     "gap": 12,
+     "gap": 3,
      "items": [
       {
        "en": "My workday",
        "fr": "Ma journée",
-       "icon": "Calendar",
+       "icon": "Clock",
+       "href": "/workforce?desk=workday",
        "ids": [
         "G-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Tasks",
        "fr": "Tâches",
        "icon": "ListChecks",
+       "href": "/workforce?desk=tasks",
        "ids": [
         "M10-S03",
         "M10-S02",
         "M10-S05",
         "G-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Handover",
        "fr": "Transmissions",
        "icon": "ArrowRightLeft",
+       "href": "/workforce?desk=handover",
        "ids": [
         "M10-S04",
         "M04-S05",
         "M16-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Incidents",
        "fr": "Incidents",
        "icon": "OctagonAlert",
+       "href": "/workforce?desk=incidents",
        "ids": [
         "M40-S02"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Team & roster",
        "fr": "Équipe et planning",
        "icon": "UsersRound",
+       "href": "/workforce?desk=team",
+       "area": "M24",
        "ids": [
         "M24-S03",
         "M24-S01",
         "M24-S04"
-       ]
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce?desk=reports",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce?desk=help",
+       "ids": [
+        "G-S11"
+       ],
+       "gap": -1
       }
+     ]
+    }
+   ],
+   "allAreas": false,
+   "replaces": {
+    "M01-S01": "/workforce?desk=patients",
+    "M01-S02": "/workforce?desk=register",
+    "M01-S03": "/workforce?desk=patients",
+    "M01-S04": "/workforce?desk=patients",
+    "M01-S05": "/workforce?desk=patients",
+    "M01-S06": "/workforce?desk=patients",
+    "M02-S01": "/workforce?desk=appointments",
+    "M02-S02": "/workforce?desk=appointments",
+    "M02-S03": "/workforce?desk=appointments",
+    "M02-S04": "/workforce?desk=appointments",
+    "M02-S05": "/workforce?desk=appointments",
+    "M03-S01": "/workforce?desk=arrivals",
+    "M04-S01": "/workforce?desk=queue",
+    "M31-S04": "/workforce?desk=documents",
+    "M31-S06": "/workforce?desk=documents",
+    "M04-S03": "/workforce",
+    "M04-S04": "/workforce",
+    "M04-S05": "/workforce",
+    "M16-S01": "/workforce",
+    "M16-S02": "/workforce",
+    "M16-S03": "/workforce",
+    "M16-S04": "/workforce",
+    "M16-S05": "/workforce"
+   },
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce?desk=stock",
+     "area": "M22",
+     "ids": [
+      "M22-S03"
      ]
     }
    ]
   },
   "R15": {
+   "allAreas": false,
+   "role": "laboratory",
    "home": {
     "en": "Dashboard",
     "fr": "Tableau de bord",
     "icon": "House"
+   },
+   "brand": {
+    "en": "LAB",
+    "fr": "LABO",
+    "icon": "Microscope"
    },
    "help": false,
    "sections": [
@@ -4910,10 +5077,24 @@
    ]
   },
   "R11": {
+   "allAreas": false,
+   "role": "pharmacy",
    "home": {
     "en": "Dashboard",
     "fr": "Tableau de bord",
     "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
    },
    "help": false,
    "sections": [
@@ -4927,7 +5108,8 @@
        "icon": "FileText",
        "ids": [
         "M13-S01"
-       ]
+       ],
+       "count": "pharmacyQueue"
       },
       {
        "en": "Dispensing",
@@ -4935,7 +5117,6 @@
        "icon": "Pill",
        "ids": [
         "M13-S02",
-        "M13-S04",
         "M13-S05"
        ]
       },
@@ -4961,6 +5142,8 @@
        "en": "Inventory",
        "fr": "Inventaire",
        "icon": "Package",
+       "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
+       "area": "M13",
        "ids": [
         "M22-S01",
         "M22-S03"
@@ -5052,11 +5235,1407 @@
        "en": "Settings",
        "fr": "Paramètres",
        "icon": "Settings",
+       "href": "/workforce/pharmacy/clinical-release-review?view=settings",
+       "area": "M13",
        "ids": [
         "M29-S01"
+       ],
+       "match": "exact"
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
        ]
       }
      ]
+    }
+   ]
+  },
+  "R25": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Cashier",
+    "fr": "Caisse"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Cashier",
+     "fr": "Caisse",
+     "items": [
+      {
+       "en": "Cashier desk",
+       "fr": "Guichet de caisse",
+       "icon": "Banknote",
+       "ids": [
+        "M19-S04"
+       ]
+      },
+      {
+       "en": "Receipts & refunds",
+       "fr": "Reçus et remboursements",
+       "icon": "Receipt",
+       "ids": [
+        "M19-S05",
+        "M19-S06"
+       ]
+      },
+      {
+       "en": "My shift",
+       "fr": "Ma session de caisse",
+       "icon": "Clock",
+       "ids": [
+        "M19-S07"
+       ]
+      },
+      {
+       "en": "Check a document",
+       "fr": "Vérifier un document",
+       "icon": "QrCode",
+       "href": "/workforce/billing/billing-account?tab=verify",
+       "area": "M19"
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "R26": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Billing and insurance",
+    "fr": "Facturation et assurance"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Billing",
+     "fr": "Facturation",
+     "items": [
+      {
+       "en": "Patient accounts",
+       "fr": "Comptes patients",
+       "icon": "Folders",
+       "ids": [
+        "M19-S01"
+       ]
+      },
+      {
+       "en": "Charges",
+       "fr": "Actes facturés",
+       "icon": "ListChecks",
+       "ids": [
+        "M19-S02"
+       ]
+      },
+      {
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "ReceiptText",
+       "ids": [
+        "M19-S03"
+       ]
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      }
+     ]
+    },
+    {
+     "en": "Insurance",
+     "fr": "Assurance",
+     "items": [
+      {
+       "en": "Cover & permission",
+       "fr": "Couverture et accord",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "Claims",
+       "fr": "Demandes de remboursement",
+       "icon": "FileBadge",
+       "ids": [
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Insurers & rules",
+       "fr": "Assureurs et règles",
+       "icon": "Building2",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "JOB-FINANCEMANAGER": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Finance",
+    "fr": "Finances"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Finance",
+     "fr": "Finances",
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "CheckCheck",
+       "href": "/workforce/billing/billing-account?tab=approvals",
+       "area": "M19"
+      }
+     ]
+    },
+    {
+     "en": "Insurance",
+     "fr": "Assurance",
+     "items": [
+      {
+       "en": "Cover & permission",
+       "fr": "Couverture et accord",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "My shift",
+       "fr": "Ma session de caisse",
+       "icon": "Clock",
+       "ids": [
+        "M19-S07"
+       ]
+      },
+      {
+       "en": "Receipts & refunds",
+       "fr": "Reçus et remboursements",
+       "icon": "Receipt",
+       "ids": [
+        "M19-S05",
+        "M19-S06"
+       ]
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      },
+      {
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "ReceiptText",
+       "ids": [
+        "M19-S03"
+       ]
+      },
+      {
+       "en": "Claims",
+       "fr": "Demandes de remboursement",
+       "icon": "FileBadge",
+       "ids": [
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Insurers & rules",
+       "fr": "Assureurs et règles",
+       "icon": "Building2",
+       "ids": [
+        "M20-S07"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Books",
+     "fr": "Comptabilité",
+     "items": [
+      {
+       "en": "Ledger",
+       "fr": "Grand livre",
+       "icon": "BookOpen",
+       "href": "/workforce/billing/billing-account?tab=ledger",
+       "area": "M19"
+      },
+      {
+       "en": "Expenses",
+       "fr": "Dépenses",
+       "icon": "Wallet",
+       "href": "/workforce/billing/billing-account?tab=expenses",
+       "area": "M19"
+      },
+      {
+       "en": "Bank reconciliation",
+       "fr": "Rapprochement bancaire",
+       "icon": "Landmark",
+       "href": "/workforce/billing/billing-account?tab=expenses&view=reconciliation",
+       "area": "M19"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Billing setup",
+       "fr": "Paramètres de facturation",
+       "icon": "Settings",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "R17": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Queues",
+     "fr": "Files d'attente",
+     "items": [
+      {
+       "en": "Arrival queue",
+       "fr": "File des arrivées",
+       "icon": "DoorOpen",
+       "href": "/workforce/radiology/arrival-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Scanning queue",
+       "fr": "Examens à réaliser",
+       "icon": "ScanLine",
+       "href": "/workforce/radiology/scanning-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Reporting queue",
+       "fr": "Comptes rendus à rédiger",
+       "icon": "FileText",
+       "href": "/workforce/radiology/reporting-queue",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Planning",
+     "fr": "Planification",
+     "items": [
+      {
+       "en": "Schedule",
+       "fr": "Planning",
+       "icon": "CalendarDays",
+       "href": "/workforce/radiology/schedule",
+       "area": "M12"
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "href": "/workforce/radiology/patients",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Registres et dossiers",
+     "items": [
+      {
+       "en": "Studies and images",
+       "fr": "Examens et images",
+       "icon": "Image",
+       "href": "/workforce/radiology/studies-and-images",
+       "area": "M12"
+      },
+      {
+       "en": "Repeat and reject",
+       "fr": "Reprises et rejets",
+       "icon": "Repeat",
+       "href": "/workforce/radiology/repeat-and-reject",
+       "area": "M12"
+      },
+      {
+       "en": "Registers",
+       "fr": "Registres",
+       "icon": "BookOpen",
+       "href": "/workforce/radiology/registers",
+       "area": "M12"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/radiology/reports",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "items": [
+      {
+       "en": "Rooms and machines",
+       "fr": "Salles et appareils",
+       "icon": "Monitor",
+       "href": "/workforce/radiology/rooms-and-machines",
+       "area": "M12"
+      },
+      {
+       "en": "Maintenance and QC",
+       "fr": "Maintenance et contrôle qualité",
+       "icon": "Wrench",
+       "href": "/workforce/radiology/maintenance-and-qc",
+       "area": "M12"
+      },
+      {
+       "en": "Contrast and consumables",
+       "fr": "Produits de contraste et consommables",
+       "icon": "Droplet",
+       "href": "/workforce/radiology/contrast-and-consumables",
+       "area": "M12"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/radiology/help",
+       "area": "M12"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/stock-requests"
+    }
+   ]
+  },
+  "R18": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Queues",
+     "fr": "Files d'attente",
+     "items": [
+      {
+       "en": "Arrival queue",
+       "fr": "File des arrivées",
+       "icon": "DoorOpen",
+       "href": "/workforce/radiology/arrival-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Scanning queue",
+       "fr": "Examens à réaliser",
+       "icon": "ScanLine",
+       "href": "/workforce/radiology/scanning-queue",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Planning",
+     "fr": "Planification",
+     "items": [
+      {
+       "en": "Schedule",
+       "fr": "Planning",
+       "icon": "CalendarDays",
+       "href": "/workforce/radiology/schedule",
+       "area": "M12"
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "href": "/workforce/radiology/patients",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Registres et dossiers",
+     "items": [
+      {
+       "en": "Studies and images",
+       "fr": "Examens et images",
+       "icon": "Image",
+       "href": "/workforce/radiology/studies-and-images",
+       "area": "M12"
+      },
+      {
+       "en": "Radiation dose log",
+       "fr": "Journal des doses de rayonnement",
+       "icon": "Radiation",
+       "href": "/workforce/radiology/radiation-dose-log",
+       "area": "M12"
+      },
+      {
+       "en": "Repeat and reject",
+       "fr": "Reprises et rejets",
+       "icon": "Repeat",
+       "href": "/workforce/radiology/repeat-and-reject",
+       "area": "M12"
+      },
+      {
+       "en": "Registers",
+       "fr": "Registres",
+       "icon": "BookOpen",
+       "href": "/workforce/radiology/registers",
+       "area": "M12"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/radiology/reports",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "items": [
+      {
+       "en": "Rooms and machines",
+       "fr": "Salles et appareils",
+       "icon": "Monitor",
+       "href": "/workforce/radiology/rooms-and-machines",
+       "area": "M12"
+      },
+      {
+       "en": "Maintenance and QC",
+       "fr": "Maintenance et contrôle qualité",
+       "icon": "Wrench",
+       "href": "/workforce/radiology/maintenance-and-qc",
+       "area": "M12"
+      },
+      {
+       "en": "Staff dose badges",
+       "fr": "Dosimètres du personnel",
+       "icon": "IdCard",
+       "href": "/workforce/radiology/staff-dose-badges",
+       "area": "M12"
+      },
+      {
+       "en": "Contrast and consumables",
+       "fr": "Produits de contraste et consommables",
+       "icon": "Droplet",
+       "href": "/workforce/radiology/contrast-and-consumables",
+       "area": "M12"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/radiology/help",
+       "area": "M12"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/stock-requests"
+    }
+   ]
+  },
+  "R19": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Queues",
+     "fr": "Files d'attente",
+     "items": [
+      {
+       "en": "Request queue",
+       "fr": "Demandes à valider",
+       "icon": "Inbox",
+       "href": "/workforce/radiology/request-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Screening review",
+       "fr": "Revue des questionnaires de sécurité",
+       "icon": "ShieldCheck",
+       "href": "/workforce/radiology/screening-review",
+       "area": "M12"
+      },
+      {
+       "en": "Reporting queue",
+       "fr": "Comptes rendus à rédiger",
+       "icon": "FileText",
+       "href": "/workforce/radiology/reporting-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Verification queue",
+       "fr": "Comptes rendus à vérifier",
+       "icon": "Signature",
+       "href": "/workforce/radiology/verification-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Critical findings",
+       "fr": "Résultats critiques",
+       "icon": "TriangleAlert",
+       "href": "/workforce/radiology/critical-findings",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Planning",
+     "fr": "Planification",
+     "items": [
+      {
+       "en": "Schedule",
+       "fr": "Planning",
+       "icon": "CalendarDays",
+       "href": "/workforce/radiology/schedule",
+       "area": "M12"
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "href": "/workforce/radiology/patients",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Registres et dossiers",
+     "items": [
+      {
+       "en": "Studies and images",
+       "fr": "Examens et images",
+       "icon": "Image",
+       "href": "/workforce/radiology/studies-and-images",
+       "area": "M12"
+      },
+      {
+       "en": "Radiation dose log",
+       "fr": "Journal des doses de rayonnement",
+       "icon": "Radiation",
+       "href": "/workforce/radiology/radiation-dose-log",
+       "area": "M12"
+      },
+      {
+       "en": "Repeat and reject",
+       "fr": "Reprises et rejets",
+       "icon": "Repeat",
+       "href": "/workforce/radiology/repeat-and-reject",
+       "area": "M12"
+      },
+      {
+       "en": "Registers",
+       "fr": "Registres",
+       "icon": "BookOpen",
+       "href": "/workforce/radiology/registers",
+       "area": "M12"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/radiology/reports",
+       "area": "M12"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/radiology/help",
+       "area": "M12"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/stock-requests"
+    }
+   ]
+  },
+  "R28": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "items": [
+      {
+       "en": "Items",
+       "fr": "Articles",
+       "icon": "Box",
+       "href": "/workforce/stores/items",
+       "area": "M22"
+      },
+      {
+       "en": "Batches and expiry",
+       "fr": "Lots et péremption",
+       "icon": "CalendarClock",
+       "href": "/workforce/stores/batches-and-expiry",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Buying",
+     "fr": "Achats",
+     "items": [
+      {
+       "en": "Reorder",
+       "fr": "Réapprovisionnement",
+       "icon": "ShoppingCart",
+       "href": "/workforce/procurement/reorder",
+       "area": "M21"
+      },
+      {
+       "en": "Purchase requisitions",
+       "fr": "Demandes d’achat",
+       "icon": "FilePlus",
+       "href": "/workforce/procurement/purchase-requisitions",
+       "area": "M21"
+      },
+      {
+       "en": "Quotations",
+       "fr": "Devis",
+       "icon": "Scale",
+       "href": "/workforce/procurement/quotations",
+       "area": "M21"
+      },
+      {
+       "en": "Purchase orders",
+       "fr": "Bons de commande",
+       "icon": "ReceiptText",
+       "href": "/workforce/procurement/purchase-orders",
+       "area": "M21"
+      },
+      {
+       "en": "Receiving queue",
+       "fr": "File de réception",
+       "icon": "Truck",
+       "href": "/workforce/stores/receiving-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Invoice matching",
+       "fr": "Rapprochement des factures",
+       "icon": "ReceiptText",
+       "href": "/workforce/procurement/invoice-matching",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier returns",
+       "fr": "Retours fournisseurs",
+       "icon": "PackageMinus",
+       "href": "/workforce/stores/supplier-returns",
+       "area": "M22"
+      },
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier categories",
+       "fr": "Catégories de fournisseurs",
+       "icon": "Shapes",
+       "href": "/workforce/procurement/supplier-categories",
+       "area": "M21"
+      },
+      {
+       "en": "Contracts",
+       "fr": "Contrats",
+       "icon": "FileBadge",
+       "href": "/workforce/procurement/contracts",
+       "area": "M21"
+      },
+      {
+       "en": "Budgets",
+       "fr": "Budgets",
+       "icon": "PiggyBank",
+       "href": "/workforce/procurement/budgets",
+       "area": "M21"
+      },
+      {
+       "en": "Donations",
+       "fr": "Dons",
+       "icon": "HeartHandshake",
+       "href": "/workforce/stores/donations",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/stores/help",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochements",
+     "items": [
+      {
+       "en": "Three-way match",
+       "fr": "Rapprochement à trois",
+       "icon": "GitCompare",
+       "href": "/workforce/procurement/three-way-match",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier statements",
+       "fr": "Relevés fournisseurs",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/procurement/supplier-statements",
+       "area": "M21"
+      }
+     ]
+    }
+   ]
+  },
+  "R29": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Scan",
+       "fr": "Scanner",
+       "icon": "ScanBarcode",
+       "href": "/workforce/stores/scan",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Requests",
+     "fr": "Demandes",
+     "items": [
+      {
+       "en": "Request queue",
+       "fr": "File des demandes",
+       "icon": "Inbox",
+       "href": "/workforce/stores/request-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Picking queue",
+       "fr": "File de préparation",
+       "icon": "ShoppingBasket",
+       "href": "/workforce/stores/picking-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Issue notes",
+       "fr": "Bons de sortie",
+       "icon": "FileOutput",
+       "href": "/workforce/stores/issue-notes",
+       "area": "M22"
+      },
+      {
+       "en": "Ward par levels",
+       "fr": "Niveaux des unités",
+       "icon": "Layers",
+       "href": "/workforce/stores/ward-par-levels",
+       "area": "M22"
+      },
+      {
+       "en": "Transfers",
+       "fr": "Transferts",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/stores/transfers",
+       "area": "M22"
+      },
+      {
+       "en": "Returns",
+       "fr": "Retours",
+       "icon": "Undo2",
+       "href": "/workforce/stores/returns",
+       "area": "M22"
+      },
+      {
+       "en": "Loans and consignment",
+       "fr": "Prêts et dépôts",
+       "icon": "Replace",
+       "href": "/workforce/stores/loans-and-consignment",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "items": [
+      {
+       "en": "Items",
+       "fr": "Articles",
+       "icon": "Box",
+       "href": "/workforce/stores/items",
+       "area": "M22"
+      },
+      {
+       "en": "Batches and expiry",
+       "fr": "Lots et péremption",
+       "icon": "CalendarClock",
+       "href": "/workforce/stores/batches-and-expiry",
+       "area": "M22"
+      },
+      {
+       "en": "Stores and bins",
+       "fr": "Magasins et emplacements",
+       "icon": "Warehouse",
+       "href": "/workforce/stores/stores-and-bins",
+       "area": "M22"
+      },
+      {
+       "en": "Cold chain",
+       "fr": "Chaîne du froid",
+       "icon": "Thermometer",
+       "href": "/workforce/stores/cold-chain",
+       "area": "M22"
+      },
+      {
+       "en": "Kits",
+       "fr": "Kits",
+       "icon": "BriefcaseMedical",
+       "href": "/workforce/stores/kits",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Receiving",
+     "fr": "Réception",
+     "items": [
+      {
+       "en": "Receiving queue",
+       "fr": "File de réception",
+       "icon": "Truck",
+       "href": "/workforce/stores/receiving-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier returns",
+       "fr": "Retours fournisseurs",
+       "icon": "PackageMinus",
+       "href": "/workforce/stores/supplier-returns",
+       "area": "M22"
+      },
+      {
+       "en": "Donations",
+       "fr": "Dons",
+       "icon": "HeartHandshake",
+       "href": "/workforce/stores/donations",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Control",
+     "fr": "Contrôle",
+     "items": [
+      {
+       "en": "Stock counts",
+       "fr": "Inventaires",
+       "icon": "ListOrdered",
+       "href": "/workforce/stores/stock-counts",
+       "area": "M22"
+      },
+      {
+       "en": "Adjustments",
+       "fr": "Ajustements",
+       "icon": "SlidersHorizontal",
+       "href": "/workforce/stores/adjustments",
+       "area": "M22"
+      },
+      {
+       "en": "Recall and quarantine",
+       "fr": "Rappels et quarantaine",
+       "icon": "OctagonAlert",
+       "href": "/workforce/stores/recall-and-quarantine",
+       "area": "M22"
+      },
+      {
+       "en": "Disposal",
+       "fr": "Destruction",
+       "icon": "Trash2",
+       "href": "/workforce/stores/disposal",
+       "area": "M22"
+      },
+      {
+       "en": "Quality complaints",
+       "fr": "Réclamations qualité",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/stores/quality-complaints",
+       "area": "M22"
+      },
+      {
+       "en": "Store inspections",
+       "fr": "Inspections du magasin",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/stores/store-inspections",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochements",
+     "items": [
+      {
+       "en": "Count reconciliation",
+       "fr": "Rapprochement des inventaires",
+       "icon": "Diff",
+       "href": "/workforce/stores/count-reconciliation",
+       "area": "M22"
+      },
+      {
+       "en": "Issued vs received",
+       "fr": "Servi et reçu",
+       "icon": "ArrowRightLeft",
+       "href": "/workforce/stores/issued-vs-received",
+       "area": "M22"
+      },
+      {
+       "en": "Controlled register",
+       "fr": "Registre des produits contrôlés",
+       "icon": "LockKeyhole",
+       "href": "/workforce/stores/controlled-register",
+       "area": "M22"
+      },
+      {
+       "en": "Batch trace",
+       "fr": "Traçabilité des lots",
+       "icon": "Route",
+       "href": "/workforce/stores/batch-trace",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/stores/help",
+       "area": "M22"
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-RADIOLOGIST-2": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "CheckCheck",
+       "href": "/workforce/radiology/approvals",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Queues",
+     "fr": "Files d'attente",
+     "items": [
+      {
+       "en": "Request queue",
+       "fr": "Demandes à valider",
+       "icon": "Inbox",
+       "href": "/workforce/radiology/request-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Screening review",
+       "fr": "Revue des questionnaires de sécurité",
+       "icon": "ShieldCheck",
+       "href": "/workforce/radiology/screening-review",
+       "area": "M12"
+      },
+      {
+       "en": "Arrival queue",
+       "fr": "File des arrivées",
+       "icon": "DoorOpen",
+       "href": "/workforce/radiology/arrival-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Scanning queue",
+       "fr": "Examens à réaliser",
+       "icon": "ScanLine",
+       "href": "/workforce/radiology/scanning-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Reporting queue",
+       "fr": "Comptes rendus à rédiger",
+       "icon": "FileText",
+       "href": "/workforce/radiology/reporting-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Verification queue",
+       "fr": "Comptes rendus à vérifier",
+       "icon": "Signature",
+       "href": "/workforce/radiology/verification-queue",
+       "area": "M12"
+      },
+      {
+       "en": "Critical findings",
+       "fr": "Résultats critiques",
+       "icon": "TriangleAlert",
+       "href": "/workforce/radiology/critical-findings",
+       "area": "M12"
+      },
+      {
+       "en": "Results to release",
+       "fr": "Résultats à remettre",
+       "icon": "Send",
+       "href": "/workforce/radiology/results-to-release",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Planning",
+     "fr": "Planification",
+     "items": [
+      {
+       "en": "Schedule",
+       "fr": "Planning",
+       "icon": "CalendarDays",
+       "href": "/workforce/radiology/schedule",
+       "area": "M12"
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "href": "/workforce/radiology/patients",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "items": [
+      {
+       "en": "Rooms and machines",
+       "fr": "Salles et appareils",
+       "icon": "Monitor",
+       "href": "/workforce/radiology/rooms-and-machines",
+       "area": "M12"
+      },
+      {
+       "en": "Maintenance and QC",
+       "fr": "Maintenance et contrôle qualité",
+       "icon": "Wrench",
+       "href": "/workforce/radiology/maintenance-and-qc",
+       "area": "M12"
+      },
+      {
+       "en": "Radiation dose log",
+       "fr": "Journal des doses de rayonnement",
+       "icon": "Radiation",
+       "href": "/workforce/radiology/radiation-dose-log",
+       "area": "M12"
+      },
+      {
+       "en": "Staff dose badges",
+       "fr": "Dosimètres du personnel",
+       "icon": "IdCard",
+       "href": "/workforce/radiology/staff-dose-badges",
+       "area": "M12"
+      },
+      {
+       "en": "Contrast and consumables",
+       "fr": "Produits de contraste et consommables",
+       "icon": "Droplet",
+       "href": "/workforce/radiology/contrast-and-consumables",
+       "area": "M12"
+      },
+      {
+       "en": "Repeat and reject",
+       "fr": "Reprises et rejets",
+       "icon": "Repeat",
+       "href": "/workforce/radiology/repeat-and-reject",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Money",
+     "fr": "Finances",
+     "items": [
+      {
+       "en": "Payment and cover",
+       "fr": "Paiement et prise en charge",
+       "icon": "Banknote",
+       "href": "/workforce/radiology/payment-and-cover",
+       "area": "M12"
+      },
+      {
+       "en": "Tariffs",
+       "fr": "Tarifs",
+       "icon": "Tag",
+       "href": "/workforce/radiology/tariffs",
+       "area": "M12"
+      }
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Registres et dossiers",
+     "items": [
+      {
+       "en": "Studies and images",
+       "fr": "Examens et images",
+       "icon": "Image",
+       "href": "/workforce/radiology/studies-and-images",
+       "area": "M12"
+      },
+      {
+       "en": "Registers",
+       "fr": "Registres",
+       "icon": "BookOpen",
+       "href": "/workforce/radiology/registers",
+       "area": "M12"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/radiology/reports",
+       "area": "M12"
+      },
+      {
+       "en": "Audit trail",
+       "fr": "Journal d'audit",
+       "icon": "History",
+       "href": "/workforce/radiology/audit-trail",
+       "area": "M12"
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/radiology/settings",
+       "area": "M12"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/radiology/help",
+       "area": "M12"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/stock-requests"
     }
    ]
   }

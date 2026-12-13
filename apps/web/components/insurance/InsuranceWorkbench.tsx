@@ -1,10 +1,12 @@
 "use client";
+import {useDrawnSidebar} from "../app-shell/ShellControls";
+import {DrawnInsurance} from "../billing-and-cashier/cx/InsuranceRoute";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {FolderOpen,LogIn,RefreshCw} from "lucide-react";
-import {InFrontDialog,PanelAction,PatientBanner,StateMessage,TabList,useInFrontAwareConfirm} from "../dashboards/kit";
+import {InFrontDialog,PanelAction,PatientBanner,StateMessage,useInFrontAwareConfirm} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -18,6 +20,25 @@ import {InsuranceRecord} from "./InsuranceRecord";
 import {AdjudicationForm,AppealDecisionForm,AppealForm,AuthorizationDecisionForm,AuthorizationForm,ClaimForm,ConfirmAdjudicationForm,CoverageForm,EligibilityForm,EndCoverageForm,ReviseClaimForm,SettlementForm,StepButtons,type FormContext,type Run,type Step} from "./InsuranceForms";
 import {insuranceCodeLabel,insuranceRefusal} from "../../lib/insurance/settings";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {DBars,DCard,DGrid,DList,DRing,StatePill,Who,type Point} from "../billing-and-cashier/DrawnKit";
+import drawn from "../billing-and-cashier/drawn.module.css";
+import {AlertTriangle,FileBadge,ShieldCheck} from "lucide-react";
+/** The owner's drawing (1-cashier-billing-finance.html) shows two insurance pages: "Cover & permission" (cover, prior permission) and "Claims".
+ * The six workflow pages stay; inside each drawn page they are its tabs, because the drawn sidebar opens only the first of them. */
+const DRAWN_PAGE:Record<Screen,"cover"|"claims">={"M20-S01":"cover","M20-S02":"cover","M20-S03":"cover","M20-S04":"claims","M20-S05":"claims","M20-S06":"claims"};
+const DRAWN_WORDS={
+ en:{cover:"Cover & permission",coverSub:"Who is covered, and by whom",claims:"Claims",claimsSub:"Create, check, send, adjudicate, confirm, settle, appeal",
+  restricted:"Insurance is a restricted module: off until the hospital is authorised. The system is not connected to insurers, so claims and permissions are sent outside it and recorded here.",
+  tabs:{"M20-S01":"Patient cover","M20-S02":"Prior permission","M20-S03":"Permission answers","M20-S04":"Prepare","M20-S05":"Send and decide","M20-S06":"Appeal and settle"},
+  card:"Card",validTo:"Valid to",claim:"Claim",insurer:"Insurer",amount:"Amount",state:"State",drafts:"Drafts",withInsurers:"With insurers",denied:"Denied",settled:"Settled",
+  byInsurerCount:"Patients covered, by insurer",coverState:"Cover state",number:"Number",byState:"Claims by state",byInsurer:"Claims by insurer",share:"Share",estimate:"Estimate"},
+ fr:{cover:"Couverture et accord",coverSub:"Qui est couvert, et par qui",claims:"Demandes de remboursement",claimsSub:"Créer, vérifier, envoyer, juger, confirmer, régler, contester",
+  restricted:"L’assurance est un module restreint : désactivé tant que l’hôpital n’est pas autorisé. Le système n’est pas relié aux assureurs : les demandes et accords sont envoyés en dehors et enregistrés ici.",
+  tabs:{"M20-S01":"Couverture du patient","M20-S02":"Accord préalable","M20-S03":"Réponses aux accords","M20-S04":"Préparer","M20-S05":"Envoyer et juger","M20-S06":"Contester et régler"},
+  card:"Carte",validTo:"Valide jusqu’au",claim:"Demande",insurer:"Assureur",amount:"Montant",state:"État",drafts:"Brouillons",withInsurers:"Chez les assureurs",denied:"Refusées",settled:"Réglées",
+  byInsurerCount:"Patients couverts, par assureur",coverState:"État des couvertures",number:"Nombre",byState:"Demandes par état",byInsurer:"Demandes par assureur",share:"Part",estimate:"Estimation"}
+} as const;
+const STATE_TONE=(s:string):"ok"|"warn"|"urg"=>["ACTIVE","APPROVED","SETTLED"].includes(s)?"ok":["DENIED","CANCELLED","EXPIRED","ENDED"].includes(s)?"urg":"warn";
 export type Screen="M20-S01"|"M20-S02"|"M20-S03"|"M20-S04"|"M20-S05"|"M20-S06";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -99,7 +120,12 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
  "M20-S04":["DRAFT","VALIDATED","CANCELLED"],"M20-S05":["VALIDATED","SUBMITTED","ADJUDICATED"],"M20-S06":["ADJUDICATED","APPEALED","SETTLED"]};
 /** The states each screen exists to act on: shown first when the screen opens. Nothing is hidden. */
 const pending:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT"],"M20-S03":["SUBMITTED"],"M20-S04":["DRAFT","VALIDATED"],"M20-S05":["VALIDATED","SUBMITTED"],"M20-S06":["ADJUDICATED","APPEALED"]};
+/* total-cashier (13 Dec 2026): the drawn jobs (cashier, billing officer, finance manager) get the drawn pages only; this screen stays for the undrawn jobs. */
 export function InsuranceWorkbench({screen}:{screen:Screen}){
+ return useDrawnSidebar()?<DrawnInsurance page={DRAWN_PAGE[screen]==="claims"?"claims":"cover"}/>:<OldInsuranceWorkbench screen={screen}/>;
+}
+/* end total-cashier */
+function OldInsuranceWorkbench({screen}:{screen:Screen}){
  const profile=useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  // Questions asked while a record is open use that record dialog's own bar (no stacked modal).
@@ -119,12 +145,12 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const current=screens.find(s=>s.id===screen)!;
  const route=listRoute[screen];
  const refresh=useCallback(async()=>{
+  // All records of the list (newest 100); the state chips filter them on the page so every chip can show its count.
   const query:Record<string,number|string>={limit:100};
-  if(filter)query.status=filter;
   const response=await api<Row[]>("GET",route,{query});
   if(response.ok){setRows(response.data);setState("ready");setFailure("");}
   else{setRows([]);setFailure(response.error);setState(response.status===401?"signin":response.status===403?"forbidden":"error");}
- },[filter,route]);
+ },[route]);
  useEffect(()=>{void refresh();},[refresh]);
  useAutoRefresh(()=>{if(!busy)void refresh();},state!=="signin"&&state!=="forbidden");
  const selected=rows.find(r=>r.id===selectedId)??null;
@@ -166,7 +192,17 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  };
  const x:FormContext={lang,t,busy,run,stamp,patientName,payerName,day,money};
  const first=pending[screen];
- const sorted=[...rows].sort((a,b)=>Number(first.includes(String(b.status)))-Number(first.includes(String(a.status))));
+ const d=DRAWN_WORDS[lang],page=DRAWN_PAGE[screen];
+ const [search,setSearch]=useState("");
+ const inScreen=rows.filter(r=>!filters[screen].length||filters[screen].includes(String(r.status)));
+ const q=search.trim().toLowerCase();
+ const visible=inScreen.filter(r=>(!filter||String(r.status)===filter)&&(!q||[patientName(r.patient_ref),payerName(r.payer_id),String(r.member_ref??""),String(r.id??"")].join(" ").toLowerCase().includes(q)));
+ const amountOf=(r:Row)=>Number(r.total_minor??r.estimate_minor??0)||0;
+ const curOf=(l:Row[])=>Object.entries(l.reduce((m,r)=>({...m,[String(r.currency??"")]:(m[String(r.currency??"")]??0)+1}),{} as Record<string,number>)).sort((a,b)=>b[1]-a[1])[0]?.[0]??"";
+ const cur=curOf(rows),inCur=rows.filter(r=>String(r.currency??"")===cur);
+ const sumOf=(l:Row[])=>l.reduce((s,r)=>s+amountOf(r),0);
+ const group=(l:Row[],key:(r:Row)=>string,val:(r:Row)=>number):Point[]=>[...l.reduce((m,r)=>m.set(key(r),(m.get(key(r))??0)+val(r)),new Map<string,number>())].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+ const sorted=[...visible].sort((a,b)=>Number(first.includes(String(b.status)))-Number(first.includes(String(a.status))));
  const waiting=rows.filter(r=>first.includes(String(r.status))).length;
  const status=String(selected?.status??"");
  const full=detail&&detail.id===selected?.id?detail:null;
@@ -182,32 +218,53 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const usable=state==="ready"||state==="error";
  return <section className={styles.root}>
   <div className={styles.head} data-module-id="M20" data-screen-id={screen} data-title={current[lang]}>
-   <h1>{current[lang]}</h1>
+   <div className={drawn.head} data-drawn-head><span className={drawn.mark} aria-hidden="true">{page==="cover"?<ShieldCheck/>:<FileBadge/>}</span>
+    <div><h1>{page==="cover"?d.cover:d.claims}</h1><p>{page==="cover"?d.coverSub:d.claimsSub}</p></div></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {/* The role menu already lists these pages; the strip is only for a page opened outside the menu frame. */}
   <OutsideShell><nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>
    {insuranceStrip.map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav></OutsideShell>
+  <p className={drawn.note+" "+drawn.warnNote}><AlertTriangle aria-hidden="true"/><span>{d.restricted}</span></p>
+  {/* Tabs of the drawn page: the workflow pages it holds. Kept because the drawn sidebar opens only the first one; without them the others cannot be reached. */}
+  <nav className={drawn.tabs} aria-label={page==="cover"?d.cover:d.claims}>{screens.filter(s=>DRAWN_PAGE[s.id]===page).map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{d.tabs[s.id]}</Link>)}</nav>
+  {page==="claims"&&state==="ready"&&<ul className={drawn.kpis} aria-label={d.claims}>
+   {([[d.drafts,String(rows.filter(r=>r.status==="DRAFT").length),""],[d.withInsurers,money(sumOf(inCur.filter(r=>r.status==="SUBMITTED"||r.status==="APPEALED")),cur),"warn"],
+     [d.denied,String(rows.filter(r=>r.status==="ADJUDICATED"&&Number(r.approved_minor??0)<Number(r.total_minor??0)).length),"urg"],[d.settled,money(sumOf(inCur.filter(r=>r.status==="SETTLED")),cur),"ok"]] as [string,string,string][])
+    .map(([label,value,tone])=><li key={label} className={drawn.kpi+(tone?" "+drawn[tone]:"")}><span className={drawn.kpiIcon} aria-hidden="true"><FileBadge/></span><div><small className={drawn.small}>{label}</small><b className={drawn.kpiValue}>{value}</b></div></li>)}
+  </ul>}
   <div className={styles.head}><h2>{t.work}{state==="ready"&&first.length>0?" · "+t.waiting+(lang==="fr"?" : ":": ")+waiting:""}</h2><PanelAction onClick={()=>{if(!busy){void refresh();setStamp(s=>s+1);}}} icon={RefreshCw}>{t.refresh}</PanelAction></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<PanelAction href={screenPath("G-S01")} icon={LogIn}>{lang==="fr"?"Se connecter":"Sign in"}</PanelAction>}/>}
   {state==="forbidden"&&<div role="alert"><StateMessage kind="denied" message={t.forbidden}/></div>}
   {state==="error"&&<StateMessage kind="error" title={t.unavailable} message={failure?insuranceRefusal(failure,lang):t.unavailable}/>}
   {notice&&usable&&<p className={styles.notice} role={bad?"alert":"status"} aria-live="polite">{notice}</p>}
-  {usable&&<div className={styles.panel}>
-   {filters[screen].length>0&&<TabList idPrefix="m20-status" label={t.status} active={filter} onChange={setFilter}
-    tabs={[{key:"",label:t.all},...filters[screen].map(s=>({key:s,label:name(s)}))].map(tab=>tab.key===filter&&state==="ready"?{...tab,count:rows.length}:tab)}/>}
-   {state!=="ready"?null:!rows.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.payer}</th><th scope="col">{t.status}</th><th scope="col">{route==="coverages"?t.coveragePeriod:t.total}</th><th scope="col">{t.created}</th><th scope="col">{t.record}</th></tr></thead>
+  {usable&&<DList id={"m20-"+screen} lang={lang} label={t.work} query={search} onQuery={setSearch} shown={visible.length} total={inScreen.length}
+   chips={filters[screen].length>0?[{key:"",label:t.all,count:inScreen.length},...filters[screen].map(st=>({key:st,label:name(st),count:inScreen.filter(r=>String(r.status)===st).length}))]:undefined}
+   chip={filter} onChip={setFilter}>
+   {state!=="ready"?null:!visible.length?<StateMessage kind="empty" message={t.empty}/>:<div className="list-rows-wrap"><table className="list-rows">
+    <caption className="visually-hidden">{t.work}</caption>
+    <thead><tr>{route==="claims"&&<th scope="col">{d.claim}</th>}<th scope="col">{t.patient}</th><th scope="col">{d.insurer}</th>
+     {route==="coverages"?<><th scope="col">{d.card}</th><th scope="col">{d.validTo}</th></>:<th scope="col">{route==="claims"?d.amount:d.estimate}</th>}
+     <th scope="col">{d.state}</th><th scope="col">{t.created}</th><th scope="col">{t.record}</th></tr></thead>
     <tbody>{sorted.map(row=><tr key={row.id}>
-     <td>{patientName(row.patient_ref)}</td><td>{payerName(row.payer_id)}</td>
-     <td>{name(row.status)}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
-     <td>{route==="coverages"?day(row.coverage_from)+(row.coverage_to?" – "+day(row.coverage_to):""):money(row.total_minor??row.estimate_minor,row.currency)}</td>
+     {route==="claims"&&<td data-primary><b>{String(row.id).slice(0,8).toUpperCase()}</b></td>}
+     <td><Who name={patientName(row.patient_ref)}/></td><td>{payerName(row.payer_id)}</td>
+     {route==="coverages"?<><td>{String(row.member_ref??"—")}</td><td>{row.coverage_to?day(row.coverage_to):"—"}</td></>:<td>{money(row.total_minor??row.estimate_minor,row.currency)}</td>}
+     <td><StatePill text={name(row.status)} tone={STATE_TONE(String(row.status))}/>{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
      <td>{row.created_at?showTime(String(row.created_at),{seconds:true}):"—"}</td>
      <td><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>{setSelectedId(row.id);setFindings([]);}}><FolderOpen size={18} aria-hidden="true"/>{t.open}</button></td></tr>)}</tbody>
    </table></div>}
-  </div>}
+  </DList>}
+  {state==="ready"&&route==="coverages"&&<DGrid>
+   <DCard id="m20-by-insurer" title={d.byInsurerCount} sub={d.number}><DBars lang={lang} list={group(rows,r=>payerName(r.payer_id),()=>1)} show={v=>String(v)}/></DCard>
+   <DCard id="m20-cover-state" title={d.coverState} sub={d.number}><DBars lang={lang} list={group(rows,r=>name(r.status),()=>1)} show={v=>String(v)}/></DCard>
+  </DGrid>}
+  {state==="ready"&&route==="claims"&&<DGrid>
+   <DCard id="m20-claims-state" title={d.byState} sub={d.amount}><DBars lang={lang} list={group(inCur,r=>name(r.status),amountOf)} show={v=>money(v,cur)}/></DCard>
+   <DCard id="m20-claims-insurer" title={d.byInsurer} sub={d.share}><DRing lang={lang} list={group(inCur,r=>payerName(r.payer_id),amountOf)} label={d.byInsurer} show={v=>money(v,cur)} short={money(sumOf(inCur),cur)} unit=""/></DCard>
+  </DGrid>}
   {usable&&<div className={styles.panel}>
    {!selected&&screen!=="M20-S02"&&screen!=="M20-S04"&&<p>{screen==="M20-S01"?t.selectCover:t.selectRecord}</p>}
    {!selected&&findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{name(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}

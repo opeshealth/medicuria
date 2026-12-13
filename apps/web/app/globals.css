@@ -17,12 +17,17 @@
  --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
  /* Drawn colours from the owner's workspace drawings (13 Dec 2026), copied exactly. */
  --kbd-text:#757575;--status-online:#14934B;--nav-selected-bg:#14667F;--nav-section-rule:#3D6A86;--nav-section-text:#9FC3D8;--violet-bg:#F1E9FE;--violet:#5B21B6;--orange:#C2620E;--tile-bg:#F8FAFC;--amber-ring:#D9A400;--amber-strong:#B98900;--person-icon:#14507E;--link-strong:#0B3A7E;--navy-hover-drawn:#0A4A72;--border-soft:#C3CCD8;--chart-teal:#1F6F8B;--chart-sky:#7FA7C9;--chart-gold:#C9A227;--chart-blue:#1D6FB8;--chart-green:#2E8B57;--chart-amber:#B7791F;--chart-ochre:#C47F0E;--chart-violet:#8B5CF6;--chart-teal-deep:#0E7C86;--chart-brown:#8A6D3B;--chart-steel-blue:#2E6DA4;--print-ink:#17202A;--print-muted:#52606D;
+ /* <total-pharmacy-lab> Drawn colours from 5-pharmacy.html and 6-laboratory.html with no matching token (13 Dec 2026). The print pair sits on
+    --paper, so it is the same in light and dark. */
+ --drawn-ink:#17212B;--drawn-canvas:#F5F7F9;--drawn-new-bg:#FFFBEB;--drawn-print-black:#000000;--drawn-print-rule:#777777;
  /* Paper: the white behind a printed-page preview or a scan code. The same in light and dark, so a QR code always scans. */
  --paper:#FFFFFF;
  /* Text: body, supporting, headings and outlined-button labels, links. */
  --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
  --border:#D9E0E7;--border-strong:#CBD2D5;--control-border:#64748B;--focus:#1664D4;
+ /* total-doctor-pages: the doctor drawing's staff record rule and staff ID card colours (2-doctor.html). */
+ --record-rule:#C9C2B2;--card-teal:#0F8B9D;--card-deep:#104766;--card-gold:#B8923B;--card-tint:#E6F4F6;--card-chip:#EEF7F8;
  /* Selected row, option or toggle inside the page. */
  --selected-bg:#E8F0FE;--selected-fg:#0B4AA2;
  /* Sidebar and other navy panels. Text is --sidebar-fg on all three backgrounds; the selected item uses --nav-selected-fg. */
@@ -33,6 +38,8 @@
  --info:#174EA6;--info-bg:#EAF2FF;--info-border:#759BC6;
  --success:#166534;--success-bg:#E8F5EC;--success-border:#72A483;
  --neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8;
+ /* <total-nurse-2> department stock requests page as drawn (3-nurse.html #ds-root): canvas, text, row rule, neutral pill text, warning pill text, alert text, danger outline */
+ --ds-canvas:#F5F7F9;--ds-text:#17212B;--ds-rule:#E5EAEF;--ds-pill-fg:#3D4B5C;--ds-warn-fg:#7A5200;--ds-alert-fg:#8A1C13;--ds-danger-line:#E3B4AF;
  /* Type scale: page title, section title, card title, body, helper. Nothing is smaller than helper. */
  --type-page-title:1.75rem;--lh-page-title:2.25rem;--type-page-title-mobile:1.5rem;--lh-page-title-mobile:2rem;
  --type-section-title:1.25rem;--lh-section-title:1.75rem;
@@ -90,6 +97,12 @@
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box}
 /* One font for the whole interface (owner, 2026-12-10): every screen inherits it; codes and numbers use tabular figures, not another font. */
+/* total-cashier (13 Dec 2026): colours of the owner's drawings (D:\Medicuria-drawings) that had no token. One token per colour; the drawn pages
+   (components/billing-and-cashier/cx) use only these and the tokens above. --border-drawn is the drawings' border (#D9E0E7). The paper colours
+   (--paper-*) are the printed receipt's ink, the same in light and dark like --paper. */
+:root{--border-drawn:#D9E0E7;--overlay-drawn:rgba(15,23,42,.55);--paper-ink:#111111;--paper-ink-soft:#333333;--paper-edge:#9AA7B4;--paper-watermark:rgba(180,35,24,.16)}
+html[data-medicuria-theme="dark"]{--border-drawn:#253650;--overlay-drawn:rgba(2,6,14,.66)}
+/* end total-cashier */
 :root{--font-ui:Inter,system-ui,-apple-system,Arial,sans-serif}
 html{font-family:var(--font-ui);font-size:16px;line-height:var(--lh-body)}
 body{margin:0;background:var(--canvas);color:var(--text)}
@@ -383,6 +396,8 @@ html[data-medicuria-theme="dark"]{
  --canvas:#0B1220;--surface:#131E30;--surface-subtle:#1A273D;--surface-hover:#1E2E48;--surface-pressed:#273A58;--overlay:rgba(2,6,14,.66);
  --text:#E6EDF6;--muted:#9FB1C8;--navy:#D7E5F5;--link:#7AB4FF;
  --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;
+ /* total-doctor-pages: dark values of the record rule and staff ID card colours. */
+ --record-rule:#5C6B80;--card-teal:#2BA8B9;--card-deep:#6FA8CC;--card-gold:#D4AF5F;--card-tint:#1C3440;--card-chip:#1A2D38;
  --selected-bg:#1B365D;--selected-fg:#DBEAFE;
  --sidebar-bg:#081426;--sidebar-fg:#F8FAFC;--sidebar-muted:#C3D2E0;--nav-hover:#142847;--nav-selected:#1D4ED8;--nav-selected-fg:#FFFFFF;
  --action:#2563EB;--action-hover:#1D4ED8;--action-pressed:#1E40AF;--on-action:#FFFFFF;--action-disabled:#1A2436;--on-action-disabled:#8FA1BA;

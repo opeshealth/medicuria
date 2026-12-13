@@ -31,8 +31,9 @@ const list=(v:unknown):Row[]=>Array.isArray(v)?v.filter(r=>r&&typeof r==="object
 const at=(v:unknown,part?:"date"|"time")=>{const t=s(v);if(!t)return "—";try{return showTime(t,part?{part}:{});}catch{return t;}};
 
 export const PHARMACY_STOCK_TEXT={
- en:{expiryTitle:"Expiry list",batchTitle:"Batch detail",outTitle:"Out of stock",countTitle:"Stock count",ixTitle:"Interaction list",
-  backStock:"Back to Stock & Expiry",backExpiry:"Back to the expiry list",backRelease:"Back to clinical release review",
+ en:{expiryTitle:"Expiry",batchTitle:"Batch detail",outTitle:"Out of stock",stockTitle:"Stock & Expiry",countTitle:"Stock count",ixTitle:"Interaction list",
+  backStock:"Back to Stock & Expiry",backExpiry:"Back to the expiry list",backRelease:"Back to Drug Interactions",
+  countChips:["All","Counting","Needs reasons","Waiting approval","Approved","Rejected"],countFilters:"Count states",
   printExpiry:"Print expiry report",expiryList:"Expiry list",stockCount:"Stock count",outOfStock:"Out of stock",needsAttention:"Needs attention",
   tabs:{expired:"Expired",d30:"30 days",d60:"60 days",d90:"90 days",all:"All"},
   valueAtRisk:"Value at risk:",unitsIn:"in",batchesWord:"batches",pricesGap:"Prices are not stored for the pharmacy yet.",
@@ -61,8 +62,9 @@ export const PHARMACY_STOCK_TEXT={
   ixFoot:"Versions are proposed and approved in Medication settings. A different person approves.",
   state:{ACTIVE:"Active",PROPOSED:"Draft",RETIRED:"Retired",REJECTED:"Rejected"} as Record<string,string>,
   batchState:{ACTIVE:"Active",QUARANTINED:"Quarantined",RECALLED:"Recalled",expired:"Expired"} as Record<string,string>},
- fr:{expiryTitle:"Liste des péremptions",batchTitle:"Fiche du lot",outTitle:"Ruptures de stock",countTitle:"Inventaire",ixTitle:"Liste des interactions",
-  backStock:"Retour au stock et péremptions",backExpiry:"Retour à la liste des péremptions",backRelease:"Retour à la revue clinique de libération",
+ fr:{expiryTitle:"Péremptions",batchTitle:"Fiche du lot",outTitle:"Ruptures de stock",stockTitle:"Stock et péremptions",countTitle:"Inventaire",ixTitle:"Liste des interactions",
+  backStock:"Retour au stock et péremptions",backExpiry:"Retour à la liste des péremptions",backRelease:"Retour aux interactions médicamenteuses",
+  countChips:["Tous","En cours","Motifs à donner","En attente d’approbation","Approuvés","Refusés"],countFilters:"États des inventaires",
   printExpiry:"Imprimer le rapport des péremptions",expiryList:"Liste des péremptions",stockCount:"Inventaire",outOfStock:"Ruptures de stock",needsAttention:"À traiter",
   tabs:{expired:"Périmés",d30:"30 jours",d60:"60 jours",d90:"90 jours",all:"Tous"},
   valueAtRisk:"Valeur à risque :",unitsIn:"dans",batchesWord:"lots",pricesGap:"Les prix ne sont pas encore enregistrés pour la pharmacie.",
@@ -243,8 +245,9 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const shown=rows.filter(r=>!q||medicine(r.code).toLowerCase().includes(q.toLowerCase()));
  const person=(w:Row)=>{const l=s(w.patientLabel);return l&&!/^[0-9a-f-]{36}$/i.test(l)?l:names(w.patientRef);};
  return <div className={css.page} data-pharmacy-page="out-of-stock" lang={lang}>
-  <h1>{y.outTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/>
+  {/* Drawn as the Out of stock tab of Stock & Expiry: the two list buttons, then the tabs Needs attention and Out of stock. */}
+  <h1>{y.stockTitle}</h1>
+  <div className={css.bar}>
    <Link className={css.b} href={stockViewHref("expiry")}><CalendarClock aria-hidden="true"/><span>{y.expiryList}</span></Link>
    <Link className={css.b} href={stockViewHref("count")}><ClipboardCheck aria-hidden="true"/><span>{y.stockCount}</span></Link></div>
   <nav className={css.bar} aria-label={y.outTitle}><Link className={css.b} href={screenPath("M13-S06")}>{y.needsAttention}</Link>
@@ -269,6 +272,8 @@ export function StockCountPage({lang}:{lang:Lang}){
   <h1>{y.countTitle}</h1>
   <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/><Btn x={x} primary icon={ClipboardPlus} label={y.startCount}/><NotYet x={x}/></div>
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
+  <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} disabled/></div>
+  <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(i===0?" "+css.p:"")} aria-pressed={i===0} disabled>{c}</button>)}</div>
   <Table caption={y.countTitle} head={y.countCols} none={<NotYet x={x}/>} rows={[]}/>
  </div>;
 }
@@ -286,7 +291,7 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const settings=screenPath("M08-S04");
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M13-S03")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} href={settings} off={!!draft}/></div>
+  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} href={settings} off={!!draft}/></div>
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
    {!error&&!active&&<Note tone="r" icon={AlertTriangle}>{y.noList}</Note>}

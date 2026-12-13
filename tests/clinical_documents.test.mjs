@@ -23,7 +23,7 @@ const S1="6b6b6b6b-1111-4222-8333-444444444444";
 test("the doctor's Clinical documents screen shows the patient's documents first, and keeps the record workbench",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  const branch=page.slice(page.indexOf('if(screenId==="M31-S04")'),page.indexOf('if(screenId==="M31-S05")'));
- assert.match(branch,/\{id:"patient"[^}]*content:<ClinicalDocuments\/>\}/,"first tab is the patient's clinical documents");
+ assert.match(branch,/\{id:"patient"[^}]*content:<ClinicalDocuments role=\{nurse\?"nurse":undefined\}\/>\}/,"first tab is the patient's clinical documents (the nurse gets the nurse's New buttons)");
  assert.ok(branch.indexOf("ClinicalDocuments")<branch.indexOf("content:workbench"),"patient documents come before the record workbench");
  assert.match(branch,/content:workbench/,"the M31 record workbench stays for document administrators");
 });
@@ -181,4 +181,12 @@ test("sources are merged newest first, counted by type, filtered, and every sour
  assert.equal(lib.filterByType(merged.docs,"all").length,4);
  assert.equal(lib.failureState(401),"login");assert.equal(lib.failureState(403),"denied");assert.equal(lib.failureState(503),"failed");
  assert.match(lib.IMAGING_GAP,/patients\/\{patientId\}\/reports/);
+});
+
+test("a nurse gets the drawn New buttons; other roles keep the doctor set",()=>{
+ const ui=read("apps/web/components/clinical-documents/ClinicalDocuments.tsx");
+ assert.match(ui,/export default function ClinicalDocuments\(\{role\}:\{role\?:"nurse"\}=\{\}\)/);
+ for(const word of ["New nursing note","New care plan","New transfer note","New discharge instructions","Nouvelle note infirmière","Nouveau plan de soins"])assert.ok(ui.includes(word),word);
+ assert.match(ui,/data-documents-new="nurse"/);
+ assert.match(ui,/data-documents-new=""/,"the doctor set is still there");
 });

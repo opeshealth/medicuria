@@ -18,6 +18,14 @@
    "reason": "INR here is the laboratory International Normalised Ratio, not the Indian rupee."
   },
   {
+   "file": "apps/web/lib/consultation/queue-row-words.mjs",
+   "kind": "duration",
+   "text": "24*60",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Minutes in a day, used only to word a waiting time as minutes, hours or days on the doctor queue; a unit conversion, not a hospital choice."
+  },
+  {
    "file": "apps/web/components/analytics/Analytics.tsx",
    "kind": "duration",
    "text": "90*86400000",
@@ -40,6 +48,14 @@
    "count": 2,
    "category": "example_text",
    "reason": "Example in a form label; the stored time zone is the facility's own."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "91*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Mirror of the scheduling service's own 92-day ceiling on a repeating slot rule, so the form says it before sending."
   },
   {
    "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
@@ -3805,6 +3821,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Device clock drift tolerated on a ward-round entry's recordedAt (an entry is never dated in the future); matches the V507 table check. Not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "2*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read window of open slots around one chosen date (time-zone slack); no hospital rule depends on it."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "30*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Mirror of the scheduling service's own 30-day ceiling on a waiting-list offer (invalid_offer_expiry), so the form says it before sending."
   }
  ]
 }

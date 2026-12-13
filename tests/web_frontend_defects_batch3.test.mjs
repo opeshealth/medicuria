@@ -46,9 +46,10 @@ test("the catalogue is still closed in production by the one rule in its layout"
 
 test("guards for defects repaired earlier: triage row actions, nurse search names, diagnosis suggestions",()=>{
  const triage=read("app/workforce/clinical/TriageQueueWorkspace.tsx");
- const actions=triage.slice(triage.indexOf('role="group" aria-label={t.actions}'),triage.indexOf("function banners"));
- for(const target of ['screenPath("M03-S04")','screenPath("M05-S01")','screenPath("M04-S04")'])assert.ok(actions.includes("<Link className=\"button-quiet\" href={")&&actions.includes(target),target);
- assert.ok(triage.includes("<td data-label={t.actions}>{rowActions(r)}</td>"));
+ // Drawn row (3-nurse.html): one button per row; the links to reassess, the chart and the bed board are in the patient's next-steps panel.
+ const actions=triage.slice(triage.indexOf('<section id="m03-focused"'),triage.indexOf("<ListTools"));
+ for(const target of ['screenPath("M03-S04")','screenPath("M05-S01")','screenPath("M04-S04")'])assert.ok(actions.includes("<Link className=\"button-secondary\" href={")&&actions.includes(target),target);
+ assert.ok(triage.includes('<td data-label={t.actions}>{rowActions(r,"row")}</td>'));
  const nurse=read("components/dashboards/nurse/NurseDashboard.tsx");
  assert.deepEqual(nurse.match(/<label[^>]*aria-label=/g)??[],[],"no accessible name on a wrapping label");
  assert.ok((nurse.match(/<input type="search" aria-label=\{/g)??[]).length>=5);

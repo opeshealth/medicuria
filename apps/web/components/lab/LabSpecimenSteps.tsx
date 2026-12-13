@@ -13,7 +13,7 @@ import {asCode,labStatus,plainCode} from "./lab-text";
 import {PatientLabTask} from "./LabPatientTask";
 import {PrintWorklist} from "./LabWorklistPrint";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
-import {BenchList,FlagBadge,LabPatient,ListState,OrderList,StatusBadge,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type OrderTask,type QueueTab,type Row} from "./lab-kit";
+import {BenchList,LabFlow,FlagBadge,LabPatient,ListState,OrderList,StatusBadge,TaskLink,rows,s,useLab,useLabList,useOrders,useOrderTask,usePatientLabel,useTestNames,when,words,type OrderTask,type QueueTab,type Row} from "./lab-kit";
 import css from "./lab-workspace.module.css";
 
 const IDENTITY_CHECKS=["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const;
@@ -200,7 +200,7 @@ export function BenchWorklist(){
  const {t}=useLab();
  const list=useLabList("worklist","specimens");
  // The drawn "Print worklist": the bench list as the service returned it, on the universal letterhead.
- return <div className={css.stack}><div className={css.rowActions}><PrintWorklist list={list}/></div><BenchList id="lab-bench" list={list} action={row=><TaskLink open screen="M11-S06" context={{order:s(row.orderId),specimen:s(row.specimenId)}} icon={FlaskConical}>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</TaskLink>}/></div>;
+ return <div className={css.stack}><BenchList id="lab-bench" drawn tools={<PrintWorklist list={list}/>} after={<LabFlow step={3}/>} list={list} action={row=><TaskLink open screen="M11-S06" context={{order:s(row.orderId),specimen:s(row.specimenId)}} icon={FlaskConical}>{row.orderStatus==="RECEIVED"?t.doEnter:t.openResults}</TaskLink>}/></div>;
 }
 
 /** M11-S06: opened from a row it shows that order's results grid; opened on its own it shows the specimens waiting, to pick one. */

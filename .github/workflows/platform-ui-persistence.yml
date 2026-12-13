@@ -129,6 +129,12 @@ on:
       - 'tests/m12_report_context*'
       - 'tests/m12_imaging_web.test.mjs'
       - 'tests/m13_pharmacy_workspace*'
+      - 'tests/drawn_browser_fixture.mjs'
+      - 'tests/pharmacy_drawn_*'
+      - 'tests/lab_drawn_*'
+      - 'apps/web/components/pharmacy/drawn/**'
+      - 'apps/web/components/lab/drawn/**'
+      - 'apps/web/components/lab/LabDrawnPages.tsx'
       - 'tests/login_workspace_ui*'
       - 'tools/audit_form_persistence.mjs'
       - '.github/workflows/platform-ui-persistence.yml'
@@ -186,7 +192,7 @@ jobs:
       - name: Workspaces from the drawings (finance homes, pharmacy pages, letterhead, screen lock, sample data seed)
         run: >-
           node --test tests/finance_homes.test.mjs tests/pharmacy_detail_pages.test.mjs tests/pharmacy_stock_pages.test.mjs
-          tests/print_universal_letterhead.test.mjs tests/screen_lock.test.mjs tests/seed_drawings.test.mjs tests/lab_drawn_pages.test.mjs
+          tests/print_universal_letterhead.test.mjs tests/screen_lock.test.mjs tests/seed_drawings.test.mjs tests/lab_drawn_pages.test.mjs tests/doctor_home_drawing.test.mjs tests/doctor_drawn_pages.test.mjs tests/doctor_queue_row_words.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -249,6 +255,9 @@ jobs:
           node tests/m12_report_context.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
           node tests/m13_queue_context.browser.mjs
+          node tests/pharmacy_drawn_dispense.browser.mjs
+          node tests/pharmacy_drawn_queue_context.browser.mjs
+          node tests/lab_drawn_workspace.browser.mjs
           node tests/shared_ux_states.browser.mjs
           node tests/uiux_shared_contracts.browser.mjs
           node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &

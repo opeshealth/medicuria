@@ -5,7 +5,7 @@
  * Only layout lives here: each screen passes its own real rows, words and actions. Styles: nurse-page.module.css.
  */
 import type {ReactNode} from "react";
-import {ArrowUpDown,Search,type LucideIcon} from "lucide-react";
+import {ArrowLeft,ArrowUpDown,Search,type LucideIcon} from "lucide-react";
 import styles from "./nurse-page.module.css";
 import nurse from "../dashboards/nurse/nurse.module.css";
 
@@ -21,9 +21,11 @@ export function DrawnPage({children,className,...rest}:{children:ReactNode;class
  return <div className={className?styles.page+" "+className:styles.page} {...rest}>{children}</div>;
 }
 
-/** Drawn .g4head: the 46px icon tile, the 23px title with its one-line purpose, and the page's own actions on the right. */
-export function DrawnHead({icon:Icon,title,sub,children}:{icon:LucideIcon;title:ReactNode;sub?:ReactNode;children?:ReactNode}){
+/** Drawn .g4head: the 46px icon tile, the 23px title with its one-line purpose, and the page's own actions on the right.
+ *  back: the words of the drawn "Back" button some pages put before the tile (My workday, Help); it returns to the page before. */
+export function DrawnHead({icon:Icon,title,sub,children,back}:{icon:LucideIcon;title:ReactNode;sub?:ReactNode;children?:ReactNode;back?:string}){
  return <header className={styles.head} data-drawn-head="">
+  {back?<button type="button" className={"button-secondary "+styles.back} onClick={()=>{if(window.history.length>1)window.history.back();else window.location.assign("/workforce");}}><ArrowLeft aria-hidden="true"/>{back}</button>:null}
   <span className={styles.tile} aria-hidden="true"><Icon/></span>
   <div className={styles.titles}><h1>{title}</h1>{sub?<p>{sub}</p>:null}</div>
   {children?<div className={styles.headActs}>{children}</div>:null}
@@ -31,7 +33,8 @@ export function DrawnHead({icon:Icon,title,sub,children}:{icon:LucideIcon;title:
 }
 export const headAction=styles.headAct;
 
-export type Chip={id:string;label:string;count:number};
+/** count null: the drawn chip whose list has no data behind it yet: shown with "—"; pressable, and the page says its list is not connected. */
+export type Chip={id:string;label:string;count:number|null};
 /** Drawn .nur-tools: the search box and "n of t" on one line, then the filter chips with their counts. */
 export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,label}:{lang:DrawnLang;query:string;onQuery:(q:string)=>void;shown:number;total:number;chips?:Chip[];chip?:string;onChip?:(id:string)=>void;label?:string}){
  const t=DRAWN_TEXT[lang];
@@ -41,7 +44,8 @@ export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,labe
    <span className={styles.count} role="status">{t.of.replace("{n}",String(shown)).replace("{t}",String(total))}</span>
   </div>
   {chips&&chips.length>0&&onChip?<div className={styles.chips} role="group" aria-label={label??t.search}>
-   {chips.map(c=><button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} onClick={()=>onChip(c.id)}><span>{c.label}</span><em>{c.count}</em></button>)}
+   {chips.map(c=>c.count===null?/* enable-nurse-2: on; the list behind it says it is not connected */<button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} aria-label={c.label+" · "+t.notYet} onClick={()=>onChip(c.id)}><span>{c.label}</span><em aria-hidden="true">—</em></button>
+    :<button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} onClick={()=>onChip(c.id)}><span>{c.label}</span><em>{c.count}</em></button>)}
   </div>:null}
  </div>;
 }

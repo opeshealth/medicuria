@@ -64,8 +64,10 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 .sub,.subWarn{display:block;color:var(--muted);font-size:12.5px;line-height:1.3;font-weight:400}
 .subWarn{color:var(--warning);font-weight:600}
 .sub svg,.subWarn svg{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px}
-/* Drawn waiting: the clock (16px), a space, the minutes in bold, a space, "min". */
-.wait{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Drawn waiting: the clock (16px), a space, the minutes in bold, a space, "min". A longer wait is "2 h 15 min" or "5 d": each part keeps
+   its figure and unit together and the cell wraps between parts, so the time never runs into the acuity column. */
+.wait{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 4px;max-inline-size:100%;font-variant-numeric:tabular-nums}
+.waitPart{white-space:nowrap}
 .wait svg{width:16px;height:16px;flex:none;color:var(--text)}
 .wait b{font-weight:700}
 .badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
@@ -173,3 +175,17 @@ button.pageBtn:disabled{background:var(--surface);color:var(--text);border-color
  .pageBtn{min-width:48px;height:48px}
 }
 @media(forced-colors:active){.listBar[data-queue-held],.note,.menu,.card,.tab{border-color:CanvasText}}
+/* The Patient queue page (2-doctor.html, menu "Patient queue"): the card title 19px with its 32px icon square, a 1px rule under the head,
+   the 300 x 40 search (1px border-strong, radius 6, 14.5px) and the 40px navy Attend at the right; "Showing 1–8 of 8" 13.5px muted above and under the list. */
+.card[data-variant="page"]{padding:16px}
+.card[data-variant="page"] .head{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.card[data-variant="page"] .head h2{font-size:19px}
+.card[data-variant="page"] .head h2 svg{box-sizing:content-box;width:18px;height:18px;padding:7px;border-radius:8px;background:var(--selected-bg)}
+.pageTools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.pageSearch{width:300px;max-width:100%;height:40px;min-height:0;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14.5px}
+.pageSearch:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.next.next{height:40px;min-height:0;padding:0 16px;gap:8px;font-size:14.5px;font-weight:700}
+.next svg{width:16px;height:16px}
+.card[data-variant="page"] [data-queue-showing-top]{margin:0 0 10px;color:var(--muted)}
+.card[data-variant="page"] .showing{color:var(--muted)}
+@media(max-width:767px){.pageSearch{width:100%}.next.next{height:auto;min-height:48px}.pageTools{width:100%}}

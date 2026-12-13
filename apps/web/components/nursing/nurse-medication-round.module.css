@@ -1,0 +1,60 @@
+/* Drawn nurse Medication round (3-nurse.html, 13 Dec 2026, "<DOSE>" block): the list card, the patient card with its facts, the dose
+   cards, the give and not-given forms, the state pills and the #toast line. Values are the drawing's own inline CSS and computed values
+   (_inv/drawing-metrics-med.json), with each colour taken from the token of the same value in app/globals.css:
+     card   <- div[style="background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:18px;margin-bottom:12px"]
+     facts  <- div[style="display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0"] > span > small + b.n
+     row    <- div[style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px"]
+     field  <- div[style="flex:1 1 180px;min-width:0"] with label (13px 700, margin-bottom 5) and .in (border #C3CCD8, radius 6, 14px)
+     btn    <- button.sm with inline min-height:48px;font-size:15px (radius 5, padding 0 16, gap 7); .p = primary
+     pill   <- .pill (32px, padding 0 10, radius 6, 13.5px 700, gap 8) and .urg / .warn / .rou / .ok
+     title  <- b[style="font-size:20px"] + the amount line (16px)
+     who    <- span[style="font-size:40px;color:#14507E"] (user-square-rounded)
+     end    <- div.f[style="justify-content:flex-end;gap:10px;margin-top:14px;flex-wrap:wrap"]
+   Changes required by AGENTS.md section 6 (FILES.md, CONFLICTS): inputs and selects are 44px on a desktop and 48px on a phone (drawn 40px),
+   every control keeps a visible focus outline, list row buttons are the 32px row control on a desktop and 48px on a phone. */
+.page{display:block;min-width:0;font-family:var(--font-ui);color:var(--text)}
+.page [data-drawn-head]{margin-bottom:12px;gap:12px}
+.card{box-sizing:border-box;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:18px;margin:0 0 12px;min-width:0}
+.facts{display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0;min-width:0}
+.facts > span{min-width:0}
+.facts small,.small{display:block;font-size:12.5px;line-height:16.25px;color:var(--muted)}
+.n{display:block;font-size:14.5px;font-weight:700;line-height:18.85px;overflow-wrap:anywhere}
+.whoRow{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.who{width:40px;height:40px;flex:none;color:var(--person-icon)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}
+.title{display:block;font-size:20px;font-weight:700;line-height:normal;overflow-wrap:anywhere}
+.line{font-size:16px;line-height:normal}
+.g{color:var(--muted);font-size:16px;line-height:normal;margin:12px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:flex-end}
+.field{flex:1 1 180px;min-width:0}
+.label.label{display:block;margin:0 0 5px;font-size:13px;font-weight:700;line-height:normal;color:var(--text)}
+.in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}
+.in.in:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.in.in:disabled{background:var(--surface-subtle);color:var(--muted);cursor:not-allowed}
+.hint{display:block;margin-top:4px;font-size:12.5px;line-height:16.25px;color:var(--muted)}
+.end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
+.btn.btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:auto;padding:0 16px;border-radius:5px;font:600 15px var(--font-ui);white-space:nowrap}
+.btn svg{width:15px;height:15px;flex:none}
+.btn.btn:disabled{cursor:not-allowed}
+.btn.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rowBtn.rowBtn{min-height:var(--control-height-row);font-size:14px;padding:0 12px}
+.pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;line-height:normal;max-width:100%;white-space:normal}
+.pill svg{width:19px;height:19px;flex:none}
+.pill[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
+.pill[data-tone="warn"]{background:var(--warning-bg);color:var(--warning)}
+.pill[data-tone="rou"]{background:var(--selected-bg);color:var(--link-strong)}
+.pill[data-tone="ok"]{background:var(--success-bg);color:var(--success)}
+.mt10{margin-top:10px}
+.mt12{margin-top:12px}
+.note{border-top:1px solid var(--border);padding:7px 0}
+.alerts{margin:0 0 12px}
+.dash{color:var(--muted)}
+.thIcon{width:16px;height:16px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:var(--layer-toast);max-width:min(90vw,640px);padding:11px 20px;border-radius:8px;background:var(--text);color:var(--surface);font:400 14px var(--font-ui);line-height:normal}
+.toast:empty{display:none}
+@media(max-width:767px){
+ .in.in{height:var(--control-height-bedside);min-height:var(--control-height-bedside)}
+ .rowBtn.rowBtn{min-height:var(--control-height-bedside)}
+ .end .btn.btn{flex:1 1 auto}
+}
+@media(forced-colors:active){.pill{border:1px solid CanvasText}}

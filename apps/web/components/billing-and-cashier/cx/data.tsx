@@ -1,0 +1,86 @@
+"use client";
+/** What the drawn cashier pages read from the billing service, and how its codes become the drawn words. No sample figure is ever used. */
+import {useCallback,useEffect,useMemo,useState} from "react";
+import type {ReactNode} from "react";
+import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Stethoscope} from "lucide-react";
+import {call} from "../../../lib/billing-and-cashier/client";
+import type {Failure} from "../../../lib/billing-and-cashier/client";
+import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {useBilling,useOptionLabel} from "../ui";
+
+export type Row={[k:string]:unknown};
+export const str=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
+export const numv=(x:unknown)=>{const n=Number(x);return Number.isFinite(n)?n:0;};
+
+/** The drawn categories, in the drawn order, with their drawn icons. */
+export const CATS=["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"] as const;
+export type Cat=typeof CATS[number];
+export const CAT_ICON:Record<string,ReactNode>={Consultation:<Stethoscope aria-hidden="true"/>,Laboratory:<FlaskConical aria-hidden="true"/>,Imaging:<Radiation aria-hidden="true"/>,Pharmacy:<Pill aria-hidden="true"/>,
+ Procedures:<Bandage aria-hidden="true"/>,Ward:<Bed aria-hidden="true"/>,Theatre:<Scissors aria-hidden="true"/>,Maternity:<Baby aria-hidden="true"/>,Other:<Ellipsis aria-hidden="true"/>,Emergency:<Siren aria-hidden="true"/>};
+/** The service's order or source kinds, read as the drawn categories. An unknown kind is "Other": never guessed into a clinical one. */
+export function catOf(code:unknown):Cat{
+ const k=str(code).toUpperCase();
+ if(k==="CONSULTATION"||k==="REGISTRATION")return "Consultation";
+ if(k==="LAB_TEST"||k==="LABORATORY")return "Laboratory";
+ if(k==="IMAGING")return "Imaging";
+ if(k==="MEDICATION"||k==="DISPENSE"||k==="PHARMACY")return "Pharmacy";
+ if(k==="PROCEDURE"||k==="PROCEDURES")return "Procedures";
+ if(k==="BED"||k==="WARD")return "Ward";
+ if(k==="THEATRE"||k==="SURGERY")return "Theatre";
+ if(k==="MATERNITY"||k==="DELIVERY")return "Maternity";
+ return "Other";
+}
+/** Service status codes, read as the drawn state words (the badge picks the drawn tone from the word). */
+export const STATE:Record<string,string>={CONFIRMED:"Paid",PAID:"Paid",SETTLED:"Settled",ISSUED:"Issued",DRAFT:"Draft",CANCELLED:"Cancelled",VOID:"Cancelled",DISPUTED:"Disputed",
+ REQUESTED:"Waiting",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Refused",REFUSED:"Refused",REFUNDED:"Refunded",OPEN:"Open",SUBMITTED:"Counted",CLOSED:"Closed",
+ ACTIVE:"Active",PROPOSED:"Proposed",RETIRED:"Retired",POSTED:"Posted",CAPTURED:"Captured",REVERSED:"Reversed",NOT_TAKEN:"Refused",PENDING_CONFIRMATION:"Waiting"};
+export const stateWord=(s:unknown)=>STATE[str(s).toUpperCase()]??(str(s)?str(s).charAt(0)+str(s).slice(1).toLowerCase().replace(/_/g," "):"—");
+
+/** Money as drawn ("13 000 FCFA"): the decimal places and the currency name are the hospital's; unknown decimals are never guessed. */
+export function useFmt(){
+ const {digits,lang,currencyName}=useBilling();
+ const money=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,c?currencyName(c):"",lang);},[digits,lang,currencyName]);
+ const bare=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,"",lang).trim();},[digits,lang]);
+ const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
+ const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Douala"});},[lang]);
+ const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:"Africa/Douala"});},[lang]);
+ return {money,bare,short,time,day};
+}
+/** "Today" in the hospital's time zone, for "Received today". */
+export function isToday(iso:unknown,tz="Africa/Douala"){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
+
+/** GET with a reload; failures are kept so the page shows the drawn "service is not answering" state. */
+export function useGet<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[]){
+ const [s,setS]=useState<{loading:boolean;data?:T;failure?:Failure}>({loading:!!path});const [tick,setTick]=useState(0);
+ const q=JSON.stringify(query??{});
+ useEffect(()=>{if(!path){setS({loading:false});return;}const ctl=new AbortController();setS(o=>({...o,loading:true}));
+  void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
+  return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
+}
+/** A server-paged list (offset, limit): pages already read stay; "more" reads the next one. Every record stays reachable. */
+export function usePaged(path:string,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50){
+ const [pages,setPages]=useState(1);const [tick,setTick]=useState(0);
+ const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure}>({loading:true,items:[],total:0});
+ const q=JSON.stringify(query);
+ useEffect(()=>{const ctl=new AbortController();setS(o=>({...o,loading:true}));
+  void call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:0,limit:limit*pages}}).then(r=>{if(ctl.signal.aborted)return;
+   if(!r.ok){setS(o=>({...o,loading:false,failure:r}));return;}
+   const items=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];// A plain list has no total: a full page means there may be more, so "Next" reads on.
+   const total=Array.isArray(r.data)?(items.length>=limit*pages?items.length+1:items.length):Number(r.data?.total??items.length);
+   setS({loading:false,items,total});});
+  return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
+}
+export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
+
+/** The hospital's ways to pay, from its tender list: the codes are saved, the names shown. */
+export function useTenders(){
+ const t=useGet<Row[]>("config/tender-types");
+ const opt=useOptionLabel();
+ const active=useMemo(()=>listOf(t.data).filter(x=>str(x.status)==="ACTIVE"),[t.data]);
+ const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
+ return {active,name,failure:t.failure};
+}
+export type Fail={failure?:Failure};

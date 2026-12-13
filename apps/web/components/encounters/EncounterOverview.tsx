@@ -24,7 +24,8 @@ import {PatientTaskLink} from "./PatientTaskLink";
 import {EncounterStatePanel} from "./EncounterCommands";
 import {QueueTriageRecord} from "../triage/QueueTriageRecord";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientContext";
-import {FinishConsultationDialog,OwnConsultations,useOwnConsultations} from "./OwnConsultations";
+import {FinishConsultationDialog,useOwnConsultations} from "./OwnConsultations";
+import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
 
 /**
@@ -180,10 +181,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  },[ticketId,finish,router,forgetOwn]);
  // An ended session always comes with the way back in: the sign-in page.
  const signIn=<a className="button-secondary" href="/login"><LogIn className="icon-md" aria-hidden="true"/>{f.signIn}</a>;
+ // No patient open on the clinical workspace: the drawn Consultations page (own consultations, the queue, Continue), then the patient picker.
+ const listing=seeded&&screen==="M05-S01"&&!uuid.test(visit.patient);
  const backToQueue=<Link href={QUEUE_HOME} className="button-secondary" prefetch={false}><ArrowLeft className="icon-md" aria-hidden="true"/>{f.back}</Link>;
  return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
-  <header className={workspace.stack}><h1>{screenLabel(screen,lang)}</h1>{!(screen==="M05-S01"&&chartReady)&&<p className="form-note">{t.intro}</p>}
-   {screen==="M05-S01"&&!chartReady&&<div className={workspace.context}>{backToQueue}</div>}
+  {/* Opened with no patient: the drawn Consultations page (2-doctor.html) carries the page title; the chart keeps its own heading. */}
+  <header className={workspace.stack}>{!listing&&<><h1>{screenLabel(screen,lang)}</h1>{!(screen==="M05-S01"&&chartReady)&&<p className="form-note">{t.intro}</p>}
+   {screen==="M05-S01"&&!chartReady&&<div className={workspace.context}>{backToQueue}</div>}</>}
    {/* Each message announces itself (status, or alert for a failure); none is removed by a timer. */}
    <div data-finish-status={finish}>
     {finish==="busy"&&<StateMessage kind="loading" message={f.finishing}/>}
@@ -197,7 +201,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   </header>
   <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
-  {seeded&&screen==="M05-S01"&&!uuid.test(visit.patient)&&<OwnConsultations phase={own.phase} own={own.own} lang={lang} onResume={openOwn} onRetry={own.retry}/>}
+  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={openOwn} queueHref={QUEUE_HOME}/>}
   {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}

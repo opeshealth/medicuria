@@ -24,7 +24,8 @@ const SCREEN:Record<string,string>={health:"M40-S01",incidents:"M40-S02",backups
 
 /** Page frame of these screens: the page title (the same words as the menu), a one-line description, then the task.
  * The shell gives the padding and the menu; moving between these screens is the menu's job. */
-export function RlFrame({active,intro,children}:{active:string;intro:Key;children:ReactNode}){
+/** lead: a role's own line under the title (the nurse drawing); without it the page keeps its intro. */
+export function RlFrame({active,intro,lead,children}:{active:string;intro:Key;lead?:{en:string;fr:string};children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
  const staff=useStaffNames();
@@ -48,7 +49,7 @@ export function RlFrame({active,intro,children}:{active:string;intro:Key;childre
    <header className={styles.header}>
     <div className={styles.headerText}>
      <h1>{screenLabel(SCREEN[active],lang)}</h1>
-     <p className={styles.intro}>{t(intro)}</p>
+     <p className={styles.intro}>{lead?.[lang]??t(intro)}</p>
     </div>
     <OutsideShell><div className={styles.langBox}>
      <label htmlFor="m40-lang">{t("lang.label")}</label>

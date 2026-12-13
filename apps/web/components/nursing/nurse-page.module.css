@@ -7,6 +7,8 @@
 .head{box-sizing:border-box;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
 .tile{width:46px;height:46px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;background:var(--selected-bg);color:var(--navy)}
 .tile svg{width:25px;height:25px}
+.back.back{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:0 14px;font-size:14px;font-weight:600}
+.back.back svg{width:15px;height:15px}
 .titles{flex:1 1 200px;min-width:min(200px,100%)}
 .titles.titles h1{margin:0;font-size:23px;font-weight:700;line-height:28px;color:var(--text)}
 .titles.titles p{margin:0;font-size:16px;line-height:20px;color:var(--muted)}

@@ -370,7 +370,8 @@ test("billing pages and actions follow the person's billing permissions; approva
  const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
  const inbox = readFileSync(join(web, "components/billing-and-cashier/ApprovalsScreen.tsx"), "utf8");
  assert.ok(bench.includes('call<{permissions?:unknown}>("GET","me"') && bench.includes("tabAllowed(x,perms)"), "the strip offers only pages the person can use");
- assert.ok(bench.includes("const strip=TABS.filter(x=>x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms)));"), "and still skips pages the role menu lists");
+ // Updated 2026-12-13 (owner's drawings): no strip under a drawn sidebar (the drawing has none); otherwise unchanged, and the drawn-only pages never join it.
+ assert.ok(bench.includes("const strip=drawnMenu?[]:TABS.filter(x=>!DRAWN_ONLY.includes(x)&&(x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms))));"), "and still skips pages the role menu lists");
  assert.ok(bench.includes('S04:["m19:cashier"]') && bench.includes('setup:["m19:config","m19:config_approve"]'));
  assert.ok(bench.includes('{tab==="approvals"&&<ApprovalsScreen/>}'));
  // a discount is requested by one person and decided by another

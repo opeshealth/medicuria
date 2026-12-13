@@ -28,6 +28,9 @@ export const SOURCES=Object.freeze({
   {id:"exceptions",module:"M13",api:"/api/pharmacy/proxy/exceptions",cap:200},
   {id:"movements",module:"M13",api:"/api/pharmacy/proxy/movements",cap:200},
   {id:"stock",module:"M13",api:"/api/pharmacy/proxy/stock",cap:500},
+  // The pharmacy's recent dispenses (open ones first, then the latest): the drawn figures Dispensed Today and Patients Served, the
+  // Common Medicines tiles and the Patient History tab of the home read them. The service returns at most 200.
+  {id:"dispenses",module:"M13",api:"/api/pharmacy/proxy/dispenses",cap:200},
   {id:"reorder",module:"M22",api:"/api/operations/proxy/M22/stores/reports/reorder?limit=100",cap:100},
   {id:"expiry",module:"M22",api:"/api/operations/proxy/M22/stores/reports/expiry?limit=100",cap:100},
  ],
@@ -111,9 +114,20 @@ export function pharmacyView(reads,now=Date.now()){
  const outOfStock=stock.filter(b=>b.status==="ACTIVE"&&b.available!=null&&Number(b.available)<=0);
  const lowStock=rowsOf(reads.reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint));
  const nearExpiry=rowsOf(reads.expiry);
+ // Handed over (or reconciled) dispenses by the local day of their reservation: the service lists no hand-over time yet.
+ const dispenses=rowsOf(reads.dispenses);
+ const given=dispenses.filter(d=>d.status==="HANDED_OVER"||d.status==="RECONCILED");
+ const dayOf=d=>{const t=time(d.reservedAt);return t===null?null:localDay(t);};
+ const n=new Date(now),yesterday=localDay(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1));
+ const givenToday=given.filter(d=>dayOf(d)===today),givenYesterday=given.filter(d=>dayOf(d)===yesterday);
+ const patients=list=>new Set(list.map(d=>String(d.patientRef??"")).filter(Boolean)).size;
+ const servedToday=patients(givenToday),servedYesterday=patients(givenYesterday);
+ // Medicines handed over most often in the dispenses read, most first (ties: the code), at most five.
+ const common=countBy(given.filter(d=>d.productCode),"productCode").slice(0,5);
  return {queue,stat:queue.filter(r=>isPriority(r.priority)),toVerify:queue.filter(r=>r.stage==="verify"),inRelease:queue.filter(r=>r.stage==="release"),
   toHandOver:queue.filter(r=>r.stage==="handover"),denied:queue.filter(r=>r.stage==="denied"),
-  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,lowStock,nearExpiry};
+  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,lowStock,nearExpiry,
+  dispenses,givenToday,givenYesterday,servedToday,servedYesterday,common};
 }
 
 // ---------------- laboratory scientist (M11) ----------------

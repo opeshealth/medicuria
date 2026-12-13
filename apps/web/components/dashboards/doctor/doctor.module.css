@@ -7,11 +7,12 @@
 /* Drawn [data-doc_top]: flex, wrap, 12px, centred; the welcome card 380px, the three buttons in the rest (at least 520px). */
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
 .top>nav{flex:1;min-width:min(100%,520px)}
-/* Drawn .greet: 380px, selected-bg, 1px border, radius 8, padding 10px 20px, line 1.3; 14px / 26px bold navy / 12.5px muted on one line. */
+/* Drawn .greet: 380px, selected-bg, 1px border, radius 8, padding 10px 20px, line 1.3; 14px / 26px bold navy / 12.5px muted. The drawn line fits
+   on one line; a longer job, department or day wraps inside the card instead of running out of it. */
 .welcome{display:block;width:380px;max-width:100%;padding:10px 20px;background:var(--selected-bg);border:1px solid var(--border);border-radius:8px;font-size:16px;line-height:1.3;min-width:0}
 .welcome>span:first-child{font-size:14px}
 .welcome strong{display:block;font-size:26px;font-weight:700;color:var(--navy)}
-.welcomeLine{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.welcomeLine{display:block;font-size:12.5px;color:var(--muted);overflow-wrap:break-word}
 /* The three large actions (drawn .btn): a grid of columns at least 170px, 12px apart; each 60px high, 1px border-strong, radius 8,
    17px semibold, centred, the icon 27px 10px from the words; the first navy. */
 .bigActions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -53,6 +54,8 @@
 .tileText>[data-kind]{padding:4px 0 0;border:0;background:none;font-size:13.5px;line-height:1.3}
 .tileText>[data-kind] svg{width:16px;height:16px}
 .tileText>[data-kind] p{margin:0}
+/* A tile with no count behind it yet: one short muted line in the figure's place (no banner). */
+.tileNone{margin:4px 0 0;font-size:13.5px;font-weight:600;line-height:1.3;color:var(--muted)}
 .tileGo{position:absolute;inset:0;border-radius:9px}
 .tileGo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .tileText [data-home-retry]{position:relative;z-index:var(--layer-sticky)}
@@ -76,6 +79,11 @@
 .cardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;min-width:0}
 .cardHead h2{display:flex;align-items:center;gap:8px;min-width:0;margin:0;font-size:16px;font-weight:700;line-height:normal;color:var(--navy)}
 .cardHead h2 svg{width:16px;height:16px;flex:none}
+/* Drawn "Follow-ups (Today)": "(Today)" at medium weight. */
+.titleWhen{font-weight:500}
+/* Where the drawing shows data that no API sends yet: one short muted line with an open circle inside the card, never a banner. */
+.none{display:flex;align-items:flex-start;gap:8px;margin:0;padding:6px 2px;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.none svg{width:16px;height:16px;flex:none;margin-top:1px}
 /* "View all" (drawn .sm): 33px, 0 16px, radius 5, 1px border-strong, 13.5px semibold, the arrow 7px before the words. */
 .viewAll{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;height:33px;min-height:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;line-height:normal;white-space:nowrap;text-decoration:none;cursor:pointer}
 .viewAll svg{width:13.5px;height:13.5px;flex:none}
@@ -132,7 +140,8 @@
 .thIcon{width:15px;height:15px;color:var(--navy)}
 .thIconBig{width:1.2em;height:1.2em;color:inherit}
 
-/* Under the drawn screen: the further page actions, the patient lists and notes to sign, kept from before (nothing that exists disappears). */
+/* The patient lists, further page actions and notes to sign that the home used to show under the drawing (DoctorWorklists): they now sit on
+   the encounter worklist (My patients) and on clinical documents (Notes to sign), with the same rules. */
 .extras{display:grid;gap:15px;margin-top:15px;min-width:0}
 .extras:empty{display:none}
 .moreActions{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
@@ -167,7 +176,6 @@
 /* The drawing's phone layout (below 860px): one column; the welcome card full width and its line may wrap; the large buttons 50px. */
 @media(max-width:859px){
  .welcome{width:100%}
- .welcomeLine{white-space:normal}
  .bigActions,.tiles,.main,.charts{grid-template-columns:minmax(0,1fr)}
  .bigActions .bigAction{min-height:50px;white-space:normal}
  .urgent li[data-critical-alert]>span{min-width:0;flex-basis:100%}
@@ -178,3 +186,23 @@
 }
 @media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
 @media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn[aria-pressed="true"]{border-color:Highlight}}
+
+/* total-doctor-pages: the drawn charts' inner parts and the closing line (2-doctor.html, home), as written; colours through tokens.
+   "Patients by hour today": columns 8px apart, bottom-aligned, 150px high; each a 12px column (figure, bar, hour), the bar 70% wide,
+   radius 3px 3px 0 0, chart blue, the tallest navy; the bar height is the SVG's own height (at most 110px). */
+.hours{display:flex;gap:8px;align-items:flex-end;height:150px}
+.hourCol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
+.hourBar{display:block;width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0;line-height:0}
+.hourBar[data-top]{background:var(--navy)}
+.hourBar svg{display:block}
+.hourWord{white-space:nowrap;overflow:hidden;max-width:100%}
+/* "Today's orders": a grid of the kind (at least 90px, 38%), the 10px track (neutral-bg, radius 4) and the figure, 8px apart, 7px apart
+   vertically, 13.5px. The fills (navy, chart blue, chart green, chart amber) are drawn when a count exists. */
+.hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
+.hbarTrack{display:block;background:var(--neutral-bg);border-radius:4px;height:10px}
+.hbarFill{display:block;height:10px;border-radius:4px;background:var(--navy)}
+.hbar:nth-of-type(2) .hbarFill{background:var(--chart-blue)}
+.hbar:nth-of-type(3) .hbarFill{background:var(--chart-green)}
+.hbar:nth-of-type(4) .hbarFill{background:var(--chart-amber)}
+/* The drawn icon sizes inside tabs and column heads (font-size 1.15em / 1.2em on the drawing's glyphs) are the SVG's 1.15em / 1.2em box. */
+.footer{font-size:12px;margin:10px 0 36px;color:var(--muted)}

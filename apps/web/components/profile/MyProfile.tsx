@@ -187,7 +187,8 @@ const TEXT_KEYS=["preferredName","workPhone","personalPhone","workEmail","person
 type TextKey=typeof TEXT_KEYS[number];
 const split=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
-function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|null;onDone:()=>void}){
+// total-doctor-pages: exported for the drawn doctor profile (same form, same service).
+export function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|null;onDone:()=>void}){
  const t=COPY[lang];
  const [values,setValues]=useState<Record<TextKey,string>>(()=>Object.fromEntries(TEXT_KEYS.map(k=>[k,profile?.[k]??""])) as Record<TextKey,string>);
  const [languages,setLanguages]=useState((profile?.languages??[]).join(", "));
@@ -217,7 +218,8 @@ function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|null;onD
 }
 
 const EMPTY={kind:"LICENCE",title:"",number:"",issuer:"",issuedOn:"",expiresOn:"",documentRef:""};
-function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];onDone:(message:string)=>()=>void}){
+// total-doctor-pages: exported for the drawn doctor profile (same form, same service).
+export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];onDone:(message:string)=>()=>void}){
  const t=COPY[lang];
  const [draft,setDraft]=useState(EMPTY);
  const [checked,setChecked]=useState(false);

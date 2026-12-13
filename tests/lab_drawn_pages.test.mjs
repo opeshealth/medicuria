@@ -29,13 +29,15 @@ test("each drawn laboratory page has its plain-word address, a server refusal an
   assert.ok(text.includes('"/workforce/laboratory/'+dir+'"'),dir);
  }
  assert.match(read(web+"components/lab/LabPageRoute.tsx"),/redirect\("\/workforce\?refused=1"\)/);
- assert.match(read(web+"components/lab/LabWorkbench.tsx"),/page\?<LabDrawnPage page=\{page\}\/>/);
+ // Owner, 13 Dec 2026 ("a total swap"): the drawn pages have their own frame; the older laboratory workbench is never their frame.
+ assert.match(read(web+"components/lab/LabPageRoute.tsx"),/<LabDrawnScreen page=\{page\}\/>/);
+ assert.doesNotMatch(read(web+"components/lab/LabPageRoute.tsx"),/LabWorkbench/);
 });
 
 test("no made-up figure: pages without a read keep the drawn place and say so",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
- for(const k of ["qcEmpty","eqEmpty","reagentsEmpty","reportEmpty","teamEmpty","stockEmpty"])assert.ok(pages.includes("t."+k),k);
- assert.equal((text.match(/Not available yet:/g)||[]).length,6);assert.equal((text.match(/Pas encore disponible :/g)||[]).length,6);
+ for(const k of ["qcEmpty","eqEmpty","reagentsEmpty","sectionsEmpty","teamEmpty","stockEmpty"])assert.ok(pages.includes("t."+k),k);
+ assert.equal((text.match(/Not available yet:/g)||[]).length,7);assert.equal((text.match(/Pas encore disponible :/g)||[]).length,7);
  assert.doesNotMatch(pages,/localStorage|sessionStorage|Math\.random/);
  assert.match(pages,/<b>—<\/b>/,"a drawn tile without a source shows a dash, never a number");
 });
@@ -54,18 +56,18 @@ test("Results: the drawn chips filter on what the laboratory service returns, an
  for(const route of ['"orders/status/PROCESSED"','"orders/status/VERIFIED"','"critical/open"','"orders/"+id+"/reports"'])assert.ok(pages.includes(route),route);
  assert.match(pages,/released\[s\(r\.orderId\)\]===false/,"To release: validated orders with no released report");
  assert.match(pages,/released\[s\(r\.orderId\)\]===true/,"Released: validated orders with a released report");
- assert.match(pages,/handoffCriticalNotification\(/,"Critical opens the critical result in memory, never in the address");
+ assert.match(pages,/openCritical\(/,"Critical opens the critical result in the drawn panel, never in the address");
  assert.ok(text.includes('resultTabs:{validate:"To validate",release:"To release",released:"Released",critical:"Critical"}'));
  assert.ok(text.includes('resultTabs:{validate:"À valider",release:"À libérer",released:"Libérés",critical:"Critiques"}'));
  const results=pages.slice(pages.indexOf("function Results"),pages.indexOf("function Patients"));
  assert.doesNotMatch(results,/\bpost\b/,"the results page only reads");
 });
 
-test("Patients: the patients of the laboratory's own orders, opened by an in-memory hand-over",()=>{
+test("Patients: the patients of the laboratory's own orders, opened in the drawn patient panel",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx");
  const patients=pages.slice(pages.indexOf("function Patients"));
  assert.match(patients,/useLabList\("orders","orders"\)/);
- assert.match(patients,/setPatientHandoff\(id\)/);assert.doesNotMatch(patients,/patientId=/,"no patient reference in an address");
+ assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/patientId=/,"no patient reference in an address");
 });
 
 test("the drawn toolbars: Register sample opens the request, Scan is not faked, Print worklist uses the universal letterhead",()=>{
@@ -84,4 +86,38 @@ test("the home ring and KPI use the drawn words only where the data matches them
  assert.match(home,/\{key:"validate",en:"Validated",fr:"Validés",from:\["VERIFIED"\]\}/);
  assert.match(home,/\{key:"progress",en:"In progress",fr:"En cours",from:\["RECEIVED","PROCESSED"\]\}/);
  assert.match(home,/const n=x\.from\.length\?count\(x\.from\):null/);
+});
+
+// Updated 2026-12-13 (owner: "do exactly as I asked"): the words, chips and toolbars of every drawn laboratory page, and the drawn wordmark.
+test("exact drawing: Samples and Worklist chips with their buttons on the same row and the flow under it",()=>{
+ const kit=read(web+"components/lab/lab-kit.tsx"),bench=read(web+"components/lab/LabWorkbench.tsx"),steps=read(web+"components/lab/LabSpecimenSteps.tsx"),text=read(web+"components/lab/lab-text.ts");
+ assert.match(kit,/<div className=\{css\.drawnRow\}><TabList [\s\S]*?\{tools&&<div className=\{css\.drawnTools\}>\{tools\}<\/div>\}<\/div>\s*\{after\}/);
+ assert.match(bench,/\{key:"all",label:t\.tabs\.all,statuses:\["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"\]\}/,"All: everything before the bench, as drawn");
+ assert.match(bench,/\{key:"received",label:t\.tabs\.received,statuses:\["RECEIVED","PROCESSED","VERIFIED"\]\}/);
+ assert.match(bench,/after=\{<LabFlow step=\{DRAWN\["M11-S01"\]\.step\}\/>\}/);
+ assert.match(steps,/<BenchList id="lab-bench" drawn tools=\{<PrintWorklist list=\{list\}\/>\} after=\{<LabFlow step=\{3\}\/>\}/);
+ assert.match(kit,/priorities:\["STAT","ASAP","URGENT"\]/,"STAT and urgent");
+ for(const w of ['enterDrawn:"To enter"','validateDrawn:"To validate"','statUrgent:"STAT and urgent"','enterDrawn:"À saisir"','validateDrawn:"À valider"','statUrgent:"STAT et urgents"'])assert.ok(text.includes(w),w);
+});
+test("exact drawing: test catalog, reports and team toolbars and words",()=>{
+ const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
+ assert.ok(text.includes('catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",'),"drawn tab order first");
+ assert.ok(text.includes('catalog:"Tests the laboratory offers, the sample needed, price and expected time."'));
+ assert.ok(text.includes('reports:"What the laboratory did, by section, priority and time taken."'));
+ assert.match(pages,/\{t\.addTest\}/);assert.doesNotMatch(pages,/aria-label=\{t\.findTest\}/,"the drawing has no search on the catalog");
+ assert.match(pages,/<NotYet t=\{t\} icon=\{<Download aria-hidden="true"\/>\}>\{t\.export\}<\/NotYet>/);assert.match(pages,/<Tiles labels=\{t\.reportTiles\}\/>/);
+ assert.match(pages,/tab==="timetable"&&<div className=\{css\.bar\}><NotYet t=\{t\} icon=\{<CalendarPlus aria-hidden="true"\/>\}>\{t\.setShift\}/);
+});
+test("exact drawing: the laboratory wordmark MEDICURIA LAB with its round icon",()=>{
+ const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json"));
+ assert.deepEqual(nav.drawn.R15.brand,{en:"LAB",fr:"LABO",icon:"Microscope"});
+ const shell=read(web+"components/app-shell/AppShell.tsx");
+ assert.match(shell,/MEDICURIA\{drawn\?\.brand&&<> <span className=\{styles\.wordmarkSuffix\}>\{drawn\.brand\[lang\]\}<\/span><\/>\}/);
+ assert.match(read(web+"components/app-shell/app-shell.module.css"),/\.wordmarkSuffix\{color:var\(--nav-selected\)\}/);
+});
+test("exact drawing: the home KPI words and the dashes where no read exists",()=>{
+ const home=read(web+"components/dashboards/diagnostics/DiagnosticsDashboard.tsx");
+ for(const w of ['title:w("Pending (time)","En attente (délai)"),sub:w("Since receipt","Depuis la réception")','<small>{w("Samples","Échantillons")}</small>','w("Expiring within 30 days","Périment dans 30 jours")'])assert.ok(home.includes(w),w);
+ assert.equal((home.match(/sub:w\("Today","Aujourd’hui"\)/g)||[]).length,2);
+ assert.doesNotMatch(home,/"Validated orders"|"Before receipt"|"On the bench"/);
 });

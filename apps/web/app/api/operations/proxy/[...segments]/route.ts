@@ -118,6 +118,22 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
  if(days!==null){if(!/^\d{1,4}$/.test(days)||Number(days)>3650)return "invalid_range";url.searchParams.append("withinDays",days);}
  return null;
 }});
+// M22 department stock requests (contract medicuria-operations-m22-stock-requests-v1). The service checks m22:request and unit membership, or m22:read/approve/reserve/issue/configure.
+const stockReqNo="REQ-[0-9]{4,9}",stockReqUnit="[A-Z0-9_]{2,32}";
+extraGet.push(new RegExp("^M22/stores/(?:request-units(?:/"+stockReqUnit+"/members)?|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
+extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue)|request-units/"+stockReqUnit+"/members)$"));
+extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests)$/);
+extraQuery.push({test:p=>p==="M22/stores/requests",keys:["scope","unit","status","q"],validate:(sp,url)=>{
+ const scope=sp.get("scope"),unit=sp.get("unit"),st=sp.get("status"),q=sp.get("q");
+ if(scope!=="mine"&&scope!=="queue")return "invalid_filter";url.searchParams.set("scope",scope);
+ if(unit!==null){if(!/^[A-Z0-9_]{2,32}$/.test(unit))return "invalid_filter";url.searchParams.set("unit",unit);}
+ if(st!==null){if(!/^(?:DRAFT|HEAD_APPROVAL|SUBMITTED|APPROVED|REJECTED|PICKED|ISSUED|PART_ISSUED|RECEIVED|CANCELLED)$/.test(st))return "invalid_state";url.searchParams.set("status",st);}
+ if(q!==null){if(q.length>80)return "invalid_filter";url.searchParams.set("q",q);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/request-catalogue",keys:["q"],validate:(sp,url)=>{
+ const q=sp.get("q");if(q!==null){if(q.length>80)return "invalid_filter";url.searchParams.set("q",q);}return null;
+}});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
 // M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.

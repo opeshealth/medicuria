@@ -229,11 +229,12 @@ function EmergencyAccess({locale}:{locale:Locale}){
   <StateMessage kind="empty" message={t(locale,"Emergency access is not switched on at this hospital. Ask the administrator.","L’accès d’urgence n’est pas activé dans cet hôpital. Adressez-vous à l’administrateur.")}/>
  </Panel>;
 }
-export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
+/** lead: a role's own line under the title (the nurse drawing for My workday); without it the page keeps its summary. */
+export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false},lead}:{screenId:Ops001Screen;sessions?:BrowserSessions;lead?:{en:string;fr:string}}){
  const [locale]=useShellLanguage();
  return <section className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
   {/* My workday (G-S04) carries the drawn page head of FINAL-reception.html workday(): icon mark beside a 28px navy title. */}
-  {screenId==="G-S04"?<header className="ops001-drawn-head"><span className="ops001-drawn-mark"><CalendarDays aria-hidden="true"/></span><div><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{summaries[screenId][locale]}</p></div></header>
+  {screenId==="G-S04"?<header className="ops001-drawn-head"><span className="ops001-drawn-mark"><CalendarDays aria-hidden="true"/></span><div><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{lead?.[locale]??summaries[screenId][locale]}</p></div></header>
   :<header><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{summaries[screenId][locale]}</p></header>}
   {(screenId==="G-S01"||screenId==="G-S02")&&<SignInService locale={locale}/>}
   {screenId==="G-S04"&&<RoleHub locale={locale}/>}

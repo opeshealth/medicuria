@@ -26,6 +26,8 @@ const MOCKS={
   {orderRef:"7b0c…03",patientLabel:"SYNTHETIC Patient C",productCode:"MORPHINE_10MG_INJ",quantity:2,unit:"amp",priority:"URGENT",status:"ACTIVE",dispenseCount:1,latestDispenseStatus:"AUTHORIZED"},
   {orderRef:"7b0c…04",patientLabel:"SYNTHETIC Patient D",productCode:"PARACETAMOL_1G_TAB",quantity:8,unit:"tab",priority:"ROUTINE",status:"ACTIVE",dispenseCount:0,latestDispenseStatus:null}],
  "/api/pharmacy/proxy/exceptions":[{exceptionId:"e1",dispenseId:"d1",kind:"STOP_REQUESTED",status:"OPEN",openedAt:at(-50)},{exceptionId:"e2",dispenseId:"d2",kind:"UNCONFIRMED_HANDOVER",status:"OPEN",openedAt:at(-300)}],
+ // Updated 2026-12-13 (pharmacy drawing): handed-over dispenses give Dispensed Today, Patients Served and Common Medicines.
+ "/api/pharmacy/proxy/dispenses":[{dispenseId:"d7",orderRef:"7b0c…07",patientRef:"p7",productCode:"PARACETAMOL_500_TAB",quantity:20,unit:"tablet",status:"HANDED_OVER",stopRequested:false,reservedAt:at(-30)}],
  "/api/pharmacy/proxy/movements":[{movementId:"m1",movementType:"ADJUST_OUT",batchId:"b9",locationCode:"PHARM-MAIN",quantity:2,reasonCode:"BREAKAGE",status:"PROPOSED",proposedAt:at(-90)}],
  "/api/pharmacy/proxy/stock":[{batchId:"b1",productCode:"INSULIN_RAPID_10ML",batchNo:"LOT-221",expiryDate:day(-2),unit:"vial",status:"ACTIVE",locationCode:"FRIDGE-1",onHand:3,reserved:0,available:3},
   {batchId:"b2",productCode:"AMOXICILLIN_500_CAP",batchNo:"LOT-118",expiryDate:day(200),unit:"cap",status:"QUARANTINED",locationCode:"PHARM-MAIN",onHand:100,reserved:0,available:100}],
@@ -99,34 +101,44 @@ try{
  const audit=async label=>{
   assert.doesNotMatch(await page.locator("[data-diagnostics-home]").innerText(),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,label+" shows no specification codes");
   // The owner's approved laboratory drawing uses smaller desktop type and 32px controls; every other view keeps 14px and 44px.
-  const drawn=label.startsWith("laboratory")&&page.viewportSize().width>=1200;
+  // Updated 2026-12-13: the approved pharmacy drawing (5-pharmacy.html) too, from 1200px: drawn type, 24px targets (WCAG 2.2 AA), 32px row controls.
+  const drawn=(label.startsWith("laboratory")||label.startsWith("pharmacy"))&&page.viewportSize().width>=1200;
+  const pharmacyDrawn=drawn&&label.startsWith("pharmacy");
   const r=await page.evaluate(({minText,minTarget})=>{
    const small=[...document.querySelectorAll("[data-diagnostics-home] *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)>0&&parseFloat(getComputedStyle(e).fontSize)<minText&&!e.closest("svg")).map(e=>e.tagName+":"+e.textContent.slice(0,30));
    const overlays=[...document.querySelectorAll("[data-diagnostics-home] a")].filter(e=>parseFloat(getComputedStyle(e).fontSize)===0);
    if(overlays.some(e=>!e.closest("li.tile")||!e.textContent.trim()||!e.closest("li.tile").querySelector("h3")?.textContent.trim()))throw Error("Unnamed tile overlay");
    const hrefs=[...document.querySelectorAll("[data-diagnostics-home] a")].map(a=>a.getAttribute("href"));
-   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
+   // Updated 2026-12-13 (exact pharmacy drawing): a control drawn smaller keeps its drawn look and reaches the target size through an
+   // invisible ::after band; the five drawn stock-alert lines (315 x 20 every 21.5 px) are the one listed conflict (FILES.md, CONFLICTS).
+   const hit=e=>{const a=getComputedStyle(e,"::after");return Math.max(e.getBoundingClientRect().height,a.content&&a.content!=="none"&&a.position==="absolute"?parseFloat(a.height)||0:0);};
+   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>!(minTarget===24&&e.closest("#diag-stock li"))&&hit(e)<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
-  },{minText:drawn?10.5:14,minTarget:drawn?32:44});
+  },{minText:drawn?10.5:14,minTarget:pharmacyDrawn?24:drawn?32:44});
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
   assert.deepEqual(r.small,[],label+" text under 14px");
-  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>screenIdForHref(h.split("?")[0])&&!h.includes("#")&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
+  // Updated 2026-12-13: the drawn laboratory pages have plain-word addresses of their own (lab-pages-text.ts, LAB_PAGE_ROUTES).
+  const labPage=h=>/^\/workforce\/laboratory\/(results|patients|test-catalog|quality-control|equipment|reagents-and-inventory|reports|team-and-tasks|settings|stock-requests)$/.test(h);
+  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>(screenIdForHref(h.split("?")[0])||labPage(h))&&!h.includes("#")&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
   assert.deepEqual(r.targets,[],label+" targets at least 44px");
   checks+=4;
  };
  const shot=async name=>{const file=path.join(shots,name+".png");await page.screenshot({path:file,fullPage:true});saved.push(file);};
- const expect={pharmacy:["SYNTHETIC Patient B","Nitrile gloves, medium","Stop requested"],laboratory:["LAB-24-0194","Potassium 6.9 mmol/L (HH)","Overdue"],
+ const expect={pharmacy:["SYNTHETIC Patient B","Nitrile gloves, medium","Stop requests to act on"],laboratory:["LAB-24-0194","Potassium 6.9 mmol/L (HH)","Overdue"],
   imaging:["CT head without contrast","IMG-5490","Critical"],bloodbank:["BU-0001","TXR-118","Transfusion reactions open"]};
  for(const role of Object.keys(expect)){
   for(const [device,width] of [["desktop",1440],["tablet",820],["phone",390]]){
    await open(role,"en",width,role==="laboratory"&&device==="desktop"?921:1000);
    const text=await page.locator("[data-diagnostics-home]").innerText();
-   for(const s of expect[role])assert.ok(text.includes(s),role+" "+device+" shows "+s);
-   assert.ok(await page.locator("[data-urgent-strip] li").count()>0,role+" urgent strip");
+   // The drawn pharmacy desktop page has no urgent strip: its items are in the queue rows and stock alerts as drawn (below 1200px it stays).
+   const pharmacyDrawn=role==="pharmacy"&&width>=1200;
+   for(const s of expect[role])if(!(pharmacyDrawn&&s==="Stop requests to act on"))assert.ok(text.includes(s),role+" "+device+" shows "+s);
+   if(pharmacyDrawn)assert.equal(await page.locator("[data-urgent-strip]").count(),0,"no strip above the drawn pharmacy page");
+   else assert.ok(await page.locator("[data-urgent-strip] li").count()>0,role+" urgent strip");
    await audit(role+" "+device);await shot(role+"-"+device+"-en");
   }
   await open(role,"fr",1440);
-  assert.match(await page.locator("[data-diagnostics-home]").innerText(),/À traiter maintenant/);await audit(role+" fr");await shot(role+"-desktop-fr");
+  assert.match(await page.locator("[data-diagnostics-home]").innerText(),role==="pharmacy"?/File des ordonnances/:/À traiter maintenant/);await audit(role+" fr");await shot(role+"-desktop-fr");
  }
  // Keyboard: the first urgent item is reachable and shows a visible focus outline.
  await open("laboratory","en",1440);
@@ -137,9 +149,9 @@ try{
  let text=await page.locator("[data-diagnostics-home]").innerText();
  assert.match(text,/not switched on for this hospital/);assert.match(text,/8 of your work lists could not be read/);assert.doesNotMatch(text,/Nothing waiting/);
  assert.equal(await page.locator(".tileValue").count(),0,"no figure from a failed read");checks+=4;await shot("laboratory-desktop-module-off");
- failMode="partial";await open("pharmacy","en",1440);
+ failMode="partial";await open("pharmacy","en",820);
  text=await page.locator("[data-diagnostics-home]").innerText();
- assert.match(text,/1 of your work lists could not be read/);assert.match(text,/Your role cannot view this list/);assert.match(text,/Stop requested/);checks+=3;
+ assert.match(text,/1 of your work lists could not be read/);assert.match(text,/Your role cannot view this list/);assert.match(text,/Stop requests to act on/);checks+=3;
  await audit("pharmacy partial");await shot("pharmacy-desktop-partial-failure");
  failMode=null;
  assert.deepEqual(errors,[],"no page errors");checks++;

@@ -53,6 +53,11 @@ type Report={versionId:string;versionNo:number;kind:string;status:string;finding
 type Detail=Row&{screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
 type VerifyRow={patientId?:string;versionId:string;requestId:string;accessionNumber:string;versionNo:number;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;rowVersion:number};
 type ResultRow={patientId?:string;requestId:string;versionId:string;versionNo:number;kind:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string;amendmentReasonCode:string|null};
+/** V509: one critical finding to acknowledge, as GET critical-alerts lists it for this user (the service decides who sees it and who may acknowledge it). */
+type Attempt={attemptId:string;methodCode:string;outcomeCode:string;attemptedBy:string;attemptedAt:string;reachedStaffId:string|null};
+type AlertRow={alertId:string;requestId:string;reportVersionId:string;patientId:string;recipientId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;reportStatus:string;status:string;version:number;
+ raisedAt:string;dueAt:string;ackMinutes:number;escalateToRole:string;escalatedAt:string|null;acknowledgedBy:string|null;acknowledgedAt:string|null;recipientIsMe:boolean;canAcknowledge:boolean;attempts:Attempt[]};
+const ATTEMPT_METHODS=["PHONE","PAGER","IN_PERSON","SECURE_MESSAGE"],ATTEMPT_OUTCOMES=["REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT"];
 type ViewerAnswer={pacs:{available:boolean;reason:string;launchReference?:string};study:Record<string,unknown>};
 type ConfigRow={configId:string;configKey:string;version:number;status:string;content?:Record<string,unknown>};
 type Slot={appointmentId:string;status:string;patientRef?:string;startsAt:string;resourceCode:string;resourceType:string};
@@ -88,7 +93,7 @@ const dict={
   viewerReady:"Open the study in the viewer (new tab)",viewerShort:"The link is for you and this study only and expires within minutes. Ask for it again if it has expired.",
   settingsTab:"Administrator settings",settingsDenied:"Your role cannot open the imaging settings.",
   technique:"Technique",comparison:"Comparison",findings:"Findings",impression:"Impression",template:"Report template",noTemplate:"No template",
-  critical:"This report contains a critical finding",criticalNote:"The requesting clinician must confirm receipt of a critical finding. It is shown first on their results list.",criticalDef:"Type of critical finding",none:"None",recorded:"Recorded type",
+  critical:"This report contains a critical finding",criticalNote:"When the report is signed the requesting clinician is alerted at once and must acknowledge the finding after reading it back. If nobody acknowledges it in time it is escalated.",criticalDef:"Type of critical finding",none:"None",recorded:"Recorded type",
   amend:"Amendment",amendOf:"Amends verified version",amendReason:"Reason for the amendment",
   saveDraft:"Save draft",sign:"Sign and send for verification",saveFirst:"Save the draft before signing it.",draftOpen:"Draft in progress, version",
   signTitle:"Sign this report?",signBody:"You sign the report of {study} for {patient} and send it for verification.",signCritical:" It is flagged as a critical finding.",
@@ -96,7 +101,14 @@ const dict={
   reports:"Report versions",noReport:"No report has been written yet.",author:"Author",verifiedBy:"Verified by",staffUnknown:"Staff member",returnReason:"Reason for return",
   sod:"A report is verified by a different person from its author.",submitted:"Sent for verification",version:"Version",criticalTab:"Critical findings",
   verify:"Verify report",verifyTitle:"Verify this report?",verifyBody:"You verify the report of {study} for {patient}. It is then released to the requesting clinician.",verifyCritical:" It reports a critical finding: the requester will be asked to confirm receipt.",
-  returnReport:"Return to author",print:"Print report",history:"History",next:"Next steps",chart:"Patient chart",followUp:"Order follow-up imaging",note:"Write a note"},
+  returnReport:"Return to author",print:"Print report",history:"History",next:"Next steps",chart:"Patient chart",followUp:"Order follow-up imaging",note:"Write a note",
+  alertsTitle:"Critical findings to acknowledge",alertsNote:"A critical finding stays open until a clinician acknowledges it after reading it back. This is separate from confirming receipt of the report.",
+  alertRaised:"Raised",alertDue:"Acknowledge by",alertEscalated:"Escalated",alertEscalatedTo:"Escalated to",alertForYou:"For you",alertNotYours:"Requested by another clinician: you can see it, the requester acknowledges it",
+  ackAlert:"Acknowledge finding",ackAlertTitle:"Acknowledge this critical finding?",ackAlertBody:"You acknowledge the critical finding of {study} for {patient}.",
+  readBack:"I read the finding back to the person who gave it and they confirmed it is correct",ackNoteLabel:"Note (optional)",ackNoteHint:"For example who gave the finding and what you did. Up to 300 characters.",
+  attemptsTitle:"Communication attempts",noAttempts:"No attempt recorded yet.",logAttempt:"Record an attempt",attemptMethod:"How",attemptOutcome:"Result",attemptReached:"Clinician reached",chooseOne:"Choose…",saveAttempt:"Save attempt",
+  method_PHONE:"Telephone",method_PAGER:"Pager",method_IN_PERSON:"In person",method_SECURE_MESSAGE:"Secure message",
+  outcome_REACHED:"Reached",outcome_NO_ANSWER:"No answer",outcome_LEFT_MESSAGE:"Message left",outcome_WRONG_CONTACT:"Wrong contact"},
  fr:{language:"Langue",loading:"Chargement…",tryAgain:"Réessayer",notRead:"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide.",
   signin:"Votre session est terminée. Reconnectez-vous avec votre compte hospitalier.",signinLink:"Se connecter",forbidden:"Votre rôle ne comprend pas cette étape d'imagerie. Adressez-vous à votre administrateur si vous en avez besoin.",
   dark:"L'imagerie n'est pas activée pour cet hôpital. Un administrateur peut l'activer dans les paramètres de l'hôpital.",
@@ -128,7 +140,7 @@ const dict={
   viewerReady:"Ouvrir l'étude dans la visionneuse (nouvel onglet)",viewerShort:"Le lien est réservé à vous et à cette étude et expire en quelques minutes. Redemandez-le s'il a expiré.",
   settingsTab:"Paramètres administrateur",settingsDenied:"Votre rôle ne permet pas d’ouvrir les paramètres d’imagerie.",
   technique:"Technique",comparison:"Comparaison",findings:"Constatations",impression:"Conclusion",template:"Modèle de compte rendu",noTemplate:"Aucun modèle",
-  critical:"Ce compte rendu contient une découverte critique",criticalNote:"Le clinicien demandeur doit confirmer la réception d'une découverte critique. Elle apparaît en premier dans sa liste de résultats.",criticalDef:"Type de découverte critique",none:"Aucun",recorded:"Type enregistré",
+  critical:"Ce compte rendu contient une découverte critique",criticalNote:"À la signature du compte rendu, le clinicien demandeur est alerté aussitôt et doit accuser réception de la découverte après l'avoir relue. Sans accusé de réception à temps, elle est escaladée.",criticalDef:"Type de découverte critique",none:"Aucun",recorded:"Type enregistré",
   amend:"Rectificatif",amendOf:"Rectifie la version vérifiée",amendReason:"Motif du rectificatif",
   saveDraft:"Enregistrer le brouillon",sign:"Signer et envoyer pour vérification",saveFirst:"Enregistrez le brouillon avant de le signer.",draftOpen:"Brouillon en cours, version",
   signTitle:"Signer ce compte rendu ?",signBody:"Vous signez le compte rendu de {study} pour {patient} et l'envoyez pour vérification.",signCritical:" Il est signalé comme découverte critique.",
@@ -136,7 +148,14 @@ const dict={
   reports:"Versions du compte rendu",noReport:"Aucun compte rendu n'a encore été rédigé.",author:"Auteur",verifiedBy:"Vérifié par",staffUnknown:"Membre du personnel",returnReason:"Motif du renvoi",
   sod:"Un compte rendu est vérifié par une autre personne que son auteur.",submitted:"Envoyé pour vérification",version:"Version",criticalTab:"Découvertes critiques",
   verify:"Vérifier le compte rendu",verifyTitle:"Vérifier ce compte rendu ?",verifyBody:"Vous vérifiez le compte rendu de {study} pour {patient}. Il est ensuite transmis au clinicien demandeur.",verifyCritical:" Il signale une découverte critique : le demandeur devra en confirmer la réception.",
-  returnReport:"Renvoyer à l'auteur",print:"Imprimer le compte rendu",history:"Historique",next:"Étapes suivantes",chart:"Dossier patient",followUp:"Demander une imagerie de suivi",note:"Rédiger une note"}
+  returnReport:"Renvoyer à l'auteur",print:"Imprimer le compte rendu",history:"Historique",next:"Étapes suivantes",chart:"Dossier patient",followUp:"Demander une imagerie de suivi",note:"Rédiger une note",
+  alertsTitle:"Découvertes critiques à prendre en compte",alertsNote:"Une découverte critique reste ouverte jusqu'à ce qu'un clinicien en accuse réception après l'avoir relue. Cela ne remplace pas la confirmation de réception du compte rendu.",
+  alertRaised:"Signalée",alertDue:"Accusé de réception avant",alertEscalated:"Escaladée",alertEscalatedTo:"Escaladée vers",alertForYou:"Pour vous",alertNotYours:"Demandée par un autre clinicien : vous la voyez, le demandeur en accuse réception",
+  ackAlert:"Accuser réception",ackAlertTitle:"Accuser réception de cette découverte critique ?",ackAlertBody:"Vous accusez réception de la découverte critique de {study} pour {patient}.",
+  readBack:"J'ai relu la découverte à la personne qui l'a transmise et elle a confirmé qu'elle est exacte",ackNoteLabel:"Note (facultative)",ackNoteHint:"Par exemple qui a transmis la découverte et ce que vous avez fait. 300 caractères au plus.",
+  attemptsTitle:"Tentatives de communication",noAttempts:"Aucune tentative enregistrée.",logAttempt:"Enregistrer une tentative",attemptMethod:"Moyen",attemptOutcome:"Résultat",attemptReached:"Clinicien joint",chooseOne:"Choisir…",saveAttempt:"Enregistrer la tentative",
+  method_PHONE:"Téléphone",method_PAGER:"Bip",method_IN_PERSON:"En personne",method_SECURE_MESSAGE:"Message sécurisé",
+  outcome_REACHED:"Joint",outcome_NO_ANSWER:"Pas de réponse",outcome_LEFT_MESSAGE:"Message laissé",outcome_WRONG_CONTACT:"Mauvais contact"}
 } as const;
 type Text={[K in keyof typeof dict["en"]]:string};
 const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"",answers:{} as Record<string,string>,
@@ -162,7 +181,7 @@ const fill=(text:string,values:Record<string,string>)=>text.replace(/\{(\w+)\}/g
 const stateKey=(r:Row)=>r.cancelledAt?"CANCELLED":r.lifecycleState;
 /** A request opened on one imaging screen is handed to the next one in memory, never in the address. */
 let carried:{id:string;expires:number}|null=null;
-const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
+export const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
 const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
 const plainClick=(event:ReactMouseEvent)=>!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
 export function ImagingWorkbench({screen}:{screen:Screen}){
@@ -176,6 +195,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const staffList=useStaffNames();
  const [f,setF]=useState(initialForm);
  const [rows,setRows]=useState<Row[]|null>(null),[queue,setQueue]=useState<VerifyRow[]|null>(null),[results,setResults]=useState<ResultRow[]|null>(null);
+ const [alerts,setAlerts]=useState<AlertRow[]|null>(null),[ackFor,setAckFor]=useState(""),[readBack,setReadBack]=useState(false),[ackNote,setAckNote]=useState("");
+ const [attemptFor,setAttemptFor]=useState(""),[attempt,setAttempt]=useState({method:"",outcome:"",reached:""});
+ const focusAlert=useRef(address?.get("alert")??"");
  const [protocols,setProtocols]=useState<ConfigRow[]|null>(null),[definitions,setDefinitions]=useState<ConfigRow[]|null>(null),[templates,setTemplates]=useState<ConfigRow[]|null>(null);
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
@@ -193,7 +215,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const settingsAllowed=useImagingSettingsAccess(screen==="M12-S05"&&state==="open");
  const confirmDiscard=useCallback(async()=>{if(pending.current)return false;if(!dirty.current)return true;return confirmAccessible(words.current.discard,locale.current,{title:words.current.discardTitle,confirmLabel:words.current.discardConfirm,tone:"danger"});},[]);
  const resetReport=useCallback(()=>{dirty.current=false;baseline.current=EMPTY_REPORT;setF(previous=>({...previous,...blankReport}));},[]);
- const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
+ const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setAlerts(null);setAckFor("");setReadBack(false);setAckNote("");setAttemptFor("");setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;arrival.current=null;clearPrivate();setState("open");setNotice("");}},[screen,clearPrivate]);
  const [seeded,setSeeded]=useState(false);
@@ -229,6 +251,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(screen==="M12-S07")jobs.push(read<VerifyRow>("queue","worklists/verification",setQueue,quiet));
   else jobs.push(read<Row>("rows","worklists/"+listName,setRows,quiet));
   if(screen==="M12-S01")jobs.push(read<ResultRow>("results","worklists/results",setResults,quiet));
+  // Open critical findings: a refusal of this list (for example a role without imaging:read) never closes the screen.
+  if(screen==="M12-S01")jobs.push(read<AlertRow>("alerts","critical-alerts?state=open",setAlerts,quiet,false));
   if(screen==="M12-S02"&&!quiet)jobs.push(read<ConfigRow>("protocols","config/screening-protocols",active(setProtocols),false));
   if(screen==="M12-S06"&&!quiet)jobs.push(read<ConfigRow>("definitions","config/critical-finding-definitions",active(setDefinitions),false,false),read<ConfigRow>("templates","config/report-templates",active(setTemplates),false,false));
   await Promise.all(jobs);
@@ -262,7 +286,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(screen==="M12-S03")setTarget({id,mode:"book"});else if(screen==="M12-S04")setTarget({id,mode:"acquire"});else void open(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once per screen; a language switch must not reload over typed values
  },[screen]);
- const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(detail?[detail]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
+ // A link to one alert (?alert=<id>, from the doctor's home or a message) opens its acknowledgement once the list is read.
+ useEffect(()=>{const id=focusAlert.current.toLowerCase();if(!alerts||!uuid.test(id))return;focusAlert.current="";if(alerts.some(a=>a.alertId===id&&a.canAcknowledge)){setAckFor(id);setReadBack(false);setAckNote("");}},[alerts]);
+ const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
  const who=(id:string|undefined)=>patientLabel(id?identities[id]:undefined,lang);
  const staff=(id:string|null)=>id?staffList.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.staffUnknown:"—";
  const studyName=(r:{procedureDisplay?:string;accessionNumber:string})=>r.procedureDisplay?r.procedureDisplay+" ("+r.accessionNumber+")":r.accessionNumber;
@@ -388,6 +414,16 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(!(await ask({title:t.ackTitle,message:fill(t.ackBody,named(v))+(v.criticalFinding?t.ackCritical:""),confirmLabel:t.acknowledge,tone:"primary"})))return;
   void run("reports/"+v.versionId+"/acknowledge",{});
  };
+ /** The clinical acknowledgement of a critical finding: the read-back is ticked by the person; the service refuses it otherwise and checks who may acknowledge. */
+ const ackAlert=async(a:AlertRow)=>{
+  if(!readBack||ackNote.trim().length>300){invalid("ack");return;}
+  if(!(await ask({title:t.ackAlertTitle,message:fill(t.ackAlertBody,named(a)),confirmLabel:t.ackAlert,tone:"primary"})))return;
+  void run("critical-alerts/"+a.alertId+"/acknowledge",{readBackConfirmed:true,expectedVersion:a.version,...(ackNote.trim()?{note:ackNote.trim()}:{})},()=>{setAckFor("");setReadBack(false);setAckNote("");});
+ };
+ const saveAttempt=(a:AlertRow)=>{
+  if(!ATTEMPT_METHODS.includes(attempt.method)||!ATTEMPT_OUTCOMES.includes(attempt.outcome)||(attempt.outcome==="REACHED")!==uuid.test(attempt.reached)){invalid("attempt");return;}
+  void run("critical-alerts/"+a.alertId+"/attempts",{methodCode:attempt.method,outcomeCode:attempt.outcome,...(attempt.outcome==="REACHED"?{reachedStaffId:attempt.reached.toLowerCase()}:{})},()=>{setAttemptFor("");setAttempt({method:"",outcome:"",reached:""});});
+ };
  const returnIt=(v:VerifyRow)=>{
   if(!reasonOk){invalid("return");return;}
   void run("reports/"+v.versionId+"/return",{reasonCode:typedReason,expectedRowVersion:v.rowVersion},closeDetail);
@@ -484,6 +520,27 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   <span>{v.criticalFinding&&criticalBadge}{who(v.patientId)} · {studyName(v)} · {t.version} {v.versionNo}{v.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}{v.amendmentReasonCode?": "+reasonWords(v.amendmentReasonCode,lang):""}</Badge>} · {v.verifiedAt?showTime(v.verifiedAt):"—"}</span>
   <span className={styles.actions}><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>
   <button type="button" className={secondary} disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>void acknowledge(v)}><CheckCheck {...I}/>{t.acknowledge}</button></span></li>;
+ const word=(key:string)=>(t as Record<string,string>)[key]??stateLabel(key.replace(/^(method|outcome)_/,""),lang);
+ const alertRow=(a:AlertRow)=><li key={a.alertId} className={styles.alert} data-alert-id={a.alertId}>
+  <span>{criticalBadge}{a.escalatedAt&&<Badge tone="warning">{t.alertEscalated}</Badge>}{a.recipientIsMe&&<Badge tone="info">{t.alertForYou}</Badge>}{who(a.patientId)} · {studyName(a)} · {t.alertRaised} {showTime(a.raisedAt)} · {t.alertDue} {showTime(a.dueAt)}
+   {a.escalatedAt&&<> · {t.alertEscalatedTo} {stateLabel(a.escalateToRole,lang)}</>}</span>
+  {!a.canAcknowledge&&<span className={styles.helper}>{t.alertNotYours}</span>}
+  <span className={styles.actions}>
+   <button type="button" className={secondary} disabled={busy} onClick={()=>void open(a.requestId)}><FileText {...I}/>{t.openResult}</button>
+   <button type="button" className={secondary} disabled={busy} aria-expanded={attemptFor===a.alertId} onClick={()=>{setAttemptFor(attemptFor===a.alertId?"":a.alertId);setAttempt({method:"",outcome:"",reached:""});}}><Clock {...I}/>{t.logAttempt}</button>
+   {a.canAcknowledge&&<button type="button" className="button" disabled={busy} aria-expanded={ackFor===a.alertId} onClick={()=>{setAckFor(ackFor===a.alertId?"":a.alertId);setReadBack(false);setAckNote("");}}><ShieldCheck {...I}/>{t.ackAlert}</button>}</span>
+  <details className={styles.attempts}><summary>{t.attemptsTitle} ({a.attempts.length})</summary>
+   {!a.attempts.length?<p>{t.noAttempts}</p>:<ul>{a.attempts.map(x=><li key={x.attemptId}>{showTime(x.attemptedAt)} · {word("method_"+x.methodCode)} · {word("outcome_"+x.outcomeCode)}{x.reachedStaffId?" · "+staff(x.reachedStaffId):""} · {staff(x.attemptedBy)}</li>)}</ul>}</details>
+  {attemptFor===a.alertId&&<form className={styles.inlineForm} onSubmit={submit(()=>saveAttempt(a))} noValidate>
+   <Field label={t.attemptMethod} lang={lang} required error={need("attempt",ATTEMPT_METHODS.includes(attempt.method))}><select id={"im-att-m-"+a.alertId} value={attempt.method} onChange={e=>setAttempt(x=>({...x,method:e.target.value}))}><option value="">{t.chooseOne}</option>{ATTEMPT_METHODS.map(m=><option key={m} value={m}>{word("method_"+m)}</option>)}</select></Field>
+   <Field label={t.attemptOutcome} lang={lang} required error={need("attempt",ATTEMPT_OUTCOMES.includes(attempt.outcome))}><select id={"im-att-o-"+a.alertId} value={attempt.outcome} onChange={e=>setAttempt(x=>({...x,outcome:e.target.value,reached:""}))}><option value="">{t.chooseOne}</option>{ATTEMPT_OUTCOMES.map(o=><option key={o} value={o}>{word("outcome_"+o)}</option>)}</select></Field>
+   {attempt.outcome==="REACHED"&&<Field label={t.attemptReached} lang={lang} required error={need("attempt",uuid.test(attempt.reached))}><select id={"im-att-r-"+a.alertId} value={attempt.reached} onChange={e=>setAttempt(x=>({...x,reached:e.target.value}))}><option value="">{t.chooseOne}</option>{staffList.people.map(s=><option key={s.practitionerId} value={s.practitionerId}>{s.displayName}</option>)}</select></Field>}
+   <FormActions primary={t.saveAttempt} icon={<Save {...I}/>} primaryClassName={secondary} busy={busy}/></form>}
+  {ackFor===a.alertId&&a.canAcknowledge&&<form className={styles.inlineForm} onSubmit={submit(()=>ackAlert(a))} noValidate>
+   <CheckField id={"im-readback-"+a.alertId} label={t.readBack} lang={lang} required checked={readBack} onChange={setReadBack} error={need("ack",readBack)}/>
+   <Field label={t.ackNoteLabel} lang={lang} optional hint={t.ackNoteHint} error={need("ack",ackNote.trim().length<=300)}><textarea id={"im-acknote-"+a.alertId} value={ackNote} maxLength={300} rows={2} onChange={e=>setAckNote(e.target.value)}/></Field>
+   <FormActions primary={t.ackAlert} icon={<ShieldCheck {...I}/>} primaryClassName="button" busy={busy}/></form>}
+ </li>;
  const viewerLabels:Record<string,string>={accessionNumber:t.number,studyInstanceUid:t.study,numberOfSeries:t.series,numberOfInstances:t.instances,outcome:t.outcome};
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <DrawnHead icon={ScanLine} title={screenLabel(screen,lang)} line={screen==="M12-S01"?t.drawnLine:undefined}
@@ -495,6 +552,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {state==="cell"&&<div role="alert"><RefusalState kind="setup">{again}</RefusalState></div>}
 
   {state==="open"&&<fieldset disabled={busy} className={styles.scope}>
+  {screen==="M12-S01"&&(alerts?alerts.length>0:!!failures.alerts)&&<Panel title={t.alertsTitle} description={t.alertsNote} tone="urgent">
+   {!alerts?<StateMessage {...unread("alerts")}/>:<ul className={styles.list} aria-label={t.alertsTitle}>{alerts.map(alertRow)}</ul>}</Panel>}
   {screen==="M12-S01"&&criticalResults.length>0&&<Panel title={t.criticalWaiting} description={t.resultsNote} tone="urgent"><ul className={styles.list}>{criticalResults.map(resultRow)}</ul></Panel>}
 
   {screen==="M12-S01"&&requestTable(t.requestsList,r=><button type="button" className="button-open" onClick={()=>void open(r.requestId)}><FolderOpen {...I}/>{t.open}</button>)}

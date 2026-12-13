@@ -72,7 +72,10 @@ test("the chart restores itself from the server, never from the address or brows
  assert.match(own,/fetch\(OWN_CONSULTATIONS_API,/);
  assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
  assert.match(chart,/if\(own\.own\?\.length===1\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly");
- assert.match(chart,/<OwnConsultations phase=\{own\.phase\} own=\{own\.own\} lang=\{lang\} onResume=\{openOwn\} onRetry=\{own\.retry\}\/>/);
+ // Owner, 13 Dec 2026 (2-doctor.html): with no patient open, the drawn Consultations page lists them, each with Continue.
+ assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{openOwn\} queueHref=\{QUEUE_HOME\}\/>\}/);
+ const page=read("components/encounters/ConsultationsPage.tsx");
+ assert.match(page,/onClick=\{\(\)=>onResume\(e\)\}/);assert.match(page,/does not mean you have none/);assert.match(page,/Cela ne signifie pas que vous n’en avez aucune/);
  assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");
  for(const source of [chart,own,client,queue])for(const bad of ["localStorage","sessionStorage","useSearchParams","location.search","location.hash"])assert.ok(!source.includes(bad),bad);
  assert.match(own,/does not mean you have none/);assert.match(own,/Cela ne signifie pas que vous n’en avez aucune/);
@@ -204,10 +207,10 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(queue,/\{!readStage&&<StateMessage kind="unavailable" message=\{t\.stageNotYet\}\/>\}/,"the others say so, never an empty list");
  assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":stage==="in_consultation"&&e\.state==="IN_CONSULTATION"/);
  assert.match(queue,/<th scope="col" data-number=""><Dot className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colNumber\}<\/th>/,"the drawn header icons");assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
- assert.match(queue,/<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th><th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns (clinical-core sends both since V508)");
+ assert.match(queue,/\{!onPage&&<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th>\}<th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns on the home (clinical-core sends both since V508); the Patient queue page draws the MRN under the name");
  assert.match(queue,/\{e\.triagedAt&&<small className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/small>\}/);
  assert.match(queue,/const PAGE_SIZE=4;/,"four patients a page, as drawn");
- assert.match(queue,/pageRows=shown\.rows\.slice\(first,first\+PAGE_SIZE\)/);assert.match(queue,/data-queue-pager=""/);
+ assert.match(queue,/const size=onPage\?8:PAGE_SIZE/,"the Patient queue page shows eight, as drawn");assert.match(queue,/pageRows=listed\.slice\(first,first\+size\)/);assert.match(queue,/data-queue-pager=""/);
  assert.match(queue,/told\.current\?\.\(\{state,entries:data\?\.entries\?\?\[\]/,"each read goes to onRead");
  assert.match(queue,/if\(reload!==reloadSeen\.current\)\{reloadSeen\.current=reload;void load\(\);\}/);
  assert.match(queue,/"\[data-remove\],\[data-more\]"/,"after a cancelled removal the focus returns to the row's More button");
@@ -215,4 +218,13 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(home,/<ConsultationQueue lang=\{lang\} onRead=\{onQueueRead\} reload=\{queueReload\} otherDay=\{Boolean\(day\)\}/,"one read, the day button in the queue's head (FINAL drawing)");
  assert.match(queue,/\{headerAction\}/);assert.match(queue,/\{otherDay&&<p className=\{q\.hint\} role="note" data-queue-other-day="">\{t\.otherDay\}<\/p>\}/,"another day: the queue says it shows the patients waiting now");
  assert.doesNotMatch(read("lib/dashboards/doctor.mjs"),/url:\(\)=>"\/api\/clinical\/triage\/consultation\/queue"/,"the home does not read the queue a second time");
+});
+
+test("the Patient queue page is the drawn Triage queue: its title and count, search, Attend, no stage tabs, no number column",()=>{
+ assert.match(queue,/variant="home"\}/);
+ assert.match(queue,/\{onPage\?<><ClipboardList aria-hidden="true"\/>\{t\.pageTitle\}/,"Triage queue (n waiting)");
+ assert.match(queue,/\{!onPage&&<StageTabs /,"the page draws no stage tabs");
+ assert.match(queue,/\{!onPage&&<th scope="col" data-number="">/,"the page draws no # column");
+ assert.match(queue,/onPress=\{event=>press\(event,nextUp,"START"\)\}>\{t\.attend\}<\/RowButton>/,"the page's Attend is the queue's own START");
+ for(const key of ["pageTitle","pageSearch","pageShowing","pageAttendNone"])assert.equal(queue.match(new RegExp("[,{]"+key+":","g"))?.length,2,key+" in English and French");
 });

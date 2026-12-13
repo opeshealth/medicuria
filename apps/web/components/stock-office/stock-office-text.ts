@@ -1,0 +1,2551 @@
+/**
+ * Every visible word of the stock office pages drawn in 7-stock-office.html (13 December 2026) whose data no service gives yet, in English
+ * and French: title, line, head buttons, count tiles, chips, filters, table columns, cards, the drawn empty line, and what is missing.
+ * Generated from the drawing; sample names (people, kits, stores, item categories) are left out because they are data, not words.
+ * Labels only: they decide nothing.
+ */
+import type {PageText} from "../drawn-work/DrawnWork";
+
+export type StockSpecPage="issue-notes"|"ward-par-levels"|"transfers"|"returns"|"loans-and-consignment"|"items"|"batches-and-expiry"|"stores-and-bins"|"cold-chain"|"kits"|"receiving-queue"|"suppliers"|"supplier-returns"|"donations"|"stock-counts"|"adjustments"|"recall-and-quarantine"|"disposal"|"quality-complaints"|"store-inspections"|"count-reconciliation"|"issued-vs-received"|"controlled-register"|"batch-trace"|"reports"|"reorder"|"purchase-requisitions"|"purchase-orders"|"supplier-categories"|"stock-ledger"|"period-close"|"three-way-match"|"ward-consumption"|"supplier-statements"|"stock-and-accounts"|"settings"|"quotations"|"invoice-matching"|"contracts"|"budgets"|"audit-trail";
+export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
+ "issue-notes": {
+  "en": {
+   "title": "Issue notes",
+   "sub": "Every time stock left the store for a department",
+   "chips": [
+    "All",
+    "Awaiting receipt",
+    "Received",
+    "Part received"
+   ],
+   "filters": [
+    "Category",
+    "Store",
+    "Department",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Issue note",
+      "Department",
+      "Lines",
+      "Value",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "issue notes are printed from each request, but no list of them exists yet."
+  },
+  "fr": {
+   "title": "Bons de sortie",
+   "sub": "Chaque sortie de stock du magasin vers un service",
+   "chips": [
+    "Tout",
+    "En attente de réception",
+    "Reçu",
+    "Reçu en partie"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin",
+    "Service",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Bon de sortie",
+      "Service",
+      "Lignes",
+      "Valeur",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "les bons de sortie s’impriment depuis chaque demande, mais aucune liste n’existe encore."
+  }
+ },
+ "ward-par-levels": {
+  "en": {
+   "title": "Ward par levels",
+   "sub": "Cupboard stock the departments should always hold",
+   "chips": [
+    "All",
+    "Below par",
+    "At par"
+   ],
+   "filters": [
+    "Category",
+    "Store"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item",
+      "Department",
+      "Par level",
+      "In cupboard",
+      "To top up",
+      ""
+     ]
+    },
+    {
+     "title": "Top-up days",
+     "cols": [
+      "Department",
+      "Top-up day"
+     ]
+    }
+   ],
+   "missing": "no ward cupboard par levels exist yet."
+  },
+  "fr": {
+   "title": "Niveaux des unités",
+   "sub": "Stock d’armoire que les services doivent toujours avoir",
+   "chips": [
+    "Tout",
+    "Sous le niveau",
+    "Au niveau"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article",
+      "Service",
+      "Niveau",
+      "En armoire",
+      "À compléter",
+      ""
+     ]
+    },
+    {
+     "title": "Jours de complément",
+     "cols": [
+      "Service",
+      "Jour de complément"
+     ]
+    }
+   ],
+   "missing": "aucun niveau d’armoire des unités n’existe encore."
+  }
+ },
+ "transfers": {
+  "en": {
+   "title": "Transfers",
+   "sub": "Between stores. Stock is in transit until the receiving store accepts it",
+   "actions": [
+    "New transfer"
+   ],
+   "chips": [
+    "All",
+    "In transit",
+    "Received"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Transfer",
+      "Item",
+      "From and to",
+      "Quantity",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "transfers between stores are not in a list yet (today: bin to bin inside one store, on the transfer screen)."
+  },
+  "fr": {
+   "title": "Transferts",
+   "sub": "Entre magasins. Le stock est en transit jusqu’à ce que le magasin destinataire l’accepte",
+   "actions": [
+    "Nouveau transfert"
+   ],
+   "chips": [
+    "Tout",
+    "En transit",
+    "Reçu"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Transfert",
+      "Article",
+      "De et vers",
+      "Quantité",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "les transferts entre magasins ne sont pas encore listés (aujourd’hui : d’emplacement à emplacement dans un magasin, sur l’écran des transferts)."
+  }
+ },
+ "returns": {
+  "en": {
+   "title": "Returns",
+   "sub": "Inspect returned stock before it goes back on the shelf",
+   "chips": [
+    "All",
+    "Waiting inspection",
+    "Restocked",
+    "Quarantine"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Return",
+      "Item",
+      "Department",
+      "Quantity",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "returns are not in a list yet (today: quarantine and disposition on the transfer and return screen)."
+  },
+  "fr": {
+   "title": "Retours",
+   "sub": "Inspecter le stock retourné avant sa remise en rayon",
+   "chips": [
+    "Tout",
+    "En attente d’inspection",
+    "Remis en rayon",
+    "Quarantaine"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Retour",
+      "Article",
+      "Service",
+      "Quantité",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "les retours ne sont pas encore listés (aujourd’hui : quarantaine et décision sur l’écran des transferts et retours)."
+  }
+ },
+ "loans-and-consignment": {
+  "en": {
+   "title": "Loans and consignment",
+   "sub": "Stock lent, borrowed or held on consignment, each with a due date",
+   "actions": [
+    "New record"
+   ],
+   "chips": [
+    "All",
+    "Waiting approval",
+    "Open",
+    "Returned",
+    "We lend",
+    "We borrow",
+    "Consignment"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "No loan or consignment recorded",
+   "missing": "no loan or consignment record exists yet."
+  },
+  "fr": {
+   "title": "Prêts et dépôts",
+   "sub": "Stock prêté, emprunté ou en dépôt, chacun avec une échéance",
+   "actions": [
+    "Nouvel enregistrement"
+   ],
+   "chips": [
+    "Tout",
+    "En attente d’approbation",
+    "Ouvert",
+    "Rendu",
+    "Nous prêtons",
+    "Nous empruntons",
+    "Dépôt"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "Aucun prêt ni dépôt enregistré",
+   "missing": "aucun enregistrement de prêt ou de dépôt n’existe encore."
+  }
+ },
+ "items": {
+  "en": {
+   "title": "Items",
+   "sub": "Item master: one record for every thing the hospital stocks",
+   "kpis": [
+    "Active items",
+    "At or below reorder",
+    "Out of stock",
+    "Stock value"
+   ],
+   "chips": [
+    "All",
+    "Reorder",
+    "Below minimum",
+    "Out of stock",
+    "In stock"
+   ],
+   "filters": [
+    "Category",
+    "Store"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item",
+      "Subcategory",
+      "Unit and pack",
+      "Available",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; the item master is read on the stores inventory screen."
+  },
+  "fr": {
+   "title": "Articles",
+   "sub": "Fichier des articles : une fiche pour chaque chose que l’hôpital stocke",
+   "kpis": [
+    "Articles actifs",
+    "Au seuil de commande ou en dessous",
+    "En rupture",
+    "Valeur du stock"
+   ],
+   "chips": [
+    "Tout",
+    "Réapprovisionnement",
+    "Sous le minimum",
+    "En rupture",
+    "En stock"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article",
+      "Sous-catégorie",
+      "Unité et conditionnement",
+      "Disponible",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; le fichier des articles se lit sur l’écran de l’inventaire du magasin."
+  }
+ },
+ "batches-and-expiry": {
+  "en": {
+   "title": "Batches and expiry",
+   "sub": "Warning starts 90 days before expiry (setting)",
+   "actions": [
+    "Expiry list"
+   ],
+   "kpis": [
+    "Expired, still in stock",
+    "Expiring soon",
+    "Value at risk",
+    "Held, not usable"
+   ],
+   "chips": [
+    "All",
+    "Expired",
+    "Expiring",
+    "Quarantine",
+    "Recalled",
+    "Available"
+   ],
+   "filters": [
+    "Category",
+    "Store",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item",
+      "Batch",
+      "Expiry",
+      "Quantity",
+      "Status",
+      ""
+     ]
+    },
+    {
+     "title": "Controlled medicines",
+     "cols": [
+      "Item",
+      "Balance",
+      "Last balance check",
+      ""
+     ]
+    }
+   ],
+   "missing": "no batch and expiry list exists yet."
+  },
+  "fr": {
+   "title": "Lots et péremption",
+   "sub": "L’alerte commence 90 jours avant la péremption (paramètre)",
+   "actions": [
+    "Liste des péremptions"
+   ],
+   "kpis": [
+    "Périmés, encore en stock",
+    "Bientôt périmés",
+    "Valeur à risque",
+    "Bloqués, inutilisables"
+   ],
+   "chips": [
+    "Tout",
+    "Périmé",
+    "Bientôt périmé",
+    "Quarantaine",
+    "Rappelé",
+    "Disponible"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article",
+      "Lot",
+      "Péremption",
+      "Quantité",
+      "Statut",
+      ""
+     ]
+    },
+    {
+     "title": "Médicaments contrôlés",
+     "cols": [
+      "Article",
+      "Solde",
+      "Dernier contrôle du solde",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucune liste des lots et péremptions n’existe encore."
+  }
+ },
+ "stores-and-bins": {
+  "en": {
+   "title": "Stores and bins",
+   "sub": "Where stock lives. Bins are set up by the stores manager",
+   "lists": [
+    {
+     "cols": [
+      "Bin",
+      "Batches",
+      "Units"
+     ]
+    }
+   ],
+   "missing": "no store and bin register exists yet."
+  },
+  "fr": {
+   "title": "Magasins et emplacements",
+   "sub": "Où se trouve le stock. Les emplacements sont créés par le responsable du magasin",
+   "lists": [
+    {
+     "cols": [
+      "Emplacement",
+      "Lots",
+      "Unités"
+     ]
+    }
+   ],
+   "missing": "aucun registre des magasins et emplacements n’existe encore."
+  }
+ },
+ "cold-chain": {
+  "en": {
+   "title": "Cold chain",
+   "sub": "Cold room must stay between 2 and 8 °C (setting)",
+   "actions": [
+    "Record temperature"
+   ],
+   "lists": [
+    {
+     "title": "Readings",
+     "cols": [
+      "Date and time",
+      "Unit",
+      "Temperature",
+      "Recorded by",
+      "Result"
+     ]
+    },
+    {
+     "title": "Stock in the cold room",
+     "cols": [
+      "Item",
+      "Batch",
+      "Quantity",
+      "Status"
+     ]
+    }
+   ],
+   "missing": "no temperature log exists yet."
+  },
+  "fr": {
+   "title": "Chaîne du froid",
+   "sub": "La chambre froide doit rester entre 2 et 8 °C (paramètre)",
+   "actions": [
+    "Relever la température"
+   ],
+   "lists": [
+    {
+     "title": "Relevés",
+     "cols": [
+      "Date et heure",
+      "Unité",
+      "Température",
+      "Relevé par",
+      "Résultat"
+     ]
+    },
+    {
+     "title": "Stock en chambre froide",
+     "cols": [
+      "Article",
+      "Lot",
+      "Quantité",
+      "Statut"
+     ]
+    }
+   ],
+   "missing": "aucun relevé de température n’existe encore."
+  }
+ },
+ "kits": {
+  "en": {
+   "title": "Kits",
+   "sub": "A kit adds its items to a request in one step",
+   "lists": [
+    {
+     "cols": [
+      "Item",
+      "Per kit",
+      "Available"
+     ]
+    }
+   ],
+   "missing": "no kits exist yet."
+  },
+  "fr": {
+   "title": "Kits",
+   "sub": "Un kit ajoute ses articles à une demande en une seule fois",
+   "lists": [
+    {
+     "cols": [
+      "Article",
+      "Par kit",
+      "Disponible"
+     ]
+    }
+   ],
+   "missing": "aucun kit n’existe encore."
+  }
+ },
+ "receiving-queue": {
+  "en": {
+   "title": "Receiving queue",
+   "sub": "New goods stay in quarantine until a second person inspects them",
+   "chips": [
+    "All",
+    "To inspect",
+    "Released",
+    "Rejected"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "title": "Orders waiting for delivery",
+     "cols": [
+      "Order",
+      "Supplier",
+      "Due",
+      ""
+     ]
+    },
+    {
+     "cols": [
+      "Note",
+      "Supplier",
+      "Order",
+      "Received by",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; goods are received on the stores receipt screen."
+  },
+  "fr": {
+   "title": "File de réception",
+   "sub": "Les marchandises reçues restent en quarantaine jusqu’à l’inspection par une seconde personne",
+   "chips": [
+    "Tout",
+    "À inspecter",
+    "Libéré",
+    "Refusé"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "title": "Commandes en attente de livraison",
+     "cols": [
+      "Commande",
+      "Fournisseur",
+      "Échéance",
+      ""
+     ]
+    },
+    {
+     "cols": [
+      "Note",
+      "Fournisseur",
+      "Commande",
+      "Reçu par",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les marchandises se reçoivent sur l’écran de réception du magasin."
+  }
+ },
+ "suppliers": {
+  "en": {
+   "title": "Suppliers",
+   "sub": "Read only: who supplies what",
+   "actions": [
+    "Supplier list"
+   ],
+   "kpis": [
+    "Suppliers",
+    "Approved",
+    "Pending approval",
+    "Documents expired"
+   ],
+   "chips": [
+    "All",
+    "Approved",
+    "Pending",
+    "Suspended"
+   ],
+   "filters": [
+    "Supplier category",
+    "Contract"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Supplier",
+      "Category",
+      "Score",
+      "Contract",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; suppliers are read on the supplier directory screen."
+  },
+  "fr": {
+   "title": "Fournisseurs",
+   "sub": "Lecture seule : qui fournit quoi",
+   "actions": [
+    "Liste des fournisseurs"
+   ],
+   "kpis": [
+    "Fournisseurs",
+    "Approuvé",
+    "En attente d’approbation",
+    "Documents expirés"
+   ],
+   "chips": [
+    "Tout",
+    "Approuvé",
+    "En attente",
+    "Suspendu"
+   ],
+   "filters": [
+    "Catégorie de fournisseurs",
+    "Contrat"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Fournisseur",
+      "Catégorie",
+      "Note",
+      "Contrat",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les fournisseurs se lisent sur l’écran de l’annuaire des fournisseurs."
+  }
+ },
+ "supplier-returns": {
+  "en": {
+   "title": "Supplier returns",
+   "sub": "Stock goes out of the store and a credit note is expected",
+   "actions": [
+    "Return to supplier"
+   ],
+   "chips": [
+    "All",
+    "Waiting credit",
+    "Credited"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "No supplier return yet",
+   "missing": "no supplier return list exists yet."
+  },
+  "fr": {
+   "title": "Retours fournisseurs",
+   "sub": "Le stock sort du magasin et un avoir est attendu",
+   "actions": [
+    "Retour au fournisseur"
+   ],
+   "chips": [
+    "Tout",
+    "Avoir attendu",
+    "Avoir reçu"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "Aucun retour fournisseur",
+   "missing": "aucune liste des retours fournisseurs n’existe encore."
+  }
+ },
+ "donations": {
+  "en": {
+   "title": "Donations",
+   "sub": "Given stock keeps its donor, value and any restriction",
+   "actions": [
+    "Receive donation"
+   ],
+   "chips": [
+    "All"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Donation",
+      "Donor",
+      "Item",
+      "Quantity",
+      "Value",
+      "Restriction"
+     ]
+    }
+   ],
+   "missing": "no donation record exists yet."
+  },
+  "fr": {
+   "title": "Dons",
+   "sub": "Le stock donné garde son donateur, sa valeur et toute restriction",
+   "actions": [
+    "Recevoir un don"
+   ],
+   "chips": [
+    "Tout"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Don",
+      "Donateur",
+      "Article",
+      "Quantité",
+      "Valeur",
+      "Restriction"
+     ]
+    }
+   ],
+   "missing": "aucun enregistrement de don n’existe encore."
+  }
+ },
+ "stock-counts": {
+  "en": {
+   "title": "Stock counts",
+   "sub": "Counters never see the system figure. A second person approves the difference",
+   "actions": [
+    "Plan a count"
+   ],
+   "chips": [
+    "All",
+    "To count",
+    "Waiting approval",
+    "Closed",
+    "Cycle",
+    "Full"
+   ],
+   "filters": [
+    "Category",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Count",
+      "What",
+      "Store",
+      "Lines",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; counts are done on the stock count screen."
+  },
+  "fr": {
+   "title": "Inventaires",
+   "sub": "Les compteurs ne voient jamais le chiffre du système. Une seconde personne approuve l’écart",
+   "actions": [
+    "Planifier un inventaire"
+   ],
+   "chips": [
+    "Tout",
+    "À compter",
+    "En attente d’approbation",
+    "Clôturé",
+    "Tournant",
+    "Complet"
+   ],
+   "filters": [
+    "Catégorie",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Inventaire",
+      "Objet",
+      "Magasin",
+      "Lignes",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les inventaires se font sur l’écran d’inventaire."
+  }
+ },
+ "adjustments": {
+  "en": {
+   "title": "Adjustments",
+   "sub": "Damage, loss and found stock. Nothing changes until another person approves",
+   "actions": [
+    "New adjustment"
+   ],
+   "chips": [
+    "All",
+    "Waiting",
+    "Open",
+    "Approved",
+    "Rejected"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Adjustment",
+      "Item and batch",
+      "Change",
+      "Reason",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; adjustments are made on the stock count and adjustment screen."
+  },
+  "fr": {
+   "title": "Ajustements",
+   "sub": "Casse, perte et stock retrouvé. Rien ne change tant qu’une autre personne n’a pas approuvé",
+   "actions": [
+    "Nouvel ajustement"
+   ],
+   "chips": [
+    "Tout",
+    "En attente",
+    "Ouvert",
+    "Approuvé",
+    "Refusé"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Ajustement",
+      "Article et lot",
+      "Variation",
+      "Motif",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les ajustements se font sur l’écran d’inventaire et d’ajustement."
+  }
+ },
+ "recall-and-quarantine": {
+  "en": {
+   "title": "Recall and quarantine",
+   "sub": "Held stock cannot be picked or issued",
+   "actions": [
+    "Start a recall"
+   ],
+   "chips": [
+    "All",
+    "Quarantine",
+    "Recalled"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "title": "Recalls",
+     "cols": []
+    },
+    {
+     "title": "Held batches",
+     "cols": [
+      "Item",
+      "Batch",
+      "Quantity",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "empty": "No recall open",
+   "missing": "no recall action or held-batch list exists yet."
+  },
+  "fr": {
+   "title": "Rappels et quarantaine",
+   "sub": "Le stock bloqué ne peut être ni préparé ni servi",
+   "actions": [
+    "Lancer un rappel"
+   ],
+   "chips": [
+    "Tout",
+    "Quarantaine",
+    "Rappelé"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "title": "Rappels",
+     "cols": []
+    },
+    {
+     "title": "Lots bloqués",
+     "cols": [
+      "Article",
+      "Lot",
+      "Quantité",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "empty": "Aucun rappel ouvert",
+   "missing": "aucune action de rappel ni liste des lots bloqués n’existe encore."
+  }
+ },
+ "disposal": {
+  "en": {
+   "title": "Disposal",
+   "sub": "",
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "missing": "no disposal workflow or certificate exists yet."
+  },
+  "fr": {
+   "title": "Destruction",
+   "sub": "",
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "missing": "aucun circuit de destruction ni certificat n’existe encore."
+  }
+ },
+ "quality-complaints": {
+  "en": {
+   "title": "Quality complaints",
+   "sub": "Suspected substandard or falsified products. The batch is held until the pharmacist decides",
+   "actions": [
+    "Report a product"
+   ],
+   "chips": [
+    "All",
+    "Open",
+    "Reported",
+    "Closed"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "No complaint recorded",
+   "missing": "no quality complaint record exists yet."
+  },
+  "fr": {
+   "title": "Réclamations qualité",
+   "sub": "Produits suspectés de qualité inférieure ou falsifiés. Le lot est bloqué jusqu’à la décision du pharmacien",
+   "actions": [
+    "Signaler un produit"
+   ],
+   "chips": [
+    "Tout",
+    "Ouvert",
+    "Signalé",
+    "Clôturé"
+   ],
+   "lists": [
+    {
+     "cols": []
+    }
+   ],
+   "empty": "Aucune réclamation enregistrée",
+   "missing": "aucun enregistrement de réclamation qualité n’existe encore."
+  }
+ },
+ "store-inspections": {
+  "en": {
+   "title": "Store inspections",
+   "sub": "Housekeeping, pest control and temperature mapping",
+   "actions": [
+    "Record inspection"
+   ],
+   "chips": [
+    "All",
+    "Passed",
+    "Action needed",
+    "Temperature mapping",
+    "Pest control"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Inspection",
+      "Store",
+      "Result",
+      "Note"
+     ]
+    }
+   ],
+   "missing": "no store inspection record exists yet."
+  },
+  "fr": {
+   "title": "Inspections du magasin",
+   "sub": "Propreté, lutte contre les nuisibles et cartographie des températures",
+   "actions": [
+    "Enregistrer une inspection"
+   ],
+   "chips": [
+    "Tout",
+    "Conforme",
+    "Action requise",
+    "Cartographie des températures",
+    "Lutte contre les nuisibles"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Inspection",
+      "Magasin",
+      "Résultat",
+      "Note"
+     ]
+    }
+   ],
+   "missing": "aucun enregistrement d’inspection du magasin n’existe encore."
+  }
+ },
+ "count-reconciliation": {
+  "en": {
+   "title": "Count reconciliation",
+   "sub": "Ledger balance against the physical count",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Ledger",
+      "Counted",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no reconciliation of counts against the ledger exists yet."
+  },
+  "fr": {
+   "title": "Rapprochement des inventaires",
+   "sub": "Solde du registre face à l’inventaire physique",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Registre",
+      "Compté",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun rapprochement des inventaires avec le registre n’existe encore."
+  }
+ },
+ "issued-vs-received": {
+  "en": {
+   "title": "Issued vs received",
+   "sub": "What the store issued against what departments confirmed",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Issued",
+      "Received",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no comparison of issued against received exists yet."
+  },
+  "fr": {
+   "title": "Servi et reçu",
+   "sub": "Ce que le magasin a servi face à ce que les services ont confirmé",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Servi",
+      "Reçu",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucune comparaison entre servi et reçu n’existe encore."
+  }
+ },
+ "controlled-register": {
+  "en": {
+   "title": "Controlled register",
+   "sub": "Register balance against the locked cupboard",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Register",
+      "Cupboard",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no controlled register reconciliation exists yet."
+  },
+  "fr": {
+   "title": "Registre des produits contrôlés",
+   "sub": "Solde du registre face à l’armoire fermée à clé",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Registre",
+      "Armoire",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun rapprochement du registre des produits contrôlés n’existe encore."
+  }
+ },
+ "batch-trace": {
+  "en": {
+   "title": "Batch trace",
+   "sub": "For every batch: received, minus issued and removed, equals what is on the shelf",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "Category",
+    "Store",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Ledger total",
+      "On shelf",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "batch trace exists in the stock service but has no list yet."
+  },
+  "fr": {
+   "title": "Traçabilité des lots",
+   "sub": "Pour chaque lot : reçu, moins servi et retiré, égale ce qui est en rayon",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Total du registre",
+      "En rayon",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "la traçabilité des lots existe dans le service des stocks mais n’a pas encore de liste."
+  }
+ },
+ "reports": {
+  "en": {
+   "title": "Reports",
+   "sub": "Documents to preview and print first, then charts",
+   "kpis": [
+    "Stock value",
+    "Items",
+    "Low stock",
+    "No issue yet"
+   ],
+   "tabs": [
+    "Stock",
+    "Usage",
+    "Expiry",
+    "Requests",
+    "Buying"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Document",
+      "For",
+      ""
+     ],
+     "title": "Documents"
+    }
+   ],
+   "cards": [
+    "Value by category",
+    "Value by store",
+    "ABC by value: number of items",
+    "Highest value with no issue"
+   ],
+   "missing": "no stock office report or chart exists yet."
+  },
+  "fr": {
+   "title": "Rapports",
+   "sub": "Les documents à prévisualiser et imprimer d’abord, puis les graphiques",
+   "kpis": [
+    "Valeur du stock",
+    "Articles",
+    "Stock bas",
+    "Aucune sortie"
+   ],
+   "tabs": [
+    "Stock",
+    "Consommation",
+    "Péremption",
+    "Demandes",
+    "Achats"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Document",
+      "Pour",
+      ""
+     ],
+     "title": "Documents"
+    }
+   ],
+   "cards": [
+    "Valeur par catégorie",
+    "Valeur par magasin",
+    "ABC par valeur : nombre d’articles",
+    "Plus forte valeur sans sortie"
+   ],
+   "missing": "aucun rapport ni graphique du magasin n’existe encore."
+  }
+ },
+ "reorder": {
+  "en": {
+   "title": "Reorder",
+   "sub": "Items at or below their reorder point. The suggestion fills up to the maximum",
+   "actions": [
+    "Reorder list"
+   ],
+   "chips": [
+    "All",
+    "Not yet bought",
+    "Being bought"
+   ],
+   "filters": [
+    "Category",
+    "Store"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item",
+      "Available",
+      "Reorder point",
+      "On order",
+      "Suggested",
+      ""
+     ]
+    }
+   ],
+   "missing": "no reorder list exists yet."
+  },
+  "fr": {
+   "title": "Réapprovisionnement",
+   "sub": "Articles au seuil de commande ou en dessous. La suggestion complète jusqu’au maximum",
+   "actions": [
+    "Liste de réapprovisionnement"
+   ],
+   "chips": [
+    "Tout",
+    "Pas encore acheté",
+    "En cours d’achat"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article",
+      "Disponible",
+      "Seuil de commande",
+      "En commande",
+      "Suggéré",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucune liste de réapprovisionnement n’existe encore."
+  }
+ },
+ "purchase-requisitions": {
+  "en": {
+   "title": "Purchase requisitions",
+   "sub": "What to buy, approved before suppliers are asked",
+   "chips": [
+    "All",
+    "Submitted",
+    "Approved",
+    "Closed",
+    "Rejected"
+   ],
+   "filters": [
+    "Category",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Requisition",
+      "Reason",
+      "Lines",
+      "Estimate",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; requisitions are on the procurement requisitions screen."
+  },
+  "fr": {
+   "title": "Demandes d’achat",
+   "sub": "Ce qu’il faut acheter, approuvé avant de consulter les fournisseurs",
+   "chips": [
+    "Tout",
+    "Envoyé",
+    "Approuvé",
+    "Clôturé",
+    "Refusé"
+   ],
+   "filters": [
+    "Catégorie",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Demande d’achat",
+      "Motif",
+      "Lignes",
+      "Estimation",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les demandes d’achat sont sur l’écran des demandes d’achat."
+  }
+ },
+ "purchase-orders": {
+  "en": {
+   "title": "Purchase orders",
+   "sub": "Orders above 200 000 FCFA are approved by the director (setting)",
+   "chips": [
+    "All",
+    "Waiting approval",
+    "Due now",
+    "Approved",
+    "Sent",
+    "Part received",
+    "Received"
+   ],
+   "filters": [
+    "Category",
+    "Supplier",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Order",
+      "Supplier",
+      "Due",
+      "Value",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; orders are on the purchase order screen."
+  },
+  "fr": {
+   "title": "Bons de commande",
+   "sub": "Les commandes de plus de 200 000 FCFA sont approuvées par le directeur (paramètre)",
+   "chips": [
+    "Tout",
+    "En attente d’approbation",
+    "À échéance",
+    "Approuvé",
+    "Envoyé",
+    "Reçu en partie",
+    "Reçu"
+   ],
+   "filters": [
+    "Catégorie",
+    "Fournisseur",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Commande",
+      "Fournisseur",
+      "Échéance",
+      "Valeur",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les commandes sont sur l’écran des bons de commande."
+  }
+ },
+ "supplier-categories": {
+  "en": {
+   "title": "Supplier categories",
+   "sub": "Each supplier category covers one or more item categories",
+   "actions": [
+    "Add category"
+   ],
+   "chips": [
+    "All",
+    "Active",
+    "Retired"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Category",
+      "Item categories covered",
+      "Suppliers",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no supplier category register exists yet."
+  },
+  "fr": {
+   "title": "Catégories de fournisseurs",
+   "sub": "Chaque catégorie de fournisseurs couvre une ou plusieurs catégories d’articles",
+   "actions": [
+    "Ajouter une catégorie"
+   ],
+   "chips": [
+    "Tout",
+    "Actif",
+    "Retiré"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Catégorie",
+      "Catégories d’articles couvertes",
+      "Fournisseurs",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun registre des catégories de fournisseurs n’existe encore."
+  }
+ },
+ "stock-ledger": {
+  "en": {
+   "title": "Stock ledger",
+   "sub": "Every movement, only ever added to. Cost is the cost of the batch",
+   "actions": [
+    "Finance posting preview"
+   ],
+   "chips": [
+    "All",
+    "Opening balance",
+    "Issue",
+    "Goods received",
+    "Transfer out"
+   ],
+   "filters": [
+    "Category",
+    "Store",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Date",
+      "Item",
+      "Movement",
+      "Quantity",
+      "Balance",
+      "Reference and person"
+     ]
+    }
+   ],
+   "missing": "the ledger exists in the stock service but has no list yet."
+  },
+  "fr": {
+   "title": "Registre des stocks",
+   "sub": "Chaque mouvement, uniquement ajouté. Le coût est celui du lot",
+   "actions": [
+    "Aperçu des écritures comptables"
+   ],
+   "chips": [
+    "Tout",
+    "Solde d’ouverture",
+    "Sortie",
+    "Réception de marchandises",
+    "Transfert sortant"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Date",
+      "Article",
+      "Mouvement",
+      "Quantité",
+      "Solde",
+      "Référence et personne"
+     ]
+    }
+   ],
+   "missing": "le registre existe dans le service des stocks mais n’a pas encore de liste."
+  }
+ },
+ "period-close": {
+  "en": {
+   "title": "Period close",
+   "sub": "A closed month cannot be changed. Corrections are new entries in the open month",
+   "lists": [
+    {
+     "title": "Months",
+     "cols": [
+      "Month",
+      "State",
+      "Closed by",
+      "Signed by",
+      ""
+     ]
+    },
+    {
+     "title": "Checklist",
+     "cols": [
+      "Check",
+      "Result"
+     ]
+    }
+   ],
+   "missing": "no period close exists yet."
+  },
+  "fr": {
+   "title": "Clôture de période",
+   "sub": "Un mois clôturé ne peut plus être modifié. Les corrections sont de nouvelles écritures dans le mois ouvert",
+   "lists": [
+    {
+     "title": "Mois",
+     "cols": [
+      "Mois",
+      "État",
+      "Clôturé par",
+      "Signé par",
+      ""
+     ]
+    },
+    {
+     "title": "Liste de contrôle",
+     "cols": [
+      "Contrôle",
+      "Résultat"
+     ]
+    }
+   ],
+   "missing": "aucune clôture de période n’existe encore."
+  }
+ },
+ "three-way-match": {
+  "en": {
+   "title": "Three-way match",
+   "sub": "Order, goods received and invoice, line by line",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Ordered",
+      "Received",
+      "Invoiced",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; matching is on the goods receipt and invoice matching screen."
+  },
+  "fr": {
+   "title": "Rapprochement à trois",
+   "sub": "Commande, réception et facture, ligne par ligne",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Commandé",
+      "Reçu",
+      "Facturé",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; le rapprochement se fait sur l’écran de réception et de rapprochement des factures."
+  }
+ },
+ "ward-consumption": {
+  "en": {
+   "title": "Ward consumption",
+   "sub": "Stock held and issued to each ward against what was used",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "Category",
+    "Store"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Par level",
+      "In cupboard",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no ward consumption reconciliation exists yet."
+  },
+  "fr": {
+   "title": "Consommation des unités",
+   "sub": "Stock détenu et servi à chaque unité face à ce qui a été utilisé",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Catégorie",
+    "Magasin"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Niveau",
+      "En armoire",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun rapprochement de la consommation des unités n’existe encore."
+  }
+ },
+ "supplier-statements": {
+  "en": {
+   "title": "Supplier statements",
+   "sub": "Supplier statement against our unpaid invoices less credit notes. Figures in FCFA",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "filters": [
+    "Supplier",
+    "Supplier category",
+    "Contract"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Our records",
+      "Their statement",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no supplier statement reconciliation exists yet."
+  },
+  "fr": {
+   "title": "Relevés fournisseurs",
+   "sub": "Relevé du fournisseur face à nos factures impayées moins les avoirs. Montants en FCFA",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "filters": [
+    "Fournisseur",
+    "Catégorie de fournisseurs",
+    "Contrat"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Nos comptes",
+      "Leur relevé",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun rapprochement des relevés fournisseurs n’existe encore."
+  }
+ },
+ "stock-and-accounts": {
+  "en": {
+   "title": "Stock and accounts",
+   "sub": "Stock value from the ledger against the finance account. Account numbers to be confirmed by the accountant",
+   "actions": [
+    "Prepare for sign-off",
+    "Report"
+   ],
+   "kpis": [
+    "Lines",
+    "Balanced",
+    "Differences",
+    "Waiting"
+   ],
+   "chips": [
+    "All",
+    "Difference",
+    "Reason recorded",
+    "Balanced",
+    "Waiting"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Item or account",
+      "Reference",
+      "Stock ledger",
+      "Finance account",
+      "Difference",
+      "State",
+      ""
+     ]
+    }
+   ],
+   "missing": "no reconciliation of stock with the finance accounts exists yet."
+  },
+  "fr": {
+   "title": "Stock et comptabilité",
+   "sub": "Valeur du stock selon le registre face au compte financier. Numéros de compte à confirmer par le comptable",
+   "actions": [
+    "Préparer pour signature",
+    "Rapport"
+   ],
+   "kpis": [
+    "Lignes",
+    "Équilibré",
+    "Écarts",
+    "En attente"
+   ],
+   "chips": [
+    "Tout",
+    "Écart",
+    "Motif enregistré",
+    "Équilibré",
+    "En attente"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Article ou compte",
+      "Référence",
+      "Registre des stocks",
+      "Compte financier",
+      "Écart",
+      "État",
+      ""
+     ]
+    }
+   ],
+   "missing": "aucun rapprochement du stock avec les comptes financiers n’existe encore."
+  }
+ },
+ "settings": {
+  "en": {
+   "title": "Settings",
+   "sub": "Administrator settings. Each change is recorded. Defaults are chosen at installation",
+   "lists": [
+    {
+     "title": "Rules and approval steps",
+     "cols": []
+    },
+    {
+     "title": "Categories and subcategories",
+     "cols": [
+      "Category",
+      "Subcategories",
+      "Items"
+     ]
+    },
+    {
+     "title": "Stores",
+     "cols": [
+      "Store",
+      "Keeper",
+      "Bins"
+     ]
+    },
+    {
+     "title": "Reorder rules",
+     "cols": [
+      "Item",
+      "Minimum",
+      "Reorder",
+      "Maximum",
+      ""
+     ]
+    }
+   ],
+   "missing": "stores categories, stores and reorder rules are not readable here yet."
+  },
+  "fr": {
+   "title": "Paramètres",
+   "sub": "Paramètres de l’administrateur. Chaque modification est enregistrée. Les valeurs par défaut sont choisies à l’installation",
+   "lists": [
+    {
+     "title": "Règles et étapes d’approbation",
+     "cols": []
+    },
+    {
+     "title": "Catégories et sous-catégories",
+     "cols": [
+      "Catégorie",
+      "Sous-catégories",
+      "Articles"
+     ]
+    },
+    {
+     "title": "Magasins",
+     "cols": [
+      "Magasin",
+      "Responsable",
+      "Emplacements"
+     ]
+    },
+    {
+     "title": "Règles de réapprovisionnement",
+     "cols": [
+      "Article",
+      "Minimum",
+      "Réapprovisionnement",
+      "Maximum",
+      ""
+     ]
+    }
+   ],
+   "missing": "les catégories, magasins et règles de réapprovisionnement ne sont pas encore lisibles ici."
+  }
+ },
+ "quotations": {
+  "en": {
+   "title": "Quotations",
+   "sub": "At least 2 quotations before an order (setting)",
+   "chips": [
+    "All",
+    "Waiting for quotes",
+    "Ready to compare",
+    "Ordered"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Requisition",
+      "Items",
+      "Quotations",
+      "Lowest",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; quotations are on the purchase approval screen."
+  },
+  "fr": {
+   "title": "Devis",
+   "sub": "Au moins 2 devis avant une commande (paramètre)",
+   "chips": [
+    "Tout",
+    "En attente de devis",
+    "Prêt à comparer",
+    "Commandé"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Demande d’achat",
+      "Articles",
+      "Devis",
+      "Le plus bas",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; les devis sont sur l’écran d’approbation des achats."
+  }
+ },
+ "invoice-matching": {
+  "en": {
+   "title": "Invoice matching",
+   "sub": "Order, goods received and invoice must agree within 2% (setting)",
+   "actions": [
+    "Enter supplier invoice"
+   ],
+   "chips": [
+    "All",
+    "To match",
+    "Matched",
+    "Does not match"
+   ],
+   "filters": [
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Invoice",
+      "Order value",
+      "Received value",
+      "Invoice value",
+      "Status",
+      ""
+     ]
+    }
+   ],
+   "missing": "this list is not connected yet; matching is on the goods receipt and invoice matching screen."
+  },
+  "fr": {
+   "title": "Rapprochement des factures",
+   "sub": "Commande, réception et facture doivent concorder à 2 % près (paramètre)",
+   "actions": [
+    "Saisir la facture du fournisseur"
+   ],
+   "chips": [
+    "Tout",
+    "À rapprocher",
+    "Concordant",
+    "Non concordant"
+   ],
+   "filters": [
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Facture",
+      "Montant commandé",
+      "Montant reçu",
+      "Montant facturé",
+      "Statut",
+      ""
+     ]
+    }
+   ],
+   "missing": "cette liste n’est pas encore reliée ; le rapprochement se fait sur l’écran de réception et de rapprochement des factures."
+  }
+ },
+ "contracts": {
+  "en": {
+   "title": "Contracts",
+   "sub": "Framework agreements and their end dates",
+   "actions": [
+    "New contract"
+   ],
+   "chips": [
+    "All",
+    "Running",
+    "Ending soon",
+    "Ended"
+   ],
+   "filters": [
+    "Supplier",
+    "From",
+    "To"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Contract",
+      "Supplier",
+      "Period",
+      "Value",
+      "State"
+     ]
+    }
+   ],
+   "missing": "no contract list is connected yet."
+  },
+  "fr": {
+   "title": "Contrats",
+   "sub": "Accords-cadres et leurs dates de fin",
+   "actions": [
+    "Nouveau contrat"
+   ],
+   "chips": [
+    "Tout",
+    "En cours",
+    "Bientôt terminé",
+    "Terminé"
+   ],
+   "filters": [
+    "Fournisseur",
+    "Du",
+    "Au"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Contrat",
+      "Fournisseur",
+      "Période",
+      "Valeur",
+      "État"
+     ]
+    }
+   ],
+   "missing": "aucune liste des contrats n’est encore reliée."
+  }
+ },
+ "budgets": {
+  "en": {
+   "title": "Budgets",
+   "sub": "An order cannot be approved over its category budget",
+   "lists": [
+    {
+     "title": "By category",
+     "cols": [
+      "Category",
+      "Budget",
+      "Spent",
+      "On order",
+      "Left"
+     ]
+    }
+   ],
+   "missing": "no budget exists yet."
+  },
+  "fr": {
+   "title": "Budgets",
+   "sub": "Une commande ne peut pas être approuvée au-delà du budget de sa catégorie",
+   "lists": [
+    {
+     "title": "Par catégorie",
+     "cols": [
+      "Catégorie",
+      "Budget",
+      "Dépensé",
+      "En commande",
+      "Reste"
+     ]
+    }
+   ],
+   "missing": "aucun budget n’existe encore."
+  }
+ },
+ "audit-trail": {
+  "en": {
+   "title": "Audit trail",
+   "sub": "Who did what. Read only",
+   "chips": [
+    "All"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "When",
+      "Who",
+      "What"
+     ]
+    }
+   ],
+   "missing": "audit records exist, but no stores view of them exists yet."
+  },
+  "fr": {
+   "title": "Journal d’audit",
+   "sub": "Qui a fait quoi. Lecture seule",
+   "chips": [
+    "Tout"
+   ],
+   "lists": [
+    {
+     "cols": [
+      "Quand",
+      "Qui",
+      "Objet"
+     ]
+    }
+   ],
+   "missing": "les traces d’audit existent, mais aucune vue du magasin n’existe encore."
+  }
+ }
+};
+/** The existing screen where this work is done today, shown under the drawn list (never instead of it). */
+export const STOCK_EXISTING:Partial<Record<StockSpecPage,string>>={"items": "M22-S01", "reorder": "M22-S01", "batches-and-expiry": "M22-S01", "receiving-queue": "M22-S02", "transfers": "M22-S04", "returns": "M22-S04", "stock-counts": "M22-S05", "adjustments": "M22-S05", "purchase-requisitions": "M21-S01", "purchase-orders": "M21-S04", "three-way-match": "M21-S05", "invoice-matching": "M21-S05", "suppliers": "M21-S06", "quotations": "M21-S03"};
+/** Pages that belong to buying (procurement, M21): their address is /workforce/procurement/<page>; the rest are /workforce/stores/<page>. */
+export const PROCUREMENT_PAGES:readonly StockSpecPage[]=["budgets", "contracts", "invoice-matching", "purchase-orders", "purchase-requisitions", "quotations", "reorder", "supplier-categories", "supplier-statements", "suppliers", "three-way-match"];

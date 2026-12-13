@@ -68,7 +68,7 @@ const F = {
   signin: "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java",
   shell: "apps/web/components/app-shell/AppShell.tsx",
   triageQueue: "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
-  assessment: "apps/web/components/triage/TriageAssessmentWorkspace.tsx",
+  nurseTriage: "apps/web/components/nursing/NurseTriage.tsx",
   confirm: "apps/web/components/dashboards/kit/Controls.tsx",
   doctorQueue: "apps/web/components/triage/ConsultationQueue.tsx",
   visit: "apps/web/components/encounters/EncounterOverview.tsx",
@@ -97,29 +97,25 @@ const SELECTORS = {
   shellSignOut: { owner: F.shell, css: "[data-shell-signout]" },
   shellLangEn: { owner: F.shell, css: "header", role: "button", name: /^EN,/ },
   shellLangFr: { owner: F.shell, css: "header", role: "button", name: /^FR,/ },
-  // Nurse: triage queue
-  triageQueue: { owner: F.triageQueue, css: '[data-real-screen-id="M03-S01"]' },
-  triageStart: { owner: F.triageQueue, role: "button", name: /^(Start assessment|Commencer l'évaluation)$/ },
-  triageContinue: { owner: F.triageQueue, role: "link", name: /^(Continue assessment|Poursuivre l'évaluation)$/ },
-  // Nurse: triage assessment, sign and send
-  assessment: { owner: F.assessment, css: 'section[data-m03-assessment="M03-S03"]' },
-  assessCase: { owner: F.assessment, css: "#m03-s03-case" },
-  assessComplaint: { owner: F.assessment, css: "#m03-s03-complaint" },
-  assessSystolic: { owner: F.assessment, css: "#m03-s03-systolic" },
-  assessDiastolic: { owner: F.assessment, css: "#m03-s03-diastolic" },
-  assessHeartRate: { owner: F.assessment, css: "#m03-s03-heartRate" },
-  assessRespRate: { owner: F.assessment, css: "#m03-s03-respRate" },
-  assessSpo2: { owner: F.assessment, css: "#m03-s03-spo2" },
-  assessOxygen: { owner: F.assessment, css: "#m03-s03-oxygen" },
-  assessTemperature: { owner: F.assessment, css: "#m03-s03-temperature" },
-  assessSave: { owner: F.assessment, role: "button", name: /^(Save complaint and vital signs|Enregistrer le motif et les signes vitaux)$/ },
-  assessSaved: { owner: F.assessment, css: '[role="status"]', text: /(Saved to the patient's triage record\.|Enregistré dans le dossier de triage du patient\.)/ },
-  signCard: { owner: F.assessment, css: "#m03-s03-sign" },
-  recordedReady: { owner: F.assessment, css: 'section[data-m03-recorded="ready"]' },
-  recordedSign: { owner: F.assessment, css: "li[data-m03-recorded-sign]" },
-  signPoint: { owner: F.assessment, css: "#m03-s03-send-point" },
-  signSend: { owner: F.assessment, role: "button", name: SIGN_SEND },
-  signOutcomeQueued: { owner: F.assessment, css: '[data-m03-outcome="queued"]', text: /(is now waiting for|est maintenant en attente pour)/ },
+  // Nurse: the drawn triage (3-nurse.html, 13 Dec 2026): the queue and the triage card on one page, for M03-S01 and M03-S03
+  triageQueue: { owner: F.nurseTriage, css: '[data-real-screen-id="M03-S01"]' },
+  triageStart: { owner: F.nurseTriage, role: "button", name: /^(Triage|Trier)$/ },
+  triageCard: { owner: F.nurseTriage, css: "form[data-nurse-triage-card]" },
+  cardComplaint: { owner: F.nurseTriage, css: "#nt-cc" },
+  cardDanger: { owner: F.nurseTriage, css: "#nt-ds" },
+  cardAllergy: { owner: F.nurseTriage, css: "#nt-al" },
+  cardPregnant: { owner: F.nurseTriage, css: "#nt-pg" },
+  cardTemperature: { owner: F.nurseTriage, css: "#nt-t" },
+  cardSystolic: { owner: F.nurseTriage, css: "#nt-sys" },
+  cardDiastolic: { owner: F.nurseTriage, css: "#nt-dia" },
+  cardHeartRate: { owner: F.nurseTriage, css: "#nt-hr" },
+  cardRespRate: { owner: F.nurseTriage, css: "#nt-rr" },
+  cardSpo2: { owner: F.nurseTriage, css: "#nt-o2" },
+  cardOxygen: { owner: F.nurseTriage, css: "#nt-oxygen" },
+  cardPriority: { owner: F.nurseTriage, css: "#nt-ac" },
+  cardSendTo: { owner: F.nurseTriage, css: "#nt-to" },
+  cardSign: { owner: F.nurseTriage, role: "button", name: /^(Sign triage|Signer le triage)$/ },
+  triageSigned: { owner: F.nurseTriage, css: "[data-nurse-triage-toast]", text: /(Triage signed\. Patient is in the doctor's queue\.|Triage signé\. Le patient est dans la file du médecin\.)/ },
   // Confirmation dialog (native <dialog>) used by sign and send and by finish consultation
   dialog: { owner: F.confirm, css: "dialog[open]" },
   // Doctor: consultation queue
@@ -745,8 +741,8 @@ async function ensureDirective(patientId) {
       await nurse.page.goto(WEB + ROUTES.triageQueue, { waitUntil: "domcontentloaded" });
       await ensureLang(nurse.page, "en");
       await el(nurse.page, "triageQueue").waitFor({ state: "visible", timeout: 30000 });
-      await nurse.page.locator(`tr:has(a[href*="case=${A.caseId}"])`).first().waitFor({ state: "visible", timeout: 30000 });
-      await nurse.page.locator(`tr[data-emergency]:has(a[href*="case=${D.caseId}"])`).first().waitFor({ state: "visible", timeout: 30000 });
+      await nurse.page.locator(`tr[data-case-id="${A.caseId}"]`).first().waitFor({ state: "visible", timeout: 30000 });
+      await nurse.page.locator(`tr[data-emergency][data-case-id="${D.caseId}"]`).first().waitFor({ state: "visible", timeout: 30000 });
       return `3 patients registered and read back after reload; consent directive ${consent}; unpaid routine call 409 payment_not_cleared; cashier took ${paid} XAF and the call went through; emergency patient QUEUED with no payment; unpaid patient HELD AWAITING_PAYMENT and in no queue`;
     });
 
@@ -754,79 +750,62 @@ async function ensureDirective(patientId) {
     const commandsOf = p => `/api/clinical/triage/commands/${p.id}/${p.caseId}`;
     const isPost = (r, pathname) => r.request().method() === "POST" && new URL(r.url()).pathname === pathname;
     const actionOf = r => { try { return r.request().postDataJSON() || {}; } catch { return {}; } };
-    await step("02-triage-vitals-saved", "Nurse starts triage, records vital signs, saves; a reload keeps them", () => nurse?.page, async () => {
-      const page = nurse.page, row = page.locator(`tr:has(a[href*="case=${A.caseId}"])`).first();
-      const [begun] = await Promise.all([page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_BEGIN", { timeout: 30000 }), el(row, "triageStart").click()]);
-      must(begun.status() === 200, `Start assessment answered ${begun.status()}`);
-      // The click and the arrival are told apart: a link that cannot be pressed and a page that does not open are different faults.
-      await el(row, "triageContinue").click({ timeout: 20000 });
-      await page.waitForURL(u => u.pathname === ROUTES.assessment, { timeout: 45000 });
-      await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
-      await el(page, "assessSystolic").waitFor({ state: "visible", timeout: 30000 });
-      if (await el(page, "assessCase").inputValue() !== A.caseId) await el(page, "assessCase").selectOption(A.caseId);
-      await el(page, "assessComplaint").fill("Fever and headache for two days (SYNTHETIC)");
-      await el(page, "assessSystolic").fill(ui.entered.systolic);
-      await el(page, "assessDiastolic").fill(ui.entered.diastolic);
-      await el(page, "assessHeartRate").fill(ui.entered.heartRate);
-      await el(page, "assessRespRate").fill(ui.entered.respRate);
-      await el(page, "assessSpo2").fill(ui.entered.spo2);
-      await el(page, "assessOxygen").selectOption("ROOM_AIR");
-      await el(page, "assessTemperature").fill(ui.entered.temperature);
-      const answers = [], collect = r => { if (isPost(r, commandsOf(A))) answers.push(r); };
-      page.on("response", collect);
-      await el(page, "assessSave").click();
-      await el(page, "assessSaved").first().waitFor({ state: "visible", timeout: 45000 });
-      page.off("response", collect);
-      for (const r of answers) must(r.status() === 200, `saving: ${actionOf(r).action} answered ${r.status()}`);
-      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_RECORD").map(b => b.observation);
-      const want = { BP_SYSTOLIC: ui.entered.systolic, BP_DIASTOLIC: ui.entered.diastolic, HEART_RATE: ui.entered.heartRate, RESPIRATORY_RATE: ui.entered.respRate, SPO2_ROOM_AIR: ui.entered.spo2, BODY_TEMPERATURE: ui.entered.temperature };
-      for (const [code, value] of Object.entries(want)) must(ui.sent.some(o => o.code === code && Number(o.value) === Number(value)), `the screen did not send ${code} = ${value} (sent ${JSON.stringify(ui.sent.map(o => [o.code, o.value]))})`);
-      must(answers.some(r => actionOf(r).action === "ASSESSMENT_NARRATIVE"), "the screen did not send the presenting complaint");
-      const lastRevision = Math.max(...(await Promise.all(answers.map(r => r.json().then(j => j.revision)))));
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
+    await step("02-triage-vitals-saved", "Nurse presses Triage on the drawn queue: the assessment starts and the drawn triage card opens; a reload keeps it", () => nurse?.page, async () => {
+      const page = nurse.page, row = page.locator(`tr[data-case-id="${A.caseId}"]`).first();
+      // Drawn row (3-nurse.html): one "Triage" button. For a called patient it starts the assessment (ASSESSMENT_BEGIN) and opens the card.
+      const [begun] = await Promise.all([page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_BEGIN", { timeout: 30000 }), el(row, "triageStart").first().click()]);
+      must(begun.status() === 200, `Triage (start of the assessment) answered ${begun.status()}`);
+      await el(page, "triageCard").waitFor({ state: "visible", timeout: 30000 });
       const stored = await readCase(page, A.id, A.caseId);
-      must(stored.stage === "ASSESSING" && stored.revision === lastRevision, `after reload the case is at ${stored.stage} revision ${stored.revision}, expected ASSESSING revision ${lastRevision}`);
-      // By design (owner request of 9 December, lib/patient-context/active-patient.ts) the patient is never kept in the address or in browser storage:
-      // after a reload the nurse chooses the patient again from her own queue.
-      const kept = await el(page, "assessCase").inputValue() === A.caseId;
-      observe("nurseKeepsPatientAfterReload", kept, "after a reload the assessment page still has the patient chosen (false: she chooses the patient again from her queue, as designed)");
-      if (!kept) await el(page, "assessCase").selectOption(A.caseId, { timeout: 30000 });
-      await el(page, "signCard").waitFor({ state: "visible", timeout: 30000 });
-      // "Recorded for this visit" is read back from the service: it is what the nurse signs. It must hold what she saved, after the reload.
-      const recorded = el(page, "recordedReady");
-      await recorded.waitFor({ state: "visible", timeout: 45000 });
-      const onScreen = await el(recorded, "recordedSign").evaluateAll(items => items.map(li => ({ sign: li.getAttribute("data-m03-recorded-sign"), text: (li.children[1] || li).innerText })));   // the second child is the value; the label (e.g. "SpO2") has digits of its own
-      const numberIn = text => { const m = /-?\d+(?:[.,]\d+)?/.exec(text); return m ? Number(m[0].replace(",", ".")) : NaN; };
-      for (const [code, value] of Object.entries(want)) {
-        const item = onScreen.find(s => s.sign === code || code.startsWith(s.sign + "_"));
-        must(item && numberIn(item.text) === Number(value), `after the reload "Recorded for this visit" does not show ${code} = ${value} (it shows ${JSON.stringify(onScreen)})`);
-      }
-      must((await recorded.innerText()).includes("Fever and headache for two days (SYNTHETIC)"), "after the reload \"Recorded for this visit\" does not show the presenting complaint");
-      return `7 commands answered 200; after reload the case is ASSESSING at revision ${lastRevision}; the nurse chooses the patient again (by design) and "Recorded for this visit" shows the complaint and the six measurements she saved`;
+      must(stored.stage === "ASSESSING", `after Triage the case is at ${stored.stage}, expected ASSESSING`);
+      // The case is in the address, so a reload opens the same card.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await el(page, "triageCard").waitFor({ state: "visible", timeout: 30000 });
+      must(await page.locator(`[data-case-id="${A.caseId}"]`).first().isVisible(), "after a reload the triage card is not the patient's");
+      return `ASSESSMENT_BEGIN answered 200; the case is ASSESSING; the drawn triage card is open and a reload reopens it`;
     });
 
     // ---- Step 3 ------------------------------------------------------------------------------------------------------------------------
-    await step("03-sign-and-send", "Nurse signs and sends to the doctor's point: QUEUED, and the screen says so", () => nurse?.page, async () => {
+    await step("03-sign-and-send", "Nurse fills the drawn card and presses Sign triage: complaint, vital signs and the signature with the point; QUEUED, and the screen says so", () => nurse?.page, async () => {
       const page = nurse.page;
-      if (await el(page, "assessCase").inputValue() !== A.caseId) await el(page, "assessCase").selectOption(A.caseId);
-      const pick = el(page, "signPoint");
-      if (await pick.count() && await pick.first().evaluate(e => e.tagName === "SELECT")) await pick.selectOption(point.general.pointId);
-      await el(el(page, "signCard"), "signSend").click();
+      await el(page, "cardComplaint").fill("Fever and headache for two days (SYNTHETIC)");
+      await el(page, "cardDanger").selectOption("none");
+      await el(page, "cardAllergy").selectOption("none");
+      if (await el(page, "cardPregnant").evaluate(e => e.options.length > 1)) await el(page, "cardPregnant").selectOption("no");
+      await el(page, "cardTemperature").fill(ui.entered.temperature);
+      await el(page, "cardSystolic").fill(ui.entered.systolic);
+      await el(page, "cardDiastolic").fill(ui.entered.diastolic);
+      await el(page, "cardHeartRate").fill(ui.entered.heartRate);
+      await el(page, "cardRespRate").fill(ui.entered.respRate);
+      await el(page, "cardSpo2").fill(ui.entered.spo2);
+      await el(page, "cardOxygen").selectOption("ROOM_AIR");
+      // The readings are normal, so a routine priority is allowed (the drawn rule: abnormal readings are never routine).
+      const routine = await el(page, "cardPriority").evaluate(e => { const o = [...e.options].find(x => /routine|non.?urgent|standard/i.test(x.text + " " + x.value)) || e.options[1]; return o ? o.value : ""; });
+      await el(page, "cardPriority").selectOption(routine);
+      const to = el(page, "cardSendTo");
+      if (await to.count() && await to.isEnabled()) await to.selectOption(point.general.pointId);
+      const answers = [], collect = r => { if (isPost(r, commandsOf(A))) answers.push(r); };
+      page.on("response", collect);
       const [signed] = await Promise.all([
-        page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_ATTEST", { timeout: 30000 }),
-        el(el(page, "dialog"), "signSend").click()]);
+        page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_ATTEST", { timeout: 45000 }),
+        el(el(page, "triageCard"), "cardSign").click()]);
+      await el(page, "triageSigned").first().waitFor({ state: "visible", timeout: 20000 });
+      page.off("response", collect);
       ui.attest = { text: signed.request().postData(), key: signed.request().headers()["idempotency-key"] || null, body: actionOf(signed) };
-      must(signed.status() === 200, `Sign and send answered ${signed.status()}`);
+      must(signed.status() === 200, `Sign triage answered ${signed.status()}`);
+      for (const r of answers.filter(r => actionOf(r).action !== "CLINICIAN_PRIORITY_SET")) must(r.status() === 200, `signing: ${actionOf(r).action} answered ${r.status()}`);
+      ui.sent = answers.map(actionOf).filter(b => b.action === "OBSERVATION_RECORD").map(b => b.observation);
+      const want = { BP_SYSTOLIC: ui.entered.systolic, BP_DIASTOLIC: ui.entered.diastolic, HEART_RATE: ui.entered.heartRate, RESPIRATORY_RATE: ui.entered.respRate, SPO2_ROOM_AIR: ui.entered.spo2, BODY_TEMPERATURE: ui.entered.temperature };
+      for (const [code, value] of Object.entries(want)) must(ui.sent.some(o => o.code === code && Number(o.value) === Number(value)), `the screen did not send ${code} = ${value} (sent ${JSON.stringify(ui.sent.map(o => [o.code, o.value]))})`);
+      must(answers.some(r => actionOf(r).action === "ASSESSMENT_NARRATIVE" && String(actionOf(r).text).includes("Fever and headache for two days (SYNTHETIC)")), "the screen did not send the main complaint");
       const receipt = await signed.json();
       must(ui.attest.body.reference === point.general.pointId, `the screen sent point ${ui.attest.body.reference}, expected ${POINTS.general}`);
       must(receipt.handoff?.outcome === "QUEUED" && receipt.handoff.pointId === point.general.pointId && receipt.replay === false, `the answer's handoff is ${JSON.stringify(receipt.handoff)} replay ${receipt.replay}`);
-      await el(page, "signOutcomeQueued").first().waitFor({ state: "visible", timeout: 20000 });
       await shot(page, "03-signed-and-queued");
       await page.reload({ waitUntil: "domcontentloaded" });
       const stored = await readCase(page, A.id, A.caseId);
       must(stored.stage === "ASSESSED", `after reload the case is at ${stored.stage}, expected ASSESSED`);
-      return `handoff QUEUED at ${POINTS.general}; the screen shows the patient is waiting for the point; after reload the case is ASSESSED`;
+      return `narrative, ${ui.sent.length} measurements and the signature answered 200; handoff QUEUED at ${POINTS.general}; the screen says the patient is in the doctor's queue; after reload the case is ASSESSED`;
     });
 
     // ---- Step 4 ------------------------------------------------------------------------------------------------------------------------
@@ -1004,27 +983,21 @@ async function ensureDirective(patientId) {
           if (session.persona === "triagenurse") {
             await page.goto(`${WEB}${ROUTES.assessment}?patient=${D.id}&case=${D.caseId}`, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
-            await el(page, "assessment").waitFor({ state: "visible", timeout: 30000 });
-            // A new window starts with no patient chosen (by design, see step 02): the nurse picks the patient from her own list.
-            if (await el(page, "assessCase").inputValue() !== D.caseId) await el(page, "assessCase").selectOption(D.caseId, { timeout: 30000 });
-            const button = el(el(page, "signCard"), "signSend").first();
-            await reachable(button, `nurse ${tag}: Sign and send to the doctor`);
-            must((await button.innerText()).trim() === (lang === "fr" ? "Signer et envoyer au médecin" : "Sign and send to the doctor"), `nurse ${tag}: the main action is not in ${lang}`);
-            // The complaint and vital-sign cards have the edges of every other card (they were narrower and indented from 1024px up),
-            // and on a phone no control of the form is smaller than a 44px touch target.
-            const form = await el(page, "assessment").evaluate((s, small) => {
+            // The drawn triage card of the patient the address names (3-nurse.html: one card, Cancel and Sign triage at its end).
+            await el(page, "triageCard").waitFor({ state: "visible", timeout: 30000 });
+            const button = el(el(page, "triageCard"), "cardSign").first();
+            await reachable(button, `nurse ${tag}: Sign triage`);
+            must((await button.innerText()).trim() === (lang === "fr" ? "Signer le triage" : "Sign triage"), `nurse ${tag}: the main action is not in ${lang}`);
+            // The head, the patient card and the triage card share their edges, and on a phone no control is smaller than a 44px touch target.
+            const form = await page.locator('[data-nurse-triage="form"]').evaluate((s, small) => {
               const edges = e => { const r = e.getBoundingClientRect(); return `${Math.round(r.left)}..${Math.round(r.right)}`; };
-              // Only the save form's own cards. The screen holds other forms (sending a patient to consultation, the second-clinician
-              // priority, the acuity policy proposal, the escalation reason) that are cards themselves or sit inside one, so a bare
-              // "form > div" also picked up blocks inset by a card's padding and border (16 + 1 px) and reported them as misaligned cards.
-              const saveForm = document.getElementById("m03-s03-complaint")?.closest("form");
-              const cards = [document.getElementById("m03-s03-queue"), ...(saveForm ? saveForm.querySelectorAll(":scope > div") : []), s.querySelector("[data-m03-recorded]"), document.getElementById("m03-s03-sign")].filter(Boolean);
-              const tiny = small ? [...s.querySelectorAll("form :is(input,select,textarea,button), #m03-s03-sign :is(select,button)")]
+              const cards = [s.querySelector("[data-drawn-head]"), s.querySelector("[data-nurse-triage-banner]"), s.querySelector("form[data-nurse-triage-card]")].filter(Boolean);
+              const tiny = small ? [...s.querySelectorAll("form :is(input,select,textarea,button)")]
                 .filter(e => e.getClientRects().length > 0).map(e => [e.id || e.textContent.trim().slice(0, 30), e.getBoundingClientRect()])
                 .filter(([, r]) => r.height < 44 || r.width < 44).map(([id, r]) => `${id} ${Math.round(r.width)}x${Math.round(r.height)}`) : [];
               return { cards: cards.length, edges: [...new Set(cards.map(edges))], tiny };
             }, phone);
-            must(form.cards >= 5 && form.edges.length === 1, `nurse ${tag}: the form's cards do not line up with the others: ${form.edges.join(", ")}`);
+            must(form.cards === 3 && form.edges.length === 1, `nurse ${tag}: the triage cards do not line up: ${form.edges.join(", ")}`);
             must(form.tiny.length === 0, `nurse ${tag}: controls smaller than 44px on a phone: ${form.tiny.join(", ")}`);
           } else {
             await page.goto(WEB + ROUTES.doctor, { waitUntil: "domcontentloaded" });

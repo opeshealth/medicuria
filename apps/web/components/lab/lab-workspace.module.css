@@ -80,6 +80,10 @@
 .drawnWarn{display:flex;gap:9px;align-items:center;margin:0;border-radius:8px;padding:10px 12px;font-size:13px;background:var(--danger-bg);color:var(--danger)}
 .drawnWarn svg{flex:none;width:16px;height:16px;fill:none}
 .stack div.drawnBar{gap:8px;border-bottom:0;padding-bottom:0;align-items:center}
+/* The drawn chip row: chips on the left, the page's buttons at its right end (Scan and Register sample, Print worklist). */
+.drawnRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.drawnRow>div.drawnBar{flex:1 1 auto;min-width:0}
+.drawnTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
 .drawnBar [role="tab"]{height:32px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;line-height:normal;font-weight:600;gap:4px;white-space:nowrap}
 .drawnBar [role="tab"]:hover{border-color:var(--border-strong);background:var(--surface);filter:brightness(.95)}
 .drawnBar [role="tab"][aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}

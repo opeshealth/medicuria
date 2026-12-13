@@ -25,7 +25,7 @@
 .lhCanvas>section.lhWelcome{background:var(--selected-bg);border-color:var(--selected-bg);padding:13px 26px}
 .lhWelcome>span{display:block;font-size:15px;line-height:normal}
 .lhWelcome>strong{display:block;font-size:27px;font-weight:800;white-space:nowrap;line-height:1.25}
-/* A name too long even at 17 px wraps instead of being cut (useFitName). */
+/* A name too long even at 15 px wraps instead of being cut (useFitName). */
 .lhWelcome>strong[data-fit="wrap"]{white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .lhWelcome>small{display:block;color:var(--muted);font-size:12.5px;line-height:normal}
 .lhWelcome>small+small{margin-top:6px}
@@ -41,8 +41,8 @@ a.lhKpiLink:hover{filter:brightness(.95)}
 .lhKpiText>span{font-size:12.5px;font-weight:600;white-space:nowrap;line-height:normal}
 .lhKpiText>strong{font-size:31px;font-weight:700;line-height:normal;font-variant-numeric:tabular-nums}
 .lhKpiText>small{font-size:12px;color:var(--muted);line-height:normal}
-/* The drawn trend place (left 142, top 52): no read gives the earlier figure, so it says so in the drawn 12 px muted text. */
-.lhTrend{display:none;font-style:normal;font-size:11px;font-weight:600;color:var(--muted);line-height:1.15}
+/* The drawn trend place (left 142, top 52, 12 px bold): no read gives the earlier figure, so it shows a dash. */
+.lhTrend{display:none;font-style:normal;font-size:12px;font-weight:700;color:var(--muted);line-height:normal}
 .lhInfo{background:var(--selected-bg);color:var(--link)}.lhOk{background:var(--success-bg);color:var(--success)}
 .lhViolet{background:var(--violet-bg);color:var(--violet)}.lhWarn{background:var(--warning-bg);color:var(--orange)}
 
@@ -74,7 +74,11 @@ a.lhKpiLink:hover{filter:brightness(.95)}
 .lhPerson{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .lhHome button.lhPerson{display:flex;align-items:center;gap:6px}
 button.lhPerson[aria-pressed="true"] .lhWho{color:var(--link)}
-.lhWho{font-weight:600;line-height:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lhWho{font-weight:600;line-height:normal;min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* Patient names and tests are never cut (owner rule): those cells wrap, and the row grows (drawing: name, then the patient number). */
+.lhTable td.lhWrap{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-top:3px;padding-bottom:3px;line-height:1.25}
+/* The drawn clock column: HH:MM in full, never "22:…". */
+.lhTable td.lhTime{overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums}
 .lhWho small{display:block;color:var(--muted);font-weight:400;font-size:10.5px}
 /* .av */
 .lhAv{width:28px;height:28px;border-radius:50%;background:var(--selected-bg);color:var(--link);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}
@@ -112,7 +116,14 @@ a.lhAlert:hover{filter:brightness(.95)}
 .lhAlert>span:nth-child(2){flex:1;font-size:12px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhRed,.lhBlue,.lhAmber{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--surface)}
 .lhRed svg,.lhBlue svg,.lhAmber svg{width:17px;height:17px}
-.lhRed{background:var(--danger)}.lhBlue{background:var(--link)}.lhAmber{background:var(--amber-strong)}
+.lhRed{background:var(--danger)}.lhBlue{background:var(--link)}.lhAmber{background:var(--amber-strong)}.lhOrange{background:var(--orange)}
+/* Stock & reagents: the drawn four lines (46 px each, a 34 px coloured square, 12.5 px label, 17 px figure) */
+.lhStockRows{list-style:none;margin:10px 0 0;padding:0}
+.lhStockRows a,.lhStockRows li>span{display:flex;align-items:center;gap:12px;width:100%;height:46px;border-bottom:1px solid var(--neutral-bg);color:var(--text);text-decoration:none}
+.lhStockRows :is(a,li>span)>span:first-child{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--surface)}
+.lhStockRows :is(a,li>span)>span:first-child svg{width:20px;height:20px}
+.lhStockRows :is(a,li>span)>span:nth-child(2){flex:1;font-size:12.5px;font-weight:600}
+.lhStockRows b{font-size:17px}
 
 .lhPatient{display:grid;min-width:0}
 
@@ -158,7 +169,7 @@ a.lhAlert:hover{filter:brightness(.95)}
  .lhWorkload>div{display:block;margin:0}
  .lhRing{position:absolute;left:14px;top:74px}
  .lhLegend{position:absolute;left:168px;width:118px;top:64px}
- .lhTrend{display:block;position:absolute;left:142px;right:4px;top:47px}
+ .lhTrend{display:block;position:absolute;left:142px;right:4px;top:52px}
  .lhTrend[data-wide]{display:none}
  /* Critical results at the top of the drawn alerts card, scrolling with its list. */
  .lhAlerts>div>section.lhCritical{border:0;border-radius:0;padding:0 0 8px}
@@ -166,7 +177,7 @@ a.lhAlert:hover{filter:brightness(.95)}
  .lhAlerts .lhCritical h2 svg{width:17px;height:17px}
  .lhAlerts .lhCritical ul{font-size:12px;line-height:1.3}
  .lhEquipment .lhEmpty{position:absolute;left:12px;right:12px;top:44px;margin:0}
- .lhStock .lhEmpty{position:absolute;left:16px;right:16px;top:44px;margin:0}
+ .lhStock .lhEmpty,.lhStockRows{position:absolute;left:16px;right:16px;top:44px;margin:0}
  .lhRecent .lhScroll{position:absolute;left:12px;right:12px;top:40px;bottom:8px}
  .lhRecent .lhTable{min-width:0}
  .lhAlerts>div{position:absolute;left:14px;right:14px;top:44px;bottom:4px;overflow:auto;margin:0}

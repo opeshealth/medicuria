@@ -7,6 +7,7 @@ import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
 import nextDynamic from "next/dynamic";
+import type {ReactNode} from "react";
 const ClinicalReadWorkspace=nextDynamic(()=>import("../ClinicalReadWorkspace"));
 const StaffPreferences=nextDynamic(()=>import("../StaffPreferences"));
 const TriageQueueWorkspace=nextDynamic(()=>import("../TriageQueueWorkspace"));
@@ -62,11 +63,18 @@ import type {Screen as LabScreen} from "../../../../components/lab/LabWorkbench"
 const LabWorkbench=nextDynamic(()=>import("../../../../components/lab/LabWorkbench").then(m=>m.LabWorkbench));
 import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
 const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
+// <total-pharmacy-lab> The pharmacist's pages exactly as drawn (5-pharmacy.html); the only UI on these routes for the pharmacist (R11).
+const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyDrawnPage));
+const PharmacyStockRequests=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyStockRequests));
+import {pharmacyRoute} from "../../../../components/pharmacy/drawn/route";
+import {labRoute} from "../../../../components/lab/lab-drawn-route";
+const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
+// </total-pharmacy-lab>
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
 const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
-import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
+import roleNav,{dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
@@ -101,6 +109,48 @@ const DocumentArchive=nextDynamic(()=>import("../../../../components/forms-and-d
 const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
 const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
 const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
+// The doctor's patient lists and notes to sign, moved off the doctor's home so the home is exactly the owner's drawing (2-doctor.html, 13 December 2026).
+const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/doctor/DoctorWorklists").then(m=>m.DoctorWorklists));
+// The doctor's drawn Results inbox and Orders & prescriptions pages (2-doctor.html); shown first only when the screen is opened from the menu.
+const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
+const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
+const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
+// Nurse "Patients" (3-nurse.html) and the doctor's Referrals page (clinical pages agent) keep their components.
+// ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+const NurseTriage=nextDynamic(()=>import("../../../../components/nursing/NurseTriage").then(m=>m.NurseTriage));
+// ---- NURSE TOTAL REPLACEMENT: end ----
+// <total-nurse-2> begin: the nurse's drawn Patient identity profile and Stock requests (3-nurse.html, 13 Dec 2026)
+const NurseIdentityProfile=nextDynamic(()=>import("../../../../components/nursing/NurseIdentityProfile").then(m=>m.NurseIdentityProfile));
+const NurseStockRequests=nextDynamic(()=>import("../../../../components/nursing/NurseStockRequests").then(m=>m.NurseStockRequests));
+// <total-nurse-2> end
+// <total-nurse-3> begin: the nurse's drawn Record vital signs, Doctor's orders and Samples pages (3-nurse.html, 13 Dec 2026)
+const NurseVitalsRecordRoute=nextDynamic(()=>import("../../../../components/nursing/NurseVitalsRecord").then(m=>m.NurseVitalsRecordRoute));
+const NurseDoctorOrders=nextDynamic(()=>import("../../../../components/nursing/NurseDoctorOrders").then(m=>m.NurseDoctorOrders));
+const NurseSamples=nextDynamic(()=>import("../../../../components/nursing/NurseSamples").then(m=>m.NurseSamples));
+// <total-nurse-3> end
+// <total-nurse-med> the nurse's Medication round as drawn (3-nurse.html, <DOSE>): it replaces M09-S01..S05 for a nurse.
+const NurseMedicationRound=nextDynamic(()=>import("../../../../components/nursing/NurseMedicationRound").then(m=>m.NurseMedicationRound));
+// </total-nurse-med>
+const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
+const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
+// doctor-total-replacement (13 Dec 2026, owner: "a total swap ... delete all the old UI"): the doctor's drawn pages (2-doctor.html, components/dashboards/doctor/drawn).
+const DoctorPatientQueue=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatientQueue").then(m=>m.DoctorPatientQueue));
+const DoctorAppointments=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorAppointments").then(m=>m.DoctorAppointments));
+const DoctorFollowUps=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorFollowUps").then(m=>m.DoctorFollowUps));
+const DoctorInpatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorInpatients").then(m=>m.DoctorInpatients));
+const DoctorPatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatients").then(m=>m.DoctorPatients));
+const DoctorWorkday=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorWorkday").then(m=>m.DoctorWorkday));
+const DoctorTasks=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTasks").then(m=>m.DoctorTasks));
+const DoctorTeam=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTeam").then(m=>m.DoctorTeam));
+const DoctorReports=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorReports").then(m=>m.DoctorReports));
+const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHandover").then(m=>m.DoctorHandover));
+const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
+const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
+const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
+const DoctorStockRequests=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorStockRequests").then(m=>m.DoctorStockRequests));
+// end doctor-total-replacement imports
+/** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
+const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
 const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
 const M29ImpactScreen=nextDynamic(()=>import("../../../../components/facility-configuration/M29Impact").then(m=>m.M29ImpactScreen));
 import type {Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -225,8 +275,92 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(!screen)notFound();
  // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.
  const shellState=await loadShellState();
+ // Nurse (R06, and the nurse jobs that map to it): shared pages take the nurse wording through props; nothing changes for other roles.
+ const nurse=dashboardProfile(shellState.roleProfile)==="R06";
+ const physician=PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??"");
+ // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
+ // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
+ const drawnRole=dashboardProfile(shellState.roleProfile);
+ if(drawnRole==="R11"){
+  const m13=shellState.statuses.M13;
+  if(m13==="role"||m13==="off")redirect("/workforce?refused=1");
+  const route=pharmacyRoute(screenId,searchParams?await searchParams:{});
+  if("none" in route)redirect("/workforce?refused=1");
+  // Kept pending owner decision (patient safety): substitution decisions are not drawn, so the drawn dispense drawer opens the existing flow.
+  if(route.page==="substitution")return <PharmacyWorkbench screen="M13-S02"/>;
+  return route.page==="stockreq"?<PharmacyStockRequests/>:<PharmacyDrawnPage page={route.page} focus={route.focus}/>;
+ }
+ if(drawnRole==="R15"){
+  const m11=shellState.statuses.M11;
+  if(m11==="role"||m11==="off")redirect("/workforce?refused=1");
+  const lab=labRoute(screenId);
+  if(lab===null)redirect("/workforce?refused=1");
+  if(lab.startsWith("/"))redirect(lab);
+  return <LabDrawnScreen page={lab as "samples"|"worklist"|"results"}/>;
+ }
+ // </total-pharmacy-lab>
  const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
+ // doctor-total-replacement (13 Dec 2026, owner): a doctor (R01, R03, R04) sees only the drawn screen of 2-doctor.html on these addresses: no second
+ // tab, no old screen. Each address opens the drawn page of the menu item it belongs to, on the drawn screen, tab or "Other ... screens" it names.
+ // The access check above still runs first; the server re-authorises every read and command.
+ const doctorDrawn:Record<string,ReactNode>={
+  "M03-S01":<DoctorPatientQueue/>,"M03-S05":<DoctorPatientQueue initialSub={1}/>,"M04-S01":<DoctorPatientQueue initialSub={2}/>,
+  "M03-S02":<DoctorPatientQueue initialSub={3}/>,"M03-S03":<DoctorPatientQueue initialSub={4}/>,"M03-S04":<DoctorPatientQueue initialSub={5}/>,
+  "M02-S01":<DoctorAppointments/>,"M02-S03":<DoctorAppointments initialSub={1}/>,
+  "M02-S04":<DoctorFollowUps/>,"M16-S05":<DoctorFollowUps/>,"M04-S06":<DoctorFollowUps initialSub={1}/>,"M04-S07":<DoctorFollowUps initialSub={2}/>,
+  "M04-S02":<DoctorInpatients/>,"M04-S04":<DoctorInpatients initialTab="beds"/>,"M04-S03":<DoctorInpatients initialSub={3}/>,"M04-S05":<DoctorInpatients initialSub={4}/>,
+  "M01-S01":<DoctorPatients/>,
+  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,
+  "M10-S03":<DoctorTasks/>,"M10-S02":<DoctorTasks/>,"M10-S05":<DoctorTasks/>,
+  "M24-S03":<DoctorTeam/>,"M24-S01":<DoctorTeam initialTab="all"/>,"M24-S04":<DoctorTeam initialTab="cover"/>,
+  "M28-S04":<DoctorReports/>,"M28-S05":<DoctorReports/>,
+  "M10-S04":<DoctorHandover/>,"M16-S04":<DoctorHandover/>,
+  "M40-S02":<DoctorIncidents/>,"G-S11":<DoctorHelp/>,"M22-S03":<DoctorStockRequests/>,
+ };
+ // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+ // A nurse's triage is the drawn triage only: the queue and the triage card on one page, for the queue (M03-S01) and the assessment (M03-S03).
+ // TriageQueueWorkspace and TriageAssessmentWorkspace stay for the other roles; nothing is deleted.
+ // A nurse reaches only the screens of the drawn nurse menu (role-nav.json drawn.R06) and the drawn Help, Not found and profile pages;
+ // any other screen is not reachable for this role (owner, 13 Dec 2026: total replacement). The server checks every read and write anyway.
+ if(nurse){
+  type DrawnItem={ids?:string[]};const menu=(roleNav as unknown as {drawn?:Record<string,{sections?:{items?:DrawnItem[]}[];after?:DrawnItem[]}>}).drawn?.R06;
+  const reachable=new Set<string>(["G-S11","G-S12","G-S06",...(menu?.sections??[]).flatMap(x=>(x.items??[]).flatMap(i=>i.ids??[])),...(menu?.after??[]).flatMap(i=>i.ids??[])]);
+  if(!reachable.has(screenId))redirect("/workforce/nurse");
+ }
+ if(nurse&&(screenId==="M03-S01"||screenId==="M03-S03"))return <NurseTriage/>;
+ // Nurse Tasks and Handover (M10-S02..S05): the drawn pages alone, without the old task panel, care-plan forms, review queue or task rules.
+ if(nurse&&screen.module==="M10"&&screenId!=="M10-S01")return <NursingWorkbench screen={screenId as NursingScreen} drawnOnly/>;
+ // ---- NURSE TOTAL REPLACEMENT: end ----
+ // Receptionist (R08, 4-reception.html): the bell opens the drawn Notifications page alone; her drawing replaces the old notification screen.
+ if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotifications/>;
+ const doctorScreen=physician?doctorDrawn[screenId]:undefined;
+ if(doctorScreen)return doctorScreen;
+ // end doctor-total-replacement block
+ // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+ // Nurse "Patients": the drawn patient search only (owner, 13 Dec 2026: the old identity screen is no longer a second tab for the nurse).
+ if(nurse&&screenId==="M01-S01")return <DoctorPatientsPage role="nurse"/>;
+ // ---- NURSE TOTAL REPLACEMENT: end ----
+ // <total-nurse-2> begin: the nurse's other drawn pages only (owner, 13 Dec 2026: total replacement, nothing undrawn shown).
+ // Patients, second tab: the drawn identity profile (PatientIdentityPanel stays for other roles).
+ if(nurse&&screenId==="M01-S03")return <NurseIdentityProfile/>;
+ // Clinical documents: the drawn page alone; the document records, content, signing and archive workbenches stay for document staff.
+ if(nurse&&(screenId==="M31-S04"||screenId==="M31-S05"||screenId==="M31-S06"))return <ClinicalDocuments role="nurse"/>;
+ // Stock requests: the drawn department request page (the stores workbench stays for the stock office).
+ if(nurse&&screenId==="M22-S03")return <NurseStockRequests/>;
+ // <total-nurse-2> end
+ // <total-nurse-3> begin: the nurse's drawn pages only (owner, 13 Dec 2026: total replacement, nothing undrawn shown).
+ // Vital signs > Record (M06-S01): the drawn Record vital signs form for the patient handed over; ObservationCapture stays for other roles.
+ if(nurse&&screenId==="M06-S01")return <NurseVitalsRecordRoute/>;
+ // Doctor's orders (M08-S05) and Samples (M11-S03): the drawn pages; MedicationWorkbench and LabWorkbench stay for the other roles.
+ if(nurse&&screenId==="M08-S05")return <NurseDoctorOrders/>;
+ if(nurse&&screenId==="M11-S03")return <NurseSamples/>;
+ // Triage queue > Triage again (M03-S04): the drawn repeat triage card on the drawn queue; the old reassessment tabs stay for other roles.
+ if(nurse&&screenId==="M03-S04")return <NurseTriage again/>;
+ // <total-nurse-med> Medication round (M09-S01..S05): the drawn round alone; DoseAdministrationWorkbench stays for other roles.
+ if(nurse&&screen.module==="M09")return <NurseMedicationRound/>;
+ // </total-nurse-med>
+ // <total-nurse-3> end
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
@@ -254,6 +388,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
+ // A doctor's encounter worklist opens on My patients (and Patients to attend, ?list=needs from the home's "View all"); others keep the worklist alone.
+ // doctor-total-replacement: a doctor gets the drawn Encounter worklist screen above; everyone else keeps the worklist.
  if(screenId==="M04-S01")return <EncounterWorklist/>;
  if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
@@ -261,6 +397,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // Ward round (drawings ward.js and ward2.js): one screen for the nurse and the doctor; a doctor's menu gets the doctor's review. Every read re-authorises.
  if(screenId==="M04-S08")return <><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
+ // A doctor opening the Results inbox from the menu (M11-S08) sees the drawn inbox first; a result handed over by a row or an alert opens the screen itself.
+ if(physician&&screenId==="M11-S08")return <DrawnFirst drawn={<ResultsInbox/>} existing={<LabWorkbench screen="M11-S08"/>}
+  drawnLabel={{en:"Results inbox",fr:"Boîte des résultats"}} existingLabel={{en:screenLabel("M11-S08","en"),fr:screenLabel("M11-S08","fr")}}/>;
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
@@ -273,6 +412,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   {id:"config",labelEn:"Safety rules",labelFr:"Règles de sécurité",content:<GovernedConfigPanel mode="safety"/>},
  ]}/>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ // A doctor opening Orders & prescriptions from the menu (M08-S01) sees the drawn order list first; an order handed over opens the screen itself.
+ if(physician&&screenId==="M08-S01")return <DrawnFirst drawn={<OrdersPage/>} existing={<MedicationWorkbench screen="M08-S01"/>}
+  drawnLabel={{en:"Orders & prescriptions",fr:"Ordonnances et prescriptions"}} existingLabel={{en:screenLabel("M08-S01","en"),fr:screenLabel("M08-S01","fr")}}/>;
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M09")return screenId==="M09-S05"?<TabbedScreenStack tabs={[
@@ -320,9 +462,11 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   // M31-S04: first the patient's clinical documents (notes of every visit, read from clinical-core); M31 document records carry no
   // patient, so the record workbench alone never showed a clinician any document. The workbench and content panel stay for document staff.
   if(screenId==="M31-S04")return <TabbedScreenStack tabs={[
-   {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments/>},
+   {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments role={nurse?"nurse":undefined}/>},
    {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
    {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
+   // A doctor's notes waiting for signature or co-signature (formerly on the home); the full list stays on Note signing review (M05-S04).
+   ...(physician&&(shellState.statuses.M05==="available"||shellState.statuses.M05==="check")?[{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state={shellState} only="notes"/>}]:[]),
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
   if(screenId==="M31-S05")return <TabbedScreenStack tabs={[
@@ -381,7 +525,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    {id:"commands",labelEn:"Reassess and escalate",labelFr:"Réévaluer et escalader",content:<TriageCommandPanel screen="M03-S04"/>},
   ]}/></>;
   if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
-  if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
+  if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help" role={nurse?"nurse":undefined}/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
   if(screenId==="M01-S01"||screenId==="M01-S03")return <PatientIdentityPanel screen={screenId}/>;
   if(screenId==="G-S03"||screenId==="G-S10")return <ClinicalReadWorkspace screenId={screenId}/>;

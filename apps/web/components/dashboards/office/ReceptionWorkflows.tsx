@@ -1,0 +1,536 @@
+"use client";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {ArrowLeft,ArrowRight,Check,Download,GitMerge,Pencil,Printer,X} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
+import {bff,csrfHeader,evidence,uuid} from "../../../lib/clinical-bff";
+import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
+import {api as scheduling} from "../../../lib/scheduling/client";
+import {CHANGE_REASONS,evidenceRef} from "../../../lib/registry/governed-codes";
+import {activeCodes,attributeBody,EMPTY_FORM,type GovernedCode} from "../../../lib/registry/attributes";
+import {POINTS_BASE,STAFF_PATH,request,type Point,type Practitioner} from "../../../lib/consultation/admin";
+import {proofBody} from "../../registry/IdentityProofIssue";
+import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
+import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
+import {PatientPicker} from "../../shared-pickers/pickers";
+import {showTime} from "../../../lib/facility-profile";
+import {facilityDay} from "../../../lib/facility-format";
+import {Field,FormCard,Kv,Note,call} from "./reception-kit";
+import styles from "./office.module.css";
+
+/**
+ * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
+ * appointments, waiting list and clinic slots (M02), correct details and verify identity (M01), the five-step check-in point (M03 consultation
+ * points) and the print preview. The forms are the drawing's form(): navy-bordered card, title, optional note, a grid of fields, Cancel and the main
+ * action. A drawn field no service records stays in its place, switched off, and says why to screen readers. Every command carries one key per
+ * intent, so a retry after a lost answer never records twice; the server checks rights, versions and the hospital's rules.
+ */
+type Lang="en"|"fr";
+const W={
+ en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",busy:"Saving…",saved:"Saved",
+  stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
+  past:"That date has passed",taken:"No open clinic slot of this service starts at that time",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
+  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
+  service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
+  moveTitle:"Move {n}",newDate:"New date",newTime:"New time",moveReason:"Reason for moving",moveReasons:["Patient asked","Doctor not available","Hospital closed"],
+  cancelTitle:"Cancel {n} at {t}",cancelReasons:["Patient asked","Doctor not available","Booked twice"],cancelAppt:"Cancel appointment",
+  waitTitle:"Add to the waiting list",priority:"Priority (1 is first)",from:"Wanted from",until:"Wanted until",
+  offerTitle:"Offer a time",answerBy:"Patient must answer before",offer:"Offer",answer30:"The answer date must be within 30 days",
+  slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
+  noProof:"The identity check was refused: ",
+  correctTitle:"Correct details",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",
+  correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",
+  verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",
+  askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",born:"born",
+  steps:["Point","Location","Team","Questions","Review"],fiveSteps:"Five short steps",newPoint:"New check-in point",editPoint:"Edit check-in point",nameEn:"Name in English",nameFr:"Name in French",dept:"Department",
+  depts:["Outpatients","Maternal and child health","Surgery","Emergency","Laboratory","Pharmacy"],block:"Block",floor:"Floor",door:"Door number",doorShort:"Door",doctor:"Doctor",nurse:"Assisting nurse",noneOpt:"None",
+  onDuty:"Only staff on duty today are listed. They see this point's queue.",always:"1. What brings you today? (always asked)",pregnant:"Also ask: Are you pregnant?",pregnantQ:"Pregnancy question",yes:"Yes",no:"No",
+  back:"Back",continue:"Continue",create:"Create with QR code",saveChanges:"Save changes",changed:"(changed)",nothingChanged:"Nothing has changed",
+  qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
+  needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doorUsed:"Another point already uses that door",
+  createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
+  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language"},
+ fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",busy:"Enregistrement…",saved:"Enregistré",
+  stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
+  past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
+  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
+  service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
+  moveTitle:"Déplacer {n}",newDate:"Nouvelle date",newTime:"Nouvelle heure",moveReason:"Motif du déplacement",moveReasons:["Demande du patient","Médecin indisponible","Hôpital fermé"],
+  cancelTitle:"Annuler {n} à {t}",cancelReasons:["Demande du patient","Médecin indisponible","Réservé deux fois"],cancelAppt:"Annuler le rendez-vous",
+  waitTitle:"Ajouter à la liste d’attente",priority:"Priorité (1 passe en premier)",from:"Souhaité à partir du",until:"Souhaité jusqu’au",
+  offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
+  slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétition",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
+  noProof:"Le contrôle d’identité a été refusé : ",
+  correctTitle:"Corriger les informations",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",
+  correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",
+  verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",
+  askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",born:"né(e) le",
+  steps:["Point","Emplacement","Équipe","Questions","Vérification"],fiveSteps:"Cinq étapes courtes",newPoint:"Nouveau point d’enregistrement",editPoint:"Modifier le point d’enregistrement",nameEn:"Nom en anglais",nameFr:"Nom en français",dept:"Service",
+  depts:["Consultations externes","Santé maternelle et infantile","Chirurgie","Urgences","Laboratoire","Pharmacie"],block:"Bloc",floor:"Étage",door:"Numéro de porte",doorShort:"Porte",doctor:"Médecin",nurse:"Infirmier(e) assistant(e)",noneOpt:"Aucun",
+  onDuty:"Seul le personnel de service aujourd’hui est listé. Il voit la file de ce point.",always:"1. Quel est le motif de votre visite ? (toujours posée)",pregnant:"Demander aussi : Êtes-vous enceinte ?",pregnantQ:"Question sur la grossesse",yes:"Oui",no:"Non",
+  back:"Retour",continue:"Continuer",create:"Créer avec le code QR",saveChanges:"Enregistrer les modifications",changed:"(modifié)",nothingChanged:"Rien n’a changé",
+  qrSame:"Le code QR reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le code QR reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
+  needNames:"Saisissez les deux noms et choisissez le service",needPlace:"Choisissez le bloc et l’étage, et saisissez la porte",needDoctor:"Choisissez le médecin",doorUsed:"Un autre point utilise déjà cette porte",
+  createdMsg:"{n} créé avec son propre code QR. Imprimez l’affiche et la carte de porte.",savedMsg:"{n} enregistré. La modification est enregistrée avec votre nom et l’heure.",
+  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital"}
+} as const;
+export type WT=(typeof W)["en"];
+export const workflowText=(lang:Lang)=>W[lang] as WT;
+const fill=(s:string,v:Record<string,string>)=>s.replace(/\{(\w)\}/g,(_,k:string)=>v[k]??"");
+
+/* ---------------- drawn form pieces ---------------- */
+function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:LucideIcon;busy:boolean;onCancel:()=>void;onRun:()=>void}){
+ return <><button type="button" className="button-secondary" onClick={onCancel}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+  <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={onRun} data-reception-run><I aria-hidden="true"/><span>{ok}</span></button></>;
+}
+function Sel({t,label,value,onChange,options,off,offWhy}:{t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
+ return <Field label={label}><select className={styles.rxIn} value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+  <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
+}
+function Text({label,value,onChange,type="text",off,offWhy}:{label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
+ return <Field label={label}><input className={styles.rxIn} type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+}
+function Error({text}:{text:string}){return text?<p className={styles.rxError} role="alert">{text}</p>:null;}
+
+/* ---------------- M02 helpers ---------------- */
+type Resource={id:string;resource_code?:string;status?:string};
+export function useResources(){
+ const [list,setList]=useState<Resource[]|null>(null);
+ useEffect(()=>{let live=true;void scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}).then(r=>{if(live)setList(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
+ return list;
+}
+/** The open slot of a resource that starts at this hospital date and time, or null. */
+async function slotAt(resourceId:string,date:string,time:string,timeZone?:string|null):Promise<string|null>{
+ const base=Date.parse(date+"T00:00:00Z");if(!Number.isFinite(base))return null;
+ const r=await scheduling<{slots:{slotId:string;startsAt:string}[]}>("GET","resources/"+resourceId+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
+ if(!r.ok||!Array.isArray(r.data?.slots))return null;
+ return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),timeZone)===date&&showTime(s.startsAt,{part:"time"})===time)?.slotId??null;
+}
+type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
+/** One M02 command with one key per intent, kept while the same intent is retried. */
+function useCommand(t:WT){
+ const keys=useRef<Record<string,string>>({});
+ return async(route:string,body:object):Promise<Run>=>{
+  const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
+  const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
+  if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(r.ok)return {ok:true,data:r.data};
+  return {ok:false,message:r.status===409||r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown+" ("+r.error+")"};
+ };
+}
+/** The drawn "Identity checked with": a signed M01 identity proof for this patient and purpose, presented to M02. The four drawn choices are the
+ *  service's own checks; the fields a check needs appear under it when it is chosen (the service refuses the proof without them). */
+const PROOF_KINDS=["DOCUMENT","MRN","GUARDIAN","DEMOGRAPHICS"] as const;
+const RELATION_CODES=["MOTHER","FATHER","LEGAL_GUARDIAN","NEXT_OF_KIN"];
+export type ProofInput={proof:string;dob:string;code:string;value:string;ref:string;relation:string;document:string};
+export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
+async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofInput,t:WT):Promise<{ok:true;proofId:string}|{ok:false;message:string}>{
+ const kind=PROOF_KINDS[Number(input.proof)];
+ let name="";
+ if(kind==="DEMOGRAPHICS"){
+  const d=await bff<{legalName:string|null}>("registry","GET","read/"+patientId);
+  if(!d.ok||!d.data.legalName)return {ok:false,message:t.noProof+(d.ok?t.proofOff:t.unknown)};
+  name=d.data.legalName;
+ }
+ const body=proofBody(purpose,kind,{name,dob:input.dob,code:input.code,value:input.value,ref:input.ref.trim(),relation:input.relation,document:input.document});
+ if(!body)return {ok:false,message:t.need+(kind==="DEMOGRAPHICS"?t.proofDob:kind==="MRN"?t.numType+", "+t.numValue:t.proofRef+", "+(kind==="DOCUMENT"?t.docType:t.relation))};
+ const intent=requestIntent("POST","registry/identity-proof/"+patientId,body),commandId=clientIntents.id(intent);
+ const p=await bff<{token:string}>("registry","POST","identity-proof/"+patientId,{body:{...body,commandId},idempotencyKey:commandId});
+ clientIntents.settle(intent,p.status);
+ if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:p.error)};
+ const r=await scheduling<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});
+ if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+(r.ok?t.unknown:r.error)};
+ return {ok:true,proofId:r.data.proofId};
+}
+function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;onChange:(v:ProofInput)=>void}){
+ const [rules,setRules]=useState<ProofSettings|null>(null),[codes,setCodes]=useState<GovernedCode[]>([]);
+ useEffect(()=>{let live=true;
+  void bff<ProofSettings>("registry","GET","identity-proof-settings").then(r=>{if(live&&r.ok)setRules(r.data);});
+  void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live&&r.ok&&Array.isArray(r.data?.items))setCodes(r.data.items);});
+  return()=>{live=false;};},[]);
+ const accepted=rules?.evidenceKinds?.split(",");
+ const set=(k:keyof ProofInput)=>(v:string)=>onChange({...value,[k]:v});
+ const kind=value.proof?PROOF_KINDS[Number(value.proof)]:null;
+ return <>
+  <Sel t={t} label={t.proof} value={value.proof} onChange={v=>onChange({...NO_PROOF,proof:v})} options={t.proofs.map((p,k)=>[String(k),p,!!accepted&&!accepted.includes(PROOF_KINDS[k])] as [string,string,boolean])}/>
+  {kind==="DEMOGRAPHICS"&&<Text label={t.proofDob} type="date" value={value.dob} onChange={set("dob")}/>}
+  {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
+  {kind==="MRN"&&<><Sel t={t} label={t.numType} value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} value={value.value} onChange={set("value")}/></>}
+  {kind==="GUARDIAN"&&<Sel t={t} label={t.relation} value={value.relation} onChange={set("relation")} options={t.relations.map((x,k)=>[RELATION_CODES[k],x] as [string,string])}/>}
+  {(kind==="DOCUMENT"||kind==="GUARDIAN")&&<Text label={t.proofRef} value={value.ref} onChange={set("ref")}/>}
+ </>;
+}
+const resourceOptions=(list:Resource[]|null)=>(list??[]).filter(r=>r.status!=="RETIRED").map(r=>[r.id,r.resource_code??r.id] as [string,string]);
+const todayIn=(tz?:string|null)=>facilityDay(new Date(),tz)??new Date().toISOString().slice(0,10);
+
+/** New appointment, as drawn: Patient, Identity checked with, Service, Date, Time, Reason; Book. */
+export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void}){
+ const res=useResources(),cmd=useCommand(t);
+ const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ async function run(){
+  if(f.an&&!proof.proof){setError(t.need+t.proof);return;}
+  const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time]].find(([k])=>!f[k as keyof typeof f]);
+  if(miss){setError(t.need+miss[1]);return;}
+  if(f.ad<todayIn(timeZone)){setError(t.past);return;}
+  setBusy(true);setError("");
+  try{
+   const slot=await slotAt(f.as,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
+   const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
+   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot});
+   if(!r.ok){setError(r.message);return;}
+   onDone(true);
+  }finally{setBusy(false);}
+ }
+ return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <div className={styles.rxPickField}><PatientPicker id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
+  <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
+  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
+  <Text label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
+  <Text label={t.time} type="time" value={f.at} onChange={set("at")}/>
+  <Text label={t.reason} value={f.aw} onChange={set("aw")} off offWhy={t.notRecorded}/>
+ </FormCard><Error text={error}/></>;
+}
+export type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:string;patient_ref?:string;resource_id?:string;resource_code?:string};
+/** Move, as drawn: New date, New time, Reason for moving; Save. The appointment moves to the open slot of its service at that time. */
+export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
+ const cmd=useCommand(t);
+ const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone)??"":"",at:r.starts_at?showTime(r.starts_at,{part:"time"}):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ async function run(){
+  if(!f.ad||!f.at){setError(t.need+(!f.ad?t.newDate:t.newTime));return;}
+  if(f.ad<todayIn(timeZone)){setError(t.past);return;}
+  if(!r.resource_id){setError(t.taken);return;}
+  setBusy(true);setError("");
+  try{const slot=await slotAt(r.resource_id,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
+   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+ }
+ return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><Text label={t.newTime} type="time" value={f.at} onChange={set("at")}/>
+  <Sel t={t} label={t.moveReason} value={f.ar} onChange={set("ar")} off offWhy={t.notRecorded} options={t.moveReasons.map(x=>[x,x] as [string,string])}/>
+ </FormCard><Error text={error}/></>;
+}
+const CANCEL_CODES=["PATIENT_REQUEST","CLINICIAN_UNAVAILABLE","BOOKED_IN_ERROR"];
+/** Cancel appointment, as drawn: Reason; Cancel appointment. The drawn reasons are the governed closure reasons. */
+export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:string;t:WT;onDone:(saved:boolean)=>void}){
+ const cmd=useCommand(t);
+ const [cr,setCr]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function run(){
+  if(!cr){setError(t.need+t.reason);return;}
+  setBusy(true);setError("");
+  try{const x=await cmd("appointments/"+r.id+"/cancel",{expectedVersion:r.version,reasonCode:cr});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+ }
+ return <><FormCard title={fill(t.cancelTitle,{n:name,t:when})} data="cancel" actions={<Actions t={t} ok={t.cancelAppt} icon={X} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Sel t={t} label={t.reason} value={cr} onChange={v=>{setCr(v);setError("");}} options={t.cancelReasons.map((x,k)=>[CANCEL_CODES[k],x] as [string,string])}/>
+ </FormCard><Error text={error}/></>;
+}
+/** Add to the waiting list, as drawn: Patient, Service, Priority, Wanted from, Wanted until; Save. The service needs an identity proof
+ *  (CONFLICTS: the booking form's "Identity checked with" field is added). */
+export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
+ const res=useResources(),cmd=useCommand(t);
+ const [f,setF]=useState({an:"",as:"",pri:"",from:"",to:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ async function run(){
+  if(f.an&&!proof.proof){setError(t.need+t.proof);return;}
+  const miss=[["an",t.patient],["as",t.service],["pri",t.priority],["from",t.from],["to",t.until]].find(([k])=>!f[k as keyof typeof f]);
+  if(miss){setError(t.need+miss[1]);return;}
+  if(f.to<f.from){setError(t.endBefore);return;}
+  setBusy(true);setError("");
+  try{const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
+   const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:new Date(f.from+"T00:00:00Z").toISOString(),preferredUntil:new Date(f.to+"T23:59:00Z").toISOString()});
+   if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+ }
+ void timeZone;
+ return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <div className={styles.rxPickField}><PatientPicker id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
+  <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
+  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
+  <Sel t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
+  <Text label={t.from} type="date" value={f.from} onChange={set("from")}/><Text label={t.until} type="date" value={f.to} onChange={set("to")}/>
+ </FormCard><Error text={error}/></>;
+}
+/** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */
+export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|null};t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
+ const cmd=useCommand(t);
+ const [f,setF]=useState({d:r.preferred_from?.slice(0,10)??"",at:"",exp:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ async function run(){
+  const miss=[["d",t.date],["at",t.time],["exp",t.answerBy]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
+  const today=todayIn(timeZone),max=new Date(Date.parse(today+"T00:00:00Z")+30*86400000).toISOString().slice(0,10);
+  if(f.exp<today||f.exp>max){setError(t.answer30);return;}
+  if(!r.resource_id){setError(t.taken);return;}
+  setBusy(true);setError("");
+  try{const slot=await slotAt(r.resource_id,f.d,f.at,timeZone);if(!slot){setError(t.taken);return;}
+   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot,expiresAt:new Date(f.exp+"T23:59:00Z").toISOString()});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+ }
+ return <><FormCard title={t.offerTitle} data="offer" actions={<Actions t={t} ok={t.offer} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.time} type="time" value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
+ </FormCard><Error text={error}/></>;
+}
+/** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. */
+export function SlotForm({t,timeZone,onDone}:{t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
+ const res=useResources(),cmd=useCommand(t);
+ const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ const at=(d:string,hm:string)=>{const x=new Date(d+"T"+hm+":00Z");return new Date(x.getTime()-offsetMs(timeZone,x)).toISOString();};
+ async function run(){
+  const miss=[["as",t.service],["d",t.date],["from",t.slotFrom],["to",t.slotTo]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
+  if(f.d<todayIn(timeZone)){setError(t.past);return;}if(f.to<=f.from){setError(t.endAfter);return;}
+  if(f.rep!=="0"&&!(f.until>=f.d&&Date.parse(f.until)-Date.parse(f.d)<=91*86400000)){setError(t.repeatSpan);return;}
+  setBusy(true);setError("");
+  try{
+   // A repeat is the service's recurrence rule: weekly on the chosen date's weekday, or Monday to Friday. It makes the slots at once.
+   const x=f.rep==="0"?await cmd("slots",{resourceId:f.as,startsAt:at(f.d,f.from),endsAt:at(f.d,f.to)})
+    :await cmd("recurrence-rules",{resourceId:f.as,localStart:f.from,durationMinutes:minutesOf(f.to)-minutesOf(f.from),daysOfWeek:f.rep==="1"?[new Date(f.d+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:f.d,validUntil:f.until});
+   if(!x.ok){setError(x.message);return;}
+   if(f.rep!=="0"&&(x.data as {slotsCreated?:number}|null)?.slotsCreated===0){setError(t.noneMade);return;}
+   onDone(true);}finally{setBusy(false);}
+ }
+ return <><FormCard title={t.slotTitle} data="slotadd" actions={<Actions t={t} ok={t.publish} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
+  <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.slotFrom} type="time" value={f.from} onChange={set("from")}/><Text label={t.slotTo} type="time" value={f.to} onChange={set("to")}/>
+  <Sel t={t} label={t.repeats} value={f.rep} onChange={set("rep")} options={t.repeatList.map((x,k)=>[String(k),x] as [string,string])}/>
+  {f.rep!=="0"&&f.rep!==""&&<Text label={t.repeatUntil} type="date" value={f.until} onChange={set("until")}/>}
+ </FormCard><Error text={error}/></>;
+}
+const minutesOf=(hm:string)=>Number(hm.slice(0,2))*60+Number(hm.slice(3,5));
+/** The hospital time zone's offset from UTC at that moment, in ms (wall time = UTC + offset). */
+function offsetMs(timeZone:string|null|undefined,at:Date){
+ try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:timeZone??undefined,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(at).map(x=>[x.type,x.value]));
+  return Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second))-at.getTime();}catch{return 0;}
+}
+/** Block, as drawn: one press. The service needs a governed reason; the drawn button carries "Other administrative reason". */
+export function useSlotBlock(t:WT){const cmd=useCommand(t);return (r:SRow)=>cmd("slots/"+r.id+"/block",{expectedVersion:r.version,reasonCode:"OTHER_ADMINISTRATIVE"});}
+
+/* ---------------- M01: correct details, verify identity, duplicates, change history ---------------- */
+type Detail={revision:number;legalName:string|null;dateOfBirth:string|null;administrativeSex?:string|null;language?:string;identityStatus?:string;birthInformation?:string;
+ history?:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
+export function useDetail(patientId:string){
+ const [d,setD]=useState<Detail|null|"failed">(null);
+ const read=async()=>{const r=await bff<Detail>("registry","GET","read/"+patientId);setD(r.ok?r.data:"failed");};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ useEffect(()=>{setD(null);void read();},[patientId]);
+ return {d,read};
+}
+const dmy=(iso:string|null|undefined)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split("-").reverse().join("/"):"";
+const isoOf=(s:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());if(!m)return null;const iso=`${m[3]}-${m[2]}-${m[1]}`;return new Date(iso+"T00:00:00Z").toISOString().slice(0,10)===iso?iso:null;};
+/** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. */
+export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;detail:Detail;phone:string;t:WT;onDone:(saved:boolean)=>void}){
+ const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null);
+ const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
+ async function run(){
+  if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
+  if(!f.ck){setError(t.tick);return;}
+  const dob=f.cd.trim()?isoOf(f.cd):null;if(f.cd.trim()&&!dob){setError(t.badDob);return;}
+  const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language;
+  // The drawn reasons map to the governed change reasons; "Document shown" names the field that changed.
+  const reasonCode=f.cr==="0"?"NAME_CORRECTION":f.cr==="3"?"DATA_ENTRY_ERROR":f.cr==="2"?(langCh&&!nameCh&&!dobCh&&!sexCh?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR")
+   :nameCh?"NAME_CORRECTION":dobCh?"DOB_CORRECTION":sexCh?"SEX_CORRECTION":"DATA_ENTRY_ERROR";
+  if(!CHANGE_REASONS.some(c=>c.code===reasonCode))return;
+  setBusy(true);setError("");
+  try{
+   if(nameCh||dobCh||sexCh||langCh){
+    const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:null,
+     birthInformation:dob?"KNOWN":detail.birthInformation??"UNKNOWN",language:f.cl,administrativeSex:f.cs};
+    const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
+    const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
+    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.error+")");return;}
+    key.current=null;
+   }
+   if(f.cp.trim()&&f.cp.trim()!==phone){
+    const codes=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");
+    const list=codes.ok&&Array.isArray(codes.data?.items)?codes.data.items:[];
+    const own=activeCodes(list,"CONTACT").find(c=>/phone|mobile|t[eé]l/i.test(c.code+" "+c.labelEn)&&!/kin|proche|next|guardian/i.test(c.code+" "+c.labelEn));
+    const body=own?attributeBody({...EMPTY_FORM,kind:"CONTACT",code:own.code,value:f.cp.trim()},list,""):null;
+    if(!body){setError(t.unknown);return;}
+    const s=await bff("registry","POST","attributes/"+patientId,{body:{...body,commandId:uuidV4()}});if(!s.ok){setError(t.unknown);return;}
+   }
+   onDone(true);
+  }finally{setBusy(false);}
+ }
+ return <><FormCard title={t.correctTitle} info={t.keptNote} data="correct" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Text label={t.fullName} value={f.cn} onChange={set("cn")}/><Text label={t.dob} value={f.cd} onChange={set("cd")}/>
+  <Sel t={t} label={t.sex} value={f.cs} onChange={set("cs")} options={[["female",t.female],["male",t.male]]}/>
+  <Sel t={t} label={t.language} value={f.cl} onChange={set("cl")} options={[["en","English"],["fr","Français"]]}/>
+  <Text label={t.phone} type="tel" value={f.cp} onChange={set("cp")}/>
+  <Sel t={t} label={t.reason} value={f.cr} onChange={set("cr")} options={t.correctReasons.map((x,k)=>[String(k),x] as [string,string])}/>
+  <Field label={t.checked} wide check><input type="checkbox" checked={f.ck} onChange={e=>set("ck")(e.target.checked)}/></Field>
+ </FormCard><Error text={error}/></>;
+}
+const EVIDENCE_CODES=["NATIONAL_ID","PASSPORT","BIRTH_CERTIFICATE","SIGNED_DECLARATION"];
+/** Verify identity, as drawn: Evidence, Number on the evidence; Verify. */
+export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:Detail;t:WT;onDone:(saved:boolean)=>void}){
+ const [ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function run(){
+  if(!ev){setError(t.need+t.evidence);return;}
+  const ref=evidenceRef(ev,no);if(!ref||!evidence.test(ref)){setError(t.badEvidence);return;}
+  setBusy(true);setError("");
+  const intent="verify|"+patientId+"|"+detail.revision+"|"+ref,commandId=clientIntents.id(requestIntent("POST","registry/verify/"+patientId,{intent}));
+  const r=await bff("registry","POST","verify/"+patientId,{body:{commandId,expectedRevision:detail.revision,evidenceRef:ref},idempotencyKey:commandId});
+  clientIntents.settle(requestIntent("POST","registry/verify/"+patientId,{intent}),r.status);
+  setBusy(false);
+  if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.error+")");return;}
+  onDone(true);
+ }
+ return <><FormCard title={t.verifyTitle} data="verify" actions={<Actions t={t} ok={t.verify} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
+  <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
+  <Text label={t.evNo} value={no} onChange={v=>{setNo(v);setError("");}}/>
+ </FormCard><Error text={error}/></>;
+}
+type Cand={patientId:string;identityStatus?:string};
+/** Possible duplicates (the registry's duplicate candidates), each with the drawn Ask to merge: the registry's merge request, which keeps the open
+ *  record and waits for a second person. The service needs an evidence reference, asked with the fields of the drawn Verify identity form. */
+export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:string)=>ReactNode}){
+ const [c,setC]=useState<Cand[]|null|"failed">(null);
+ const [from,setFrom]=useState(""),[ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[asked,setAsked]=useState(false);
+ useEffect(()=>{let live=true;setFrom("");setAsked(false);void bff<{items:Cand[]}>("registry","GET","candidates/"+patientId).then(r=>{if(live)setC(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[patientId]);
+ if(c===null||c==="failed")return <p className={styles.rxG}>{c===null?"…":t.unknown}</p>;
+ if(asked)return <Note tone="warn" role="status">{t.merged}</Note>;
+ if(!c.length)return <p className={styles.rxG}>{t.none}</p>;
+ async function send(){
+  if(!ev){setError(t.need+t.evidence);return;}
+  const ref=evidenceRef(ev,no);if(!ref||!evidence.test(ref)){setError(t.badEvidence);return;}
+  setBusy(true);setError("");
+  const body={sourcePatientId:from,targetPatientId:patientId,evidenceRef:ref},intent=requestIntent("POST","registry/merge-request",body),commandId=clientIntents.id(intent);
+  const r=await bff("registry","POST","merge-request",{body:{...body,commandId},idempotencyKey:commandId});
+  clientIntents.settle(intent,r.status);
+  setBusy(false);
+  if(!r.ok){setError(r.status===403?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown+" ("+r.error+")");return;}
+  setAsked(true);
+ }
+ return <>{c.map(x=><div key={x.patientId} className={styles.rxLine}><span>{who(x.patientId)}</span><b>
+  <button type="button" className="button-secondary" aria-expanded={from===x.patientId} onClick={()=>{setFrom(from===x.patientId?"":x.patientId);setError("");}} data-reception-merge><GitMerge aria-hidden="true"/><span>{t.askMerge}</span></button></b></div>)}
+  {from&&<><FormCard title={t.mergeTitle} info={t.mergeInfo} data="merge" actions={<Actions t={t} ok={t.send} busy={busy} onCancel={()=>setFrom("")} onRun={()=>void send()}/>}>
+   <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
+   <Text label={t.evNo} value={no} onChange={v=>{setNo(v);setError("");}}/>
+  </FormCard><Error text={error}/></>}
+ </>;
+}
+export function ChangeHistory({detail,t,lang}:{detail:Detail|null;t:WT;lang:Lang}){
+ const h=detail?.history??[];
+ if(!h.length)return <p className={styles.rxG}>{t.noChanges}</p>;
+ const word=(c:string)=>{const x=CHANGE_REASONS.find(r=>r.code===c);return x?(lang==="fr"?x.fr:x.en):c;};
+ return <>{h.map(x=><div key={x.supersededRevision} className={styles.rxLine}><span>{dmy(x.supersededAt.slice(0,10))} {showTime(x.supersededAt,{part:"time"})} · {word(x.reasonCode)}</span></div>)}</>;
+}
+
+/* ---------------- Check-in points: the drawn five steps ---------------- */
+type Question={questionId:string;pointId:string|null;position:number;promptEn:string;promptFr:string;answerKind:string;required:boolean;active:boolean;revision:number};
+const PREGNANCY={promptEn:"Are you pregnant?",promptFr:"Êtes-vous enceinte ?"};
+const isPregnancy=(q:Question)=>q.answerKind==="YES_NO"&&q.promptEn.trim().toLowerCase()===PREGNANCY.promptEn.toLowerCase();
+type Draft={n:string;fr:string;dept:string;block:string;floor:string;dn:string;doc:string;nurse:string};
+const FLOORS:[string,string][]=[["Ground floor","Rez-de-chaussée"],["1st floor","1er étage"],["2nd floor","2e étage"],["3rd floor","3e étage"]];
+const BLOCKS=["A","B","C","D"];
+const pointCode=(name:string)=>{const c=name.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[^A-Z]+|_+$/g,"").slice(0,40);return /^[A-Z][A-Z0-9_]{1,39}$/.test(c)?c:"POINT_"+c.slice(0,30);};
+/**
+ * New check-in point and Edit check-in point, as drawn (wizard()): Point, Location, Team, Questions, Review. Saves through the points' own commands:
+ * the point (names, department, open), its door (block, floor, door) and its doctor and assisting nurse. A session that may not manage points sees
+ * nothing to press: the page head switches New point and the row's Edit off.
+ */
+export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Point[];lang:Lang;t:WT;onDone:(message:string|null)=>void}){
+ const place=usePointPlace(point?.pointId??"",point?.revision??0);
+ const doc0=point?.staff.find(s=>s.role==="DOCTOR"),nurse0=point?.staff.find(s=>s.role==="NURSE");
+ const old:Draft|null=point?{n:point.nameEn,fr:point.nameFr,dept:point.department,block:place?.block??"",floor:place?.floor??"",dn:place?.door??"",doc:doc0?.staffId??"",nurse:nurse0?.staffId??""}:null;
+ const [d,setD]=useState<Draft>(old??{n:"",fr:"",dept:"",block:"",floor:"",dn:"",doc:"",nurse:""});
+ useEffect(()=>{if(old&&place)setD(x=>({...x,block:x.block||old.block,floor:x.floor||old.floor,dn:x.dn||old.dn}));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[place]);
+ const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [staff,setStaff]=useState<Practitioner[]|null>(null),[doors,setDoors]=useState<Map<string,{block?:string|null;floor?:string|null;door?:string|null}>|null>(null);
+ useEffect(()=>{let live=true;void request<{practitioners:Practitioner[]}>(STAFF_PATH).then(r=>{if(live)setStaff(r.ok&&Array.isArray(r.data.practitioners)?r.data.practitioners:[]);});
+  void readPlaces(false).then(m=>{if(live)setDoors(m as typeof doors);});return()=>{live=false;};},[]);
+ // "Are you pregnant?" is one of the point's own yes/no check-in questions; ticking it adds (or switches on) that question for this point.
+ const [asks,setAsks]=useState<Question[]>([]),[preg,setPreg]=useState(false);
+ useEffect(()=>{let live=true;void call<{questions:Question[]}>("/questions").then(r=>{if(!live||!r.ok||!Array.isArray(r.data.questions))return;
+  setAsks(r.data.questions);setPreg(r.data.questions.some(q=>q.active&&q.pointId===point?.pointId&&!!point&&isPregnancy(q)));});return()=>{live=false;};},[point]);
+ const asked=point?asks.find(q=>q.pointId===point.pointId&&isPregnancy(q)):undefined;
+ const set=(k:keyof Draft)=>(v:string)=>{setD(s=>({...s,[k]:v}));setError("");};
+ const nameOf=(id:string)=>staff?.find(s=>s.practitionerId===id)?.displayName??point?.staff.find(s=>s.staffId===id)?.displayName??"";
+ function check(k:number){
+  if(k===0&&(!d.n.trim()||!d.fr.trim()||!d.dept))return t.needNames;
+  if(k===1){if(!d.block||!d.floor||!d.dn.trim())return t.needPlace;
+   for(const [id,p] of doors??new Map())if(id!==point?.pointId&&p?.block===d.block&&p?.floor===d.floor&&p?.door===d.dn.trim())return t.doorUsed;}
+  if(k===2&&!d.doc)return t.needDoctor;
+  return "";
+ }
+ const LAB:[keyof Draft,string][]=[["n",t.nameEn],["fr",t.nameFr],["dept",t.dept],["block",t.block],["floor",t.floor],["dn",t.doorShort],["doc",t.doctor],["nurse",t.nurse]];
+ const changed:string[]=old?LAB.map(([k])=>k).filter(k=>String(old[k])!==String(d[k])):[];
+ if(point&&preg!==!!asked?.active)changed.push("preg");
+ const show=(k:keyof Draft)=>k==="doc"||k==="nurse"?nameOf(d[k])||(k==="nurse"?t.noneOpt:""):d[k];
+ const intents=useRef<Record<string,string>>({});
+ const send=async(path:string,body:unknown)=>{
+  const intent=requestIntent("POST",POINTS_BASE+path,body),k=(intents.current[intent]??=clientIntents.id(intent));
+  const r=await request<{pointId?:string}>(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":k}});
+  clientIntents.settle(intent,r.ok?200:r.status);return r;
+ };
+ async function save(){
+  for(let k=0;k<3;k++){const m=check(k);if(m){setStep(k);setError(m);return;}}
+  setBusy(true);setError("");
+  try{
+   const names={nameEn:d.n.trim(),nameFr:d.fr.trim(),department:d.dept};
+   const r=point?await send("/points/"+point.pointId,{expectedRevision:point.revision,...names,active:point.active}):await send("/points",{code:pointCode(d.n),...names});
+   if(!r.ok){setError(r.status===409?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.code+")");return;}
+   const id=point?.pointId??r.data.pointId;
+   if(!id||!uuid.test(id)){setError(t.unknown);return;}
+   const fresh=await request<{points:Point[]}>(POINTS_BASE+"/points");
+   const rev=fresh.ok?fresh.data.points.find(p=>p.pointId===id)?.revision??0:0;
+   const door=await send("/points/"+id+"/door",{expectedRevision:rev,door:d.dn.trim(),block:d.block,floor:d.floor});
+   if(!door.ok){setError(t.unknown+" ("+door.code+")");return;}
+   for(const [role,want,had] of [["DOCTOR",d.doc,doc0?.staffId??""],["NURSE",d.nurse,nurse0?.staffId??""]] as const){
+    if(want===had)continue;
+    if(had){const x=await send("/points/"+id+"/staff-removal",{staffId:had,role});if(!x.ok){setError(t.unknown+" ("+x.code+")");return;}}
+    if(want){const x=await send("/points/"+id+"/staff",{staffId:want,role,displayName:nameOf(want)});if(!x.ok){setError(t.unknown+" ("+x.code+")");return;}}
+   }
+   if(preg!==!!asked?.active){
+    const x=asked?await call("/questions/"+asked.questionId,{expectedRevision:asked.revision,position:asked.position,promptEn:asked.promptEn,promptFr:asked.promptFr,answerKind:"YES_NO",required:asked.required,active:preg})
+     :await call("/questions",{commandId:(intents.current.pregnancy??=uuidV4()),pointId:id,position:Math.min(99,1+Math.max(0,...asks.map(q=>q.position))),...PREGNANCY,answerKind:"YES_NO",required:false});
+    if(!x.ok){setError(x.status===403?t.forbidden:t.unknown);return;}
+   }
+   await readPlaces(true);
+   onDone(fill(point?t.savedMsg:t.createdMsg,{n:names.nameEn}));
+  }finally{setBusy(false);}
+ }
+ const sel=(k:keyof Draft,label:string,opts:[string,string][],noneLabel?:string)=><Field label={label}><select className={styles.rxIn} value={d[k]} onChange={e=>set(k)(e.target.value)}>
+  <option value="">{noneLabel??t.choose}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>;
+ const body=[
+  ()=><div className={styles.rxFields}><Text label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
+   {sel("dept",t.dept+" *",W.en.depts.map((x,k)=>[x,t.depts[k]] as [string,string]))}</div>,
+  ()=><div className={styles.rxFields}>{sel("block",t.block+" *",BLOCKS.map(b=>[b,b] as [string,string]))}{sel("floor",t.floor+" *",FLOORS.map(([en,fr])=>[en,lang==="fr"?fr:en] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
+  ()=><><div className={styles.rxFields}>{sel("doc",t.doctor+" *",(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]))}{sel("nurse",t.nurse,(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]),t.noneOpt)}</div><p className={styles.rxG}>{t.onDuty}</p></>,
+  ()=><><p>{t.always}</p><label className={styles.rxTick}><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
+  ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),[t.pregnantQ,(preg?t.yes:t.no)+(changed.includes("preg")?" "+t.changed:"")]]}/>
+   {point&&<Note tone="warn">{!changed.length?t.nothingChanged:changed.some(k=>k!=="doc"&&k!=="nurse"&&k!=="preg")?t.qrSame:t.qrCard}</Note>}</>];
+ return <div data-reception-point-wizard>
+  <ol className={styles.rxSteps}>{t.steps.map((s,k)=><li key={s} data-now={k===step||undefined} data-done={k<step||undefined}>
+   {point||k<step?<button type="button" className={k===step?"button-primary":"button-secondary"} onClick={()=>{setStep(k);setError("");}}>{k<step?<Check aria-hidden="true"/>:<Pencil aria-hidden="true"/>}<span>{k+1}. {s}</span></button>:<>{k+1}. {s}</>}</li>)}</ol>
+  <section className={styles.rxCard}><h2>{t.steps[step]}</h2>{body[step]()}
+   <div className={styles.rxRow+" "+styles.rxRowEnd}>
+    {step>0&&<button type="button" className="button-secondary" onClick={()=>{setStep(step-1);setError("");}}><ArrowLeft aria-hidden="true"/><span>{t.back}</span></button>}
+    {step<4?<button type="button" className="button-primary" onClick={()=>{const m=check(step);if(m)setError(m);else setStep(step+1);}}><ArrowRight aria-hidden="true"/><span>{t.continue}</span></button>
+     :<button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-point><Check aria-hidden="true"/><span>{point?t.saveChanges:t.create}</span></button>}
+   </div></section>
+  <Error text={error}/>
+ </div>;
+}
+
+/* ---------------- Print preview (the drawn #cx-preview) ---------------- */
+/**
+ * The drawn print preview: a bar with the document name, In platform / To be built, Paper, Language, Print, Export and Close, over the sheet.
+ * The sheet is the platform's own printout (the print page in a frame, or the point's poster or door card); nothing is drawn from sample data.
+ */
+export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:()=>void;onExport?:()=>void;language?:{value:Lang;set:(l:Lang)=>void}}){
+ const [paper,setPaper]=useState(paper0);
+ const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};addEventListener("keydown",k);return()=>removeEventListener("keydown",k);},[onClose]);
+ const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();};
+ return <div className={styles.rxPreview} role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
+  <div className={styles.rxPvBar}><b>{title}</b><span className={styles.rxPvTag}>{t.inPlatform}</span>
+   <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
+   <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as Lang)}><option value="fr">Français</option><option value="en">English</option></select>
+    :<select disabled title={t.langOff} aria-description={t.langOff}><option>FR + EN</option></select>}</label>
+   <button ref={first} type="button" className="button-primary" onClick={print}><Printer aria-hidden="true"/><span>{t.print}</span></button>
+   {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
+    :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
+   <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button></div>
+  <div className={styles.rxPvStage}><article className={styles.rxPvPaper} data-paper={paper}>
+   {src?<iframe ref={frame} className={styles.rxPvFrame} src={src} title={title}/>:children}</article></div>
+ </div>;
+}

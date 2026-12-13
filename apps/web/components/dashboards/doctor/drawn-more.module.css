@@ -1,0 +1,60 @@
+/* The doctor's drawn list pages (2-doctor.html, 13 Dec 2026): the parts DrawnPage does not hold. Values as drawn; colours are existing tokens
+   of the same value (navy #073656, chart-blue, chart-green, chart-amber, border #D9E0E7, border-strong #CBD2D5, muted #526174). */
+/* "Not connected yet": one 13.5px grey line with the dashed circle, inside the drawn block. */
+.none{display:flex;align-items:flex-start;gap:8px;margin:0;padding:6px 2px;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.none svg{width:16px;height:16px;flex:none;margin-top:1px}
+/* Drawn "Other … screens": the 12.5px muted label, then the 32px buttons (0 16px, 1px border-strong, radius 5, 13.5px semibold, chevron 7px before), 6px apart. */
+.other{display:grid;gap:6px;min-width:0}
+.other small{font-size:12.5px;color:var(--muted)}
+.other ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.otherLink{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;text-decoration:none}
+.otherLink:hover{background:var(--surface-subtle)}
+.otherLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.otherLink svg{width:14px;height:14px;flex:none}
+/* Drawn chart row: 12px apart, cards of equal width. */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;min-width:0}
+.chart{display:grid;align-content:start;gap:10px;min-width:0;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.chartTitle{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:700;color:var(--navy)}
+.chartTitle svg{width:18px;height:18px;flex:none}
+/* Count rows: 13.5px, the 10px swatch 8px before the words, the bold figure at the end, the 6px bar under. */
+.rows{display:grid;gap:8px;margin:0}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;font-size:13.5px}
+.row dt{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.row dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.track{grid-column:1/-1;display:block;block-size:6px;border-radius:3px;background:var(--surface-subtle);overflow:hidden}
+.fill{display:block;block-size:100%;border-radius:3px}
+.swatch{display:inline-block;flex:none;inline-size:10px;block-size:10px;border-radius:2px}
+.swatch[data-tone="navy"],.fill[data-tone="navy"]{background:var(--navy)}
+.swatch[data-tone="blue"],.fill[data-tone="blue"]{background:var(--chart-blue)}
+.swatch[data-tone="green"],.fill[data-tone="green"]{background:var(--chart-green)}
+.swatch[data-tone="amber"],.fill[data-tone="amber"]{background:var(--chart-amber)}
+.swatch[data-tone="red"],.fill[data-tone="red"]{background:var(--danger)}
+.swatch[data-tone="grey"],.fill[data-tone="grey"]{background:var(--border-strong)}
+/* Ring: 110px, 6px stroke, the total 22px bold in the middle, the legend beside it. */
+.ringRow{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.ring{inline-size:110px;block-size:110px;flex:none}
+.ringTrack{fill:none;stroke:var(--surface-subtle);stroke-width:6}
+.ringPart{fill:none;stroke-width:6}
+.ringPart[data-tone="navy"]{stroke:var(--navy)}
+.ringPart[data-tone="blue"]{stroke:var(--chart-blue)}
+.ringPart[data-tone="green"]{stroke:var(--chart-green)}
+.ringPart[data-tone="amber"]{stroke:var(--chart-amber)}
+.ringPart[data-tone="red"]{stroke:var(--danger)}
+.ringPart[data-tone="grey"]{stroke:var(--border-strong)}
+.ringTotal{font-size:10px;font-weight:700;fill:var(--text)}
+.legend{display:grid;gap:6px;margin:0;font-size:13.5px;flex:1 1 140px}
+.legend div{display:flex;justify-content:space-between;gap:8px}
+.legend dt{display:flex;align-items:center;gap:8px}
+.legend dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+/* The drawn page's own grid: the drawn 10px between blocks. */
+.page{display:grid;gap:10px;min-width:0}
+/* Drawn kind chips under the tabs (Results inbox): the 32px buttons, the selected one navy. */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Patient cell: the name, and under it "Female · 34 years" at 12.5px muted. */
+.who{display:grid;gap:2px;min-width:0}
+.who small{font-size:12.5px;color:var(--muted)}
+@media(max-width:767px){.otherLink,.chip{min-height:48px}}
+@media(forced-colors:active){.chart,.otherLink,.chip{border-color:CanvasText}}

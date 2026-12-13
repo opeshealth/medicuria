@@ -107,8 +107,8 @@ try{
   const word=(en,fr)=>phone?fr:en;
   const finish=page.getByRole("button",{name:word("Finish consultation","Terminer la consultation"),exact:true});
   const choose=page.getByRole("heading",{name:word("Choose a patient","Choisir un patient"),exact:true});
-  const inProgress=page.getByRole("heading",{name:word("Your consultations in progress","Vos consultations en cours"),exact:true});
-  const resumes=page.getByRole("button",{name:word(/^Resume consultation: /,/^Reprendre la consultation : |^Reprendre la consultation: /)});
+  const inProgress=page.getByRole("heading",{name:word("Open consultations","Consultations ouvertes"),exact:true});
+  const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{
    const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0};});
    assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px");

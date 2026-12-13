@@ -21,7 +21,8 @@ export type PointPlace={door:string|null;block:string|null;floor:string|null};
 const label=(v:unknown)=>typeof v==="string"&&v.trim()?v:null;
 /** One read of every point's place per page load; a save reloads it. */
 let places:Promise<Map<string,PointPlace>|null>|null=null;
-function readPlaces(fresh:boolean){
+/* total-reception: exported so the drawn check-in point steps read and refresh the same door cache. */
+export function readPlaces(fresh:boolean){
  if(!places||fresh)places=fetch("/api/clinical/triage/queue-calls/points",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
   .then(async r=>{
    if(r.status!==200)return null;

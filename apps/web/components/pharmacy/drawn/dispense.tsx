@@ -1,0 +1,159 @@
+"use client";
+/**
+ * The drawing's one dispense drawer (5-pharmacy.html, dispense()): "Give medicine", "Second check" or "Hand over", by where the prescription
+ * stands. Every step is the pharmacy service's own command (the same routes as lib/pharmacy/dispense-in-one.mjs); the service may refuse
+ * any of them and the refusal is shown on the drawer's error line. Safety stays on: the allergy read, the drug interaction screening and its
+ * review (recorded before the release is requested), the controlled-medicine witness, and a different person for the second check.
+ * "Change medicine" opens the existing substitution flow (propose, approve by a different person, reject): kept pending owner decision,
+ * patient safety (the drawing has the button but no substitution screen).
+ */
+import Link from "next/link";
+import {useEffect,useRef,useState} from "react";
+import {AlertTriangle,CircleCheck,FileText,Info,MessageCircleQuestion,Package,PauseCircle,Printer,Replace,ShieldCheck,Undo2,Users} from "lucide-react";
+import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {medicationCall} from "../../../lib/medication/client";
+import {INTERACTION_ACK,type InteractionScreen} from "../../medication/InteractionPanel";
+import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
+import {uuidV4} from "../../../lib/uuid";
+import {StaffPicker} from "../../dashboards/kit";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {stashOrder} from "../task-context";
+import {SUBSTITUTION_VIEW} from "./route";
+import {B,Check,Field,Note,Ok,Tag,css,isId,s,useIo,useRead,useSay,NOT_YET,type Row} from "./kit";
+import {priorityOf,stageOf,statusOf,word,type MedicineNames} from "./data";
+
+type Config=Row[];
+/** Codes of one hospital list in use (pharmacy settings); null while unread. */
+export function codesOf(v:Config|null|"failed",key="DEFAULT"):string[]|null{
+ if(!Array.isArray(v))return null;const body=v.find(r=>r.status==="ACTIVE"&&r.configKey===key)?.body;
+ try{const x=(typeof body==="string"?JSON.parse(body):body) as {codes?:unknown}|undefined;return Array.isArray(x?.codes)?x.codes.map(String):[];}catch{return [];}
+}
+const QTY=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
+
+export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient:string;med:MedicineNames;onDone:(msg:string)=>void;onLabel:(dispenseId:string)=>void}){
+ const {lang,say}=useSay();const {get,post,busy}=useIo();
+ const stage=stageOf(row),orderRef=s(row.orderRef).toLowerCase(),product=s(row.productCode);
+ const stock=useRead<Row[]>("stock");
+ const prep=codesOf(useRead<Config>("config/PREPARATION_CHECKS"));
+ const checks=codesOf(useRead<Config>("config/RECIPIENT_CHECKS"));
+ const dispenseId=isId(row.latestDispenseId)?s(row.latestDispenseId).toLowerCase():"";
+ const d=useRead<Row>(dispenseId?"dispenses/"+dispenseId:null);
+ const disp=d&&d!=="failed"?d:null;
+ const allergy=usePatientAllergyStatus(s(row.patientRef)||null,lang);
+ const [screen,setScreen]=useState<InteractionScreen|null|"failed">(null);
+ useEffect(()=>{if(!isId(orderRef))return;let live=true;void medicationCall<InteractionScreen>("GET","interactionScreen/"+orderRef).then(r=>{if(live)setScreen(r.ok?r.data:"failed");});return()=>{live=false;};},[orderRef]);
+ const [err,setErr]=useState("");
+ const [qty,setQty]=useState(s(row.quantity)),[picked,setPicked]=useState<string[]>([]),[ackInt,setAckInt]=useState(false),[reason,setReason]=useState("");
+ const [to,setTo]=useState(""),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
+ const reviewCmd=useRef("");
+ // FEFO: the batch that expires first with stock for this medicine; its location is where the stock is taken from.
+ const batches=Array.isArray(stock)?stock.filter(b=>s(b.productCode)===product&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
+ const fefo=batches?.[0];
+ const inStock=batches?batches.reduce((n,b)=>n+Number(s(b.available)||"0"),0):null;
+ const refused=(e:string)=>setErr(e==="busy"?"":serverMessage(e,lang));
+ const scr=screen&&screen!=="failed"?screen:null;
+ const witnessNeeded=Boolean(disp?.witnessRequired);
+
+ // Safety notes, as the drawing places them under the patient line.
+ const safety=<>
+  {allergy.status==="present"?<Note tone="danger" icon={AlertTriangle}><b>{say("Allergic to ","Allergique à ")}{allergy.summary}.</b> {say(`Check ${med(product)} against it before giving it, or ask the doctor.`,`Vérifiez ${med(product)} avant de le remettre, ou demandez au médecin.`)}</Note>
+   :allergy.status==="none"?<Note tone="ok" icon={CircleCheck}>{say("Allergy check: nothing found.","Contrôle des allergies : rien trouvé.")}</Note>
+   :<Note tone="warn" icon={AlertTriangle}>{say("Allergies could not be read. Check them with the patient before giving.","Les allergies n’ont pas pu être lues. Vérifiez-les avec le patient avant la remise.")}</Note>}
+  {screen==="failed"&&<Note tone="warn" icon={AlertTriangle}>{say("The interaction check could not be read. Nothing can be released until it is read.","Le contrôle des interactions n’a pas pu être lu. Rien ne peut être libéré avant sa lecture.")}</Note>}
+  {scr?.status==="NOT_CONFIGURED"&&<Note icon={Info}><b>{say("Interaction:","Interaction :")}</b> {say("not configured in this hospital. Nothing was checked.","non configurée dans cet hôpital. Rien n’a été contrôlé.")}</Note>}
+  {scr?.findings.map((f,i)=><Note key={i} tone={scr.blocked?"danger":"warn"} icon={AlertTriangle}><b>{med(product)} + {f.with.map(w=>w.medication).join(", ")}</b>: {stateLabel(f.severity,lang)}.</Note>)}
+  {scr&&stage!=="Ready to hand over"&&!scr.pharmacyReview&&(scr.acknowledgementRequired||(scr.status==="FINDINGS"&&!scr.overrideRequired&&!scr.blocked))&&<Check label={say("I reviewed this interaction","J’ai examiné cette interaction")} checked={ackInt} onChange={setAckInt}/>}
+  {scr&&!scr.pharmacyReview&&scr.overrideRequired&&<Field label={say("Reason to continue","Motif pour continuer")}><select value={reason} onChange={e=>setReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{scr.overrideReasonCodes.map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>}
+ </>;
+ const review=async()=>{
+  if(!scr||scr.status==="CLEAR"||scr.pharmacyReview)return true;
+  const body:Record<string,unknown>={commandId:reviewCmd.current||(reviewCmd.current=uuidV4()),ifVersion:scr.orderVersion};
+  if(scr.acknowledgementRequired)body.acknowledgement=INTERACTION_ACK;
+  if(scr.overrideRequired)body.overrideReasonCode=reason;
+  const r=await medicationCall<unknown>("POST","interactionReview/"+orderRef,body);
+  if(r.ok)return true;if(r.status!==0&&r.status!==503)reviewCmd.current="";refused(r.error);return false;
+ };
+ const afterReview=async(id:string)=>{
+  // Prescribed -> Checked -> Reserved: reserve stock, record the interaction review, ask for the release, record the preparation checks.
+  for(let turn=0;turn<4;turn++){
+   const x=await get<Row>("dispenses/"+id);if(!x){refused("unavailable");return false;}
+   const st=s(x.status);
+   if(st==="PREPARED"||st==="AUTHORIZED")return true;
+   if(st==="RESERVED"){if(!await review())return false;const r=await post("dispenses/"+id+"/release-request",{});if(!r.ok){refused(r.error);return false;}continue;}
+   if(st==="RELEASE_REQUESTED"){const r=await post("dispenses/"+id+"/preparation",{checks:picked});if(!r.ok){refused(r.error);return false;}continue;}
+   refused(st);return false;
+  }
+  return true;
+ };
+
+ // ---- Give medicine (To verify, To prepare) ----
+ const give=async()=>{
+  setErr("");
+  if(scr?.blocked)return setErr(say("An interaction on the hospital's list stops this prescription. It cannot be dispensed.","Une interaction de la liste de l’hôpital arrête cette prescription."));
+  if(screen==="failed"||!scr)return setErr(say("The interaction check must be read first.","Le contrôle des interactions doit d’abord être lu."));
+  if(!scr.pharmacyReview&&scr.status!=="CLEAR"&&(scr.overrideRequired?!reason:!ackInt))return setErr(say("Review the interaction first.","Examinez d’abord l’interaction."));
+  if(!QTY.test(qty)||Number(qty)<=0||(inStock!==null&&Number(qty)>inStock)||Number(qty)>Number(s(row.quantity)||qty))return setErr(say("Quantities must be whole numbers, not above what was asked or what is in stock.","Les quantités ne doivent dépasser ni la demande ni le stock."));
+  if(prep&&prep.some(c=>!picked.includes(c)))return setErr(say("Tick the preparation check.","Cochez le contrôle de préparation."));
+  let id=dispenseId;
+  if(!id||stage==="To verify"){
+   if(!fefo)return setErr(say("No usable batch in stock","Aucun lot utilisable en stock"));
+   const r=await post("dispenses",{orderRef,productCode:product,quantity:qty,unit:s(row.unit),locationCode:s(fefo.locationCode),substitutionId:null});
+   if(!r.ok)return refused(r.error);
+   const list=await get<Row[]>("orders/"+orderRef+"/dispenses");
+   // Only a dispense of this prescription: a list for another order is refused, never acted on.
+   id=s((Array.isArray(list)?list:[]).find(x=>x.status==="RESERVED"&&s(x.orderRef).toLowerCase()===orderRef)?.dispenseId).toLowerCase();
+   if(!id)return refused("unavailable");
+  }
+  if(await afterReview(id))onDone(say("Stock reserved. Sent for second check","Stock réservé. Envoyé au second contrôle"));
+ };
+ // ---- Second check (a different person takes the release decision) ----
+ const second=async()=>{
+  setErr("");if(!c2)return setErr(say("Tick the check.","Cochez le contrôle."));
+  if(!dispenseId)return refused("unavailable");
+  if(s(disp?.status)==="RELEASE_REQUESTED"){if(!await afterReview(dispenseId))return;}
+  const r=await post("dispenses/"+dispenseId+"/release-consumption",{});
+  if(r.ok)onDone(say("Released. Ready to hand over","Libéré. Prêt à remettre"));else refused(r.error);
+ };
+ // ---- Hand over ----
+ const hand=async()=>{
+  setErr("");
+  if(!to||!idc||(witnessNeeded&&!wit)||!ack)return setErr(say("Fill who receives, the identity check"+(witnessNeeded?", the witness":"")+" and tick the instructions.","Indiquez qui reçoit, la vérification d’identité"+(witnessNeeded?", le témoin":"")+" et cochez les instructions."));
+  const r=await post("dispenses/"+dispenseId+"/handover",{recipientRef:to,recipientCheckCode:idc,quantity:s(disp?.quantity)||s(row.quantity),instructionsAcknowledged:ack,witnessId:wit?wit.toLowerCase():null,occurredAt:new Date().toISOString()});
+  if(r.ok){onDone(say("Handed over","Remis"));onLabel(dispenseId);}else refused(r.error);
+ };
+ const release=async()=>{setErr("");const r=await post("dispenses/"+dispenseId+"/reservation-release",{});if(r.ok)onDone(say("Reservation released","Réservation libérée"));else refused(r.error);};
+
+ const second_=stage==="Awaiting second check",ready=stage==="Ready to hand over";
+ const pri=priorityOf(row),st=statusOf(row);
+ const notYet=say(...NOT_YET);
+ const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {s(row.quantity)}<br/><small>{allergy.status==="present"?say("Check the allergy above","Vérifiez l’allergie ci-dessus"):!batches?"…":!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${s(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${s(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
+  {ready||second_?<b>{s(disp?.quantity)||s(row.quantity)}</b>:!fefo&&batches?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock??undefined} value={qty} onChange={e=>setQty(e.target.value)}/></label>}</div>;
+ const actions=<div className={css.bar} style={{marginTop:10}}>
+  <B icon={MessageCircleQuestion} off={notYet}>{say("Ask the doctor","Demander au médecin")}</B>
+  {second_||ready?<B icon={Undo2} off={busy&&notYet} onClick={()=>void release()}>{say("Release reserved stock","Libérer le stock réservé")}</B>:<Link className={css.b} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onClick={()=>stashOrder(row)}
+   aria-label={say("Change medicine: propose, approve or reject a substitution","Changer de médicament : proposer, approuver ou rejeter une substitution")}><Replace aria-hidden="true"/><span>{say("Change medicine","Changer de médicament")}</span></Link>}
+  <B icon={PauseCircle} off={notYet}>{say("Put on hold","Mettre en attente")}</B>
+  <B icon={FileText} off={notYet}>{say("Patient instructions","Conseils au patient")}</B></div>;
+ let form;
+ if(second_)form=<>
+  <Note tone="warn" icon={Users}>{say("Prepared by another pharmacist. A different person must check before hand over.","Préparé par un autre pharmacien. Une autre personne doit contrôler avant la remise.")}</Note>
+  <Field label={say("Second person","Seconde personne")}><select disabled aria-describedby="ph-second-why"><option>{say("You (signed in)","Vous (connecté)")}</option></select></Field><span id="ph-second-why" className={css.srOnly}>{say("The person signed in is recorded as the second person; the service refuses the person who prepared it.","La personne connectée est enregistrée comme seconde personne ; le service refuse celle qui a préparé.")}</span>
+  <Check label={say("Right patient, medicine, dose and expiry checked","Bon patient, médicament, dose et péremption contrôlés")} checked={c2} onChange={setC2}/>
+  <Ok err={err} icon={ShieldCheck} off={busy&&notYet} onClick={()=>void second()}>{say("Release for hand over","Libérer pour la remise")}</Ok></>;
+ else if(ready)form=<>
+  <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
+  <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
+  {witnessNeeded&&<StaffPicker id="ph-wit" label={say("Witness (controlled medicine)","Témoin (médicament contrôlé)")} lang={lang} value={wit} onChange={setWit}/>}
+  <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={setAck}/>
+  <Ok err={err} icon={Printer} off={busy&&notYet} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
+ else form=<>
+  <Field label={say("Reason if you give less","Motif si vous donnez moins")}><select disabled aria-describedby="ph-short-why"><option>{say("Choose…","Choisir…")}</option></select></Field><span id="ph-short-why" className={css.srOnly}>{notYet}</span>
+  {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
+  {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Paramètres.")}</Note>}
+  <Ok err={err} icon={Package} off={(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):notYet)} onClick={()=>void give()}>{say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;
+ return <div data-testid="pharmacy-dispense-drawer">
+  <p>— · {say("— years","— ans")} · — · — · <Tag tone={pri} text={word(lang,pri)}/> <Tag tone={st} text={word(lang,st)}/></p>
+  {safety}{line}{actions}{form}
+ </div>;
+}
+export const drawerTitle=(stage:string,patient:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Remise"):say("Give medicine","Remettre le médicament"))+" · "+patient;
