@@ -548,12 +548,23 @@ const fitsWidth = page => page.evaluate(() => document.documentElement.scrollWid
 /** The control is shown inside the window once scrolled to: not clipped at either side, not covered. */
 async function reachable(locator, what) {
   await locator.waitFor({ state: "visible", timeout: 20000 });
-  await locator.scrollIntoViewIfNeeded();
-  const okay = await locator.evaluate(e => {
-    const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5 && !!hit && (hit === e || e.contains(hit));
-  });
-  must(okay, `${what}: the control is outside the window or covered`);
+  // Panels above the control can still be loading and push it down after the scroll, so scroll and look again for up to 10 s.
+  // The control passes once it is fully inside the window and is what a tap at its centre would reach.
+  let seen = null;
+  for (const until = Date.now() + 10000; ;) {
+    await locator.scrollIntoViewIfNeeded();
+    seen = await locator.evaluate(e => {
+      const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const inside = r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5;
+      const reached = !!hit && (hit === e || e.contains(hit));
+      const box = `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} in ${window.innerWidth}x${window.innerHeight}`;
+      const cover = hit ? `${hit.tagName.toLowerCase()}${hit.id ? "#" + hit.id : ""}${typeof hit.className === "string" && hit.className ? "." + hit.className.split(/\s+/)[0] : ""}` : "nothing";
+      return { okay: inside && reached, why: !inside ? `outside the window (${box})` : `covered by ${cover} (${box})` };
+    });
+    if (seen.okay || Date.now() > until) break;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  must(seen.okay, `${what}: the control is ${seen.why}`);
 }
 
 // --- Triage through the web app's own routes, as the nurse ------------------------------------------------------------------------
@@ -980,15 +991,15 @@ async function ensureDirective(patientId) {
     });
 
     // ---- Step 10 -----------------------------------------------------------------------------------------------------------------------
-    await step("10-phone-french-desktop-english", "Next action visible: French at 375x812 and English at 1280, nurse and doctor", () => doctor?.page, async () => {
+    await step("10-phone-french-desktop-english", "Next action visible: French at 375x812 and English at 1280, nurse and doctor; the nurse's form also at 320 and 1024", () => doctor?.page, async () => {
       const views = [];
-      const look = async (session, lang, phone) => {
+      const look = async (session, lang, phone, width = phone ? 375 : 1280) => {
         const state = await session.ctx.storageState();
         state.cookies = state.cookies.filter(c => !/lang/i.test(c.name));   // the language then follows the browser's
         const ctx = await browser.newContext({ ignoreHTTPSErrors: true, storageState: state, locale: lang === "fr" ? "fr-CA" : "en-CA",
-          ...(phone ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }) });
+          ...(phone ? { viewport: { width, height: 812 }, isMobile: true, hasTouch: true } : { viewport: { width, height: 900 } }) });
         attachRecorder(ctx, session.persona);
-        const page = await ctx.newPage(), tag = `${lang}-${phone ? 375 : 1280}`;
+        const page = await ctx.newPage(), tag = `${lang}-${width}`;
         try {
           if (session.persona === "triagenurse") {
             await page.goto(`${WEB}${ROUTES.assessment}?patient=${D.id}&case=${D.caseId}`, { waitUntil: "domcontentloaded" });
@@ -999,6 +1010,22 @@ async function ensureDirective(patientId) {
             const button = el(el(page, "signCard"), "signSend").first();
             await reachable(button, `nurse ${tag}: Sign and send to the doctor`);
             must((await button.innerText()).trim() === (lang === "fr" ? "Signer et envoyer au médecin" : "Sign and send to the doctor"), `nurse ${tag}: the main action is not in ${lang}`);
+            // The complaint and vital-sign cards have the edges of every other card (they were narrower and indented from 1024px up),
+            // and on a phone no control of the form is smaller than a 44px touch target.
+            const form = await el(page, "assessment").evaluate((s, small) => {
+              const edges = e => { const r = e.getBoundingClientRect(); return `${Math.round(r.left)}..${Math.round(r.right)}`; };
+              // Only the save form's own cards. The screen holds other forms (sending a patient to consultation, the second-clinician
+              // priority, the acuity policy proposal, the escalation reason) that are cards themselves or sit inside one, so a bare
+              // "form > div" also picked up blocks inset by a card's padding and border (16 + 1 px) and reported them as misaligned cards.
+              const saveForm = document.getElementById("m03-s03-complaint")?.closest("form");
+              const cards = [document.getElementById("m03-s03-queue"), ...(saveForm ? saveForm.querySelectorAll(":scope > div") : []), s.querySelector("[data-m03-recorded]"), document.getElementById("m03-s03-sign")].filter(Boolean);
+              const tiny = small ? [...s.querySelectorAll("form :is(input,select,textarea,button), #m03-s03-sign :is(select,button)")]
+                .filter(e => e.getClientRects().length > 0).map(e => [e.id || e.textContent.trim().slice(0, 30), e.getBoundingClientRect()])
+                .filter(([, r]) => r.height < 44 || r.width < 44).map(([id, r]) => `${id} ${Math.round(r.width)}x${Math.round(r.height)}`) : [];
+              return { cards: cards.length, edges: [...new Set(cards.map(edges))], tiny };
+            }, phone);
+            must(form.cards >= 5 && form.edges.length === 1, `nurse ${tag}: the form's cards do not line up with the others: ${form.edges.join(", ")}`);
+            must(form.tiny.length === 0, `nurse ${tag}: controls smaller than 44px on a phone: ${form.tiny.join(", ")}`);
           } else {
             await page.goto(WEB + ROUTES.doctor, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
@@ -1013,6 +1040,7 @@ async function ensureDirective(patientId) {
         } finally { await ctx.close(); }
       };
       for (const session of [nurse, doctor]) { await look(session, "fr", true); await look(session, "en", false); }
+      await look(nurse, "fr", true, 320); await look(nurse, "en", false, 1024);
       return `main action shown inside the window, right language, no sideways scroll: ${views.join(", ")}`;
     });
 
