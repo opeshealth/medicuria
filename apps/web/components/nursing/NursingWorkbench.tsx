@@ -11,21 +11,23 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDialog,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
-import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,FilePen,FileText,Inbox,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
+import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,Eye,FilePen,FileText,History,Inbox,LayoutGrid,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,TriangleAlert,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
-import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,NotYet,PrintRow,drawnStyles,listIn,printButton,ofText,headAction} from "./NursePage";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,drawnStyles,listClass,listIn,matches,printButton,ofText,headAction} from "./NursePage";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
 import {useNurseSheet} from "./NursePrintSheet";
 import {TaskAssignment} from "./TaskAssignment";
-import {MyNursingTasks} from "./MyNursingTasks";
+import {NurseTasksList,initials} from "./NurseTasksList";
+import {NurseHandoverRound,senderOf} from "./NurseHandoverRound";
+import d2 from "./nurse-drawn-2.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
 import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
 import {NURSING_REASONS,isNursingReason,type ReasonContext} from "../../lib/nursing/reason-codes";
@@ -40,7 +42,12 @@ type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const HANDOFF="synq.m10.worklist.encounter";
 const dict={
- en:{dTasks:"Tasks",reportIncident:"Report incident",dHandover:"Handover",accept:"Accept",sendBack:"Send back",notesToAccept:"Notes to accept",acceptSub:"Accept each note, or send it back with a reason",sheetTitle:"Handover sheet",colNote:"Note",colReceived:"Received",colState:"State",waitingAccept:"Waiting",
+ en:{hoNotesTitle:"Shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
+  tWaiting:"Waiting for me",tUnstable:"Unstable patients",tSentOpen:"Sent, not accepted",tAccepted:"Accepted",tilesLabel:"Handover figures",noFigure:"No list yet",
+  hoForMe:"For me",hoSentByMe:"Sent by me",hoHistory:"History",hoTabs:"Handover lists",hoList:"Handovers",hoNumber:"Number",hoShift:"Shift",hoTo:"To",hoPatients:"Patients",hoProgress:"Progress",hoOpen:"Open",me:"Me",
+  stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",sentPickStay:"Choose a patient with Write handover to see the handovers sent for that stay. The service has no list of every handover you sent yet.",
+  historyNotYet:"The history of past handovers is not listed yet: the service has no list of them.",sendBackTitle:"Send this note back",sendBackReason:"Reason",chooseReasonFirst:"Choose a reason first.",
+  dTasks:"Tasks",reportIncident:"Report incident",dHandover:"Handover",accept:"Accept",sendBack:"Send back",notesToAccept:"Notes to accept",acceptSub:"Accept each note, or send it back with a reason",sheetTitle:"Handover sheet",colNote:"Note",colReceived:"Received",colState:"State",waitingAccept:"Waiting",
   sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
   openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
   ok:"Saved.",refused:"Action refused: ",invalid:"Check the entered values.",
@@ -54,13 +61,18 @@ const dict={
   submit:"Submit handover",inbox:"My handover inbox",acknowledge:"Acknowledge handover",reject:"Reject",newHandover:"New handover",handoverNote:"A handover is complete only after the designated receiving nurse acknowledges it.",
   pickInpatient:"Patient in a bed on this ward",select:"Select",chooseWard:"Choose a ward, then the patient.",noInpatient:"No patient holds a bed on this ward.",bed:"Bed",patientName:"Patient",chosenPatient:"Patient from the worklist",changePatient:"Change patient",chosenTask:"Task from the worklist",chooseTask:"Choose a task",
   plans:"Care plans of this stay",noPlans:"No care plan for this stay yet.",choosePlan:"Choose a care plan",saveDraft:"Save draft changes",planDetails:"Care plan content",targetDate:"Target date for these goals",currentContent:"Plan content",created:"created",
-  newTask:"New care task",taskPolicy:"Task category",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"The hospital has not set up task categories yet, so tasks cannot be created. Ask the administrator.",
+  newTask:"New care task",newTaskBtn:"New task",taskPolicy:"Task category",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"The hospital has not set up task categories yet, so tasks cannot be created. Ask the administrator.",
   routine:"Routine",urgent:"Urgent",asap:"As soon as possible",stat:"Immediate",outcome:"Outcome",assignment:"Assignment and cancellation",unassigned:"Not assigned",isAssigned:"Assigned",critical:"Critical",needsCheck:"Needs independent verification",escalated:"Escalated",
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
- fr:{dTasks:"Tâches",reportIncident:"Signaler un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note, ou renvoyez-la avec un motif",sheetTitle:"Feuille de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
-  sub01:"Ce que vous devez faire, et ce que vous avez demandé aux autres",sub04:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la feuille de relève",
+ fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
+  tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
+  hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
+  stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",sentPickStay:"Choisissez un patient avec « Écrire la transmission » pour voir les transmissions envoyées pour ce séjour. Le service n’a pas encore la liste de toutes vos transmissions envoyées.",
+  historyNotYet:"L’historique des transmissions n’est pas encore listé : le service n’en a pas la liste.",sendBackTitle:"Renvoyer cette note",sendBackReason:"Motif",chooseReasonFirst:"Choisissez d’abord un motif.",
+  dTasks:"Tâches",reportIncident:"Déclarer un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note ou renvoyez-la avec un motif",sheetTitle:"Feuille de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
+  sub01:"Ce que vous devez faire et ce que vous avez demandé",sub04:"Transmettez vos patients en sécurité. Rien n'est transmis avant acceptation.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la fiche de transmission",
   openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
   ok:"Enregistré.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
   ward:"Service",patient:"Patient",task:"Tâche de soins",assignee:"Infirmier assigné",receiver:"Infirmier destinataire",
@@ -73,7 +85,7 @@ const dict={
   submit:"Soumettre la transmission",inbox:"Ma boîte de transmissions",acknowledge:"Accuser réception",reject:"Rejeter",newHandover:"Nouvelle transmission",handoverNote:"Une transmission n'est terminée qu'après l'accusé de réception de l'infirmier destinataire désigné.",
   pickInpatient:"Patient alité dans ce service",select:"Choisir",chooseWard:"Choisissez un service, puis le patient.",noInpatient:"Aucun patient n’occupe un lit dans ce service.",bed:"Lit",patientName:"Patient",chosenPatient:"Patient de la liste de travail",changePatient:"Changer de patient",chosenTask:"Tâche de la liste de travail",chooseTask:"Choisir une tâche",
   plans:"Plans de soins de ce séjour",noPlans:"Aucun plan de soins pour ce séjour.",choosePlan:"Choisir un plan de soins",saveDraft:"Enregistrer le brouillon",planDetails:"Contenu du plan de soins",targetDate:"Date cible de ces objectifs",currentContent:"Contenu du plan",created:"créé",
-  newTask:"Nouvelle tâche de soins",taskPolicy:"Catégorie de tâche",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"L’hôpital n’a pas encore défini de catégories de tâches ; aucune tâche ne peut être créée. Contactez l’administrateur.",
+  newTask:"Nouvelle tâche de soins",newTaskBtn:"Nouvelle tâche",taskPolicy:"Catégorie de tâche",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"L’hôpital n’a pas encore défini de catégories de tâches ; aucune tâche ne peut être créée. Contactez l’administrateur.",
   routine:"Courante",urgent:"Urgente",asap:"Dès que possible",stat:"Immédiate",outcome:"Résultat",assignment:"Assignation et annulation",unassigned:"Non assignée",isAssigned:"Assignée",critical:"Critique",needsCheck:"Vérification indépendante requise",escalated:"Escaladée",
   refHint:"La liste du personnel n’a pas pu être chargée. Saisissez la référence délivrée par l’hôpital.",reasonHint:"Majuscules, chiffres et traits de soulignement.",openTasks:"Tâches en cours à transmettre",noOpenTasks:"Aucune tâche en cours pour ce séjour.",sent:"Transmissions de ce séjour",noHandovers:"Aucune transmission ne vous attend.",noSent:"Aucune transmission pour ce séjour.",withdraw:"Retirer",submittedAt:"Envoyée",
   reviewQueue:"Plans en attente de publication ou de revue",noReview:"Aucun plan en attente.",openPlan:"Ouvrir le plan",closePlan:"Clôturer le plan de soins",complete:"Terminer le plan",cancelPlan:"Annuler le plan",
@@ -246,6 +258,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [focusHandoverId,setFocusHandoverId]=useState("");
  // "New handover" opens the SBAR form in the detail panel over the inbox; a submitted handover closes it.
  const [handoverOpen,setHandoverOpen]=useState(false);
+ // Drawn Handover page: the search and sort of "notes to accept", the tab under the figures, the handover opened with "Open", and "Send back" with its reason.
+ const [hoQuery,setHoQuery]=useState(""),[hoSort,setHoSort]=useState<{key:"patient"|"note"|"from"|"state";dir:1|-1}>({key:"patient",dir:1});
+ const [hoTab,setHoTab]=useState<"me"|"sent"|"history">("me"),[hoOpenId,setHoOpenId]=useState("");
+ const [sendBack,setSendBack]=useState<{h:Json;reason:string;error:string}|null>(null);
  const [changingStay,setChangingStay]=useState(false);
  const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
  // V497: the open tasks and due doses the sender carries over to the receiving nurse (HandoverCarryOver).
@@ -368,9 +384,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
-   {(view==="M10-S01"||view==="M10-S03")&&!locked&&<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTask}</a>}
+   {(view==="M10-S01"||view==="M10-S03")&&!locked&&<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>}
    {(view==="M10-S01"||view==="M10-S03")&&<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>}
-   {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Pencil aria-hidden="true"/>{t.newHandover}</button>}
+   {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   <p className={styles.warning} role="note">{t.gated}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -403,9 +419,45 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
+ // Drawn Handover page (3-nurse.html): the notes to accept come first, then "Print handover sheet" and "From today's ward round", then the page head.
+ const staff=useStaffDirectory();
+ const staffName=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":"—");
+ const hoOpen=(received.rows??[]).find(h=>str(h.handoverId)===hoOpenId)??null;
+ /** Written, sent, read, accepted: from the handover's own status (a note in the inbox is written and sent; acknowledged is accepted). */
+ const progress=(h:Json)=>{const st=str(h.status),done=[true,true,st==="ACKNOWLEDGED",st==="ACKNOWLEDGED"],words=[t.stWritten,t.stSent,t.stRead,t.stAccepted],last=done.lastIndexOf(true);
+  return <div><ol className={d2.steps} aria-label={t.hoProgress}>{words.map((w,i)=><li key={w}><span className={d2.step} data-done={done[i]||undefined} title={w}>{done[i]?<Check aria-hidden="true"/>:null}<span className="visually-hidden">{w}{done[i]?" ✓":""}</span></span></li>)}</ol><span className={d2.stepWord}>{words[last]}</span></div>;};
+ const hoKey=(h:Json):string=>hoSort.key==="patient"?patientName(h.patientId):hoSort.key==="note"?str(h.situation):hoSort.key==="from"?staffName(senderOf(h)):t.waitingAccept;
+ const hoShown=(received.rows??[]).filter(h=>matches(hoQuery,patientName(h.patientId),str(h.situation),staffName(senderOf(h)))).sort((a,b)=>hoKey(a).localeCompare(hoKey(b),lang)*hoSort.dir);
+ const hoHead=(k:typeof hoSort.key,label:string)=><SortHead label={label} on={hoSort.key===k} dir={hoSort.dir===1?"asc":"desc"} onSort={()=>setHoSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
+ const hoTop=<>
+  <section className={d2.notesCard} aria-labelledby="ho-notes-title" data-handover-notes="">
+   <h2 id="ho-notes-title">{t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
+   {side(received,t.noHandovers,rows=><>
+    <ListTools lang={lang} query={hoQuery} onQuery={setHoQuery} shown={hoShown.length} total={rows.length} label={t.hoSearch}/>
+    <div className={listIn}><table className={listClass}>
+     <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col">{t.hoAction}</th></tr></thead>
+     <tbody>{hoShown.map(h=>{const id=str(h.handoverId),name=patientName(h.patientId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
+      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(who[str(h.patientId)]?.name??"")}</span><b>{name}</b></span></td>
+      <td data-label={t.colNote}>{str(h.situation)||"—"}</td>
+      <td data-label={t.hoFrom}>{staffName(senderOf(h))}</td>
+      <td data-label={t.hoState}><span className={d2.pill} data-tone="warn">{t.waitingAccept}</span></td>
+      <td data-label={t.hoAction} data-action=""><div className={d2.acts}>
+       <button type="button" className={"button-secondary "+d2.rowBtn} disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+id,"handovers/"+id+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.accept}</button>
+       <button type="button" className={"button-secondary "+d2.rowBtn} disabled={busy} onClick={()=>setSendBack({h,reason:"",error:""})}><Undo2 aria-hidden="true"/>{t.sendBack}</button>
+      </div></td>
+     </tr>;})}</tbody></table></div>
+   </>)}
+  </section>
+  <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
+  {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
+   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
+  <NurseHandoverRound lang={lang}/>
+ </>;
  return <section className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
+  {view==="M10-S04"&&!locked&&hoTop}
   {head}
-  {!locked?<section className={styles.context} aria-label={t.context}>
+  {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
+  {!locked&&(ok(f.patient)||(view!=="M10-S03"&&view!=="M10-S04"))?<section className={styles.context} aria-label={t.context}>
    {f.patient&&ok(f.patient)?<>
     <div id="nw-pat" data-patient={f.patient}>
      <PatientBanner name={patientName(f.patient)} allergy={allergyStatus} lang={lang}/>
@@ -493,8 +545,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    </form>:null}
   </div>}
 
+  {/* Drawn Tasks (3-nurse.html): figures, tabs, the list with its chips and the charts. A task opened from the list opens in the task panel below. */}
+  {view==="M10-S03"&&!locked&&<NurseTasksList lang={lang} onOpen={row=>openContext(row,"M10-S03")} onChanged={()=>setTick(n=>n+1)}/>}
   {view==="M10-S03"&&!locked&&<div className={styles.panel}>
-   <section className={styles.mineTasks} aria-label={t.mine} data-nursing-my-tasks><MyNursingTasks heading={false}/></section>
    <form className="form-stack" noValidate onSubmit={noSubmit}>
     <FormSection legend={t.task}>
      <Field lang={lang} label={t.chooseTask} required><select disabled={dirty} id="nw-task" value={f.task} onChange={e=>{const row=taskOptions.find(r=>r.taskId===e.target.value);if(row)openContext(row,"M10-S03");else if(!e.target.value)set("task")("");}}>
@@ -531,28 +584,61 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    </form>
   </div>}
 
-  {view==="M10-S04"&&!locked&&<div className={styles.panel}>
-   <p role="note">{t.handoverNote}</p>
-   <h2>{t.notesToAccept}{received.rows?` (${received.rows.length})`:""}</h2><p className={styles.muted}>{t.acceptSub}</p>
-   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
-   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
-    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
-   {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=>{
-    const focused=focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
-    const hPat=str(h.patientId),hEnc=str(h.encounterId);
-    return <li className={styles.revision} key={str(h.handoverId)} data-focused={focused||undefined}>
-     <h3><Inbox aria-hidden="true"/> {patientName(h.patientId)}</h3>
-     <p>{t.submittedAt} {when(h.submittedAt)}</p>
-     <HandoverCarryOverSummary handover={h}/>
-     {sbar(h)}
+  {view==="M10-S04"&&!locked&&<>
+   <ul className={d2.tiles} aria-label={t.tilesLabel} data-handover-tiles="">
+    {([[t.tWaiting,received.rows?received.rows.length:null,Inbox],[t.tUnstable,null,TriangleAlert],[t.tSentOpen,null,Send],[t.tAccepted,null,CircleCheck]] as const).map(([label,value,Icon])=>
+     <li key={label} className={d2.tile}><span aria-hidden="true"><Icon/></span><div><small>{label}</small><b>{value??"—"}</b>{value===null&&<span className="visually-hidden">{t.noFigure}</span>}</div></li>)}
+   </ul>
+   <div className={d2.boxTabs} role="tablist" aria-label={t.hoTabs}>
+    {([["me",t.hoForMe,LayoutGrid,received.rows?.length],["sent",t.hoSentByMe,Send,f.encounter?stayHandovers.rows?.length:undefined],["history",t.hoHistory,History,undefined]] as const).map(([k,label,Icon,n])=>
+     <button key={k} id={"ho-tab-"+k} type="button" role="tab" aria-selected={hoTab===k} aria-controls="ho-panel" className={d2.boxTab} onClick={()=>setHoTab(k)}><Icon aria-hidden="true"/>{label}{typeof n==="number"?" ("+n+")":""}</button>)}
+   </div>
+   <section id="ho-panel" role="tabpanel" aria-labelledby={"ho-tab-"+hoTab} className={d2.hoCard} data-handover-list="">
+    <div className={d2.hoHead}><span aria-hidden="true"><LayoutGrid/></span><h2>{t.hoList}</h2></div>
+    {hoTab==="me"?side(received,t.noHandovers,rows=><div className={listIn}><table className={listClass}>
+     <thead><tr><th scope="col">{t.hoNumber}</th><th scope="col">{t.hoShift}</th><th scope="col">{t.hoFrom}</th><th scope="col">{t.hoTo}</th><th scope="col">{t.hoPatients}</th><th scope="col">{t.hoProgress}</th><th scope="col">{t.hoAction}</th></tr></thead>
+     <tbody>{rows.map(h=>{const id=str(h.handoverId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
+      <td data-label={t.hoNumber}><span title={t.noFigure}>—</span></td>
+      <td data-label={t.hoShift}>{when(h.submittedAt)}</td>
+      <td data-label={t.hoFrom}>{staffName(senderOf(h))}</td>
+      <td data-label={t.hoTo}>{t.me}</td>
+      <td data-label={t.hoPatients}>{patientName(h.patientId)}</td>
+      <td data-label={t.hoProgress}>{progress(h)}</td>
+      <td data-label={t.hoAction}><button type="button" className={"button-primary "+d2.rowBtn} onClick={()=>setHoOpenId(id)}><Eye aria-hidden="true"/>{t.hoOpen}</button></td>
+     </tr>;})}</tbody></table></div>)
+    :hoTab==="sent"?(f.encounter?<>
+     <div className="form-stack"><FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection></div>
+     {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}</p>{progress(h)}{sbar(h)}
+      {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}
+    </>:<p className={d2.quiet} role="status">{t.sentPickStay}</p>)
+    :<p className={d2.quiet} role="status">{t.historyNotYet}</p>}
+   </section>
+   {/* "Open": the whole note (SBAR, what is carried over), with Accept, Send back, the chart and printing. */}
+   <DetailPanel open={!!hoOpen} onClose={()=>setHoOpenId("")} title={hoOpen?patientName(hoOpen.patientId):t.hoList} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+    {hoOpen&&<>
+     <p>{t.submittedAt} {when(hoOpen.submittedAt)} · {t.hoFrom} {staffName(senderOf(hoOpen))}</p>
+     {progress(hoOpen)}
+     <HandoverCarryOverSummary handover={hoOpen}/>
+     {sbar(hoOpen)}
      <div className={styles.actions}>
-      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.accept}</button>
-      <button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.reject,h.patientId,()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason}),true)}><X aria-hidden="true"/>{t.sendBack}</button>
-      {ok(hPat)&&<PatientTaskLink screen="M05-S01" patient={hPat} encounter={ok(hEnc)?hEnc:null} className={styles.linkAction}><FileText aria-hidden="true"/>{t.chart}</PatientTaskLink>}
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,hoOpen.patientId,()=>void act("ho-ack-"+str(hoOpen.handoverId),"handovers/"+str(hoOpen.handoverId)+"/acknowledge",{},async()=>setHoOpenId("")))}><Check aria-hidden="true"/>{t.accept}</button>
+      <button type="button" disabled={busy} onClick={()=>setSendBack({h:hoOpen,reason:"",error:""})}><Undo2 aria-hidden="true"/>{t.sendBack}</button>
+      {ok(str(hoOpen.patientId))&&<PatientTaskLink screen="M05-S01" patient={str(hoOpen.patientId)} encounter={ok(str(hoOpen.encounterId))?str(hoOpen.encounterId):null} className={styles.linkAction}><FileText aria-hidden="true"/>{t.chart}</PatientTaskLink>}
       <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
      </div>
-    </li>;
-   })}</ul>)}
+    </>}
+   </DetailPanel>
+   <InFrontDialog open={sendBack!==null} onClose={()=>setSendBack(null)} title={t.sendBackTitle} icon={Undo2} lang={lang} busy={busy} size="simple"
+    patient={sendBack&&ok(str(sendBack.h.patientId))?{name:patientName(sendBack.h.patientId)}:undefined}>
+    {sendBack&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const reason=sendBack.reason;
+      if(!isNursingReason("handover",reason)){setSendBack({...sendBack,error:t.chooseReasonFirst});return;}
+      const h=sendBack.h;setSendBack(null);void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:reason},async()=>setHoOpenId(""));}}>
+     <p>{str(sendBack.h.situation)}</p>
+     <Field lang={lang} label={t.sendBackReason} required><select id="ho-back-reason" value={sendBack.reason} required onChange={e=>setSendBack(x=>x&&{...x,reason:e.target.value,error:""})}><option value="">{t.chooseReason}</option>{NURSING_REASONS.handover.map(r=><option key={r.code} value={r.code}>{lang==="fr"?r.fr:r.en}</option>)}</select></Field>
+     {sendBack.error&&<p role="alert" className={d2.alert}>{sendBack.error}</p>}
+     <div className={styles.actions}><button type="submit" className={styles.primaryAction}><Undo2 aria-hidden="true"/>{t.sendBack}</button></div>
+    </form>}
+   </InFrontDialog>
    <DetailPanel open={handoverOpen} onClose={()=>setHandoverOpen(false)} title={t.newHandover} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
    {notice&&<p className={styles.notice} role="status">{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!handoverReady)return;
@@ -604,12 +690,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} primaryClassName={styles.primaryAction} busy={busy} disabled={!handoverReady}/>
    </form>
    </DetailPanel>
-   <div className="form-stack">
-    <FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection>
-   </div>
-   {f.encounter?<><h2>{t.sent}</h2>{side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}</p>{sbar(h)}
-    {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}</>:null}
-  </div>}
+  </>}
 
   {view==="M10-S05"&&!locked&&<div className={styles.panel}>
    <h2>{t.reviewQueue}</h2>

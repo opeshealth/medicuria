@@ -275,6 +275,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  };
  const doctorPage=physician?doctorPages[screenId]:undefined;
  if(doctorPage)return <DrawnFirst drawn={doctorPage.drawn} existing={doctorPage.existing} drawnLabel={{en:doctorPage.en,fr:doctorPage.fr}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
+ // Nurse "Patients" (3-nurse.html): the drawn patient search first, without Register patient and charts; the existing identity screen stays the second tab.
+ if(nurse&&screenId==="M01-S01")return <DrawnFirst drawn={<DoctorPatientsPage role="nurse"/>} existing={<PatientIdentityPanel screen="M01-S01"/>} drawnLabel={{en:"Patients",fr:"Patients"}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;

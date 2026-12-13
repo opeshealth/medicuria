@@ -1,0 +1,99 @@
+"use client";
+/**
+ * Parts of the drawn Inpatients page (3-nurse.html, menu "Inpatients") that need a read per stay:
+ * - useStayPlans: each stay's ward-check list (M10 encounters/{id}/ward-checks), which carries the reason for admission ("In for") and the
+ *   doctor's orders; the same read as the ward round, four at a time.
+ * - InpatientCarePlans: the "Care plans" card. Each stay's plans (encounters/{id}/care-plans), then each plan (care-plans/{id}) for the problem
+ *   and review date written in its latest revision. DRAFT is "Draft", REVISED (a revision waits for a second nurse) is "To review", ACTIVE is
+ *   "Published". Reads only; writing and approving stay on the care plan screens.
+ */
+import {useEffect,useMemo,useState} from "react";
+import {ClipboardList,FolderOpen} from "lucide-react";
+import {nursingCall} from "../../lib/nursing/client";
+import {showDate} from "../../lib/facility-profile";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {readWardChecks,type NursingCall,type Plan} from "./ward-round.mjs";
+import {ListTools,drawnStyles,listClass,matches} from "./NursePage";
+import d2 from "./nurse-drawn-2.module.css";
+
+type Lang="en"|"fr";
+const MAX_STAYS=40,MAX_PLANS=40;
+async function pool<T>(items:T[],run:(x:T)=>Promise<void>,size=4){const queue=[...items];await Promise.all(Array.from({length:Math.min(size,queue.length)},async()=>{for(let x=queue.shift();x!==undefined;x=queue.shift())await run(x);}));}
+
+/** Ward-check plan of each stay, keyed by encounter id; a stay not read yet is missing from the map. */
+export function useStayPlans(encounterIds:readonly string[]):Record<string,Plan>{
+ const key=[...new Set(encounterIds)].slice(0,MAX_STAYS).join(",");
+ const [plans,setPlans]=useState<Record<string,Plan>>({});
+ useEffect(()=>{
+  if(!key)return;
+  let live=true;
+  void pool(key.split(","),async id=>{const p=await readWardChecks(nursingCall as unknown as NursingCall,id);if(live)setPlans(m=>({...m,[id]:p}));});
+  return()=>{live=false;};
+ },[key]);
+ return plans;
+}
+
+export const INPATIENT_TEXT={
+ en:{day:"day {n}",freeBeds:"Beds",free:"Free: {l}",noFree:"Free: none",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
+  patient:"Patient",problem:"Problem",review:"Review",state:"State",action:"Action",openPlan:"Open plan",all:"All",published:"Published",toReview:"To review",draft:"Draft",
+  noPlans:"No care plan is written for the patients on this ward.",reading:"Reading the care plans…",unread:"Some care plans could not be read.",search:"Search patient or problem"},
+ fr:{day:"jour {n}",freeBeds:"Lits",free:"Libres : {l}",noFree:"Libres : aucun",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve",
+  patient:"Patient",problem:"Problème",review:"Révision",state:"État",action:"Action",openPlan:"Ouvrir le plan",all:"Tous",published:"Publié",toReview:"À réviser",draft:"Brouillon",
+  noPlans:"Aucun plan de soins n’est rédigé pour les patients de ce service.",reading:"Lecture des plans de soins…",unread:"Certains plans de soins n’ont pas pu être lus.",search:"Chercher un patient ou un problème"},
+} as const;
+
+type Stay={patientId:string;encounterId:string;where:string};
+type PlanRow={planId:string;patientId:string;encounterId:string;where:string;status:string;title:string;reviewDate:string|null};
+const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
+const kindOf=(status:string)=>status==="ACTIVE"?"published":status==="REVISED"?"toReview":status==="DRAFT"?"draft":"other";
+
+export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang;stays:Stay[];nameOf:(id:string)=>string;refOf:(id:string)=>string;initials:(name:string)=>string}){
+ const t=INPATIENT_TEXT[lang];
+ const [rows,setRows]=useState<PlanRow[]|null>(null),[failed,setFailed]=useState(false);
+ const [query,setQuery]=useState(""),[chip,setChip]=useState("all");
+ const key=stays.slice(0,MAX_STAYS).map(s=>s.encounterId+"|"+s.patientId+"|"+s.where).join(",");
+ useEffect(()=>{
+  let live=true;setRows(null);setFailed(false);
+  const list=key?key.split(",").map(x=>{const [encounterId,patientId,where]=x.split("|");return {encounterId,patientId,where} as Stay;}):[];
+  void (async()=>{
+   const found:PlanRow[]=[];let bad=false;
+   await pool(list,async s=>{const r=await nursingCall("GET","encounters/"+s.encounterId+"/care-plans");
+    if(!r.ok){bad=true;return;}
+    const plans=Array.isArray(r.data.carePlans)?r.data.carePlans:[];
+    for(const p of plans.map(obj))if(typeof p.planId==="string"&&p.status!=="COMPLETED"&&p.status!=="CANCELLED")found.push({planId:p.planId,patientId:s.patientId,encounterId:s.encounterId,where:s.where,status:String(p.status??""),title:"",reviewDate:null});});
+   await pool(found.slice(0,MAX_PLANS),async row=>{const r=await nursingCall("GET","care-plans/"+row.planId);
+    if(!r.ok){bad=true;return;}
+    const revs=Array.isArray(r.data.revisions)?r.data.revisions.map(obj):[];
+    const content=obj(revs[revs.length-1]?.content);
+    row.title=typeof content.title==="string"?content.title:"";
+    row.reviewDate=typeof content.reviewDate==="string"?content.reviewDate:null;});
+   if(live){setRows(found);setFailed(bad);}
+  })();
+  return()=>{live=false;};
+ },[key]);
+ const chips=useMemo(()=>{const all=rows??[];const n=(k:string)=>all.filter(r=>kindOf(r.status)===k).length;
+  return [{id:"all",label:t.all,count:all.length},{id:"published",label:t.published,count:n("published")},{id:"toReview",label:t.toReview,count:n("toReview")},{id:"draft",label:t.draft,count:n("draft")}];},[rows,t]);
+ const shown=(rows??[]).filter(r=>(chip==="all"||kindOf(r.status)===chip)&&matches(query,nameOf(r.patientId),r.title,r.where));
+ const word=(s:string)=>{const k=kindOf(s);return k==="other"?s:t[k as "published"|"toReview"|"draft"];};
+ const tone=(s:string)=>{const k=kindOf(s);return k==="published"?"ok":k==="toReview"?"warn":undefined;};
+ return <section className={drawnStyles.listCard} aria-labelledby="nurse-care-plans-h" data-nurse-care-plans="">
+  <h2 id="nurse-care-plans-h"><ClipboardList aria-hidden="true"/>{t.carePlans}</h2><small>{t.carePlansSub}</small>
+  {rows===null?<p className={d2.quiet} role="status">{t.reading}</p>
+   :!rows.length?<p className={d2.quiet} role="status">{failed?t.unread:t.noPlans}</p>
+   :<>
+    <ListTools lang={lang} query={query} onQuery={setQuery} shown={shown.length} total={rows.length} chips={chips} chip={chip} onChip={setChip} label={t.search}/>
+    {failed&&<p className={d2.quiet} role="status">{t.unread}</p>}
+    <table className={listClass}>
+     <caption className="visually-hidden">{t.carePlans}</caption>
+     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.problem}</th><th scope="col">{t.review}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+     <tbody>{shown.map(r=>{const name=nameOf(r.patientId);return <tr key={r.planId}>
+      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{[refOf(r.patientId),r.where].filter(Boolean).join(" · ")}</small></span></span></td>
+      <td data-label={t.problem}>{r.title||"—"}</td>
+      <td data-label={t.review}>{r.reviewDate?showDate(r.reviewDate,lang):"—"}</td>
+      <td data-label={t.state}><span className={d2.pill} data-tone={tone(r.status)}>{word(r.status)}</span></td>
+      <td data-label={t.action} data-action=""><PatientTaskLink screen="M10-S02" patient={r.patientId} encounter={r.encounterId} className={"button-secondary "+d2.rowBtn}><FolderOpen aria-hidden="true"/>{t.openPlan}</PatientTaskLink></td>
+     </tr>;})}</tbody>
+    </table>
+   </>}
+ </section>;
+}

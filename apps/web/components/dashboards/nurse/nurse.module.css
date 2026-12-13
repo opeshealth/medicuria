@@ -326,3 +326,7 @@ a.tile:hover{border-color:var(--navy)}
  .alertZone [data-critical-alert]>a{width:100%;justify-content:center;min-height:48px}
 }
 @media(forced-colors:active){.greet,.kpi,.card,.tile,.pill,.calmBar,.alertZone [data-critical-alert]{border-color:CanvasText}}
+/* Drawn Inpatients page (3-nurse.html): the free beds line under the list, one doctor's order per line, and the print button row. */
+.freeLine{margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:14px}
+.orderLine{display:block}
+.printRow{display:flex;justify-content:flex-start;margin:0 0 12px}

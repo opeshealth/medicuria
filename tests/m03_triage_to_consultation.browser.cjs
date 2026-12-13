@@ -99,7 +99,7 @@ const SELECTORS = {
   shellLangFr: { owner: F.shell, css: "header", role: "button", name: /^FR,/ },
   // Nurse: triage queue
   triageQueue: { owner: F.triageQueue, css: '[data-real-screen-id="M03-S01"]' },
-  triageStart: { owner: F.triageQueue, role: "button", name: /^(Start assessment|Commencer l'évaluation)$/ },
+  triageStart: { owner: F.triageQueue, role: "button", name: /^(Triage|Start assessment|Commencer l'évaluation)$/ },
   triageContinue: { owner: F.triageQueue, role: "link", name: /^(Continue assessment|Poursuivre l'évaluation)$/ },
   // Nurse: triage assessment, sign and send
   assessment: { owner: F.assessment, css: 'section[data-m03-assessment="M03-S03"]' },

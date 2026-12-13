@@ -7,9 +7,17 @@
  * Reads: with nothing typed, the doctor's patients of today: those in the consultation queue (/api/clinical/triage/consultation/queue) and those
  * admitted under the doctor (/api/beds/proxy/encounter-worklist-mine). With two letters or more typed, the hospital's patient search (the same
  * registry search as the bar's search). Names, sex and age come from the registry; the record number shows when the search sends one.
+ *
+ * role "nurse" (3-nurse.html, menu "Patients"): the same page without "Register patient" and without the charts; "Open record" stands in the
+ * card head; the list shows "{n} of {t}" and pages of eight (Previous, Page x / y, Next). With nothing typed it lists the nurse's patients of
+ * today: those waiting in the facility triage queue (/api/clinical/triage/facility-queue) and those in the beds assigned to the nurse this shift
+ * (/api/beds/proxy/my-shift-assignments).
  */
 import {useEffect,useMemo,useState} from "react";
-import {BarChart3,FileHeart,IdCard,PieChart,Search,ShieldCheck,Siren,User,UserPlus,UserRound,Users,CalendarDays,Activity,MousePointerClick,FolderOpen} from "lucide-react";
+import Link from "next/link";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {SOURCES,parserFor} from "../../../../lib/dashboards/nurse.mjs";
+import {BarChart3,ChevronLeft,ChevronRight,FileHeart,IdCard,PieChart,Search,ShieldCheck,Siren,User,UserPlus,UserRound,Users,CalendarDays,Activity,MousePointerClick,FolderOpen} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
@@ -37,12 +45,12 @@ const TEXT={
   openRecord:"Open record",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",today:"Today",
   showing:"Showing {a}–{b} of {n}",none:"None of your patients today.",noHit:"No patient found.",searching:"Searching…",searchFailed:"The search could not be run. Try again.",
   srcQueue:"consultation queue",srcMine:"your admitted patients",charts:"Patient charts",bySex:"My patients today by sex",byAge:"By age",female:"Female",male:"Male",notRecorded:"Not recorded",patients:"patients",
-  mrn:"MRN: {m}"},
+  mrn:"MRN: {m}",ofN:"{a} of {b}",prev:"Previous",next:"Next",page:"Page {p} / {n}",pages:"Pages of the list",srcTriage:"triage queue",srcBeds:"your beds this shift",searchNurse:"Search patient or MRN"},
  fr:{title:"Patients",line:"Recherche de patient · Par nom, n° de dossier ou téléphone",top:"Pages des patients",tabs:"Pages des patients",list:"Recherche de patient",search:"Rechercher par nom, n° de dossier ou téléphone",
   openRecord:"Ouvrir le dossier",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",today:"Aujourd’hui",
   showing:"Affichage de {a} à {b} sur {n}",none:"Aucun de vos patients aujourd’hui.",noHit:"Aucun patient trouvé.",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",
   srcQueue:"file de consultation",srcMine:"vos patients hospitalisés",charts:"Graphiques des patients",bySex:"Mes patients du jour par sexe",byAge:"Par âge",female:"Femme",male:"Homme",notRecorded:"Non renseigné",patients:"patients",
-  mrn:"N° de dossier : {m}"},
+  mrn:"N° de dossier : {m}",ofN:"{a} sur {b}",prev:"Précédent",next:"Suivant",page:"Page {p} / {n}",pages:"Pages de la liste",srcTriage:"file de triage",srcBeds:"vos lits de cette garde",searchNurse:"Rechercher un patient ou un n° de dossier"},
 } as const;
 export const PATIENT_TOP=[
  {id:"M32-S02",icon:ShieldCheck,label:{en:"Consent",fr:"Consentement"}},
@@ -55,14 +63,24 @@ export const PATIENT_TABS=[
  {id:"M01-S03",icon:IdCard,label:{en:"Patient identity profile",fr:"Profil d’identité du patient"}},
 ] as const;
 
-export function PatientsPage({lang:asked}:{lang?:Lang}){
- const lang=usePageLang(asked),t=TEXT[lang];
- const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
- const mine=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+const PAGE=8;
+const parseTriage=(b:unknown)=>parserFor("triageQueue")(b) as {patientId:string;arrivedAt:string|null}[]|null;
+const parseBeds=(b:unknown)=>parserFor("myAssignments")(b) as {patientId:string}[]|null;
+/** Nurse top buttons (3-nurse.html): Consent, Health record, Emergency access; registering a patient stays at reception and in All work areas. */
+const NURSE_TOP=PATIENT_TOP.filter(b=>b.id!=="M01-S02");
+export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
+ const lang=usePageLang(asked),t=TEXT[lang],nurse=role==="nurse";
+ const queue=useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue);
+ const mine=useJsonRead<Visit[]>(nurse?null:"/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const triage=useJsonRead(nurse?SOURCES.triageQueue.url:null,parseTriage);
+ const beds=useJsonRead(nurse?SOURCES.myAssignments.url:null,parseBeds);
  const today=useMemo(()=>{const seen=new Map<string,string|null>();
   for(const e of queue.data??[])if(!seen.has(e.patientId))seen.set(e.patientId,e.queuedAt??null);
   for(const v of mine.data??[])if(!seen.has(v.patientId))seen.set(v.patientId,v.startedAt);
-  return [...seen].map(([id,at])=>({id,at}));},[queue.data,mine.data]);
+  for(const e of triage.data??[])if(!seen.has(e.patientId))seen.set(e.patientId,e.arrivedAt??null);
+  for(const b of beds.data??[])if(!seen.has(b.patientId))seen.set(b.patientId,null);
+  return [...seen].map(([id,at])=>({id,at}));},[queue.data,mine.data,triage.data,beds.data]);
+ const [page,setPage]=useState(1);
  const [query,setQuery]=useState(""),[hits,setHits]=useState<{state:"idle"|"busy"|"ready"|"failed";rows:Hit[]}>({state:"idle",rows:[]});
  const q=query.trim();
  useEffect(()=>{
@@ -83,26 +101,30 @@ export function PatientsPage({lang:asked}:{lang?:Lang}){
  const searching=q.length>=2;
  const rows:{id:string;at:string|null;mrn:string|null}[]=searching?hits.rows.map(h=>({id:h.id,at:null,mrn:h.mrn})):today.map(x=>({...x,mrn:null}));
  const who=usePatientIdentities([...today.map(x=>x.id),...hits.rows.map(h=>h.id)]);
- const ready=queue.phase==="ready"||mine.phase==="ready";
+ const ready=nurse?triage.phase==="ready"||beds.phase==="ready":queue.phase==="ready"||mine.phase==="ready";
+ useEffect(()=>{setPage(1);},[q]);
+ const pages=nurse?Math.max(1,Math.ceil(rows.length/PAGE)):1,at=Math.min(page,pages);
+ const pageRows=nurse?rows.slice((at-1)*PAGE,at*PAGE):rows;
  const sexes={female:0,male:0,none:0},ages:Record<string,number>=Object.fromEntries(AGE_BANDS.map(b=>[b,0]));
  for(const p of today){const w=who[p.id];if(!w||w.loading)continue;sexes[sexKey(w.sex)??"none"]++;const b=ageBand(w.age);if(b)ages[b]++;}
  const lastVisit=(at:string|null)=>{if(!at)return "—";try{return showDate(at,lang);}catch{return "—";}};
  return <div className={drawnMore.page} data-drawn-patients="">
-  <TopButtons items={PATIENT_TOP} lang={lang} label={t.top}/>
+  <TopButtons items={nurse?NURSE_TOP:PATIENT_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<TodayChip lang={lang}/>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
   <DrawnCard icon={Search} title={t.list+((searching?hits.state==="ready":ready)?" ("+rows.length+")":"")} titleId="pt-list-h"
-   actions={<input className={drawn.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} aria-label={t.search}/>}>
-   {!searching&&<ReadLines reads={[[t.srcQueue,queue.phase],[t.srcMine,mine.phase]]} lang={lang}/>}
+   actions={<><input className={drawn.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={nurse?t.searchNurse:t.search} aria-label={nurse?t.searchNurse:t.search}/>
+    {nurse&&<Link href={screenPath("M01-S03")} prefetch={false} className={"button-primary "+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</Link>}</>}>
+   {!searching&&<ReadLines reads={nurse?[[t.srcTriage,triage.phase],[t.srcBeds,beds.phase]]:[[t.srcQueue,queue.phase],[t.srcMine,mine.phase]]} lang={lang}/>}
    {searching&&hits.state==="busy"&&<StateMessage kind="loading" message={t.searching}/>}
    {searching&&hits.state==="failed"&&<StateMessage kind="unavailable" message={t.searchFailed}/>}
    {(searching?hits.state==="ready":ready)&&(rows.length===0?<p className={drawnMore.none}>{searching?t.noHit:t.none}</p>:<>
-    <p className={drawn.count}>{fill(t.showing,{a:1,b:rows.length,n:rows.length})}</p>
+    <p className={drawn.count}>{nurse?fill(t.ofN,{a:rows.length,b:rows.length}):fill(t.showing,{a:1,b:rows.length,n:rows.length})}</p>
     <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
      <caption className="visually-hidden">{t.list}</caption>
      <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={UserRound}/>{t.sexAge}</th><th scope="col"><ThIcon icon={CalendarDays}/>{t.last}</th>
       <th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-     <tbody>{rows.map(r=>{const w=who[r.id];return <tr key={r.id}>
+     <tbody>{pageRows.map(r=>{const w=who[r.id];return <tr key={r.id}>
       <td data-primary="" data-label={t.patient}><WhoCell who={w} lang={lang} line={r.mrn?fill(t.mrn,{m:r.mrn}):""}/></td>
       <td data-label={t.sexAge}>{w&&!w.loading?rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)||"—":"…"}</td>
       <td data-label={t.last}>{searching?"—":lastVisit(r.at)}</td>
@@ -110,9 +132,13 @@ export function PatientsPage({lang:asked}:{lang?:Lang}){
       <td data-action=""><PatientTaskLink screen="M01-S03" patient={r.id} className={"button-primary "+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</PatientTaskLink></td>
      </tr>;})}</tbody>
     </table></div>
+    {nurse&&pages>1&&<nav className={drawn.count} aria-label={t.pages} data-drawn-pages="">
+     <button type="button" className="button-secondary" disabled={at<=1} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/>{t.prev}</button>
+     <span aria-live="polite"> {fill(t.page,{p:at,n:pages})} </span>
+     <button type="button" className="button-secondary" disabled={at>=pages} onClick={()=>setPage(at+1)}>{t.next}<ChevronRight aria-hidden="true"/></button></nav>}
    </>)}
   </DrawnCard>
-  {ready&&today.length>0&&<DrawnCharts label={t.charts}>
+  {!nurse&&ready&&today.length>0&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.bySex} data-chart="sex"><CountRing label={t.bySex+" ("+today.length+" "+t.patients+")"} rows={[{key:"female",label:t.female,value:sexes.female,tone:"navy"},{key:"male",label:t.male,value:sexes.male,tone:"blue"},
     ...(sexes.none?[{key:"none",label:t.notRecorded,value:sexes.none,tone:"grey" as const}]:[])]}/></DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byAge} data-chart="age"><CountRows label={t.byAge} rows={AGE_BANDS.map(b=>({key:b,label:b,value:ages[b]??0,tone:"blue" as const}))}/></DrawnChart>

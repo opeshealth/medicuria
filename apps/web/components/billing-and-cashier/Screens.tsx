@@ -28,6 +28,7 @@ const LIST_PAGE=50,MAX_LIST_PAGE=200;
 /** Words of the drawn page bodies: the "dw." keys of the billing dictionary (lib/billing-and-cashier/i18n.ts), English and French. */
 const useDrawnWords=()=>{const {t}=useBilling();return useMemo(()=>new Proxy({} as Record<string,string>,{get:(_o,k)=>t("dw."+String(k))}),[t]);};
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
+import {PriceListPrint} from "./PriceListPrint";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -1342,18 +1343,12 @@ export function PriceList(){
  useEffect(()=>setPage(1),[q]);
  const priceOf=(r:Row)=>{const m=Number(r.unit_price_minor??r.unitPriceMinor);return m===0?dw.free:Number.isFinite(m)?money(m,String(r.currency??"")):"—";};
  const tone=(st:string)=>st==="ACTIVE"?"ok" as const:st==="DRAFT"?"warn" as const:"urg" as const;
- // Print list: the whole list as read (every page), printed by the browser from its own window; values are escaped text.
- const printList=()=>{
-  const w=window.open("","_blank","noopener=no,width=900,height=1100");if(!w)return;
-  const head=[dw.code,dw.item,dw.unit,dw.price,dw.insurance,dw.state].map(h=>`<th>${esc(h)}</th>`).join("");
-  const body=rows.map(r=>`<tr><td>${esc(r.charge_code)}</td><td>${esc(name.get(String(r.charge_code))||"—")}</td><td>—</td><td class="n">${esc(priceOf(r))}</td><td>—</td><td>${esc(t("status."+String(r.status)))}</td></tr>`).join("");
-  w.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(dw.price+" · "+(profile.values.hospitalName??""))}</title><style>body{font:12px Inter,Arial,sans-serif;color:#17202A;margin:16mm}h1{font-size:18px;margin:0 0 2px}p{margin:0 0 12px;color:#52606D}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #D9E0E7;padding:5px 6px;text-align:left}th{border-bottom:2px solid #073656}.n{text-align:right;white-space:nowrap}</style></head><body><h1>${esc(profile.values.hospitalName??"")}</h1><p>${esc(t("dw.printList"))} · ${esc(new Date().toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{timeZone:profile.timeZone??undefined}))}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
-  w.document.close();w.focus();w.print();
- };
+ // Print list: the whole list as read (every page), on the letterhead through the browser print (PriceListPrint).
+ const printLines=rows.map(r=>({key:String(r.price_id),cells:[String(r.charge_code??"—"),name.get(String(r.charge_code))||"—","—",priceOf(r),"—",t("status."+String(r.status))]}));
  return <>
   <HeadActions>
    {can("m19:config")&&<button type="button" className="button-primary" aria-expanded={form} onClick={()=>setForm(v=>!v)}><Plus aria-hidden="true"/>{form?dw.closeForm:dw.newItem}</button>}
-   <button type="button" className="button-secondary" disabled={rows.length===0} onClick={printList}><Printer aria-hidden="true"/>{dw.printList}</button>
+   <PriceListPrint lang={lang} label={dw.printList} title={dw.price+" · "+(profile.values.hospitalName??"")} head={[dw.code,dw.item,dw.unit,dw.price,dw.insurance,dw.state]} lines={printLines}/>
   </HeadActions>
   {form&&can("m19:config")&&<ProposeForm kind="tariff-prices" onDone={()=>setTick(n=>n+1)}/>}
   <section className={drawn.card+" "+drawn.list} aria-label={t("kind.tariff-prices")}>

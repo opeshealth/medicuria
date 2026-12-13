@@ -33,7 +33,8 @@ export function DrawnHead({icon:Icon,title,sub,children,back}:{icon:LucideIcon;t
 }
 export const headAction=styles.headAct;
 
-export type Chip={id:string;label:string;count:number};
+/** count null: the drawn chip whose list has no data behind it yet: shown in its place with "—", not pressable. */
+export type Chip={id:string;label:string;count:number|null};
 /** Drawn .nur-tools: the search box and "n of t" on one line, then the filter chips with their counts. */
 export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,label}:{lang:DrawnLang;query:string;onQuery:(q:string)=>void;shown:number;total:number;chips?:Chip[];chip?:string;onChip?:(id:string)=>void;label?:string}){
  const t=DRAWN_TEXT[lang];
@@ -43,7 +44,8 @@ export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,labe
    <span className={styles.count} role="status">{t.of.replace("{n}",String(shown)).replace("{t}",String(total))}</span>
   </div>
   {chips&&chips.length>0&&onChip?<div className={styles.chips} role="group" aria-label={label??t.search}>
-   {chips.map(c=><button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} onClick={()=>onChip(c.id)}><span>{c.label}</span><em>{c.count}</em></button>)}
+   {chips.map(c=>c.count===null?<button key={c.id} type="button" className={styles.chip} disabled aria-label={c.label+" · "+t.notYet}><span>{c.label}</span><em aria-hidden="true">—</em></button>
+    :<button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} onClick={()=>onChip(c.id)}><span>{c.label}</span><em>{c.count}</em></button>)}
   </div>:null}
  </div>;
 }

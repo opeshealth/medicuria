@@ -128,7 +128,7 @@ try{
   assert.equal(await page.locator('[data-name="loading"]').count(),2);
   assert.match(await rowOf(A).locator("td").first().innerText(),/^\s*1\s*$/,"the # column numbers the rows");
   assert.equal(await rowOf(B).locator("td").nth(1).innerText().then(text=>text.trim()),word("Loading name…","Chargement du nom…"));
-  assert.match(await rowOf(A).locator("td").nth(1).innerText(),phone?/Chargement du nom…\s+N°\s7 · 36 ans/:/Loading name…\s+No\. 7 · 36 yrs/);
+  assert.match(await rowOf(A).locator("td").nth(1).innerText(),phone?/Chargement du nom…\s+36 ans · N°\s7/:/Loading name…\s+36 years · No\. 7/);
   assert.equal(await page.getByText(word("Name not known","Nom inconnu")).count(),0);
   assert.ok(await inRow(A,"Attend","Recevoir").isEnabled(),"the queue number identifies the patient while the name loads");
   await openMore(A);

@@ -20,7 +20,8 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
-import {showTime} from "../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityDay} from "../../lib/facility-format";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
@@ -34,7 +35,8 @@ import styles from "./ward-round.module.css";
 
 type Lang="en"|"fr";
 type T=Readonly<Record<string,string>>;
-export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
+/** assignedAt: when the patient took this bed; the drawn "In for" adds "day n" of the stay from it. */
+export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
 type Saved={at:string;kind:CheckId;line:string};
 type Told="idle"|"busy"|"done"|"refused"|"failed"|"unavailable";
 type Shown={lines:string[];alerts:Worry|null};
@@ -98,6 +100,9 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
  // Drawn list tools (FINAL-nurse.html ward round): "Search this list" with "{n} of {t}", and every column header sorts.
  const [query,setQuery]=useState("");
  const [sort,setSort]=useState<{key:SortKey;dir:1|-1}>({key:"bed",dir:1});
+ // "day n": the calendar day of the stay in this bed, in the hospital's time zone (day 1 is the day the bed was taken).
+ const zone=useFacilityProfile().timeZone;
+ const dayOf=(at:string|null|undefined):number|null=>{const from=at?facilityDay(at,zone):"",to=facilityToday();if(!from||!to)return null;const n=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;return n>=1?n:null;};
  const shown=useMemo(()=>{
   const q=query.trim().toLocaleLowerCase(),reason=(b:{encounterId:string})=>{const p=plans.get(b.encounterId);return p&&p.phase==="ready"?p.admissionReason??"":"";};
   const due=(b:{encounterId:string})=>{const p=plans.get(b.encounterId);return p&&p.phase==="ready"?toCheckToday(p).length:-1;};
@@ -128,7 +133,7 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
     <tbody>{shown.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
      <td data-label={t.wardAndBed}><b className={styles.n}>{where(b)}</b></td>
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
-     <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason??<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
+     <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
       :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,late?styles.urg:styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
        :<span className={cx(styles.pill,styles.ok)}>{t.nothingListed}</span>;})()}</td>
@@ -425,13 +430,13 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const failed=(phase:string|undefined)=>phase!==undefined&&phase!=="loading"&&phase!=="denied"&&phase!=="login"&&phase!=="empty";
  const wardRows=(wards&&hasRows(wards)?wards.rows??[]:[]) as {wardId:string;ward:string;name:string}[];
  const current=wardRows.find(w=>w.wardId===ward);
- const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
-  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
+ const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
+  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
  const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
   <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
  // Drawn "Use without connection": the round cannot be kept offline yet, so the button stays in its drawn place, disabled, and says so.
  const offline=<><button type="button" className="button-secondary" disabled aria-describedby="ward-round-offline-why" data-ward-round-offline=""><CloudOff aria-hidden="true"/><span>{t.useOffline}</span></button><span id="ward-round-offline-why" className={styles.sr}>{t.offlineLater}</span></>;
- const head=<Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{offline}{picker}</Head>;
+ const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head></>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>
   {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;

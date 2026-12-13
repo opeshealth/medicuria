@@ -38,6 +38,10 @@ import {WardRound} from "../../nursing/WardRound";
 import {resolveWardInfo} from "../../../lib/beds/ward-directory";
 import {MORE_TEXT,MORE_VIEWS,MoreCard,MoreTabs,NotBuiltButton,NurseDocuments,WorkdayShift,moreStyles} from "./NurseMorePages";
 import {MyLeave} from "../../hr/MyLeave";
+import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
+import {ordersOf} from "../../nursing/ward-round.mjs";
+import {facilityDay} from "../../../lib/facility-format";
+import {facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {wardPath} from "../../../lib/beds/ward-slug.mjs";
 
@@ -74,7 +78,7 @@ const HOME_TEXT={
   ordersTitle:"Doctor's orders",ordersSub:"Carry out, then sign. Medicines are recorded in the medication round.",orderCol:"Order",orderedBy:"Ordered by",
   wardOrders:"Ward orders",ordersByDoctor:"Orders by doctor",
   samplesPageTitle:"Samples",samplesSub:"Collect, label at the bedside, send to the laboratory",testsCol:"Tests",tubeCol:"Tube",
-  printDispatch:"Print dispatch list",notBuilt:"Not built yet",samplesChart:"Samples",tubesNeeded:"Tubes needed"},
+  printDispatch:"Print dispatch list",printHandoverSheet:"Print handover sheet",notBuilt:"Not built yet",samplesChart:"Samples",tubesNeeded:"Tubes needed"},
  fr:{today:"Aujourd’hui",welcome:"Bienvenue,",pageActions:"Actions de la page",findPatient:"Chercher un patient",resume:"Reprendre",resumeWho:"Reprendre le tri de {p}",resumeNone:"Aucun tri en cours à reprendre.",
   toTriage:"À trier",medsDue:"Médicaments à donner",vitalsDue:"Signes vitaux à prendre",ordersDue:"Prescriptions médicales",inpatients:"Hospitalisés",notYet:"Pas encore disponible",
   ordersNotYet:"Aucune liste de prescriptions médicales n’est encore connectée.",
@@ -101,7 +105,7 @@ const HOME_TEXT={
   ordersTitle:"Prescriptions médicales",ordersSub:"Exécuter puis signer. Les médicaments sont notés dans la tournée.",orderCol:"Prescription",orderedBy:"Prescrit par",
   wardOrders:"Prescriptions du service",ordersByDoctor:"Prescriptions par médecin",
   samplesPageTitle:"Prélèvements",samplesSub:"Prélever, étiqueter au lit, envoyer au laboratoire",testsCol:"Examens",tubeCol:"Tube",
-  printDispatch:"Imprimer le bordereau",notBuilt:"Pas encore construit",samplesChart:"Prélèvements",tubesNeeded:"Tubes nécessaires"},
+  printDispatch:"Imprimer le bordereau",printHandoverSheet:"Imprimer la fiche de transmission",notBuilt:"Pas encore construit",samplesChart:"Prélèvements",tubesNeeded:"Tubes nécessaires"},
 } as const;
 /** Initials in the drawn round avatar: the first letter of the first two words of the name. */
 const initials=(n:string)=>n.split(/\s+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase();
@@ -729,6 +733,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  </div>;
  // The drawn home is the whole of "My work": nothing below it. The ward lists, census, handovers, on-duty alerts, admissions and discharges,
  // staffing and capacity live on the Inpatients page (menu "Inpatients", ?view=...), under the drawn inpatient list.
+ // Ward-check list of each stay on the Inpatients page (a hook, so it runs before any page returns).
+ const stayPlans=useStayPlans(page==="ward"?boardRows.filter(r=>r.occupied&&!!r.patientId&&!!r.encounterId).map(r=>r.encounterId as string):[]);
  if(page==="home")return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   {drawnHome}
@@ -736,6 +742,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
 
  // Drawn Inpatients page: head with "Ward round", then the list of patients in beds on the chosen ward (search, score chips), then the charts.
  const inRows=boardRows.filter((r):r is BoardRow&{patientId:string}=>r.occupied&&!!r.patientId);
+ // Drawn "In for" (reason for admission · day n of the stay in this bed) and "Doctor's orders": the stay's ward-check list, as on the ward round.
+ const ip=INPATIENT_TEXT[lang];
+ const stayDay=(at:string|null)=>{const from=at?facilityDay(at,profile?.timeZone):"",to=facilityToday();if(!from||!to)return null;const n=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;return n>=1?n:null;};
+ const inFor=(r:BoardRow)=>{const p=r.encounterId?stayPlans[r.encounterId]:undefined;if(!p)return null;if(p.phase!=="ready"||!p.admissionReason)return "";const n=stayDay(r.assignedAt);return p.admissionReason+(n?" · "+ip.day.replace("{n}",String(n)):"");};
+ const ordersFor=(r:BoardRow)=>{const p=r.encounterId?stayPlans[r.encounterId]:undefined;return p?ordersOf(p).map(o=>o.reason).filter((x):x is string=>!!x):null;};
+ const freeBeds=boardRows.filter(r=>!r.occupied&&r.status==="IN_SERVICE").map(r=>[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · "));
  const chipOf=(r:BoardRow)=>typeof r.lastNews2==="number"?String(r.lastNews2):"none";
  const inChips=[{id:"all",label:NEED_TEXT[lang].all,count:inRows.length},
   ...[...new Set(inRows.map(chipOf))].filter(c=>c!=="none").sort((a,b)=>Number(a)-Number(b)).map(c=>({id:c,label:c,count:inRows.filter(r=>chipOf(r)===c).length})),
@@ -959,17 +971,22 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      <tbody>{inShown.map(r=><tr key={r.bedId} data-patient-row>
       <td data-label={h.wardAndBed}><b>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</b></td>
       <td data-label={t.patient}><b>{nameOnly(r.patientId)}</b><small className={styles.cardSub}>{patientRef(r.patientId)}</small></td>
-      <td data-label={h.inFor}><span className={styles.whyNone} title={h.notConnected}>—</span></td>
+      <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className={styles.whyNone} title={h.notConnected}>—</span>;})()}</td>
       <td data-label={h.warningScore}>{typeof r.lastNews2==="number"?<span className={styles.pill} data-tone={scoreTone(r.lastNews2)}>{r.lastNews2}</span>:<span className={styles.whyNone}>{h.noReadings}</span>}</td>
-      <td data-label={h.doctorsOrders}><span className={styles.whyNone} title={h.ordersNotYet}>—</span></td>
+      <td data-label={h.doctorsOrders}>{(()=>{const o=ordersFor(r);return o===null?"…":o.length?o.map((x,i)=><span key={i} className={styles.orderLine}>{x}</span>):<span className={styles.whyNone}>—</span>;})()}</td>
       <td data-label={h.action} data-action><div className={styles.rowActs}>
        <button type="button" className="button-primary" onClick={()=>selectPatient(r.patientId)}><BedDouble aria-hidden="true"/><span>{h.openBtn}</span></button>
        <Go screen="M04-S02" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
       </div></td>
      </tr>)}</tbody></table>}</>}
  </section>;
+ // Drawn after the list: the free beds line, the "Care plans" card, then "Print handover sheet"; the charts follow.
+ const inpatientsMore=<>
+  {!inpatientsState&&hasRows(home.board)&&<p className={styles.freeLine} data-nurse-free-beds=""><b>{ip.freeBeds}</b> {freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p>}
+  {!inpatientsState&&<InpatientCarePlans lang={lang} stays={inRows.filter(r=>!!r.encounterId).map(r=>({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}))} nameOf={id=>nameOnly(id)} refOf={id=>patientRef(id)} initials={initials}/>}
+  <div className={styles.printRow}>{notBuiltButton(h.printHandoverSheet,Printer,"nurse-inpatients-print-why")}</div>
+ </>;
  const inpatientsCharts=<ChartGrid data-nurse-inpatients-charts="">
-  <ChartCard title={h.carePlans} sub={h.carePlansSub}><p className={styles.quietEmpty}>{h.notConnected}</p></ChartCard>
   <ChartCard title={h.warningScore} sub={h.scoreChartSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
   <ChartCard title={h.checksTitle} sub={h.checksSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={checkRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</ChartCard>
  </ChartGrid>;
@@ -979,6 +996,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     <Link className={"button-primary "+headAction} href={screenRoute("M04-S08")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M04-S08"))}><BedDouble aria-hidden="true"/><span>{h.wardRoundBtn}</span></Link>
    </DrawnHead>
    {inpatientsList}
+   {inpatientsMore}
    {inpatientsCharts}
   </div>
   <h2 className={styles.srOnly}>{h.wardLists}</h2>

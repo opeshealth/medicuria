@@ -25,7 +25,7 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import marCss from "./mar.module.css";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,headAction,listIn,printButton,drawnStyles} from "../nursing/NursePage";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listIn,printButton,drawnStyles} from "../nursing/NursePage";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
@@ -84,7 +84,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const [changingPatient,setChangingPatient]=useState(false);
  const [marOpen,setMarOpen]=useState(false);
  useEffect(()=>{if(!uuid.test(f.patient))setMarOpen(false);},[f.patient]);
- const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false);
+ const [workQuery,setWorkQuery]=useState(""),[workChip,setWorkChip]=useState<"all"|"due"|"overdue">("all");
+ const [workSort,setWorkSort]=useState<{key:"patient"|"medicine"|"due"|"state";dir:1|-1}>({key:"due",dir:1});
  const changeLang=(l:Lang)=>{setLang(l);};
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState<{status:number;code:string}|null>(null),[reading,setReading]=useState(false),[workStale,setWorkStale]=useState(false);
  const [marFail,setMarFail]=useState<{status:number;code:string}|null>(null);
@@ -315,13 +316,18 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  /** The drawn "Start with the most urgent": the first late dose, otherwise the first due one, in the order the service lists them. */
  const urgentDose=(work?.items??[]).find(d=>d.overdue)??work?.items[0]??null;
  /** Drawn "Doses by time due": due doses per hour of the hospital day, in the service's order. */
- const doseHours=[...(work?.items??[]).reduce((m,d)=>{const h=d.scheduledAt?showTime(d.scheduledAt,{part:"time"}).replace(/:\d\d/,":00"):t("noTime");m.set(h,(m.get(h)??0)+1);return m;},new Map<string,number>())] as ChartRow[];
+ const doseHours=Object.values((work?.items??[]).reduce<Record<string,{at:number;label:string;n:number}>>((m,d)=>{const at=d.scheduledAt?Date.parse(d.scheduledAt):NaN;
+  const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?showTime(d.scheduledAt as string,{part:"time"}):t("whenNeeded"),n:0};m[k].n++;return m;},{}))
+  .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  const filteredWork=(work?.items??[]).filter(d=>{
-  if(overdueOnly&&!d.overdue)return false;
+  if(workChip==="overdue"&&!d.overdue)return false;
+  if(workChip==="due"&&d.overdue)return false;
   const q=workQuery.trim().toLowerCase();
   if(!q)return true;
   return name(d.patientId).toLowerCase().includes(q)||(d.medicationDisplay??"").toLowerCase().includes(q);
- }).sort((a,b)=>Number(b.overdue)-Number(a.overdue)||String(a.scheduledAt??"").localeCompare(String(b.scheduledAt??"")));
+ }).sort((a,b)=>{const k=workSort.key,v=(d:Due)=>k==="patient"?name(d.patientId):k==="medicine"?d.medicationDisplay??"":k==="state"?(d.overdue?"0":"1"):String(d.scheduledAt??"~");
+  return (workSort.key==="due"&&workSort.dir===1?Number(b.overdue)-Number(a.overdue):0)||v(a).localeCompare(v(b),lang)*workSort.dir;});
+ const workHead=(k:typeof workSort.key,label:string)=><SortHead label={label} on={workSort.key===k} dir={workSort.dir===1?"asc":"desc"} onSort={()=>setWorkSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
  const retryWork=<button className="button button-secondary" type="button" onClick={()=>void loadWork()}><RefreshCw aria-hidden="true"/>{t("retry")}</button>;
  const marCounts=mar?{
   all:mar.doses.length,
@@ -401,18 +407,20 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
    </div>
   </>}
   {screen==="M09-S01"&&<>
-   <section className={styles.panel+" "+drawnStyles.listCard} aria-labelledby="m09-due" data-drawn-list=""><h2 id="m09-due">{t("dueHeading")}</h2>
+   <section className={styles.panel+" "+drawnStyles.listCard} aria-labelledby="m09-due" data-drawn-list=""><h2 id="m09-due" className="visually-hidden">{t("dueHeading")}</h2>
     {workStale&&<StateMessage kind="unavailable" message={t("workStale")} action={retryWork}/>}
     {!work?(reading||!workFail?<StateMessage kind="loading" message={t("loading")}/>:<StateMessage kind="error" message={t("workFailed")} action={retryWork}/>):work.items.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
-     <ListTools lang={lang} query={workQuery} onQuery={setWorkQuery} shown={filteredWork.length} total={work.items.length} label={t("search")} chip={overdueOnly?"overdue":"all"} onChip={k=>setOverdueOnly(k==="overdue")} chips={[{id:"all",label:t("dueTotal"),count:work.total},{id:"overdue",label:t("late"),count:work.overdue}]}/>
+     <ListTools lang={lang} query={workQuery} onQuery={setWorkQuery} shown={filteredWork.length} total={work.items.length} label={t("search")} chip={workChip} onChip={k=>setWorkChip(k as typeof workChip)} chips={[{id:"all",label:DRAWN_TEXT[lang].all,count:work.items.length},{id:"due",label:t("chipDue"),count:work.items.filter(d=>!d.overdue).length},
+      {id:"soon",label:t("chipTooSoon"),count:null},{id:"overdue",label:t("chipOverdue"),count:work.items.filter(d=>d.overdue).length},{id:"allergy",label:t("chipAllergy"),count:null},{id:"pharmacy",label:t("chipPharmacy"),count:null}]}/>
      {work.total>work.items.length&&<p className={styles.muted}>{t("moreDue")}</p>}
-     {filteredWork.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={styles.tableWrap+" "+listIn}><table className={styles.table}><caption className={styles.muted}>{t("dueHeading")}</caption><thead><tr><th scope="col">{t("colWardBed")}</th><th scope="col">{t("patient")}</th><th scope="col">{t("colMedicine")}</th><th scope="col">{t("colAmount")}</th><th scope="col">{t("colDue")}</th><th scope="col">{t("colState")}</th><th scope="col">{t("colAction")}</th></tr></thead>
+     {filteredWork.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={styles.tableWrap+" "+listIn}><table className={styles.table}><caption className="visually-hidden">{t("dueHeading")}</caption><thead><tr><th scope="col">{t("colWardBed")}</th>{workHead("patient",t("patient"))}{workHead("medicine",t("colMedicine"))}<th scope="col">{t("colAmount")}</th>{workHead("due",t("colDue"))}{workHead("state",t("colState"))}<th scope="col">{t("colAction")}</th></tr></thead>
       {/* Drawn columns (3-nurse.html, Medication round). The list does not send the bed or the amount yet: those cells say so quietly. */}
-      <tbody>{filteredWork.map(d=><tr key={d.doseId}><td data-label={t("colWardBed")}><span className={styles.muted} title={t("notSent")}>—</span></td><td data-label={t("patient")}>{name(d.patientId)}</td><td data-label={t("colMedicine")}>{d.medicationDisplay??"-"}</td><td data-label={t("colAmount")}><span className={styles.muted} title={t("notSent")}>—</span></td><td data-label={t("colDue")}>{when(d.scheduledAt)}</td><td data-label={t("colState")}>{d.overdue?<strong>{t("late")}</strong>:t("stateDue")}</td><td data-label={t("colAction")}><div className={marCss.rowActions}><a className="button button-primary" href={screenPath("M09-S02")} onClick={()=>handOff({patient:d.patientId,dose:d.doseId})}><ClipboardCheck aria-hidden="true"/>{t("giveDose")}</a><button className="button-open" type="button" aria-haspopup="dialog" onClick={()=>{choosePatient(d.patientId);setMarOpen(true);}}><List aria-hidden="true"/>{t("openRecord")}</button></div></td></tr>)}</tbody></table></div>}<ListFoot/></>}
+      <tbody>{filteredWork.map(d=><tr key={d.doseId}><td data-label={t("colWardBed")}><span className={styles.muted} title={t("notSent")}>—</span></td><td data-label={t("patient")}><b>{name(d.patientId)}</b></td><td data-label={t("colMedicine")}><b>{d.medicationDisplay??"-"}</b></td><td data-label={t("colAmount")}><span className={styles.muted} title={t("notSent")}>—</span></td><td data-label={t("colDue")}>{d.scheduledAt?showTime(d.scheduledAt,{part:"time"}):t("whenNeeded")}</td><td data-label={t("colState")}><span className={marCss.statePill} data-tone={d.overdue?"urg":"warn"}>{d.overdue?t("stateOverdue"):t("stateDue")}</span></td><td data-label={t("colAction")}><div className={marCss.rowActions}><a className="button button-primary" href={screenPath("M09-S02")} onClick={()=>handOff({patient:d.patientId,dose:d.doseId})}><ClipboardCheck aria-hidden="true"/>{t("giveDose")}</a><button className="button-open" type="button" aria-haspopup="dialog" onClick={()=>{choosePatient(d.patientId);setMarOpen(true);}}><List aria-hidden="true"/>{t("openRecord")}</button></div></td></tr>)}</tbody></table></div>}<ListFoot/></>}
    </section>
    <PrintRow><button type="button" className={printButton} disabled aria-describedby="m09-print-later"><Printer aria-hidden="true"/>{t("printRegister")}</button><span id="m09-print-later" className="visually-hidden">{t("printLater")}</span></PrintRow>
    {work&&work.items.length>0&&<ChartGrid data-m09-charts="">
-    <ChartCard title={t("dosesToday")}><Ring rows={[[t("late"),work.overdue],[t("onTime"),Math.max(0,work.total-work.overdue)]]} label={t("dueTotal")} empty={t("noDue")}/></ChartCard>
+    <ChartCard title={t("dosesToday")}><Ring rows={[[t("chipOverdue"),work.items.filter(d=>d.overdue).length],[t("chipDue"),work.items.filter(d=>!d.overdue).length]]} label={t("doses")} empty={t("noDue")}
+     missing={[t("chipAllergy"),t("chipTooSoon"),t("chipPharmacy")].map(label=>({label,words:<><span aria-hidden="true">—</span><span className="visually-hidden">{t("chipNotYet")}</span></>}))}/></ChartCard>
     <ChartCard title={t("dosesByTime")} sub={t("stillToGive")}><Cols rows={doseHours} label={t("dosesByTime")} empty={t("noDue")}/></ChartCard>
    </ChartGrid>}
    {witnessQueue}
