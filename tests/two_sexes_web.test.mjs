@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const options=src=>[...src.matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]);
 
 test("standard registration offers male and female only, starts empty and refuses to submit without a sex",()=>{
