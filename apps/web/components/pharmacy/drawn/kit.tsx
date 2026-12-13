@@ -22,7 +22,7 @@ export const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join("
 export type Say=(en:string,fr:string)=>string;
 const LangContext=createContext<Lang>("en");
 export function useSay():{lang:Lang;say:Say}{const lang=useContext(LangContext);return {lang,say:(en,fr)=>lang==="fr"?fr:en};}
-export const NOT_YET:[string,string]=["Not available yet","Pas encore disponible"];
+export const NOT_YET:[string,string]=["to be built","à construire"];
 
 /** The drawing's tag(): a pill whose tone follows the drawing's TONES table. */
 const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled","Expired","Denied","Rejected","Outcome unknown","Out of stock","Held"],
@@ -35,8 +35,13 @@ export function Tag({tone,text}:{tone:string;text?:string}){
 }
 
 /** btn(): a .b button with its icon; `primary` is .b.p. `off` gives the reason it cannot be used, read by screen readers. */
-export function B({icon:Icon,children,primary,onClick,off,href,type="button",label}:{icon:LucideIcon;children:ReactNode;primary?:boolean;onClick?:()=>void;off?:string|false;href?:string;type?:"button"|"submit";label?:string}){
- const id=useId();
+export const NOT_SAVED:[string,string]=["Not connected to the hospital system yet: nothing was saved.","Pas encore relié au système de l’hôpital : rien n’a été enregistré."];
+/** The plain notice a drawn control with no hospital service behind it shows once it is used. */
+export function NotSaved({shown}:{shown:boolean}){const {say}=useSay();return <span role="status" className={css.notSaved}>{shown?say(...NOT_SAVED):""}</span>;}
+/** btn(): `todo` marks a drawn control with no service yet: it works on screen and then says nothing was saved. */
+export function B({icon:Icon,children,primary,onClick,off,todo,href,type="button",label}:{icon:LucideIcon;children:ReactNode;primary?:boolean;onClick?:()=>void;off?:string|false;todo?:boolean;href?:string;type?:"button"|"submit";label?:string}){
+ const id=useId();const [said,setSaid]=useState(false);
+ if(todo)return <><button type="button" className={cx(css.b,primary&&css.p)} aria-label={label} onClick={()=>{onClick?.();setSaid(true);}}><Icon aria-hidden="true"/><span>{children}</span></button><NotSaved shown={said}/></>;
  if(href&&!off)return <a className={cx(css.b,primary&&css.p)} href={href} aria-label={label}><Icon aria-hidden="true"/><span>{children}</span></a>;
  return <><button type={type} className={cx(css.b,primary&&css.p)} disabled={Boolean(off)} aria-describedby={off?id:undefined} aria-label={label} onClick={onClick}><Icon aria-hidden="true"/><span>{children}</span></button>
   {off&&<span id={id} className={css.srOnly}>{off}</span>}</>;
@@ -78,7 +83,7 @@ export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,la
  const offId=useId();
  return <>
   <div className={css.bar}><input className={css.q} type="search" aria-label={say("Search this list","Rechercher dans cette liste")} placeholder={say("Search this list...","Rechercher dans cette liste...")} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/>
-   {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} disabled={Boolean(c.off)} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":count(c.key)})</button>)}
+   {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":count(c.key)})</button>)}
    {chipRow.some(c=>c.off)&&<span id={offId} className={css.srOnly}>{chipRow.find(c=>c.off)?.off}</span>}</div>
   <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>{setSort(v=>v===k+1?-(k+1):k+1);}}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
    <tbody>{rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>

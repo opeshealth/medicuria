@@ -48,9 +48,9 @@ export function Flow({now}:{now:number}){
 function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pages.pill+" "+(pages[tone]??"")}>{children}</span>;}
 function Priority({code}:{code:unknown}){const {lang}=useLab();const c=s(code);return <Pill tone={c==="STAT"?"stat":c==="ROUTINE"?"info":"bad"}>{c==="STAT"?"STAT":stateLabel(c,lang)}</Pill>;}
 function Stage({status}:{status:unknown}){const {lang}=useLab();const x=STAGE[s(status)];return x?<Pill tone={x[3]}>{L(lang)(x[1],x[2])}</Pill>:<Pill tone="muted">{plainCode(s(status),lang)}</Pill>;}
-function NotYet({children,icon}:{children:ReactNode;icon:ReactNode}){
- const {lang}=useLab();const say=L(lang);
- return <button type="button" className={pages.chip} disabled aria-describedby="lab-not-yet">{icon}{children}<span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></button>;
+function NotYet({children,icon,tag=true}:{children:ReactNode;icon:ReactNode;tag?:boolean}){
+ const {lang}=useLab();const say=L(lang);const [said,setSaid]=useState(false);
+ return <><button type="button" className={pages.chip} onClick={()=>setSaid(true)}>{icon}{children}{tag&&<span className={f.new}>{say("new","nouveau")}</span>}</button><span role="status" className={f.notSaved}>{said?say("Not connected to the hospital system yet: nothing was saved.","Pas encore relié au système de l’hôpital : rien n’a été enregistré."):""}</span></>;
 }
 function NotYetReason(){const {lang}=useLab();return <span id="lab-not-yet" className={f.srOnly}>{L(lang)("The laboratory service does not offer this yet.","Le service de laboratoire ne le propose pas encore.")}</span>;}
 function Who({patientId,name,sub}:{patientId:unknown;name:string;sub:string}){
@@ -166,7 +166,7 @@ function Accept({order,problem}:P){
   <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Payment status is not shown here yet. Urgent and STAT are never held for payment.","L’état du paiement n’est pas encore affiché ici. Les urgences et les STAT ne sont jamais retenues pour paiement.")}</W>
   <Problem text={problem}/>
   <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/accept",{...ver(order)}).then(ok=>ok&&toast(say("Request accepted","Demande acceptée")))}><Check aria-hidden="true"/>{say("Accept","Accepter")}</Act>
-   <NotYet icon={<RefreshCw aria-hidden="true"/>}>{say("Return to doctor","Renvoyer au médecin")}</NotYet><NotYetReason/></div></>;
+   <NotYet tag={false} icon={<RefreshCw aria-hidden="true"/>}>{say("Return to doctor","Renvoyer au médecin")}</NotYet><NotYetReason/></div></>;
 }
 
 function Collect({order,problem}:P){
@@ -281,7 +281,7 @@ function Enter({order,results,problem}:P){
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
     {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
   {!lines.length&&<p className={pages.empty}>{say("The tests of this order list no result line.","Les analyses de cette demande n’ont aucune ligne de résultat.")}</p>}
-  <label htmlFor="le-an">{say("Analyzer","Analyseur")} <span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></label><select id="le-an" className={f.in} disabled><option>—</option></select>
+  <label htmlFor="le-an">{say("Analyzer","Analyseur")} <span className={f.new}>{say("new","nouveau")}</span></label><select id="le-an" className={f.in}><option>{say("Hematology analyzer","Automate d’hématologie")}</option><option>{say("Biochemistry analyzer","Automate de biochimie")}</option><option>{say("Manual","Manuel")}</option></select>
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
   <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><input id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
@@ -388,7 +388,7 @@ export function PatientPanel({id}:{id:string}){
   <b>{say("Today","Aujourd’hui")}</b>
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={r.status}/>
    {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>):<p className={pages.empty}>{say("No laboratory order.","Aucune demande de laboratoire.")}</p>}
-  <b>{say("Earlier results","Résultats antérieurs")} <span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></b></>;
+  <b>{say("Earlier results","Résultats antérieurs")}</b><p className={pages.empty} role="status">{say("Earlier results are not connected yet.","Les résultats antérieurs ne sont pas encore reliés.")}</p></>;
 }
 
 /** The drawn "Register sample" panel: a walk-in or paper request for the patient open in the workspace, sent to the laboratory service. */

@@ -29,7 +29,11 @@ function Table({label,head,children}:{label:string;head:ReactNode[];children:Rea
  return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 /** A drawn button whose action has no backend yet: it keeps its drawn place, cannot be pressed and says why on hover. */
-function NotYet({t,icon,children}:{t:LabPageText;icon?:ReactNode;children:ReactNode}){return <button type="button" className={css.chip} disabled title={t.notBuilt}>{icon}{children}</button>;}
+function NotYet({t,icon,children}:{t:LabPageText;icon?:ReactNode;children:ReactNode}){
+ const [said,setSaid]=useState(false);const fr=t===LAB_PAGE_TEXT.fr;
+ return <><button type="button" className={css.chip} onClick={()=>setSaid(true)}>{icon}{children}</button>
+  <span role="status" className={css.notSaved}>{said?(fr?"Pas encore relié au système de l’hôpital : rien n’a été enregistré.":"Not connected to the hospital system yet: nothing was saved."):""}</span></>;
+}
 function Tiles({labels}:{labels:string[]}){return <div className={css.tiles}>{labels.map(l=><div key={l} className={css.tile}><b>—</b><span>{l}</span></div>)}</div>;}
 function Empty({children}:{children:ReactNode}){return <p className={css.empty} role="status">{children}</p>;}
 
@@ -209,7 +213,7 @@ function StockRequests({t}:{t:LabPageText}){
  return <div className={css.page}>
   <div className={css.bar}><span className={css.spacer}/><NotYet t={t} icon={<Plus aria-hidden="true"/>}>{t.newRequest}</NotYet></div>
   <div className={css.bar} role="group" aria-label={t.title.stock}>{t.stockTabs.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={tab===i} onClick={()=>setTab(i)}>{n}</button>)}</div>
-  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" aria-label={t.searchRequests} placeholder={t.searchRequests} disabled/></div>
+  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
   <Empty>{t.stockEmpty}</Empty>
  </div>;
 }

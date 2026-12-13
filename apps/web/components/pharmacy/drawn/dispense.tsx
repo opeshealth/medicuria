@@ -129,15 +129,15 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
  const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {s(row.quantity)}<br/><small>{allergy.status==="present"?say("Check the allergy above","Vérifiez l’allergie ci-dessus"):!batches?"…":!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${s(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${s(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
   {ready||second_?<b>{s(disp?.quantity)||s(row.quantity)}</b>:!fefo&&batches?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock??undefined} value={qty} onChange={e=>setQty(e.target.value)}/></label>}</div>;
  const actions=<div className={css.bar} style={{marginTop:10}}>
-  <B icon={MessageCircleQuestion} off={notYet}>{say("Ask the doctor","Demander au médecin")}</B>
+  <B icon={MessageCircleQuestion} todo>{say("Ask the doctor","Demander au médecin")}</B>
   {second_||ready?<B icon={Undo2} off={busy&&notYet} onClick={()=>void release()}>{say("Release reserved stock","Libérer le stock réservé")}</B>:<Link className={css.b} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onClick={()=>stashOrder(row)}
    aria-label={say("Change medicine: propose, approve or reject a substitution","Changer de médicament : proposer, approuver ou rejeter une substitution")}><Replace aria-hidden="true"/><span>{say("Change medicine","Changer de médicament")}</span></Link>}
-  <B icon={PauseCircle} off={notYet}>{say("Put on hold","Mettre en attente")}</B>
-  <B icon={FileText} off={notYet}>{say("Patient instructions","Conseils au patient")}</B></div>;
+  <B icon={PauseCircle} todo>{say("Put on hold","Mettre en attente")}</B>
+  <B icon={FileText} todo>{say("Patient instructions","Conseils au patient")}</B></div>;
  let form;
  if(second_)form=<>
   <Note tone="warn" icon={Users}>{say("Prepared by another pharmacist. A different person must check before hand over.","Préparé par un autre pharmacien. Une autre personne doit contrôler avant la remise.")}</Note>
-  <Field label={say("Second person","Seconde personne")}><select disabled aria-describedby="ph-second-why"><option>{say("You (signed in)","Vous (connecté)")}</option></select></Field><span id="ph-second-why" className={css.srOnly}>{say("The person signed in is recorded as the second person; the service refuses the person who prepared it.","La personne connectée est enregistrée comme seconde personne ; le service refuse celle qui a préparé.")}</span>
+  <Field label={say("Second person","Seconde personne")}><select aria-describedby="ph-second-why"><option>{say("You (signed in)","Vous (connecté)")}</option></select></Field><span id="ph-second-why" className={css.srOnly}>{say("The person signed in is recorded as the second person; the service refuses the person who prepared it.","La personne connectée est enregistrée comme seconde personne ; le service refuse celle qui a préparé.")}</span>
   <Check label={say("Right patient, medicine, dose and expiry checked","Bon patient, médicament, dose et péremption contrôlés")} checked={c2} onChange={setC2}/>
   <Ok err={err} icon={ShieldCheck} off={busy&&notYet} onClick={()=>void second()}>{say("Release for hand over","Libérer pour la remise")}</Ok></>;
  else if(ready)form=<>
@@ -147,7 +147,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
   <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={setAck}/>
   <Ok err={err} icon={Printer} off={busy&&notYet} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
  else form=<>
-  <Field label={say("Reason if you give less","Motif si vous donnez moins")}><select disabled aria-describedby="ph-short-why"><option>{say("Choose…","Choisir…")}</option></select></Field><span id="ph-short-why" className={css.srOnly}>{notYet}</span>
+  <Field label={say("Reason if you give less","Motif si vous donnez moins")}><select aria-describedby="ph-short-why"><option>{say("Choose…","Choisir…")}</option></select></Field><span id="ph-short-why" className={css.srOnly}>{notYet}</span>
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
   {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Paramètres.")}</Note>}
   <Ok err={err} icon={Package} off={(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):notYet)} onClick={()=>void give()}>{say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;

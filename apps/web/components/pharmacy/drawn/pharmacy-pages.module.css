@@ -120,3 +120,6 @@
 .ds .dsActions{display:flex;flex-wrap:wrap;gap:8px}
 .ds :is(button,input):focus-visible{outline:3px solid var(--link);outline-offset:1px}
 @media(max-width:767px){.ds .dsPage{padding:64px 12px 24px}.ds .dsB,.ds .dsTab{min-height:48px}.ds .dsIn{font-size:16px;min-height:48px}}
+
+/* enable-pharmacy-lab: the "not connected" notice */
+.notSaved{flex-basis:100%;font-size:12px;color:var(--muted)}.notSaved:empty{display:none}

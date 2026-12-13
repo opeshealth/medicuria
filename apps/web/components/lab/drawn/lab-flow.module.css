@@ -34,3 +34,6 @@ textarea.in{height:auto;min-height:72px;padding:8px 10px}
 @media(max-width:767px){.box{width:100%;padding:16px}.close{width:48px;height:48px}.in,.acts button,.acts a{min-height:48px}.box label.check{min-height:48px}.steps{flex-wrap:wrap}}
 /* The drawing's warning tones (.w.r, .w.y, .w.k), with the page module's .w. */
 .wr{background:var(--danger-bg);color:var(--danger)}.wy{background:var(--warning-bg);color:var(--warning)}.wk{background:var(--success-bg);color:var(--success)}
+
+/* enable-pharmacy-lab: the "not connected" notice */
+.notSaved{flex-basis:100%;font-size:12px;color:var(--muted)}.notSaved:empty{display:none}
