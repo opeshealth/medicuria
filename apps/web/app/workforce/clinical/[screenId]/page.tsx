@@ -21,7 +21,7 @@ import type {Ops001Screen} from "../SharedOps001Workspace";
 import type {CanonicalRouteSpec} from "../UnintegratedScreen";
 import canonical from "../../../../../../registers/canonical-screens.json";
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
-import {screenLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel,screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 const InboxNotificationDetail=nextDynamic(()=>import("../../../../components/notifications/InboxNotificationDetail").then(m=>m.InboxNotificationDetail));
 import type {Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 const NotificationWorkbench=nextDynamic(()=>import("../../../../components/notifications/NotificationWorkbench").then(m=>m.NotificationWorkbench));
@@ -109,12 +109,21 @@ const DocumentArchive=nextDynamic(()=>import("../../../../components/forms-and-d
 const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
 const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
 const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
-// The doctor's patient lists and notes to sign, moved off the doctor's home so the home is exactly the owner's drawing (2-doctor.html, 13 December 2026).
-const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/doctor/DoctorWorklists").then(m=>m.DoctorWorklists));
-// The doctor's drawn Results inbox and Orders & prescriptions pages (2-doctor.html); shown first only when the screen is opened from the menu.
-const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
-const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
-const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
+// The doctor's drawn clinical pages (2-doctor.html): consultation, Results inbox, Orders & prescriptions, Referrals, Clinical documents.
+const DrawnConsultationScreen=nextDynamic(()=>import("../../../../components/doctor-drawn/consultation/DrawnConsultationScreen").then(m=>m.DrawnConsultationScreen));
+const DrawnResultsInbox=nextDynamic(()=>import("../../../../components/doctor-drawn/results/DrawnResultsInbox").then(m=>m.DrawnResultsInbox));
+const DrawnOrders=nextDynamic(()=>import("../../../../components/doctor-drawn/orders/DrawnOrders").then(m=>m.DrawnOrders));
+const DrawnReferrals=nextDynamic(()=>import("../../../../components/doctor-drawn/referrals/DrawnReferrals").then(m=>m.DrawnReferrals));
+const DrawnClinicalDocuments=nextDynamic(()=>import("../../../../components/doctor-drawn/documents/DrawnClinicalDocuments").then(m=>m.DrawnClinicalDocuments));
+/** Doctor (R01, R03, R04) clinical workflows drawn in 2-doctor.html (owner order 13 December 2026, total replacement): every screen id a drawn menu
+ *  item lights opens the drawn page; the old screens are not rendered for a doctor. M16-S04 and M16-S05 open Handover and Follow-ups (doctorDrawn below). */
+const DOCTOR_DRAWN:Record<string,"consultation"|"results"|"orders"|"referrals"|"documents">={
+ ...Object.fromEntries(["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03"].map(id=>[id,"consultation" as const])),
+ ...Object.fromEntries(["M11-S08","M11-S09","M12-S01","M12-S07"].map(id=>[id,"results" as const])),
+ ...Object.fromEntries(["M08-S01","M08-S02","M08-S03","M08-S04","M08-S05","M08-S06","M08-S07","M09-S01","M11-S01","M11-S02","M12-S02"].map(id=>[id,"orders" as const])),
+ ...Object.fromEntries(["M16-S01","M16-S02"].map(id=>[id,"referrals" as const])),
+ ...Object.fromEntries(["M31-S04","M31-S05","M31-S06"].map(id=>[id,"documents" as const])),
+};
 // Nurse "Patients" (3-nurse.html) and the doctor's Referrals page (clinical pages agent) keep their components.
 // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
 const NurseTriage=nextDynamic(()=>import("../../../../components/nursing/NurseTriage").then(m=>m.NurseTriage));
@@ -129,7 +138,6 @@ const NurseDoctorOrders=nextDynamic(()=>import("../../../../components/nursing/N
 const NurseSamples=nextDynamic(()=>import("../../../../components/nursing/NurseSamples").then(m=>m.NurseSamples));
 // <total-nurse-3> end
 const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
-const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
 // doctor-total-replacement (13 Dec 2026, owner: "a total swap ... delete all the old UI"): the doctor's drawn pages (2-doctor.html, components/dashboards/doctor/drawn).
 const DoctorPatientQueue=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatientQueue").then(m=>m.DoctorPatientQueue));
 const DoctorAppointments=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorAppointments").then(m=>m.DoctorAppointments));
@@ -301,6 +309,14 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // doctor-total-replacement (13 Dec 2026, owner): a doctor (R01, R03, R04) sees only the drawn screen of 2-doctor.html on these addresses: no second
  // tab, no old screen. Each address opens the drawn page of the menu item it belongs to, on the drawn screen, tab or "Other ... screens" it names.
  // The access check above still runs first; the server re-authorises every read and command.
+ // Doctor clinical workflows (2-doctor.html; owner order 13 December 2026, total replacement): for a physician the drawn screen is the
+ // only UI on these routes. No old screen, tab or wrapper is rendered; the services and their permission checks are unchanged.
+ const clinicalDrawn=physician?DOCTOR_DRAWN[screenId]:undefined;
+ if(clinicalDrawn==="consultation")return <DrawnConsultationScreen/>;
+ if(clinicalDrawn==="results")return <DrawnResultsInbox/>;
+ if(clinicalDrawn==="orders")return <DrawnOrders resultsHref={screenPath("M11-S08")}/>;
+ if(clinicalDrawn==="referrals")return <DrawnReferrals/>;
+ if(clinicalDrawn==="documents")return <DrawnClinicalDocuments/>;
  const doctorDrawn:Record<string,ReactNode>={
   "M03-S01":<DoctorPatientQueue/>,"M03-S05":<DoctorPatientQueue initialSub={1}/>,"M04-S01":<DoctorPatientQueue initialSub={2}/>,
   "M03-S02":<DoctorPatientQueue initialSub={3}/>,"M03-S03":<DoctorPatientQueue initialSub={4}/>,"M03-S04":<DoctorPatientQueue initialSub={5}/>,
@@ -391,9 +407,6 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // Ward round (drawings ward.js and ward2.js): one screen for the nurse and the doctor; a doctor's menu gets the doctor's review. Every read re-authorises.
  if(screenId==="M04-S08")return <><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
- // A doctor opening the Results inbox from the menu (M11-S08) sees the drawn inbox first; a result handed over by a row or an alert opens the screen itself.
- if(physician&&screenId==="M11-S08")return <DrawnFirst drawn={<ResultsInbox/>} existing={<LabWorkbench screen="M11-S08"/>}
-  drawnLabel={{en:"Results inbox",fr:"Boîte des résultats"}} existingLabel={{en:screenLabel("M11-S08","en"),fr:screenLabel("M11-S08","fr")}}/>;
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
@@ -406,9 +419,6 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   {id:"config",labelEn:"Safety rules",labelFr:"Règles de sécurité",content:<GovernedConfigPanel mode="safety"/>},
  ]}/>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
- // A doctor opening Orders & prescriptions from the menu (M08-S01) sees the drawn order list first; an order handed over opens the screen itself.
- if(physician&&screenId==="M08-S01")return <DrawnFirst drawn={<OrdersPage/>} existing={<MedicationWorkbench screen="M08-S01"/>}
-  drawnLabel={{en:"Orders & prescriptions",fr:"Ordonnances et prescriptions"}} existingLabel={{en:screenLabel("M08-S01","en"),fr:screenLabel("M08-S01","fr")}}/>;
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M09")return screenId==="M09-S05"?<TabbedScreenStack tabs={[
@@ -459,8 +469,6 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments role={nurse?"nurse":undefined}/>},
    {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
    {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
-   // A doctor's notes waiting for signature or co-signature (formerly on the home); the full list stays on Note signing review (M05-S04).
-   ...(physician&&(shellState.statuses.M05==="available"||shellState.statuses.M05==="check")?[{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state={shellState} only="notes"/>}]:[]),
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
   if(screenId==="M31-S05")return <TabbedScreenStack tabs={[

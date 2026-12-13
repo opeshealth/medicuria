@@ -27,6 +27,8 @@ import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
+import {useOwnConsultations} from "../../encounters/OwnConsultations";
+import {ResumeDialog,takeResumeRequest} from "../../doctor-drawn/consultation/ResumeDialog";
 // total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
 import {useJsonRead} from "./DrawnMore";
 import {parseWaitlist,type Wait} from "./drawn/DoctorFollowUps";
@@ -161,6 +163,10 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
  useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
  const findHref=navigable(statuses.M01)?routes.get("M01-S01"):undefined;
  const queueOn=queuePhase!=="off"&&queuePhase!=="denied";
+ // Drawn (2-doctor.html <RES>): "Resume consultation" opens "Resume a consultation (n)", the server's list of this clinician's consultations in
+ // progress; a Pause in the consultation asks for the same list when the home shows again (one-use request, nothing stored).
+ const [resumeOpen,setResumeOpen]=useState(false),own=useOwnConsultations(queueOn);
+ useEffect(()=>{if(takeResumeRequest())setResumeOpen(true);},[]);
  async function attendNext(){
   if(!next||sending.current)return;
   sending.current=true;setAttend({kind:"busy"});
@@ -187,12 +193,13 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
     aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Play aria-hidden="true" fill="currentColor"/>{t.attendNext}</button>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
    {findHref&&<li data-slot="find"><Link href={findHref} className={"button-secondary "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
-   {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
-     onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
-      if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
-    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>}
+   {queueOn&&<li data-slot="resume"><button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume aria-haspopup="dialog" aria-describedby="doctor-resume-who"
+     onClick={()=>{own.retry();setResumeOpen(true);}}><History aria-hidden="true"/>{t.resume}</button>
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
   </ul>
+  {queueOn&&<ResumeDialog open={resumeOpen} lang={lang} own={own.own} phase={own.phase} onRetry={own.retry} onClose={()=>setResumeOpen(false)}
+   onResume={c=>{const ok=handoffQueueWorkspace({patient:c.patientId,encounter:c.encounterId??"",...(c.hasTriage?{triageEntryId:c.entryId}:{}),ticketId:c.entryId},clinicalWorkspaceSessionBoundary());
+    setResumeOpen(false);if(ok)setGo(CLINICAL_WORKSPACE_ROUTE);else setAttend({kind:"said",words:t.handoffFailed});}}/>}
   {/* What the last press did: said once, kept until the next press. */}
   <p className={styles.attendStatus} role="status" data-doctor-attend-status>{attend.kind==="busy"?t.attending:attend.kind==="said"?attend.words:""}</p>
  </nav>;

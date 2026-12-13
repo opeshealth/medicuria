@@ -62,12 +62,13 @@ test("the home is the drawing and nothing else: the lists and notes to sign are 
  }
 });
 
-test("the doctor's encounter worklist is the drawn one and notes to sign stay on clinical documents",()=>{
+test("the doctor's encounter worklist is the drawn one; clinical documents show the drawn documents only",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  // Owner, 13 Dec 2026 ("a total swap"): a doctor's encounter worklist is the drawn screen (doctorDrawn), the others keep the worklist alone.
  assert.match(page,/"M04-S01":<DoctorPatientQueue initialSub=\{2\}\/>/);
  assert.match(page,/if\(screenId==="M04-S01"\)return <EncounterWorklist\/>;/);
- assert.match(page,/\{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state=\{shellState\} only="notes"\/>\}/);
+ assert.doesNotMatch(page,/labelEn:"Notes to sign"/,"owner order 13 December 2026: no Notes to sign tab for the doctor");
+ assert.match(page,/if\(clinicalDrawn==="documents"\)return <DrawnClinicalDocuments\/>;/,"a doctor's clinical documents are the drawn page alone");
  const lists=read("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
  assert.match(lists,/if\(only==="notes"\)return <div className=\{styles\.extras\}[^>]*>\{panels\.notes\}<\/div>;/);
  assert.match(lists,/get\("list"\);if\(list==="mine"\)/,"?list=mine and ?list=needs open their list");

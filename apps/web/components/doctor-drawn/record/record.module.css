@@ -1,0 +1,118 @@
+/*
+ * The patient record page of the owner's drawing D:\Medicuria-drawings\2-doctor.html, copied from its inline styles (values unchanged):
+ *  - profile(): the banner card (14px 18px, gap 16, round .ico, name 24px/700, meta 14px), the tabs row (margin 12px 0) and card() (16px);
+ *  - <FIN> strip()/stat4(): the white strip with grey tiles (#F5F7FA, radius 10, 8px 12px, icon 24px, label small, value 16px/700);
+ *  - <ICO> actbar(): ten 62px buttons, radius 10, 12.5px/600, icon 23px; vtiles(): three tiles, 10px, value 20px; the narrow layout (3 per row);
+ *  - g4 card heads (.g4card: bottom border, 32px icon tile, title #073656) and the list bars of <DOCX> lists() (search 260x38, "Showing", pages);
+ *  - <REF> patientRefs() and track() pills; <PRT> paper(), sec2(), tb2().
+ * AGENTS 6 changes are marked "AGENTS 6".
+ */
+.page{display:block}
+.banner{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:14px 18px;flex-wrap:wrap}
+.face{width:55px;height:53px;border-radius:50%;background:#E8F0FE;color:#073656;display:flex;align-items:center;justify-content:center;flex:none}
+.face svg{width:34px;height:34px}
+.name{font-size:24px;font-weight:700;line-height:1.2}
+.meta{font-size:14px;color:#526174}
+.qr{width:76px;height:80px;object-fit:contain;image-rendering:pixelated}
+.spacer{flex:1}
+
+.strip{background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:8px;margin-top:10px}
+.stats{display:grid;gap:10px}
+.stat{display:flex;align-items:center;gap:10px;background:#F5F7FA;border-radius:10px;padding:8px 12px;min-width:0}
+.stat>svg{width:24px;height:24px;color:#073656;flex:none}
+.stat small{display:block;font-size:12.5px;color:#526174;line-height:1.3}
+.stat b{font-size:16px;font-weight:700}
+.bad{color:#B42318}
+.good{color:#166534}
+
+.actbar{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin:10px 0 0}
+.act{background:#fff!important;border:1px solid #CBD2D5!important;border-radius:10px;height:62px;text-align:center!important;font-size:12.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 4px}
+.act svg{width:23px;height:23px;color:#073656}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+/* AGENTS 6: 44px controls (the drawing's tabs are 35px). */
+.tab{min-height:44px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap;border:1px solid #CBD2D5!important;background:#fff!important;display:inline-flex!important;align-items:center;gap:7px}
+.tab svg{width:16px;height:16px}
+.tabOn{background:#073656!important;border-color:#073656!important;color:#fff;font-weight:700}
+
+.card{background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:16px;min-width:0}
+.cardHead{display:flex;align-items:center;gap:10px;border-bottom:1px solid #D9E0E7;padding-bottom:10px;margin-bottom:12px;flex-wrap:wrap}
+.cardTitle{display:flex;align-items:center;gap:10px;flex:1;font-size:19px;font-weight:700;color:#073656;min-width:0}
+.cardIcon{width:32px;height:32px;flex:none;border-radius:8px;background:#E8F0FE;display:grid;place-items:center}
+.cardIcon svg{width:18px;height:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.gap{height:14px}
+.gap12{height:12px}
+
+/* lists (<DOCX> lists(): search, count, pages, sortable heads) */
+.listBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.search{width:260px;max-width:100%;min-height:38px;height:38px;border:1px solid #C3CCD8;border-radius:6px;padding:0 12px;background:#fff;font-size:14px}
+.count{font-size:13px;color:#526174;flex:1}
+.pager{display:flex;gap:5px}
+.listWrap{overflow-x:auto}
+.th{display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;font-weight:600;min-height:32px}
+.th svg{width:15px;height:15px;color:#073656}
+.cellIcon{display:inline-flex;align-items:center;gap:6px}
+.cellIcon>svg{width:17px;height:17px;flex:none}
+.rowClick{cursor:pointer}
+/* AGENTS 6: row controls 32px desktop, 48px phone */
+.rowCtl{min-height:32px!important;height:32px;padding:0 12px!important}
+.empty{font-size:14px;color:#526174;padding:10px 0}
+.note{display:block;font-size:12.5px;color:#526174;margin-top:8px}
+
+/* vital-sign tiles (<ICO> vtiles) */
+.vtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.vtile{display:flex;align-items:center;gap:10px;border:1px solid #D9E0E7;background:#F5F7FA;border-radius:10px;padding:10px;min-width:0}
+.vtile>svg{width:26px;height:26px;color:#073656;flex:none}
+.vtile small{display:block;font-size:12.5px;color:#526174}
+.vtile b{font-size:20px;font-weight:700}
+.vunit{font-size:12px;color:#526174}
+.vtileAlert{border-color:#C47B7B;background:#FDECEC}
+.vtileAlert>svg,.vtileAlert b{color:#B42318}
+
+/* referrals (<REF> patientRefs, track) */
+.ref{padding:8px 0;border-bottom:1px solid #D9E0E7}
+.ref small{display:block;font-size:12.5px;color:#526174;margin-bottom:6px}
+.track{height:26px;font-size:12px;margin-right:4px}
+.trackOff{background:#F3F5F7;color:#526174}
+
+/* Today card */
+.todayN{display:block;font-size:14.5px;line-height:1.3;font-weight:700}
+
+/* side panels */
+.form{display:grid;gap:12px}
+.full{width:100%}
+.said{margin-top:12px;height:auto!important;white-space:normal!important;padding:8px!important}
+
+/* paper (<PRT> paper, sec2, tb2) */
+.printBtn{width:100%;min-height:44px;margin-bottom:12px}
+.paper{border:1px solid #CBD2D5;padding:26px 30px;background:#fff;font-size:13px;line-height:1.5;color:#172B4D}
+.paperTitle{display:block;text-align:center;font-size:17px;font-weight:700;margin:12px 0 8px;text-transform:uppercase}
+.paperWho{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;background:#F5F7FA;padding:8px 12px;border-radius:6px}
+.sec{margin-top:14px;break-inside:avoid}
+.secHead{display:block;border-bottom:2px solid #073656;padding-bottom:3px;margin-bottom:6px;font-size:13.5px;font-weight:700;text-transform:uppercase}
+.tb2{width:100%;border-collapse:collapse;font-size:12.5px}
+.tb2 th{text-align:left;background:#F3F5F7;padding:4px 7px}
+.tb2 td{padding:4px 7px;border-bottom:1px solid #D9E0E7}
+.signs{display:flex;justify-content:space-between;margin-top:26px;gap:20px}
+.foot{margin-top:10px;font-size:11px;color:#526174}
+
+@media (max-width:1400px){
+ .actbar{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (max-width:859px){
+ .banner{gap:12px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .actbar{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .grid2{grid-template-columns:minmax(0,1fr)}
+ .vtiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .paperWho{grid-template-columns:1fr}
+ .paper{padding:16px 12px}
+ /* AGENTS 6: 48px controls and row controls on phones */
+ .tab,.search{min-height:48px}
+ .rowCtl{min-height:48px!important;height:48px}
+ .act{height:auto;min-height:62px}
+}
+@media print{
+ .noPrint{display:none!important}
+}

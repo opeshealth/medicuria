@@ -33,6 +33,20 @@ test("each doctor address opens only its drawn page: no second tab, no old scree
  assert.ok(access>0&&access<block&&block<m02,"after the access check, before the module branches");
 });
 
+// Owner order 13 December 2026 (total replacement): the doctor's clinical workflow routes render the drawn screen alone, no DrawnFirst tab.
+test("the doctor's clinical routes show the drawn screen only, on every screen id the drawn menu item lights",()=>{
+ const map=page.slice(page.indexOf("const DOCTOR_DRAWN"),page.indexOf("};",page.indexOf("const DOCTOR_DRAWN")));
+ for(const [id,kind] of [["M05-S01","consultation"],["M05-S04","consultation"],["M11-S08","results"],["M11-S09","results"],["M12-S07","results"],
+  ["M08-S01","orders"],["M11-S02","orders"],["M16-S01","referrals"],["M31-S04","documents"],["M31-S05","documents"]])
+  assert.match(map,new RegExp('\\[[^\\]]*"'+id+'"[^\\]]*\\]\\.map\\(id=>\\[id,"'+kind+'" as const\\]\\)'),id+" opens the drawn "+kind);
+ assert.match(page,/const clinicalDrawn=physician\?DOCTOR_DRAWN\[screenId\]:undefined;/);
+ for(const [k,c] of [["consultation","DrawnConsultationScreen"],["results","DrawnResultsInbox"],["orders","DrawnOrders"],["referrals","DrawnReferrals"],["documents","DrawnClinicalDocuments"]])
+  assert.match(page,new RegExp('if\\(clinicalDrawn==="'+k+'"\\)return <'+c+'[ />]'));
+ assert.doesNotMatch(page,/DrawnFirst|<ResultsInbox\/>|OrdersPage|DoctorWorklists|pages\/ReferralsPage/,"no old doctor page, wrapper or second tab");
+ const access=page.indexOf('if(access==="role"||access==="off")redirect("/workforce?refused=1");');
+ assert.ok(access>0&&access<page.indexOf("const clinicalDrawn=physician"),"after the access check");
+});
+
 test("the doctor's drawn menu is the whole UI: no All work areas",()=>{
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
  assert.equal(nav.drawn.R01.total,true);

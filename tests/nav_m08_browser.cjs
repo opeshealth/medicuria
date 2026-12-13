@@ -50,9 +50,25 @@ async function signIn(page, persona) {
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce"), {timeout: 30000}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
 }
+// The drawn shells (data-drawn-bar) keep the language in the account menu: open it, then press "EN, ..." or "FR, ...".
+// Shells without a drawn bar still show the language in the header itself.
 async function shellLang(page, lang) {
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  const name = lang === "fr" ? /^FR,/ : /^EN,/;
+  const header = page.locator("header");
+  let choice = header.getByRole("button", { name }).and(page.locator(":visible")).first();
+  if (!(await choice.isVisible().catch(() => false))) {
+    const barLang = header.locator("details[data-bar-lang] > summary").first();
+    if (await barLang.isVisible().catch(() => false)) {
+      await barLang.click();
+      choice = header.locator(`details[data-bar-lang] button[lang="${lang}"]`).first();
+    } else {
+      await header.locator("details:has([data-menu-lang]) > summary").first().click();
+      choice = header.locator("[data-menu-lang]").getByRole("button", { name }).first();
+    }
+  }
+  await choice.click();
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await page.keyboard.press("Escape").catch(() => {});
 }
 const taskRoute = id => M08.screens.find(screen => screen.id === id).route;
 function medicationNav(page, lang) {
@@ -221,7 +237,9 @@ async function refusals(browser, lang) {
   const page = await ctx.newPage();
   const list = () => awaitResponse(page, r => new URL(r.url()).pathname === "/api/medication/proxy/worklist");
   try {
-    await signIn(page, "clinician");
+    // "clinician" is the doctor persona and holds medication:read (synthetic grants since 7 Dec), so its worklist read is allowed.
+    // The refusal is proven with the triage nurse, whose grants hold no medication capability.
+    await signIn(page, "triagenurse");
     const other = list();
     await page.goto(WEB + taskRoute("M08-S01"));
     const denied = await other;
