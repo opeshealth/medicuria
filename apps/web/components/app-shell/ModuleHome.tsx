@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
-import {ClipboardList,LogIn,Settings2,ShieldCheck} from "lucide-react";
+import {ClipboardList,LogIn,ShieldCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
@@ -91,12 +91,12 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const area=workArea?workAreas.get(workArea):undefined;
  const areaName=area&&isNavigableStatus(state.statuses[area.id])?area[lang]:workArea==="programmes"?t.programmes:undefined;
  // Page actions of the generic home: the role's own actions that its menu does not already offer (RoleHome drops menu duplicates and keeps three).
- const showPlatform=catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
  const own:HomeAction[]=scope==="workforce"&&allowed&&!roleHome?roleActions(state.statuses,workArea,roleWork.loaded).flatMap(action=>{
   const href=action.target.startsWith("/")?action.target:screenById.get(action.target)?.route;
   return href?[{key:action.target,href,label:action[lang],icon:action.target.startsWith("/")?ClipboardList:(MODULE_ICONS as Record<string,LucideIcon>)[action.target.split("-")[0]]??ClipboardList}]:[];
  }):[];
- const actions:HomeAction[]=showPlatform?[...own.slice(0,HOME_ACTION_LIMIT-1),{key:"platform",href:"/platform",label:t.platformAction,icon:Settings2}]:own;
+ // The platform pages are deleted (owner order, 13 and 14 December 2026: undrawn screens): no platform action.
+ const actions:HomeAction[]=own;
  const tasks=scope==="platform"&&allowed?TASKS.filter(task=>screenById.has(task.id)&&isNavigableStatus(state.statuses[task.id.split("-")[0]])):[];
  return <div className={styles.workspace} lang={lang} data-shell-home={scope} data-my-work={scope==="workforce"&&allowed||undefined}>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h1>{t.setup}</h1><p>{t.setupBody}</p></div></section>

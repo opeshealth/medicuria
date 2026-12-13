@@ -1,7 +1,6 @@
 "use client";
 import {ArrowLeft,FileCheck2,FileSearch,Languages,Printer,Workflow} from "lucide-react";
 import {useState} from "react";
-import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs";
 import Link from "next/link";
 import {moduleLabel,formReference} from "../../lib/app-shell/workforce-routes.mjs";
 import type {ReactNode} from "react";
@@ -173,6 +172,6 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </footer>
    <PrintFooter model={hospital} paper={paper} lang={lang}/>
   </main>
-  <nav className="syn-doc-outside-nav" aria-label={L("Document navigation","Navigation des documents")}><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link>{PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Hospital workflow maps","Parcours hospitaliers")}</Link>}</nav>
+  <nav className="syn-doc-outside-nav" aria-label={L("Document navigation","Navigation des documents")}><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link></nav>
  </div>;
 }

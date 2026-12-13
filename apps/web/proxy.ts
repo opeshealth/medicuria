@@ -5,6 +5,7 @@ import {queryLanguage, LANGUAGE_HEADER} from "./lib/app-shell/display-language";
 import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
+import {isRemovedRoute} from "./lib/app-shell/drawn-scope.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
 const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui)([/]|$)/;
@@ -30,6 +31,8 @@ export async function proxy(request: NextRequest) {
     const response=new NextResponse(null,{status:307,headers:{Location:new URL(to,request.url).toString(),"Cache-Control":"private, no-store"}});
     return response;
   }
+  // Screens the owner has not drawn are deleted (13 and 14 December 2026): their addresses answer "not found".
+  if(isRemovedRoute(request.nextUrl.pathname))return NextResponse.rewrite(new URL("/workforce/not-drawn-screen-removed",request.url),{status:404,headers:{"Cache-Control":"private, no-store"}});
   const language = queryLanguage(request.nextUrl.searchParams);
   if (!language) return NextResponse.next();
   const headers = new Headers(request.headers);

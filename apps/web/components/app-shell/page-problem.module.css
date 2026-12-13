@@ -9,3 +9,4 @@ button.primary.primary{background:var(--action);color:var(--on-action);border:1p
 .secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border)}
 .primary:focus-visible,.secondary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:480px){.actions>*{width:100%}}
+.page{min-height:100dvh;display:grid;place-items:center;padding:var(--space-5) var(--space-4)}

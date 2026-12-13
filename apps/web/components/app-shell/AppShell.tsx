@@ -13,6 +13,7 @@ import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,ArrowLeftRight,ArrowRightLeft,Banknote,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,Download,HeartPulse,History,Hospital,House,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleCheck,CircleHelp,CircleUserRound,ClipboardList,Coins,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,MapPin,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,RefreshCw,Search,Settings,ShieldAlert,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
+import {isKeptScreen} from "../../lib/app-shell/drawn-scope.mjs";
 import styles from "./app-shell.module.css";
 import {Logo,Seal} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
@@ -104,7 +105,6 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const t=T[lang];
  const [open,setOpen]=useState(false);
  const [railExpanded,setRailExpanded]=useState(false);
- const [allAreasOpen,setAllAreasOpen]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
  const [signOutError,setSignOutError]=useState(false);
@@ -295,7 +295,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:T.en.analytics,fr:T.fr.analytics,modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const anyConfirmed=Object.values(state.statuses).some(status=>status==="available");
  const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);
- const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
+ const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>isKeptScreen(screen.id)&&(shell!=="workforce"||!screen.route.startsWith("/portal/")))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId));
  // Health programmes are reporting/public-health work: one link, listed with the work areas.
  const inProgrammes=currentPath.startsWith("/workforce/programmes");
@@ -526,15 +526,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   }catch{/* reported below */}
   setSignOutError(true);
  };
- // Workforce / Platform switch: in the profile menu for a signed-in user, in the bar otherwise.
- const workforceHome=shell==="workforce"?home:"/workforce";
- const spaces=<nav className={styles.spaces} aria-label={t.spaces}>
-  <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
-  <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>
- </nav>;
- const showAreas=drawn?allAreasOpen:!useRoleMenu||allAreasOpen;
- // Pages the drawn sidebar does not list stay reachable: All work areas (account menu) opens the work areas under the drawn menu; search finds them too.
- const canListAreas=workAreas.length>0||programmes&&roleArea!=="programmes";
+ // Undrawn screens are deleted (owner order, 13 and 14 December 2026): there is no All work areas list; the work areas show only when a job has no menu.
+ const showAreas=!drawn&&!useRoleMenu;
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
@@ -577,7 +570,6 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          {shell==="workforce"&&<li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
-         {drawn&&canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-expanded={allAreasOpen} aria-controls="app-sidebar" data-shell-all-areas onClick={()=>{setProfileOpen(false);setAllAreasOpen(v=>!v);}}><LayoutGrid size={20} aria-hidden="true"/>{allAreasOpen?t.hideAreas:t.allAreas}</button></li>}
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
          {DARK_THEME_PREVIEW&&<li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>}
          <li><button type="button" className={styles.profileMenuAction} data-shell-signout-menu onClick={()=>{setProfileOpen(false);void signOut();}}><LogOut size={20} aria-hidden="true"/>{t.signOut}</button></li>
@@ -591,7 +583,6 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          </div>
          <button type="button" className={styles.profileMenuAction} onClick={()=>void lockScreen()} data-shell-lock-menu><Lock size={20} aria-hidden="true"/>{t.lock}</button>
         </div>
-        {spaces}
        </div>
       </details>
      :<a className={styles.signin} href="/login"><LogIn size={20} aria-hidden="true"/>{t.signIn}</a>}
@@ -612,7 +603,6 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {!drawn&&useRoleMenu&&<div data-role-menu={effectiveRoleKey}>{menuSections.map(section=><div key={section.key} data-menu-section={section.key}><p className={styles.sideLabel}>{section.label}</p>
       <ul>{section.items.map(item=>{const count=item.key===criticalGroup&&criticalCount?criticalCount:0;return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:20,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}{count>0&&<span className="visually-hidden">, {count} {t.criticalWaiting}</span>}</span>{count>0&&<b className={styles.navBadge} aria-hidden="true" data-nav-count>{count}</b>}</Link></li>;})}</ul></div>)}
       {roleArea==="programmes"&&programmesLink}</div>}
-     {(drawn?allAreasOpen:useRoleMenu)&&canListAreas&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
      {showAreas&&workAreas.map(group=>{
       const AreaIcon=AREA_ICONS[group.id]??LayoutGrid;
       return <div key={group.id} data-work-area={group.id}>
