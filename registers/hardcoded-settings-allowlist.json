@@ -50,6 +50,14 @@
    "reason": "Example in a form label; the stored time zone is the facility's own."
   },
   {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "91*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Mirror of the scheduling service's own 92-day ceiling on a repeating slot rule, so the form says it before sending."
+  },
+  {
    "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
    "kind": "duration",
    "text": "30*86400000",
@@ -3813,6 +3821,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Device clock drift tolerated on a ward-round entry's recordedAt (an entry is never dated in the future); matches the V507 table check. Not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "2*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read window of open slots around one chosen date (time-zone slack); no hospital rule depends on it."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "30*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Mirror of the scheduling service's own 30-day ceiling on a waiting-list offer (invalid_offer_expiry), so the form says it before sending."
   }
  ]
 }

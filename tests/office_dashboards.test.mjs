@@ -215,8 +215,8 @@ test("office dashboard CSS uses tokens only: no hex colours, shadows, gradients 
 test("v2.4 quick actions: the work area's own actions lead one row of at most five, each gated on its module (the home frame shows three)",async()=>{
  const row=(role,area,statuses=all)=>office.officeActions(office.OFFICE_DASHBOARDS[role],statuses,area).slice(0,office.ACTION_LIMIT).map(a=>a.screen);
  assert.equal(office.ACTION_LIMIT,5);
- assert.deepEqual(row("reception","M01"),["M01-S01","M01-S02","M02-S03","M02-S02","M02-S01"]);
- assert.deepEqual(row("reception","M02"),["M02-S02","M02-S01","M02-S04","M02-S03","M01-S02"]);
+ // Reception's old quick actions are deleted (owner order 13 December 2026): its only home is the drawn one.
+ assert.deepEqual(row("reception","M01"),[]);assert.deepEqual(row("reception","M02"),[]);
  assert.deepEqual(row("finance","M19"),["M19-S07","M20-S06","M28-S04","M19-S04","M19-S03"]);
  assert.deepEqual(row("finance","M20"),["M20-S01","M20-S04","M20-S06","M20-S02","M19-S04"]);
  assert.deepEqual(row("hr","M24"),["M24-S01","M24-S03","M24-S05","M24-S04","M24-S02"]);
@@ -233,7 +233,8 @@ test("v2.4 quick actions: the work area's own actions lead one row of at most fi
  // The gate is the screen's own module status: nothing is offered for a module the server does not let the session open.
  assert.deepEqual(row("finance","M19",{M19:"available"}),["M19-S07","M19-S04","M19-S03"]);
  assert.deepEqual(row("finance","M19",{M19:"available",M20:"unavailable",M28:"check"}),["M19-S07","M28-S04","M19-S04","M19-S03"]);
- assert.deepEqual(row("reception","__proto__",{M01:"check"}),["M01-S02","M01-S01"]);
+ // An inherited key is never a work area: the declared order holds.
+ assert.ok(row("finance","__proto__",{M19:"check"}).every(s=>s.startsWith("M19-")));
  assert.deepEqual(row("sysadmin","M33",{}),[]);
  const board=office.OFFICE_DASHBOARDS.finance,{loaded}=await loadAll(board,all,ok);
  // The role home frame shows at most three page actions (RoleDashboard HOME_ACTION_LIMIT), in the order chosen here.
@@ -313,7 +314,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  for(const w of ["Take next arrival","Find patient","Resume","Alert emergency nurse","To confirm","At cashier","In the queue","Appointments left","Arrivals today",
   "Waiting at the desk","Next appointments","Self check-in","Arrivals by hour","How they came","Queue by service","Arrivals, last 7 days","Latest activity"])assert.ok(t.includes(w),w);
  // Drawn actions with no service yet stay in place, switched off, and say so; the 7-day history has no read yet.
- assert.equal((html.match(/data-not-available/g)||[]).length,4,"Resume, Alert emergency nurse, last 7 days, handover notes");
+ assert.equal((html.match(/data-not-available/g)||[]).length,3,"Alert emergency nurse, last 7 days, handover notes");
  assert.match(t,/Not available yet/);assert.match(t,/Handover notes: not available yet\./);
  // Before the arrivals read answers, no count is printed as zero.
  assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/li>).)*<b>0<\/b>/s);
@@ -330,7 +331,7 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
  try{
   globalThis.__officeSearch=new URLSearchParams("desk=arrivals");
   const a=render(board,all,loaded);
-  assert.match(a,/data-reception-view="arrivals"/);assert.match(text(a),/Add walk-in/);assert.match(a,/data-not-available[^>]*>(?:(?!<\/button>).)*Print arrivals register/s);assert.doesNotMatch(a,/data-reception-counts/);
+  assert.match(a,/data-reception-view="arrivals"/);assert.match(text(a),/Add walk-in/);assert.match(a,/data-reception-print[^>]*>(?:(?!<\/button>).)*Print arrivals register/s,"printed from the rows read");assert.doesNotMatch(a,/data-reception-counts/);
   globalThis.__officeSearch=new URLSearchParams("desk=points");
   const p=render(board,all,loaded);
   assert.match(p,/data-reception-view="points"/);assert.match(text(p),/Check-in points/);
@@ -416,4 +417,32 @@ test("registration: a failed or missing duplicate check can never be ticked past
  assert.match(src,/\{Array\.isArray\(dup\)&&<CheckField id="rg-cleared"/,"the box appears only after a check that read the register");
  assert.match(src,/setDup\("checking"\);\s*\/\/[^\n]*\n\s*setV\(s=>\(\{\.\.\.s,cleared:false\}\)\);/,"a new check withdraws the earlier answer");
  assert.match(src,/if\(!v\.cleared\|\|!Array\.isArray\(dup\)\)\{setDone\(null\);setFailure\(t\.dupFirst\);return;\}/,"Enter cannot submit past the check");
+});
+
+test("reception is a total replacement: drawn workflows on the real services, no old screen linked, nothing the drawing lacks",()=>{
+ const src=f=>readFileSync(new URL("../apps/web/components/dashboards/office/"+f,import.meta.url),"utf8");
+ const pages=src("ReceptionPages.tsx"),desk=src("ReceptionDesk.tsx"),flows=src("ReceptionWorkflows.tsx");
+ // No old registry, scheduling or point administration screen is linked from any reception page.
+ for(const [name,code] of [["pages",pages],["desk",desk]])assert.doesNotMatch(code,/ctx\.href\("M0[12]-S0\d"\)|href\("M29-S01"\)|setPatientHandoff/,name);
+ // Stock requests is a drawn menu item; the per-point full-screen links are not in the drawing.
+ assert.ok(/"help","stock"\]/.test(pages),"stock is a reception page");assert.doesNotMatch(desk,/fullScreen\}/);
+ // The drawn forms call the services' own commands.
+ for(const route of ['"appointments"','"/reschedule"','"/cancel"','"waitlist"','"/offer"','"slots"','"/block"','"patient-proofs"','"demographics/"','"verify/"','"candidates/"','"/points"','"/door"','"/staff"'])
+  assert.ok(flows.includes(route),route);
+ // Every drawn form is in both languages, sex is female or male only, and identity proof is what the desk checked.
+ assert.match(flows,/correctTitle:"Correct details"/);assert.match(flows,/correctTitle:"Corriger les informations"/);
+ assert.match(flows,/options=\{\[\["female",t\.female\],\["male",t\.male\]\]\}/);assert.match(flows,/PROOF_KINDS=\["DOCUMENT","MRN","GUARDIAN","DEMOGRAPHICS"\]/);assert.match(flows,/proofBody\(purpose,kind,\{name,dob:input\.dob/,"the birth date is what the patient said, never the record's");
+ for(const route of ['"merge-request"','"recurrence-rules"','"/questions"'])assert.ok(flows.includes(route),route);
+ // Commands carry one key per intent.
+ assert.match(flows,/idempotencyKey:key/);assert.match(flows,/"Idempotency-Key":k/);
+});
+
+test("reception reaches no old page: every catalogued page of the receptionist opens its drawn page, and All work areas is not offered",()=>{
+ const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8")),jobs=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8"));
+ const plan=nav.drawn.R08;assert.equal(plan.allAreas,false);
+ const find=o=>o&&typeof o==="object"?(o["JOB-RECEPTIONIST"]??Object.values(o).map(find).find(Boolean)):undefined;
+ const ids=[...nav.roles.R08.groups,...find(jobs).groups].flatMap(g=>g.ids??[]).filter(id=>id!=="G-S04");
+ for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
+ const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
+ assert.match(shell,/router\.replace\(drawnReplacement\)/);assert.match(shell,/drawn\.allAreas!==false&&canListAreas/);
 });

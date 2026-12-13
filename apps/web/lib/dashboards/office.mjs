@@ -106,39 +106,9 @@ const RECEPTION={
   {id:"waitlist",module:"M02",url:()=>"/api/scheduling/proxy/waitlist/page?limit=100"},
   {id:"provisional",module:"M01",url:()=>"/api/registry/proxy/provisional-worklist"},
  ],
- actions:[{screen:"M01-S02",...L("Register a new patient","Enregistrer un nouveau patient")},{screen:"M02-S02",...L("Book an appointment","Prendre un rendez-vous")},{screen:"M01-S01",...L("Find a patient","Rechercher un patient")},
-  {screen:"M02-S03",...L("Confirm arrival","Confirmer l’arrivée")},{screen:"M02-S01",...L("Find slot","Trouver un créneau")},{screen:"M02-S04",...L("Review waitlist","Examiner la liste d’attente")}],
- lead:{M01:["M01-S01","M01-S02","M02-S03"],M02:["M02-S02","M02-S01","M02-S04"]},
- urgent:[
-  {id:"late",from:["day"],target:"M02-S01",text:L("{n} expected patients are past their appointment time","{n} patients attendus ont dépassé l’heure de leur rendez-vous"),one:L("1 expected patient is past their appointment time","1 patient attendu a dépassé l’heure de son rendez-vous"),
-   count:(d,ctx)=>len(items(d,"day").filter(r=>is("REQUESTED","CONFIRMED")(r)&&time(r.startsAt)!==null&&time(r.startsAt)<ctx.now.getTime()),!!at(d,"day").hasMore)},
-  {id:"provisional",from:["provisional"],target:"M01-S01",text:L("{n} provisional identities to resolve","{n} identités provisoires à régulariser"),one:L("1 provisional identity to resolve","1 identité provisoire à régulariser"),count:d=>len(items(d,"provisional"))},
- ],
- tiles:[
-  {id:"today",from:["day"],target:"M02-S01",label:L("Appointments today","Rendez-vous du jour"),value:d=>({value:at(d,"day").total??items(d,"day").length})},
-  {id:"expected",from:["day"],label:L("Still expected","Encore attendus"),value:d=>{const c=at(d,"day").statusCounts??{};return {value:(n(c.REQUESTED)??0)+(n(c.CONFIRMED)??0)};}},
-  {id:"arrived",from:["day"],label:L("Arrived","Arrivés"),value:d=>{const c=at(d,"day").statusCounts??{};return {value:(n(c.ARRIVED)??0)+(n(c.FULFILLED)??0),hint:L("Including patients already seen","Y compris les patients déjà vus")};}},
-  {id:"noshow",from:["day"],label:L("Did not attend","Absents"),value:d=>{const v=n((at(d,"day").statusCounts??{}).NO_SHOW)??0;return {value:v,tone:v>0?"warning":undefined,badge:v>0?L("Follow up","À relancer"):undefined};}},
-  {id:"waiting",from:["waitlist"],target:"M02-S04",label:L("On the waiting list","Sur la liste d’attente"),value:d=>{const l=items(d,"waitlist").filter(is("WAITING","OFFERED"));return {value:l.length,more:!!at(d,"waitlist").nextCursor};}},
-  {id:"provisional",from:["provisional"],target:"M01-S01",label:L("Provisional identities","Identités provisoires"),value:d=>({value:items(d,"provisional").length})},
- ],
- panels:[
-  {id:"checkin",from:["day"],span:6,target:"M02-S01",title:L("Check-in queue","File d’accueil"),description:L("Today’s booked patients who have not arrived yet, earliest first.","Patients du jour pas encore arrivés, par heure de rendez-vous."),
-   empty:L("Everyone booked for today has arrived or been closed.","Tous les patients du jour sont arrivés ou leur rendez-vous est clos."),
-   rows:d=>items(d,"day").filter(is("REQUESTED","CONFIRMED")),rowTone:(r,ctx)=>time(r.startsAt)!==null&&time(r.startsAt)<ctx.now.getTime()?"urgent":undefined,
-   columns:[{key:"time",label:L("Time","Heure"),cell:(r,ctx)=>showTime(ctx,r.startsAt)},{key:"resource",label:L("Clinic or resource","Consultation ou ressource"),cell:r=>r.resourceCode??""},
-    {key:"status",label:L("Status","Statut"),cell:(r,ctx)=>time(r.startsAt)<ctx.now.getTime()?{badge:L("Late","En retard")[ctx.lang]+" · "+statusText(r.status,ctx.lang),tone:"urgent"}:{badge:statusText(r.status,ctx.lang),tone:r.status==="CONFIRMED"?"good":"info"}}]},
-  {id:"arrivals",from:["day"],span:6,target:"M02-S01",title:L("Arrivals today","Arrivées du jour"),empty:L("No patient has arrived yet today.","Aucun patient n’est encore arrivé aujourd’hui."),
-   rows:d=>items(d,"day").filter(is("ARRIVED","FULFILLED")),
-   columns:[{key:"time",label:L("Booked for","Prévu à"),cell:(r,ctx)=>showTime(ctx,r.startsAt)},{key:"resource",label:L("Clinic or resource","Consultation ou ressource"),cell:r=>r.resourceCode??""},{key:"status",label:L("Status","Statut"),cell:(r,ctx)=>({badge:statusText(r.status,ctx.lang),tone:"good"})}]},
-  {id:"waitlist",from:["waitlist"],span:6,target:"M02-S04",title:L("Waiting list","Liste d’attente"),empty:L("Nobody is on the waiting list.","Personne n’est sur la liste d’attente."),
-   rows:d=>items(d,"waitlist").filter(is("WAITING","OFFERED")),
-   columns:[{key:"since",label:L("Waiting since","En attente depuis"),cell:(r,ctx)=>showDate(ctx,r.created_at)},{key:"status",label:L("Status","Statut"),cell:(r,ctx)=>({badge:statusText(r.status,ctx.lang),tone:r.status==="OFFERED"?"warning":"info"})},
-    {key:"expires",label:L("Offer expires","Fin de l’offre"),cell:(r,ctx)=>r.offer_expires_at?showDateTime(ctx,r.offer_expires_at):"—"}]},
-  {id:"provisional",from:["provisional"],span:6,target:"M01-S01",title:L("Provisional identities to resolve","Identités provisoires à régulariser"),empty:L("No provisional identity is waiting.","Aucune identité provisoire en attente."),
-   rows:d=>items(d,"provisional"),
-   columns:[{key:"recorded",label:L("Recorded","Enregistrée"),cell:(r,ctx)=>showDateTime(ctx,r.recordedAt)},{key:"reason",label:L("Reason","Motif"),cell:r=>readable(r.reason)},{key:"newborn",label:L("Linked to mother","Liée à la mère"),cell:(r,ctx)=>r.motherPatientId?L("Yes","Oui")[ctx.lang]:L("No","Non")[ctx.lang]}]},
- ],
+ // total-reception (owner order 13 December 2026): the old reception dashboard (quick actions, attention strip, tiles and panels) is deleted.
+ // Reception's only home is the drawn one (ReceptionDesk); these sources feed its drawn counts and lists.
+ actions:[],lead:{},urgent:[],tiles:[],panels:[],
 };
 
 const CLAIM_ORDER=["DRAFT","VALIDATED","SUBMITTED","APPEALED","ADJUDICATED","SETTLED","CANCELLED"];

@@ -4878,6 +4878,32 @@
      ]
     }
    ],
+   "allAreas": false,
+   "replaces": {
+    "M01-S01": "/workforce?desk=patients",
+    "M01-S02": "/workforce?desk=register",
+    "M01-S03": "/workforce?desk=patients",
+    "M01-S04": "/workforce?desk=patients",
+    "M01-S05": "/workforce?desk=patients",
+    "M01-S06": "/workforce?desk=patients",
+    "M02-S01": "/workforce?desk=appointments",
+    "M02-S02": "/workforce?desk=appointments",
+    "M02-S03": "/workforce?desk=appointments",
+    "M02-S04": "/workforce?desk=appointments",
+    "M02-S05": "/workforce?desk=appointments",
+    "M03-S01": "/workforce?desk=arrivals",
+    "M04-S01": "/workforce?desk=queue",
+    "M31-S04": "/workforce?desk=documents",
+    "M31-S06": "/workforce?desk=documents",
+    "M04-S03": "/workforce",
+    "M04-S04": "/workforce",
+    "M04-S05": "/workforce",
+    "M16-S01": "/workforce",
+    "M16-S02": "/workforce",
+    "M16-S03": "/workforce",
+    "M16-S04": "/workforce",
+    "M16-S05": "/workforce"
+   },
    "after": [
     {
      "en": "Stock requests",

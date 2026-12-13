@@ -1,7 +1,8 @@
 /**
  * Allow-list for the M02 scheduling browser-to-service proxy. Every route and every query key is explicitly validated per route.
  * A signed M01 identity proof may be presented here; proofs from other issuers, the roster feed write side (machine to machine), appointment
- * overrides (clinical governance) and reminder dispatch (M37 channel) are NOT proxied to browsers.
+ * overrides (clinical governance) are NOT proxied to browsers. A staff reminder request (m02:remind, confirmed appointments only) is: the
+ * reception drawing's "Record a reminder"; scheduling-core decides and owns delivery.
  */
 const UUID = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
@@ -34,7 +35,7 @@ const POST_ROUTES = [
   // Reception presents a patient's booking proof. Exact match only: the revocations route below it is service-to-service.
   "patient-proofs",
   "appointments",
-  `appointments/${UUID}/(?:links|reschedule|confirm|arrive|fulfil|cancel|no-show)`,
+  `appointments/${UUID}/(?:links|reschedule|confirm|arrive|fulfil|cancel|no-show|reminders)`,
   "slots",
   `slots/${UUID}/(?:block|unblock)`,
   "waitlist",

@@ -1,9 +1,9 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import Link from "next/link";
 import {useRouter,useSearchParams} from "next/navigation";
-import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,ExternalLink,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,Search,Smartphone,SquarePen,TriangleAlert,Tv,UserCheck,Users,Volume2} from "lucide-react";
+import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,Search,Smartphone,TriangleAlert,Tv,UserCheck,Users,X,Volume2} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -16,8 +16,10 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
-import {InFrontDialog} from "../kit/index";
-import {Chart,Columns,Donut,Empty,HBars,Head,Pill,Problem,Who,call,reason,type Arrival,type Day,type DayState} from "./reception-kit";
+import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
+import {csrfHeader} from "../../../lib/clinical-bff";
+import {uuidV4} from "../../../lib/uuid";
+import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
 import styles from "./office.module.css";
 
@@ -61,7 +63,7 @@ const TEXT={
   phoneSub:"What the patient sees after scanning. No account, no password.",phoneFrame:"The patient check-in page of this point",pickPoint:"Check-in point",noPhone:"No open check-in point has a QR code yet.",
   screenSub:"Numbers and rooms only: no names, no reasons for visit.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Open full screen",
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
-  play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
+  play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
   emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Pas encore disponible",
   toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
@@ -86,7 +88,7 @@ const TEXT={
   phoneSub:"Ce que voit le patient après avoir scanné. Sans compte, sans mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de code QR.",
   screenSub:"Numéros et salles seulement : ni noms, ni motifs de visite.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Ouvrir en plein écran",
   openHandover:"Ouvrir la relève",newPoint:"Nouveau point",poster:"Affiche",doorCard:"Carte de porte",edit:"Modifier",closePoint:"Fermer",openPoint:"Ouvrir",scans:"Scans et arrivées à l’accueil",scansSub:"Aujourd’hui",
-  play:"Diffuser l’annonce",voice:"Voix : Français",nobodyCalled:"Personne n’est appelé",say:"Numéro {n}, veuillez vous rendre à {d}",posterTitle:"Affiche et carte de porte",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",inactivePrint:"Ce point est fermé. Ouvrez-le avant d’imprimer son affiche et sa carte de porte."}
+  play:"Diffuser l’annonce",voice:"Voix : Français",nobodyCalled:"Personne n’est appelé",say:"Numéro {n}, veuillez vous rendre à {d}",posterTitle:"Affiche et carte de porte",posterSheet:"Affiche d’enregistrement",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",inactivePrint:"Ce point est fermé. Ouvrez-le avant d’imprimer son affiche et sa carte de porte."}
 } as const;
 type T=(typeof TEXT)[Lang];
 
@@ -179,7 +181,6 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const {state:day,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
  const appts=dayAppointments(loaded);
- const [point,setPoint]=useState<Point|null>(null);
  const list=useMemo(()=>day.kind==="ready"?day.day.arrivals:[],[day]);
  const stage=(a:Arrival)=>String(arrivalStage(a));
  const why=day.kind==="loading"?t.loading:day.kind==="failed"?t.failed:t.denied;
@@ -205,24 +206,15 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}><div className={styles.rxColsEmpty} data-not-available><Empty icon={PieChart} title={t.notYet}/></div></Chart>;
  const scans=<Chart title={t.scans} sub={t.scansSub}>{day.kind==="ready"?<Donut rows={how} label={t.scans} t={t}/>:notRead}</Chart>;
  const activity=[...list].sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt)).slice(0,6);
- const dialogs=point&&<PointDialog point={point} lang={lang} onClose={()=>setPoint(null)}/>;
 
  const ctx={lang,day,read,points,loaded,why,dayLine:line,dayWords:words,now:now??new Date(),timeZone,
   href:(id:string)=>id.startsWith("G-")?routes.get(id):navigable(statuses?.[id.split("-")[0]])?routes.get(id):undefined,
   appts,params:{get:(k:string)=>params?.get(k)??null},go,charts:{byHour,byHow,byPoint,byWeek}};
  if(view&&view!=="points"&&view!=="phone"&&view!=="screen")return <div className={styles.rxHome} data-reception-home data-reception-view={view}>
   <ReceptionPage key={view+(params?.get("arrival")??"")} page={view as ReceptionPageId} ctx={ctx}/>
-  {dialogs}
  </div>;
  if(view==="points"){
-  const admin=points.kind==="ready"&&points.canManage?ctx.href("M29-S01"):undefined;
-  return <div className={styles.rxHome} data-reception-home data-reception-view="points">
-   <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={admin?<Link href={admin} className="button-primary" onClick={e=>workspaceNavigationIntent(e,admin)}><Plus aria-hidden="true"/><span>{t.newPoint}</span></Link>
-    :<button type="button" className="button-primary" disabled title={t.denied}><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>}/>
-   <PointsList state={points} retry={loadPoints} lang={lang} admin={admin}/>
-   <div className={styles.rxGrid2}>{byPoint}{scans}</div>
-   {dialogs}
-  </div>;
+  return <PointsPage points={points} load={loadPoints} lang={lang} charts={<div className={styles.rxGrid2}>{byPoint}{scans}</div>}/>;
  }
  if(view==="phone")return <div className={styles.rxHome} data-reception-home data-reception-view="phone">
   <Head icon={Smartphone} title={t.phone} sub={t.phoneSub}/>
@@ -243,7 +235,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
    <nav className={styles.rxThree} aria-label={t.actions} data-home-actions data-reception-actions>
     <button type="button" className="button-primary" data-reception-next data-primary="true" disabled={!canIdentify||!toConfirm.length} onClick={take}><Play aria-hidden="true"/><span>{t.takeNext}</span></button>
     <ActionLink href={receptionViewHref("patients")} icon={Search} data="find">{t.find}</ActionLink>
-    <NotYet icon={History} label={t.resume} t={t} data="resume"/>
+    <ResumeButton label={t.resume}/>
    </nav>
   </div>
 
@@ -254,7 +246,6 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
   {/* The drawn handover note: reception shift handover has no service yet, so the note says so in the drawn place (no count is invented). */}
   <div className={styles.rxNote+" "+styles.rxWarn} role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
    <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
-
   <ul className={styles.rxKpis} aria-label={t.counts} data-reception-counts>
    <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>
    <Kpi n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} href={receptionViewHref("arrivals")}/>
@@ -290,13 +281,13 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
        const ok=a.status==="CONFIRMED";
        const at=typeof a.startsAt==="string"?showTime(a.startsAt,{part:"time"}):"—";
        return <Line key={String(a.id??k)} title={at+" · "+name} sub={typeof a.resourceCode==="string"?a.resourceCode:""}
-        right={<>{ok?<Check className={styles.rxLineIcon} aria-hidden="true"/>:<SquarePen className={styles.rxLineIcon} aria-hidden="true"/>}<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill></>}/>;})}
+        right={<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill>}/>;})}
     </Box>
     <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
      acts={<Link href={receptionViewHref("points")} className="button-secondary" data-reception-action="points" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("points"))}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
      {points.kind!=="ready"?<Problem text={pointsWhy} retry={points.kind==="failed"?()=>void loadPoints():undefined} t={t}/>
       :points.points.length===0?<p className={styles.rxG}>{t.noPoints}</p>
-      :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang} onOpen={()=>setPoint(p)}/>)}
+      :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}
     </Box>
    </div>
   </div>
@@ -307,7 +298,6 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
     :activity.length===0?<p className={styles.rxG}>{t.nothing}</p>
     :activity.map(a=><div key={a.arrivalId} className={styles.rxLine}><span>{`${a.declaredName||t.no+" "+a.queueNumber} ${t.arrived} (${t.no} ${a.queueNumber}, ${t[a.channel]??a.channel})`}</span><b>{showTime(a.recordedAt,{part:"time"})}</b></div>)}
   </Box>
-  {dialogs}
  </div>;
 }
 
@@ -344,32 +334,86 @@ function Kpi({n,tone,icon:I,label,value,sub,why,href,onOpen}:{n:number;tone?:"ok
 function placeWords(t:T,place:{block?:string|null;floor?:string|null;door?:string|null}|null|undefined){
  return [place?.block?t.block+" "+place.block:null,place?.floor?t.floor+" "+place.floor:null,place?.door?t.door+" "+place.door:null].filter(Boolean).join(" · ");
 }
-function PointLine({point:p,lang,onOpen}:{point:Point;lang:Lang;onOpen:()=>void}){
+function PointLine({point:p,lang}:{point:Point;lang:Lang}){
  const t=TEXT[lang];
  const where=placeWords(t,usePointPlace(p.pointId,p.revision));
- return <Line title={lang==="fr"?p.nameFr:p.nameEn} sub={where||p.department} onOpen={onOpen}
-  right={<>{p.active&&<ExternalLink className={styles.rxLineIcon} aria-hidden="true"/>}<Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></>}/>;
+ return <Line title={lang==="fr"?p.nameFr:p.nameEn} sub={where||p.department} right={<Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill>}/>;
 }
-/** The check-in points page as drawn (points()): search, Open/Closed chips, one row per point with its place, doctor and nurse, state, and the drawn
- *  actions Poster, Door card, Edit and Close/Open. Poster and door card print from the point's real QR code. Editing, closing and opening a point are
- *  the administrator's (M29 facility settings): they open there for a session allowed to manage points and are switched off otherwise. */
-function PointsList({state,retry,lang,admin}:{state:PointsState;retry:()=>Promise<void>;lang:Lang;admin?:string}){
- const t=TEXT[lang];
- const [q,setQ]=useState(""),[chip,setChip]=useState<"all"|"open"|"closed">("all"),[print,setPrint]=useState<Point|null>(null);
- if(state.kind!=="ready")return <section className={styles.rxCard}><Problem text={state.kind==="loading"?t.loading:state.kind==="failed"?t.failed:t.denied} retry={state.kind==="failed"?()=>void retry():undefined} t={t}/></section>;
- const all=state.points;
- const found=all.filter(p=>!q||[p.nameEn,p.nameFr,p.department,p.code,...(p.staff??[]).map(s=>s.displayName)].join(" ").toLowerCase().includes(q.toLowerCase()));
+/** The check-in points page as drawn (points()): New point, the saved note, search, Open/Closed chips, one row per point with its place, doctor and
+ *  nurse, state, and Poster, Door card, Edit and Close/Open; New point and Edit open the drawn five steps (wizard()). Poster and Door card open the
+ *  drawn print preview of the point's real sheet. Changing a point is the points service's own command; a session that may not manage points sees
+ *  New point, Edit and Close/Open switched off, with the reason. */
+function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promise<void>;lang:Lang;charts:ReactNode}){
+ const t=TEXT[lang],w=workflowText(lang);
+ const [mode,setMode]=useState<null|{edit?:Point}>(null),[saved,setSaved]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState("");
+ const [q,setQ]=useState(""),[chip,setChip]=useState<"all"|"open"|"closed">("all"),[print,setPrint]=useState<{point:Point;sheet:"poster"|"card"}|null>(null);
+ const manage=points.kind==="ready"&&points.canManage;
+ const keys=useRef<Record<string,string>>({});
+ async function toggle(p:Point){
+  const body={expectedRevision:p.revision,nameEn:p.nameEn,nameFr:p.nameFr,department:p.department,active:!p.active};
+  const intent=p.pointId+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
+  setBusy(p.pointId);setError("");
+  const r=await request(POINTS_BASE+"/points/"+p.pointId,{body,headers:{...csrfHeader(),"Idempotency-Key":key}});
+  setBusy("");if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(!r.ok)setError(r.status===409?w.stale:r.status===403?w.forbidden:w.unknown);
+  await load();
+ }
+ const off=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return <button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.denied})</span></button>;};
+ if(mode&&manage)return <div className={styles.rxHome} data-reception-home data-reception-view="points">
+  <Head icon={QrCode} title={mode.edit?w.editPoint:w.newPoint} sub={mode.edit?(lang==="fr"?mode.edit.nameFr:mode.edit.nameEn):w.fiveSteps}
+   acts={<button type="button" className="button-secondary" onClick={()=>setMode(null)}><X aria-hidden="true"/><span>{w.cancel}</span></button>}/>
+  <PointWizard key={mode.edit?.pointId??"new"} point={mode.edit} points={points.kind==="ready"?points.points:[]} lang={lang} t={w} onDone={m=>{setMode(null);if(m)setSaved(m);void load();}}/>
+ </div>;
+ const list=points.kind==="ready"?points.points:[];
+ const found=list.filter(p=>!q||[p.nameEn,p.nameFr,p.department,...(p.staff??[]).map(s=>s.displayName)].join(" ").toLowerCase().includes(q.toLowerCase()));
  const n=(c:typeof chip)=>c==="all"?found.length:found.filter(p=>p.active===(c==="open")).length;
  const shown=chip==="all"?found:found.filter(p=>p.active===(chip==="open"));
- return <div className={styles.rxCard+" "+styles.rxList} data-reception-points-page>
-  <div className={styles.rxBar}><label className={styles.rxSearch}><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
-   <span className={styles.rxCount}>{shown.length} {t.of} {all.length}</span></div>
-  <div className={styles.rxChips}>{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
-  {shown.length===0?<div className={styles.rxEmpty}><Search aria-hidden="true"/><b>{all.length?t.noMatch:t.noPoints}</b>{all.length>0&&<span>{t.changeSearch}</span>}</div>
-   :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
-    <tbody>{shown.map(p=><PointRow key={p.pointId} point={p} lang={lang} admin={admin} onPrint={()=>setPrint(p)}/>)}</tbody></table></div>}
-  {print&&<PosterDialog point={print} lang={lang} onClose={()=>setPrint(null)}/>}
+ return <div className={styles.rxHome} data-reception-home data-reception-view="points">
+  <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={manage?<button type="button" className="button-primary" onClick={()=>{setSaved("");setMode({});}} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>
+   :<button type="button" className="button-primary" disabled title={t.denied} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span><span className="visually-hidden"> ({t.denied})</span></button>}/>
+  {saved&&<Note icon={Check} tone="ok" role="status">{saved}</Note>}
+  {error&&<p className={styles.rxError} role="alert">{error}</p>}
+  {points.kind!=="ready"?<section className={styles.rxCard}><Problem text={points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied} retry={points.kind==="failed"?()=>void load():undefined} t={t}/></section>
+   :<div className={styles.rxCard+" "+styles.rxList} data-reception-points-page>
+    <div className={styles.rxBar}><label className={styles.rxSearch}><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
+     <span className={styles.rxCount}>{shown.length} {t.of} {list.length}</span></div>
+    <div className={styles.rxChips}>{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
+    {shown.length===0?<div className={styles.rxEmpty}><Search aria-hidden="true"/><b>{list.length?t.noMatch:t.noPoints}</b>{list.length>0&&<span>{t.changeSearch}</span>}</div>
+     :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
+      <tbody>{shown.map(p=>{const printable=p.active&&!!p.qrToken,why=p.qrToken?t.inactivePrint:t.noQr;
+       const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
+       return <tr key={p.pointId} data-point={p.pointId}>
+        <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small className={styles.rxSmall}>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
+        <td data-label={t.place}><PlaceCell point={p} t={t}/></td>
+        <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small className={styles.rxSmall}>{others.join(", ")||t.noStaff}</small></>:<Pill tone="urg">{t.noDoctor}</Pill>}</td>
+        <td data-label={t.state}><Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></td>
+        <td data-label={t.action}><div className={styles.rxRowActs}>
+         <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:why} onClick={()=>setPrint({point:p,sheet:"poster"})} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span>{!printable&&<span className="visually-hidden"> ({why})</span>}</button>
+         <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:why} onClick={()=>setPrint({point:p,sheet:"card"})} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span>{!printable&&<span className="visually-hidden"> ({why})</span>}</button>
+         {manage?<button type="button" className="button-secondary" onClick={()=>{setSaved("");setMode({edit:p});}} data-point-admin="edit"><Pencil aria-hidden="true"/><span>{t.edit}</span></button>:off(Pencil,t.edit,"edit")}
+         {manage?<button type="button" className="button-secondary" disabled={busy!==""} aria-busy={busy===p.pointId||undefined} onClick={()=>void toggle(p)} data-point-admin="toggle">{p.active?<Lock aria-hidden="true"/>:<LockOpen aria-hidden="true"/>}<span>{p.active?t.closePoint:t.openPoint}</span></button>
+          :off(p.active?Lock:LockOpen,p.active?t.closePoint:t.openPoint,"toggle")}
+        </div></td>
+       </tr>;})}</tbody></table></div>}
+   </div>}
+  {charts}
+  {print&&<PosterPreview point={print.point} sheet={print.sheet} lang={lang} onClose={()=>setPrint(null)}/>}
  </div>;
+}
+function PlaceCell({point:p,t}:{point:Point;t:T}){return <>{placeWords(t,usePointPlace(p.pointId,p.revision))||t.notSet}</>;}
+/** Poster or Door card in the drawn print preview: the point's real sheet, from its real QR code (the configured web address and the point's token). */
+function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|"card";lang:Lang;onClose:()=>void}){
+ const t=TEXT[lang],w=workflowText(lang);
+ const place=usePointPlace(p.pointId,p.revision);
+ const [origin,setOrigin]=useState<string|null|undefined>(undefined);
+ useEffect(()=>{let live=true;void request<{origin:string}>("/api/consultation/web-origin").then(o=>{if(live)setOrigin(o.ok?o.data.origin:null);});return()=>{live=false;};},[]);
+ const url=checkInUrl(origin??null,p.qrToken);
+ const image=useMemo(()=>{if(!url)return "";const qr=qrcode(0,"M");qr.addData(url);qr.make();return qr.createDataURL(8,32);},[url]);
+ return <PrintPreview title={sheet==="poster"?t.posterSheet:t.doorCard} paper={sheet==="poster"?"A4":"A5"} t={w} onClose={onClose}>
+  {origin===undefined?<p className={styles.rxG} role="status">{t.loading}</p>
+   :!url?<p className={styles.rxG} role="status">{t.noOrigin}</p>
+   :<div className={sheet==="poster"?styles.rxOnlyPoster:styles.rxOnlyCard}><PointPosters point={{...p,block:place?.block??null,floor:place?.floor??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
+ </PrintPreview>;
 }
 /** The point's waiting room screen (/queue-display?point=<id>) and its patient phone page (/check-in?point=<QR token>). */
 export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
@@ -396,33 +440,6 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
    {adminAct(p.active?Lock:LockOpen,p.active?t.closePoint:t.openPoint,"toggle")}
   </div></td>
  </tr>;
-}
-/** The point's A4 wall poster and door card, printed from its real QR code (the system's configured web address and the point's token). */
-function PosterDialog({point:p,lang,onClose}:{point:Point;lang:Lang;onClose:()=>void}){
- const t=TEXT[lang];
- const place=usePointPlace(p.pointId,p.revision);
- const [origin,setOrigin]=useState<string|null|undefined>(undefined);
- useEffect(()=>{let live=true;void request<{origin:string}>("/api/consultation/web-origin").then(o=>{if(live)setOrigin(o.ok?o.data.origin:null);});return()=>{live=false;};},[]);
- const url=checkInUrl(origin??null,p.qrToken);
- const image=useMemo(()=>{if(!url)return "";const qr=qrcode(0,"M");qr.addData(url);qr.make();return qr.createDataURL(8,32);},[url]);
- return <InFrontDialog open onClose={onClose} title={(lang==="fr"?p.nameFr:p.nameEn)+" · "+t.posterTitle} size="wide" lang={lang} initialFocus="close">
-  {origin===undefined?<p className={styles.rxG} role="status">{t.loading}</p>
-   :!url?<p className={styles.rxG} role="status">{t.noOrigin}</p>
-   :<PointPosters point={{...p,block:place?.block??null,floor:place?.floor??null}} door={place?.door} qrImage={image} lang={lang}/>}
- </InFrontDialog>;
-}
-/** A check-in point's details from the home's Self check-in card: department, place, state and the staff at the point, with its two screens. */
-function PointDialog({point:p,lang,onClose}:{point:Point;lang:Lang;onClose:()=>void}){
- const t=TEXT[lang];
- const where=placeWords(t,usePointPlace(p.pointId,p.revision));
- const {screen,phone}=pointLinks(p,lang);
- const rows:[string,string][]=[[t.department,p.department||t.notSet],[t.place,where||t.notSet],[t.state,p.active?t.open:t.closed],
-  [t.staff,p.staff?.length?p.staff.map(s=>s.displayName).join(", "):t.noStaff]];
- return <InFrontDialog open onClose={onClose} title={lang==="fr"?p.nameFr:p.nameEn} size="simple" lang={lang} initialFocus="close">
-  <dl className={styles.rxFacts}>{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-  <div className={styles.rxRowActs}><a className="button-secondary" href={screen} target="_blank" rel="noopener"><Tv aria-hidden="true"/><span>{t.screen}</span></a>
-   {phone&&<a className="button-secondary" href={phone} target="_blank" rel="noopener"><Smartphone aria-hidden="true"/><span>{t.phone}</span></a>}</div>
- </InFrontDialog>;
 }
 
 /** Patient phone as drawn (phonePage()): what a patient sees after scanning, inside a phone frame. It is the point's real check-in page
@@ -457,7 +474,6 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
  const stage=(a:Arrival)=>String(arrivalStage(a));
  const order=(l:Arrival[])=>[...l].sort((a,b)=>a.queueNumber-b.queueNumber);
  const called=order(list.filter(a=>stage(a)==="CALLED")),next=order(list.filter(a=>stage(a)==="WAITING")),earlier=order(list.filter(a=>stage(a)==="COMPLETED"));
- const open=points.kind==="ready"?points.points.filter(p=>p.active):[];
  const byId=new Map(points.kind==="ready"?points.points.map(p=>[p.pointId,p] as [string,Point]):[]);
  const [doors,setDoors]=useState<Record<string,string>>({});
  const speakable=typeof window!=="undefined"&&"speechSynthesis" in window;
@@ -479,8 +495,6 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
     <div className={styles.rxScreenNext}>{t.nextUp}: {next.map(a=>a.queueNumber).join("  ·  ")||"—"}</div>
     <div className={styles.rxScreenEarlier}>{t.earlier}: {earlier.map(a=>a.queueNumber).join(" · ")||"—"}</div>
    </section>}
-  {open.length>0&&<div className={styles.rxRowActs+" "+styles.rxScreenLinks}>{open.map(p=><a key={p.pointId} className="button-secondary" href={pointLinks(p,lang).screen} target="_blank" rel="noopener" data-point-screen>
-   <ExternalLink aria-hidden="true"/><span>{t.fullScreen} · {lang==="fr"?p.nameFr:p.nameEn}</span></a>)}</div>}
  </>;
 }
 function CalledLine({arrival:a,point,t,onDoor}:{arrival:Arrival;point?:Point;t:T;onDoor:(door:string)=>void}){
@@ -489,4 +503,12 @@ function CalledLine({arrival:a,point,t,onDoor}:{arrival:Arrival;point?:Point;t:T
  useEffect(()=>{if(door)onDoor(door);},[door,onDoor]);
  const where=[place?.block?t.block+" "+place.block:null,place?.floor||null].filter(Boolean).join(" · ");
  return <><div className={styles.rxScreenCall}>{a.queueNumber}{door&&<> → {door}</>}</div>{where&&<div className={styles.rxScreenWhere}>{where}</div>}</>;
+}
+/** Resume, as drawn: the reception page last open in this browser session; switched off before any was opened. */
+function ResumeButton({label}:{label:string}){
+ const [page,setPage]=useState<string|null>(null);
+ useEffect(()=>{try{setPage(sessionStorage.getItem("medicuria.reception.resume"));}catch{/* storage refused */}},[]);
+ const href=page?receptionViewHref(page as Parameters<typeof receptionViewHref>[0]):"";
+ return href?<Link href={href} className="button-secondary" data-reception-action="resume" onClick={e=>workspaceNavigationIntent(e,href)}><History aria-hidden="true"/><span>{label}</span></Link>
+  :<button type="button" className="button-secondary" disabled data-reception-action="resume"><History aria-hidden="true"/><span>{label}</span></button>;
 }

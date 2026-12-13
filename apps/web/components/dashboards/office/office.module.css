@@ -354,4 +354,29 @@
 .rxHome[data-reception-view] h2{font-size:1.0625rem;margin:0 0 8px;color:var(--navy)}
 .rxHome[data-reception-view] .rxPanel h2{font-size:1.0625rem}
 /* Phone: long bold cell text wraps instead of running out of its card. */
-@media(max-width:767px){.rxTb td b{white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:767px){.rxTb :is(td b,td button span,td a span){white-space:normal;overflow-wrap:anywhere}}
+
+/* total-reception (13 December 2026): copied from 4-reception.html <style>: .cx-steps (wizard steps), #cx-preview / .pv-bar / .pv-tag / .pv-stage /
+   .pv-paper .pv-A4 .pv-A5 .pv-80mm (print preview). Values unchanged; only the AGENTS §6 control heights (44px desktop, 48px phone) replace the drawn 36px. */
+.rxSteps{display:flex;gap:4px;list-style:none;padding:0;margin:12px 0;flex-wrap:wrap}
+.rxSteps li{font-size:.71875rem;padding:0;background:none;color:var(--muted);border-radius:999px}
+.rxSteps li:not(:has(button)){padding:8px 10px;background:var(--surface-subtle)}
+.rxPickField{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;grid-column:span 1;min-width:0}
+.rxPreview{position:fixed;inset:0;z-index:var(--layer-modal);background:color-mix(in srgb,var(--navy) 55%,transparent);display:flex;flex-direction:column;font-family:var(--font-ui)}
+.rxPvBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface);padding:10px 16px;border-bottom:1px solid var(--border)}
+.rxPvBar b{color:var(--navy)}
+.rxPvBar label{display:flex;gap:6px;align-items:center;font-size:.8125rem;margin:0}
+.rxPvBar select{min-height:var(--control-height);font:.875rem var(--font-ui)}
+.rxPvTag{font-size:.75rem;border:1px solid var(--border);border-radius:4px;padding:2px 8px;margin-right:auto}
+.rxPvStage{flex:1;overflow:auto;padding:20px}
+.rxPvPaper{margin:0 auto;position:relative;background:var(--surface);padding:28px;box-sizing:border-box;max-width:460px;border:1px solid var(--border-strong);border-top:6px solid var(--navy);color:var(--text);font-size:.78125rem}
+.rxPvPaper[data-paper="A4"]{max-width:794px;min-height:1123px}
+.rxPvPaper[data-paper="A5"]{max-width:559px;min-height:794px}
+.rxPvPaper[data-paper="80mm"]{max-width:302px;padding:12px;font-size:.6875rem}
+.rxPvFrame{display:block;width:100%;min-height:1060px;border:0}
+.rxPvPaper[data-paper="A5"] .rxPvFrame{min-height:740px}
+.rxOnlyPoster figure:has([data-sheet="card"]),.rxOnlyCard figure:has([data-sheet="poster"]){display:none}
+@media(max-width:767px){.rxPvBar select{min-height:var(--control-height-bedside)}}
+.rxSheetHost{display:contents}
+.rxPvPaper table{border-collapse:collapse;width:100%}
+.rxPvPaper th,.rxPvPaper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}

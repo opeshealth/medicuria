@@ -74,7 +74,10 @@ type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?
  * bar: a drawing's own top bar (pharmacy drawing): the white logo on a full-height sidebar, a wide search with a barcode button, the bell, a hospital
  * button and the person; language, lock and server state are in the account menu. Words and switches only: they grant nothing. */
 type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospitalPicker?:boolean;sideLogo?:boolean};
-type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[]};
+type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[];
+ /* total-reception: a drawn role whose drawing replaces every old page. "replaces" sends an old page of this role to its drawn page ("*" for any other
+  * catalogued page, unless "keep" lists it); "allAreas":false takes the All work areas item away. Server permissions are unchanged. */
+ replaces?:Record<string,string>;keep?:string[];allAreas?:boolean};
 const DRAWN=(roleNav as unknown as {drawn?:Record<string,DrawnMenu|string>}).drawn??{};
 const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;const own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];return own&&typeof own==="object"?own:null;};
 /** The drawings' Tabler icons drawn with their Lucide counterparts (Lucide only, one stroke width). */
@@ -355,6 +358,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const useRoleMenu=roleMenu.length>0;
  // The drawn sidebar of this sign-in's job, exactly as drawn; the first item that matches the open page is the current one.
  const drawn=state.signedIn&&shell==="workforce"?drawnMenu(effectiveRoleKey):null;
+ /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
+ const drawnReplacement=drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
+ useEffect(()=>{if(drawnReplacement)router.replace(drawnReplacement);},[drawnReplacement,router]);
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.
@@ -560,7 +566,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
   <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>
  </nav>;
- const showAreas=drawn?allAreasOpen:!useRoleMenu||allAreasOpen;
+ const showAreas=drawn?allAreasOpen&&drawn.allAreas!==false:!useRoleMenu||allAreasOpen;
  // Pages the drawn sidebar does not list stay reachable: All work areas (account menu) opens the work areas under the drawn menu; search finds them too.
  const canListAreas=workAreas.length>0||programmes&&roleArea!=="programmes";
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
@@ -609,7 +615,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
          {shell==="workforce"&&<li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
-         {drawn&&canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-expanded={allAreasOpen} aria-controls="app-sidebar" data-shell-all-areas onClick={()=>{setProfileOpen(false);setAllAreasOpen(v=>!v);}}><LayoutGrid size={20} aria-hidden="true"/>{allAreasOpen?t.hideAreas:t.allAreas}</button></li>}
+         {drawn&&drawn.allAreas!==false&&canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-expanded={allAreasOpen} aria-controls="app-sidebar" data-shell-all-areas onClick={()=>{setProfileOpen(false);setAllAreasOpen(v=>!v);}}><LayoutGrid size={20} aria-hidden="true"/>{allAreasOpen?t.hideAreas:t.allAreas}</button></li>}
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
          {DARK_THEME_PREVIEW&&<li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>}
          {drawnBar&&offlineHref&&<li><Link href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} data-shell-offline-menu>{connectionIcon}{t.offlineWork}</Link></li>}
@@ -646,7 +652,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {!drawn&&useRoleMenu&&<div data-role-menu={effectiveRoleKey}>{menuSections.map(section=><div key={section.key} data-menu-section={section.key}><p className={styles.sideLabel}>{section.label}</p>
       <ul>{section.items.map(item=>{const count=item.key===criticalGroup&&criticalCount?criticalCount:0;return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:20,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}{count>0&&<span className="visually-hidden">, {count} {t.criticalWaiting}</span>}</span>{count>0&&<b className={styles.navBadge} aria-hidden="true" data-nav-count>{count}</b>}</Link></li>;})}</ul></div>)}
       {roleArea==="programmes"&&programmesLink}</div>}
-     {(drawn?allAreasOpen:useRoleMenu)&&canListAreas&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
+     {(drawn?allAreasOpen&&drawn.allAreas!==false:useRoleMenu)&&canListAreas&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
      {showAreas&&workAreas.map(group=>{
       const AreaIcon=AREA_ICONS[group.id]??LayoutGrid;
       return <div key={group.id} data-work-area={group.id}>

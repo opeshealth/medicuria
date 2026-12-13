@@ -273,6 +273,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   "G-S11":{drawn:<DoctorHelpPage/>,existing:<HelpAndSafeNavigation mode="help"/>,en:"Help",fr:"Aide"},
   "M37-S01":{drawn:<DoctorNotificationsPage/>,existing:<NotificationWorkbench screen={"M37-S01" as NotificationScreen}/>,en:"Notifications",fr:"Notifications"},
  };
+ // Receptionist (R08, 4-reception.html): the bell opens the drawn Notifications page alone; her drawing replaces the old notification screen.
+ if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotificationsPage/>;
  const doctorPage=physician?doctorPages[screenId]:undefined;
  if(doctorPage)return <DrawnFirst drawn={doctorPage.drawn} existing={doctorPage.existing} drawnLabel={{en:doctorPage.en,fr:doctorPage.fr}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
  // Nurse "Patients" (3-nurse.html): the drawn patient search first, without Register patient and charts; the existing identity screen stays the second tab.

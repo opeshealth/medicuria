@@ -84,6 +84,9 @@ test("the sidebar contains primary work areas while existing module choices rema
   const screen=module.screens.find(s=>!s.route.startsWith("/portal/"));
   const page=render({route:screen.route,statuses:{[module.id]:"available"}}),own=sidebar(page);
   // A drawn sidebar lists only what the owner drew (e.g. no allergies on the nurse's); its other work areas open from All work areas in the account menu.
+  // Reception (owner order 13 December 2026, total replacement): its drawing replaces every old page and it has no All work areas.
+  const drawnRole=own.match(/data-role-menu="([^"]+)" data-drawn-menu/)?.[1];
+  if(drawnRole&&nav.drawn[drawnRole==="JOB-RECEPTIONIST"?"R08":drawnRole]?.allAreas===false){assert.doesNotMatch(page,/data-shell-all-areas/,module.id);continue;}
   if(/data-drawn-menu/.test(own)&&!module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`))){assert.match(page.match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/,module.id+" remains reachable from All work areas");continue;}
   assert.ok(module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`)),module.id+" remains reachable");
  }
