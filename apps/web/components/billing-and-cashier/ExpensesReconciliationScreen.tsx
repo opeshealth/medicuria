@@ -9,6 +9,7 @@ import {minorToMajorInput} from "../../lib/billing-and-cashier/format";
 import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
+import {journalItems, netOnAccount, toJournalEntry} from "../../lib/billing-and-cashier/journal";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -198,7 +199,8 @@ export function ExpensesReconciliationScreen() {
   const [payRef, setPayRef] = useState("VIR-" + new Date().toISOString().slice(0, 10));
 
   // Reconciliation form
-  const [recAccount, setRecAccount] = useState("5211");
+  // No account is assumed: the first treasury account the hospital set up is chosen once the list arrives.
+  const [recAccount, setRecAccount] = useState("");
   const [recPeriod, setRecPeriod] = useState("2026-04");
   const [stmtStr, setStmtStr] = useState("");
   const [clearedIds, setClearedIds] = useState<string[]>([]);
@@ -212,7 +214,7 @@ export function ExpensesReconciliationScreen() {
   );
   const reconciliations = useLoad<Row>((s) => call("GET", "reconciliations", {signal: s}), [savedMsg]);
   const recJournals = useLoad<Row>(
-    (s) => call("GET", "ledger/journals", {signal: s, query: {accountCode: recAccount}}),
+    (s) => (recAccount ? call<Row>("GET", "ledger/journals", {signal: s, query: {accountCode: recAccount}}) : Promise.resolve({ok: true as const, status: 200, data: [] as unknown as Row})),
     [recAccount, savedMsg],
   );
 
@@ -249,15 +251,15 @@ export function ExpensesReconciliationScreen() {
     );
   }, [expenses.data, billQuery]);
   const recAccounts = useMemo(() => (reconciliations.data?.ledgerAccounts as Row[]) ?? [], [reconciliations.data]);
+  useEffect(() => {
+    if (recAccounts.length > 0 && !recAccounts.some((x) => x.code === recAccount)) setRecAccount(String(recAccounts[0].code));
+  }, [recAccounts, recAccount]);
 
   const recEntries = useMemo<Row[]>(() => {
-    // GET ledger/journals answers a plain list; an {items} wrapper is accepted too.
-    const raw = recJournals.data as unknown;
-    const items = (Array.isArray(raw) ? raw : ((raw as Row | null)?.items as Row[] | undefined)) ?? [];
-    return items.map((je): Row => {
-      const accountLines = (je.lines as Row[] | undefined)?.filter((l) => l.accountCode === recAccount) ?? [];
-      const netMinor = accountLines.reduce((s, l) => s + Number(l.debitMinor || 0) - Number(l.creditMinor || 0), 0);
-      return {...je, netMinor};
+    // GET ledger/journals answers a plain list (an {items} wrapper is accepted too); each journal's lines are normalised first.
+    return journalItems(recJournals.data).map((raw): Row => {
+      const je = toJournalEntry(raw);
+      return {...je, netMinor: netOnAccount(je, recAccount)} as unknown as Row;
     });
   }, [recJournals.data, recAccount]);
 
