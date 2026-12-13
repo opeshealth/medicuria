@@ -4919,6 +4919,8 @@
    ]
   },
   "R15": {
+   "allAreas": false,
+   "role": "laboratory",
    "home": {
     "en": "Dashboard",
     "fr": "Tableau de bord",
@@ -5059,6 +5061,8 @@
    ]
   },
   "R11": {
+   "allAreas": false,
+   "role": "pharmacy",
    "home": {
     "en": "Dashboard",
     "fr": "Tableau de bord",

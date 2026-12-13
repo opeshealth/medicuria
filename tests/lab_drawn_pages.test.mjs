@@ -29,12 +29,14 @@ test("each drawn laboratory page has its plain-word address, a server refusal an
   assert.ok(text.includes('"/workforce/laboratory/'+dir+'"'),dir);
  }
  assert.match(read(web+"components/lab/LabPageRoute.tsx"),/redirect\("\/workforce\?refused=1"\)/);
- assert.match(read(web+"components/lab/LabWorkbench.tsx"),/page\?<LabDrawnPage page=\{page\}\/>/);
+ // Owner, 13 Dec 2026 ("a total swap"): the drawn pages have their own frame; the older laboratory workbench is never their frame.
+ assert.match(read(web+"components/lab/LabPageRoute.tsx"),/<LabDrawnScreen page=\{page\}\/>/);
+ assert.doesNotMatch(read(web+"components/lab/LabPageRoute.tsx"),/LabWorkbench/);
 });
 
 test("no made-up figure: pages without a read keep the drawn place and say so",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
- for(const k of ["qcEmpty","eqEmpty","reagentsEmpty","reportEmpty","sectionsEmpty","teamEmpty","stockEmpty"])assert.ok(pages.includes("t."+k),k);
+ for(const k of ["qcEmpty","eqEmpty","reagentsEmpty","sectionsEmpty","teamEmpty","stockEmpty"])assert.ok(pages.includes("t."+k),k);
  assert.equal((text.match(/Not available yet:/g)||[]).length,7);assert.equal((text.match(/Pas encore disponible :/g)||[]).length,7);
  assert.doesNotMatch(pages,/localStorage|sessionStorage|Math\.random/);
  assert.match(pages,/<b>—<\/b>/,"a drawn tile without a source shows a dash, never a number");
@@ -54,18 +56,18 @@ test("Results: the drawn chips filter on what the laboratory service returns, an
  for(const route of ['"orders/status/PROCESSED"','"orders/status/VERIFIED"','"critical/open"','"orders/"+id+"/reports"'])assert.ok(pages.includes(route),route);
  assert.match(pages,/released\[s\(r\.orderId\)\]===false/,"To release: validated orders with no released report");
  assert.match(pages,/released\[s\(r\.orderId\)\]===true/,"Released: validated orders with a released report");
- assert.match(pages,/handoffCriticalNotification\(/,"Critical opens the critical result in memory, never in the address");
+ assert.match(pages,/openCritical\(/,"Critical opens the critical result in the drawn panel, never in the address");
  assert.ok(text.includes('resultTabs:{validate:"To validate",release:"To release",released:"Released",critical:"Critical"}'));
  assert.ok(text.includes('resultTabs:{validate:"À valider",release:"À libérer",released:"Libérés",critical:"Critiques"}'));
  const results=pages.slice(pages.indexOf("function Results"),pages.indexOf("function Patients"));
  assert.doesNotMatch(results,/\bpost\b/,"the results page only reads");
 });
 
-test("Patients: the patients of the laboratory's own orders, opened by an in-memory hand-over",()=>{
+test("Patients: the patients of the laboratory's own orders, opened in the drawn patient panel",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx");
  const patients=pages.slice(pages.indexOf("function Patients"));
  assert.match(patients,/useLabList\("orders","orders"\)/);
- assert.match(patients,/setPatientHandoff\(id\)/);assert.doesNotMatch(patients,/patientId=/,"no patient reference in an address");
+ assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/patientId=/,"no patient reference in an address");
 });
 
 test("the drawn toolbars: Register sample opens the request, Scan is not faked, Print worklist uses the universal letterhead",()=>{

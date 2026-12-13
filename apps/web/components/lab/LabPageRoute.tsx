@@ -1,7 +1,7 @@
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../lib/app-shell/request-language";
-import {LabWorkbench} from "./LabWorkbench";
+import {LabDrawnScreen} from "./drawn/LabDrawnFrame";
 import {LAB_PAGE_TEXT,type LabPage} from "./lab-pages-text";
 
 /**
@@ -16,5 +16,5 @@ export async function labPageTitle(page:LabPage){
 export async function LabPageRoute({page}:{page:LabPage}){
  const access=(await loadShellState()).statuses.M11;
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
- return <LabWorkbench page={page}/>;
+ return <LabDrawnScreen page={page}/>;
 }

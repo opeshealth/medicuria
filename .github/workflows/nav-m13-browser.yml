@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_nav_m13.cjs'
+      - 'tests/e2e_nav_drawn.cjs'
+      - 'apps/web/lib/app-shell/role-nav.json'
       - 'tests/e2e_staff_work_area.cjs'
       - '.github/workflows/nav-m13-browser.yml'
       - 'apps/web/components/pharmacy/**'
@@ -23,7 +25,7 @@ jobs:
         with:
           node-version: '24'
       - name: Syntax check
-        run: node --check tests/e2e_nav_m13.cjs
+        run: node --check tests/e2e_nav_m13.cjs && node --check tests/e2e_nav_drawn.cjs
       - name: Build and boot synthetic stack with the e2e overlay
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver

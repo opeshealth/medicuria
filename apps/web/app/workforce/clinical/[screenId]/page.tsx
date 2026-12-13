@@ -63,6 +63,13 @@ import type {Screen as LabScreen} from "../../../../components/lab/LabWorkbench"
 const LabWorkbench=nextDynamic(()=>import("../../../../components/lab/LabWorkbench").then(m=>m.LabWorkbench));
 import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
 const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
+// <total-pharmacy-lab> The pharmacist's pages exactly as drawn (5-pharmacy.html); the only UI on these routes for the pharmacist (R11).
+const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyDrawnPage));
+const PharmacyStockRequests=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyStockRequests));
+import {pharmacyRoute} from "../../../../components/pharmacy/drawn/route";
+import {labRoute} from "../../../../components/lab/lab-drawn-route";
+const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
+// </total-pharmacy-lab>
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
 const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
@@ -268,6 +275,27 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // Nurse (R06, and the nurse jobs that map to it): shared pages take the nurse wording through props; nothing changes for other roles.
  const nurse=dashboardProfile(shellState.roleProfile)==="R06";
  const physician=PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??"");
+ // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
+ // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
+ const drawnRole=dashboardProfile(shellState.roleProfile);
+ if(drawnRole==="R11"){
+  const m13=shellState.statuses.M13;
+  if(m13==="role"||m13==="off")redirect("/workforce?refused=1");
+  const route=pharmacyRoute(screenId,searchParams?await searchParams:{});
+  if("none" in route)redirect("/workforce?refused=1");
+  // Kept pending owner decision (patient safety): substitution decisions are not drawn, so the drawn dispense drawer opens the existing flow.
+  if(route.page==="substitution")return <PharmacyWorkbench screen="M13-S02"/>;
+  return route.page==="stockreq"?<PharmacyStockRequests/>:<PharmacyDrawnPage page={route.page} focus={route.focus}/>;
+ }
+ if(drawnRole==="R15"){
+  const m11=shellState.statuses.M11;
+  if(m11==="role"||m11==="off")redirect("/workforce?refused=1");
+  const lab=labRoute(screenId);
+  if(lab===null)redirect("/workforce?refused=1");
+  if(lab.startsWith("/"))redirect(lab);
+  return <LabDrawnScreen page={lab as "samples"|"worklist"|"results"}/>;
+ }
+ // </total-pharmacy-lab>
  const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
  // doctor-total-replacement (13 Dec 2026, owner): a doctor (R01, R03, R04) sees only the drawn screen of 2-doctor.html on these addresses: no second

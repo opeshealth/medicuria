@@ -2,7 +2,7 @@
 /**
  * The laboratory pages of the owner's approved drawing (6-laboratory.html) that are not one of the nine laboratory screens: results (the drawn
  * chips over the order steps), patients (of the laboratory's own orders), test catalog, quality control, equipment, reagents and inventory, reports, team and tasks, laboratory settings and stock requests. They render inside
- * LabWorkbench, so every read and action goes through the same /api/lab/proxy connection, the same refusal states and the same
+ * LabDrawnScreen (components/lab/drawn), so every read and action goes through the same /api/lab/proxy connection, the same refusal states and the same
  * one-command-per-intent posts. Data comes only from the laboratory service; a drawn block with no read keeps its drawn place and says in
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
@@ -13,11 +13,9 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
-import {setPatientHandoff} from "../encounters/patient-handoff";
-import {TaskLink,useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
-import {handoffCriticalNotification} from "./lab-workflow";
+import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
+import {useSteps} from "./drawn/LabDrawnFrame";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_CONFIG_ROUTE,LAB_PAGE_ROUTES,LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import css from "./lab-pages.module.css";
@@ -147,7 +145,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const analyteRows=chosen?words(chosen.requiredAnalytes).map(a=>{const pick=(k:Kind)=>active(k).find(r=>s(r.testCode)===s(chosen.testCode)&&s(r.analyteCode)===a);
   const ref=pick("REFERENCE_INTERVAL"),lim=pick("CRITICAL_LIMIT");return [a,s(ref?.unit??lim?.unit)||"—",ref?bounds(ref):"—",lim?critical(lim):"—"];}):[];
  return <div className={css.page}>
-  <div className={css.bar} role="group" aria-label={t.title.catalog}>{(Object.keys(t.catalogTabs) as Tab[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
+  <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog has three tabs only (6-laboratory.html); the others stay in the code, not shown. */}{(["tests","sampleTypes","ranges"] as Tab[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
   {/* Drawn on the Tests tab: Add test, at the right. A new test is proposed and approved by a second person in the laboratory settings. */}
   {tab==="tests"&&<div className={css.bar}><span className={css.spacer}/><Link className={css.chip+" "+css.chipPrimary} href={LAB_CONFIG_ROUTE} title={t.proposeTest}><Plus aria-hidden="true"/>{t.addTest}</Link></div>}
   {body()}
@@ -163,23 +161,9 @@ function TestCatalog({t}:{t:LabPageText}){
 }
 
 // ---------------- reports ----------------
-const OPEN_STATUSES=["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED","RECEIVED","PROCESSED"] as const;
-const PRIORITY=["STAT","ASAP","URGENT","ROUTINE"];
-const rank=(p:unknown)=>{const i=PRIORITY.indexOf(s(p));return i<0?PRIORITY.length:i;};
 function Reports({t}:{t:LabPageText}){
- const {lang,get,t:lt}=useLab();
  const facility=useFacilityProfile() as {name?:string|null};
- const [period,setPeriod]=useState<"today"|"week"|"month">("today"),[report,setReport]=useState(5);
- const [pending,setPending]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
- // "Still pending" is the open orders the laboratory service lists by step; the other reports have no read yet.
- const load=useCallback(async()=>{
-  const found=await Promise.all(OPEN_STATUSES.map(x=>get<{orders:Row[]}>("orders/status/"+x,true)));
-  if(found.every(Boolean)){setPending(found.flatMap(r=>rows(r?.orders)).sort((a,b)=>rank(a.priority)-rank(b.priority)||s(a.requestedAt).localeCompare(s(b.requestedAt))));setFailed(false);}else setFailed(true);
- },[get]);
- useEffect(()=>{if(report===5)void load();},[report,load]);
- const testNames=useTestNames();
- const patient=usePatientNames((pending??[]).map(r=>s(r.patientId)));
- const tone=(p:unknown)=>p==="STAT"?css.stat:p==="URGENT"||p==="ASAP"?css.bad:css.info;
+ const [period,setPeriod]=useState<"today"|"week"|"month">("today");
  return <div className={css.page}>
   <div className={css.bar}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>setPeriod(p)}>{t.periods[p]}</button>)}
@@ -187,15 +171,7 @@ function Reports({t}:{t:LabPageText}){
    <button type="button" className={css.chip} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button><NotYet t={t} icon={<Download aria-hidden="true"/>}>{t.export}</NotYet></div>
   {/* The drawn four figures and the lines by section: no read gives them yet, so the tiles show a dash and the lines say so. */}
   <Tiles labels={t.reportTiles}/><Empty>{t.sectionsEmpty}</Empty>
-  {/* The reports the app already had stay under the drawn page, among them "Still pending", read from the laboratory service. */}
-  <div className={css.bar} role="group" aria-label={t.title.reports}>{t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}</div>
-  {report!==5?<Empty>{t.reportEmpty}</Empty>
-   :!pending?<Empty>{failed?lt.listFailedTitle:lt.loading}</Empty>
-   :pending.length?<Table label={t.reportNames[5]} head={[t.pendingCols.specimen,t.pendingCols.patient,t.pendingCols.tests,t.pendingCols.priority,t.pendingCols.step,t.pendingCols.waiting]}>
-    {pending.map(r=><tr key={s(r.orderId)}><td>{s(r.accessionNo)||"—"}</td><td>{patient(r.patientId)}</td><td>{testNames(r.testCodes)}</td>
-     <td><span className={css.pill+" "+tone(r.priority)}>{s(r.priority)==="STAT"?"STAT":plainCode(s(r.priority),lang)}</span></td><td><span className={css.pill}>{t.steps[s(r.status)]??plainCode(s(r.status),lang)}</span></td><td>{t.since} {when(r.requestedAt)}</td></tr>)}</Table>
-   :<Empty>{t.noRows}</Empty>}
-  <p className={css.foot}>{[facility.name,t.preparedFor,t.reportNames[report],t.periods[period]].filter(Boolean).join(" · ")}</p>
+  <p className={css.foot}>{[facility.name,t.preparedFor,t.periods[period]].filter(Boolean).join(" · ")}</p>
  </div>;
 }
 
@@ -279,12 +255,15 @@ function Results({t}:{t:LabPageText}){
  const failed={validate:toValidate.failed,release:verified.failed||reportsFailed,released:verified.failed||reportsFailed,critical:critical.failed}[tab];
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
+ // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
+ const {openOrder,openCritical,changed}=useSteps();
+ useEffect(()=>{if(changed){void toValidate.load();void verified.load();void critical.load();}},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
  const action=(r:Row)=>{
   const order=s(r.orderId);
-  if(tab==="critical")return <Link className={css.chip+" "+css.chipPrimary} href={screenPath("M11-S08")} onClick={()=>handoffCriticalNotification(s(r.notificationId))}><Phone aria-hidden="true"/>{t.callDoctor}</Link>;
-  if(tab==="validate")return <TaskLink open screen="M11-S07" context={{order}} icon={ClipboardCheck}>{lt.doVerify}</TaskLink>;
-  if(tab==="release")return <TaskLink open screen="M11-S07" context={{order}} icon={ClipboardCheck}>{lt.release}</TaskLink>;
-  return <TaskLink open screen="M11-S09" context={{order}} icon={FileText}>{lt.doReport}</TaskLink>;
+  if(tab==="critical")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>;
+  if(tab==="validate")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.doVerify}</button>;
+  if(tab==="release")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
+  return <button type="button" className={css.chip} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{lt.doReport}</button>;
  };
  const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.bad}[tab];
  return <div className={css.page}>
@@ -315,18 +294,18 @@ function Patients({t}:{t:LabPageText}){
   const seen=latest.get(id);if(seen)seen.count++;else latest.set(id,{order:r,count:1});
  }
  const people=[...latest.entries()];
+ const {openPatient}=useSteps();
  const patient=usePatientNames(people.map(([id])=>id));
  const needle=query.trim().toLowerCase();
  const shown=people.filter(([id])=>!needle||(patient(id)+" "+recordNumber(id)).toLowerCase().includes(needle));
  return <div className={css.page}>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/></div>
-  <p className={css.foot}>{t.patientsScope}</p>
   {!orders.rows?<Empty>{orders.failed?lt.listFailedTitle:lt.loading}</Empty>
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
     <><b>{patient(id)}</b><small>{recordNumber(id)}</small></>,
     <><b>{testNames(order.testCodes)}</b><small>{t.lastRequest}: {when(order.requestedAt)} · {t.ordersCount}: {count}</small></>,
     <span className={css.pill}>{labStatus(lt,lang,order.status)}</span>,
-    <Link className={css.chip} href={screenPath("M11-S01")} onClick={()=>setPatientHandoff(id)}><History aria-hidden="true"/>{t.openHistory}</Link>]}</DrawnRow>)}</div>
+    <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}><History aria-hidden="true"/>{t.openHistory}</button>]}</DrawnRow>)}</div>
    :<Empty>{needle?lt.noMatch:t.noPatients}</Empty>}
   {orders.failed&&orders.rows&&<Empty>{lt.refreshFailed}</Empty>}
  </div>;

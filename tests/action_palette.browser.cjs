@@ -76,8 +76,12 @@ async function main() {
   try {
     await checkLogin(browser, "en", 1440);
     await checkLogin(browser, "fr", 320);
-    for (const [id, label] of [["doctor","Load authorized record"],["nurse","Load"],["pharmacist","Refresh queue"],["lab-technician","Load"]]) {
+    // The pharmacist (R11) and the laboratory (R15) see only their drawn pages (owner, 13 Dec 2026: a total swap): the drawn primary
+    // action of the queue and of the samples page.
+    const drawn = {pharmacist: "/workforce/pharmacy/dispensing-queue", "lab-technician": "/workforce/laboratory/laboratory-orders"};
+    for (const [id, label] of [["doctor","Load authorized record"],["nurse","Load"],["pharmacist","Take next prescription"],["lab-technician","Register sample"]]) {
       await workspace(browser, DEMO_ROLES.find(r => r.id === id), async page => {
+        if (drawn[id]) await page.goto(origin + drawn[id], {waitUntil: "domcontentloaded"});
         const main = page.locator("main").last();
         await colors(main.getByRole("button", { name: label, exact: true }).first(), navy, white);
         if (id === "doctor") {
