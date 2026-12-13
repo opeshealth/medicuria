@@ -72,7 +72,8 @@
      "200": {
       "description": "OK"
      }
-    }
+    },
+    "description": "M09-S01. Each dose also carries witnessRequired (true, false, or null when the order's alert flags are not known) so the bedside form shows the witness fields before the nurse checks the dose. Display only; every command repeats the checks."
    }
   },
   "/api/v1/clinical/medication-dose-checks": {
@@ -938,6 +939,34 @@
              },
              "overdue": {
               "type": "boolean"
+             },
+             "doseValue": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The ordered amount, as M09-S01 shows it (display only)."
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Ordered unit as 'system | code'."
+             },
+             "route": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Ordered route as 'system | code'."
+             },
+             "witnessRequired": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "True when the active policy needs a second person for this dose (controlled medicine); null when the order's alert flags are not known."
              }
             }
            }
@@ -1357,6 +1386,96 @@
       "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
      }
     }
+   }
+  },
+  "/api/v1/clinical/medication-dose-witnesses/bedside": {
+   "post": {
+    "operationId": "attestWitnessAtBedside",
+    "x-capability": "medication:administer",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "checkId",
+         "witnessStaffId",
+         "witnessPin"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "checkId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The bedside check the calling nurse made for this dose (POST /medication-dose-checks)."
+         },
+         "witnessStaffId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "The witness's staff ID as typed (PREFIX-NNNNNN-C; case, spaces and missing dashes accepted)."
+         },
+         "witnessPin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "writeOnly": true,
+          "description": "Typed by the witness. Never stored, logged or echoed."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, witness_not_verified (wrong PIN, unknown staff ID or locked account: never which), witness_same_as_actor, witness_not_eligible, bedside_witness_disabled"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), witness_pin_unavailable (the staff sign-in back channel is not configured or not reachable), policy_unconfigured and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "check_required, check_expired, witness_invalid, dose_already_recorded"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    },
+    "description": "Bedside co-signature for a controlled medicine (nurse drawing, Medication round): the second staff member types their own staff ID and PIN on the administering nurse's screen. Called under the ADMINISTERING nurse's session. The server checks the PIN with the staff sign-in service's own verifier (POST /internal/verify-witness, contracts/openapi/medicuria-staff-signin-v1.yaml): same failure counter and lockout as sign-in, so wrong PINs count toward the witness account's lockout. A wrong PIN, an unknown staff ID and a locked account all answer witness_not_verified, never which. Then, in one transaction with its audit record: the witness must not be the calling nurse nor the person who made the check (witness_same_as_actor), must hold an active authority grant at this facility for the active policy's privilege codes (witness_not_eligible), and the facility must allow bedside co-signature (setting m09.bedsideWitnessPin.enabled; bedside_witness_disabled). The attestation (purpose ADMINISTRATION, method BEDSIDE_PIN, recorded_by = the nurse) is then found by POST /medication-administrations exactly like one made from the witness's own queue. The PIN is write-only: never stored, logged or echoed. A replay of the same commandId with the same dose, check and witness answers 200 with the first attestation and creates nothing new; the PIN is checked again."
    }
   }
  }

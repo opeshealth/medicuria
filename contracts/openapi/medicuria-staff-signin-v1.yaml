@@ -12,7 +12,12 @@ info:
     sign-in does. After the hospital''s unlockTries wrong PINs in a row, or when the account is locked, password-only, has PIN sign-in
     off or must still set its PIN, the answer is refused with signOut true and stays so until the person signs in again. The answer never
     says why. Every attempt is audited (SCREEN_UNLOCKED, SCREEN_UNLOCK_DENIED) without the PIN. At most 5 unlock attempts per person per
-    minute (software ceiling). All answers carry Cache-Control: no-store.'
+    minute (software ceiling). BEDSIDE WITNESS: /internal/verify-witness is called only by the clinical service with its own witness secret
+    (MEDICURIA_SIGNIN_WITNESS_SECRET, at least 32 characters, different from the redeem and unlock secrets; without it the address answers
+    404). It checks the staff ID and PIN a second staff member typed to witness a controlled medicine, with the same verifier, the same
+    failure counter and the same lockout as PIN sign-in. The answer is verified with the user_ref, or refused without saying why, so it
+    never tells whether a staff ID exists. Audited as WITNESS_PIN_VERIFIED or WITNESS_PIN_DENIED, never with the PIN. At most 5 checks per
+    staff ID per minute (software ceiling). All answers carry Cache-Control: no-store.'
 servers:
 - url: http://staff-signin:8095
 paths:
@@ -65,6 +70,53 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The screen lock is not configured (no unlock secret).
+  /internal/verify-witness:
+    post:
+      operationId: verifyWitnessPin
+      summary: Check the staff ID and PIN a witness typed at the bedside
+      security:
+      - witnessSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [staff_id, pin]
+              properties:
+                staff_id:
+                  type: string
+                  maxLength: 40
+                  description: As typed by the witness (case, spaces and missing dashes are accepted).
+                pin:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  writeOnly: true
+      responses:
+        '200':
+          description: The PIN is the witness's own. user_ref names the witness; the clinical service decides whether that person may witness.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, user_ref]
+                properties:
+                  result: {type: string, const: verified}
+                  user_ref: {type: string, format: uuid}
+        '403':
+          description: Refused. The same answer for an unknown staff ID, a wrong PIN, a locked account, a PIN not set or too many checks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result: {type: string, const: refused}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The bedside witness check is not configured (no witness secret).
   /internal/screen-lock-settings:
     get:
       operationId: screenLockSettings
@@ -129,6 +181,10 @@ components:
       type: http
       scheme: bearer
       description: The sign-in issuer's redeem secret.
+    witnessSecret:
+      type: http
+      scheme: bearer
+      description: The clinical service's bedside witness secret.
   schemas:
     Error:
       type: object

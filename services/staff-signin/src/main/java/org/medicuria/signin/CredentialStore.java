@@ -313,6 +313,64 @@ public final class CredentialStore {
     }
   }
 
+  // ---- bedside witness ------------------------------------------------------------------------------------------------------
+
+  /** What a witness PIN check answers. Never why it was refused: an unknown staff ID, a wrong PIN and a locked account look the same. */
+  public record WitnessResult(boolean verified, String staffId, UUID userRef) {
+    static final WitnessResult REFUSED = new WitnessResult(false, null, null);
+  }
+
+  /**
+   * A second staff member's own staff ID and PIN, typed at the bedside to witness a controlled medicine (contracts/openapi/medicuria-staff-signin-v1.yaml,
+   * /internal/verify-witness). Exactly as strict as PIN sign-in, through the same verifier and the same failure counter: a wrong PIN counts toward the
+   * account's lockout (lock_after, admin_lock_after), a locked account is refused, and a success resets the counter as a sign-in does. A password-only
+   * account, PIN sign-in switched off, or a PIN not yet set is refused. An unknown or malformed ID costs the same hashing time as a real one.
+   * Every attempt is audited (WITNESS_PIN_VERIFIED, WITNESS_PIN_DENIED, plus SIGNIN_LOCKED/ACCOUNT_LOCKED when the limit is reached) without the PIN.
+   * The PIN array is wiped before this returns.
+   */
+  public WitnessResult verifyWitnessPin(UUID cell, String typedId, char[] pin, Instant now) throws Exception {
+    try {
+      var id = StaffId.normalise(typedId);
+      if (id.isEmpty() || pin == null || pin.length == 0 || pin.length > 256) {
+        hasher.verifyAgainstNothing(pin == null ? new char[0] : pin);
+        return WitnessResult.REFUSED;
+      }
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        var limiter = s.limiter();
+        Row row = lockRow(c, cell, id.get());
+        if (row == null) {
+          hasher.verifyAgainstNothing(pin);
+          return WitnessResult.REFUSED;
+        }
+        var state = row.state();
+        if (!s.pinSignInEnabled() || row.passwordOnly || row.mustSetPassword || row.mustSetPin || row.pinHash == null
+            || limiter.status(state, now) != SignInLimiter.Status.OPEN) {
+          hasher.verifyAgainstNothing(pin);
+          audit(c, cell, row.staffId, "WITNESS_PIN_DENIED", Method.PIN.name(), null, null, now);
+          c.commit();
+          return WitnessResult.REFUSED;
+        }
+        if (!hasher.verify(pin, row.pinHash)) {
+          var after = limiter.afterFailure(state, now);
+          saveState(c, cell, row.staffId, after);
+          audit(c, cell, row.staffId, "WITNESS_PIN_DENIED", Method.PIN.name(), null, null, now);
+          var status = limiter.status(after, now);
+          if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
+          else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
+          c.commit();
+          return WitnessResult.REFUSED;
+        }
+        saveState(c, cell, row.staffId, limiter.afterSuccess());
+        audit(c, cell, row.staffId, "WITNESS_PIN_VERIFIED", Method.PIN.name(), null, null, now);
+        c.commit();
+        return new WitnessResult(true, row.staffId, row.userRef);
+      }
+    } finally {
+      wipe(pin);
+    }
+  }
+
   // ---- administrator actions ------------------------------------------------------------------------------------------------
 
   public void adminUnlock(UUID cell, String staffId, UUID actor, String reason) throws Exception {

@@ -27,6 +27,12 @@ public final class DoseAdministrationModel {
  /** Why a scan could not be made. A manual check needs one of these, and a second person. A scan that did not match is not a reason. */
  public static final Set<String> SCAN_UNAVAILABLE=Set.of("SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE");
  public record WitnessInput(UUID doseId,UUID patientId,String purpose,UUID checkId){}
+ /** Bedside co-signature (nurse drawing, Medication round): the witness types their own staff ID and PIN on the administering nurse's screen. The PIN travels separately and is never part of a record, a hash or a log. */
+ public record BedsideWitnessInput(UUID doseId,UUID patientId,UUID checkId,String witnessStaffId){
+  @Override public String toString(){return "BedsideWitnessInput["+doseId+","+patientId+","+checkId+","+witnessStaffId+"]";}
+ }
+ /** How a witness attestation was made: under the witness's own session (their queue), or on the nurse's screen with the witness's staff ID and PIN. */
+ public static final String WITNESS_OWN_SESSION="OWN_SESSION",WITNESS_BEDSIDE_PIN="BEDSIDE_PIN";
  public record AdministerInput(UUID doseId,UUID patientId,UUID checkId,long orderVersion,long safetyRevision,Coded medication,BigDecimal doseValue,Coded unit,Coded route,Coded site,Instant occurredAt,UUID witnessAttestationId,String entryMode,String lateReasonCode,String downtimeRef){}
  public record NotGivenInput(UUID doseId,UUID patientId,long orderVersion,String outcome,String reasonCode,String escalationRef,Instant reviewAt,Instant occurredAt){}
  public record CorrectionInput(String kind,String reasonCode,BigDecimal doseValue,Coded unit,Coded route,Coded site,Instant occurredAt,UUID witnessAttestationId){}
