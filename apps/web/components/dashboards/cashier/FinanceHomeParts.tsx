@@ -2,7 +2,7 @@
 // The drawn blocks shared by the three billing homes (FINAL-cashier.html): welcome card with three actions, figure tiles, cards, worded
 // lists (table.list-rows), task tiles, drawer lines and the three chart shapes (bars, ring, columns). Presentation only.
 import Link from "next/link";
-import type {ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import {ArrowRight,ChevronRight,CircleCheck,Info} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -27,6 +27,9 @@ function Go({href,className,children,title,data}:{href?:string;className:string;
 export function NavLink({href,className,children,data}:{href:string;className:string;children:ReactNode;data?:string}){
  return <Link href={href} className={className} data-finance-link={data} onClick={e=>workspaceNavigationIntent(e,href)}>{children}</Link>;
 }
+/** owner order 14 Dec: a home action whose page is not open for this job is still on; pressing it says why in words (no navigation). */
+function HeroTell({a,cls}:{a:HeroAction;cls:string}){const I=a.icon;const [said,setSaid]=useState(false);
+ return <><button type="button" className={cls} onClick={()=>setSaid(true)} data-primary={a.primary?"true":undefined} data-finance-action={a.key}><I aria-hidden="true"/>{a.label}</button>{said&&a.title&&<span role="status">{a.title}</span>}</>;}
 export type HeroAction={key:string;label:string;icon:LucideIcon;href?:string;primary?:boolean;title?:string};
 /** Welcome card (about 380px) and the three large actions beside it, as drawn. An action whose page is not open is a disabled button. */
 export function Hero({who,job,dept,day,lang,actions,t}:{who?:Who;job:string;dept:string;day:string;lang:Lang;actions:HeroAction[];t:T}){
@@ -38,7 +41,7 @@ export function Hero({who,job,dept,day,lang,actions,t}:{who?:Who;job:string;dept
   <nav className={c["cx-three"]} aria-label={t.actions} data-home-actions lang={lang}>
    {actions.map(a=>{const I=a.icon,cls=(a.primary?"button-primary":"button-secondary");
     return a.href?<Link key={a.key} href={a.href} className={cls} data-primary={a.primary?"true":undefined} data-finance-action={a.key} onClick={e=>workspaceNavigationIntent(e,a.href!)}><I aria-hidden="true"/>{a.label}</Link>
-     :<button key={a.key} type="button" className={cls} disabled title={a.title} data-primary={a.primary?"true":undefined} data-finance-action={a.key}><I aria-hidden="true"/>{a.label}</button>;})}
+     :<HeroTell key={a.key} a={a} cls={cls}/>;})}
   </nav>
  </div>;
 }

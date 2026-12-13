@@ -380,3 +380,4 @@
 .rxSheetHost{display:contents}
 .rxPvPaper table{border-collapse:collapse;width:100%}
 .rxPvPaper th,.rxPvPaper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+.rxTell{display:inline-flex;flex-direction:column;gap:4px}
