@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -2634,6 +2634,212 @@
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/queue-calls/points": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "get": {
+        "operationId": "listPointPlaces",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "List the consultation points with their door, block and floor",
+        "description": "For the administrator who sets where each point is, and for the printed poster and door card. Ordered active points first, then by English name. A query string is refused with 400.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The points of the caller's facility.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "points"
+                  ],
+                  "properties": {
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PointPlace"
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "onePoint": {
+                    "value": {
+                      "points": [
+                        {
+                          "pointId": "00000000-0000-4000-8000-0000000000b1",
+                          "code": "OPD_ROOM_1",
+                          "nameEn": "Outpatient room 1",
+                          "nameFr": "Salle de consultation 1",
+                          "door": "3B",
+                          "block": "B",
+                          "floor": "2",
+                          "active": true,
+                          "revision": 3
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/queue-calls/points/{pointId}/door": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "name": "pointId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "setPointPlace",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Set where a consultation point is: door, block and floor",
+        "description": "Changes the door and, when sent, the block and floor in one revision step, with one audit record (`point.door_set` for the door alone, `point.place_set` otherwise). Calls made earlier keep the door they were made with. The body is at most 1024 bytes of `application/json`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "conditional",
+          "afterLostReply": "Read the point list: if its revision moved on and shows the values sent, the change was made; otherwise send it again with the current revision."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointPlaceChange"
+              },
+              "examples": {
+                "fullPlace": {
+                  "value": {
+                    "expectedRevision": 2,
+                    "door": "3B",
+                    "block": "B",
+                    "floor": "2"
+                  }
+                },
+                "doorOnly": {
+                  "value": {
+                    "expectedRevision": 2,
+                    "door": "3B"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change was made.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointPlaceChanged"
+                },
+                "examples": {
+                  "fullPlace": {
+                    "value": {
+                      "pointId": "00000000-0000-4000-8000-0000000000b1",
+                      "revision": 3,
+                      "door": "3B",
+                      "block": "B",
+                      "floor": "2"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/QueueWriteConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
           }
         }
       }
@@ -5636,6 +5842,119 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "PointPlaceLabel": {
+        "description": "Typed by the administrator, trimmed: 1 to 24 characters, no control characters or angle brackets. Null until set; nothing is assumed.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 24,
+        "pattern": "^[^<>\\u0000-\\u001F\\u007F]+$"
+      },
+      "PointPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "code",
+          "nameEn",
+          "nameFr",
+          "door",
+          "block",
+          "floor",
+          "active",
+          "revision"
+        ],
+        "description": "Where a consultation point is: the door patients are called to, with its block and floor (V506). What a waiting-room display, a poster or a patient's phone may show: no patient or staff detail.",
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,39}$"
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nameFr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PointPlaceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "door"
+        ],
+        "description": "Sets or clears the door and, when the key is sent, the block and floor. An absent block or floor keeps the stored value; null clears it. Any other key is refused with 400.",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The point's current revision; a different one is refused with 409 stale_revision."
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          }
+        }
+      },
+      "PointPlaceChanged": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "revision",
+          "door"
+        ],
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel",
+            "description": "Present only when the request sent block."
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel",
+            "description": "Present only when the request sent floor."
           }
         }
       }

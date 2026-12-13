@@ -1,21 +1,31 @@
 "use client";
-import {KeyRound,Plus,Save,Send,Trash2} from "lucide-react";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {Activity,BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Settings,ShieldCheck,Trash2} from "lucide-react";
+import nextDynamic from "next/dynamic";
+import {useCallback,useEffect,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
-import {Panel,StateMessage} from "../dashboards/kit";
+import {Badge,Panel,StateMessage,TabList,TabPanel} from "../dashboards/kit";
+import type {TabItem} from "../dashboards/kit";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {call,showMoney} from "../../lib/hr/client";
-import type {Failure,Result} from "../../lib/hr/client";
+import {call,hasActiveLicence} from "../../lib/hr/client";
+import type {Result} from "../../lib/hr/client";
+import {facilityToday} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {COPY,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,StatusBadge} from "./profile-ui";
+import {COPY,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
+import {MyLeaveRecord} from "./MyLeaveRecord";
+import {MyPay} from "./MyPay";
+import type {Pay} from "./MyPay";
+import {MySchedule} from "./MySchedule";
 import {ProfileReviews} from "./ProfileReviews";
+import {StaffIdCard} from "./StaffIdCard";
 import {useSubmit} from "./use-submit";
 import styles from "./profile.module.css";
 
+// The existing browser-only preferences screen, reused as it is (one preferences form in the app).
+const StaffPreferences=nextDynamic(()=>import("../../app/workforce/clinical/StaffPreferences"));
+
 type Mine={linked:boolean;linkRequest?:{id:string;staffNumber:string;status:string;decisionNote?:string|null}|null;
- employment?:Employment;profile?:Contacts|null;credentials?:Credential[];
- pay?:{contract:{employerCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo:string|null}|null;accountMask:string|null}};
+ employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 
 const page={en:{title:"My profile",intro:"Your own staff record. Only you can edit it here.",
   notLinked:"Your account is not yet linked to a staff record. Enter the staff ID human resources gave you. A second person checks the request before anything is shown.",
@@ -24,12 +34,41 @@ const page={en:{title:"My profile",intro:"Your own staff record. Only you can ed
   notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Saisissez le matricule remis par les ressources humaines. Une seconde personne vérifie la demande avant tout affichage.",
   staffNumber:"Matricule",request:"Demander l’association",pending:"Demande en attente auprès des ressources humaines. Communiquez-leur ce code de demande en personne :",refused:"Votre dernière demande d’association a été refusée."}};
 
+type Tab="overview"|"card"|"schedule"|"leave"|"pay"|"licence"|"privileges"|"signature"|"activity"|"preferences"|"security";
+const TABS:Record<Lang,Record<Tab,string>>={
+ en:{overview:"Overview",card:"Staff ID card",schedule:"Schedule",leave:"Leave",pay:"My pay",licence:"Licence and qualifications",privileges:"Privileges",
+  signature:"Signature and stamp",activity:"Activity",preferences:"Preferences",security:"Security"},
+ fr:{overview:"Vue d’ensemble",card:"Carte professionnelle",schedule:"Planning",leave:"Congés",pay:"Ma paie",licence:"Autorisation et diplômes",privileges:"Privilèges",
+  signature:"Signature et cachet",activity:"Activité",preferences:"Préférences",security:"Sécurité"}};
+const TAB_ORDER:Tab[]=["overview","card","schedule","leave","pay","licence","privileges","signature","activity","preferences","security"];
+
+const more={
+ en:{tabs:"Parts of my profile",record:"Staff record",licenceActive:"Licence active",personal:"Personal particulars",appointment:"Appointment",
+  surname:"Surname",otherNames:"Other names",telephone:"Telephone",homeAddress:"Home address",onFile:"On file",notRecorded:"Not recorded",
+  room:"Consultation points",licenceSummary:"Licence and qualifications",editContacts:"My contact details",
+  privilegesTitle:"What you are allowed to do",privilegesMissing:"The list of what your jobs allow you to do (prescribe, sign notes, order tests, admit and discharge…) is not available here yet. Your hospital administrator sets it.",
+  signatureTitle:"Signature",stampTitle:"Professional stamp",signatureMissing:"Storing your signature image for printed documents is not available yet.",
+  stampMissing:"Storing your professional stamp image is not available yet.",
+  activityTitle:"My recent activity",activityMissing:"A list of your own recent actions is not available here yet.",
+  prefsMore:"Start page and result notifications",prefsMissing:"Choosing your start page and whether you are told of all results or critical results only is not available yet: these choices need to be kept with your account, not only in this browser.",
+  securityTitle:"Security",signinMethod:"Sign-in",signinValue:"Staff ID and PIN",sessionsMissing:"Your last sign-in time and the devices signed in with your account are not available here yet."},
+ fr:{tabs:"Parties de mon profil",record:"Dossier du personnel",licenceActive:"Autorisation valide",personal:"État civil",appointment:"Affectation",
+  surname:"Nom",otherNames:"Prénoms",telephone:"Téléphone",homeAddress:"Adresse du domicile",onFile:"Enregistré",notRecorded:"Non renseigné",
+  room:"Lieux de consultation",licenceSummary:"Autorisation et diplômes",editContacts:"Mes coordonnées",
+  privilegesTitle:"Ce que vous êtes autorisé à faire",privilegesMissing:"La liste de ce que vos emplois vous permettent (prescrire, signer des notes, demander des examens, admettre et faire sortir…) n’est pas encore disponible ici. L’administrateur de l’hôpital la définit.",
+  signatureTitle:"Signature",stampTitle:"Cachet professionnel",signatureMissing:"L’enregistrement de l’image de votre signature pour les documents imprimés n’est pas encore disponible.",
+  stampMissing:"L’enregistrement de l’image de votre cachet professionnel n’est pas encore disponible.",
+  activityTitle:"Mon activité récente",activityMissing:"La liste de vos propres actions récentes n’est pas encore disponible ici.",
+  prefsMore:"Page d’accueil et notifications de résultats",prefsMissing:"Le choix de votre page d’accueil et des résultats signalés (tous ou critiques seulement) n’est pas encore disponible : ces choix doivent être conservés avec votre compte, pas seulement dans ce navigateur.",
+  securityTitle:"Sécurité",signinMethod:"Connexion",signinValue:"Matricule et code PIN",sessionsMissing:"L’heure de votre dernière connexion et les appareils connectés avec votre compte ne sont pas encore disponibles ici."}};
+
 export function MyProfile(){
  const [lang]=useShellLanguage();
  const t=COPY[lang],p=page[lang];
  const [state,setState]=useState<Result<Mine>|null>(null);
  const [tick,setTick]=useState(0);
  const [notice,setNotice]=useState("");
+ const [tab,setTab]=useState<Tab>("overview");
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{
   const control=new AbortController();
@@ -38,32 +77,87 @@ export function MyProfile(){
  },[tick]);
  const done=(message:string)=>()=>{setNotice(message);reload();};
  const data=state?.ok?state.data:null;
+ const tabs:TabItem<Tab>[]=TAB_ORDER.map(key=>({key,label:TABS[lang][key]}));
+ const panel=(key:Tab,children:ReactNode)=><TabPanel idPrefix="my-profile" tabKey={key} active={tab===key}>{children}</TabPanel>;
  return <div className={styles.page}>
-  <header><h1>{p.title}</h1><p>{p.intro}</p></header>
+  <header className={styles.noPrint}><h1>{p.title}</h1><p>{p.intro}</p></header>
   {notice&&<p role="status">{notice}</p>}
   {!state&&<StateMessage kind="loading" message={t.loading}/>}
   {state&&!state.ok&&<LoadFailure failure={state} lang={lang} onRetry={()=>{setState(null);reload();}}/>}
   {data&&!data.linked&&<LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/>}
   {data?.linked&&data.employment&&<>
-   <Panel title={t.employment} description={t.changeHr}>
-    <Facts rows={[[t.name,data.employment.givenName+" "+data.employment.familyName],[t.staffNumber,data.employment.staffId??data.employment.staffNumber],
-     ...(data.employment.staffId&&data.employment.staffNumber!==data.employment.staffId?[[t.oldNumber,data.employment.staffNumber] as [string,string]]:[]),[t.department,data.employment.departmentName],
-     [t.position,data.employment.positionTitle],[t.status,label(data.employment.status,lang)],[t.hired,day(data.employment.hireDate)]]}/>
-   </Panel>
-   {data.employment.staffId&&<Panel title={t.signin} description={t.signinNote}>
-    <p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a></p></Panel>}
-   {/* keyed by version: a reload after saving shows what the service stored */}
-   <ContactsForm key={data.profile?.version??0} lang={lang} profile={data.profile??null} onDone={done(t.saved)}/>
-   <Credentials lang={lang} items={data.credentials??[]} onDone={done}/>
-   <Panel title={t.pay} description={t.payNote}>
-    {data.pay?.contract?<Facts rows={[[t.employer,data.pay.contract.employerCode],[t.basis,label(data.pay.contract.payBasis,lang)],
-      [t.amount,showMoney(data.pay.contract.baseAmount,lang)+" "+data.pay.contract.currency],[t.from,day(data.pay.contract.effectiveFrom)],[t.to,day(data.pay.contract.effectiveTo)]]}/>
-     :<p>{t.noContract}</p>}
-    <Facts rows={[[t.account,data.pay?.accountMask??t.noAccount]]}/>
-   </Panel>
+   <Identity lang={lang} employment={data.employment} credentials={data.credentials??[]}/>
+   <div className={styles.noPrint}><TabList tabs={tabs} active={tab} onChange={setTab} label={more[lang].tabs} idPrefix="my-profile"/></div>
+   {panel("overview",<Overview lang={lang} data={data} employment={data.employment} onSaved={done(t.saved)}/>)}
+   {panel("card",<StaffIdCard lang={lang} employment={data.employment} profile={data.profile??null}/>)}
+   {panel("schedule",<MySchedule lang={lang}/>)}
+   {panel("leave",<MyLeaveRecord lang={lang}/>)}
+   {panel("pay",<MyPay lang={lang} pay={data.pay}/>)}
+   {panel("licence",<Credentials lang={lang} items={data.credentials??[]} onDone={done}/>)}
+   {panel("privileges",<Panel title={more[lang].privilegesTitle} icon={ShieldCheck}><NotYet lang={lang} what={more[lang].privilegesMissing}/></Panel>)}
+   {panel("signature",<div className={styles.grid}>
+    <Panel title={more[lang].signatureTitle} icon={PenLine}><NotYet lang={lang} what={more[lang].signatureMissing}/></Panel>
+    <Panel title={more[lang].stampTitle} icon={BadgeCheck}><NotYet lang={lang} what={more[lang].stampMissing}/></Panel></div>)}
+   {panel("activity",<Panel title={more[lang].activityTitle} icon={Activity}><NotYet lang={lang} what={more[lang].activityMissing}/></Panel>)}
+   {panel("preferences",<><StaffPreferences/>
+    <Panel title={more[lang].prefsMore} icon={Settings}><NotYet lang={lang} what={more[lang].prefsMissing}/></Panel></>)}
+   {panel("security",<Panel title={more[lang].securityTitle} icon={KeyRound} description={t.signinNote}>
+    <Facts rows={[[more[lang].signinMethod,more[lang].signinValue]]}/>
+    {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a></p>}
+    <NotYet lang={lang} what={more[lang].sessionsMissing}/>
+   </Panel>)}
   </>}
-  <ProfileReviews lang={lang}/>
+  <div className={styles.noPrint}><ProfileReviews lang={lang}/></div>
  </div>;
+}
+
+/** The record heading shared by every tab: who this is, and the state of their employment and licence. */
+function Identity({lang,employment,credentials}:{lang:Lang;employment:Employment;credentials:Credential[]}){
+ const m=more[lang];
+ const role=[employment.positionTitle,employment.departmentName].filter(Boolean).join(" · ");
+ return <section className={styles.identity+" "+styles.noPrint} aria-label={m.record}>
+  <IdCard aria-hidden="true" className="icon-md"/>
+  <div>
+   <p className={styles.quiet}>{m.record}</p>
+   <p className={styles.name}>{employment.givenName} {employment.familyName}</p>
+   {role&&<p>{role}</p>}
+   <div className={styles.head}>
+    <span className={styles.staffId}>{COPY[lang].staffNumber}: {employment.staffId??employment.staffNumber}</span>
+    <Badge tone={employment.status==="ACTIVE"?"good":"warning"}>{label(employment.status,lang)}</Badge>
+    {hasActiveLicence(credentials,facilityToday())&&<Badge tone="good" icon={BadgeCheck}>{m.licenceActive}</Badge>}
+   </div>
+  </div>
+ </section>;
+}
+
+function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment:Employment;onSaved:()=>void}){
+ const t=COPY[lang],m=more[lang];
+ const c=data.profile??null;
+ const has=(...v:(string|null|undefined)[])=>v.some(Boolean)?m.onFile:m.notRecorded;
+ const items=(data.credentials??[]).filter(x=>x.status!=="WITHDRAWN");
+ return <>
+  <div className={styles.grid}>
+   <Panel title={m.personal} icon={IdCard}>
+    <Facts rows={[[t.staffNumber,employment.staffId??employment.staffNumber],[m.surname,employment.familyName],[m.otherNames,employment.givenName],
+     [t.preferredName,c?.preferredName],[m.telephone,has(c?.workPhone,c?.personalPhone)],[m.homeAddress,has(c?.addressLine,c?.city)],
+     [t.emergency,has(c?.emergencyName,c?.emergencyPhone)],[t.languages,(c?.languages??[]).join(", ")]]}/>
+   </Panel>
+   <Panel title={m.appointment} icon={LayoutGrid} description={t.changeHr}>
+    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,day(employment.hireDate)],
+     ...(employment.staffId&&employment.staffNumber!==employment.staffId?[[t.oldNumber,employment.staffNumber] as [string,string]]:[]),
+     [m.room,(c?.consultationPoints??[]).join(", ")]]}/>
+   </Panel>
+   <Panel title={m.licenceSummary} icon={BadgeCheck}>
+    {items.length===0?<p>{t.noCredentials}</p>:<ul className={styles.list}>{items.map(x=><li key={x.id} className={styles.head}>
+     <strong>{x.title}</strong><StatusBadge status={x.status} lang={lang}/>{expired(x)&&<StatusBadge status={t.expired} lang={lang}/>}
+     <span className={styles.quiet}>{t.expiresOn}: {day(x.expiresOn)}</span></li>)}</ul>}
+   </Panel>
+  </div>
+  <Panel title={m.editContacts} icon={PenLine}>
+   {/* keyed by version: a reload after saving shows what the service stored */}
+   <ContactsForm key={c?.version??0} lang={lang} profile={c} onDone={onSaved}/>
+  </Panel>
+ </>;
 }
 
 function LinkRequest({lang,request,onDone}:{lang:Lang;request:Mine["linkRequest"];onDone:()=>void}){

@@ -25,7 +25,10 @@ public final class QueueCalls {
  public static final Duration SHOWN=Duration.ofMinutes(15);
  private static final Pattern DOOR=Pattern.compile("^[^\\p{Cntrl}<>]{1,24}$");
  public record Call(UUID callId,String stage,UUID subject,UUID patient,UUID pointId,Integer queueNumber,String door,String outcome,UUID calledBy,Instant calledAt){}
- public record Point(UUID pointId,String code,String nameEn,String nameFr,String door,boolean active,int revision){}
+ /** block and floor (V506) are typed by the administrator like the door; null until set. */
+ public record Point(UUID pointId,String code,String nameEn,String nameFr,String door,boolean active,int revision,String block,String floor){
+  public Point(UUID pointId,String code,String nameEn,String nameFr,String door,boolean active,int revision){this(pointId,code,nameEn,nameFr,door,active,revision,null,null);}
+ }
  /** The display carries numbers and doors only. */
  public record Shown(UUID callId,int queueNumber,String door,String outcome,String stage,Instant calledAt){}
  public record Display(Point point,List<Shown> called,List<Integer> waiting,int waitingWithoutNumber){}
@@ -133,9 +136,9 @@ public final class QueueCalls {
   return new Call(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),number,r.getString(7),r.getString(8),
    r.getObject(9,UUID.class),r.getTimestamp(10).toInstant());
  }
- private static final String POINT="SELECT point_id,code,name_en,name_fr,door_label,active,revision FROM consultation_points ";
+ private static final String POINT="SELECT point_id,code,name_en,name_fr,door_label,active,revision,block_label,floor_label FROM consultation_points ";
  private static Point point(ResultSet r) throws SQLException {
-  return new Point(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getInt(7));
+  return new Point(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getInt(7),r.getString(8),r.getString(9));
  }
  public List<Point> points(){return tx(c->SafetySql.query(c,POINT+"ORDER BY active DESC,name_en,code",QueueCalls::point));}
  public boolean assigned(UUID actor,UUID point){
@@ -184,14 +187,27 @@ public final class QueueCalls {
 
  // ---- administration
  /** Sets or clears the door of a point (consultation:manage at the caller). Same revision rule as every other change of a point. */
- public int setDoor(TrustedAccessContext a,UUID point,int expected,String door,Instant now){
+ public int setDoor(TrustedAccessContext a,UUID point,int expected,String door,Instant now){return setPlace(a,point,expected,door,null,null,now);}
+ /**
+  * Sets the door and, when given, the block and floor of a point (V506). A null block or floor keeps the stored value; an empty Optional clears
+  * it. Same 24-character rule as the door. One revision step and one audit row for the whole change.
+  */
+ public int setPlace(TrustedAccessContext a,UUID point,int expected,String door,Optional<String> block,Optional<String> floor,Instant now){
   String value=door(door);
+  String b=block==null?null:door(block.orElse(null)),f=floor==null?null:door(floor.orElse(null));
+  StringBuilder sql=new StringBuilder("UPDATE consultation_points SET door_label=?");
+  var args=new ArrayList<Object>();args.add(value);
+  if(block!=null){sql.append(",block_label=?");args.add(b);}
+  if(floor!=null){sql.append(",floor_label=?");args.add(f);}
+  sql.append(",revision=revision+1,updated_by=?,updated_at=? WHERE point_id=?");
+  args.add(a.actorId());args.add(now);args.add(point);
+  String reason=block==null&&floor==null?value:"door="+(value==null?"":value)+(block==null?"":"; block="+(b==null?"":b))+(floor==null?"":"; floor="+(f==null?"":f));
   return tx(c->{
    int revision=SafetySql.one(c,"SELECT revision FROM consultation_points WHERE point_id=? FOR NO KEY UPDATE",r->r.getInt(1),point).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
    if(revision!=expected)throw new ConsultationJdbc.Refused("stale_revision");
-   SafetySql.exec(c,"UPDATE consultation_points SET door_label=?,revision=revision+1,updated_by=?,updated_at=? WHERE point_id=?",value,a.actorId(),now,point);
+   SafetySql.exec(c,sql.toString(),args.toArray());
    SafetySql.exec(c,"INSERT INTO consultation_audit (tenant_id,facility_id,audit_id,subject_id,patient_id,action,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),UUID.randomUUID(),point,null,"point.door_set",a.actorId(),value,now);
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),point,null,block==null&&floor==null?"point.door_set":"point.place_set",a.actorId(),reason,now);
    return expected+1;
   });
  }

@@ -324,3 +324,26 @@ test("pharmacist home follows the owner's layout: four figures, the queue as sep
   assert.equal((html.match(/aria-pressed="true"[^>]*data-pick/g)||[]).length,1,"one prescription is chosen and shown");
  }
 });
+
+test("owner's drawings on platform tokens: pharmacy queue beside the prescription with row actions in words, laboratory figures open their lists, Lucide only",()=>{
+ for(const lang of ["en","fr"]){
+  const html=view("pharmacy",lang,pharmacyReads());
+  const work=html.slice(html.indexOf('class="pharmacyWork"'));
+  assert.ok(html.includes('class="pharmacyWork"'),"queue and prescription share one row");
+  assert.ok(work.indexOf('id="diag-queue"')<work.indexOf('id="diag-detail"'));
+  assert.match(html,/aria-pressed="true"[^>]*>(?:Toutes|All) \(4\)/,"All is the default view, with its count");
+  assert.match(html,lang==="en"?/2 urgent · 2 normal/:/2 urgentes · 2 normales/,"the queue figure splits urgent and normal");
+  assert.equal((work.slice(0,work.indexOf('id="diag-detail"')).match(/<td data-label="Action">/g)||[]).length,4,"each queue row has its own action cell (words, or a dash when the order reference is not valid)");
+  assert.match(html,lang==="en"?/Not available here yet: dose and instructions/:/Pas encore disponible ici/,"what no read gives is said, never invented");
+  assert.doesNotMatch(html,/Dispensed today|Patients served|Common medicines/,"figures without a source are not drawn");
+  const lab=view("laboratory",lang,labReads());
+  assert.equal((lab.match(/data-lab-kpi/g)||[]).length,4);
+  assert.ok(lab.includes('href="'+screenPath("M11-S09")+'"'));
+  assert.match(lab,/data-critical-alert="critical-n1"/,"critical results use the one CriticalAlert");
+ }
+ const src=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
+ assert.doesNotMatch(src,/@tabler\/icons-react/,"Lucide icons only");
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/lab-home.module.css"),"utf8");
+ assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/shadow|gradient/i);
+ assert.doesNotMatch(css.replace(/@media\([^)]*\)/g,"").replace(/outline:2px|outline-offset:2px|1px/g,""),/\d+(?:\.\d+)?px/,"lab home sizes come from tokens");
+});

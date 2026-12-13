@@ -1,0 +1,40 @@
+/* Ward round (nurse and doctor). Tokens from apps/web/app/globals.css only; flat 1px borders, bedside control height. */
+.screen{display:grid;gap:var(--space-4);min-width:0}
+.root{display:grid;gap:var(--space-4);min-width:0}
+.root h2,.root h3,.root h4{display:flex;align-items:center;gap:var(--space-2);margin:0;color:var(--navy);overflow-wrap:anywhere}
+.root h2{font-size:var(--type-section-title);line-height:var(--lh-section-title)}
+.root h3,.root h4{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
+.root h2 svg,.root h3 svg,.root h4 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0}
+.root h2:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3);min-width:0}
+.headActions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.muted{color:var(--muted);margin:0;overflow-wrap:anywhere}
+.panel{display:grid;gap:var(--space-3);min-width:0;padding:var(--card-padding);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.kinds{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.kind{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height-bedside);padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-body);font-weight:600;cursor:pointer;text-align:start}
+.kind svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0}
+.kind:hover{background:var(--surface-hover)}
+.kind[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.kind[data-missing]{border-style:dashed}
+.kind:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tag{font-size:var(--type-helper);font-weight:500;padding:0 var(--space-2);border:1px solid currentColor;border-radius:var(--radius-tag)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--space-3) var(--space-4);border:0;margin:0;padding:0;min-width:0}
+.fields :global(.field-wide){grid-column:1/-1}
+.fields input,.fields select,.fields textarea{min-height:var(--control-height-bedside)}
+.add{display:grid;gap:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border)}
+.note{display:flex;gap:var(--space-2);align-items:flex-start;margin:0;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--subtle);color:var(--text);overflow-wrap:anywhere}
+.note svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0}
+.note[data-kind="err"]{border-color:var(--danger);background:var(--danger-bg);color:var(--danger)}
+.note[data-kind="ok"]{border-color:var(--success);color:var(--success)}
+.worry{display:grid;gap:var(--space-2)}
+.tellRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-3)}
+.tellRow p:empty{display:none}
+.news{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;font-variant-numeric:tabular-nums}
+.saved{list-style:none;margin:0;padding:0;display:grid}
+.saved li{display:grid;gap:var(--space-1);padding:var(--space-2) 0;border-top:1px solid var(--border);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wardPick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);min-width:0}
+.wardPick label{font-weight:600;color:var(--navy)}
+.wardPick select{min-height:var(--control-height-bedside);max-width:100%;font:inherit;padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text)}
+.wardPick select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:767px){.panel{padding:var(--space-4)}.headActions{width:100%}.headActions>*{flex:1 1 10rem}.tellRow{justify-content:stretch}.tellRow button{flex:1 1 100%}}
+@media(forced-colors:active){.panel,.kind,.note{border-color:CanvasText}}

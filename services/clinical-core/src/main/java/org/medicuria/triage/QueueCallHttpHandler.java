@@ -22,7 +22,7 @@ import org.medicuria.security.TrustedAccessContext;
  *                                                          (queue:patient_status, the portal's service identity; or triage:read with the patient in scope)
  *   GET  /api/v1/triage/queue-calls/subjects/{id}/history   the call attempts of one ticket (triage:read, patient in scope)
  *   GET  /api/v1/triage/queue-calls/points                  points with their door (consultation:manage)
- *   POST /api/v1/triage/queue-calls/points/{pointId}/door   set or clear the door: {"expectedRevision":n,"door":"3B"|null} (consultation:manage)
+ *   POST /api/v1/triage/queue-calls/points/{pointId}/door   set or clear the door, and optionally block and floor (V506): {"expectedRevision":n,"door":"3B"|null,"block"?:"B"|null,"floor"?:"2"|null} (consultation:manage)
  * The calls themselves are recorded where they happen: the doctor's CALL / NO_ANSWER (ConsultationJdbc.act) and the triage QUEUE_CALL /
  * QUEUE_RECALL / QUEUE_PATIENT_UNAVAILABLE commands (TriageAuthenticatedCommandGateway.announcedBy).
  */
@@ -55,7 +55,7 @@ public final class QueueCallHttpHandler implements HttpHandler {
   };
  }
  static Map<String,Object> point(QueueCalls.Point p){
-  return map("pointId",p.pointId(),"code",p.code(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"door",p.door(),"active",p.active(),"revision",p.revision());
+  return map("pointId",p.pointId(),"code",p.code(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"door",p.door(),"block",p.block(),"floor",p.floor(),"active",p.active(),"revision",p.revision());
  }
  static Map<String,Object> call(QueueCalls.Call k){
   return map("callId",k.callId(),"stage",k.stage(),"pointId",k.pointId(),"queueNumber",k.queueNumber(),"door",k.door(),"outcome",k.outcome(),"calledBy",k.calledBy(),"calledAt",k.calledAt());
@@ -63,9 +63,18 @@ public final class QueueCallHttpHandler implements HttpHandler {
  /** The display body: no patient, subject or actor id. */
  static Map<String,Object> display(QueueCalls.Display d){
   var p=d.point();
-  return map("point",map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"door",p.door(),"active",p.active()),
+  return map("point",map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"door",p.door(),"block",p.block(),"floor",p.floor(),"active",p.active()),
    "called",d.called().stream().map(s->map("callId",s.callId(),"queueNumber",s.queueNumber(),"door",s.door(),"outcome",s.outcome(),"stage",s.stage(),"calledAt",s.calledAt())).toList(),
    "waiting",d.waiting(),"waitingWithoutNumber",d.waitingWithoutNumber());
+ }
+
+ /** An optional block or floor: null when the key is absent (keep), empty when it is null (clear), else the text. */
+ private static Optional<String> place(Map<String,Object> b,String key){
+  if(!b.containsKey(key))return null;
+  Object v=b.get(key);
+  if(v==null)return Optional.empty();
+  if(!(v instanceof String s))throw new IllegalArgumentException(key);
+  return Optional.of(s);
  }
 
  @Override public void handle(HttpExchange x)throws IOException{
@@ -114,12 +123,18 @@ public final class QueueCallHttpHandler implements HttpHandler {
     }
     need(a,ConsultationHttpHandler.MANAGE);
     if(!door){send(x,200,map("points",db.points().stream().map(QueueCallHttpHandler::point).toList()),rid);return;}
-    if(!b.keySet().equals(Set.of("expectedRevision","door")))throw new IllegalArgumentException("fields");
+    // door and expectedRevision are required; block and floor (V506) are optional: absent keeps the stored value, null clears it.
+    if(!b.keySet().containsAll(Set.of("expectedRevision","door"))||!Set.of("expectedRevision","door","block","floor").containsAll(b.keySet()))throw new IllegalArgumentException("fields");
     if(!(b.get("expectedRevision") instanceof Long n)||n<1||n>Integer.MAX_VALUE)throw new IllegalArgumentException("expectedRevision");
     Object value=b.get("door");
     if(value!=null&&!(value instanceof String))throw new IllegalArgumentException("door");
+    Optional<String> block=place(b,"block"),floor=place(b,"floor");
     UUID target=UUID.fromString(doorPoint);
-    send(x,200,map("pointId",target,"revision",db.setDoor(a,target,n.intValue(),(String)value,now),"door",QueueCalls.door((String)value)),rid);
+    int revision=db.setPlace(a,target,n.intValue(),(String)value,block,floor,now);
+    var out=map("pointId",target,"revision",revision,"door",QueueCalls.door((String)value));
+    if(block!=null)out.put("block",QueueCalls.door(block.orElse(null)));
+    if(floor!=null)out.put("floor",QueueCalls.door(floor.orElse(null)));
+    send(x,200,out,rid);
    }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}

@@ -82,3 +82,36 @@ export function showMoney(s: string | number | null | undefined, lang: string): 
  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? " " : ",");
  return frac && /[1-9]/.test(frac) ? `${grouped}${lang === "fr" ? "," : "."}${frac.replace(/0+$/, "")}` : grouped;
 }
+
+/** The seven dates (YYYY-MM-DD) of the Monday-to-Sunday week holding `day`, moved by `offset` weeks.
+ * Calendar arithmetic in UTC only, so no time zone can shift a date. An invalid day gives an empty list. */
+export function weekDates(day: string, offset = 0): string[] {
+ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+ if (!m || !Number.isSafeInteger(offset)) return [];
+ const base = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+ if (new Date(base).toISOString().slice(0, 10) !== day) return [];
+ const monday = base - ((new Date(base).getUTCDay() + 6) % 7) * 86_400_000 + offset * 7 * 86_400_000;
+ return Array.from({ length: 7 }, (_, i) => new Date(monday + i * 86_400_000).toISOString().slice(0, 10));
+}
+/** Shown in place of a pay amount until the person chooses to see it (a shared screen stays private). */
+export const HIDDEN_AMOUNT = "••••••";
+export function shownAmount(s: string | null | undefined, lang: string, visible: boolean): string {
+ return visible ? showMoney(s, lang) : HIDDEN_AMOUNT;
+}
+/** Published shifts of several days, once each: a night shift crossing midnight is returned for both days. */
+export function uniqueShifts<T extends { startsAt: string; endsAt: string | null }>(days: { shifts: T[] }[]): T[] {
+ const seen = new Set<string>();
+ return days.flatMap(d => d.shifts).filter(s => { const k = s.startsAt + "|" + s.endsAt; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+/** Whole and half hours of the given shifts; an open shift (no end) counts nothing. */
+export function shiftHours(shifts: { startsAt: string; endsAt: string | null }[]): number {
+ const ms = shifts.reduce((t, s) => {
+  const a = Date.parse(s.startsAt), b = s.endsAt ? Date.parse(s.endsAt) : NaN;
+  return Number.isFinite(a) && Number.isFinite(b) && b > a ? t + (b - a) : t;
+ }, 0);
+ return Math.round(ms / 1_800_000) / 2;
+}
+/** True when one licence to practise is verified and not past its expiry date (`today` is the hospital's YYYY-MM-DD). */
+export function hasActiveLicence(items: { kind: string; status: string; expiresOn: string | null }[], today: string): boolean {
+ return items.some(c => c.kind === "LICENCE" && c.status === "VERIFIED" && (!c.expiresOn || c.expiresOn >= today));
+}

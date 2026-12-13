@@ -24,6 +24,7 @@ test("nothing is listed while the order reads are loading or failed",()=>{
 test("the home opens the patient on the collection step, carrying the patient and order in memory",()=>{
  const home=readFileSync(new URL("../../components/dashboards/diagnostics/DiagnosticsDashboard.tsx",import.meta.url),"utf8");
  assert.match(home,/<PatientTaskLink screen="M11-S03" patient=\{patient\} order=\{order\}/);
- assert.match(home,/x\.status==="ACCEPTED"\|\|x\.status==="RECOLLECT_REQUIRED"\?"M11-S03"/,"the status count opens the collection queue");
- assert.match(home,/\{key:"patient",label:l\.patient,render:r=>patientName\(r\.patientId\)\}/,"bench rows name the patient");
+ // Owner's laboratory drawing (12 December): the "Pending" figure opens the orders list, and every queue row names the patient.
+ assert.match(home,/title:w\("Pending","En attente"\)[^\n]*to:g\.orders\}/,"the pending figure opens the laboratory orders");
+ assert.match(home,/name=UUID_RE\.test\(id\)\?patientName\(id\)/,"queue rows name the patient");
 });

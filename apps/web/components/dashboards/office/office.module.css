@@ -134,3 +134,13 @@
 .breakdown{display:block;color:var(--muted);font-size:var(--type-helper)}
 /* Long French labels wrap instead of pushing the page sideways at 320-375 px: every flex child may shrink, wide tables scroll in their card. */
 .queue,.side,.board>*{min-width:0;max-width:100%}
+/* Reception: waiting at the desk beside the check-in points (ReceptionDesk). */
+.deskRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--card-gap);align-items:start;min-width:0}
+.deskMain,.deskSide{min-width:0}
+.pointList{list-style:none;margin:0;padding:0;display:grid}
+.pointRow{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control-height);padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
+.pointRow:last-child{border-bottom:0}
+.pointRow>svg{width:var(--icon-md);height:var(--icon-md);flex:none;color:var(--navy)}
+.pointName{display:grid;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pointName .quiet{margin:0}
+@media(max-width:1023px){.deskRow{grid-template-columns:minmax(0,1fr)}}

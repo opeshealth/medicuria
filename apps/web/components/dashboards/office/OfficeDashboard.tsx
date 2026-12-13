@@ -21,6 +21,7 @@ import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
+import {ReceptionDesk} from "./ReceptionDesk";
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
@@ -685,6 +686,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
     </div>
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
+   {/* Reception drawing: emergency rule, people waiting at the desk (QR self check-in, identity confirmation) and the check-in points; M03 only. */}
+   {board.id==="reception"&&<ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)}/>}
    {lead&&figures("lead")}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
    {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
