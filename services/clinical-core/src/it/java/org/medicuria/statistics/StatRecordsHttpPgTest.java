@@ -173,6 +173,9 @@ final class StatRecordsHttpPgTest {
   // Fields outside the contract, malformed fields.
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&patientId="+a)),400,"invalid_request");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued","{\"patient\":\"x\"}",REASON,null)),400,"invalid_breakdown");
+  // Two sexes only: a third sex value is refused, it is never a group of records.
+  for(String third:List.of("unknown","other","intersex","U"))
+   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued","{\"sex\":\""+third+"\"}",REASON,null)),400,"invalid_breakdown");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&cursor=AAAA")),400,"invalid_cursor");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&limit=201")),400,"invalid_limit");
   is(get(DETAIL,PATH+"/outpatient/records"+query("Outpatient visits",null,REASON,null)),400,"invalid_indicator");

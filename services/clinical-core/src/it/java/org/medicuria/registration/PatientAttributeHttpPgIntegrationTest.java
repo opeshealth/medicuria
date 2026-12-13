@@ -49,7 +49,7 @@ final class PatientAttributeHttpPgIntegrationTest {
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
  }
  private static String field(String json,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
- private UUID patient()throws Exception{var a=new TrustedAccessContext(tenant,fac,alice,FULL,Set.of());var d=new RegistrationDraft("Http Attr",LocalDate.of(1990,1,2),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,Instant.now());assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,Instant.now()).state());return cmd.patientId();}
+ private UUID patient()throws Exception{var a=new TrustedAccessContext(tenant,fac,alice,FULL,Set.of());var d=new RegistrationDraft("Http Attr",LocalDate.of(1990,1,2),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,Instant.now());assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,Instant.now()).state());return cmd.patientId();}
  private static String cmd(){return UUID.randomUUID().toString();}
 
  @Test void governedCodeAndIdentifierFlowOverHttpWithBoundaryRefusals()throws Exception{

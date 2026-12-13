@@ -5,7 +5,7 @@ const en = {
   addWard: 'Add ward', wardName: 'Ward name', bedCount: 'Number of beds to create', addBed: 'Add bed', bedLabel: 'Bed label',
   bedStatusHint: 'Tap to change the bed state', bedRemoved: 'removed', save: 'Save',
   // consult
-  consultation: 'Consultation', ticket: 'Ticket', years: 'years', male: 'Male', female: 'Female', unknownSex: 'Sex not recorded',
+  consultation: 'Consultation', ticket: 'Ticket', years: 'years', male: 'Male', female: 'Female', sexNotRecorded: 'Sex not recorded',
   acuity: 'Acuity', notTriaged: 'NOT TRIAGED', chart: 'Open chart', figure: 'Body figure', heartbeat: 'Heart rate',
   vitals: 'Vitals', noVitals: 'No vitals recorded yet.', answers: 'Pre-consultation answers', noAnswers: 'No answers.',
   whyPriority: 'Why this priority:',
@@ -101,7 +101,7 @@ const fr: typeof en = {
   loading: 'Chargement…', loadError: 'Chargement impossible. Réessayez.', retry: 'Réessayer', back: 'Retour à la file', saved: 'Enregistré', error: 'Erreur',
   addWard: 'Ajouter un service', wardName: 'Nom du service', bedCount: 'Nombre de lits à créer', addBed: 'Ajouter un lit', bedLabel: 'Étiquette du lit',
   bedStatusHint: 'Touchez pour changer l’état du lit', bedRemoved: 'retiré', save: 'Enregistrer',
-  consultation: 'Consultation', ticket: 'Ticket', years: 'ans', male: 'Homme', female: 'Femme', unknownSex: 'Sexe non renseigné',
+  consultation: 'Consultation', ticket: 'Ticket', years: 'ans', male: 'Homme', female: 'Femme', sexNotRecorded: 'Sexe non renseigné',
   acuity: 'Gravité', notTriaged: 'NON TRIÉ', chart: 'Ouvrir le dossier', figure: 'Silhouette', heartbeat: 'Fréquence cardiaque',
   vitals: 'Constantes', noVitals: 'Aucune constante enregistrée.', answers: 'Réponses de pré-consultation', noAnswers: 'Aucune réponse.',
   whyPriority: 'Pourquoi cette priorité :',

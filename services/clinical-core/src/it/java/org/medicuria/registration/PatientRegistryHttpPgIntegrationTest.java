@@ -58,8 +58,8 @@ final class PatientRegistryHttpPgIntegrationTest {
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
  }
  private static String field(String json,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
- private String registerBody(UUID cmd,String name){return "{\"commandId\":\""+cmd+"\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"duplicateReviewCleared\":true}";}
- private String update(UUID cmd,int rev,String name){return "{\"commandId\":\""+cmd+"\",\"expectedRevision\":"+rev+",\"reasonCode\":\"SPELLING_FIX\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\"}";}
+ private String registerBody(UUID cmd,String name){return "{\"commandId\":\""+cmd+"\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"duplicateReviewCleared\":true,\"administrativeSex\":\"female\"}";}
+ private String update(UUID cmd,int rev,String name){return "{\"commandId\":\""+cmd+"\",\"expectedRevision\":"+rev+",\"reasonCode\":\"SPELLING_FIX\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"administrativeSex\":\"female\"}";}
 
  @Test void registerReadUpdateVerifyAndMergeOverRealHttpAndPostgres()throws Exception{
   ready();start();try{
@@ -83,6 +83,21 @@ final class PatientRegistryHttpPgIntegrationTest {
    assertEquals(200,call("POST","/api/v1/clinical/patients/merge-requests/"+req+"/decision",tok("BOB"),dec).statusCode());
    assertEquals("MERGED",str("SELECT identity_status FROM patient_master_index WHERE patient_id=?::uuid",q));
    var page=call("GET","/api/v1/clinical/patients?limit=1",tok("ALICE"),null);assertEquals(200,page.statusCode());assertTrue(page.body().contains("nextCursor"));
+  }finally{server.stop(0);}
+ }
+
+ /** Owner decision 2026-12-13: male or female only; standard registration needs one while the facility rule registration.sex_required is on (default). */
+ @Test void registrationTakesMaleOrFemaleOnlyAndRequiresOneByDefault()throws Exception{
+  ready();start();try{
+   for(String refused:java.util.List.of("other","unknown","intersex","U","X","M","Female"))
+    assertEquals(400,call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Two Sexes").replace("\"female\"","\""+refused+"\"")).statusCode(),refused);
+   var none=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"No Sex").replace(",\"administrativeSex\":\"female\"",""));
+   assertEquals(422,none.statusCode(),none.body());assertTrue(none.body().contains("administrative_sex_required"),none.body());
+   var male=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Male Patient").replace("\"female\"","\"male\""));
+   assertEquals(201,male.statusCode(),male.body());String p=field(male.body(),"patientId");
+   assertEquals("male",str("SELECT administrative_sex FROM patient_registration_demographics WHERE patient_id=?::uuid",p));
+   var cleared=call("POST","/api/v1/clinical/patients/"+p+"/demographics",tok("ALICE"),update(UUID.randomUUID(),1,"Male Patient").replace(",\"administrativeSex\":\"female\"",""));
+   assertEquals(422,cleared.statusCode(),"a recorded sex is never cleared: "+cleared.body());
   }finally{server.stop(0);}
  }
 

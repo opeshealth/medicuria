@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
  * M29 mass-casualty board (CasualtyBoard, V504). Cell and facility come from the verified token, never from the request.
  *   GET  /api/v1/operations/M29/casualties?incident=          casualties of a declaration (default: active), m29:casualty_read|casualty_record|emergency_declare
  *   POST /api/v1/operations/M29/casualties                    {triageTag,sex,estimatedAge,description,commandId}, m29:casualty_record
+ *        sex is MALE or FEMALE, or absent/null while not yet recorded (quick entry); anything else is invalid_casualty.
  *   POST /api/v1/operations/M29/casualties/{id}/commands      {action,expectedVersion,triageTag|patientId|disposition,dispositionDetail|description,commandId}, m29:casualty_record
  */
 @RestController

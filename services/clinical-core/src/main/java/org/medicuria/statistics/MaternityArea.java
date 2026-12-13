@@ -34,14 +34,15 @@ public final class MaternityArea implements StatArea {
    "Décès de femmes dont l'épisode de soins porte un code de diagnostic obstétrical ("+settings.diagnosisCodeSystem()+") ; ce n'est pas un décès maternel certifié","COUNT","PEOPLE");
   Timestamp from=MortalityArea.ts(p.start()),to=MortalityArea.ts(p.endExclusive());
 
-  Map<String,Long> sex=new LinkedHashMap<>();for(String x:MortalityArea.SEXES)sex.put(x,0L);long total=0;
+  Map<String,Long> sex=new LinkedHashMap<>();for(String x:MortalityArea.SEXES)sex.put(x,0L);long total=0,noSex=0;
   try(PreparedStatement s=c.prepareStatement("SELECT g.administrative_sex,count(*) FROM patient_provisional_reasons r LEFT JOIN patient_registration_demographics g ON g.tenant_id=r.tenant_id AND g.patient_id=r.patient_id"
     +" WHERE"+NEWBORN+"GROUP BY g.administrative_sex")){
    s.setQueryTimeout(MortalityArea.TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
-   try(ResultSet q=s.executeQuery()){while(q.next()){String x=q.getString(1);long n=q.getLong(2);total+=n;sex.merge(x==null?"unknown":StatDims.sex(x),n,Long::sum);}}
+   try(ResultSet q=s.executeQuery()){while(q.next()){long n=q.getLong(2);total+=n;noSex+=OutpatientArea.sexRow(sex,q.getString(1),n);}}
   }
   r.count("maternity.newborns_registered",Map.of(),total);
   for(var e:sex.entrySet())r.count("maternity.newborns_registered",StatDims.of("sex",e.getKey()),e.getValue());
+  OutpatientArea.sexNotRecorded(r,"maternity.newborns_registered",noSex);
   r.count("maternity.women_with_newborn_registered",Map.of(),
    MortalityArea.scalar(c,"SELECT count(DISTINCT r.mother_patient_id) FROM patient_provisional_reasons r WHERE"+NEWBORN+"AND r.mother_patient_id IS NOT NULL",from,to));
 

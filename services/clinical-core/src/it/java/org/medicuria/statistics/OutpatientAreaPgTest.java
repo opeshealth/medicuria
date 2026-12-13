@@ -112,7 +112,7 @@ final class OutpatientAreaPgTest {
  @Test void countsPeopleVisitsConsultationsAndWaitsForTheBoundFacilityAndPeriodOnly()throws Exception{
   UUID a=patient(f.fac,"female",LocalDate.of(1990,1,1),null,at("07:50"));
   UUID b=patient(f.fac,"male",null,3,at("08:50"));
-  UUID c=patient(f.fac,"unknown",null,null,null);
+  UUID c=patient(f.fac,null,null,null,null);
   entry(f.fac,a,opd1,"REGISTRATION","REMOVED",at("08:00"),null,at("08:40"),"left");
   entry(f.fac,b,opd1,"SCAN","COMPLETED",at("09:00"),at("09:20"),at("09:50"),null);
   entry(f.fac,c,opd2,"TRIAGE","COMPLETED",at("10:00"),at("10:40"),at("11:00"),null);
@@ -132,7 +132,10 @@ final class OutpatientAreaPgTest {
   row(json,"outpatient.people_attending","","3");
   row(json,"outpatient.people_attending","\"clinic\":\"OPD1\"","3");
   row(json,"outpatient.people_attending","\"clinic\":\"OPD2\"","2");
-  row(json,"outpatient.people_attending","\"sex\":\"unknown\"","1");
+  // Two sexes only: c has no recorded sex, so c is in no sex row and is the "sex not recorded" figure (female 1 + male 1 + 1 = 3).
+  row(json,"outpatient.people_attending","\"sex\":\"female\"","1");row(json,"outpatient.people_attending","\"sex\":\"male\"","1");
+  noRow(json,"outpatient.people_attending","\"sex\":\"unknown\"");noRow(json,"outpatient.people_attending","\"sex\":\"other\"");
+  assertEquals(1,quality(json,"outpatient.people_attending_sex_not_recorded"));
   row(json,"outpatient.people_attending","\"ageBand\":\"unknown\"","1");
   row(json,"outpatient.visits_queued","","5");
   row(json,"outpatient.visits_queued","\"clinic\":\"OPD1\"","3");
@@ -141,6 +144,8 @@ final class OutpatientAreaPgTest {
   row(json,"outpatient.visits_queued","\"category\":\"SCAN\"","2");
   row(json,"outpatient.visits_queued","\"category\":\"TRIAGE\"","2");
   row(json,"outpatient.visits_queued","\"sex\":\"male\"","2");
+  row(json,"outpatient.visits_queued","\"sex\":\"female\"","1");
+  assertEquals(2,quality(json,"outpatient.visits_queued_sex_not_recorded"),"female 1 + male 2 + not recorded 2 = 5 visits");
   row(json,"outpatient.consultations_started","","3");
   row(json,"outpatient.consultations_completed","","3");
   row(json,"outpatient.consultations_completed","\"clinic\":\"OPD1\"","2");
@@ -153,13 +158,14 @@ final class OutpatientAreaPgTest {
   row(json,"outpatient.wait_median_minutes","\"clinic\":\"OPD2\"","22.5");
   assertEquals(1,quality(json,"outpatient.completed_without_start"));
   assertEquals(1,quality(json,"outpatient.started_never_ended"));
-  assertEquals(0,quality(json,"outpatient.registration_unknown_sex"));
+  assertEquals(0,quality(json,"outpatient.registration_sex_not_recorded"));
   assertEquals(0,quality(json,"outpatient.registration_no_age"));
   for(UUID id:List.of(a,b,c,opd1,opd2))assertFalse(json.contains(id.toString()),"an identifier left the service");
  }
 
  @Test void redirectedEntriesAndIncompleteRegistrationsAreReportedSeparately()throws Exception{
-  UUID p=patient(f.fac,"unknown",null,null,at("07:00"));
+  // Registered with no sex recorded (the emergency or quick-entry path): an empty value, never a third sex.
+  UUID p=patient(f.fac,null,null,null,at("07:00"));
   entry(f.fac,p,opd1,"TRIAGE","REMOVED",at("08:00"),null,at("08:15"),"destination changed");
   entry(f.fac,p,opd2,"TRIAGE","WAITING",at("08:15"),null,null,null);
   String json=compute(DAY,DAY);
@@ -167,9 +173,12 @@ final class OutpatientAreaPgTest {
   row(json,"outpatient.visits_queued","","2");
   row(json,"outpatient.removed_before_consultation","","1");
   row(json,"outpatient.removed_redirected","","1");
-  row(json,"outpatient.registrations","\"sex\":\"unknown\"","1");
+  row(json,"outpatient.registrations","","1");
+  for(String sx:List.of("female","male","unknown","other"))noRow(json,"outpatient.registrations","\"sex\":\""+sx+"\"");
   row(json,"outpatient.registrations","\"ageBand\":\"unknown\"","1");
-  assertEquals(1,quality(json,"outpatient.registration_unknown_sex"));
+  assertEquals(1,quality(json,"outpatient.registration_sex_not_recorded"),"a registration with no recorded sex is counted as not recorded");
+  assertEquals(1,quality(json,"outpatient.people_attending_sex_not_recorded"));
+  assertEquals(2,quality(json,"outpatient.visits_queued_sex_not_recorded"));
   assertEquals(1,quality(json,"outpatient.registration_no_age"));
  }
 

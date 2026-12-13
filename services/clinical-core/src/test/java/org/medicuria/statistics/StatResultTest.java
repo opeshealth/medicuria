@@ -105,6 +105,12 @@ public class StatResultTest {
   yes(refused(()->fresh().notCaptured("inpatient.z","Z","Z","MODULE_DISABLED").notCaptured("inpatient.z","Z","Z","MODULE_DISABLED")));
   yes(refused(()->fresh().quality("inpatient.q","Q","Q",-1)));
   yes(refused(()->fresh().quality("inpatient.q","Q","Q",1).quality("inpatient.q","Q","Q",2)));
+  // Records with no recorded sex: one quality figure per indicator, named after it, never a sex row (owner decision 2026-12-13: two sexes only).
+  String ns=fresh().count("inpatient.admissions",StatDims.of("sex","female"),2).quality("inpatient.q","Q","Q",0).toJson();
+  StatResult withGap=fresh();OutpatientArea.sexNotRecorded(withGap,"inpatient.admissions",1);String g=withGap.toJson();
+  has(g,"{\"key\":\"inpatient.admissions_sex_not_recorded\",\"en\":\"Admissions: sex not recorded\",\"fr\":\"Admissions\u00a0: sexe non renseigné\",\"count\":1}");
+  yes(!ns.contains("\"sex\":\"unknown\"")&&!g.contains("\"sex\":"));
+  yes(refused(()->OutpatientArea.sexNotRecorded(fresh(),"inpatient.not_declared",1)));
   yes(refused(()->new StatResult("In Patient",P)));
   yes(refused(()->new StatResult(null,P)));
   boolean npe;try{new StatResult("inpatient",null);npe=false;}catch(NullPointerException e){npe=true;}yes(npe);

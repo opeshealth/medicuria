@@ -139,6 +139,7 @@ final class MortalityAreaPgTest {
   value(rows,1,"mortality.deaths","category","INPATIENT");value(rows,0,"mortality.deaths","category","OTHER");
   value(rows,1,"mortality.deaths","ageBand","65+");value(rows,0,"mortality.deaths","ageBand","25-49");
   value(rows,1,"mortality.deaths","sex","female");value(rows,0,"mortality.deaths","sex","male");
+  assertEquals(0L,quality(json,"mortality.deaths_sex_not_recorded"));
 
   value(rows,4,"mortality.diagnoses_by_certainty","status","CONFIRMED");value(rows,1,"mortality.diagnoses_by_certainty","status","PROVISIONAL");
   value(rows,1,"mortality.diagnoses_by_certainty","status","SUSPECTED");value(rows,6,"mortality.diagnoses_by_certainty");
@@ -196,7 +197,7 @@ final class MortalityAreaPgTest {
   dx(m4,w4,"ICD-11","O83","CONFIRMED","PRIMARY");
   dx(m5,f5,"ICD-10","A41.9","CONFIRMED","PRIMARY");confirmed(m5,f5,"DECEASED");
   // Deaths of babies aged 0, 10 and 29 days, and of a person with no date of birth.
-  UUID b1=deadAt(day.toString(),"female"),b2=deadAt(day.minusDays(10).toString(),"male"),b3=deadAt(day.minusDays(29).toString(),"male"),nd=deadAt(null,"unknown");
+  UUID b1=deadAt(day.toString(),"female"),b2=deadAt(day.minusDays(10).toString(),"male"),b3=deadAt(day.minusDays(29).toString(),"male"),nd=deadAt(null,null);
 
   String json=run(new MaternityArea());var rows=rows(json);
   value(rows,2,"maternity.neonatal_deaths");
@@ -235,12 +236,14 @@ final class MortalityAreaPgTest {
 
  @Test void aTwinDeliveryIsOneWomanAndTwoBabies()throws Exception{
   ready();fixtures();
-  UUID mother=patient("1996-05-06","female");newborn(mother,"female");newborn(mother,"male");newborn(null,"unknown");
+  UUID mother=patient("1996-05-06","female");newborn(mother,"female");newborn(mother,"male");newborn(null,null);
   String json=run(new MaternityArea());var rows=rows(json);
   value(rows,3,"maternity.newborns_registered");
   value(rows,1,"maternity.women_with_newborn_registered");
   value(rows,1,"maternity.newborns_registered","sex","female");value(rows,1,"maternity.newborns_registered","sex","male");
-  value(rows,1,"maternity.newborns_registered","sex","unknown");value(rows,0,"maternity.newborns_registered","sex","other");
+  // Two sexes only: the foundling with no recorded sex is in no sex row; it is the "sex not recorded" figure, so 1 + 1 + 1 = 3.
+  assertNull(rows.get(id("maternity.newborns_registered","sex","unknown")));assertNull(rows.get(id("maternity.newborns_registered","sex","other")));
+  assertEquals(1L,quality(json,"maternity.newborns_registered_sex_not_recorded"));
   for(String k:List.of("antenatal_contacts_by_number","postnatal_contacts","family_planning","deliveries_by_mode","maternal_complications","live_births_and_stillbirths","birth_weight_groups","neonatal_outcomes",
     "maternal_deaths","child_growth_monitoring","civil_registration_declarations"))assertEquals("NO_SOURCE_FIELD",gap(json,"maternity."+k),k);
   // Neonatal deaths are counted from the death and the registered date of birth: an indicator, no longer a gap.
@@ -252,7 +255,7 @@ final class MortalityAreaPgTest {
  @Test void recordsNeedingAttentionAreCountedWithoutIdentifiers()throws Exception{
   ready();fixtures();
   UUID noOutcome=UUID.randomUUID(),uncoded=UUID.randomUUID(),local=UUID.randomUUID(),stale=UUID.randomUUID(),fresh=UUID.randomUUID(),twice=UUID.randomUUID();
-  UUID p1=adult(),p2=adult(),p3=adult(),p4=adult(),p5=adult(),p6=adult();patient(null,"unknown");
+  UUID p1=adult(),p2=adult(),p3=adult(),p4=adult(),p5=adult(),p6=adult();patient(null,null);
   bed(noOutcome,p1,"DISCHARGED");dx(noOutcome,p1,"ICD-10","J18.9","CONFIRMED","PRIMARY");
   confirmed(uncoded,p2,"DISCHARGED");
   dx(local,p3,"LOCAL","FEVER1","PROVISIONAL","PRIMARY");
@@ -260,7 +263,7 @@ final class MortalityAreaPgTest {
   queued(twice,p6);queued(twice,p6);
   String json=run(new ClinicalQualityArea());var rows=rows(json);
   for(String k:List.of("discharged_without_confirmed_outcome","outcome_without_primary_diagnosis","diagnoses_with_local_code","outcomes_awaiting_confirmation_48h","possible_duplicate_queue_entries",
-    "registration_unknown_sex","registration_no_age_information")){
+    "registration_sex_not_recorded","registration_no_age_information")){
    assertEquals(1L,quality(json,"quality."+k),k);value(rows,1,"quality."+k);
   }
   assertEquals(0L,quality(json,"quality.newborn_without_mother_link"));

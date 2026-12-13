@@ -37,7 +37,7 @@ final class PatientIdentityPgIntegrationTest {
   return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,holder[0]);return c;};
  }
  private PatientIdentityJdbc svc(TrustedAccessContext a){return new PatientIdentityJdbc(scopedFor(new TrustedAccessContext[]{a}));}
- private static RegistrationDraft known(String name){return new RegistrationDraft(name,LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);}
+ private static RegistrationDraft known(String name){return new RegistrationDraft(name,LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);}
  private UUID register(TrustedAccessContext a,String name)throws Exception{
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],known(name),now);
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(new TrustedAccessContext[]{a})).create(a,cmd,true,true,true,false,now).state());
@@ -67,19 +67,37 @@ final class PatientIdentityPgIntegrationTest {
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(new TrustedAccessContext[]{reg})).create(reg,cmd,true,true,true,false,now).state());
   UUID p=cmd.patientId();var s=svc(reg);
   assertEquals("female",s.read(reg,p).get("administrativeSex"));
+  // A recorded sex is never cleared back to "not recorded".
+  refused("administrative_sex_required",()->s.changeDemographics(reg,UUID.randomUUID(),p,1,knownSex("Mary Seacole",null),false,"DATA_ENTRY_ERROR",now));
   UUID first=UUID.randomUUID();
-  assertEquals(2L,s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.UNKNOWN),false,"DATA_ENTRY_ERROR",now).revision());
-  assertTrue(s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.UNKNOWN),false,"DATA_ENTRY_ERROR",now).replayed());
-  refused("command_id_reused",()->s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.OTHER),false,"DATA_ENTRY_ERROR",now));
+  assertEquals(2L,s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.MALE),false,"DATA_ENTRY_ERROR",now).revision());
+  assertTrue(s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.MALE),false,"DATA_ENTRY_ERROR",now).replayed());
+  refused("command_id_reused",()->s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),false,"DATA_ENTRY_ERROR",now));
   assertEquals("female",str("SELECT administrative_sex FROM patient_demographic_history WHERE patient_id=? AND revision=1",p),"the superseded value is kept");
-  var read=s.read(reg,p);assertEquals("unknown",read.get("administrativeSex"));
+  var read=s.read(reg,p);assertEquals("male",read.get("administrativeSex"));
   assertEquals("female",((Map<?,?>)((List<?>)read.get("history")).get(0)).get("administrativeSex"));
   var checker=who(ALL);assertEquals(3L,svc(checker).verifyIdentity(checker,UUID.randomUUID(),p,2,"evidence:passport-scan-01",now).revision());
   refused("verified_requires_correction",()->s.changeDemographics(reg,UUID.randomUUID(),p,3,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),false,"DATA_ENTRY_ERROR",now));
   assertEquals(4L,s.changeDemographics(reg,UUID.randomUUID(),p,3,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),true,"DATA_ENTRY_ERROR",now).revision());
   assertEquals("female",str("SELECT administrative_sex FROM patient_registration_demographics WHERE patient_id=?",p));
-  // The database refuses a value outside HL7 AdministrativeGender, whatever the application sends.
-  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE patient_registration_demographics SET administrative_sex='F' WHERE patient_id=?",p));}
+  // The database refuses any value other than male or female (owner decision 2026-12-13, V505), whatever the application sends.
+  try(Connection c=admin()){
+   for(String refused:List.of("F","other","unknown","intersex"))
+    assertThrows(SQLException.class,()->exec(c,"UPDATE patient_registration_demographics SET administrative_sex=? WHERE patient_id=?",refused,p),refused);
+  }
+ }
+
+ /** A patient registered with no sex (emergency intake, or the facility rule off) may complete it later; until then it reads as not recorded (null). */
+ @Test void aSexNotYetRecordedReadsAsNullAndIsCompletedLater()throws Exception{
+  ready();fixtures();var reg=who(ALL);
+  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'registration.sex_required',1,?,false,'HOSPITAL_POLICY',?,now())",tenant,fac,UUID.randomUUID(),UUID.randomUUID());}
+  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],knownSex("Later Sex",null),now);
+  assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(new TrustedAccessContext[]{reg})).create(reg,cmd,true,true,true,false,now).state());
+  UUID p=cmd.patientId();var s=svc(reg);
+  var read=s.read(reg,p);assertTrue(read.containsKey("administrativeSex"));assertNull(read.get("administrativeSex"));
+  assertEquals(2L,s.changeDemographics(reg,UUID.randomUUID(),p,1,knownSex("Later Sex",RegistrationDraft.AdministrativeSex.FEMALE),false,"DATA_ENTRY_ERROR",now).revision());
+  assertNull(str("SELECT administrative_sex FROM patient_demographic_history WHERE patient_id=? AND revision=1",p),"the superseded state had no sex recorded");
+  assertEquals("female",s.read(reg,p).get("administrativeSex"));
  }
 
  @Test void aListedPatientWithoutRecordedDemographicsIsReadableWithoutInventedIdentity()throws Exception{
@@ -111,7 +129,7 @@ final class PatientIdentityPgIntegrationTest {
   refused("permission_denied",()->svc(updateOnly).changeDemographics(updateOnly,UUID.randomUUID(),p,1,known("X Y"),true,"DATA_ENTRY_ERROR",now));
   refused("invalid_reason",()->svc(reg).changeDemographics(reg,UUID.randomUUID(),p,1,known("X Y"),false,"bad reason; DROP",now));
   refused("invalid_evidence",()->svc(reg).verifyIdentity(reg,UUID.randomUUID(),p,1,"short",now));
-  refused("implausible_birth_date",()->svc(reg).changeDemographics(reg,UUID.randomUUID(),p,1,new RegistrationDraft("A B",LocalDate.now().plusDays(3),null,RegistrationDraft.BirthInformation.KNOWN,"en",true),false,"SPELLING_FIX",now));
+  refused("implausible_birth_date",()->svc(reg).changeDemographics(reg,UUID.randomUUID(),p,1,new RegistrationDraft("A B",LocalDate.now().plusDays(3),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE),false,"SPELLING_FIX",now));
   assertEquals(1L,count("SELECT revision FROM patient_master_index WHERE patient_id=?",p),"no refusal changed anything");
  }
 
@@ -124,7 +142,7 @@ final class PatientIdentityPgIntegrationTest {
   assertTrue(svc(verifier).verifyIdentity(verifier,cmd,p,1,"national-id-check-1",now).replayed());
   refused("not_provisional",()->svc(verifier).verifyIdentity(verifier,UUID.randomUUID(),p,2,"national-id-check-2",now));
   refused("verified_requires_correction",()->svc(reg).changeDemographics(reg,UUID.randomUUID(),p,2,known("Maria Sklodowska"),false,"SPELLING_FIX",now));
-  var languageOnly=new RegistrationDraft("Marie Curie",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"fr",true);
+  var languageOnly=new RegistrationDraft("Marie Curie",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"fr",true,RegistrationDraft.AdministrativeSex.FEMALE);
   assertEquals(3L,svc(reg).changeDemographics(reg,UUID.randomUUID(),p,2,languageOnly,false,"LANGUAGE_PREFERENCE",now).revision(),"non-identity fields stay updatable");
   assertEquals(4L,svc(reg).changeDemographics(reg,UUID.randomUUID(),p,3,known("Maria Sklodowska"),true,"LEGAL_NAME_CORRECTION",now).revision(),"a correction may change a verified name");
   assertEquals("CORRECTION",str("SELECT change_kind FROM patient_demographic_history WHERE patient_id=? AND revision=3",p));

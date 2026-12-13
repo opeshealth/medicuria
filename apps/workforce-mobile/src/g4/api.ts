@@ -31,7 +31,7 @@ export type HealthCard = {
 export type Receipt = { number: string; status: 'unpaid' | 'paid' | 'waived' | 'deferred'; total: number; currency: string; paid_at: string | null; created_at: string | null };
 export type ConsentItem = { purpose: string; description?: string | null; granted: boolean; recorded_at?: string | null };
 export type Registration = {
-  full_name: string; phone: string; email?: string; gender?: 'male' | 'female' | 'other'; dob?: string;
+  full_name: string; phone: string; email?: string; gender?: 'male' | 'female'; dob?: string;
   address?: string; profession?: string;
   blood_group?: string; allergies?: string;
   marital_status?: 'single' | 'married' | 'divorced' | 'widowed' | 'separated' | 'other';
@@ -128,7 +128,7 @@ export async function exportMyData(): Promise<unknown> {
 }
 
 export type FamilyRelationship = 'child' | 'parent' | 'spouse' | 'sibling' | 'grandparent' | 'other';
-export type FamilyMember = { id: number; full_name: string; relationship: FamilyRelationship; dob: string | null; sex: 'male' | 'female' | 'other' | null; linked_patient_id: string | null; linked_medical_id: string | null };
+export type FamilyMember = { id: number; full_name: string; relationship: FamilyRelationship; dob: string | null; sex: 'male' | 'female' | null; linked_patient_id: string | null; linked_medical_id: string | null };
 export type NewFamilyMember = { full_name: string; relationship: FamilyRelationship; dob?: string | null; sex?: FamilyMember['sex']; linked_medical_id?: string | null };
 let mockFamily: FamilyMember[] = [];
 

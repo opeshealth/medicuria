@@ -15,7 +15,7 @@ import { ErrorCard, errMsg, useAnnounce } from '../../src/g4/ui';
 import { CheckRow, PatientField, Segment } from '../../src/patient/form';
 import { OtpStep } from '../../src/patient/OtpStep';
 
-type Sex = 'male' | 'female' | 'other';
+type Sex = 'male' | 'female';
 type Marital = 'single' | 'married' | 'divorced' | 'widowed' | 'separated' | 'other';
 type Relation = 'spouse' | 'father' | 'mother' | 'parent' | 'sibling' | 'child' | 'friend' | 'guardian' | 'other';
 
@@ -231,7 +231,7 @@ export default function RegisterScreen() {
               <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={tr.sex}>
                 <AppText variant="secondary" weight="semibold" color={highContrast ? '#000' : palette.clinicalNavy}>{tr.sex}</AppText>
                 <View style={{ flexDirection: 'row', gap: space(2) }}>
-                  {(['female', 'male', 'other'] as Sex[]).map((s) => <Segment key={s} label={tr[s]} selected={sex === s} onPress={() => setSex(s)} />)}
+                  {(['female', 'male'] as Sex[]).map((s) => <Segment key={s} label={tr[s]} selected={sex === s} onPress={() => setSex(s)} />)}
                 </View>
               </View>
               <PatientField label={tr.address} value={address} onChangeText={setAddress} placeholder={tr.addressPh} autoComplete="street-address" />

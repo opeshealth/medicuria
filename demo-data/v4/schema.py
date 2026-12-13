@@ -26,7 +26,7 @@ table("department_assignments", dict(employee_id="@employees", department_id="@d
     "UNIQUE(employee_id, department_id)")
 table("shifts", dict(employee_id="@employees", department_id="@departments", starts_at="timestamptz", ends_at="timestamptz",
     status=states("scheduled", "on_duty", "completed", "absent")), "CHECK(ends_at > starts_at)")
-table("patients", dict(mrn="text", name="text", sex=states("female", "male", "other", "unknown"), date_of_birth="date",
+table("patients", dict(mrn="text", name="text", sex=states("female", "male"), date_of_birth="date",
     city="text", locality="text", address="text", phone="text?", email="text?", language=states("en", "fr"),
     occupation="text", marital_status=states("single", "married", "widowed", "not_applicable", "unknown"),
     blood_group=states("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown"),

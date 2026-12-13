@@ -3,7 +3,7 @@ package org.medicuria.workflowrules;
 import java.util.*;
 
 /**
- * Every two-person check and workflow blocker of the clinical service that a hospital switches on or off (V504). The triage second-clinician check lives in OrderFlowSettings (V503). The same keys and defaults are in
+ * Every two-person check and workflow blocker of the clinical service that a hospital switches on or off (V504, V505). The triage second-clinician check lives in OrderFlowSettings (V503). The same keys and defaults are in
  * the SQL function {@code clinical_workflow_rule_catalogue()}; WorkflowRulesPgIntegrationTest fails when the two differ. A new rule is added here,
  * in a migration that replaces the catalogue function, and in {@code registers/facility-settings.d/workflow-rules.json} for the settings screen.
  */
@@ -15,7 +15,10 @@ public enum WorkflowRule {
  /** A routine patient reaches the doctor's queue only through triage. Off: staff may send a patient straight to the doctor. */
  TRIAGE_TRIAGE_BEFORE_CONSULTATION("triage.triage_before_consultation",true),
  /** A routine patient reaches the doctor's queue only once the nurse has signed the triage assessment. */
- TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true);
+ TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true),
+ /** Standard M01 registration records the patient's sex (male or female) (V505). Off: it may be left not recorded and completed later. Emergency intake
+  *  never needs it, whatever this says. */
+ REGISTRATION_SEX_REQUIRED("registration.sex_required",true);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

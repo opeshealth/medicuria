@@ -19,7 +19,7 @@ import {
 import { Chip, ErrorCard, errMsg, Field, isoDate, Toggle, useAnnounce } from '../../src/g4/ui';
 
 const RELATIONSHIPS: FamilyRelationship[] = ['child', 'parent', 'spouse', 'sibling', 'grandparent', 'other'];
-const SEXES = ['male', 'female', 'other'] as const;
+const SEXES = ['male', 'female'] as const;
 
 const TONE: Record<string, BadgeTone> = { paid: 'success', unpaid: 'warning', waived: 'neutral', deferred: 'neutral' };
 

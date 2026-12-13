@@ -40,7 +40,7 @@ final class PatientLookupIndexPgIntegrationTest {
   return ()->{Connection c=asIndexer?indexerConn():runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};
  }
  private UUID register(TrustedAccessContext a,String name)throws Exception{
-  var d=new RegistrationDraft(name,LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);
+  var d=new RegistrationDraft(name,LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,now);
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a,false)).create(a,cmd,true,true,true,false,now).state());
   return cmd.patientId();
@@ -92,7 +92,7 @@ final class PatientLookupIndexPgIntegrationTest {
   ixr.index(idx,a);ixr.index(idx,b);
   var svc=new PatientIdentityJdbc(scoped(reg,false));
   assertEquals(1,svc.reviewCandidates(reg,a,20).size());
-  var fixed=new RegistrationDraft("Ada King",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);
+  var fixed=new RegistrationDraft("Ada King",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   svc.changeDemographics(reg,UUID.randomUUID(),b,1,fixed,true,"DATA_ENTRY_ERROR",now);
   ixr.index(idx,b);
   assertEquals(0,svc.reviewCandidates(reg,a,20).size(),"stale token removed, no phantom duplicate");

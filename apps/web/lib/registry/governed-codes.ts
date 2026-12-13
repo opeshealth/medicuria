@@ -8,7 +8,7 @@ export const CHANGE_REASONS:readonly Code[]=[
  {code:"NAME_CORRECTION",en:"Name spelled wrongly",fr:"Nom mal orthographié"},
  {code:"LEGAL_NAME_CHANGE",en:"Legal change of name",fr:"Changement légal de nom"},
  {code:"DOB_CORRECTION",en:"Date of birth corrected",fr:"Date de naissance corrigée"},
- {code:"SEX_CORRECTION",en:"Administrative sex corrected",fr:"Sexe administratif corrigé"},
+ {code:"SEX_CORRECTION",en:"Sex corrected",fr:"Sexe corrigé"},
  {code:"LANGUAGE_UPDATE",en:"Preferred language changed",fr:"Langue préférée modifiée"},
  {code:"DATA_ENTRY_ERROR",en:"Data entry error",fr:"Erreur de saisie"},
 ];

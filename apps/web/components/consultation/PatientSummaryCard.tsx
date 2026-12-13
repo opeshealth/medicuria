@@ -5,7 +5,7 @@ import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck} fro
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
 import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
-import {sexLabel} from "../../lib/registry/patient-search";
+import {sexShort} from "../../lib/registry/patient-search";
 import {api as insuranceApi} from "../../lib/insurance/client";
 import {api as bloodBankApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
@@ -113,7 +113,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const pending=(r:{phase:string})=>r.phase==="loading"?t.loading:t.notRead;
  const facts=[
   d?.ageYears!=null?`${d.ageYears} ${t.years}${d.ageEstimated?` (${t.est})`:""}`:null,
-  d?.administrativeSex?sexLabel(d.administrativeSex,lang):null,
+  sexShort(d?.administrativeSex,lang)||null,
   d?.dateOfBirth?`${t.born} ${birthDate(d.dateOfBirth)}`:null,
   recordNumber(patientId)?`${t.record} ${recordNumber(patientId)}`:null,
  ].filter(Boolean).join(" · ");

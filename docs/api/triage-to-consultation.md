@@ -1403,7 +1403,7 @@ This operation takes no body.
 | `entries[].waitedMinutes` | yes | whole number, at least 0 | Whole minutes since the patient was queued. |
 | `entries[].ageYears` | no | whole number or null | Age in whole years. Absent when the registry could not be read; null when the registry holds no birth date or estimate. |
 | `entries[].ageEstimated` | no | true or false | True when the age is an estimate recorded at registration. |
-| `entries[].administrativeSex` | no | text or null |  |
+| `entries[].administrativeSex` | no | one of `male`, `female`, `null` | male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
@@ -1477,7 +1477,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "waitedMinutes": 6,
       "ageYears": 34,
       "ageEstimated": false,
-      "administrativeSex": "FEMALE"
+      "administrativeSex": "female"
     }
   ],
   "assignedPoints": 1,
@@ -1520,7 +1520,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "waitedMinutes": 12,
       "ageYears": 34,
       "ageEstimated": false,
-      "administrativeSex": "FEMALE"
+      "administrativeSex": "female"
     }
   ],
   "assignedPoints": 1,
@@ -1865,7 +1865,7 @@ This operation takes no body.
 | `demographics.ageEstimated` | yes | true or false |  |
 | `demographics.birthInformation` | yes | text or null | How the birth information was established, as recorded at registration. |
 | `demographics.language` | yes | text or null | Preferred language. |
-| `demographics.administrativeSex` | yes | text or null |  |
+| `demographics.administrativeSex` | yes | one of `male`, `female`, `null` | male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value. |
 | `attributesStatus` | yes | one of `available`, `not_configured`, `outside_care_scope`, `unavailable` | available: the five lists below are real (possibly empty). not_configured: the hospital has not set up protected attributes. outside_care_scope: the caller may not read them for this patient. unavailable: they could not be read now. In the last three cases the lists are null. |
 | `occupations` | yes | list of objects or null |  |
 | `occupations[].value` | yes | [AttributeValue](#type-attributevalue) | A protected registration value as stored. |
@@ -1943,7 +1943,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-patients/$ENTRY_ID" \
     "ageEstimated": false,
     "birthInformation": null,
     "language": "fr",
-    "administrativeSex": "FEMALE"
+    "administrativeSex": "female"
   },
   "attributesStatus": "not_configured",
   "occupations": null,

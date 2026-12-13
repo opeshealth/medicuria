@@ -9,18 +9,18 @@ import {setPatientHandoff} from "../encounters/patient-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage} from "../dashboards/kit";
-import {ageYears,recordNumber,sexLabel} from "../../lib/registry/patient-search";
+import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
 import ps from "./patient-search.module.css";
 import act from "../shared-pickers/actions.module.css";
 
 /** New patient registration. The duplicate check runs against the patient list before anything is created; identifier, contact, address
  *  and other name are then saved on the new record. The identity stays provisional until a second person verifies it. */
 type Lang="en"|"fr";
-export type RegistrationBody={commandId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";language:string;administrativeSex:string;duplicateReviewCleared:boolean};
+export type RegistrationBody={commandId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";language:string;administrativeSex?:"male"|"female";duplicateReviewCleared:boolean};
 type Answer={ok:true;data:{patientId:string}}|{ok:false;error:string;status:number};
 const dict={
  en:{person:"Identity",name:"Full legal name",nameHint:"As written on the identity document. Leave empty if unknown.",alias:"Other name (alias)",birth:"Birth information",known:"Known",estimated:"Estimated age",unknown:"Unknown",dob:"Date of birth",age:"Estimated age (years)",
-  sex:"Administrative sex",male:"Male",female:"Female",other:"Other",sexUnknown:"Unknown",lang:"Preferred language",
+  sex:"Sex",male:"Male",female:"Female",sexRequired:"Select the patient's sex: male or female.",lang:"Preferred language",
   identifier:"Identity document (optional)",idCode:"Document type",issuer:"Issued by",idValue:"Document number",contact:"Contact (optional)",use:"Whose contact this is",contactValue:"Phone number or email",contactHint:"For a next of kin, choose the matching contact type.",
   address:"Address (optional)",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",choose:"Choose",
   noIdCodes:"This hospital has not approved any document type yet, so no identity document can be recorded here. An administrator adds them in the patient identity settings.",noUseCodes:"This hospital has not approved any contact type yet, so no contact can be recorded here. An administrator adds them in the patient identity settings.",
@@ -32,7 +32,7 @@ const dict={
   registeredTitle:"Patient registered",registered:"The identity stays provisional until a second staff member verifies it. Record no. ",unnamed:"Patient without a recorded name",openProfile:"Open record",bookAppt:"Book appointment",checkIn:"Check in",refused:"Not saved: ",unconfirmed:"The registration was not confirmed. Keep these values and try again.",
   partial:"The patient is registered, but these details were not saved. Add them in the contact details below, without registering again: "},
  fr:{person:"Identité",name:"Nom légal complet",nameHint:"Tel qu'écrit sur la pièce d'identité. Laissez vide s'il est inconnu.",alias:"Autre nom (alias)",birth:"Information de naissance",known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
-  sex:"Sexe administratif",male:"Masculin",female:"Féminin",other:"Autre",sexUnknown:"Inconnu",lang:"Langue préférée",
+  sex:"Sexe",male:"Masculin",female:"Féminin",sexRequired:"Choisissez le sexe du patient : masculin ou féminin.",lang:"Langue préférée",
   identifier:"Pièce d'identité (facultatif)",idCode:"Type de pièce",issuer:"Délivrée par",idValue:"Numéro de la pièce",contact:"Contact (facultatif)",use:"À qui appartient ce contact",contactValue:"Numéro de téléphone ou courriel",contactHint:"Pour un proche à prévenir, choisissez le type de contact correspondant.",
   address:"Adresse (facultatif)",line1:"Adresse, ligne 1",line2:"Adresse, ligne 2",locality:"Ville",region:"Région",postal:"Code postal",country:"Pays",choose:"Choisir",
   noIdCodes:"Cet hôpital n'a encore approuvé aucun type de pièce : aucune pièce d'identité ne peut être enregistrée ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",noUseCodes:"Cet hôpital n'a encore approuvé aucun type de contact : aucun contact ne peut être enregistré ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",
@@ -44,9 +44,11 @@ const dict={
   registeredTitle:"Patient enregistré",registered:"L'identité reste provisoire jusqu'à sa vérification par un second membre du personnel. N° de dossier ",unnamed:"Patient sans nom renseigné",openProfile:"Ouvrir le dossier",bookAppt:"Prendre rendez-vous",checkIn:"Enregistrer l'arrivée",refused:"Non enregistré : ",unconfirmed:"L'enregistrement n'a pas été confirmé. Conservez ces valeurs et réessayez.",
   partial:"Le patient est enregistré, mais ces informations ne l'ont pas été. Ajoutez-les dans les coordonnées ci-dessous, sans réenregistrer : "}
 } as const;
-const EMPTY={name:"",alias:"",birth:"KNOWN" as RegistrationBody["birthInformation"],dob:"",age:"",sex:"unknown",language:"",
+const EMPTY={name:"",alias:"",birth:"KNOWN" as RegistrationBody["birthInformation"],dob:"",age:"",sex:"" as ""|"male"|"female",language:"",
  idCode:"",issuer:"",idValue:"",use:"",contact:"",line1:"",line2:"",locality:"",region:"",postalCode:"",country:"",cleared:false};
 type Values=typeof EMPTY;
+/** The only two values of biological sex. There is no third option; "not recorded" is an empty value, never a choice. */
+export const SEX_CHOICES=["male","female"] as const;
 type Errors=Partial<Record<keyof Values,string>>;
 type Extra={label:string;shown:string;body:Record<string,string>};
 type Match={patientId:string;name:string|null;dob:string|null;sex:string|null};
@@ -93,6 +95,9 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   if(hasId){if(!v.idCode)e.idCode=t.required;if(!v.idValue.trim())e.idValue=t.required;if(issuerRequired&&!v.issuer.trim())e.issuer=t.required;}
   if(hasContact){if(!v.use)e.use=t.required;if(!v.contact.trim())e.contact=t.required;}
   if(hasAddress&&!v.line1.trim()&&!v.locality.trim())e.line1=t.needAddress;
+  // Biological sex is male or female and is required at standard registration. The server enforces the hospital setting
+  // (workflowRules.registration.sex_required, on by default); only the emergency intake may leave it empty, to complete later.
+  if(!SEX_CHOICES.includes(v.sex as typeof SEX_CHOICES[number]))e.sex=t.sexRequired;
   return e;
  };
  const extras=():Extra[]=>{
@@ -111,7 +116,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   if(pending.current)return;
   const language=v.language||lang;
   const payload={legalName:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
-   birthInformation:v.birth,language,administrativeSex:v.sex,duplicateReviewCleared:v.cleared};
+   birthInformation:v.birth,language,...(v.sex?{administrativeSex:v.sex}:{}),duplicateReviewCleared:v.cleared};
   // The same values keep the same command id, so a retry after a lost answer cannot register the patient twice.
   const key=JSON.stringify(payload);
   if(command.current?.key!==key)command.current={key,id:uuidV4()};
@@ -119,7 +124,10 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   pending.current=true;setBusy(true);setFailure("");setDone(null);
   try{
    const r=await register({commandId:command.current.id,...payload});
-   if(!r.ok){setFailure(t.refused+serverMessage(r.error,lang));return;}
+   if(!r.ok){
+    if(r.error==="administrative_sex_required"){setErrors(e=>({...e,sex:t.sexRequired}));setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>("#rg-sex")?.focus());return;}
+    setFailure(t.refused+serverMessage(r.error,lang));return;
+   }
    const id=r.data?.patientId;
    if(!id||!uuid.test(id)){setFailure(t.unconfirmed);return;}
    const missed:string[]=[];
@@ -153,7 +161,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    <Field label={t.birth} lang={lang} required><select id="rg-birth" value={v.birth} onChange={e=>{set("birth")(e.target.value as Values["birth"]);setErrors(x=>({...x,dob:undefined,age:undefined}));}}><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.estimated}</option><option value="UNKNOWN">{t.unknown}</option></select></Field>
    {v.birth==="KNOWN"&&text("dob",t.dob,{required:true,type:"date"})}
    {v.birth==="ESTIMATED_AGE"&&text("age",t.age,{required:true,max:3})}
-   <Field label={t.sex} lang={lang}><select id="rg-sex" value={v.sex} onChange={e=>set("sex")(e.target.value)}><option value="male">{t.male}</option><option value="female">{t.female}</option><option value="other">{t.other}</option><option value="unknown">{t.sexUnknown}</option></select></Field>
+   <Field label={t.sex} lang={lang} required error={errors.sex}><select id="rg-sex" value={v.sex} onChange={e=>set("sex")(e.target.value as Values["sex"])}><option value="">{t.choose}</option>{SEX_CHOICES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></Field>
    <Field label={t.lang} lang={lang} required><select id="rg-language" value={v.language||lang} onChange={e=>set("language")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></Field>
   </FormSection>
   {codes===undefined&&<p className="form-note" role="status">{t.loading}</p>}
@@ -180,7 +188,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     {dup==="noName"&&<p className="form-note" role="note">{t.dupNoName}</p>}
     {Array.isArray(dup)&&(dup.length===0?<StateMessage kind="empty" message={t.dupNone}/>:<><p className="form-note" role="note">{t.dupFound}</p>
      <ul className={ps.matches}>{dup.map(m=>{const age=ageYears(m.dob);return <li key={m.patientId}>
-      <span><strong>{m.name??t.unnamed}</strong><small>{[age===null?"":age+" "+t.years,sexLabel(m.sex,lang),m.dob??"",recordNumber(m.patientId)].filter(x=>x&&x!=="—").join(" · ")}</small></span>
+      <span><strong>{m.name??t.unnamed}</strong><small>{[age===null?"":age+" "+t.years,sexShort(m.sex,lang),m.dob??"",recordNumber(m.patientId)].filter(Boolean).join(" · ")}</small></span>
       <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(m.patientId)}><FolderOpen size={20} aria-hidden="true"/>{t.openRecord}</Link></li>;})}</ul></>)}
    </div>
    {dup!==null&&dup!=="checking"&&<CheckField id="rg-cleared" label={Array.isArray(dup)&&dup.length>0?t.cleared:t.clearedNone} lang={lang} required checked={v.cleared} onChange={set("cleared")}/>}

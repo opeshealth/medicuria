@@ -20,6 +20,7 @@ const KNOWN:Record<string,Pair>={
  offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
  aborted:p("The request was stopped before an answer arrived. Check the record before trying again.","La demande a été interrompue avant la réponse. Vérifiez le dossier avant de réessayer."),
  request_failed:p("The request was refused.","La demande a été refusée."),
+ administrative_sex_required:p("Select the patient’s sex: male or female. Nothing was saved.","Choisissez le sexe du patient : masculin ou féminin. Rien n’a été enregistré."),
  invalid_request:NOT_UNDERSTOOD,malformed_request:NOT_UNDERSTOOD,json_required:NOT_UNDERSTOOD,invalid_json:NOT_UNDERSTOOD,
  unsupported_media_type:NOT_UNDERSTOOD,idempotency_key_required:NOT_UNDERSTOOD,
  invalid_path:p("This address is not valid.","Cette adresse n’est pas valide."),

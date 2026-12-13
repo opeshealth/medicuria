@@ -40,7 +40,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   }
  }
  private UUID register(TrustedAccessContext a,String name,LocalDate dob){
-  var draft=new RegistrationDraft(name,dob,null,dob==null?RegistrationDraft.BirthInformation.UNKNOWN:RegistrationDraft.BirthInformation.KNOWN,"en",true);
+  var draft=new RegistrationDraft(name,dob,null,dob==null?RegistrationDraft.BirthInformation.UNKNOWN:RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],draft,t0);
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,t0).state());
   return cmd.patientId();
@@ -135,7 +135,7 @@ final class PatientReversalAndProofPgIntegrationTest {
  @Test void aChangedSurvivorOrALaterMergeBlocksTheReversal()throws Exception{
   start();UUID s=register("Lock Source"),t=register("Lock Target"),u=register("Lock Other");merge(s,t,t0.plusSeconds(60));
   UUID req=propose(s,t0.plusSeconds(100));
-  svc(maker).changeDemographics(maker,UUID.randomUUID(),t,1,new RegistrationDraft("Lock Target Two",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true),false,"SPELLING_FIX",t0.plusSeconds(110));
+  svc(maker).changeDemographics(maker,UUID.randomUUID(),t,1,new RegistrationDraft("Lock Target Two",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE),false,"SPELLING_FIX",t0.plusSeconds(110));
   assertEquals("stale_merge_basis",refused(()->rev(checker).decide(checker,UUID.randomUUID(),req,true,"WRONG_PERSON",digest(s),t0.plusSeconds(120))));
   merge(t,u,t0.plusSeconds(130));
   assertEquals("survivor_merged_elsewhere",refused(()->rev(checker).preview(checker,s)));

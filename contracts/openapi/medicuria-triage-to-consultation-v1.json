@@ -1445,7 +1445,7 @@
                           "waitedMinutes": 6,
                           "ageYears": 34,
                           "ageEstimated": false,
-                          "administrativeSex": "FEMALE"
+                          "administrativeSex": "female"
                         }
                       ],
                       "assignedPoints": 1,
@@ -1483,7 +1483,7 @@
                           "waitedMinutes": 12,
                           "ageYears": 34,
                           "ageEstimated": false,
-                          "administrativeSex": "FEMALE"
+                          "administrativeSex": "female"
                         }
                       ],
                       "assignedPoints": 1,
@@ -1942,7 +1942,7 @@
                         "ageEstimated": false,
                         "birthInformation": null,
                         "language": "fr",
-                        "administrativeSex": "FEMALE"
+                        "administrativeSex": "female"
                       },
                       "attributesStatus": "not_configured",
                       "occupations": null,
@@ -4466,7 +4466,13 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "enum": [
+              "male",
+              "female",
+              null
+            ],
+            "description": "male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value."
           }
         }
       },
@@ -4973,7 +4979,13 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "enum": [
+                  "male",
+                  "female",
+                  null
+                ],
+                "description": "male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value."
               }
             }
           },

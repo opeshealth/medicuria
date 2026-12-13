@@ -205,21 +205,25 @@ public final class InpatientArea implements StatArea {
   return out;
  }
 
- /** Admissions of the period (the same events as inpatient.admissions) by sex and by age on the local date of admission. Only groups that occur are written. */
+ /**
+  * Admissions of the period (the same events as inpatient.admissions) by sex and by age on the local date of admission. Only groups that occur are
+  * written. An admission with no recorded sex is in no sex row; it is counted in the quality figure inpatient.admissions_sex_not_recorded.
+  */
  private static void admissionsBySexAndAge(Connection c,StatPeriod p,StatResult out,Instant start,Instant end) throws SQLException {
-  Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>();
+  Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>();long noSex=0;
   try(PreparedStatement s=c.prepareStatement("SELECT y.sex,"+StatDims.ageBandSql("y.dob","y.est","y.ev")+",count(*) FROM ("
-    +"SELECT COALESCE(g.administrative_sex,'unknown') AS sex,g.date_of_birth AS dob,g.estimated_age_years AS est,(x.assigned_at AT TIME ZONE ?)::date AS ev "
+    +"SELECT g.administrative_sex AS sex,g.date_of_birth AS dob,g.estimated_age_years AS est,(x.assigned_at AT TIME ZONE ?)::date AS ev "
     +"FROM bed_assignments x LEFT JOIN patient_registration_demographics g ON g.tenant_id=x.tenant_id AND g.patient_id=x.patient_id "
     +"WHERE "+NOT_ERROR+"AND x.assigned_at>=?::timestamptz AND x.assigned_at<?::timestamptz AND NOT EXISTS (SELECT 1 FROM bed_assignments pr WHERE pr.tenant_id=x.tenant_id "
     +"AND pr.facility_id=x.facility_id AND pr.release_command_id=x.command_id AND pr.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR')) y GROUP BY 1,2")){
    s.setQueryTimeout(15);s.setString(1,p.zone().getId());s.setTimestamp(2,Timestamp.from(start));s.setTimestamp(3,Timestamp.from(end));
    try(ResultSet r=s.executeQuery()){
-    while(r.next()){long n=r.getLong(3);sex.merge(StatDims.sex(r.getString(1)),n,Long::sum);band.merge(r.getString(2)==null?"unknown":r.getString(2),n,Long::sum);}
+    while(r.next()){long n=r.getLong(3);noSex+=OutpatientArea.sexRow(sex,r.getString(1),n);band.merge(r.getString(2)==null?"unknown":r.getString(2),n,Long::sum);}
    }
   }
   for(var e:sex.entrySet())out.count("inpatient.admissions",StatDims.of("sex",e.getKey()),e.getValue());
   for(var e:band.entrySet())out.count("inpatient.admissions",StatDims.of("ageBand",e.getKey()),e.getValue());
+  OutpatientArea.sexNotRecorded(out,"inpatient.admissions",noSex);
  }
 
  /**

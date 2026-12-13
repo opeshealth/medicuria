@@ -81,6 +81,11 @@ public final class StatResult {
   if(gaps.putIfAbsent(key,new Gap(key,label(en),label(fr),reason))!=null)throw new IllegalStateException("not-captured entry written twice: "+key);
   return this;
  }
+ /** The English or French label of a declared indicator. */
+ String label(String indicator,boolean french){
+  Indicator i=indicators.get(indicator);if(i==null)throw new IllegalStateException("indicator not declared: "+indicator);
+  return french?i.fr():i.en();
+ }
  /** A count of records needing attention (no identifiers). */
  public StatResult quality(String key,String en,String fr,long count){
   key(key);

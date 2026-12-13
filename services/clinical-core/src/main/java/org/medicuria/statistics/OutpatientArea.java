@@ -86,11 +86,11 @@ public final class OutpatientArea implements StatArea {
    case "ROLLING_12_MONTHS"->" AND e.queued_at>=q.queued_at-interval '12 months'";
    default->"";
   };
-  String sql="SELECT x.is_new,x.code,x.sex,count(*) FROM (SELECT pt.code,COALESCE(d.administrative_sex,'unknown') AS sex,NOT EXISTS (SELECT 1 FROM consultation_queue_entries e"
+  String sql="SELECT x.is_new,x.code,x.sex,count(*) FROM (SELECT pt.code,d.administrative_sex AS sex,NOT EXISTS (SELECT 1 FROM consultation_queue_entries e"
    +" WHERE e.tenant_id=q.tenant_id AND e.facility_id=q.facility_id AND e.patient_id=q.patient_id AND NOT "+redirected("e")
    +" AND (e.queued_at<q.queued_at OR (e.queued_at=q.queued_at AND e.entry_id<q.entry_id))"+since+") AS is_new"
    +QUEUE+" WHERE q.queued_at>=? AND q.queued_at<? AND NOT "+redirected("q")+") x GROUP BY 1,2,3";
-  long[] total=new long[2];
+  long[] total=new long[2],noSex=new long[2];
   List<Map<String,Long>> clinic=List.of(new TreeMap<>(),new TreeMap<>()),sex=List.of(new TreeMap<>(),new TreeMap<>());
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(TIMEOUT);
@@ -98,7 +98,7 @@ public final class OutpatientArea implements StatArea {
    try(ResultSet q=s.executeQuery()){
     while(q.next()){
      int k=q.getBoolean(1)?0:1;long n=q.getLong(4);total[k]+=n;
-     clinic.get(k).merge(q.getString(2),n,Long::sum);sex.get(k).merge(StatDims.sex(q.getString(3)),n,Long::sum);
+     clinic.get(k).merge(q.getString(2),n,Long::sum);noSex[k]+=sexRow(sex.get(k),q.getString(3),n);
     }
    }
   }
@@ -106,6 +106,7 @@ public final class OutpatientArea implements StatArea {
   for(int k=0;k<2;k++){
    Map<String,Map<String,Long>> by=new LinkedHashMap<>();by.put("clinic",clinic.get(k));by.put("sex",sex.get(k));
    emit(r,keys[k],total[k],by);
+   sexNotRecorded(r,keys[k],noSex[k]);
   }
  }
 
@@ -188,37 +189,37 @@ public final class OutpatientArea implements StatArea {
  /** People registered in the period (one registration audit row per registered patient), by sex and by age at the registration date. */
  private static void registrations(Connection c,StatPeriod p,StatResult r)throws SQLException{
   String sql="SELECT x.sex,"+StatDims.ageBandSql("x.dob","x.est","x.ev")+",(x.dob IS NULL AND x.est IS NULL),count(*) FROM ("
-   +"SELECT a.patient_id,COALESCE(d.administrative_sex,'unknown') AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(min(a.recorded_at) AT TIME ZONE ?)::date AS ev"
+   +"SELECT a.patient_id,d.administrative_sex AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(min(a.recorded_at) AT TIME ZONE ?)::date AS ev"
    +" FROM patient_registration_audit a LEFT JOIN patient_registration_demographics d ON d.tenant_id=a.tenant_id AND d.patient_id=a.patient_id"
    +" WHERE a.operation='patient:register:provisional' AND a.recorded_at>=? AND a.recorded_at<?"
    +" GROUP BY a.patient_id,d.administrative_sex,d.date_of_birth,d.estimated_age_years) x GROUP BY 1,2,3";
-  long total=0,unknownSex=0,noAge=0;Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>();
+  long total=0,noSex=0,noAge=0;Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>();
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(TIMEOUT);bind(s,p.zone().getId(),p.start(),p.endExclusive());
    try(ResultSet q=s.executeQuery()){
     while(q.next()){
-     long n=q.getLong(4);String sx=StatDims.sex(q.getString(1));
-     total+=n;sex.merge(sx,n,Long::sum);band.merge(band(q.getString(2)),n,Long::sum);
-     if("unknown".equals(sx))unknownSex+=n;
+     long n=q.getLong(4);
+     total+=n;noSex+=sexRow(sex,q.getString(1),n);band.merge(band(q.getString(2)),n,Long::sum);
      if(q.getBoolean(3))noAge+=n;
     }
    }
   }
   emit(r,"outpatient.registrations",total,Map.of("sex",sex,"ageBand",band));
-  r.quality("outpatient.registration_unknown_sex","Registrations with unknown sex","Enregistrements dont le sexe est inconnu",unknownSex);
+  // Registered with no sex recorded (only the emergency and quick-entry paths allow it, to be completed later): female + male + this = the total.
+  r.quality("outpatient.registration_sex_not_recorded","Registrations with sex not recorded","Enregistrements dont le sexe n’est pas renseigné",noSex);
   r.quality("outpatient.registration_no_age","Registrations with neither a date of birth nor an estimated age","Enregistrements sans date de naissance ni âge estimé",noAge);
  }
 
  /** Distinct people with a visit queued in the period. Each person is placed in one sex and one age band (age at the first visit of the period). */
  private static void people(Connection c,StatPeriod p,StatResult r)throws SQLException{
   String sql="SELECT x.sex,"+StatDims.ageBandSql("x.dob","x.est","x.ev")+",count(*) FROM ("
-   +"SELECT q.patient_id,COALESCE(d.administrative_sex,'unknown') AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(min(q.queued_at) AT TIME ZONE ?)::date AS ev"
+   +"SELECT q.patient_id,d.administrative_sex AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(min(q.queued_at) AT TIME ZONE ?)::date AS ev"
    +QUEUE+" WHERE q.queued_at>=? AND q.queued_at<? GROUP BY q.patient_id,d.administrative_sex,d.date_of_birth,d.estimated_age_years) x GROUP BY 1,2";
-  long total=0;Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>(),clinic=new TreeMap<>();
+  long total=0,noSex=0;Map<String,Long> sex=new TreeMap<>(),band=new TreeMap<>(),clinic=new TreeMap<>();
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(TIMEOUT);bind(s,p.zone().getId(),p.start(),p.endExclusive());
    try(ResultSet q=s.executeQuery()){
-    while(q.next()){long n=q.getLong(3);total+=n;sex.merge(StatDims.sex(q.getString(1)),n,Long::sum);band.merge(band(q.getString(2)),n,Long::sum);}
+    while(q.next()){long n=q.getLong(3);total+=n;noSex+=sexRow(sex,q.getString(1),n);band.merge(band(q.getString(2)),n,Long::sum);}
    }
   }
   // The same person may attend two clinics: clinic rows count people per clinic and are not meant to add up to the total.
@@ -227,6 +228,7 @@ public final class OutpatientArea implements StatArea {
    try(ResultSet q=s.executeQuery()){while(q.next())clinic.put(q.getString(1),q.getLong(2));}
   }
   emit(r,"outpatient.people_attending",total,Map.of("clinic",clinic,"sex",sex,"ageBand",band));
+  sexNotRecorded(r,"outpatient.people_attending",noSex);
  }
 
  /**
@@ -236,22 +238,23 @@ public final class OutpatientArea implements StatArea {
   */
  static void visits(Connection c,StatPeriod p,StatResult r,String indicator,String anchor,String predicate,boolean bySource)throws SQLException{
   String sql="SELECT x.code,x.source,x.sex,"+StatDims.ageBandSql("x.dob","x.est","x.ev")+",count(*) FROM ("
-   +"SELECT pt.code,q.source,COALESCE(d.administrative_sex,'unknown') AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(q."+anchor+" AT TIME ZONE ?)::date AS ev"
+   +"SELECT pt.code,q.source,d.administrative_sex AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(q."+anchor+" AT TIME ZONE ?)::date AS ev"
    +QUEUE+" WHERE q."+anchor+">=? AND q."+anchor+"<? AND "+predicate+") x GROUP BY 1,2,3,4";
-  long total=0;Map<String,Long> clinic=new TreeMap<>(),source=new TreeMap<>(),sex=new TreeMap<>(),band=new TreeMap<>();
+  long total=0,noSex=0;Map<String,Long> clinic=new TreeMap<>(),source=new TreeMap<>(),sex=new TreeMap<>(),band=new TreeMap<>();
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(TIMEOUT);bind(s,p.zone().getId(),p.start(),p.endExclusive());
    try(ResultSet q=s.executeQuery()){
     while(q.next()){
      long n=q.getLong(5);total+=n;
      clinic.merge(q.getString(1),n,Long::sum);source.merge(q.getString(2),n,Long::sum);
-     sex.merge(StatDims.sex(q.getString(3)),n,Long::sum);band.merge(band(q.getString(4)),n,Long::sum);
+     noSex+=sexRow(sex,q.getString(3),n);band.merge(band(q.getString(4)),n,Long::sum);
     }
    }
   }
   Map<String,Map<String,Long>> by=new LinkedHashMap<>();
   by.put("clinic",clinic);if(bySource)by.put("category",source);by.put("sex",sex);by.put("ageBand",band);
   emit(r,indicator,total,by);
+  sexNotRecorded(r,indicator,noSex);
  }
 
  static void waitIndicators(StatResult r,String prefix,String en,String fr){
@@ -295,6 +298,19 @@ public final class OutpatientArea implements StatArea {
  static void emit(StatResult r,String indicator,long total,Map<String,Map<String,Long>> by){
   r.count(indicator,Map.of(),total);
   for(var dimension:by.entrySet())for(var e:dimension.getValue().entrySet())r.count(indicator,StatDims.of(dimension.getKey(),e.getKey()),e.getValue());
+ }
+ /**
+  * Adds n records of the stored sex to its female or male row. A record with no recorded sex is in no sex row: the call returns n for the caller to
+  * count as "sex not recorded" (otherwise 0), so female + male + not recorded = the total. A sex is never invented.
+  */
+ static long sexRow(Map<String,Long> sex,String storedSex,long n){
+  String sx=StatDims.sex(storedSex);
+  if(sx==null)return n;
+  sex.merge(sx,n,Long::sum);return 0;
+ }
+ /** The quality figure "<indicator>_sex_not_recorded": the indicator's records with no recorded sex. Always written, zero included. */
+ static void sexNotRecorded(StatResult r,String indicator,long n){
+  r.quality(indicator+"_sex_not_recorded",r.label(indicator,false)+": sex not recorded",r.label(indicator,true)+"\u00a0: sexe non renseigné",n);
  }
  static String band(String sqlBand){return sqlBand==null||sqlBand.isBlank()?"unknown":sqlBand;}
  static long scalar(Connection c,String sql,Object... a)throws SQLException{

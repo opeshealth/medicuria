@@ -62,13 +62,14 @@ export async function getEmergencyStatus(lang: 'en' | 'fr' = 'en'): Promise<Emer
 
 const C = 'operations/M29/casualties';
 export type TriageTag = 'IMMEDIATE' | 'DELAYED' | 'MINIMAL' | 'EXPECTANT' | 'DEAD';
-export type Sex = 'MALE' | 'FEMALE' | 'UNKNOWN';
+/** Male or female (operations-core V510). A casualty whose sex is not yet known has none (null): "not recorded" is not a sex. */
+export type Sex = 'MALE' | 'FEMALE';
 export type Disposition = 'IN_DEPARTMENT' | 'THEATRE' | 'WARD' | 'INTENSIVE_CARE' | 'TRANSFERRED' | 'DISCHARGED' | 'DIED';
 export const TAGS: TriageTag[] = ['IMMEDIATE', 'DELAYED', 'MINIMAL', 'EXPECTANT', 'DEAD'];
-export const SEXES: Sex[] = ['MALE', 'FEMALE', 'UNKNOWN'];
+export const SEXES: Sex[] = ['MALE', 'FEMALE'];
 export const DISPOSITIONS: Disposition[] = ['IN_DEPARTMENT', 'THEATRE', 'WARD', 'INTENSIVE_CARE', 'TRANSFERRED', 'DISCHARGED', 'DIED'];
 export type Casualty = {
-  casualtyId: string; incidentVersion: number; tagNumber: number; tag: string; triageTag: TriageTag; sex: Sex; estimatedAge: number | null;
+  casualtyId: string; incidentVersion: number; tagNumber: number; tag: string; triageTag: TriageTag; sex: Sex | null; estimatedAge: number | null;
   description: string | null; patientId: string | null; disposition: Disposition; dispositionDetail: string | null; version: number;
   registeredAt: string; updatedAt: string;
 };
@@ -81,15 +82,18 @@ export const TAG_TEXT: Record<'en' | 'fr', Record<TriageTag, string>> = {
   fr: { IMMEDIATE: 'Immédiat (rouge)', DELAYED: 'Différé (jaune)', MINIMAL: 'Léger (vert)', EXPECTANT: 'Dépassé (bleu)', DEAD: 'Décédé (noir)' },
 };
 export const SEX_TEXT: Record<'en' | 'fr', Record<Sex, string>> = {
-  en: { MALE: 'Male', FEMALE: 'Female', UNKNOWN: 'Unknown' }, fr: { MALE: 'Homme', FEMALE: 'Femme', UNKNOWN: 'Inconnu' },
+  en: { MALE: 'Male', FEMALE: 'Female' }, fr: { MALE: 'Homme', FEMALE: 'Femme' },
 };
+/** Shown when no sex is recorded yet; display text only, never an option. */
+export const SEX_NOT_RECORDED: Record<'en' | 'fr', string> = { en: 'Sex not recorded', fr: 'Sexe non renseigné' };
+export const sexText = (sex: Sex | null | undefined, lang: 'en' | 'fr') => (sex && SEX_TEXT[lang][sex]) || SEX_NOT_RECORDED[lang];
 export const DISPOSITION_TEXT: Record<'en' | 'fr', Record<Disposition, string>> = {
   en: { IN_DEPARTMENT: 'In emergency', THEATRE: 'Theatre', WARD: 'Ward', INTENSIVE_CARE: 'Intensive care', TRANSFERRED: 'Transferred', DISCHARGED: 'Discharged', DIED: 'Died' },
   fr: { IN_DEPARTMENT: 'Aux urgences', THEATRE: 'Bloc', WARD: 'Service', INTENSIVE_CARE: 'Réanimation', TRANSFERRED: 'Transféré', DISCHARGED: 'Sorti', DIED: 'Décédé' },
 };
 
 export const casualtyBoard = (incident?: number) => mx.get<CasualtyBoardView>('operations', C, incident ? { incident: String(incident) } : undefined);
-export const casualtyRegister = (b: { triageTag: TriageTag; sex: Sex; estimatedAge: number | null; description: string }, commandId: string) =>
+export const casualtyRegister = (b: { triageTag: TriageTag; sex: Sex | null; estimatedAge: number | null; description: string }, commandId: string) =>
   mx.command<Casualty>('operations', 'POST', C, { ...b, commandId }, commandId);
 export type CasualtyCommand =
   | { action: 'TRIAGE'; triageTag: TriageTag }

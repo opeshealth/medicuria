@@ -27,7 +27,7 @@ public final class ProvisionalPatientWriter {
     String outboxSql="INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'patient',?,1,'patient.registered.provisional',1,?,'{}'::jsonb)";
     String claimSql="INSERT INTO patient_registration_command_claim (tenant_id,facility_id,command_id,patient_id,fingerprint_hmac) VALUES (?,?,?,?,?)";
     if(exec(c,patientSql,t,p,f)!=1)throw new SQLException("patient insert failed");
-    if(exec(c,demographicsSql,t,p,f,d.legalName(),d.dateOfBirth(),d.estimatedAgeYears(),d.birthInformation().name(),d.language(),now,d.administrativeSex().code())!=1)throw new SQLException("demographics insert failed");
+    if(exec(c,demographicsSql,t,p,f,d.legalName(),d.dateOfBirth(),d.estimatedAgeYears(),d.birthInformation().name(),d.language(),now,RegistrationDraft.AdministrativeSex.codeOf(d.administrativeSex()))!=1)throw new SQLException("demographics insert failed");
     if(exec(c,auditSql,t,f,UUID.randomUUID(),actor.actorId(),p,corr,now)!=1)throw new SQLException("audit failed");
     if(exec(c,outboxSql,t,f,UUID.randomUUID(),p,corr)!=1)throw new SQLException("outbox failed");
     if(exec(c,claimSql,t,f,id,p,command.fingerprintHmac())!=1)throw new SQLException("claim failed");

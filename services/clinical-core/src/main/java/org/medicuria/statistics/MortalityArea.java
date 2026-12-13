@@ -103,7 +103,7 @@ public final class MortalityArea implements StatArea {
 
  /** Deaths count PEOPLE: one row per patient even if a data error left two confirmed death outcomes. Age is the age on the local date of confirmation. */
  private static void deaths(Connection c,StatPeriod p,StatResult r,Timestamp from,Timestamp to)throws SQLException{
-  Map<String,Long> category=new LinkedHashMap<>(),age=new LinkedHashMap<>(),sex=new LinkedHashMap<>(),ward=new TreeMap<>();long total=0;
+  Map<String,Long> category=new LinkedHashMap<>(),age=new LinkedHashMap<>(),sex=new LinkedHashMap<>(),ward=new TreeMap<>();long total=0,noSex=0;
   category.put("INPATIENT",0L);category.put("OTHER",0L);for(String b:AGE_BANDS)age.put(b,0L);for(String x:SEXES)sex.put(x,0L);
   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (o.patient_id) o.confirmed_at,g.date_of_birth,g.estimated_age_years,g.administrative_sex,"+bed("o")+"AS inpatient,"
     +"(SELECT w.ward_code FROM bed_assignments b JOIN ward_beds wb ON wb.tenant_id=b.tenant_id AND wb.facility_id=b.facility_id AND wb.bed_id=b.bed_id"
@@ -117,7 +117,7 @@ public final class MortalityArea implements StatArea {
     LocalDate dob=q.getObject(2,LocalDate.class);int est=q.getInt(3);Integer estimated=q.wasNull()?null:Integer.valueOf(est);String sx=q.getString(4);
     category.merge(q.getBoolean(5)?"INPATIENT":"OTHER",1L,Long::sum);
     age.merge(StatDims.ageBand(dob,estimated,on),1L,Long::sum);
-    sex.merge(sx==null?"unknown":StatDims.sex(sx),1L,Long::sum);
+    noSex+=OutpatientArea.sexRow(sex,sx,1L);
     String lastWard=q.getString(6);if(lastWard!=null)ward.merge(lastWard,1L,Long::sum);
    }}
   }
@@ -125,6 +125,7 @@ public final class MortalityArea implements StatArea {
   for(var e:category.entrySet())r.count("mortality.deaths",StatDims.of("category",e.getKey()),e.getValue());
   for(var e:age.entrySet())r.count("mortality.deaths",StatDims.of("ageBand",e.getKey()),e.getValue());
   for(var e:sex.entrySet())r.count("mortality.deaths",StatDims.of("sex",e.getKey()),e.getValue());
+  OutpatientArea.sexNotRecorded(r,"mortality.deaths",noSex);
   // Inpatient deaths by the ward of the last bed of the stay; only wards with a death are written, and they add up to category INPATIENT.
   for(var e:ward.entrySet())r.count("mortality.deaths",StatDims.of("ward",e.getKey()),e.getValue());
  }

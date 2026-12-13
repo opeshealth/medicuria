@@ -11,7 +11,8 @@ public final class StatDims {
  public static final Set<String> KEYS=Set.of("service","ward","clinic","ageBand","sex","outcome","category","code","codeSystem","modality","priority","product","unit","currency","payer","facility","status","date","rank");
  /** Age bands in reporting order; the age is the age at the event date. */
  public static final List<String> AGE_BANDS=List.of("0-28d","29d-11m","1-4","5-14","15-24","25-49","50-64","65+","unknown");
- public static final List<String> SEXES=List.of("female","male","other","unknown");
+ /** The only two sexes (owner decision 2026-12-13). A record with no recorded sex is in no sex row: it is counted in the area's "sex not recorded" quality figure. */
+ public static final List<String> SEXES=List.of("female","male");
 
  /** Ordered, unmodifiable map; rejects keys outside the contract's breakdown key list, a repeated key and an odd argument count. A null value is written as "unknown". */
  public static Map<String,String> of(String... keyValuePairs){
@@ -48,14 +49,16 @@ public final class StatDims {
   if(estimatedAgeYears!=null)return byYears(estimatedAgeYears);
   return "unknown";
  }
- /** female|male|other|unknown from the stored administrative sex (the word or its one-letter code, any case). Anything unrecognised is "unknown". */
+ /**
+  * female or male from the stored administrative sex (the word or its one-letter code, any case); null when no sex is recorded. A value that is
+  * neither (an empty field, or a legacy history value) is null too: a sex is never invented, and null is never written as a sex breakdown.
+  */
  public static String sex(String administrativeSex){
-  if(administrativeSex==null)return "unknown";
+  if(administrativeSex==null)return null;
   return switch(administrativeSex.strip().toLowerCase(Locale.ROOT)){
    case "female","f"->"female";
    case "male","m"->"male";
-   case "other","o"->"other";
-   default->"unknown";
+   default->null;
   };
  }
  /**

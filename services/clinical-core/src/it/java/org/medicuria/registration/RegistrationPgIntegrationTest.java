@@ -49,8 +49,8 @@ final class RegistrationPgIntegrationTest {
  private RegistrationCommand command(RegistrationDraft draft){
   return new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],draft,now);
  }
- private static RegistrationDraft unknownDraft(){return new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"fr",true);}
- private static RegistrationDraft knownDraft(){return new RegistrationDraft("Test Patient",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);}
+ private static RegistrationDraft unknownDraft(){return new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"fr",true,RegistrationDraft.AdministrativeSex.MALE);}
+ private static RegistrationDraft knownDraft(){return new RegistrationDraft("Test Patient",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);}
  private RegistrationJdbc.Result register(TrustedAccessContext actor,RegistrationCommand cmd){
   return new RegistrationJdbc(scoped(actor)).create(actor,cmd,true,true,true,false,now);
  }
@@ -241,5 +241,43 @@ final class RegistrationPgIntegrationTest {
    c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor(tenantB,facB1));
    try(Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT count(*) FROM patient_identity_lookup")){r.next();assertEquals(0L,r.getLong(1));}
   }
+ }
+
+ /** Owner decision 2026-12-13: two sexes. Standard registration records male or female while the facility rule registration.sex_required is on (default, V505). */
+ @Test void standardRegistrationWithoutSexIsRefusedWhileTheFacilityRuleIsOnAndAcceptedEmptyWhenItIsOff()throws Exception{
+  ready();fixtures();var a=actor(tenantA,facA1);
+  var noSex=command(new RegistrationDraft("No Sex Given",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true));
+  assertEquals(RegistrationJdbc.State.SEX_REQUIRED,register(a,noSex).state());
+  assertEquals(0L,count("SELECT count(*) FROM patient_master_index WHERE patient_id=?",noSex.patientId()),"nothing is written");
+  assertEquals(0L,count("SELECT count(*) FROM patient_registration_command_claim WHERE command_id=?",noSex.commandId()),"the command id stays free");
+  // The facility's administrator switches the rule off: the sex may then be left not recorded (NULL), never 'unknown'.
+  var admin=new TrustedAccessContext(tenantA,facA1,UUID.randomUUID(),Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE),Set.of());
+  try(Connection c=scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.REGISTRATION_SEX_REQUIRED.key(),0L,false,"HOSPITAL_POLICY",now);
+   c.commit();
+  }
+  assertEquals(RegistrationJdbc.State.COMMITTED,register(a,noSex).state());
+  assertEquals(1L,count("SELECT count(*) FROM patient_registration_demographics WHERE patient_id=? AND administrative_sex IS NULL",noSex.patientId()));
+  // The rule is per facility: the other facility of the same tenant still requires it.
+  var other=actor(tenantA,facA2);
+  assertEquals(RegistrationJdbc.State.SEX_REQUIRED,register(other,command(new RegistrationDraft("Other Facility",LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true))).state());
+ }
+
+ @Test void theDatabaseStoresOnlyMaleOrFemaleOrNothing()throws Exception{
+  ready();fixtures();var a=actor(tenantA,facA1);var cmd=command(knownDraft());
+  assertEquals(RegistrationJdbc.State.COMMITTED,register(a,cmd).state());
+  assertEquals(1L,count("SELECT count(*) FROM patient_registration_demographics WHERE patient_id=? AND administrative_sex='female'",cmd.patientId()));
+  try(Connection c=admin()){
+   for(String refused:List.of("other","unknown","intersex","U","X","F","Male"))
+    assertThrows(SQLException.class,()->exec(c,"UPDATE patient_registration_demographics SET administrative_sex=? WHERE patient_id=?",refused,cmd.patientId()),refused);
+   exec(c,"UPDATE patient_registration_demographics SET administrative_sex=NULL WHERE patient_id=?",cmd.patientId());
+  }
+  assertEquals(0L,count("SELECT count(*) FROM information_schema.columns WHERE table_name IN ('patient_registration_demographics','patient_demographic_history')"
+   +" AND column_name='administrative_sex' AND (is_nullable<>'YES' OR column_default IS NOT NULL)"),"no NOT NULL and no 'unknown' default");
+  // Old history rows stay as recorded (NOT VALID); every new history row must be male, female or nothing.
+  assertEquals(1L,count("SELECT count(*) FROM pg_constraint WHERE conname='patient_demographic_history_administrative_sex_check' AND NOT convalidated"
+   +" AND pg_get_constraintdef(oid) LIKE '%male%' AND pg_get_constraintdef(oid) NOT LIKE '%unknown%' AND pg_get_constraintdef(oid) NOT LIKE '%other%'"));
+  assertEquals(1L,count("SELECT count(*) FROM pg_constraint WHERE conname='patient_registration_demographics_administrative_sex_check' AND convalidated"
+   +" AND pg_get_constraintdef(oid) NOT LIKE '%unknown%' AND pg_get_constraintdef(oid) NOT LIKE '%other%'"));
  }
 }

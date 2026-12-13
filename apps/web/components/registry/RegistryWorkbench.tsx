@@ -40,29 +40,29 @@ const dict={
   candTitle:"Possible duplicates (same name and date of birth)",candEmpty:"No possible duplicate found for this patient. This does not prove the patient is registered only once.",candUse:"Use as merge target",candNote:"A possible duplicate is never confirmed automatically, and nothing is merged without approval.",candDenied:"The duplicate list is not available to your role.",
   noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested.",
   name:"Full legal name",dob:"Date of birth",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason for the change",chooseReason:"Choose",evidenceKind:"Kind of identity document",documentNumber:"Document number (as written on it)",
-  correction:"This is a correction (changes a verified name, birth date or administrative sex)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (document or form number)",
+  correction:"This is a correction (changes a verified name, birth date or sex)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (document or form number)",
   target:"Record to keep",request:"Propose merge (nothing is merged)",
   lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
   known:"Known",estimated:"Estimated age",unknown:"Unknown",age:"Estimated age (years)",selected:"Selected patient",record:"Record no.",change:"Change patient",
-  loading:"Loading…",unknownNote:"Record what the patient can tell you now. An unknown name or birth date stays unknown and can be completed later.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown",printCard:"Print patient identity card"},
+  loading:"Loading…",unknownNote:"Record what the patient can tell you now. An unknown name or birth date stays unknown and can be completed later.",sex:"Sex",sexMale:"Male",sexFemale:"Female",sexNotRecorded:"Not recorded",sexRequired:"Select the patient's sex: male or female. A recorded sex cannot be removed.",printCard:"Print patient identity card"},
  fr:{language:"Langue",work:"Trouver le patient",status:"État d'identité",
   
   denied:"Non enregistré : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   candTitle:"Doublons possibles (même nom et même date de naissance)",candEmpty:"Aucun doublon possible trouvé pour ce patient. Cela ne prouve pas qu'il n'est enregistré qu'une fois.",candUse:"Utiliser comme patient conservé",candNote:"Un doublon possible n'est jamais confirmé automatiquement, et rien n'est fusionné sans approbation.",candDenied:"La liste des doublons n'est pas accessible à votre rôle.",
   noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé.",
   name:"Nom légal complet",dob:"Date de naissance",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Motif du changement",chooseReason:"Choisir",evidenceKind:"Type de pièce d'identité",documentNumber:"Numéro du document (tel qu'il y figure)",
-  correction:"Il s'agit d'une correction (modifie un nom, une date de naissance ou un sexe administratif vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de la preuve (numéro du document ou du formulaire)",
+  correction:"Il s'agit d'une correction (modifie un nom, une date de naissance ou un sexe vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de la preuve (numéro du document ou du formulaire)",
   target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",
   lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
   known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",age:"Âge estimé (années)",selected:"Patient sélectionné",record:"N° de dossier",change:"Changer de patient",
-  loading:"Chargement…",unknownNote:"Notez ce que le patient peut indiquer maintenant. Un nom ou une date de naissance inconnus restent inconnus et pourront être complétés plus tard.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu",printCard:"Imprimer la carte d'identité du patient"}
+  loading:"Chargement…",unknownNote:"Notez ce que le patient peut indiquer maintenant. Un nom ou une date de naissance inconnus restent inconnus et pourront être complétés plus tard.",sex:"Sexe",sexMale:"Masculin",sexFemale:"Féminin",sexNotRecorded:"Non renseigné",sexRequired:"Choisissez le sexe du patient : masculin ou féminin. Un sexe enregistré ne peut pas être effacé.",printCard:"Imprimer la carte d'identité du patient"}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 const BIRTH=["KNOWN","ESTIMATED_AGE","UNKNOWN"] as const;
 type Birth=typeof BIRTH[number];
-/** HL7 FHIR AdministrativeGender; unknown is a valid answer and is never replaced by a guess. */
-const SEX=["male","female","other","unknown"] as const;
-type Sex=typeof SEX[number];
+/** Biological sex: male or female, nothing else. An empty value means not recorded yet (an emergency registration); it is never a choice. */
+const SEX=["male","female"] as const;
+type Sex=typeof SEX[number]|"";
 function Field({label,value,onChange,id,type="text"}:{label:string;value:string;onChange:(v:string)=>void;id:string;type?:string}){
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
@@ -75,7 +75,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[created,setCreated]=useState<string|null>(null);
- const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",evidenceKind:"",target:"",request:"",decision:""});
+ const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"" as Sex,reason:"",correction:false,evidence:"",evidenceKind:"",target:"",request:"",decision:""});
  /** One command id per user intent (same action, same inputs): a retry after a lost answer replays it; a new id only after success or a changed input. */
  const intents=useRef<Record<string,string>>({});
  const intentId=(k:string)=>(intents.current[k]??=uuidV4());
@@ -98,13 +98,13 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   if(r.data.patientId!==id){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
   setSel(r.data);
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
-  setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:"unknown"}));
+  setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:""}));
  };
  const run=async(route:string,body:object,intent="")=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("registry","POST",route,{body});
-   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:t.denied+serverMessage(r.error,lang));return;}
    delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
   }finally{setBusy(false);}
@@ -115,9 +115,12 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const applyDemographics=()=>{
   if(!need())return;
   const age=f.age===""?null:Number(f.age);
+  // A recorded sex can be corrected to the other value but never removed; empty is accepted only while none is recorded.
+  const recordedSex=(SEX as readonly string[]).includes(sel!.administrativeSex??"");
+  if(!f.sex&&recordedSex){setNotice(t.sexRequired);return;}
   if(!inList(CHANGE_REASONS,f.reason)||!reason.test(f.reason)||(f.birth==="KNOWN"&&!/^\d{4}-\d{2}-\d{2}$/.test(f.dob))||(f.birth==="ESTIMATED_AGE"&&!(age!==null&&Number.isInteger(age)&&age>=0&&age<=130))){setNotice(t.invalid);return;}
   const body={expectedRevision:sel!.revision,correction:f.correction,reasonCode:f.reason,
-   legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex};
+   legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex||null};
   const intent="demographics|"+sel!.patientId+"|"+JSON.stringify(body);
   void run("demographics/"+sel!.patientId,{commandId:intentId(intent),...body},intent);
  };
@@ -156,7 +159,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
     <option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.estimated}</option><option value="UNKNOWN">{t.unknown}</option></select></label>
    {f.birth==="KNOWN"&&<Field id="dx-dob" label={t.dob} type="date" value={f.dob} onChange={set("dob")}/>}
    {f.birth==="ESTIMATED_AGE"&&<Field id="dx-age" label={t.age} value={f.age} onChange={set("age")}/>}
-   <label className={styles.field} htmlFor="dx-sex">{t.sex}<select id="dx-sex" value={f.sex} onChange={e=>set("sex")(e.target.value as Sex)}><option value="male">{t.sexMale}</option><option value="female">{t.sexFemale}</option><option value="other">{t.sexOther}</option><option value="unknown">{t.sexUnknown}</option></select></label>
+   <label className={styles.field} htmlFor="dx-sex">{t.sex}<select id="dx-sex" value={f.sex} onChange={e=>set("sex")(e.target.value as Sex)}>{f.sex===""&&<option value="" disabled>{t.sexNotRecorded}</option>}<option value="male">{t.sexMale}</option><option value="female">{t.sexFemale}</option></select></label>
    <label className={styles.field} htmlFor="dx-lang">{t.language2}<select id="dx-lang" value={f.lang} onChange={e=>set("lang")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label>
    <label className={styles.field} htmlFor="dx-reason">{t.reasonCode}<select id="dx-reason" value={f.reason} onChange={e=>set("reason")(e.target.value)}><option value="">{t.chooseReason}</option>{CHANGE_REASONS.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></label></div>
    <label className={styles.field} htmlFor="dx-correction"><span><input id="dx-correction" type="checkbox" checked={f.correction} onChange={e=>set("correction")(e.target.checked)}/> {t.correction}</span></label>

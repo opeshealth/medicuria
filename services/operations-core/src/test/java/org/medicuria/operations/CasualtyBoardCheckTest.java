@@ -8,12 +8,20 @@ class CasualtyBoardCheckTest {
  private static final UUID C=UUID.randomUUID();
  @Test void registrationRules(){
   assertDoesNotThrow(()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("IMMEDIATE","MALE",30,"Blue shirt, leg wound",C)));
-  assertDoesNotThrow(()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","UNKNOWN",null,null,C)));
+  assertDoesNotThrow(()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL",null,null,null,C)),"quick entry: sex not yet recorded");
+  assertDoesNotThrow(()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","FEMALE",null,null,C)));
+  assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","UNKNOWN",null,null,C)),"unknown is not a sex");
+  assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","OTHER",null,null,C)));
+  assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","",null,null,C)));
+  assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("MINIMAL","male",null,null,C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("RED","MALE",30,null,C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","X",30,null,C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","MALE",130,null,C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","MALE",3,"<script>",C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","MALE",3,null,null)));
+ }
+ @Test void onlyTwoSexes(){
+  assertEquals(java.util.List.of("MALE","FEMALE"),CasualtyBoard.SEXES);
  }
  @Test void commandRules(){
   assertDoesNotThrow(()->CasualtyBoard.checkCommand(new CasualtyBoard.Command("TRIAGE",1L,"DELAYED",null,null,null,null,C)));

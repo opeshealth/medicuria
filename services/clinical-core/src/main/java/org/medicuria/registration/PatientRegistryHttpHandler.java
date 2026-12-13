@@ -145,7 +145,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private byte[] fingerprint(UUID command,RegistrationDraft d){
   try{
    var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(fingerprintKey,"HmacSHA256"));
-   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()+"|"+d.administrativeSex().code()).getBytes(StandardCharsets.UTF_8));
+   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()+"|"+RegistrationDraft.AdministrativeSex.codeOf(d.administrativeSex())).getBytes(StandardCharsets.UTF_8));
   }catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 
@@ -154,7 +154,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party"->422;
+   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party"->422;
    default->503;
   };
  }
@@ -262,6 +262,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      switch(r.state()){
       case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
       case REJECTED->send(x,403,ClinicalResponse.problem(403,"registration_refused"),rid);
+      case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required"),rid);
       default->send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);
      }
      return;

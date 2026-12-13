@@ -336,7 +336,7 @@ function handleClinical(path, url, method, claims) {
   if (regRead) {
     const found = PATIENTS[regRead[1].toLowerCase()];
     if (found) return jsonRes(found);
-    return jsonRes({patientId: regRead[1].toLowerCase(), legalName: "Patient Record", dateOfBirth: "1980-01-01", administrativeSex: "unknown", birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 1});
+    return jsonRes({patientId: regRead[1].toLowerCase(), legalName: "Patient Record", dateOfBirth: "1980-01-01", administrativeSex: null, birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 1});
   }
   const clinPatient = /^\/api\/v1\/patients\/([0-9a-f-]{36})$/i.exec(path);
   if (clinPatient) {

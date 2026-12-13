@@ -178,10 +178,6 @@ def generate(as_of="2026-12-05", seed=20261205):
             if cohort == "admitted" and 8 <= j < 12:
                 birth = clock.date()-timedelta(days=5+j-8)
                 age = 0
-            if i == 34:
-                sex = "unknown"
-            if i == 64:
-                sex = "other"
             city, locality = LOCALITIES[i % len(LOCALITIES)]
             allergy = "not_assessed" if cohort == "registered_waiting" or i % 29 == 0 else "known_allergies" if i % 5 == 0 else "no_known_allergies"
             p = add("patients", mrn=f"MC-DEMO-{i+1:06}", name=name(sex), sex=sex, date_of_birth=birth.isoformat(), city=city, locality=locality,
