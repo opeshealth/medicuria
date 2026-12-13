@@ -42,9 +42,17 @@ ok200={
    obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'verifier':nullable_id,'device':{'type':['string','null'],'maxLength':128}})}})),
 }
 paths={}
-paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','security':security,
+# M05 note signing (V509): which transitions note.sign accepts, and the facility rule that decides a signature from a draft.
+note_signing=('Clinical notes: note.sign is accepted only from the note author holding note.sign (session and signed-off evidence) and a current '
+ 'signing-authority grant (MEDICURIA_NOTE_SIGNING_CODES, professional-authority registry); note.sign_amendment and note.cosign need the same registry authority. '
+ 'note.sign from READY (after another clinician sent note.ready_to_sign following note.request_review) is always accepted. '
+ 'note.sign from DRAFT (a non-empty body, not an amendment) is accepted only while the facility workflow rule notes.signing_requires_second_review '
+ 'is off, its default (medicuria-clinical-workflow-rules-v1.json): the author signs alone and the note records it. While the rule is on, or when it '
+ 'cannot be read, the same command is refused with 409 state_conflict and nothing is written. A note under review (REVIEW) is never signed by its author directly.')
+paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','description':note_signing,'security':security,
   'parameters':params,'requestBody':{'required':True,'content':{'application/json':{'schema':command}}},
-  'responses':{'200':{'description':'Idempotent command revision and audit digest'},**errors}}}
+  'responses':{'200':{'description':'Idempotent command revision and audit digest'},**errors,
+   '409':{'description':'Stale revision or invalid clinical transition (state_conflict), including note.sign from a draft while the facility requires a second review'}}}}
 for suffix,method,summary in views:
  p=[*params]
  if suffix.startswith('notes/'):
@@ -63,7 +71,7 @@ for suffix,method,summary in views:
    {'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  paths[root_route+'/'+suffix]={method:{'summary':summary,'security':security,'parameters':p,
    'responses':{'200':ok200.get(suffix,{'description':summary}),**errors}}}
-contract={'openapi':'3.1.0','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.62.0',
+contract={'openapi':'3.1.0','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.63.0',
  'description':'Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification'},
  'servers':[{'url':'https://hospital.example.invalid'}],
  'paths':paths,'components':{'securitySchemes':{'bearerAuth':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}}}

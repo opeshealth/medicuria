@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria M04–M06 restricted clinical HTTP",
-    "version": "0.62.0",
+    "version": "0.63.0",
     "description": "Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification"
   },
   "servers": [
@@ -14,6 +14,7 @@
     "/api/v1/clinical/patients/{patientId}/encounters/{encounterId}/commands": {
       "post": {
         "summary": "Authenticated clinical command; no client actor/tenant/facility grants",
+        "description": "Clinical notes: note.sign is accepted only from the note author holding note.sign (session and signed-off evidence) and a current signing-authority grant (MEDICURIA_NOTE_SIGNING_CODES, professional-authority registry); note.sign_amendment and note.cosign need the same registry authority. note.sign from READY (after another clinician sent note.ready_to_sign following note.request_review) is always accepted. note.sign from DRAFT (a non-empty body, not an amendment) is accepted only while the facility workflow rule notes.signing_requires_second_review is off, its default (medicuria-clinical-workflow-rules-v1.json): the author signs alone and the note records it. While the rule is on, or when it cannot be read, the same command is refused with 409 state_conflict and nothing is written. A note under review (REVIEW) is never signed by its author directly.",
         "security": [
           {
             "bearerAuth": []
@@ -92,7 +93,7 @@
             "description": "Unavailable or not disclosed"
           },
           "409": {
-            "description": "Stale revision or invalid clinical transition"
+            "description": "Stale revision or invalid clinical transition (state_conflict), including note.sign from a draft while the facility requires a second review"
           },
           "422": {
             "description": "Malformed or unsupported command"

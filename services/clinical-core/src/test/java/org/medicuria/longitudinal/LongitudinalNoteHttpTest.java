@@ -81,8 +81,7 @@ public final class LongitudinalNoteHttpTest {
    refused(f.write(TOKEN_B,"note.request_review",n("reviewerId",A.toString())));
    // the author cannot review their own note
    refused(f.write(TOKEN_A,"note.request_review",n("reviewerId",A.toString())));
-   // a draft cannot skip review and be signed
-   refused(f.write(TOKEN_A,"note.sign",n()));
+   // a draft under someone else's name cannot be signed; the author signing their own draft alone is the default (scenario sign-alone)
    ok(f.store.snapshot().revision==rev,"refusals commit nothing");
    status(f.write(TOKEN_A,"note.request_review",n("reviewerId",B.toString())),200);
    // only the named reviewer moves it to ready; the author cannot self-approve
@@ -262,16 +261,35 @@ public final class LongitudinalNoteHttpTest {
    status(f.post(TOKEN_A,command(UUID.randomUUID(),rev,"note.title_draft",n("title","stale"))),409);
   }
  }
+ /** Facility rule notes.signing_requires_second_review off (the catalogue default, as with no database): the author signs a draft alone ("Sign and
+  *  finish"); an empty draft is not signed. With the rule on the same command is refused (NoteSingleAuthorSigningTest, NoteSigningAuthorityPgIntegrationTest). */
+ static void signAlone()throws Exception{
+  try(F f=new F()){
+   f.active();
+   status(f.write(TOKEN_A,"note.create_draft",n()),200);
+   long rev=f.store.snapshot().revision;
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   ok(f.store.snapshot().revision==rev,"an empty draft is not signed");
+   status(f.write(TOKEN_A,"note.write_draft",n("body","Synthetic narrative")),200);
+   refused(f.write(TOKEN_B,"note.sign",n()));
+   status(f.write(TOKEN_A,"note.sign",n()),200);
+   var view=f.get("/notes/"+NOTE);status(view,200);
+   ok(view.body().contains("\"status\":\"SIGNED\"")&&view.body().contains("\"signer\":\""+A+"\""),"signed alone by the author: "+view.body());
+   ok(f.store.snapshot().notes.get(NOTE).singleAuthorSigned,"stamped as signed alone");
+   refused(f.write(TOKEN_A,"note.write_draft",n("body","edited after signing")));
+  }
+ }
  static void run(String name)throws Exception{
   switch(name){
    case "lifecycle" -> lifecycle();case "roles" -> roles();case "forged" -> forged();
    case "signing-authority" -> signingAuthority();case "hostile-text" -> hostileTextInert();case "idor" -> idor();case "replay-race" -> replayRace();
+   case "sign-alone" -> signAlone();
    default -> throw new IllegalArgumentException("unknown scenario");
   }
  }
  public static void main(String[] args)throws Exception{
   if(args.length!=1)throw new IllegalArgumentException("one scenario or all");
-  var names=args[0].equals("all")?List.of("lifecycle","roles","signing-authority","hostile-text","forged","idor","replay-race"):List.of(args[0]);
+  var names=args[0].equals("all")?List.of("lifecycle","roles","signing-authority","hostile-text","forged","idor","replay-race","sign-alone"):List.of(args[0]);
   for(String name:names){run(name);System.out.println("PASS "+name+" (checks so far "+checks+")");}
  }
 }

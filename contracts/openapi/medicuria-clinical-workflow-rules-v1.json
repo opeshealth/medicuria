@@ -3,8 +3,8 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria clinical workflow rules",
-    "version": "1.0.0",
-    "description": "Hospital workflow rules of the clinical service (clinical-core V504): which triage blockers apply at a facility. Each rule is on or off per facility, with a default; a change is a new version with its author, time and reason, applied to the next action. An emergency never waits, whatever the rules say. Synthetic examples only."
+    "version": "1.1.0",
+    "description": "Hospital workflow rules of the clinical service (clinical-core V504, V505, V509): which triage and registration blockers and which clinical-note signing check apply at a facility. notes.signing_requires_second_review (M05, default off): off, the author of a clinical note may sign their own draft alone; on, a note is signed only after another clinician has reviewed it and marked it ready to sign (see medicuria-m040506-restricted-v1.json). Each rule is on or off per facility, with a default; a change is a new version with its author, time and reason, applied to the next action. An emergency never waits, whatever the rules say. Synthetic examples only."
   },
   "servers": [
     {
@@ -169,7 +169,7 @@
           "name": "ruleKey",
           "in": "path",
           "required": true,
-          "description": "The rule, for example triage.payment_before_consultation.",
+          "description": "The rule, for example triage.payment_before_consultation or notes.signing_requires_second_review.",
           "schema": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{1,30}\\.[a-z][a-z0-9_]{2,62}$"
