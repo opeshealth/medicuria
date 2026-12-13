@@ -25,7 +25,7 @@
 .lhCanvas>section.lhWelcome{background:var(--selected-bg);border-color:var(--selected-bg);padding:13px 26px}
 .lhWelcome>span{display:block;font-size:15px;line-height:normal}
 .lhWelcome>strong{display:block;font-size:27px;font-weight:800;white-space:nowrap;line-height:1.25}
-/* A name too long even at 17 px wraps instead of being cut (useFitName). */
+/* A name too long even at 15 px wraps instead of being cut (useFitName). */
 .lhWelcome>strong[data-fit="wrap"]{white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .lhWelcome>small{display:block;color:var(--muted);font-size:12.5px;line-height:normal}
 .lhWelcome>small+small{margin-top:6px}
@@ -74,7 +74,11 @@ a.lhKpiLink:hover{filter:brightness(.95)}
 .lhPerson{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .lhHome button.lhPerson{display:flex;align-items:center;gap:6px}
 button.lhPerson[aria-pressed="true"] .lhWho{color:var(--link)}
-.lhWho{font-weight:600;line-height:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lhWho{font-weight:600;line-height:normal;min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* Patient names and tests are never cut (owner rule): those cells wrap, and the row grows (drawing: name, then the patient number). */
+.lhTable td.lhWrap{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-top:3px;padding-bottom:3px;line-height:1.25}
+/* The drawn clock column: HH:MM in full, never "22:…". */
+.lhTable td.lhTime{overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums}
 .lhWho small{display:block;color:var(--muted);font-weight:400;font-size:10.5px}
 /* .av */
 .lhAv{width:28px;height:28px;border-radius:50%;background:var(--selected-bg);color:var(--link);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}

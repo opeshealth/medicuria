@@ -96,7 +96,7 @@ test("a page action the role menu already offers is not repeated on the home",()
 test("each work area with a dedicated home opens that home, once, with links to its own canonical screens",()=>{
  const statuses={M01:"check",M03:"check",M04:"check",M05:"check",M09:"check",M10:"check",M11:"check"};
  for(const [area,marker,target] of [
-  ["M05","data-doctor-dashboard","/workforce/clinical-notes/note-editor"],
+  ["M05","data-doctor-dashboard","/workforce/prescriptions/medication-worklist"], // 13 Dec, doctor drawing: My patients and its Note link moved to the encounter worklist; the drawn home links to orders, results and the queue.
   ["M09","data-nurse-home",null],
   ["M10","data-nurse-home",null],
   ["M11","data-diagnostics-home","/workforce/laboratory/laboratory-bench-worklist"],

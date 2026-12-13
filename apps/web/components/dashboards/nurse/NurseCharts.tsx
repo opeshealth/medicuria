@@ -11,14 +11,15 @@ export type ChartRow=[label:string,value:number];
 const PALETTE=9;
 const pct=(x:number,m:number)=>m>0?Math.round(x/m*100):0;
 
-/** Drawn .cx-bar2: label, a 10px track with the coloured share of the largest value, the figure. */
-export function Bars({rows,empty}:{rows:ChartRow[];empty:string}){
+/** Drawn .cx-bar2: label, a 10px track with the coloured share of the largest value, the figure. format writes the figure in words that fit
+ *  its 120px column (a long wait reads "5 d 13 h", not "8021"). */
+export function Bars({rows,empty,format}:{rows:ChartRow[];empty:string;format?:(value:number)=>string}){
  if(!rows.length)return <p className={styles.chartEmpty}>{empty}</p>;
  const m=Math.max(1,...rows.map(r=>r[1]));
  return <div className={styles.bars}>{rows.map(([n,x],k)=><div className={styles.bar2} key={n+k}>
   <span>{n}</span>
   <svg className={styles.bar2Track} aria-hidden="true" focusable="false"><rect className={styles.chartFill} data-c={k%PALETTE} width={pct(x,m)+"%"} height="100%"/></svg>
-  <em>{x}</em>
+  <em>{format?format(x):x}</em>
  </div>)}</div>;
 }
 

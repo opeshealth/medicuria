@@ -10,6 +10,7 @@ import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow
 import {stashOrder,stashDispense} from "../../pharmacy/task-context";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../../pharmacy/detail-links";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
+import {recordNumber} from "../../../lib/registry/patient-search";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {labPrintPath} from "../../../lib/lab/events";
@@ -527,6 +528,10 @@ function PatientTests({patient,name,t,lang,onClose}:{patient:string;name:string;
 const WORK=[{key:"validated",en:"Released",fr:"Libérés",from:[]},{key:"progress",en:"In progress",fr:"En cours",from:["RECEIVED","PROCESSED"]},
  {key:"pending",en:"Pending",fr:"En attente",from:["REQUESTED","ACCEPTED","COLLECTED"]},{key:"validate",en:"Validated",fr:"Validés",from:["VERIFIED"]},{key:"rejected",en:"Rejected",fr:"Rejetés",from:["RECOLLECT_REQUIRED"]}] as const;
 const clock=(v:unknown)=>parseMs(v)===null?"—":showTime(String(v),{part:"time"});
+/** Laboratory home: the time as drawn, hours and minutes only (also "10:15 PM" in a 12-hour hospital). The full text, with any time-zone note,
+ * stays in the cell title, so the column never shows a cut "22:…". */
+const labClock=(v:unknown)=>{const full=clock(v);return {text:/^\d{1,2}:\d{2}(?: [AP]M)?/.exec(full)?.[0]??full,full};};
+function LabTime({at}:{at:unknown}){const c=labClock(at);return <td className={lab.lhTime} title={c.full===c.text?undefined:c.full}>{c.text}</td>;}
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 
 /** The welcome name is never cut: from the drawn 27 px it shrinks to fit the card, down to 17 px; a longer name then wraps. */
@@ -534,14 +539,17 @@ function useFitName(name:string,zoom?:unknown){
  const ref=useRef<HTMLElement>(null);const [size,setSize]=useState<number|null>(null);
  useEffect(()=>{
   const el=ref.current;if(!el)return;
-  const fitNow=()=>{el.style.fontSize="";el.removeAttribute("data-fit");
+  // Measured at the drawn 27 px with no wrapping; what React set is put back at once, so a re-measure that finds the same size (no re-render)
+  // never leaves the name at 27 px and cut (fault seen on the demo, 13 December). Below 15 px the name wraps instead, as on the doctor home.
+  const fitNow=()=>{const size=el.style.fontSize,fit=el.getAttribute("data-fit");el.style.fontSize="";el.removeAttribute("data-fit");
    const room=el.clientWidth,need=el.scrollWidth;
-   setSize(room>0&&need>room?Math.max(17,Math.floor(27*room/need*10)/10):null);};
+   el.style.fontSize=size;if(fit)el.setAttribute("data-fit",fit);
+   setSize(room>0&&need>room?Math.max(15,Math.floor(27*room/need*10)/10):null);};
   fitNow();
   if(typeof ResizeObserver==="undefined")return;
   const watch=new ResizeObserver(fitNow);watch.observe(el.parentElement??el);return()=>watch.disconnect();
  },[name,zoom]);
- return {ref,style:size?{fontSize:size+"px"}:undefined,wrap:size===17};
+ return {ref,style:size?{fontSize:size+"px"}:undefined,wrap:size===15};
 }
 
 /** The first result of each of the latest result orders: the list reads carry no values, so up to five are read one by one. */
@@ -579,7 +587,9 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
  // Drawing: avatar, the name and under it the sample number; the name opens the patient's tests.
  const person=(r:Row)=>{
   const id=String(r.patientId??""),name=nameOf(r);
-  const body=<><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}<small>{show(r.accessionNo)==="—"||show(r.accessionNo)===String(name)?"":show(r.accessionNo)}</small></span></>;
+  // Drawing: the full name and, under it, the patient number; the specimen number only when the row has no patient reference.
+  const second=UUID_RE.test(id)?recordNumber(id):show(r.accessionNo)==="—"||show(r.accessionNo)===String(name)?"":show(r.accessionNo);
+  const body=<><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}<small>{second}</small></span></>;
   return UUID_RE.test(id)?<button type="button" className={lab.lhPerson} aria-pressed={opened===id} onClick={()=>setOpened(opened===id?"":id)}>{body}</button>:<span className={lab.lhPerson}>{body}</span>;
  };
  const stage=(r:Row)=>toVerify(r)?{label:w("Entered","Saisi"),tone:"warn"}:onBench(r)?{label:w("Received","Reçu"),tone:"info"}
@@ -661,7 +671,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Sample queue","File des échantillons")}><table className={lab.lhTable}>
     <colgroup><col style={{width:50}}/><col style={{width:145}}/><col/><col style={{width:90}}/><col style={{width:88}}/><col style={{width:110}}/></colgroup>
     <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Priority","Priorité")}</th><th>{w("Status","État")}</th><th>{w("Next step","Étape suivante")}</th></tr></thead>
-    <tbody>{shown.map(r=>{const s=stage(r);return <tr key={String(r.specimenId??r.orderId)}><td>{clock(onBench(r)?r.receivedAt:r.requestedAt)}</td><td>{person(r)}</td><td title={tests(r)}>{tests(r)}</td>
+    <tbody>{shown.map(r=>{const s=stage(r);return <tr key={String(r.specimenId??r.orderId)}><LabTime at={onBench(r)?r.receivedAt:r.requestedAt}/><td className={lab.lhWrap}>{person(r)}</td><td className={lab.lhWrap}>{tests(r)}</td>
      <td><span className={lab.lhPill} data-tone={String(r.priority)}><i aria-hidden="true"/>{String(r.priority)==="STAT"?"STAT":plainCode(r.priority,lang)}</span></td><td><span className={lab.lhPill} data-tone={s.tone}>{s.label}</span></td><td>{nextStep(r)}</td></tr>;})}
      {shown.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(queuePhase)?w("No sample matches.","Aucun échantillon ne correspond."):<StateMessage {...stateFor(queuePhase,t)!}/>}</td></tr>}</tbody></table></div>
   </section>
@@ -678,7 +688,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
     <colgroup><col style={{width:46}}/><col style={{width:160}}/><col style={{width:96}}/><col/><col style={{width:90}}/><col style={{width:74}}/></colgroup>
     <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
-    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><td>{clock(r.requestedAt)}</td><td><span className={lab.lhPerson}><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td title={tests(r)}>{tests(r)}</td><td>{values[id]??"—"}</td>
+    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
      <td><span className={lab.lhPill} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={lab.lhLink} href={"/workforce/laboratory/orders/"+id}>{t.open}</Link>:null}</td></tr>;})}
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>

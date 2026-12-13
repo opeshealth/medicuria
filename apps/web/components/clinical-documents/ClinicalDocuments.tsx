@@ -59,7 +59,7 @@ const TEXT={
   test:"Test",value:"Result",range:"Reference range",interpretation:"Interpretation",verified:"Verified on",verifiedBy:"Verified by",
   recipient:"Receiving facility",urgency:"Urgency",created:"Created on",updated:"Last change",deadline:"Reply expected by",
   medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes",
-  newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",
+  newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",newNursingNote:"New nursing note",newCarePlan:"New care plan",newTransferNote:"New transfer note",newDischargeInstructions:"New discharge instructions",notBuilt:"Not built yet",nurseNotYet:"Not built yet: nursing notes, transfer notes and discharge instructions have no service to write them to.",
   newNotYet:"Not available yet: sick certificates and medical reports have no service to write them to.",search:"Search this list",showing:"Showing {a}–{b} of {n}",
   charts:"Document charts",chartState:"Signed and draft",chartKind:"By kind",signed:"Signed",draft:"Draft",other:"Other",chartEmpty:"No document read yet."},
  fr:{intro:"Notes, comptes rendus de laboratoire et d'imagerie, lettres d'orientation, sorties et ordonnances d'un patient, du plus récent au plus ancien.",
@@ -80,7 +80,7 @@ const TEXT={
   test:"Examen",value:"Résultat",range:"Valeurs de référence",interpretation:"Interprétation",verified:"Validé le",verifiedBy:"Validé par",
   recipient:"Établissement destinataire",urgency:"Urgence",created:"Créée le",updated:"Dernière modification",deadline:"Réponse attendue le",
   medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui",
-  newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",
+  newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",newNursingNote:"Nouvelle note infirmière",newCarePlan:"Nouveau plan de soins",newTransferNote:"Nouvelle note de transfert",newDischargeInstructions:"Nouvelles consignes de sortie",notBuilt:"Pas encore construit",nurseNotYet:"Pas encore construit : aucun service n'enregistre encore les notes infirmières, les notes de transfert et les consignes de sortie.",
   newNotYet:"Pas encore disponible : aucun service n'enregistre encore les certificats d'arrêt de travail et les rapports médicaux.",search:"Rechercher dans cette liste",showing:"Affichage {a}–{b} sur {n}",
   charts:"Graphiques des documents",chartState:"Signés et brouillons",chartKind:"Par type",signed:"Signés",draft:"Brouillons",other:"Autres",chartEmpty:"Aucun document lu pour l'instant."}
 } as const;
@@ -182,7 +182,8 @@ function printDocument(node:HTMLElement|null,title:string){
  w.focus();w.print();
 }
 
-export default function ClinicalDocuments(){
+/** role "nurse": the nurse drawing (3-nurse.html, Clinical documents) has its own four "New" buttons; every other role keeps the doctor set. */
+export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  useFacilityProfile();
  const [lang]=useShellLanguage();
  const t=TEXT[lang as Lang];
@@ -253,13 +254,20 @@ export default function ClinicalDocuments(){
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
  return <section className={styles.root} lang={lang} data-clinical-documents="">
   <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={t.intro}/>
-  <div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
+  {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
+   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}<small>{t.notBuilt}</small></span></button>
+   <Link className={styles.newButton} href={screenPath("M10-S02")}><ClipboardList aria-hidden="true"/>{t.newCarePlan}</Link>
+   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><Send aria-hidden="true"/><span className={styles.newText}>{t.newTransferNote}<small>{t.notBuilt}</small></span></button>
+   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><LogOut aria-hidden="true"/><span className={styles.newText}>{t.newDischargeInstructions}<small>{t.notBuilt}</small></span></button>
+   <p id="cd-nurse-not-yet" className="visually-hidden">{t.nurseNotYet}</p>
+  </div>
+  :<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
    <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}<small>{t.notYet}</small></span></button>
    <Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
    <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link>
    <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}<small>{t.notYet}</small></span></button>
    <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
-  </div>
+  </div>}
   {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setPatient(next.patient);}}/>}
   {uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
    tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],icon:TAB_ICON[key],count:key==="imaging"?undefined:counts[key]}))}/>}

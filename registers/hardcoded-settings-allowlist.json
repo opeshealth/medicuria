@@ -18,6 +18,14 @@
    "reason": "INR here is the laboratory International Normalised Ratio, not the Indian rupee."
   },
   {
+   "file": "apps/web/lib/consultation/queue-row-words.mjs",
+   "kind": "duration",
+   "text": "24*60",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Minutes in a day, used only to word a waiting time as minutes, hours or days on the doctor queue; a unit conversion, not a hospital choice."
+  },
+  {
    "file": "apps/web/components/analytics/Analytics.tsx",
    "kind": "duration",
    "text": "90*86400000",

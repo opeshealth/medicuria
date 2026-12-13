@@ -19,6 +19,9 @@ import {setPatientHandoff,takePatientHandoff} from "../../../components/encounte
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,listIn,drawnStyles} from "../../../components/nursing/NursePage";
 import {Bars,Cols,type ChartRow} from "../../../components/dashboards/nurse/NurseCharts";
+/** A wait in words that fit the drawn "Waiting" cell: minutes, then hours and minutes, then days and hours. */
+const waitText=(minutes:number,lang:"en"|"fr")=>{const m=Math.max(0,Math.round(minutes));if(m<60)return `${m} min`;const d=Math.floor(m/1440),h=Math.floor((m%1440)/60),r=m%60;
+ if(d>0)return lang==="fr"?`${d} j ${h} h`:`${d} d ${h} h`;return lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`;};
 import {ArrowDown,BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,SlidersHorizontal,TriangleAlert,UserRoundCheck,UserRoundPlus,Users,X} from "lucide-react";
 /** Arrivals per hour of the hospital day, in the server order (arrival), as the drawn column chart shows them. */
 function arrivalRows(times:string[]):ChartRow[]{const m=new Map<string,number>();for(const at of times){const h=showTime(at,{part:"time"}).replace(/:\d\d/,":00");m.set(h,(m.get(h)??0)+1);}return [...m.entries()];}
@@ -50,6 +53,7 @@ const text={
  en:{refresh:"Refresh",loading:"Loading the triage queue.",ready:"Triage queue",login:"Your session has ended. Sign in again.",session:"Your session has ended. Sign in again.",noRight:"Your role cannot do this action.",denied:"Your role cannot see the triage queue. Ask the administrator if you need it.",unavailable:"The triage queue could not be loaded. Check the connection and try again.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
   updated:"Updated",stale:"This list may be out of date: the last refresh did not succeed.",offline:"This device is offline. The list is not being updated.",
   patient:"Patient",position:"No.",queueNo:"Queue no. {n}",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",unnamed:"Name not known",years:"yrs",
+  said:"Said at reception",saidNotSent:"The triage list does not send what the patient said at reception yet.",waitingCol:"Waiting",stateCol:"State",sentTo:"Sent to",
   stage:"Stage",arrived:"Arrival",firstLook:"First look",acuity:"Acuity",reassess:"Reassessment due",station:"Station",assigned:"Assigned",actions:"Actions",
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
@@ -65,6 +69,7 @@ const text={
  fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session a expiré. Reconnectez-vous.",session:"Votre session a expiré. Reconnectez-vous.",noRight:"Votre rôle ne permet pas cette action.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste n'est peut-être plus à jour\u00a0: la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
   patient:"Patient",position:"N°",queueNo:"N° {n} dans la file",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
+  said:"Dit à l’accueil",saidNotSent:"La liste de tri ne transmet pas encore ce que le patient a dit à l’accueil.",waitingCol:"Attente",stateCol:"État",sentTo:"Envoyé à",
   stage:"Étape",arrived:"Arrivée",firstLook:"Premier regard",acuity:"Gravité",reassess:"Réévaluation prévue",station:"Poste",assigned:"Affecté",actions:"Actions",
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité\u00a0: ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
@@ -264,7 +269,7 @@ export default function TriageQueueWorkspace(){
  // Emergencies are placed first; within each group the server order (arrival) is kept, so queue numbers do not change.
  const visible=[...shown.filter(urgent),...shown.filter(r=>!urgent(r))];
  const position=(r:Row)=>rows.indexOf(r)+1;
- const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<Badge icon={Clock}>{Math.floor(a.waitSeconds/60)+" min"}</Badge>:x2.notAnnotated;
+ const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<Badge icon={Clock}>{waitText(a.waitSeconds/60,locale)}</Badge>:x2.notAnnotated;
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
  const payment=(r:Row)=>r.emergency?c.emergency:r.firstLook===null?c.pending:r.paymentState===null?c.unchecked:say(r.paymentState)+(r.paymentCheckedAt?" ("+c.checked+" "+showTime(r.paymentCheckedAt)+")":"");
  const due=(a:Ann|undefined)=>!a?x2.notAnnotated:a.reassessmentDueAt?showTime(a.reassessmentDueAt)+(a.overdue?" · "+t.overdue:""):a.overdue?t.overdue:"—";
@@ -301,7 +306,7 @@ export default function TriageQueueWorkspace(){
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
  const emergencies=rows.filter(r=>r.emergency||r.firstLook==="EMERGENCY").length,overdueCount=Object.values(ann).filter(a=>a.overdue).length,heldCount=rows.filter(r=>r.safetyHold||r.paused).length;
- const longest=Object.values(ann).some(a=>a.waitSeconds!==null)?Math.floor(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60)+" min":"—";
+ const longest=Object.values(ann).some(a=>a.waitSeconds!==null)?waitText(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60,locale):"—";
  const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";
  const filtersInUse=[fStation,fUrgency,fLook,fReassess,fReady].filter(v=>v!=="all").length+(fPay!=="released"?1:0);
  // Signed patients who are in no doctor's queue are said at the top of the page; the list itself is at its foot.
@@ -370,13 +375,13 @@ export default function TriageQueueWorkspace(){
    <ListTools lang={locale==="fr"?"fr":"en"} query={fSearch} onQuery={setFSearch} shown={visible.length} total={rows.length} label={t.fSearch}/>
    {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
     <p className="visually-hidden">{countText(visible.length,t.shown1,t.shownN)}</p>
-    <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
-     <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-time="" data-label={t.arrived}><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td data-label={t.firstLook}>{look(r)}</td><td data-label={c.column}>{payment(r)}</td><td data-label={t.acuity}>{priorityOf(r)??x2.notAnnotated}</td><td data-label={x2.wait}>{wait(ann[r.caseId])}</td><td data-label={t.reassess}>{due(ann[r.caseId])}</td><td data-label={t.stage}>{stateLabel(r.stage,locale)}</td><td data-label={t.station}>{stationName(r.station)}</td><td data-label={t.assigned}>{r.assignee?t.yes:t.noneAssigned}</td><td data-label={t.actions}>{rowActions(r)}</td></tr>)}</tbody></table></div>
+    <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.said}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.stateCol}</th><th scope="col">{t.sentTo}</th><th scope="col">{t.actions}</th></tr></thead>
+     <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}><span className={q.sub} title={t.saidNotSent}>—</span></td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><span>{stateLabel(r.stage,locale)}</span><span className={q.sub}>{t.arrived}: <time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></span><span className={q.sub}>{t.firstLook}: {look(r)}</span><span className={q.sub}>{c.column}: {payment(r)}</span><span className={q.sub}>{t.acuity}: {priorityOf(r)??x2.notAnnotated}</span><span className={q.sub}>{t.reassess}: {due(ann[r.caseId])}</span><span className={q.sub}>{t.assigned}: {r.assignee?t.yes:t.noneAssigned}</span></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r)}</td></tr>)}</tbody></table></div>
    </>}
    <ListFoot/>
    </div>
    <ChartGrid data-triage-charts="">
-    <ChartCard title={t.waitChart}><Bars rows={visible.flatMap(r=>{const a=ann[r.caseId];return a&&a.waitSeconds!==null?[[identity[r.patientId]?.name??t.unnamed,Math.floor(a.waitSeconds/60)] as ChartRow]:[];}).slice(0,8)} empty={t.noWaits}/></ChartCard>
+    <ChartCard title={t.waitChart}><Bars rows={visible.flatMap(r=>{const a=ann[r.caseId];return a&&a.waitSeconds!==null?[[identity[r.patientId]?.name??t.unnamed,Math.floor(a.waitSeconds/60)] as ChartRow]:[];}).slice(0,8)} empty={t.noWaits} format={x=>waitText(x,locale)}/></ChartCard>
     <ChartCard title={t.arrivalsChart} sub={t.byHour}><Cols rows={arrivalRows(rows.map(r=>r.arrivedAt))} label={t.arrivalsChart} empty={t.noRows}/></ChartCard>
    </ChartGrid>
    <SignedPatients lang={locale==="fr"?"fr":"en"} canSend={canSend} signed={signed}/>

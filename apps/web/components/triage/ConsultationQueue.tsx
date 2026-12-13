@@ -4,11 +4,12 @@ import Link from "next/link";
 import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
-import {queueNumberText,queueRowFacts,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
+import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
+import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import {CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,TriangleAlert,User,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
-import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,waitWords,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
+import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
@@ -56,9 +57,9 @@ const TEXT={
   noPoint:"You are not assigned to a consultation point. Ask the administrator.",empty:"No patient is waiting at your consultation points.",stageEmpty:"No patients in this queue stage.",hiddenOne:"1 patient waiting outside your care area is not shown.",hiddenMany:"{n} patients waiting outside your care area are not shown.",truncated:"The list is long; not every patient is shown.",
   tabWaiting:"Waiting",tabActive:"In consultation",tabInvestigations:"Awaiting investigations",tabResults:"Results ready",tabCompleted:"Completed",tabsLabel:"Queue stages",
   stageNotYet:"Not available yet: the queue does not send this stage.",
-  emergency:"Emergency",unranked:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
+  emergency:"Emergency",unranked:"Not set",unrankedFull:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",gone:"No longer in this queue",colNumber:"#",colPatient:"Patient",colRecord:"MRN",colReason:"Reason for visit",colWait:"Waiting",colPriority:"Acuity",colAction:"Action",
-  triaged:"Triage:",more:"More",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
+  triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
   since:"Since",seen:"Being seen",point:"Consultation point: ",thisPatient:"this patient",patientNo:"patient No. {n}",labelFor:"{action}: {name}",
   triage:"Triage",call:"Call",recall:"Call again",noAnswer:"Record no answer",attend:"Attend",start:"Start consultation",resume:"Resume consultation",complete:"Finish",remove:"Remove",
   removeFor:"Remove {name} from the queue",reason:"Reason for removing (required)",reasonMissing:"Give the reason before removing the patient from the queue.",confirm:"Confirm removal",cancel:"Cancel",close:"Close",
@@ -79,9 +80,9 @@ const TEXT={
   noPoint:"Vous n’êtes affecté à aucun point de consultation. Adressez-vous à l’administrateur.",empty:"Aucun patient n’attend à vos points de consultation.",stageEmpty:"Aucun patient à cette étape de la file.",hiddenOne:"1 patient en attente hors de votre secteur de soins n’est pas affiché.",hiddenMany:"{n} patients en attente hors de votre secteur de soins ne sont pas affichés.",truncated:"La liste est longue\u00a0; tous les patients ne sont pas affichés.",
   tabWaiting:"En attente",tabActive:"En consultation",tabInvestigations:"Examens en cours",tabResults:"Résultats prêts",tabCompleted:"Terminés",tabsLabel:"Étapes de la file",
   stageNotYet:"Pas encore disponible\u00a0: la file n’envoie pas cette étape.",
-  emergency:"Urgence",unranked:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
+  emergency:"Urgence",unranked:"Non définie",unrankedFull:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",gone:"N’est plus dans cette file",colNumber:"N°",colPatient:"Patient",colRecord:"N° de dossier",colReason:"Motif",colWait:"Attente",colPriority:"Priorité",colAction:"Action",
-  triaged:"Triage\u00a0:",more:"Plus",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
+  triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
   since:"Depuis",seen:"Pris en charge",point:"Point de consultation\u00a0: ",thisPatient:"ce patient",patientNo:"le patient n°\u00a0{n}",labelFor:"{action}\u00a0: {name}",
   triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Noter l’absence de réponse",attend:"Recevoir",start:"Commencer la consultation",resume:"Reprendre la consultation",complete:"Terminer",remove:"Retirer",
   removeFor:"Retirer {name} de la file",reason:"Motif du retrait (obligatoire)",reasonMissing:"Indiquez le motif avant de retirer le patient de la file.",confirm:"Confirmer le retrait",cancel:"Annuler",close:"Fermer",
@@ -359,7 +360,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
        <th scope="col"><IdCard className={q.thIcon} aria-hidden="true"/>{t.colRecord}</th><th scope="col"><MessageSquare className={q.thIconBig} aria-hidden="true"/>{t.colReason}</th>
        <th scope="col"><Dot className={q.thIcon} aria-hidden="true"/>{t.colWait}</th><th scope="col"><CircleAlert className={q.thIconBig} aria-hidden="true"/>{t.colPriority}</th><th scope="col"><MousePointerClick className={q.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
       <tbody>{pageRows.map((e,i)=>{const ranked=Boolean(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr),wait=queueWait(e,at);
-       const facts=queueRowFacts(e,lang),point=lang==="fr"?e.pointNameFr:e.pointNameEn,main=e.gone?null:rowAction(e,me);
+       const facts=rowFacts(e,lang),point=lang==="fr"?e.pointNameFr:e.pointNameEn,main=e.gone?null:rowAction(e,me);
        const identity=who[e.patientId],hasAge=Number.isInteger(e.ageYears),nameId=ids+"-n-"+e.entryId,menuId=ids+"-m-"+e.entryId,open=menuFor===e.entryId;
        // Call, Start and the other commands wait until the row says who the patient is: the name, or the day's queue number.
        const identified=rowIdentified(e,identity?.loading===true);
@@ -368,7 +369,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
        /** A command or the removal form closes the "More" menu first; the focus then follows the answer as for any row action.
         * Finish and Triage open a dialog and leave the menu open, so the focus comes back to the item that opened it. */
        const fromMenu=(run:()=>void)=>()=>{setMenuFor("");run();};
-       const minutes=wait.kind==="waiting"&&wait.minutes!==null?waitWords(wait.minutes):"";
+       // Drawn waiting time: minutes, then hours and minutes, then days; each part keeps its number and unit together and the cell wraps between parts.
+       const parts=wait.kind==="waiting"?waitParts(wait.minutes,lang):[];
        // The next patient to attend is the drawn highlighted line: the first of the waiting list.
        const isNext=stage==="waiting"&&first+i===0&&!e.gone;
        return <tr key={e.entryId} className={e.emergency?q.emergencyRow:undefined} data-entry={e.entryId} data-next={isNext||undefined} data-emergency={e.emergency||undefined} data-state={e.gone?undefined:e.state} data-gone={e.gone||undefined}>
@@ -377,17 +379,19 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
          {/* Plain text, as in every patient list: the chart opens with Attend or Resume, which also keep the ticket in step. The row's own age is not said twice. */}
          <b id={nameId} className={q.name} data-name={identity?.loading?"loading":identity?.name?"read":"none"}><User className={q.person} aria-hidden="true"/> {patientLabel(identity&&hasAge?{...identity,age:null}:identity,lang)}</b>
          {facts&&<small className={q.sub}>{facts}</small>}
-         {data.assignedPoints!==1&&point&&<small className={q.sub}><span className="visually-hidden">{t.point}</span>{point}</small>}
         </div></div></td>
         <td data-label={t.colRecord}>{e.recordNumber?<span className={q.nowrap}>{e.recordNumber}</span>:<span className={q.sub}>—</span>}</td>
         <td data-label={t.colReason}><div className={q.cell}>
          {e.reasonForVisit?<span>{e.reasonForVisit}</span>:<span className={q.sub}>—</span>}
          {e.triagedAt&&<small className={q.sub}>{t.triaged} {moment(e.triagedAt)}</small>}
+         {/* Not drawn, kept from the app: the consultation point, only for a clinician who covers more than one. */}
+         {data.assignedPoints!==1&&point&&<small className={q.sub} data-queue-point=""><span className="visually-hidden">{t.point}</span>{point}</small>}
         </div></td>
         <td data-label={t.colWait}><div className={q.cell}>
          {/* Drawn: the clock, the minutes in bold, then "min". A patient being seen says so, with the time it started. */}
          {wait.kind==="waiting"
-          ?<span className={q.wait}><Clock aria-hidden="true"/>{minutes?<><b>{minutes.replace(/ min$/,"")}</b><span>min</span></>:<b>—</b>}</span>
+          ?<span className={q.wait} data-queue-wait="">{parts.length?<><Clock aria-hidden="true"/><span className="visually-hidden">{t.waitedFor.replace("{t}",waitPhrase(wait.minutes,lang))}</span>
+            {parts.map(p=><span key={p.unit} className={q.waitPart} aria-hidden="true"><b>{p.value}</b> {p.unit}</span>)}</>:<><Clock aria-hidden="true"/><b>—</b></>}</span>
           :<><span className={q.wait}><Stethoscope aria-hidden="true"/><b>{t.seen}</b></span>
             {wait.at&&<small className={q.sub}>{t.since} {moment(wait.at)}</small>}</>}
          {e.gone?<small className={q.subWarn}><UserX aria-hidden="true"/>{t.gone}</small>:e.state==="CALLED"&&<small className={q.sub}><PhoneCall aria-hidden="true"/>{t.CALLED}</small>}
@@ -396,7 +400,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
         </div></td>
         <td data-label={t.colPriority}><div className={q.badges}>
          {e.emergency&&<span className={q.pill} data-tone="urgent"><Siren aria-hidden="true"/>{t.emergency}</span>}
-         {ranked?<span className={q.pill} data-tone={urgentLevel(e)?"urgent":"routine"}>{urgentLevel(e)?<TriangleAlert aria-hidden="true"/>:<Info aria-hidden="true"/>}{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>:!e.emergency&&<span className={q.sub}>{t.unranked}</span>}
+         {ranked?<span className={q.pill} data-tone={urgentLevel(e)?"urgent":"routine"}>{urgentLevel(e)?<TriangleAlert aria-hidden="true"/>:<Info aria-hidden="true"/>}{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>:!e.emergency&&<span className={q.sub} data-queue-unranked=""><span className="visually-hidden">{t.unrankedFull}</span><span aria-hidden="true">{t.unranked}</span></span>}
          {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.pill} data-tone="warning"><CreditCard aria-hidden="true"/>{t.unpaid}</span>}
         </div></td>
         <td data-label={t.colAction} data-action="">

@@ -72,7 +72,10 @@ test("the chart restores itself from the server, never from the address or brows
  assert.match(own,/fetch\(OWN_CONSULTATIONS_API,/);
  assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
  assert.match(chart,/if\(own\.own\?\.length===1\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly");
- assert.match(chart,/<OwnConsultations phase=\{own\.phase\} own=\{own\.own\} lang=\{lang\} onResume=\{openOwn\} onRetry=\{own\.retry\}\/>/);
+ // Owner, 13 Dec 2026 (2-doctor.html): with no patient open, the drawn Consultations page lists them, each with Continue.
+ assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{openOwn\} queueHref=\{QUEUE_HOME\}\/>\}/);
+ const page=read("components/encounters/ConsultationsPage.tsx");
+ assert.match(page,/onClick=\{\(\)=>onResume\(e\)\}/);assert.match(page,/does not mean you have none/);assert.match(page,/Cela ne signifie pas que vous n’en avez aucune/);
  assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");
  for(const source of [chart,own,client,queue])for(const bad of ["localStorage","sessionStorage","useSearchParams","location.search","location.hash"])assert.ok(!source.includes(bad),bad);
  assert.match(own,/does not mean you have none/);assert.match(own,/Cela ne signifie pas que vous n’en avez aucune/);

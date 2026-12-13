@@ -68,7 +68,8 @@ const MENU_SECTIONS=roleNav.sections as Record<string,MenuSection[]|undefined>;
  * open, and is not shown when there is none; ids also mark the item current. A job menu uses the drawing of the designed menu it behaves as.
  * gap: the extra pixels the drawing leaves above an item or a section. Labels and destinations only: they grant nothing, and every page re-authorises. */
 type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical";gap?:number};
-type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[]};
+/** after: items the drawing places below Help (the 13 December drawings end with "Stock requests"); the same rules as section items. */
+type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[]};
 const DRAWN=(roleNav as unknown as {drawn?:Record<string,DrawnMenu|string>}).drawn??{};
 const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;const own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];return own&&typeof own==="object"?own:null;};
 /** The drawings' Tabler icons drawn with their Lucide counterparts (Lucide only, one stroke width). */
@@ -348,7 +349,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // The drawn sidebar of this sign-in's job, exactly as drawn; the first item that matches the open page is the current one.
  const drawn=state.signedIn&&shell==="workforce"?drawnMenu(effectiveRoleKey):null;
  let drawnCurrent=false;
- const drawnSections=drawn?drawn.sections.map((section,index)=>({key:section.en??"section-"+index,label:section[lang],gap:section.gap??(section.en?6:1),items:section.items.flatMap(item=>{
+ const drawnItem=(item:DrawnItem)=>{
   const ids=item.ids??[];
   const direct=item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)?item.href:null;
   const page=ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).find((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route));
@@ -357,7 +358,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   const active=!drawnCurrent&&(!!item.href&&linkActive(item.href)||!!activeScreenId&&ids.includes(activeScreenId));
   if(active)drawnCurrent=true;
   return [{key:item.en,label:item[lang],href,active,icon:DRAWN_ICONS[item.icon]??FileText,count:item.count==="critical",gap:item.gap}];
- })})).filter(section=>section.items.length>0):[];
+ };
+ const drawnSections=drawn?drawn.sections.map((section,index)=>({key:section.en??"section-"+index,label:section[lang],gap:section.gap??(section.en?6:1),items:section.items.flatMap(drawnItem)})).filter(section=>section.items.length>0):[];
+ // Items drawn below Help, shown by the same rule (hidden when this session may open none of their pages).
+ const drawnAfter=drawn?.after?.flatMap(drawnItem)??[];
  // Sections of the drawings: the designed menu's own sections, else those of the designed menu this job behaves as; otherwise one "Workspace" label.
  const sectionPlan=effectiveRoleKey?MENU_SECTIONS[effectiveRoleKey]??MENU_SECTIONS[dashboardProfile(effectiveRoleKey)??""]:undefined;
  const menuSections=sectionPlan?[
@@ -628,6 +632,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {showAreas&&roleArea!=="programmes"&&programmesLink}
      {!drawn&&!useRoleMenu&&workAreas.length===0&&!programmes&&<p className={styles.navHint}>{t.noAreas}</p>}
      {shell==="workforce"&&helpHref&&(!drawn||drawn.help)&&<div className={styles.sideFoot} data-drawn-foot={drawn?true:undefined} style={gapStyle("--item-gap",drawn?.helpGap)}><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)} title={t.help} aria-current={activeScreenId==="G-S11"?"page":undefined} data-shell-help><CircleHelp size={20} aria-hidden="true"/><span>{t.help}</span></Link></div>}
+     {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
     </nav>}
    </aside>
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}

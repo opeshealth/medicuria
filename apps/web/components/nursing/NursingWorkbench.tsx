@@ -23,6 +23,7 @@ import styles from "./nursing-workspace.module.css";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,NotYet,PrintRow,drawnStyles,listIn,printButton,ofText,headAction} from "./NursePage";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
+import {useNurseSheet} from "./NursePrintSheet";
 import {TaskAssignment} from "./TaskAssignment";
 import {MyNursingTasks} from "./MyNursingTasks";
 import {DetailPanel} from "../ui/DetailPanel";
@@ -39,7 +40,8 @@ type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const HANDOFF="synq.m10.worklist.encounter";
 const dict={
- en:{sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
+ en:{dTasks:"Tasks",reportIncident:"Report incident",dHandover:"Handover",accept:"Accept",sendBack:"Send back",notesToAccept:"Notes to accept",acceptSub:"Accept each note, or send it back with a reason",sheetTitle:"Handover sheet",colNote:"Note",colReceived:"Received",colState:"State",waitingAccept:"Waiting",
+  sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
   openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
   ok:"Saved.",refused:"Action refused: ",invalid:"Check the entered values.",
   ward:"Ward",patient:"Patient",task:"Care task",assignee:"Assigned nurse",receiver:"Receiving nurse",
@@ -47,7 +49,7 @@ const dict={
   s01:"Ward nursing worklist",s02:"Nursing care plan",s03:"Nursing task execution",s04:"Shift handover",s05:"Care plan review",
   title:"Title",goals:"Goals (one per line)",activities:"Interventions (one per line, entered by the nurse)",frequency:"Frequency (text)",reviewDate:"Review date",
   createDraft:"Create draft",publish:"Publish care plan",proposeRevision:"Propose revision",revisions:"Revision history (nothing is overwritten)",
-  perform:"Record task outcome",note:"Note (optional)",notDone:"Mark not done",reasonCode:"Reason code",verify:"Verify (independent)",assign:"Assign",cancel:"Cancel task",events:"Task history",
+  perform:"Record task outcome",note:"Note (optional)",notDone:"Cannot do",reasonCode:"Reason code",verify:"Verify (independent)",assign:"Assign",cancel:"Cancel task",events:"Task history",
   mine:"My open tasks",toVerify:"Awaiting verification",situation:"Situation",background:"Background",assessment:"Assessment",recommendation:"Recommendation",
   submit:"Submit handover",inbox:"My handover inbox",acknowledge:"Acknowledge handover",reject:"Reject",newHandover:"New handover",handoverNote:"A handover is complete only after the designated receiving nurse acknowledges it.",
   pickInpatient:"Patient in a bed on this ward",select:"Select",chooseWard:"Choose a ward, then the patient.",noInpatient:"No patient holds a bed on this ward.",bed:"Bed",patientName:"Patient",chosenPatient:"Patient from the worklist",changePatient:"Change patient",chosenTask:"Task from the worklist",chooseTask:"Choose a task",
@@ -57,7 +59,8 @@ const dict={
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
- fr:{sub01:"Ce que vous devez faire, et ce que vous avez demandé aux autres",sub04:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la feuille de relève",
+ fr:{dTasks:"Tâches",reportIncident:"Signaler un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note, ou renvoyez-la avec un motif",sheetTitle:"Feuille de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
+  sub01:"Ce que vous devez faire, et ce que vous avez demandé aux autres",sub04:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la feuille de relève",
   openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
   ok:"Enregistré.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
   ward:"Service",patient:"Patient",task:"Tâche de soins",assignee:"Infirmier assigné",receiver:"Infirmier destinataire",
@@ -65,7 +68,7 @@ const dict={
   s01:"Liste de travail infirmière du service",s02:"Plan de soins infirmiers",s03:"Exécution des tâches infirmières",s04:"Transmission de relève",s05:"Revue du plan de soins",
   title:"Titre",goals:"Objectifs (un par ligne)",activities:"Interventions (une par ligne, saisies par l'infirmier)",frequency:"Fréquence (texte)",reviewDate:"Date de revue",
   createDraft:"Créer un brouillon",publish:"Publier le plan de soins",proposeRevision:"Proposer une révision",revisions:"Historique des révisions (rien n'est écrasé)",
-  perform:"Enregistrer le résultat de la tâche",note:"Note (facultative)",notDone:"Marquer non réalisée",reasonCode:"Code du motif",verify:"Vérifier (indépendant)",assign:"Assigner",cancel:"Annuler la tâche",events:"Historique de la tâche",
+  perform:"Enregistrer le résultat de la tâche",note:"Note (facultative)",notDone:"Impossible à faire",reasonCode:"Code du motif",verify:"Vérifier (indépendant)",assign:"Assigner",cancel:"Annuler la tâche",events:"Historique de la tâche",
   mine:"Mes tâches ouvertes",toVerify:"En attente de vérification",situation:"Situation",background:"Contexte",assessment:"Évaluation",recommendation:"Recommandation",
   submit:"Soumettre la transmission",inbox:"Ma boîte de transmissions",acknowledge:"Accuser réception",reject:"Rejeter",newHandover:"Nouvelle transmission",handoverNote:"Une transmission n'est terminée qu'après l'accusé de réception de l'infirmier destinataire désigné.",
   pickInpatient:"Patient alité dans ce service",select:"Choisir",chooseWard:"Choisissez un service, puis le patient.",noInpatient:"Aucun patient n’occupe un lit dans ce service.",bed:"Lit",patientName:"Patient",chosenPatient:"Patient de la liste de travail",changePatient:"Changer de patient",chosenTask:"Tâche de la liste de travail",chooseTask:"Choisir une tâche",
@@ -178,6 +181,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{setView(screen);},[screen]);
  useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(id as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ // The handover sheet prints on the universal letterhead, from the notes read for this page.
+ const handoverSheet=useNurseSheet(lang);
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
  const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??stateLabel(code,lang);};
  const changeLang=(v:Locale)=>{setLang(v);};
@@ -362,8 +367,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
-  <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
+  <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
    {(view==="M10-S01"||view==="M10-S03")&&!locked&&<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTask}</a>}
+   {(view==="M10-S01"||view==="M10-S03")&&<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Pencil aria-hidden="true"/>{t.newHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   <p className={styles.warning} role="note">{t.gated}</p>
@@ -527,8 +533,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
   {view==="M10-S04"&&!locked&&<div className={styles.panel}>
    <p role="note">{t.handoverNote}</p>
-   <h2>{t.inbox}{received.rows?` (${received.rows.length})`:""}</h2><p className={styles.muted}>{t.inboxSub}</p>
-   <PrintRow start><button type="button" className={printButton} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
+   <h2>{t.notesToAccept}{received.rows?` (${received.rows.length})`:""}</h2><p className={styles.muted}>{t.acceptSub}</p>
+   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
+   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
+    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
    {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=>{
     const focused=focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
     const hPat=str(h.patientId),hEnc=str(h.encounterId);
@@ -538,8 +546,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
      <HandoverCarryOverSummary handover={h}/>
      {sbar(h)}
      <div className={styles.actions}>
-      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.acknowledge}</button>
-      <button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.reject,h.patientId,()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason}),true)}><X aria-hidden="true"/>{t.reject}</button>
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.accept}</button>
+      <button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.reject,h.patientId,()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason}),true)}><X aria-hidden="true"/>{t.sendBack}</button>
       {ok(hPat)&&<PatientTaskLink screen="M05-S01" patient={hPat} encounter={ok(hEnc)?hEnc:null} className={styles.linkAction}><FileText aria-hidden="true"/>{t.chart}</PatientTaskLink>}
       <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
      </div>

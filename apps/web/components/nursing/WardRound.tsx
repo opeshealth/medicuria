@@ -13,7 +13,7 @@
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
+import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -429,7 +429,9 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
  const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
   <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
- const head=<Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head>;
+ // Drawn "Use without connection": the round cannot be kept offline yet, so the button stays in its drawn place, disabled, and says so.
+ const offline=<><button type="button" className="button-secondary" disabled aria-describedby="ward-round-offline-why" data-ward-round-offline=""><CloudOff aria-hidden="true"/><span>{t.useOffline}</span></button><span id="ward-round-offline-why" className={styles.sr}>{t.offlineLater}</span></>;
+ const head=<Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{offline}{picker}</Head>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>
   {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;

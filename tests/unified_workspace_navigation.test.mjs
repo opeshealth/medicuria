@@ -242,16 +242,21 @@ test("doctor, nurse, reception, laboratory and pharmacy sidebars are exactly as 
    const rail=sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:profile}}));
    assert.match(rail,new RegExp('data-role-menu="'+profile+'" data-drawn-menu'));
    assert.deepEqual(sectionLabels(rail),plan.sections.filter(s=>s.en).map(s=>s[language]),profile+" "+language+": drawn section titles");
-   assert.deepEqual(drawnItems(rail),plan.sections.flatMap(s=>s.items.map(i=>i[language])),profile+" "+language+": drawn items in the drawn order");
+   assert.deepEqual(drawnItems(rail),[...plan.sections.flatMap(s=>s.items.map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
    assert.equal(/data-shell-help/.test(rail),plan.help,profile+": Help at the foot only where drawn");
    assert.doesNotMatch(rail,/class="allAreasToggle"/,"All work areas is in the account menu, not on the drawn sidebar");
   }
  }
+ // The owner's nurse drawing, word for word: Reports in My department, Help, then Stock requests below Help.
+ const nurseRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}));
+ assert.deepEqual(drawnItems(nurseRail),["Triage queue","Vital signs","Doctor's orders","Samples","Inpatients","Medication round","Ward round","Patients","Clinical documents","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Stock requests"]);
+ assert.ok(nurseRail.indexOf("data-shell-help")<nurseRail.indexOf("data-drawn-after"),"Stock requests is drawn below Help");
+ assert.match(nurseRail,/href="\/workforce\/patients\/patient-search"/,"drawn Patients opens patient search");
  // The owner's doctor drawing, word for word.
  const doctorRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}));
  assert.deepEqual(sectionLabels(doctorRail),["OPD · Outpatients","IPD · Inpatients","All patients","My department"]);
- assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","My workday","Tasks","Team & roster","Reports","Handover","Incidents"]);
+ assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());

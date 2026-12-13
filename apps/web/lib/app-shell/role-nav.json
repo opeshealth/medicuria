@@ -4220,7 +4220,7 @@
   ]
  },
  "drawn": {
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule.",
   "R01": {
    "home": {
     "en": "My work",
@@ -4441,7 +4441,17 @@
      ]
     }
    ],
-   "helpGap": 3
+   "helpGap": 3,
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
+     ]
+    }
+   ]
   },
   "R06": {
    "home": {
@@ -4473,7 +4483,9 @@
         "M06-S01",
         "M06-S04",
         "M06-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=vitals",
+       "area": "M10"
       },
       {
        "en": "Doctor's orders",
@@ -4481,7 +4493,9 @@
        "icon": "ClipboardList",
        "ids": [
         "M08-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=orders",
+       "area": "M10"
       },
       {
        "en": "Samples",
@@ -4489,7 +4503,9 @@
        "icon": "TestTube",
        "ids": [
         "M11-S03"
-       ]
+       ],
+       "href": "/workforce/nurse?view=samples",
+       "area": "M10"
       }
      ]
     },
@@ -4544,9 +4560,7 @@
        "ids": [
         "M01-S01",
         "M01-S03"
-       ],
-       "href": "/workforce/nurse?view=patients",
-       "area": "M10"
+       ]
       },
       {
        "en": "Clinical documents",
@@ -4613,7 +4627,26 @@
         "M24-S01",
         "M24-S04"
        ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
       }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
      ]
     }
    ]

@@ -83,4 +83,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Incidents(){return <RlFrame active="incidents" intro="in.intro"><Body/></RlFrame>;}
+export default function Incidents({lead}:{lead?:{en:string;fr:string}}={}){return <RlFrame active="incidents" intro="in.intro" lead={lead}><Body/></RlFrame>;}
