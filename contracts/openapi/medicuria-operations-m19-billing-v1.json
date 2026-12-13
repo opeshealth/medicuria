@@ -18,6 +18,93 @@
     "bearerFormat": "JWT",
     "description": "Live issuer/audience and independently provisioned facility, shift and role grants."
    }
+  },
+  "schemas": {
+   "LedgerJournalLine": {
+    "type": "object",
+    "required": [
+     "lineNo",
+     "accountCode",
+     "debitMinor",
+     "creditMinor"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "accountCode": {
+      "type": "string"
+     },
+     "debitMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Integer minor units of the journal currency."
+     },
+     "creditMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Integer minor units of the journal currency."
+     }
+    }
+   },
+   "LedgerJournal": {
+    "type": "object",
+    "required": [
+     "journalId",
+     "entryId",
+     "kind",
+     "sourceType",
+     "sourceId",
+     "currency",
+     "postedAt",
+     "lines"
+    ],
+    "description": "One balanced journal. lines is a JSON array in line order (before fault fix 1 it was one JSON text, which crashed the reconciliation screen).",
+    "properties": {
+     "journalId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "entryId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Same value as journalId; the id a reconciliation clears."
+     },
+     "kind": {
+      "type": "string"
+     },
+     "sourceType": {
+      "type": "string"
+     },
+     "sourceId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "reversesJournalId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "postedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+       "$ref": "#/components/schemas/LedgerJournalLine"
+      }
+     }
+    }
+   }
   }
  },
  "paths": {
@@ -2961,7 +3048,18 @@
     ],
     "responses": {
      "200": {
-      "description": "Authorized response (JSON)."
+      "description": "Journals, newest first, at most 200.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "maxItems": 200,
+         "items": {
+          "$ref": "#/components/schemas/LedgerJournal"
+         }
+        }
+       }
+      }
      },
      "400": {
       "description": "Malformed request or invalid input."
