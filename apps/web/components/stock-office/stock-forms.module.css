@@ -1,0 +1,19 @@
+/* The stock office drawing's form drawer (7-stock-office.html: #veil, #box.page.cx, .cx-form, .ch, .ff, .fnote, #ferr, #toast). Tokens of globals.css only. */
+.veil{position:fixed;inset:0;background:var(--overlay-drawn);z-index:var(--z-modal-backdrop)}
+.box{position:fixed;inset-block:0;inset-inline-end:0;inline-size:560px;max-inline-size:100%;background:var(--surface);border-inline-start:1px solid var(--border-drawn);padding:22px 24px;overflow:auto;z-index:var(--z-modal)}
+.form{border:1px solid var(--navy);border-radius:var(--radius-card);padding:14px;margin-block-start:12px;background:var(--surface);text-align:start}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-block-end:8px;flex-wrap:wrap}
+.ch h2{margin:0;font-size:var(--type-card-title);font-weight:var(--weight-title)}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-block-size:var(--control-height)}
+.b svg{inline-size:18px;block-size:18px}
+.wide{inline-size:100%;margin-block-start:12px}
+.fnote{color:var(--muted);font-size:13px;margin:6px 0}
+.ff{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:13px;font-weight:700}
+.ff input,.ff select,.ff textarea{border:1px solid var(--border-drawn);border-radius:6px;min-block-size:var(--control-height);padding:6px 10px;font:inherit;font-size:14px;font-weight:400;inline-size:100%;background:var(--surface);color:var(--text)}
+.ff textarea{min-block-size:88px}
+.chk{flex-direction:row;gap:10px;align-items:center}
+.chk input{inline-size:20px;min-block-size:20px}
+.err{color:var(--danger);font-weight:700;margin-block-start:8px;min-block-size:1em}
+.notice{border:1px solid var(--border-drawn);border-radius:var(--radius-card);padding:12px 14px;margin-block-start:12px;background:var(--warning-bg);color:var(--text);font-weight:700}
+.toast{position:fixed;inset-inline-start:50%;inset-block-end:76px;transform:translateX(-50%);background:var(--drawn-ink);color:var(--on-action);padding:11px 20px;border-radius:8px;z-index:var(--z-toast);max-inline-size:92vw}
+@media (max-width:640px){.box{padding:16px}.b{min-block-size:var(--control-height-touch)}.ff input,.ff select,.ff textarea{min-block-size:var(--control-height-touch)}}

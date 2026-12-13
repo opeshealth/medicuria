@@ -4,17 +4,18 @@
  * Reorder (reports/reorder, items at or below their reorder point), Batches and expiry (reports/expiry, expired and expiring lots within the
  * hospital's warning setting), Adjustments (adjustments) and Stock counts (stock-counts, counts still waiting for someone). Each keeps the drawn
  * head, chips, filters, columns and empty line; a chip or column the service does not give stays with no count or "—". Nothing is computed
- * here except counting the rows that were read. The decisions stay on the existing stores screens, which the service re-authorises.
+ * here except counting the rows that were read. Each row opens its drawn record page, where adjustments and counts are decided through the stores service.
  */
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
-import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
-import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
-import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
+import {Chips,Empty,Head,Kpis,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {StockFormHost} from "./StockForms";
+import {StockHeadActions,exampleRow} from "./StockHeadActions";
+import {recordHref} from "./StockRecords";
+import {STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
@@ -39,12 +40,12 @@ const W={
  en:{status:{EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder"},
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not built yet: no service records this step.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
-  partial:"Not available yet: the stores service does not give this view.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
+  partial:"Not connected yet: the stores service does not give this view.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
  fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
-  partial:"Pas encore disponible : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
+  partial:"Pas encore relié : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
   search:"Rechercher dans cette liste",reasons:{DAMAGED:"Abîmé",EXPIRED_WRITE_OFF:"Mise au rebut pour péremption",LOST:"Perdu",FOUND:"Retrouvé",DATA_CORRECTION:"Correction de saisie",COUNT_VARIANCE:"Écart d’inventaire"} as Record<string,string>},
 };
 type Words=(typeof W)["en"];
@@ -61,6 +62,8 @@ function chipOf(page:LivePage,r:Row):number[]{
 /** Drawn chips that the read covers (others show no count and the "not available" line). */
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
 
+const liveHref=(page:LivePage,r:Row)=>page==="adjustments"?recordHref("adjustment",str(r.adjustmentId)):page==="stock-counts"?recordHref("stock-count",str(r.countId))
+ :page==="batches-and-expiry"?recordHref("batch",str(r.lot)):recordHref("item",str(r.itemId));
 function cells(page:LivePage,r:Row,w:Words,href:string):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}</span>;
@@ -78,9 +81,10 @@ function cells(page:LivePage,r:Row,w:Words,href:string):ReactNode[]{
  }
 }
 
-export function StockLivePage({page}:{page:LivePage}){
- const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
- const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
+export function StockLivePage({page}:{page:LivePage}){const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";return <StockFormHost lang={lang}><StockLiveBody page={page}/></StockFormHost>;}
+function StockLiveBody({page}:{page:LivePage}){
+ const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const [flt,setFlt]=useState<Record<string,string>>({});const w=W[lang];
+ const spec=STOCK_SPEC[page][lang];
  const [data,setData]=useState<Read>({state:"loading"});
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  const load=useCallback(()=>{void read(ROUTE[page]).then(setData);},[page]);
@@ -92,18 +96,17 @@ export function StockLivePage({page}:{page:LivePage}){
  const n=q.trim().toLowerCase();
  const shown=known?rows.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
- const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];
  const kpis=page==="batches-and-expiry"&&spec.kpis?spec.kpis.map((label,i)=>({key:label,icon:STOCK_ICON[page],label,
   value:data.state==="ok"&&i===0?rows.filter(r=>str(r.status)==="EXPIRED").length:data.state==="ok"&&i===1?rows.filter(r=>str(r.status)==="EXPIRING").length:"—"})):null;
  const failed=data.state==="failed"?data:null;
  return <div className={css.page}>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={<StockHeadActions page={page} lang={lang}/>}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={w.search}/>
-    {spec.filters?.map(f=><label key={f} className={css.filter}>{f}<select className={css.select} disabled title={w.partial} value=""><option value="">{lang==="fr"?"Tout":"All"}</option></select></label>)}
+    {spec.filters?.map(f=><label key={f} className={css.filter}>{f}{/^(From|To|Du|Au)$/.test(f)?<input className={css.select} type="date" value={flt[f]??""} onChange={e=>setFlt({...flt,[f]:e.target.value})}/>:<select className={css.select} value={flt[f]??""} onChange={e=>setFlt({...flt,[f]:e.target.value})}><option value="">{lang==="fr"?"Tout":"All"}</option></select>}</label>)}
     {data.state==="ok"&&<span className={css.count} aria-live="polite">{lang==="fr"?`${shown.length} sur ${rows.length}`:`${shown.length} of ${rows.length}`}</span>}
    </div>
    {chips.length>0&&<Chips label={spec.title} items={chips} active={String(chip)} onChange={k=>{setChip(+k);setPg(1);}}/>}
@@ -111,13 +114,12 @@ export function StockLivePage({page}:{page:LivePage}){
     :failed?<StateMessage kind={failed.status===401?"login":failed.status===403?"denied":"unavailable"} lang={lang}
       message={failed.status===401?w.login:failed.code==="module_not_authorized"?w.off:failed.status===403?w.denied:w.noRead} onRetry={failed.status===401||failed.status===403?undefined:load}/>
     :!known?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{w.partial}</Empty></>
-    :shown.length===0?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
-    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,href)}))}/>}
+    :shown.length===0?<><Table caption={spec.title} cols={cols} rows={exampleRow(page,cols,lang)}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
+    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,liveHref(page,r))}))}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
   {(spec.lists?.length??0)>1&&spec.lists!.slice(1).map((l,i)=><section key={i} className={cx(css.card,css.flush)} aria-label={l.title??spec.title}>
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
-  {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
  </div>;
 }

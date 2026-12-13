@@ -13,7 +13,8 @@ import {StateMessage} from "../dashboards/kit";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,type OfficeChip} from "../../lib/stock-requests/labels";
 import {LoadProblem,Pill,StatusPill,useDates,useStockText,type Loaded} from "../stock-requests/shared";
-import {Chips,Empty,Head,NotBuilt,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {FormButton,StockFormHost} from "../stock-office/StockForms";
 
 export type QueueView="request"|"picking"|"mine"|"deliveries";
 export const OFFICE_BASE="/workforce/stores/requests";
@@ -29,18 +30,19 @@ const WORDS={
   mine:["My requests",""],deliveries:["Deliveries to confirm","count what arrived, then confirm"],
   cols:["Request","Department","Needed by","Lines","Status",""],pickCols:["Request","Department","Needed by","Waiting","Status",""],
   category:"Category",department:"Department",from:"From",to:"To",all:"All",pickChips:{ALL:"All",TO_PICK:"To pick",TO_ISSUE:"To issue",URGENT:"Urgent"},
-  urgentIssue:"Urgent issue without a request",noRequests:"No requests",partReceived:"Not available yet: the request list does not say which receipts were short.",
-  categoryMissing:"Not available yet: requests carry no item category.",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not built yet: no service records this step."},
+  urgentIssue:"Urgent issue without a request",noRequests:"No requests",partReceived:"Not connected yet: the request list does not say which receipts were short.",
+  categoryMissing:"Not connected yet: requests carry no item category.",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not built yet: no service records this step."},
  fr:{request:["File des demandes","Les demandes approuvées sont préparées premier périmé, premier sorti, puis servies"],picking:["File de préparation","Demandes approuvées à préparer, puis demandes préparées à servir"],
   mine:["Mes demandes",""],deliveries:["Livraisons à confirmer","comptez ce qui est arrivé, puis confirmez"],
   cols:["Demande","Service","Pour le","Lignes","Statut",""],pickCols:["Demande","Service","Pour le","Attente","Statut",""],
   category:"Catégorie",department:"Service",from:"Du",to:"Au",all:"Tout",pickChips:{ALL:"Toutes",TO_PICK:"À préparer",TO_ISSUE:"À servir",URGENT:"Urgentes"},
-  urgentIssue:"Sortie urgente sans demande",noRequests:"Aucune demande",partReceived:"Pas encore disponible : la liste des demandes n’indique pas quelles réceptions étaient incomplètes.",
-  categoryMissing:"Pas encore disponible : les demandes ne portent pas de catégorie d’article.",newRequest:"Nouvelle demande",pick:"Préparer",issue:"Servir",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape."},
+  urgentIssue:"Sortie urgente sans demande",noRequests:"Aucune demande",partReceived:"Pas encore relié : la liste des demandes n’indique pas quelles réceptions étaient incomplètes.",
+  categoryMissing:"Pas encore relié : les demandes ne portent pas de catégorie d’article.",newRequest:"Nouvelle demande",pick:"Préparer",issue:"Servir",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape."},
 };
 
-export function StockRequestQueue({view}:{view:QueueView}){
- const {lang,t}=useStockText();const w=WORDS[lang];
+export function StockRequestQueue({view}:{view:QueueView}){const {lang}=useStockText();return <StockFormHost lang={lang}><StockRequestQueueBody view={view}/></StockFormHost>;}
+function StockRequestQueueBody({view}:{view:QueueView}){
+ const {lang,t}=useStockText();const w=WORDS[lang];const [cat,setCat]=useState("");
  const {day,when}=useDates();
  const office=view==="request"||view==="picking";
  const [rows,setRows]=useState<Loaded<StockRequestSummary[]>>({state:"loading"});
@@ -83,7 +85,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
-    <label className={css.filter}>{w.category}<select className={css.select} disabled title={w.categoryMissing} value=""><option value="">{w.all}</option></select></label>
+    <label className={css.filter}>{w.category}<select className={css.select} value={cat} onChange={e=>setCat(e.target.value)} title={w.categoryMissing}><option value="">{w.all}</option></select></label>
     {office&&<label className={css.filter}>{w.department}<select className={css.select} value={unit} onChange={e=>{setUnit(e.target.value);setPage(1);}}><option value="">{w.all}</option>{units.map(u=><option key={u} value={u}>{u}</option>)}</select></label>}
     <label className={css.filter}>{w.from}<input className={css.select} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
     <label className={css.filter}>{w.to}<input className={css.select} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
@@ -102,6 +104,6 @@ export function StockRequestQueue({view}:{view:QueueView}){
      <Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={href(r)}>{label}</Link>]};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}
-  {view==="request"&&<div><NotBuilt icon={Zap} label={w.urgentIssue} why={w.notBuilt}/></div>}
+  {view==="request"&&<div><FormButton action="urgissue" icon={Zap} label={w.urgentIssue}/></div>}
  </div>;
 }

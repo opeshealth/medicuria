@@ -20,10 +20,10 @@ const PER_PAGE=8;
 const WORDS={
  en:{title:"Approval queue",sub:"Everything waiting for your decision. Never your own records",kinds:{ALL:"All",REQUEST:"Request",REQUISITION:"Purchase requisition",ADJUSTMENT:"Adjustment",COUNT:"Stock count",DISPOSAL:"Disposal"},
   cols:["Record","What","Asked by","Value",""],what:(dept:string,n:number)=>`${dept} · ${n} ${n===1?"line":"lines"}`,review:"Review",nothing:"Nothing waiting for you",
-  missing:"Not available yet: approvals of purchase requisitions, adjustments, stock counts and disposals are not listed by any service yet."},
+  missing:"Not connected yet: approvals of purchase requisitions, adjustments, stock counts and disposals are not listed by any service yet."},
  fr:{title:"File des approbations",sub:"Tout ce qui attend votre décision. Jamais vos propres dossiers",kinds:{ALL:"Tout",REQUEST:"Demande",REQUISITION:"Demande d’achat",ADJUSTMENT:"Ajustement",COUNT:"Inventaire",DISPOSAL:"Destruction"},
   cols:["Dossier","Objet","Demandé par","Valeur",""],what:(dept:string,n:number)=>`${dept} · ${n} ${n===1?"ligne":"lignes"}`,review:"Examiner",nothing:"Rien n’attend votre décision",
-  missing:"Pas encore disponible : aucun service ne liste encore les approbations des demandes d’achat, ajustements, inventaires et destructions."},
+  missing:"Pas encore relié : aucun service ne liste encore les approbations des demandes d’achat, ajustements, inventaires et destructions."},
 };
 
 export function StockApprovalQueue(){

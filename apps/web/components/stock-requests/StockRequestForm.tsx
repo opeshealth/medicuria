@@ -7,7 +7,8 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
-import {ArrowLeft,ClipboardList,Plus,Save,Search,Send,X} from "lucide-react";
+import {ArrowLeft,ClipboardList,Layers,Package,Plus,Save,Search,Send,X} from "lucide-react";
+import {FormButton,StockFormHost} from "../stock-office/StockForms";
 import {StateMessage} from "../dashboards/kit";
 import {facilityToday} from "../../lib/facility-profile";
 import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,saveDraft,submitRequest,PRIORITIES,
@@ -19,7 +20,8 @@ import {DEPT_BASE} from "./StockRequestList";
 type Line={stockItemId:string;sku:string;title:string;unit:string|null;quantity:number};
 const addDay=(d:string,n:number)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
 
-export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:string}){
+export function StockRequestForm(p:{requestNo?:string;from?:string}){const {lang}=useStockText();return <StockFormHost lang={lang}><StockRequestFormBody {...p}/></StockFormHost>;}
+function StockRequestFormBody({requestNo,from}:{requestNo?:string;from?:string}){
  const {lang,t}=useStockText();
  const router=useRouter();
  const {run,busy,problem,setProblem}=useCommand();
@@ -96,6 +98,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
    <section className={css.card} aria-labelledby="sr-choose">
     <h2 id="sr-choose">{t.chooseItems}</h2>
     <label className={css.search}><Search aria-hidden="true"/><input type="search" value={find} onChange={e=>setFind(e.target.value)} placeholder={t.searchItems} aria-label={t.searchItems}/></label>
+    <div className={css.bar}><FormButton action="addkit" icon={Package} label={lang==="fr"?"Ajouter un kit":"Add a kit"}/><FormButton action="addpar" icon={Layers} label={lang==="fr"?"Ajouter les articles sous le niveau":"Add items below par"}/></div>
     {classes.length>1&&<div className={css.tabs} role="group" aria-label={t.items}>
      <button type="button" className={css.tab} aria-pressed={cat==="ALL"} onClick={()=>setCat("ALL")}>{t.all} <b>{entries.length}</b></button>
      {classes.map(c=><button key={c} type="button" className={css.tab} aria-pressed={cat===c} onClick={()=>setCat(c)}>{c.replace(/_/g," ").toLowerCase().replace(/^./,x=>x.toUpperCase())} <b>{entries.filter(e=>e.stockClass===c).length}</b></button>)}
