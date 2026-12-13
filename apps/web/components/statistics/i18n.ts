@@ -489,7 +489,6 @@ const en={
  "dim.rank":"Rank",
  "value.female":"Female",
  "value.male":"Male",
- "value.other":"Other",
  "value.unknown":"Unknown"
 };
 export type Key=keyof typeof en;
@@ -984,7 +983,6 @@ const frWords:Record<Key,string>={
  "dim.rank":"Rang",
  "value.female":"Féminin",
  "value.male":"Masculin",
- "value.other":"Autre",
  "value.unknown":"Inconnu"
 };
 /**

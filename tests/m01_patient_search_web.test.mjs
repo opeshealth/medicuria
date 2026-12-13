@@ -19,7 +19,13 @@ test("birth date, age, sex and request body",()=>{
  assert.equal(p.ageYears("2000-12-06",new Date("2026-12-05T00:00:00Z")),25);
  assert.equal(p.ageYears("2000-12-05",new Date("2026-12-05T00:00:00Z")),26);
  assert.equal(p.ageYears(null),null);
- assert.equal(p.sexLabel("female","fr"),"Féminin");assert.equal(p.sexLabel("x","en"),"—");
+ assert.equal(p.sexLabel("female","fr"),"Féminin");assert.equal(p.sexLabel("MALE","en"),"Male");
+ // Two sexes only: no value, or any other value (legacy "unknown"/"other"), reads as not recorded and is never shown as a sex.
+ for(const none of [null,undefined,"","x","other","unknown","intersex","U"]){
+  assert.equal(p.sexLabel(none,"en"),"Not recorded",String(none));assert.equal(p.sexLabel(none,"fr"),"Non renseigné",String(none));
+  assert.equal(p.isRecordedSex(none),false,String(none));assert.equal(p.sexShort(none,"en"),"",String(none));
+ }
+ assert.equal(p.isRecordedSex("female"),true);assert.equal(p.sexShort("female","en"),"Female");
  assert.deepEqual(p.searchRequest("Marie Ngono",""),{legalName:"Marie Ngono"});
  assert.deepEqual(p.searchRequest("Marie Ngono","1990-05-17"),{legalName:"Marie Ngono",dateOfBirth:"1990-05-17"});
  assert.equal(p.recordNumber("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),"0A1B2C3D");

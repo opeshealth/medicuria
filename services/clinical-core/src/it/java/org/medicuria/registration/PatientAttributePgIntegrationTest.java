@@ -41,7 +41,7 @@ final class PatientAttributePgIntegrationTest {
  private RegistrationJdbc.Connections indexerScoped(TrustedAccessContext a){return ()->{Connection c=indexerConn();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  private PatientAttributeService svc(TrustedAccessContext a){return new PatientAttributeService(scoped(a),KEYS,5);}
  private UUID register(TrustedAccessContext a,String name)throws Exception{
-  var d=new RegistrationDraft(name,LocalDate.of(1991,4,3),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);
+  var d=new RegistrationDraft(name,LocalDate.of(1991,4,3),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,now);
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,now).state());return cmd.patientId();
  }
@@ -163,7 +163,7 @@ final class PatientAttributePgIntegrationTest {
   var far=who(fac2,ALL);assertEquals(0,svc(far).search(far,"Search Target",d,now).size(),"other facility sees nothing");
   assertEquals(1L,count("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND ?=ANY(result_patient_ids)",a.actorId(),p));
   assertEquals(0L,count("SELECT count(*) FROM patient_search_audit x WHERE tenant_id=? AND row_to_json(x)::text ILIKE '%search target%'",tenant),"search text is not stored");
-  new PatientIdentityJdbc(scoped(a)).changeDemographics(a,UUID.randomUUID(),w,1,new RegistrationDraft("Renamed Person",d,null,RegistrationDraft.BirthInformation.KNOWN,"en",true),false,"NAME_UPDATE",now);
+  new PatientIdentityJdbc(scoped(a)).changeDemographics(a,UUID.randomUUID(),w,1,new RegistrationDraft("Renamed Person",d,null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE),false,"NAME_UPDATE",now);
   var b=who(fac,ALL);assertEquals(0,svc(b).search(b,"Other Person",d,now).size(),"a stale index row is not returned");
   var limited=who(fac,ALL);var pool=Executors.newFixedThreadPool(10);List<Future<String>> fs=new ArrayList<>();
   for(int i=0;i<10;i++)fs.add(pool.submit(()->{try{svc(limited).search(limited,"Search Target",d,now);return "ok";}catch(PatientIdentityJdbc.Refused r){return r.code();}}));

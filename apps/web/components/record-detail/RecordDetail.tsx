@@ -12,7 +12,7 @@ import {ArrowLeft,ClipboardList,ExternalLink,FolderOpen,History,Link2,type Lucid
 import {Panel,PatientBanner,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {recordNumber,sexLabel} from "../../lib/registry/patient-search";
+import {recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -164,9 +164,9 @@ export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:stri
  const who=usePatientIdentities(known?[id]:[]);
  const allergy=usePatientAllergyStatus(known?id:null,lang);
  if(!known)return null;
- const person=who[id],sex=sexLabel(person?.sex,lang);
+ const person=who[id],sex=sexShort(person?.sex,lang);
  // The one patient banner: name, age, sex, record number and allergies (UI_RULES 3.5).
- return <PatientBanner name={person?.name??patientLabel(person,lang)} age={person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):undefined} sex={sex!=="—"?sex:undefined}
+ return <PatientBanner name={person?.name??patientLabel(person,lang)} age={person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):undefined} sex={sex||undefined}
   identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
   action={<Link className="button-secondary" href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>}/>;
 }

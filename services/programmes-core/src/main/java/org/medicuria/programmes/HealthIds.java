@@ -61,7 +61,7 @@ public class HealthIds {
   a.require(Perm.IDENTITY_COMMAND);
   if(q.familyName()==null||q.familyName().isBlank()||q.birthDate()==null)throw new Violation("invalid_field",List.of("familyName"));
   text(q.familyName(),"familyName",1,200);if(q.givenName()!=null)text(q.givenName(),"givenName",0,200);
-  if(q.sexAtBirth()!=null)oneOf(q.sexAtBirth(),"sexAtBirth","female","male","intersex","unknown");
+  if(q.sexAtBirth()!=null)oneOf(q.sexAtBirth(),"sexAtBirth","female","male"); // biological sex: two values only; absent when not given
   if(q.localIdentifier()!=null)code(q.localIdentifier(),"localIdentifier");
   var o=on(a);var c=o.connection();
   Map<String,Object> body=new TreeMap<>();

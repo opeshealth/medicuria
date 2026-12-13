@@ -73,8 +73,16 @@ public class StatDimsTest {
   // Sex.
   yes(StatDims.sex("female").equals("female"));yes(StatDims.sex("F").equals("female"));yes(StatDims.sex(" Female ").equals("female"));
   yes(StatDims.sex("male").equals("male"));yes(StatDims.sex("M").equals("male"));yes(StatDims.sex("MALE").equals("male"));
-  yes(StatDims.sex("other").equals("other"));yes(StatDims.sex("O").equals("other"));
-  yes(StatDims.sex("unknown").equals("unknown"));yes(StatDims.sex(null).equals("unknown"));yes(StatDims.sex("").equals("unknown"));yes(StatDims.sex("something else").equals("unknown"));
+  // Only two sexes (owner decision 2026-12-13). No recorded sex is null, never a third group: it is counted as "sex not recorded", never as a sex row.
+  yes(StatDims.SEXES.equals(List.of("female","male")));
+  yes(StatDims.sex("other")==null);yes(StatDims.sex("O")==null);yes(StatDims.sex("intersex")==null);
+  yes(StatDims.sex("unknown")==null);yes(StatDims.sex("U")==null);yes(StatDims.sex("X")==null);
+  yes(StatDims.sex(null)==null);yes(StatDims.sex("")==null);yes(StatDims.sex("something else")==null);
+  // A record with no recorded sex goes to no sex row and is returned for the "not recorded" figure.
+  Map<String,Long> rows=new TreeMap<>();
+  yes(OutpatientArea.sexRow(rows,"female",3)==0);yes(OutpatientArea.sexRow(rows,"M",2)==0);
+  yes(OutpatientArea.sexRow(rows,null,4)==4);yes(OutpatientArea.sexRow(rows,"unknown",1)==1);yes(OutpatientArea.sexRow(rows,"other",1)==1);
+  yes(rows.equals(Map.of("female",3L,"male",2L)));
 
   // Breakdown maps keep their order, cannot be changed and accept only the contract's keys.
   var m=StatDims.of("ward","MED","sex","female","ageBand","1-4");

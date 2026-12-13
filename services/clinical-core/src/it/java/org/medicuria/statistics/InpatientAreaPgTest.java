@@ -258,7 +258,10 @@ final class InpatientAreaPgTest {
   assertNull(gap(json,"inpatient.deaths_by_time_since_admission"));
 
   value(rows,"4","inpatient.admissions");
-  value(rows,"1","inpatient.admissions","sex","female");value(rows,"1","inpatient.admissions","sex","male");value(rows,"2","inpatient.admissions","sex","unknown");
+  value(rows,"1","inpatient.admissions","sex","female");value(rows,"1","inpatient.admissions","sex","male");
+  // The two admissions with no recorded sex are in no sex row (two sexes only); they are the "sex not recorded" figure, so 1 + 1 + 2 = 4.
+  assertFalse(rows.containsKey(key("inpatient.admissions","sex","unknown"))||rows.containsKey(key("inpatient.admissions","sex","other")));
+  assertEquals(2L,quality(json,"inpatient.admissions_sex_not_recorded"));
   value(rows,"1","inpatient.admissions","ageBand","25-49");value(rows,"1","inpatient.admissions","ageBand","1-4");value(rows,"2","inpatient.admissions","ageBand","unknown");
   assertFalse(rows.containsKey(key("inpatient.admissions","ageBand","15-24")),"the placement in error is not an admission");
 

@@ -72,7 +72,7 @@ components:
         indicator: {type: string}
         breakdown:
           type: object
-          description: Empty for the facility total. Keys only service, ward, clinic, ageBand, sex, outcome, category, code, codeSystem, modality, priority, product, unit, currency, payer, facility, status, date, rank.
+          description: Empty for the facility total. Keys only service, ward, clinic, ageBand, sex, outcome, category, code, codeSystem, modality, priority, product, unit, currency, payer, facility, status, date, rank. A sex is female or male only; records with no recorded sex are in no sex row and are counted in the quality entry <indicator>_sex_not_recorded (outpatient.registration_sex_not_recorded for registrations).
           additionalProperties: {type: string}
         value: {type: [string, 'null'], description: Decimal text, never a float.}
         numerator: {type: [string, 'null']}

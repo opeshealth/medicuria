@@ -98,7 +98,7 @@ public final class PatientIdentityJdbc {
     if(!r.next())return false;
     java.sql.Date dob=r.getDate(2);int age=r.getInt(3);Integer years=r.wasNull()?null:age;
     return Objects.equals(d.legalName(),r.getString(1))&&Objects.equals(d.dateOfBirth(),dob==null?null:dob.toLocalDate())&&Objects.equals(d.estimatedAgeYears(),years)
-     &&d.birthInformation().name().equals(r.getString(4))&&Objects.equals(d.language(),r.getString(5))&&d.administrativeSex().code().equals(r.getString(6));
+     &&d.birthInformation().name().equals(r.getString(4))&&Objects.equals(d.language(),r.getString(5))&&Objects.equals(RegistrationDraft.AdministrativeSex.codeOf(d.administrativeSex()),r.getString(6));
    }
   }
  }
@@ -141,14 +141,17 @@ public final class PatientIdentityJdbc {
      oldName=r.getString(1);oldDob=r.getDate(2);int age=r.getInt(3);oldAge=r.wasNull()?null:age;oldBirth=r.getString(4);oldLang=r.getString(5);oldAt=r.getTimestamp(6);oldSex=r.getString(7);
     }
    }
+   String newSex=RegistrationDraft.AdministrativeSex.codeOf(draft.administrativeSex());
+   // A recorded sex (male or female) is never cleared back to "not recorded"; a wrong one is corrected to the other value.
+   if(oldSex!=null&&newSex==null)throw new Refused("administrative_sex_required");
    // Administrative sex is part of the identity a verifier checked, so changing it on a verified record is a correction too.
-   boolean identityFieldsChange=!Objects.equals(oldName,draft.legalName())||!Objects.equals(oldDob==null?null:oldDob.toLocalDate(),draft.dateOfBirth())||!draft.administrativeSex().code().equals(oldSex);
+   boolean identityFieldsChange=!Objects.equals(oldName,draft.legalName())||!Objects.equals(oldDob==null?null:oldDob.toLocalDate(),draft.dateOfBirth())||!Objects.equals(newSex,oldSex);
    if("VERIFIED".equals(m.status())&&identityFieldsChange&&!correction)throw new Refused("verified_requires_correction");
    exec(c,"INSERT INTO patient_demographic_history (tenant_id,facility_id,patient_id,revision,legal_name,date_of_birth,estimated_age_years,birth_information_status,preferred_language,recorded_at,superseded_at,superseded_by,change_kind,reason_code,administrative_sex) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),patient,m.revision(),oldName,oldDob==null?null:oldDob.toLocalDate(),oldAge,oldBirth,oldLang,oldAt.toInstant(),now,a.actorId(),correction?"CORRECTION":"UPDATE",reasonCode,oldSex);
    long next=m.revision()+1;
    if(exec(c,"UPDATE patient_registration_demographics SET legal_name=?,date_of_birth=?,estimated_age_years=?,birth_information_status=?,preferred_language=?,recorded_at=?,administrative_sex=? WHERE patient_id=?",
-     draft.legalName(),draft.dateOfBirth(),draft.estimatedAgeYears(),draft.birthInformation().name(),draft.language(),now,draft.administrativeSex().code(),patient)!=1)throw new Refused("not_found");
+     draft.legalName(),draft.dateOfBirth(),draft.estimatedAgeYears(),draft.birthInformation().name(),draft.language(),now,newSex,patient)!=1)throw new Refused("not_found");
    if(exec(c,"UPDATE patient_master_index SET revision=? WHERE patient_id=? AND revision=?",next,patient,m.revision())!=1)throw new Refused("stale_revision");
    event(c,a,command,patient,next,kind,reasonCode,null,null,now);
    outbox(c,a,patient,next,correction?"patient.demographics.corrected":"patient.demographics.updated",command);
@@ -334,14 +337,14 @@ public final class PatientIdentityJdbc {
      out.put("patientId",patient.toString());out.put("identityStatus",r.getString(1));out.put("revision",r.getLong(2));
      out.put("mergedInto",r.getObject(3)==null?null:r.getObject(3).toString());
      out.put("legalName",r.getString(4));out.put("dateOfBirth",r.getDate(5)==null?null:r.getDate(5).toString());
-     int age=r.getInt(6);out.put("estimatedAgeYears",r.wasNull()?null:age);out.put("birthInformation",r.getString(7));out.put("language",r.getString(8));out.put("administrativeSex",r.getString(9));
+     int age=r.getInt(6);out.put("estimatedAgeYears",r.wasNull()?null:age);out.put("birthInformation",r.getString(7));out.put("language",r.getString(8));out.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(9)));
     }
    }
    List<Map<String,Object>> hist=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT revision,change_kind,reason_code,superseded_by,superseded_at,administrative_sex FROM patient_demographic_history WHERE patient_id=? ORDER BY revision")){
     s.setQueryTimeout(5);s.setObject(1,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){
-     Map<String,Object> h=new LinkedHashMap<>();h.put("supersededRevision",r.getLong(1));h.put("changeKind",r.getString(2));h.put("reasonCode",r.getString(3));h.put("supersededBy",r.getObject(4).toString());h.put("supersededAt",r.getTimestamp(5).toInstant().toString());h.put("administrativeSex",r.getString(6));hist.add(h);
+     Map<String,Object> h=new LinkedHashMap<>();h.put("supersededRevision",r.getLong(1));h.put("changeKind",r.getString(2));h.put("reasonCode",r.getString(3));h.put("supersededBy",r.getObject(4).toString());h.put("supersededAt",r.getTimestamp(5).toInstant().toString());h.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(6)));hist.add(h);
     }}
    }
    out.put("history",hist);

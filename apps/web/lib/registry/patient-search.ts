@@ -29,11 +29,17 @@ export function ageYears(dob:string|null|undefined,now=new Date()):number|null{
  if(now.getUTCMonth()+1<m||(now.getUTCMonth()+1===m&&now.getUTCDate()<d))age--;
  return age>=0&&age<150?age:null;
 }
-const SEX={male:["Male","Masculin"],female:["Female","Féminin"],other:["Other","Autre"],unknown:["Unknown","Inconnu"]} as const;
+/** Biological sex has two values, male and female. Anything else (absent, empty, a legacy value) is shown as not recorded, never as a sex. */
+const SEX={male:["Male","Masculin"],female:["Female","Féminin"]} as const;
+const SEX_NOT_RECORDED=["Not recorded","Non renseigné"] as const;
+/** True when the value is a recorded sex (male or female, any case). */
+export function isRecordedSex(code:string|null|undefined):boolean{return Object.hasOwn(SEX,(code??"").toLowerCase());}
 export function sexLabel(code:string|null|undefined,lang:"en"|"fr"):string{
  const k=(code??"").toLowerCase() as keyof typeof SEX;
- return Object.hasOwn(SEX,k)?SEX[k][lang==="fr"?1:0]:"—";
+ return (Object.hasOwn(SEX,k)?SEX[k]:SEX_NOT_RECORDED)[lang==="fr"?1:0];
 }
+/** The sex for a compact line of patient facts (banner, search hit): the label when recorded, otherwise empty so the line leaves it out. */
+export function sexShort(code:string|null|undefined,lang:"en"|"fr"):string{return isRecordedSex(code)?sexLabel(code,lang):"";}
 /** Short record number shown at reception: the first block of the patient reference, upper case. */
 export function recordNumber(patientId:string):string{return patientId.slice(0,8).toUpperCase();}
 export const OPEN_PATIENT_KEY="medicuria.m01.openPatient";

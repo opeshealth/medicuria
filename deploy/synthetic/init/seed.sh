@@ -67,11 +67,12 @@ if [ -f /demo/medicuria-demo.json ]; then
   if [ -f /demo/admissions.txt ]; then
     i=0
     # reg PATIENT DOB LANG SEX NAME: a fictional demo person with a confirmed identity, as the baseline describes its registered patients.
+    # SEX is male or female, or "-" when the baseline records neither (stored as NULL: not recorded, never guessed).
     reg() {
       $CL -v t="$TENANT" -v f="$FACILITY" -v p="$1" -v dob="$2" -v lang="$3" -v sex="$4" -v name="$5" <<'SQL'
 INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES(:'t',:'p',:'f','VERIFIED') ON CONFLICT DO NOTHING;
 INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,administrative_sex,recorded_at)
- SELECT :'t',:'p',:'f',:'name',:'dob','KNOWN',:'lang',:'sex',now() WHERE NOT EXISTS(SELECT 1 FROM patient_registration_demographics WHERE tenant_id=:'t' AND patient_id=:'p');
+ SELECT :'t',:'p',:'f',:'name',:'dob','KNOWN',:'lang',NULLIF(:'sex','-'),now() WHERE NOT EXISTS(SELECT 1 FROM patient_registration_demographics WHERE tenant_id=:'t' AND patient_id=:'p');
 SQL
     }
     while IFS="$(printf '\t')" read -r _enc _bed _ward dob lang sex name; do

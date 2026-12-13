@@ -7,7 +7,7 @@ public final class V120RegistrationTest {
  static Object def(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}
  @SuppressWarnings("unchecked")static <T>T proxy(Class<T> t,InvocationHandler h){return (T)Proxy.newProxyInstance(t.getClassLoader(),new Class<?>[]{t},h);}
  static class FakeDb {
-  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false;int failAt=0,count=0;List<String> sql=new ArrayList<>();
+  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;List<String> sql=new ArrayList<>();
   Connection open(){return proxy(Connection.class,(self,m,a)->switch(m.getName()){
    case "getAutoCommit"->auto;case "isReadOnly"->readOnly;
    case "prepareStatement"->{sql.add((String)a[0]);yield statement();}
@@ -17,13 +17,16 @@ public final class V120RegistrationTest {
   PreparedStatement statement(){return proxy(PreparedStatement.class,(self,m,a)->switch(m.getName()){
    case "setObject","setString","setTimestamp","setDate","setBytes","setQueryTimeout","close"->null;
    case "executeUpdate"->{count++;if(count==failAt)throw new SQLException("injected write failure");yield 1;}
+   case "executeQuery"->rule();
    default->def(m.getReturnType());});}
+  /** The facility rule registration.sex_required as SELECT clinical_workflow_rule_on(...) answers it. */
+  ResultSet rule(){return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->true;case "getBoolean"->sexRequired;default->def(m.getReturnType());});}
  }
  static void bad(Runnable fn){try{fn.run();throw new AssertionError("Should reject");}catch(IllegalArgumentException e){checks++;}}
  public static void main(String[] unused){
   Instant now=Instant.parse("2026-10-30T00:00:00Z");UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID();
   var actor=new TrustedAccessContext(tenant,facility,UUID.randomUUID(),Set.of("patient:register","patient:identity-review"),Set.of());
-  var draft=new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true);
+  var draft=new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   ok(draft.legalName()==null&&draft.plausibleAt(LocalDate.parse("2026-10-30")));
   bad(()->new RegistrationDraft("",null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true));
   bad(()->new RegistrationDraft("A",LocalDate.now(),5,RegistrationDraft.BirthInformation.KNOWN,"en",true));
@@ -60,6 +63,23 @@ public final class V120RegistrationTest {
   FakeDb auto=new FakeDb();auto.auto=true;ok(new RegistrationJdbc(auto::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&!auto.committed);
   FakeDb readOnly=new FakeDb();readOnly.readOnly=true;ok(new RegistrationJdbc(readOnly::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&!readOnly.committed);
   FakeDb deny=new FakeDb();ok(new RegistrationJdbc(deny::open).create(actor,cmd,true,true,true,true,now).state()==RegistrationJdbc.State.REJECTED&&deny.count==0);
+  // Two sexes only (owner decision 2026-12-13): male or female, or nothing recorded (null). Nothing else is accepted or invented.
+  ok(List.of(RegistrationDraft.AdministrativeSex.values()).equals(List.of(RegistrationDraft.AdministrativeSex.MALE,RegistrationDraft.AdministrativeSex.FEMALE)));
+  ok(RegistrationDraft.AdministrativeSex.fromCode("male")==RegistrationDraft.AdministrativeSex.MALE&&RegistrationDraft.AdministrativeSex.fromCode("female")==RegistrationDraft.AdministrativeSex.FEMALE);
+  for(String refused:List.of("other","unknown","intersex","U","X","O","M","F","","Male"))bad(()->RegistrationDraft.AdministrativeSex.fromCode(refused));
+  ok(RegistrationDraft.AdministrativeSex.fromCode(null)==null&&RegistrationDraft.AdministrativeSex.codeOf(null)==null);
+  ok("".equals(RegistrationDraft.AdministrativeSex.dicomOf(null))&&"M".equals(RegistrationDraft.AdministrativeSex.dicomOf(RegistrationDraft.AdministrativeSex.MALE))&&"F".equals(RegistrationDraft.AdministrativeSex.dicomOf(RegistrationDraft.AdministrativeSex.FEMALE)));
+  ok(RegistrationDraft.AdministrativeSex.recordedOrNull("unknown")==null&&RegistrationDraft.AdministrativeSex.recordedOrNull("other")==null&&RegistrationDraft.AdministrativeSex.recordedOrNull(null)==null&&"male".equals(RegistrationDraft.AdministrativeSex.recordedOrNull("male")));
+  var noSex=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true),now);
+  ok(noSex.draft().administrativeSex()==null);
+  // Facility rule on (default): refused, nothing written, rolled back.
+  FakeDb required=new FakeDb();ok(new RegistrationJdbc(required::open).create(actor,noSex,true,true,true,false,now).state()==RegistrationJdbc.State.SEX_REQUIRED&&required.count==0&&!required.committed&&required.rolled);
+  ok(required.sql.stream().anyMatch(q->q.contains("clinical_workflow_rule_on")));
+  ok(RegistrationOutcomeEnvelope.from(new RegistrationJdbc.Result(RegistrationJdbc.State.SEX_REQUIRED,null),false).status()==RegistrationOutcomeEnvelope.Status.REJECTED);
+  // Facility rule off: registered with no sex recorded.
+  FakeDb optional=new FakeDb();optional.sexRequired=false;ok(new RegistrationJdbc(optional::open).create(actor,noSex,true,true,true,false,now).state()==RegistrationJdbc.State.COMMITTED&&optional.count==5&&optional.committed);
+  // A recorded sex never asks the rule.
+  ok(good.sql.stream().noneMatch(q->q.contains("clinical_workflow_rule_on")));
   System.out.println("PASS v0.12.0 registration: "+checks+" policy/atomicity assertions (mock JDBC only)");
  }
 }

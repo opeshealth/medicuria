@@ -304,7 +304,7 @@ export function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>
   {found&&<><p><Badge v={found.status}/> {s(found.healthId)}</p>{t("reason","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}
    <div className={styles.actions}><button type="button" className="button-primary" disabled={link.busy||!patient} onClick={()=>void link.run("health-ids/links",{patientRef:patient,healthId:found.healthId,candidateRef:null,reason:f.reason})}><Link2 aria-hidden="true"/>{c.w("linkHealthId")}</button></div>{link.view}</>}
   <h3>{c.w("matchDemo")}</h3><div className={styles.formGrid}>{t("family","Family name","Nom de famille")}{t("given","Given name","Prénom")}{t("birth","Birth date","Date de naissance","date")}
-   <Pick id="h-sex" label={c.lang==="fr"?"Sexe à la naissance":"Sex at birth"} value={f.sex??""} set={v=>setF({...f,sex:v})} options={["","female","male","intersex","unknown"]}/></div>
+   <Pick id="h-sex" label={c.lang==="fr"?"Sexe à la naissance":"Sex at birth"} value={f.sex??""} set={v=>setF({...f,sex:v})} options={["","female","male"]}/></div>
   <div className={styles.actions}><button type="button" className="button-secondary" disabled={demo.busy} onClick={()=>void demo.run("health-ids/match",{familyName:f.family,givenName:f.given||null,birthDate:f.birth||null,sexAtBirth:f.sex||null,localIdentifier:null}).then(r=>setMatch(r))}><Search aria-hidden="true"/>{c.w("findHealthId")}</button></div>{demo.view}
   {match&&<><div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("uncertain")}</div><p className={styles.mono}>OHN {s(match.ohnPatientRef)}</p>
    <Table c={c} rows={(match.candidates as Row[])??[]} cols={[["id","Candidate","Candidat"],["score","Score","Score"],["status","Status","Statut"]]}/></>}

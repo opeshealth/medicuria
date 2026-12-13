@@ -68,6 +68,20 @@ class Parity(unittest.TestCase):
                     schema = op['requestBody']['content']['application/json']['schema']
                     self.assertFalse(schema['additionalProperties'])
                     self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role', 'capabilities'} & set(schema['properties']))
+    def test_administrative_sex_is_male_or_female_only(self):
+        """Owner decision 2026-12-13: two sexes. Null means not recorded; no other, unknown or intersex value."""
+        DRAFT = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/registration/RegistrationDraft.java').read_text(encoding='utf-8')
+        for op_id in ('registerPatientProvisional', 'changePatientDemographics'):
+            op = next(o for ops in SPEC['paths'].values() for o in ops.values() if o.get('operationId') == op_id)
+            sex = op['requestBody']['content']['application/json']['schema']['properties']['administrativeSex']
+            self.assertEqual(sex['enum'], ['male', 'female', None], op_id)
+        register = SPEC['paths'][BASE]['post']['responses']
+        self.assertIn('administrative_sex_required', register['422']['description'])
+        self.assertIn('MALE("male","M"), FEMALE("female","F");', DRAFT)
+        for word in ('OTHER(', 'UNKNOWN(', 'INTERSEX'):
+            self.assertNotIn(word, DRAFT.split('public enum AdministrativeSex')[1].split('public static')[0])
+        self.assertIn('case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required")', JAVA)
+
     def test_handler_drift_is_detected(self):
         mutated = JAVA.replace('"evidenceRef");', '"evidenceRef","extra");', 1)
         self.assertNotEqual(mutated, JAVA)

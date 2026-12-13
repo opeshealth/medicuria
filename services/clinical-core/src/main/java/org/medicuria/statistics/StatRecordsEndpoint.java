@@ -103,7 +103,7 @@ final class StatRecordsEndpoint {
  }
  /**
   * A breakdown: a JSON object whose keys are breakdown keys of the contract, each once, each value 1 to 120 characters with no control character.
-  * Sorted by key. Null for anything else.
+  * A sex is female or male only (the platform records two sexes; no record is ever in a third group). Sorted by key. Null for anything else.
   */
  static SortedMap<String,String> breakdown(String raw){
   if(raw==null||raw.length()>4000)return null;
@@ -116,6 +116,7 @@ final class StatRecordsEndpoint {
     if(k==null||!j.eat(':'))return null;
     String v=j.str();
     if(v==null||!StatDims.KEYS.contains(k)||v.isEmpty()||v.length()>VALUE_MAX||CONTROL.matcher(v).find()||out.putIfAbsent(k,v)!=null)return null;
+    if(k.equals("sex")&&!StatDims.SEXES.contains(v))return null;
    }while(j.eat(','));
    if(!j.eat('}'))return null;
   }

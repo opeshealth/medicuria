@@ -32,12 +32,14 @@ def sql_md5_uuid(demo_id: str) -> str:
 
 
 def person(p: dict):
-    """(date of birth, language, administrative sex, name) of a demo patient, or None when the record cannot be registered."""
+    """(date of birth, language, administrative sex or "-" when not recorded, name) of a demo patient, or None when the record cannot be registered."""
     name = re.sub(r"[^A-Za-z\u00c0-\u00ff' -]", "", str(p.get("name", "")))[:80].strip()
     dob = str(p.get("date_of_birth", ""))
     if not name or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob):
         return None
-    sex = p.get("sex") if p.get("sex") in ("male", "female", "other") else "unknown"
+    # Male or female only (owner decision 2026-12-13). Anything else, including 'other' and 'unknown' in older archives, is not recorded:
+    # written as "-", which init/seed.sh stores as NULL. Never guessed. ("-" keeps the tab-separated column; an empty field would shift it.)
+    sex = p.get("sex") if p.get("sex") in ("male", "female") else "-"
     return dob, "fr" if p.get("language") == "fr" else "en", sex, name
 
 

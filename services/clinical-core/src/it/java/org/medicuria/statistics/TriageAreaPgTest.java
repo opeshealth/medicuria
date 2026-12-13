@@ -74,6 +74,9 @@ final class TriageAreaPgTest {
   String expected="{\"indicator\":\""+indicator+"\",\"breakdown\":{"+breakdown+"},\"value\":\""+value+"\",";
   assertTrue(json.contains(expected),()->"missing "+expected+" in "+json);
  }
+ private static void noRow(String json,String indicator,String breakdown){
+  assertFalse(json.contains("{\"indicator\":\""+indicator+"\",\"breakdown\":{"+breakdown+"},"),()->"unexpected "+indicator+" "+breakdown+" in "+json);
+ }
  private static long quality(String json,String key){
   int i=json.indexOf("{\"key\":\""+key+"\"");assertTrue(i>=0,()->"no quality entry "+key+" in "+json);
   int j=json.indexOf("\"count\":",i);return Long.parseLong(json.substring(j+8,json.indexOf('}',j)));
@@ -145,7 +148,7 @@ final class TriageAreaPgTest {
 
  @Test void emergencyRegistrationsQueueEntriesAndWaitForTheBoundFacility()throws Exception{
   UUID er=point("ER");
-  UUID walkIn=patient(f.fac,"female",LocalDate.of(2000,3,10)),transfer=patient(f.fac,"male",null),routine=patient(f.fac,"male",LocalDate.of(1970,1,1));
+  UUID walkIn=patient(f.fac,"female",LocalDate.of(2000,3,10)),transfer=patient(f.fac,null,null),routine=patient(f.fac,"male",LocalDate.of(1970,1,1));
   intake(walkIn,"WALK_IN",at("07:55"));intake(transfer,"TRANSFER",at("09:00"));
   entry(walkIn,er,true,"COMPLETED",at("08:00"),at("08:10"),at("08:30"));
   entry(routine,er,false,"COMPLETED",at("08:00"),at("09:00"),at("09:30"));
@@ -154,6 +157,10 @@ final class TriageAreaPgTest {
   row(json,"triage.emergency_registrations","\"category\":\"WALK_IN\"","1");
   row(json,"triage.emergency_registrations","\"category\":\"TRANSFER\"","1");
   row(json,"triage.emergency_registrations","\"sex\":\"female\"","1");
+  // The transfer was registered in an emergency before the sex was known: in no sex row, counted as "sex not recorded" (1 + 0 + 1 = 2).
+  noRow(json,"triage.emergency_registrations","\"sex\":\"male\"");noRow(json,"triage.emergency_registrations","\"sex\":\"unknown\"");
+  assertEquals(1,quality(json,"triage.emergency_registrations_sex_not_recorded"));
+  assertEquals(0,quality(json,"triage.emergency_queue_entries_sex_not_recorded"));
   row(json,"triage.emergency_registrations","\"ageBand\":\"25-49\"","1");
   row(json,"triage.emergency_registrations","\"ageBand\":\"unknown\"","1");
   row(json,"triage.emergency_queue_entries","","1");

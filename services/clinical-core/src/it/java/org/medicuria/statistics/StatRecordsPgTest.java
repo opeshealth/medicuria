@@ -165,7 +165,7 @@ final class StatRecordsPgTest {
   UUID opd1=point(f.fac,"OPD1","Synthetic general clinic"),opd2=point(f.fac,"OPD2","Synthetic child clinic");
   UUID a=patient(f.fac,"SYNTHETIC-NAME-A","female",LocalDate.of(1990,1,1),null,"2026-03-10T07:50");
   UUID b=patient(f.fac,"SYNTHETIC-NAME-B","male",null,3,"2026-03-10T08:50");
-  UUID c=patient(f.fac,"SYNTHETIC-NAME-C","unknown",null,null,null);
+  UUID c=patient(f.fac,"SYNTHETIC-NAME-C",null,null,null,null);
   UUID removed=entry(f.fac,a,opd1,"REGISTRATION","REMOVED",false,null,"2026-03-10T08:00",null,"2026-03-10T08:40","left");
   entry(f.fac,b,opd1,"SCAN","COMPLETED",false,null,"2026-03-10T09:00","2026-03-10T09:20","2026-03-10T09:50",null);
   entry(f.fac,c,opd2,"TRIAGE","COMPLETED",true,null,"2026-03-10T10:00","2026-03-10T10:40","2026-03-10T11:00",null);
@@ -202,11 +202,15 @@ final class StatRecordsPgTest {
 
   assertEquals(Set.of(a,b,c),patients(rows("outpatient.visits_queued","clinic","OPD2")));
   assertEquals(Set.of(b),patients(rows("outpatient.visits_queued","clinic","OPD2","sex","male")),"two breakdown keys narrow together");
-  assertEquals(Set.of(c),patients(rows("outpatient.visits_queued","sex","unknown")));
+  // Two sexes only: c has no recorded sex, so c is behind no sex row; a third value selects nothing, and c's records carry sex null.
+  assertTrue(rows("outpatient.visits_queued","sex","unknown").isEmpty());assertTrue(rows("outpatient.visits_queued","sex","other").isEmpty());
+  assertFalse(patients(rows("outpatient.visits_queued","sex","female")).contains(c)||patients(rows("outpatient.visits_queued","sex","male")).contains(c));
+  for(var r:rows("outpatient.visits_queued","ageBand","unknown"))if(r.patientId().equals(c))assertNull(r.sex(),"no recorded sex is null, never a word");
   assertEquals(Set.of(b),patients(rows("outpatient.visits_queued","ageBand","1-4")));
   var estimated=rows("outpatient.visits_queued","ageBand","1-4").get(0);
   assertEquals(3,estimated.ageYears(),"an estimated age is returned when there is no date of birth");
-  assertNull(rows("outpatient.visits_queued","sex","unknown").get(0).ageYears(),"no age information stays null, never zero");
+  assertEquals(Set.of(c),patients(rows("outpatient.visits_queued","ageBand","unknown")));
+  assertNull(rows("outpatient.visits_queued","ageBand","unknown").get(0).ageYears(),"no age information stays null, never zero");
 
   var people=rows("outpatient.people_attending","clinic","OPD2");
   assertEquals(Set.of(a,b,c),patients(people));
@@ -298,13 +302,13 @@ final class StatRecordsPgTest {
   confirmed(eDead,dead,"DECEASED","2026-03-15T09:00");
   // a death outside a ward, with no diagnosis at all
   confirmed(eUncoded,uncoded,"DECEASED","2026-03-16T09:00");
-  UUID twin1=newborn(mother,"female","2026-03-10T12:00"),twin2=newborn(mother,"male","2026-03-10T12:05"),foundling=newborn(null,"unknown","2026-03-12T12:00");
+  UUID twin1=newborn(mother,"female","2026-03-10T12:00"),twin2=newborn(mother,"male","2026-03-10T12:05"),foundling=newborn(null,null,"2026-03-12T12:00");
 
   covers(sameAsAggregate(f.scoped(detail),new MortalityArea(),march),"mortality.outpatient_leading_causes","mortality.admission_leading_causes","mortality.death_leading_diagnoses","mortality.deaths",
    "mortality.diagnoses_by_certainty","mortality.deaths_without_primary_diagnosis");
   covers(sameAsAggregate(f.scoped(detail),new MaternityArea(),march),"maternity.newborns_registered","maternity.women_with_newborn_registered");
   covers(sameAsAggregate(f.scoped(detail),new ClinicalQualityArea(),march),"quality.discharged_without_confirmed_outcome","quality.outcome_without_primary_diagnosis","quality.diagnoses_with_local_code",
-   "quality.outcomes_awaiting_confirmation_48h","quality.newborn_without_mother_link","quality.registration_unknown_sex","quality.registration_no_age_information");
+   "quality.outcomes_awaiting_confirmation_48h","quality.newborn_without_mother_link","quality.registration_sex_not_recorded","quality.registration_no_age_information");
 
   assertEquals(Set.of(dead,uncoded),patients(rows("mortality.deaths")));
   assertEquals(Set.of(dead),patients(rows("mortality.deaths","category","INPATIENT")));

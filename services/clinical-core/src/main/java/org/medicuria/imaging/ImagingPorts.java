@@ -64,7 +64,7 @@ public final class ImagingPorts {
   /** @param patientName null when the patient is not identified by name; the entry then shows an unknown name and the Patient ID stays decisive */
   record WorklistEntry(UUID requestId,String accessionNumber,UUID patientId,Map<String,String> externalIds,String patientName,LocalDate birthDate,org.medicuria.registration.RegistrationDraft.AdministrativeSex patientSex,String modalityCode,String procedureCode,String procedureDisplay,
     String resourceRef,Instant scheduledAt){
-   public WorklistEntry{externalIds=Map.copyOf(externalIds);if(patientSex==null)patientSex=org.medicuria.registration.RegistrationDraft.AdministrativeSex.UNKNOWN;}
+   public WorklistEntry{externalIds=Map.copyOf(externalIds);} // patientSex null: no sex recorded (sent empty, DICOM Type 2)
    @Override public String toString(){return "Worklist entry "+requestId;}
   }
   void publish(TrustedAccessContext actor,WorklistEntry entry);

@@ -86,11 +86,9 @@
                     "enum": [
                       "male",
                       "female",
-                      "other",
-                      "unknown",
                       null
                     ],
-                    "description": "HL7 FHIR AdministrativeGender. Absent or null is stored as unknown; never inferred. Sent to imaging worklists as DICOM PatientSex (M, F, O, empty)."
+                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required while the facility rule workflowRules.registration.sex_required is on (default); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
                   }
                 }
               }
@@ -115,6 +113,9 @@
           },
           "201": {
             "description": "Provisional patient created"
+          },
+          "422": {
+            "description": "administrative_sex_required: no sex was given while the facility rule workflowRules.registration.sex_required is on (default). Nothing was written; the same command id may be retried with a sex."
           },
           "413": {
             "description": "Body too large"
@@ -310,11 +311,9 @@
                     "enum": [
                       "male",
                       "female",
-                      "other",
-                      "unknown",
                       null
                     ],
-                    "description": "HL7 FHIR AdministrativeGender. Absent or null is stored as unknown; never inferred. Sent to imaging worklists as DICOM PatientSex (M, F, O, empty)."
+                    "description": "Sex: male or female only (owner decision 2026-12-13). Absent or null means not recorded (stored as NULL), never inferred and never a third value. Registration refuses a missing sex with 422 administrative_sex_required while the facility rule workflowRules.registration.sex_required is on (default); a demographics change refuses to clear a recorded sex with the same code. Any other value is 400 invalid_request. Sent to imaging worklists as DICOM PatientSex M or F, empty when not recorded."
                   }
                 }
               }
@@ -344,7 +343,7 @@
             "description": "Stale revision, command id reused, merged patient or verified identity needing a correction"
           },
           "422": {
-            "description": "Invalid reason or implausible birth date"
+            "description": "Invalid reason, implausible birth date, or administrative_sex_required (a recorded sex cannot be cleared)"
           }
         }
       }

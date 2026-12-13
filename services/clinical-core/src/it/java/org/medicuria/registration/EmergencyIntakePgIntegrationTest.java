@@ -62,6 +62,8 @@ final class EmergencyIntakePgIntegrationTest {
   assertEquals("1",str("SELECT revision::text FROM patient_master_index WHERE patient_id=?",r.patientId()));
   assertEquals("UNKNOWN",str("SELECT birth_information_status FROM patient_registration_demographics WHERE patient_id=?",r.patientId()),"no invented identity");
   assertNull(str("SELECT legal_name FROM patient_registration_demographics WHERE patient_id=?",r.patientId()));
+  // Emergency intake may leave the sex not recorded (NULL) while the facility rule registration.sex_required is on (its default): never 'unknown'.
+  assertNull(str("SELECT administrative_sex FROM patient_registration_demographics WHERE patient_id=?",r.patientId()),"sex not recorded, nothing invented");
   assertEquals(1L,rows("patient_registration_audit",r.patientId()));
   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.registered.provisional' AND delivered_at IS NULL",r.patientId()));
   assertEquals(1L,rows("patient_registration_command_claim",r.patientId()));

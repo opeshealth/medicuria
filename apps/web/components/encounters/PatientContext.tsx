@@ -4,7 +4,7 @@ import {CalendarSearch,UserRoundPen} from "lucide-react";
 import {Panel,PatientBanner} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker,type EncounterRow} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus as usePatientSafetyFlag} from "../../lib/allergies/use-patient-allergy";
-import {ageYears,recordNumber,sexLabel} from "../../lib/registry/patient-search";
+import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {uuid} from "../../lib/clinical-bff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 
@@ -75,8 +75,8 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
    <PatientPicker id={idPrefix+"-patient"} lang={lang} value={patient} onChange={id=>onChange({patient:id,encounter:""})}/>
   </fieldset>
  </Panel>;
- const sex=who?.sex?sexLabel(who.sex,lang):"";
- const demographics=[who?.age!=null?who.age+" "+t.years:"",sex&&sex!=="—"?sex:""].filter(Boolean).join(" · ");
+ const sex=sexShort(who?.sex,lang);
+ const demographics=[who?.age!=null?who.age+" "+t.years:"",sex].filter(Boolean).join(" · ");
  const changeVisit=!lockVisit&&visitRequired&&uuid.test(encounter)&&<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient,encounter:""})}><CalendarSearch className="icon-md" aria-hidden="true"/>{t.changeVisit}</button>;
  const change=<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient:"",encounter:""})}><UserRoundPen className="icon-md" aria-hidden="true"/>{t.change}</button>;
  // The page's own card names the patient, so the compact row adds no second banner (owner design 2026-12-12: no duplicates).

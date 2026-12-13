@@ -100,22 +100,24 @@ public final class TriageArea implements StatArea {
  /** One intake row per emergency registration: total, by arrival mode (a coded value, as category), by sex and by age at the registration date. */
  private static void emergencyRegistrations(Connection c,StatPeriod p,StatResult r)throws SQLException{
   String sql="SELECT x.mode,x.sex,"+StatDims.ageBandSql("x.dob","x.est","x.ev")+",count(*) FROM ("
-   +"SELECT i.arrival_mode AS mode,COALESCE(d.administrative_sex,'unknown') AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(i.created_at AT TIME ZONE ?)::date AS ev"
+   +"SELECT i.arrival_mode AS mode,d.administrative_sex AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(i.created_at AT TIME ZONE ?)::date AS ev"
    +" FROM m03_emergency_intakes i LEFT JOIN patient_registration_demographics d ON d.tenant_id=i.tenant_id AND d.patient_id=i.patient_id"
    +" WHERE i.created_at>=? AND i.created_at<?) x GROUP BY 1,2,3";
-  long total=0;Map<String,Long> mode=new TreeMap<>(),sex=new TreeMap<>(),band=new TreeMap<>();
+  long total=0,noSex=0;Map<String,Long> mode=new TreeMap<>(),sex=new TreeMap<>(),band=new TreeMap<>();
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(OutpatientArea.TIMEOUT);OutpatientArea.bind(s,p.zone().getId(),p.start(),p.endExclusive());
    try(ResultSet q=s.executeQuery()){
     while(q.next()){
      long n=q.getLong(4);total+=n;
-     mode.merge(q.getString(1),n,Long::sum);sex.merge(StatDims.sex(q.getString(2)),n,Long::sum);band.merge(OutpatientArea.band(q.getString(3)),n,Long::sum);
+     mode.merge(q.getString(1),n,Long::sum);noSex+=OutpatientArea.sexRow(sex,q.getString(2),n);band.merge(OutpatientArea.band(q.getString(3)),n,Long::sum);
     }
    }
   }
   Map<String,Map<String,Long>> by=new LinkedHashMap<>();
   by.put("category",mode);by.put("sex",sex);by.put("ageBand",band);
   OutpatientArea.emit(r,"triage.emergency_registrations",total,by);
+  // An emergency patient may be registered before the sex is known: those intakes are counted here until it is recorded.
+  OutpatientArea.sexNotRecorded(r,"triage.emergency_registrations",noSex);
  }
 
  /** Triage step counts through the counts-only function, or not captured when this role may not call it. The check runs first so a refusal never aborts the transaction. */

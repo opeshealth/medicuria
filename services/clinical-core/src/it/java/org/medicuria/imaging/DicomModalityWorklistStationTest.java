@@ -20,10 +20,12 @@ final class DicomModalityWorklistStationTest {
   return new ImagingPorts.ModalityWorklistPort.WorklistEntry(UUID.randomUUID(),"000000000001",UUID.randomUUID(),Map.of(),"Synthetic Patient",LocalDate.of(1990,5,17),sex,"CT","CT-HEAD","CT head",station,Instant.parse("2026-12-03T08:00:00Z"));
  }
 
- @Test void patientSexCarriesTheRegisteredAdministrativeSexAndStaysEmptyWhenUnknown(){
+ @Test void patientSexIsMOrFAndStaysEmptyWhenNoSexIsRecorded(){
   var w=worklist(null);
   var S=org.medicuria.registration.RegistrationDraft.AdministrativeSex.class.getEnumConstants();
-  Map<String,String> expected=Map.of("MALE","M","FEMALE","F","OTHER","O","UNKNOWN","");
+  // Two sexes only (owner decision 2026-12-13): the enum has exactly MALE and FEMALE, so O (other) can never be sent.
+  assertEquals(2,S.length);
+  Map<String,String> expected=Map.of("MALE","M","FEMALE","F");
   for(var sex:S)assertEquals(expected.get(sex.name()),w.tags(entry("CT-ROOM-1",sex)).get("PatientSex"),sex.name());
   // Type 2: the attribute is always present, empty when nothing was recorded.
   var tags=w.tags(entry("CT-ROOM-1",null));

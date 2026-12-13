@@ -13,7 +13,7 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { failText, Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
 import { searchPatient } from '../../src/g5/triageFlow';
 import {
-  casualtyBoard, casualtyCommand, casualtyRegister, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, TAG_TEXT, TAGS,
+  casualtyBoard, casualtyCommand, casualtyRegister, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, sexText, TAG_TEXT, TAGS,
   type Casualty, type CasualtyBoardView, type CasualtyCommand, type Disposition, type Sex, type TriageTag,
 } from '../../src/emergency/api';
 
@@ -70,7 +70,8 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
   const s = S[lang];
   const k = useKit(true);
   const [tag, setTag] = useState<TriageTag | null>(null);
-  const [sex, setSex] = useState<Sex>('UNKNOWN');
+  // No sex is preselected: quick entry may leave it empty until it is known (tap the chosen value again to clear it).
+  const [sex, setSex] = useState<Sex | null>(null);
   const [age, setAge] = useState('');
   const [desc, setDesc] = useState('');
   const [cmd, setCmd] = useState<string | null>(null);
@@ -87,7 +88,7 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
     setCmd(commandId); setBusy(true); setMsg(null);
     try {
       const c = await casualtyRegister({ triageTag: tag, sex, estimatedAge: n, description: desc.trim() }, commandId);
-      setCmd(null); setTag(null); setSex('UNKNOWN'); setAge(''); setDesc(''); setMsg({ ok: true, text: s.added(c.tag) }); reload();
+      setCmd(null); setTag(null); setSex(null); setAge(''); setDesc(''); setMsg({ ok: true, text: s.added(c.tag) }); reload();
     } catch (e) { setMsg({ ok: false, text: failText(e, lang) }); } finally { setBusy(false); }
   }
 
@@ -103,7 +104,7 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
           <AppText variant="secondary" color={k.soft}>{s.tag}</AppText>
           <Choice values={TAGS} value={tag} text={TAG_TEXT[lang]} onPick={edit(setTag)} />
           <AppText variant="secondary" color={k.soft}>{s.sex}</AppText>
-          <Choice values={SEXES} value={sex} text={SEX_TEXT[lang]} onPick={edit(setSex)} />
+          <Choice values={SEXES} value={sex} text={SEX_TEXT[lang]} onPick={edit((v: Sex) => setSex((cur) => (cur === v ? null : v)))} />
           <KField k={k} label={s.age} value={age} onChangeText={edit(setAge)} keyboardType="number-pad" maxLength={3} />
           <KField k={k} label={s.describe} value={desc} onChangeText={edit(setDesc)} maxLength={200} />
           <KButton k={k} label={s.add} onPress={() => void add()} loading={busy} disabled={!tag || !ageOk} height={48} />
@@ -117,7 +118,7 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
             <View key={c.casualtyId} style={{ gap: space(2) }}>
               <ListRow
                 title={`${c.tag} · ${TAG_TEXT[lang][c.triageTag]}`}
-                subtitle={[SEX_TEXT[lang][c.sex], c.estimatedAge != null ? s.age2(c.estimatedAge) : null, c.patientId ? s.linked : s.unknown, c.description].filter(Boolean).join(' · ')}
+                subtitle={[sexText(c.sex, lang), c.estimatedAge != null ? s.age2(c.estimatedAge) : null, c.patientId ? s.linked : s.unknown, c.description].filter(Boolean).join(' · ')}
                 values={[{ label: s.moved, value: `${DISPOSITION_TEXT[lang][c.disposition]}${c.dispositionDetail ? ` (${c.dispositionDetail})` : ''}` }, { label: '', value: when(c.updatedAt) }]}
                 actions={b.canRecord ? <RowAction icon={open === c.casualtyId ? "close" : "edit"} label={open === c.casualtyId ? s.close : s.open} onPress={() => setOpen(open === c.casualtyId ? null : c.casualtyId)} /> : undefined}
               />

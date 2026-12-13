@@ -173,6 +173,9 @@ final class StatRecordsHttpPgTest {
   // Fields outside the contract, malformed fields.
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&patientId="+a)),400,"invalid_request");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued","{\"patient\":\"x\"}",REASON,null)),400,"invalid_breakdown");
+  // Two sexes only: a third sex value is refused, it is never a group of records.
+  for(String third:List.of("unknown","other","intersex","U"))
+   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued","{\"sex\":\""+third+"\"}",REASON,null)),400,"invalid_breakdown");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&cursor=AAAA")),400,"invalid_cursor");
   is(get(DETAIL,PATH+"/outpatient/records"+query("outpatient.visits_queued",null,REASON,"&limit=201")),400,"invalid_limit");
   is(get(DETAIL,PATH+"/outpatient/records"+query("Outpatient visits",null,REASON,null)),400,"invalid_indicator");
@@ -189,16 +192,17 @@ final class StatRecordsHttpPgTest {
   for(var r:List.of(rate,triage))assertFalse(r.body().contains("\"rows\""));
 
   var audit=audits();
-  assertEquals(14,audit.size(),"every refusal is audited");
+  assertEquals(18,audit.size(),"every refusal is audited");
   assertEquals("DENIED",audit.get(0).outcome());assertEquals("permission_denied",audit.get(0).code());assertEquals(reader,audit.get(0).actor());
   assertEquals("outpatient.visits_queued",audit.get(0).indicator(),"a refusal still records what was asked");
   assertEquals(REASON,audit.get(0).reason());
   assertEquals("reason_required",audit.get(1).code());assertNull(audit.get(1).reason());
   assertEquals("too short",audit.get(2).reason(),"a short reason is kept as typed");
   assertNull(audit.get(3).reason(),"a reason that cannot be stored is not stored");
-  for(int i=1;i<9;i++)assertEquals("INVALID",audit.get(i).outcome());
-  for(int i=9;i<14;i++)assertEquals("NOT_AVAILABLE",audit.get(i).outcome());
-  assertEquals("restricted_source",audit.get(13).code());
+  for(int i=1;i<13;i++)assertEquals("INVALID",audit.get(i).outcome());
+  for(int i=13;i<18;i++)assertEquals("NOT_AVAILABLE",audit.get(i).outcome());
+  for(int i=6;i<10;i++)assertEquals("invalid_breakdown",audit.get(i).code(),"a third sex value is refused and audited");
+  assertEquals("restricted_source",audit.get(17).code());
   for(Audit r:audit){assertNull(r.total());assertEquals(0,r.rows());}
  }
 

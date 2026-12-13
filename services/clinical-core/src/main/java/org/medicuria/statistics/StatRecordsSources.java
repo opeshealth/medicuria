@@ -255,7 +255,7 @@ final class StatRecordsSources {
   add("quality.newborn_without_mother_link","patient","",
    "SELECT r.tenant_id,r.patient_id::text AS record_id,r.recorded_at AS occurred_at,r.patient_id,NULL::text AS place,NULL::text AS status FROM patient_provisional_reasons r CROSS JOIN p"
    +" WHERE r.reason='NEWBORN' AND r.mother_patient_id IS NULL AND r.recorded_at>=p.s AND r.recorded_at<p.e");
-  add("quality.registration_unknown_sex","patient","",PERSON+"g.administrative_sex='unknown' AND g.recorded_at>=p.s AND g.recorded_at<p.e");
+  add("quality.registration_sex_not_recorded","patient","",PERSON+"g.administrative_sex IS NULL AND g.recorded_at>=p.s AND g.recorded_at<p.e");
   add("quality.registration_no_age_information","patient","",PERSON+"g.birth_information_status='UNKNOWN' AND g.recorded_at>=p.s AND g.recorded_at<p.e");
 
   // ---- laboratory

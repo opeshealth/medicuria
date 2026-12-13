@@ -102,7 +102,7 @@ export function PatientDemographicsCard({patientId,entryId,encounterId,lang}:{pa
   <dl className={styles.facts}>
    <div><dt>{t.name}</dt><dd>{d.legalName??t.notRecorded}</dd></div>
    <div><dt>{t.age}</dt><dd>{age}</dd></div>
-   <div><dt>{t.sex}</dt><dd>{d.administrativeSex?sexLabel(d.administrativeSex,lang):t.notRecorded}</dd></div>
+   <div><dt>{t.sex}</dt><dd>{sexLabel(d.administrativeSex,lang)}</dd></div>
    <div><dt>{t.dob}</dt><dd>{d.dateOfBirth??t.notRecorded}</dd></div>
    <div><dt><Languages aria-hidden="true" className="icon-sm"/> {t.language}</dt><dd>{d.language??t.notRecorded}</dd></div>
    <div><dt>{t.identity}</dt><dd>{identity}</dd></div>

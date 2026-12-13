@@ -46,7 +46,11 @@ Nothing here returns a patient name, phone, record number, patient id, encounter
   - Breakdown keys (use only these): `service`, `ward`, `clinic`, `ageBand`, `sex`, `outcome`, `category`, `code`, `codeSystem`,
     `modality`, `priority`, `product`, `unit`, `currency`, `payer`, `facility`, `status`, `date`, `rank`.
   - Age bands (age at the event date): `0-28d`, `29d-11m`, `1-4`, `5-14`, `15-24`, `25-49`, `50-64`, `65+`, `unknown`.
-  - Sex: `female`, `male`, `other`, `unknown`.
+  - Sex: `female`, `male`. These are the only two values (owner decision 2026-12-13). A record with no recorded sex (allowed only on the
+    emergency and quick-entry registration paths, to be completed later) is in no sex row and is never shown as a sex: for every indicator
+    with a sex breakdown the area writes the quality entry `<indicator>_sex_not_recorded` (zero included), so female + male + not recorded
+    = the total. Registrations use `outpatient.registration_sex_not_recorded`; the facility-wide check is `quality.registration_sex_not_recorded`.
+    The records endpoint refuses any other sex value as `invalid_breakdown` and returns `"sex": null` for a record with no recorded sex.
   - `status`:
     - `OBSERVED`: counted from records; `"0"` is a real zero.
     - `MISSING`: a record that should exist is absent or incomplete, so the figure cannot be trusted (value null).

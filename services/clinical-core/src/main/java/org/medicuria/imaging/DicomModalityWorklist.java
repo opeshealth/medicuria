@@ -90,8 +90,8 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   String name=e.patientName()==null?"":text(e.patientName(),64);
   out.put("PatientName",name.isEmpty()?"UNKNOWN":name);
   out.put("PatientBirthDate",e.birthDate()==null?"":DATE.format(e.birthDate()));
-  // DICOM Type 2: present always, empty when the registered administrative sex is unknown.
-  out.put("PatientSex",e.patientSex().dicom());
+  // DICOM Type 2: present always; M or F, empty when no sex is recorded (never O or another invented value).
+  out.put("PatientSex",org.medicuria.registration.RegistrationDraft.AdministrativeSex.dicomOf(e.patientSex()));
   out.put("RequestedProcedureID",e.accessionNumber());
   out.put("RequestedProcedureDescription",text(e.procedureDisplay(),64));
   // The study reference the scanner stores the images under (0020,000D, Type 1 in the Requested Procedure module). Acquisition takes the same value, so nobody types it.

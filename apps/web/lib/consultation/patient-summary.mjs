@@ -74,7 +74,8 @@ export function rowIdentified(entry,nameLoading){
  return !nameLoading||queueNumberText(entry)!==null;
 }
 
-const SEX={male:["Male","Homme"],female:["Female","Femme"],other:["Other","Autre"],unknown:["Unknown","Inconnu"]};
+/** Biological sex: male or female only. A missing or any other value is left out of the row, never shown as a sex. */
+const SEX={male:["Male","Homme"],female:["Female","Femme"]};
 /**
  * The facts a doctor's queue row shows next to the name (owner flow 2026-12-09, step 5): queue number, age, sex. Each part is left out when the
  * server did not send it (a registry outage never prints a wrong value). Waiting time and priority are shown by the row itself.

@@ -15,7 +15,7 @@ const C:Record<string,[string,string]>={
  READ:["Read","Lu"],UNAVAILABLE:["Unavailable","Indisponible"],RECEIVED:["Received","Reçu"],STORED_ONLY:["Stored only","Conservé seulement"],MISMATCH:["Mismatch","Écart"],MATCH:["Match","Concordance"],DIFFERENCE:["Difference","Écart"],
  REDRIVE:["Send again","Renvoyer"],REQUEST_REVISION:["Ask the source for a revision","Demander une révision à la source"],CLOSE:["Close","Clore"],
  MEDICURIA_DIRECT:["Medicuria direct","Medicuria direct"],OHN_PROXY:["Through OHN","Par OHN"],EXISTING_HMIS:["Existing health information system","Système d'information sanitaire existant"],
- female:["Female","Féminin"],male:["Male","Masculin"],intersex:["Intersex","Intersexe"],en:["English","Anglais"],fr:["French","Français"],
+ female:["Female","Féminin"],male:["Male","Masculin"],en:["English","Anglais"],fr:["French","Français"],
  ISSUER_CONFIRMED:["Confirmed by the issuer","Confirmé par l'émetteur"],DOCUMENT_VERIFIED:["Document checked","Document vérifié"],DEMOGRAPHIC_ONLY:["Demographics only","Données démographiques seulement"],
  MANUAL:["Manual","Manuel"],EVENT:["Event","Événement"],DIAGNOSIS:["Diagnosis","Diagnostic"],LAB:["Laboratory","Laboratoire"],true:["Yes","Oui"],false:["No","Non"],
  CLASSIFY:["Classify","Classer"],CORRECT:["Correct","Corriger"],RETRACT:["Retract","Rétracter"],REOPEN:["Reopen","Rouvrir"],

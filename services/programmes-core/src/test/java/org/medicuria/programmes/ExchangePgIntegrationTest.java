@@ -752,6 +752,9 @@ class ExchangePgIntegrationTest {
   assertEquals("second_person_required",code(()->g.decideLink(maker,k(),id(link),new LinkDecision(v(link),"APPROVE","Same person"))));
   g.decideLink(checker,k(),id(link),new LinkDecision(v(link),"APPROVE","Synthetic check"));
   var match=h.match(maker,new HealthIds.Demographics("Ada","Synthetic",LocalDate.of(1990,1,1),"female",null));
+  // Biological sex has two values: anything else is refused before OHN is asked.
+  for(String notASex:List.of("intersex","unknown","other","U"))
+   assertEquals("invalid_field",code(()->h.match(maker,new HealthIds.Demographics("Ada","Synthetic",LocalDate.of(1990,1,1),notASex,null))),notASex);
   assertEquals(false,match.get("certain"));assertEquals(1,((List<?>)match.get("candidates")).size());
   assertEquals("health_id_already_linked",code(()->h.request(maker,k(),new HealthIds.IssueRequest(patient,k(),k(),"fr","Synthetic request"))));
   peer.failWith=503;

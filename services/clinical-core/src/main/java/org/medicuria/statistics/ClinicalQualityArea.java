@@ -38,8 +38,9 @@ public final class ClinicalQualityArea implements StatArea {
    MortalityArea.scalar(c,"SELECT count(*) FROM (SELECT 1 FROM consultation_queue_entries WHERE state<>'REMOVED' AND queued_at>=? AND queued_at<? GROUP BY patient_id,point_id,(queued_at AT TIME ZONE ?)::date HAVING count(*)>1) x",
     from,to,p.zone().getId()));
 
-  add(r,"quality.registration_unknown_sex","Patient registrations with unknown sex","Enregistrements de patients de sexe inconnu","PEOPLE",
-   MortalityArea.scalar(c,"SELECT count(*) FROM patient_registration_demographics WHERE administrative_sex='unknown' AND recorded_at>=? AND recorded_at<?",from,to));
+  // No sex recorded yet (the emergency and quick-entry paths allow it, to be completed later). Never a third sex: an empty field.
+  add(r,"quality.registration_sex_not_recorded","Patient registrations with sex not recorded","Enregistrements de patients dont le sexe n'est pas renseigné","PEOPLE",
+   MortalityArea.scalar(c,"SELECT count(*) FROM patient_registration_demographics WHERE administrative_sex IS NULL AND recorded_at>=? AND recorded_at<?",from,to));
 
   add(r,"quality.registration_no_age_information","Patient registrations with no date of birth and no estimated age","Enregistrements de patients sans date de naissance ni âge estimé","PEOPLE",
    MortalityArea.scalar(c,"SELECT count(*) FROM patient_registration_demographics WHERE birth_information_status='UNKNOWN' AND recorded_at>=? AND recorded_at<?",from,to));

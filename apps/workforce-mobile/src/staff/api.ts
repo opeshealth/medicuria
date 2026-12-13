@@ -76,7 +76,7 @@ export const ticketOf = (r: MxQueueRow) => String(r.queueNumber ?? r.pointCode ?
 export const rowLabel = (r: MxQueueRow) => {
   const sex = (r.administrativeSex ?? '').toUpperCase();
   return [r.queueNumber != null ? `No. ${r.queueNumber}` : 'Patient', r.ageYears != null ? `${r.ageEstimated ? '~' : ''}${r.ageYears} y` : null,
-    sex === 'FEMALE' ? 'F' : sex === 'MALE' ? 'M' : sex ? sex.charAt(0) : null].filter(Boolean).join(' · ');
+    sex === 'FEMALE' ? 'F' : sex === 'MALE' ? 'M' : null].filter(Boolean).join(' · ');
 };
 export const pointRoom = (p: MxPoint): ServerRoom => ({ id: p.pointId, name: p.nameEn, door: p.code });
 

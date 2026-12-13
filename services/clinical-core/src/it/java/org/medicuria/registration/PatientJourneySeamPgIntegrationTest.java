@@ -60,7 +60,7 @@ final class PatientJourneySeamPgIntegrationTest {
  private PatientExistence existence(TrustedAccessContext a){return new PatientExistence(scopedFor(a));}
  private static TrustedClinicalAccessEvidence proof(TrustedAccessContext c,UUID p){Instant n=Instant.now();return new TrustedClinicalAccessEvidence(c.tenantId(),c.facilityId(),c.actorId(),p,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,c.capabilities());}
  private UUID register(TrustedAccessContext a,String name)throws Exception{
-  var draft=new RegistrationDraft(name,LocalDate.of(1988,3,9),null,RegistrationDraft.BirthInformation.KNOWN,"fr",true);
+  var draft=new RegistrationDraft(name,LocalDate.of(1988,3,9),null,RegistrationDraft.BirthInformation.KNOWN,"fr",true,RegistrationDraft.AdministrativeSex.FEMALE);
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],draft,Instant.now());
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(a)).create(a,cmd,true,true,true,false,Instant.now()).state());
   return cmd.patientId();

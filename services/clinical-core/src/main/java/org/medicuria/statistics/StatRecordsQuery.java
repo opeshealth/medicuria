@@ -14,7 +14,7 @@ import java.util.*;
  * transaction it rolls back. Request text reaches the statement only as bound values; the SQL itself is built from constants of this package.
  *
  * Demographics come from patient_registration_demographics exactly as the aggregates join it (tenant and patient): a patient registered at another
- * facility has no readable row, so name and age stay null and sex is "unknown". The Health ID is not returned: clinical-core holds identifiers only
+ * facility has no readable row, so name, age and sex stay null. A sex is female or male, or null when none is recorded. The Health ID is not returned: clinical-core holds identifiers only
  * as encrypted attribute envelopes (V031), which plain SQL cannot open.
  */
 final class StatRecordsQuery {
@@ -24,8 +24,8 @@ final class StatRecordsQuery {
  static final Map<String,String> COLUMNS=Map.ofEntries(Map.entry("clinic","b_clinic"),Map.entry("category","b_category"),Map.entry("ward","b_ward"),Map.entry("outcome","b_outcome"),
   Map.entry("code","b_code"),Map.entry("codeSystem","b_code_system"),Map.entry("modality","b_modality"),Map.entry("priority","b_priority"),Map.entry("status","b_status"),
   Map.entry("sex","sex"),Map.entry("ageBand","age_band"));
- /** StatDims.sex over the values the column may hold (V211). */
- private static final String SEX="(CASE WHEN d.administrative_sex IN ('female','male','other') THEN d.administrative_sex ELSE 'unknown' END)";
+ /** StatDims.sex over the values the column may hold (V211, V505): female or male, otherwise null (not recorded). */
+ private static final String SEX="(CASE WHEN d.administrative_sex IN ('female','male') THEN d.administrative_sex END)";
 
  record Row(String recordType,String recordId,Instant occurredAt,UUID patientId,String healthId,String patientName,String sex,Integer ageYears,String place,String status){}
  record Page(long total,List<Row> rows,String nextCursor){}
@@ -53,7 +53,9 @@ final class StatRecordsQuery {
   for(String key:keys){
    String column=COLUMNS.get(key);
    if(column==null||!source.dims().contains(key))throw new IllegalArgumentException("breakdown key has no column for this source: "+key);
-   // The aggregates publish a missing value as "unknown"; the same word selects those records here.
+   // Sex is only ever female or male (the endpoint refuses any other value): a record with no recorded sex is in no sex row, so it never matches.
+   if(key.equals("sex")){filters.append(" AND k.sex=?");continue;}
+   // The aggregates publish another missing value as "unknown"; the same word selects those records here.
    filters.append(" AND COALESCE(k.").append(column).append(",'unknown')=?");
   }
   return "WITH p AS (SELECT ?::timestamptz AS s,?::timestamptz AS e,?::timestamptz AS cut,?::text AS z), src AS ("+source.sql()+"),"

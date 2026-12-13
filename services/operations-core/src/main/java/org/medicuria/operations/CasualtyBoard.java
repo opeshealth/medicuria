@@ -12,12 +12,14 @@ import tools.jackson.databind.json.JsonMapper;
  * casualty under the next tag number of that declaration, sets and changes the triage tag, links the patient once identified and records
  * where the casualty went. Reading needs m29:casualty_read, m29:casualty_record or m29:emergency_declare; every change needs
  * m29:casualty_record. Each change is optimistic (expectedVersion), carries one command id (a replay with the same intent returns the same
- * casualty; a different intent is idempotency_collision) and adds a permanent event with who and when.
+ * casualty; a different intent is idempotency_collision) and adds a permanent event with who and when. Quick entry may leave the sex empty;
+ * once the casualty is identified the patient record holds it.
  */
 @Service
 public final class CasualtyBoard {
  public static final List<String> TAGS=List.of("IMMEDIATE","DELAYED","MINIMAL","EXPECTANT","DEAD");
- public static final List<String> SEXES=List.of("MALE","FEMALE","UNKNOWN");
+ /** Male or female (V510). A casualty registered before the sex is known has none (null): "not recorded" is not a sex. */
+ public static final List<String> SEXES=List.of("MALE","FEMALE");
  public static final List<String> DISPOSITIONS=List.of("IN_DEPARTMENT","THEATRE","WARD","INTENSIVE_CARE","TRANSFERRED","DISCHARGED","DIED");
  public static final List<String> ACTIONS=List.of("TRIAGE","IDENTIFY","DISPOSITION","DESCRIBE");
  private static final String T="medicuria_operations.m29_casualties",E="medicuria_operations.m29_casualty_events";
@@ -39,7 +41,7 @@ public final class CasualtyBoard {
  static void checkRegister(Register r){
   if(r==null||r.commandId()==null)throw new IllegalArgumentException("command");
   if(!TAGS.contains(r.triageTag()))throw new IllegalArgumentException("tag");
-  if(!SEXES.contains(r.sex()))throw new IllegalArgumentException("sex");
+  if(r.sex()!=null&&!SEXES.contains(r.sex()))throw new IllegalArgumentException("sex");
   if(r.estimatedAge()!=null&&(r.estimatedAge()<0||r.estimatedAge()>120))throw new IllegalArgumentException("age");
   text(r.description(),200);
  }
@@ -115,7 +117,7 @@ public final class CasualtyBoard {
     " WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
    if(!replay.isEmpty()){
     var ev=replay.getFirst();
-    if(!"REGISTER".equals(ev.get("action"))||!r.triageTag().equals(ev.get("tag"))||!r.sex().equals(ev.get("sex"))
+    if(!"REGISTER".equals(ev.get("action"))||!r.triageTag().equals(ev.get("tag"))||!Objects.equals(r.sex(),ev.get("sex"))
        ||!Objects.equals(r.estimatedAge()==null?null:String.valueOf(r.estimatedAge()),ev.get("age"))||!Objects.equals(text(r.description(),200),ev.get("description")))
      throw new WorkflowViolation("idempotency_collision");
     return one(a,(UUID)ev.get("casualty_id"));

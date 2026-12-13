@@ -210,5 +210,58 @@
     }
    }
   }
+ },
+ {
+  "key": "workflowRules.registration.sex_required",
+  "module": "M01",
+  "labelEn": "Patient's sex (male or female) required at registration",
+  "labelFr": "Sexe du patient (masculin ou féminin) obligatoire à l'enregistrement",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/registration.sex_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-13 (the platform has two sexes, male and female; every blocker is a hospital setting): On: standard registration records the patient's sex, male or female. Off: it may be left not recorded and completed later. Emergency intake never needs it. Not recorded is never a third value.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: standard registration records the patient's sex, male or female. Off: it may be left not recorded and completed later. Emergency registration never needs it.",
+  "helpFr": "Activé : l'enregistrement standard exige le sexe du patient, masculin ou féminin. Désactivé : il peut rester non renseigné et être complété plus tard. L'enregistrement en urgence ne l'exige jamais.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "registration_sex_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "registration.sex_required"
+    }
+   }
+  }
  }
 ]
