@@ -58,3 +58,4 @@ ExpensePgTest
 InvoiceAdjustmentPgTest
 LedgerReportPgTest
 CasualtySexPgTest
+DepositPgTest
