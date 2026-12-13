@@ -72,7 +72,8 @@ test("the doctor's lists live on the encounter worklist and notes to sign on cli
 
 test("the drawn sidebar puts Stock requests under Help, resolved like any drawn item",()=>{
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
- assert.deepEqual(nav.drawn.R01.after,[{en:"Stock requests",fr:"Demandes de stock",icon:"Package",ids:["M22-S03"]}]);
+ // 2026-12-13: Stock requests opens the drawn department page (files 1 to 6), shown to holders of the request permission.
+ assert.deepEqual(nav.drawn.R01.after,[{en:"Stock requests",fr:"Demandes de stock",icon:"Package",href:"/workforce/stock-requests"}]);
  assert.deepEqual(nav.drawn.R01.sections.flatMap(s=>s.items.map(i=>i.en)),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","My workday","Tasks","Team & roster","Reports","Handover","Incidents"]);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.match(shell,/const drawnAfter=drawn\?\.after\?\.flatMap\(drawnItem\)\?\?\[\];/);

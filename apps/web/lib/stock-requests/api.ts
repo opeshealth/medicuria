@@ -1,0 +1,107 @@
+/**
+ * Department stock requests (M22, record type DEPT_REQUEST): typed calls through the operations proxy.
+ * Contract: contracts/openapi/medicuria-operations-m22-stock-requests-v1.json. The web holds no rule: every status, quantity, number,
+ * permission and unit membership comes from the server, and every refusal is the server's own code.
+ * Every write carries a commandId (one per intent, kept for a retry after a lost reply) and the expectedVersion last read.
+ */
+import {OperationsError,call} from "../facility-configuration/api";
+
+export {OperationsError};
+
+export const REQUEST_STATUSES=["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","REJECTED","PICKED","ISSUED","PART_ISSUED","RECEIVED","CANCELLED"] as const;
+export type RequestStatus=(typeof REQUEST_STATUSES)[number];
+export const PRIORITIES=["ROUTINE","URGENT","EMERGENCY"] as const;
+export type Priority=(typeof PRIORITIES)[number];
+export type UnitRole="REQUESTER"|"HEAD";
+
+export type RefusalCode="cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
+ |"invalid_stock_request"|"invalid_transition"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
+ |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"short_reason_required"|"stale_stock_balance"
+ |"stale_version"|"stock_not_released";
+
+export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[]};
+export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:string|null;stockClass:string;available:number};
+export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
+ requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number};
+export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
+ quantityApproved:number|null;quantityPicked:number;quantityIssued:number;quantityReceived:number;approvalNote:string|null;
+ /** Stock office callers only; null for department callers. */
+ available:number|null};
+export type StockRequestPick={pickId:string;lineNo:number;lot:string;bin:string;expiryDate:string|null;quantity:number;state:"PICKED"|"ISSUED"|"UNDONE";
+ issueRef:string|null;pickedBy:string;pickedAt:string};
+export type StockRequestEvent={at:string;actorId:string;actorName:string|null;action:string;fromStatus:RequestStatus|null;toStatus:RequestStatus;note:string|null};
+export type StockRequest={requestId:string;requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;reason:string;
+ approvalRequired:boolean;headApprovalRequired:boolean;receiptByOtherRequired:boolean;requestedBy:string;createdAt:string;submittedAt:string|null;
+ headApprovedBy:string|null;headApprovedAt:string|null;approvedBy:string|null;approvedAt:string|null;approvalNote:string|null;
+ rejectedBy:string|null;rejectedAt:string|null;rejectionReason:string|null;pickedBy:string|null;pickedAt:string|null;
+ issueRef:string|null;issuedBy:string|null;issuedAt:string|null;carriedBy:string|null;receivedBy:string|null;receivedAt:string|null;
+ shortReason:string|null;cancelledBy:string|null;cancelledAt:string|null;cancelReason:string|null;
+ lines:StockRequestLine[];
+ /** Empty for department callers. */
+ picks:StockRequestPick[];
+ history:StockRequestEvent[];version:number};
+export type PickInput={lineNo:number;lot:string;bin:string;quantity:number;expiryDate?:string|null};
+export type RequestLineInput={stockItemId:string;quantity:number};
+
+/** The proxy caps list reads at 100 (the contract allows 200). */
+export const LIST_LIMIT=100;
+const BASE="M22/stores/";
+export const REQUEST_NO=/^REQ-[0-9]{4,9}$/;
+const no=(requestNo:string)=>{if(!REQUEST_NO.test(requestNo))throw new OperationsError("invalid_reference",400);return requestNo;};
+const query=(o:Record<string,string|number|null|undefined>)=>{
+ const q=new URLSearchParams();
+ for(const [k,v] of Object.entries(o))if(v!==null&&v!==undefined&&v!=="")q.set(k,String(v));
+ const s=q.toString();return s?"?"+s:"";
+};
+
+/** A fresh id for one intent. */
+export const newCommandId=()=>crypto.randomUUID();
+
+// ---------- reads ----------
+export const getRequestUnits=()=>call<RequestUnit[]>(BASE+"request-units");
+export const getCatalogue=(q?:string)=>call<CatalogueEntry[]>(BASE+"request-catalogue"+query({q:q?.trim().slice(0,80),limit:LIST_LIMIT}));
+export const listRequests=(o:{scope:"mine"|"queue";unit?:string|null;status?:RequestStatus|null;q?:string|null})=>
+ call<StockRequestSummary[]>(BASE+"requests"+query({scope:o.scope,unit:o.unit,status:o.status,q:o.q?.trim().slice(0,80),limit:LIST_LIMIT}));
+export const getRequest=(requestNo:string)=>call<StockRequest>(BASE+"requests/"+no(requestNo));
+export const getPickSuggestion=(requestNo:string)=>call<PickInput[]>(BASE+"requests/"+no(requestNo)+"/pick-suggestion");
+
+// ---------- department writes (m22:request plus unit membership, checked by the server) ----------
+const post=<T,>(path:string,body:unknown)=>call<T>(BASE+path,{method:"POST",body});
+export const createRequest=(b:{unitCode:string;neededBy:string;priority:Priority;reason:string;lines:RequestLineInput[];submit:boolean;commandId:string})=>
+ post<StockRequest>("requests",b);
+export const saveDraft=(requestNo:string,b:{neededBy:string;priority:Priority;reason:string;lines:RequestLineInput[];expectedVersion:number;commandId:string})=>
+ post<StockRequest>("requests/"+no(requestNo)+"/draft",b);
+export const submitRequest=(requestNo:string,b:{expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/submit",b);
+export const cancelRequest=(requestNo:string,b:{reason:string;expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/cancel",b);
+export const confirmReceipt=(requestNo:string,b:{lines:{lineNo:number;quantityReceived:number}[];shortReason:string|null;expectedVersion:number;commandId:string})=>
+ post<StockRequest>("requests/"+no(requestNo)+"/receipt",b);
+export const headDecision=(requestNo:string,b:{decision:"APPROVE"|"REJECT";reason:string|null;expectedVersion:number;commandId:string})=>
+ post<StockRequest>("requests/"+no(requestNo)+"/head-decision",b);
+
+// ---------- stock office writes ----------
+export const approveRequest=(requestNo:string,b:{lines:{lineNo:number;approvedQuantity:number;note:string|null}[];note:string|null;expectedVersion:number;commandId:string})=>
+ post<StockRequest>("requests/"+no(requestNo)+"/approve",b);
+export const rejectRequest=(requestNo:string,b:{reason:string;expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/reject",b);
+export const pickRequest=(requestNo:string,b:{picks:{lineNo:number;lot:string;bin:string;quantity:number}[];expectedVersion:number;commandId:string})=>
+ post<StockRequest>("requests/"+no(requestNo)+"/pick",b);
+export const undoPick=(requestNo:string,b:{expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/undo-pick",b);
+export const issueRequest=(requestNo:string,b:{carriedBy:string;expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/issue",b);
+
+// ---------- what a failed call means on screen ----------
+export type Failure={kind:"notYet"|"unavailable"|"denied"|"login"|"notFound"|"refused";code:string};
+/**
+ * Sorts a failure for the screen. "notYet": the proxy or the service does not have the route yet (the app's "Not available yet").
+ * "refused": a business refusal from the service (shown with the one CriticalAlert). Nothing here decides a rule.
+ */
+export function failure(e:unknown):Failure{
+ if(!(e instanceof OperationsError))return {kind:"unavailable",code:"operations_unavailable"};
+ const code=e.message;
+ if(code==="route_denied"||code==="operations_protocol_error"||(e.status===404&&code==="invalid_path"))return {kind:"notYet",code};
+ if(e.status===401||code==="sign_in_required")return {kind:"login",code};
+ if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied")return {kind:"denied",code};
+ if(e.status===404&&code==="not_found")return {kind:"notFound",code};
+ if(e.status===503||code==="operations_unavailable"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
+ return {kind:"refused",code};
+}
+/** A failure after which the same commandId must be kept, because the server may have done it (lost reply). */
+export const retryable=(f:Failure)=>f.kind==="unavailable";
