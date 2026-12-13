@@ -1,8 +1,0 @@
-Historical transcription. Original Git blob 0a4e0ca586c71f21ffd7b9eaf02ba9ad7a2b7ea9. See evidence/ARCHIVE.md.
-COMMAND: java -cp /mnt/data/former-product_v56_classes org.former-product.triage.TriageJourneyIntegrationTest
-EXIT: 0
-
-STDOUT:
-TRIAGE_SYNTHETIC_JOURNEY_PASS checks=12 events=14 terminal=CLOSED
-
-STDERR:

@@ -1,8 +1,0 @@
-Historical transcription. Original Git blob 00f9ef24c38dbe9ba062ca167bbb90f798acf030. See evidence/ARCHIVE.md.
-COMMAND: java -cp /mnt/data/former-product_v56_classes org.former-product.triage.TriageV56WorklistHttpTest
-EXIT: 0
-
-STDOUT:
-TRIAGE_V56_WORKLIST_HTTP PASS view=ALL assertions=111
-
-STDERR:
