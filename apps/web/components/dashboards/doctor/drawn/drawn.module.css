@@ -130,11 +130,11 @@
 .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
 .colBar{width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0}
 .colWord{white-space:nowrap;overflow:hidden;max-width:100%}
-[data-tone="navy"]{background:var(--navy);stroke:var(--navy)}
-[data-tone="blue"]{background:var(--chart-blue);stroke:var(--chart-blue)}
-[data-tone="green"]{background:var(--chart-green);stroke:var(--chart-green)}
-[data-tone="amber"]{background:var(--chart-amber);stroke:var(--chart-amber)}
-[data-tone="red"]{background:var(--danger);stroke:var(--danger)}
+:is(.ico,.sw,.ringPart)[data-tone="navy"]{background:var(--navy);stroke:var(--navy)}
+:is(.ico,.sw,.ringPart)[data-tone="blue"]{background:var(--chart-blue);stroke:var(--chart-blue)}
+:is(.ico,.sw,.ringPart)[data-tone="green"]{background:var(--chart-green);stroke:var(--chart-green)}
+:is(.ico,.sw,.ringPart)[data-tone="amber"]{background:var(--chart-amber);stroke:var(--chart-amber)}
+:is(.ico,.sw,.ringPart)[data-tone="red"]{background:var(--danger);stroke:var(--danger)}
 .ringPart[data-tone]{background:none}
 
 /* Task / item cards (Tasks): flex wrap gap 12, centre, 1px #D9E0E7, radius 9, white, 12px 14px, margin-bottom 8. */
