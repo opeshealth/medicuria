@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-12T22:51:06+00:00",
-  "mainShaInspected": "d8b9d1ef4009beaf471ceaa05487615656ff8359",
+  "generatedAtUtc": "2026-12-13T01:24:38+00:00",
+  "mainShaInspected": "0be64ae9a4a3e22dc338974de6cef84f56e9ee14",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -227,10 +227,26 @@
   },
   "openPullRequests": [
     {
-      "number": 625,
-      "title": "fix(triage): assessment form cards full width at 1024px+, acuity policy card matches the others",
-      "head": "57474ba022098a74c817f76632f042fd14f56e9f",
-      "branch": "claude/triage-assessment-responsive",
+      "number": 640,
+      "title": "Every staff member lands on their own dashboard after sign-in",
+      "head": "b9bcda3baa661e25acb45205d85bae08280012ca",
+      "branch": "claude/own-dashboard-after-signin",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 642,
+      "title": "Remove 1,327 files nothing uses (about 36 MB)",
+      "head": "4ecc2cb33af63ebbd1271d458156fef9a75a2b1f",
+      "branch": "claude/remove-dead-files",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 643,
+      "title": "Patient sex is male or female only",
+      "head": "6e5bbbeddb5c60d92e2224c4fbc1d63f476f37c3",
+      "branch": "claude/sex-male-female-only",
       "base": "main",
       "draft": false
     }
