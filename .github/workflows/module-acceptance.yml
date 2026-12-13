@@ -26,6 +26,8 @@ jobs:
         run: python3 tools/check_acceptance_pr_updates.py "$BASE_SHA"
       - name: Verify full-spec source extraction for 40 modules, 249 module screens and platform criteria
         run: python3 tools/verify_spec_extraction.py
+      - name: Every requirement, screen and acceptance item is in exactly one module specification (docs/spec)
+        run: python3 tools/spec_coverage.py
       - name: Enforce all source-extracted requirements are in scored acceptance matrices
         run: |
           python3 tools/verify_acceptance_crosswalk.py

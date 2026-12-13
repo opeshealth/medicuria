@@ -1,5 +1,7 @@
 # MEDICURIA — Two-Claude Navigation Execution Orders
 
+> **Historical record (13 December 2026).** This file no longer gives instructions. The current rules are in [AGENTS.md](../../AGENTS.md) and the current specification starts at [docs/spec/README.md](../../docs/spec/README.md). Kept because it records the earlier work orders.
+
 **Current main snapshot:** `17c45012452f92b0da160dd74367c426d1085249`. Owner assignment follows `registers/production-completion-ownership-40-v1.json` `workerPools` exactly. This folder is for **navigation/functionality wiring**, not certification. It does not itself start Claude runners.
 
 - [ORIGINAL_CLAUDE.md](ORIGINAL_CLAUDE.md) — 20 modules, 114 module screens (M01–M13, M21–M27).

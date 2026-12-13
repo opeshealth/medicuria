@@ -1,0 +1,84 @@
+# Interoperability
+
+**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+
+## Purpose
+
+Connects Medicuria to partners (OHN, payers, laboratories) with scoped credentials, contracts and controlled replay; later offers a FHIR facade.
+
+## Who uses it
+
+- Jobs (approved job-roles mapping, 10 December): Hospital director, IT administrator.
+- Users named in the source architecture: Integration operator; authorized partner developer.
+- A person sees only the menu items, panels and records their job and assignment allow.
+
+## Screens
+
+Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+
+| Screen | Address | What it holds | Main action |
+|---|---|---|---|
+| Partner integration directory | `/workforce/integrations/partner-integration-directory` | Partner, contracts, scopes, environment, status and owner | Open partner integration |
+| Developer API catalogue | `/workforce/integrations/developer-api-catalogue` | Versioned contracts, examples, authentication, quotas, changelog and deprecation | Open endpoint documentation |
+| Developer application and credentials | `/workforce/integrations/developer-application-and-credentials` | Application, environment, approved scopes, credential expiry and callback domains | Request scoped credentials |
+| Integration message monitor | `/workforce/integrations/integration-message-monitor` | Correlation ID, source, destination, contract, processing status and redacted error | Open message trace |
+| Mapping and contract validation | `/workforce/integrations/mapping-and-contract-validation` | Source fields, target fields, terminology mappings, fixture results and version | Approve mapping version |
+| Quarantine and replay review | `/workforce/integrations/quarantine-and-replay-review` | Failure, original event, deduplication, external effects, proposed replay scope | Authorize controlled replay |
+
+## Main workflows
+
+- Life cycle: partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls.
+- Onboard partner, scope credentials, test contracts, enable traffic; failed messages quarantine and replay requires effect-aware review.
+- Partner data leaves the hospital only after the partner is enabled.
+
+## Settings
+
+Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+
+| Setting key | Meaning | Default |
+|---|---|---|
+| `retry_base_seconds` | Seconds before the first delivery retry | `30` |
+| `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` |
+| `default_deadline_seconds` | Delivery deadline when none is given, in seconds | `3600` |
+| `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` |
+
+Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+
+| Rule | Setting | Default | Today | Reason |
+|---|---|---|---|---|
+| Partner enablement and outbound mappings approved by a second person | `workflowRules.integration.partner_enablement_second_person` | On | hardcoded | Data leaves the hospital. |
+| Message replay and dead-letter handling approved by a second person | `workflowRules.integration.replay_second_person` | Off | hardcoded | Shortest real path. |
+
+Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+
+## Safety
+
+- Hazards this module helps control (architecture hazard register): Post-restore repeated external action.
+- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+
+## Current state
+
+- Partly built. integration-management-core (about 1,600 lines), 10 migrations, contract; the OHN exchange contract lives in programmes-core.
+- Acceptance: 0 of 44 items in `registers/acceptance/modules/interoperability.json` are verified. Engineering accepted: no.
+
+## Known gaps
+
+- No FHIR facade, no partner credentials, no SDK.
+- API product layer (catalogue, sandbox keys, quotas) not built.
+
+## Open decisions for the owner
+
+None recorded.
+
+## Traceability
+
+| Item | Values |
+|---|---|
+| Module ID | M35 |
+| File stem | interoperability |
+| Issue #71 gate | not gated |
+| Contracts (`contracts/openapi/`) | medicuria-m35-integrations-v1.yaml, medicuria-ohn-exchange-v1.yaml |
+| Screens | M35-S01, M35-S02, M35-S03, M35-S04, M35-S05, M35-S06 |
+| Requirement IDs (`registers/acceptance/specifications/interoperability.json`) | M35-SPEC-LIFECYCLE, M35-UX-PERSONAS, M35-UX-WORKFLOW, M35-S01-FIELDS, M35-S01-ACTION, M35-S02-FIELDS, M35-S02-ACTION, M35-S03-FIELDS, M35-S03-ACTION, M35-S04-FIELDS, M35-S04-ACTION, M35-S05-FIELDS, M35-S05-ACTION, M35-S06-FIELDS, M35-S06-ACTION, M35-SAFETY-H10, M35-UX01, M35-UX02, M35-UX03, M35-UX04, M35-UX05, M35-UX06, M35-UX07, M35-UX08, M35-UX09, M35-UX10 |
+| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-H10 |
+| Other acceptance items (`registers/acceptance/modules/interoperability.json`) | M35-LIFECYCLE, M35-GATE-FUNCTIONAL, M35-GATE-API, M35-GATE-DATABASE, M35-GATE-WEB, M35-GATE-NATIVE, M35-GATE-SECURITY, M35-GATE-RELIABILITY, M35-GATE-INTEGRATION, M35-GATE-REPORTS, M35-GATE-OPERATIONS, M35-GATE-CLINICAL |
