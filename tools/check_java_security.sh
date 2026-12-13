@@ -52,6 +52,9 @@ done
 # v0.12.0 M01 provisional identity registration (JDBC proxy only)
 java -ea -cp /tmp/medicuria-security-classes org.medicuria.registration.V120RegistrationTest
 
+# Service tokens renewed before their permission grant lapses (M08 formulary reads from M30)
+java -ea -cp /tmp/medicuria-security-classes org.medicuria.safety.IssuedServiceTokenTest
+
 # v0.13.0 source-only registration safeguards; no live PostgreSQL/OIDC.
 for batch in P05-B0006 P05-B0007 P05-B0008 P05-B0009 P05-B0010 P04-B0012; do
  java -ea -cp /tmp/medicuria-security-classes org.medicuria.registration.V130RegistrationSafetyTest "$batch"
