@@ -33,6 +33,7 @@ import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {WardRoundsPanel} from "../../beds/WardRoundsPanel";
 import {NurseAssignmentsPanel} from "../../beds/NurseAssignmentsPanel";
 import {MyNursingTasks} from "../../nursing/MyNursingTasks";
+import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs"; // NURSE TOTAL REPLACEMENT
 import {TaskAssignment} from "../../nursing/TaskAssignment";
 import {WardRound} from "../../nursing/WardRound";
 import {resolveWardInfo} from "../../../lib/beds/ward-directory";
@@ -43,6 +44,15 @@ import {ordersOf} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
+// <total-nurse-3> begin: the nurse's drawn Record vital signs form, Doctor's orders and Samples (3-nurse.html, 13 Dec 2026)
+import {NurseVitalsRecord,takeVitalsFlash} from "../../nursing/NurseVitalsRecord";
+import {NurseDoctorOrders} from "../../nursing/NurseDoctorOrders";
+import {NurseSamples} from "../../nursing/NurseSamples";
+import tri from "../../nursing/nurse-triage.module.css";
+// <total-nurse-3> end
+// <total-nurse-2> begin: parts of the nurse's drawn My work (R06 only)
+import {LatestActivity,useArrivalReasons} from "../../nursing/NurseMyWorkParts";
+// <total-nurse-2> end
 import {wardPath} from "../../../lib/beds/ward-slug.mjs";
 
 export {isNursingArea} from "../../../lib/dashboards/nurse.mjs";
@@ -330,6 +340,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const [page,setPage]=useState<"home"|"ward"|ViewPage>(firstOf(firstPage));
  const [vitalsChip,setVitalsChip]=useState("all");
  const [vitalsQuery,setVitalsQuery]=useState("");
+ // <total-nurse-3> begin: the drawn "Record" opens the Record vital signs form on this page (the drawing's selected row); its toast shows on the list.
+ const [recording,setRecording]=useState<{patientId:string;encounterId:string;where:string}|null>(null);
+ const [vitalsToast,setVitalsToast]=useState("");
+ useEffect(()=>{const m=takeVitalsFlash();if(m)setVitalsToast(m);},[]);
+ useEffect(()=>{if(!vitalsToast)return;const h=setTimeout(()=>setVitalsToast(""),6000);return()=>clearTimeout(h);},[vitalsToast]);
+ // <total-nurse-3> end
  // The drawn inpatient list of the Inpatients page: its search and its warning-score chip.
  const [inQuery,setInQuery]=useState("");
  const [inChip,setInChip]=useState("all");
@@ -735,6 +751,46 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // staffing and capacity live on the Inpatients page (menu "Inpatients", ?view=...), under the drawn inpatient list.
  // Ward-check list of each stay on the Inpatients page (a hook, so it runs before any page returns).
  const stayPlans=useStayPlans(page==="ward"?boardRows.filter(r=>r.occupied&&!!r.patientId&&!!r.encounterId).map(r=>r.encounterId as string):[]);
+ // <total-nurse-2> begin: My work for the nurse (R06) only, as drawn in 3-nurse.html (13 Dec 2026). R07 and R57 keep the home below.
+ // Drawn differences from that home: a triage row's "Why" is what the patient said at reception (the triage record's arrival reason, read for
+ // the eight shown rows), and "Latest activity" is the drawn Time | Patient | What table (no service lists a shift's records yet: said in place).
+ const nurseR06=dashboardProfile(state.roleProfile)==="R06";
+ const reasonOf2=useArrivalReasons(nurseR06&&page==="home"?waitingTriage.slice(0,QUEUE_ROWS).map(q=>({patientId:q.patientId,caseId:q.caseId})):[]);
+ if(nurseR06&&page==="home"){
+  const queue2=queue.map(r=>{const q=waitingTriage.find(x=>"t"+x.caseId===r.key);if(!q)return r;
+   const said=reasonOf2(q.caseId);
+   return {...r,why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}{said?" · "+said:""}</span>:said??<span className={styles.whyNone}>{h.notSaid}</span>};});
+  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home" data-total-nurse-2="">
+   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
+   <div className={styles.drawn}>
+    <div className={styles.top}>{welcome}{bigActions}</div>
+    {urgentStrip}
+    <section aria-labelledby="nurse-today" data-nurse-today>
+     <h2 id="nurse-today" className={styles.srOnly}>{h.today}</h2>
+     <ul className={styles.kpis} aria-label={h.today}>{kpis.map(x=><Kpi {...x} key={x.key}/>)}</ul>
+    </section>
+    <div className={styles.grid3} data-nurse-work>
+     <section className={styles.card} id="nurse-work-queue" aria-labelledby="nurse-queue-title">
+      <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{h.queueSub.replace("{n}",String(queue2.length))}</small>
+      {queueState?<div className={styles.cardState}><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
+       :<table className={`list-rows ${styles.tb}`} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
+        <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
+        <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key}>
+         <td data-label={t.patient}>{who(r.patient)}</td>
+         <td data-label={h.why}>{r.why}</td>
+         <td data-label={h.since}>{r.since}</td>
+         <td data-label={h.action} data-action>{r.action}</td>
+        </tr>)}</tbody></table>}
+      <div className={styles.rowEnd}><Link className="button-secondary" href={screenRoute("M03-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M03-S01"))}><ChevronRight aria-hidden="true"/><span>{h.allWaiting}</span></Link></div>
+     </section>
+     {sideList}
+    </div>
+    {charts}
+    <LatestActivity lang={lang}/>
+   </div>
+  </section>;
+ }
+ // <total-nurse-2> end
  if(page==="home")return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   {drawnHome}
@@ -899,6 +955,13 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   }
   return <section className={styles.home} aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><div className={styles.drawn}>{body}</div></section>;
  }
+ // <total-nurse-3> begin: the nurse's drawn form and pages. Vital signs > Record opens the drawn form in place; Doctor's orders and Samples
+ // are the drawn pages with their real lists and actions (NurseDoctorOrders, NurseSamples). R07 and R57 keep the pages below.
+ if(page==="vitals"&&recording)return <section className={styles.home} lang={lang} data-role-home data-nurse-page="vitals-record"><div className={styles.drawn}>
+  <NurseVitalsRecord patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={m=>{setRecording(null);if(m)setVitalsToast(m);home.refresh();window.scrollTo(0,0);}}/></div></section>;
+ if(dashboardProfile(state.roleProfile)==="R06"&&(page==="orders"||page==="samples"))return <section className={styles.home} lang={lang} data-role-home data-nurse-page={page}><div className={styles.drawn}>
+  {page==="orders"?<NurseDoctorOrders/>:<NurseSamples/>}</div></section>;
+ // <total-nurse-3> end
  if(page==="vitals"||page==="orders"||page==="samples"){
   const id="nurse-"+page+"-title";
   const body=page==="vitals"?<>
@@ -914,7 +977,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        <td data-label={h.where}>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
        <td data-label={h.dueCol}><span className={styles.since}>{clock(r.nextRoundDueAt??null)}</span></td>
        <td data-label={h.state}><span className={styles.pill} data-tone={late?"urg":"warn"}>{late?h.overdue:h.dueNow}</span></td>
-       <td data-label={h.action} data-action><Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className="button-primary" showArrow={false}><HeartPulse aria-hidden="true"/><span>{h.record}</span></Go></td>
+       {/* <total-nurse-3> begin: the drawn Record opens the drawn form on this page (a stay is needed to record against). */}
+       <td data-label={h.action} data-action>{r.encounterId?<button type="button" className="button-primary" data-nurse-vitals-open="" onClick={()=>{setRecording({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")});window.scrollTo(0,0);}}><HeartPulse aria-hidden="true"/><span>{h.record}</span></button>
+        :<Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className="button-primary" showArrow={false}><HeartPulse aria-hidden="true"/><span>{h.record}</span></Go>}</td>
+       {/* <total-nurse-3> end */}
       </tr>)}</tbody></table></>}
     <p className={styles.quietEmpty}>{h.vitalsOutpatients}</p>
    </section>
@@ -935,6 +1001,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     <ChartCard title={h.readingsTitle} sub={h.readingsSub}><Ring label={h.patientsLabel} empty={h.nothingYet} rows={[[h.stillDue,vitalsRows.filter(x=>x.late).length],[h.onTime,vitalsRows.filter(x=>!x.late).length]]}/></ChartCard>
     <ChartCard title={h.scoreTitle} sub={h.scoreSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
    </ChartGrid>
+   {/* <total-nurse-3> begin: the drawing's toast after Save readings */}
+   <p className={tri.toast} role="status" aria-live="polite" data-nurse-vitals-toast="">{vitalsToast}</p>
+   {/* <total-nurse-3> end */}
   </>:page==="orders"?<>
    {viewHead(ClipboardList,h.ordersTitle,h.ordersSub,id)}
    <section className={styles.card} aria-labelledby={id} data-nurse-orders>
@@ -990,6 +1059,20 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   <ChartCard title={h.warningScore} sub={h.scoreChartSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
   <ChartCard title={h.checksTitle} sub={h.checksSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={checkRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</ChartCard>
  </ChartGrid>;
+ // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+ // A nurse (R06) sees the drawn Inpatients page only. The ward census, figures, work tabs, side panels and task assignment below are the
+ // charge nurse's and ward manager's (R07, R57: no drawing yet) and are not rendered for her.
+ if(dashboardProfile(state.roleProfile)==="R06")return <section className={styles.home} aria-labelledby="nurse-inpatients-title" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="inpatients">
+  <div className={styles.drawn}>
+   <DrawnHead icon={BedDouble} title={<span id="nurse-inpatients-title">{h.inpatientsTitle}</span>} sub={h.inpatientsSub}>
+    <Link className={"button-primary "+headAction} href={screenRoute("M04-S08")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M04-S08"))}><BedDouble aria-hidden="true"/><span>{h.wardRoundBtn}</span></Link>
+   </DrawnHead>
+   {inpatientsList}
+   {inpatientsMore}
+   {inpatientsCharts}
+  </div>
+ </section>;
+ // ---- NURSE TOTAL REPLACEMENT: end ----
  return <section className={styles.home} aria-labelledby="nurse-inpatients-title" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="inpatients">
   <div className={styles.drawn}>
    <DrawnHead icon={BedDouble} title={<span id="nurse-inpatients-title">{h.inpatientsTitle}</span>} sub={h.inpatientsSub}>

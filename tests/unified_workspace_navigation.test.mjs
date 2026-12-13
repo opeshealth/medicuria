@@ -84,6 +84,8 @@ test("the sidebar contains primary work areas while existing module choices rema
   const screen=module.screens.find(s=>!s.route.startsWith("/portal/"));
   const page=render({route:screen.route,statuses:{[module.id]:"available"}}),own=sidebar(page);
   // A drawn sidebar lists only what the owner drew (e.g. no allergies on the nurse's); its other work areas open from All work areas in the account menu.
+  // 2026-12-13 (owner: total replacement for the nurse): the nurse's drawn menu has no All work areas; an undrawn area is not reachable for her.
+  if(/data-drawn-menu/.test(own)&&/>(Triage queue|Medication round|My workday)</.test(own)){continue;}
   if(/data-drawn-menu/.test(own)&&!module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`))){assert.match(page.match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/,module.id+" remains reachable from All work areas");continue;}
   assert.ok(module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`)),module.id+" remains reachable");
  }

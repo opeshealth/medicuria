@@ -36,7 +36,7 @@ export const TASKS_TEXT={
   loading:"Loading…",failed:"This list could not be loaded. This does not mean there are no tasks.",retry:"Try again",
   completedNotYet:"The tasks you completed are not listed yet: the service has no list of them.",figureNot:"No list yet",
   notDoneTitle:"Record that the task was not done",reason:"Reason",note:"Note (optional)",record:"Record",select:"Choose",reasonFirst:"Choose a reason first.",
-  saving:"Saving…",acceptedOk:"Saved. You accepted the task.",doneOk:"Saved. The task is recorded as done.",notDoneOk:"Saved. The task is recorded as not done.",refused:"Not saved: ",
+  saving:"Saving…",acceptedOk:"Saved. You accepted the task.",verify:"Verify",verifiedOk:"Saved. The task is verified.",doneOk:"Saved. The task is recorded as done.",notDoneOk:"Saved. The task is recorded as not done.",refused:"Not saved: ",
   search:"Search patient or task"},
  fr:{tiles:"Chiffres des tâches",forMe:"Pour moi",toVerify:"À vérifier",missed:"Manquées",completed:"Terminées",tabs:"Listes de tâches",mine:"Mes tâches",assigned:"Données par moi",
   all:"Tous",sAssigned:"Attribuée",sAccepted:"Acceptées",sMissed:"Manquées",sToVerify:"À vérifier",sDone:"Terminées",sNotDone:"Non faite",sCancelled:"Annulée",sPlanned:"Non attribuée",
@@ -45,7 +45,7 @@ export const TASKS_TEXT={
   loading:"Chargement…",failed:"Cette liste n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a pas de tâche.",retry:"Réessayer",
   completedNotYet:"Les tâches que vous avez terminées ne sont pas encore listées : le service n’en a pas la liste.",figureNot:"Pas encore de liste",
   notDoneTitle:"Indiquer que la tâche n’a pas été faite",reason:"Motif",note:"Remarque (facultative)",record:"Enregistrer",select:"Choisir",reasonFirst:"Choisissez d’abord un motif.",
-  saving:"Enregistrement…",acceptedOk:"Enregistré. Vous avez accepté la tâche.",doneOk:"Enregistré. La tâche est notée comme faite.",notDoneOk:"Enregistré. La tâche est notée comme non faite.",refused:"Non enregistré : ",
+  saving:"Enregistrement…",acceptedOk:"Enregistré. Vous avez accepté la tâche.",verify:"Vérifier",verifiedOk:"Enregistré. La tâche est vérifiée.",doneOk:"Enregistré. La tâche est notée comme faite.",notDoneOk:"Enregistré. La tâche est notée comme non faite.",refused:"Non enregistré : ",
   search:"Chercher un patient ou une tâche"},
 } as const;
 
@@ -68,8 +68,8 @@ function useTaskList(route:string,tick:number):ListRead{
  return r;
 }
 
-/** onOpen: opens the task in the page's task panel (history, verify, reassign, cancel). */
-export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen:(task:Json)=>void;onChanged?:()=>void}){
+/** onOpen: opens the task in the page's task panel (history, verify, reassign, cancel). Left out on the nurse's drawn Tasks page (3-nurse.html has no task panel). */
+export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:Json)=>void;onChanged?:()=>void}){
  useFacilityProfile();
  const t=TASKS_TEXT[lang];
  const cmds=useRef(commandIds(uuidV4)).current;
@@ -94,13 +94,13 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen:(task:J
  const shown=(base??[]).filter(x=>chip==="all"||chipOf(x)===chip).filter(x=>matches(query,patientName(x),str(x.description),str(x.categoryDisplay),name(x.assignedBy)))
   .sort((a,b)=>{const p=key(a),q=key(b);return (typeof p==="number"&&typeof q==="number"?p-q:String(p).localeCompare(String(q),lang))*sort.dir;});
  const say=(code:string)=>refusal(code,lang,serverMessage);
- const act=async(kind:"accept"|"perform",task:Json)=>{
+ const act=async(kind:"accept"|"perform"|"verify",task:Json)=>{
   const inputs={task:str(task.taskId),version:task.version};
   setBusy(kind+str(task.taskId));setError("");setNotice("");
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/"+kind,{commandId:cmds.id(kind,inputs),expectedVersion:Number(task.version)});
   setBusy("");
   if(!r.ok){setError(t.refused+say(r.error));if(r.error==="version_conflict")setTick(n=>n+1);return;}
-  cmds.done(kind,inputs);setNotice(kind==="accept"?t.acceptedOk:t.doneOk);setTick(n=>n+1);onChanged?.();
+  cmds.done(kind,inputs);setNotice(kind==="accept"?t.acceptedOk:kind==="verify"?t.verifiedOk:t.doneOk);setTick(n=>n+1);onChanged?.();
  };
  const recordNotDone=async()=>{
   if(!notDone)return;
@@ -142,7 +142,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen:(task:J
      <tbody>{shown.map(x=>{const id=str(x.taskId),k=kindOf(x),can=nurseActions(x,null),pn=patientName(x),mineRow=tab==="mine"||tab==="missed";
       return <tr key={id} data-task-state={k}>
        <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(pn)}</span><b>{pn}</b></span></td>
-       <td data-label={t.task}><button type="button" className={d2.linkish} onClick={()=>onOpen(x)}>{str(x.description)||str(x.categoryDisplay)||"—"}</button><small>{str(x.categoryDisplay)}</small></td>
+       <td data-label={t.task}>{onOpen?<button type="button" className={d2.linkish} onClick={()=>onOpen(x)}>{str(x.description)||str(x.categoryDisplay)||"—"}</button>:<b>{str(x.description)||str(x.categoryDisplay)||"—"}</b>}<small>{str(x.categoryDisplay)}</small></td>
        <td data-label={t.fromTo}>{isId(x.assignedBy)?name(x.assignedBy):"—"}<small>{isId(x.assignedTo)?t.to.replace("{n}",name(x.assignedTo)):""}</small></td>
        <td data-label={t.due}>{str(x.dueAt)?<time dateTime={str(x.dueAt)}>{showTime(str(x.dueAt))}</time>:"—"}</td>
        <td data-label={t.state}><span className={d2.pill} data-tone={TONE[k]||undefined}>{kindWord(k)}</span></td>
@@ -150,7 +150,9 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen:(task:J
         {mineRow&&can.accept&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="accept"+id||undefined} onClick={()=>void act("accept",x)}><Check aria-hidden="true"/>{busy==="accept"+id?t.saving:t.accept}</button>}
         {mineRow&&!can.accept&&can.done&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="perform"+id||undefined} onClick={()=>void act("perform",x)}><Check aria-hidden="true"/>{busy==="perform"+id?t.saving:t.done}</button>}
         {mineRow&&can.notDone&&<button type="button" className={"button-secondary "+d2.rowBtn} disabled={!!busy} onClick={()=>setNotDone({task:x,reason:"",note:"",error:"",busy:false})}><Ban aria-hidden="true"/>{t.cannot}</button>}
-        {!mineRow&&<button type="button" className={"button-secondary "+d2.rowBtn} onClick={()=>onOpen(x)}>{tab==="verify"?<ClipboardCheck aria-hidden="true"/>:<Send aria-hidden="true"/>}{t.open}</button>}
+        {/* Drawn "Verify" (3-nurse.html, To verify tab): the task's own verify command, as the task panel sends it. */}
+        {tab==="verify"&&k==="verify"&&<button type="button" className={"button-primary "+d2.rowBtn} disabled={!!busy} aria-busy={busy==="verify"+id||undefined} data-task-verify="" onClick={()=>void act("verify",x)}><CheckCheck aria-hidden="true"/>{busy==="verify"+id?t.saving:t.verify}</button>}
+        {!mineRow&&onOpen&&<button type="button" className={"button-secondary "+d2.rowBtn} onClick={()=>onOpen(x)}>{tab==="verify"?<ClipboardCheck aria-hidden="true"/>:<Send aria-hidden="true"/>}{t.open}</button>}
        </div></td>
       </tr>;})}</tbody></table></div>}
    </>}

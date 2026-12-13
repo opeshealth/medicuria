@@ -23,6 +23,10 @@ import styles from "./nursing-workspace.module.css";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,drawnStyles,listClass,listIn,matches,printButton,ofText,headAction} from "./NursePage";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
+import {NurseNewTask} from "./NurseNewTask"; // NURSE TOTAL REPLACEMENT
+// <total-nurse-3> begin: the drawn full Write handover page replaces the side panel for the nurse
+import {NurseWriteHandover} from "./NurseWriteHandover";
+// <total-nurse-3> end
 import {useNurseSheet} from "./NursePrintSheet";
 import {TaskAssignment} from "./TaskAssignment";
 import {NurseTasksList,initials} from "./NurseTasksList";
@@ -187,11 +191,18 @@ function StaffSelectRead({id,lang,label,required,value,onChange,text,retry}:Staf
  return <Field lang={lang} label={label} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{text.colleague}</option>{people.map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>;
 }
 
-export function NursingWorkbench({screen}:{screen:Screen}){
+// ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
+// drawnOnly (the nurse, R06): the drawn Tasks and Handover pages alone. M10-S02 (new task) and M10-S05 (task rules) open the drawn Tasks
+// page, M10-S02 with its New task card open; the old task panel, care-plan forms, review queue, task rules, the patient strip and the
+// "gated" note are not rendered. Other roles are unchanged.
+const nurseView=(screen:Screen,drawnOnly:boolean):Screen=>drawnOnly&&(screen==="M10-S02"||screen==="M10-S05")?"M10-S03":screen;
+// ---- NURSE TOTAL REPLACEMENT: end ----
+export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOnly?:boolean}){
  useFacilityProfile();
- const [view,setView]=useState<Screen>(screen);
- useEffect(()=>{setView(screen);},[screen]);
- useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(id as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
+ const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
+ useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
+ const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
+ useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The handover sheet prints on the universal letterhead, from the notes read for this page.
  const handoverSheet=useNurseSheet(lang);
@@ -258,6 +269,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [focusHandoverId,setFocusHandoverId]=useState("");
  // "New handover" opens the SBAR form in the detail panel over the inbox; a submitted handover closes it.
  const [handoverOpen,setHandoverOpen]=useState(false);
+ // <total-nurse-3> begin
+ const [writingHandover,setWritingHandover]=useState(false);
+ // <total-nurse-3> end
  // Drawn Handover page: the search and sort of "notes to accept", the tab under the figures, the handover opened with "Open", and "Send back" with its reason.
  const [hoQuery,setHoQuery]=useState(""),[hoSort,setHoSort]=useState<{key:"patient"|"note"|"from"|"state";dir:1|-1}>({key:"patient",dir:1});
  const [hoTab,setHoTab]=useState<"me"|"sent"|"history">("me"),[hoOpenId,setHoOpenId]=useState("");
@@ -384,11 +398,12 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
-   {(view==="M10-S01"||view==="M10-S03")&&!locked&&<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>}
+   {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
+    :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
    {(view==="M10-S01"||view==="M10-S03")&&<a className={"button-secondary "+headAction} href={screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>}
-   {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Pencil aria-hidden="true"/>{t.writeHandover}</button>}
+   {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
-  <p className={styles.warning} role="note">{t.gated}</p>
+  {!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="gated"&&<div role="alert"><RefusalState kind="off"/></div>}
   {state==="integrated"&&<div role="alert"><RefusalState kind="setup"/></div>}
@@ -453,11 +468,16 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
   <NurseHandoverRound lang={lang}/>
  </>;
+ // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
+ if(drawnOnly&&view==="M10-S04"&&writingHandover&&!locked)return <section className={styles.root} lang={lang} data-real-screen-id={view}>
+  <NurseWriteHandover received={received.rows??[]} onClose={message=>{setWritingHandover(false);if(message)setNotice(message);setTick(n=>n+1);window.scrollTo(0,0);}}/>
+ </section>;
+ // <total-nurse-3> end
  return <section className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
   {view==="M10-S04"&&!locked&&hoTop}
   {head}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
-  {!locked&&(ok(f.patient)||(view!=="M10-S03"&&view!=="M10-S04"))?<section className={styles.context} aria-label={t.context}>
+  {!drawnOnly&&!locked&&(ok(f.patient)||(view!=="M10-S03"&&view!=="M10-S04"))?<section className={styles.context} aria-label={t.context}>
    {f.patient&&ok(f.patient)?<>
     <div id="nw-pat" data-patient={f.patient}>
      <PatientBanner name={patientName(f.patient)} allergy={allergyStatus} lang={lang}/>
@@ -546,8 +566,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   </div>}
 
   {/* Drawn Tasks (3-nurse.html): figures, tabs, the list with its chips and the charts. A task opened from the list opens in the task panel below. */}
-  {view==="M10-S03"&&!locked&&<NurseTasksList lang={lang} onOpen={row=>openContext(row,"M10-S03")} onChanged={()=>setTick(n=>n+1)}/>}
-  {view==="M10-S03"&&!locked&&<div className={styles.panel}>
+  {drawnOnly&&view==="M10-S03"&&!locked&&newTask&&<NurseNewTask onClose={()=>setNewTask(false)} onSaved={message=>{setNewTask(false);setNotice(message);setListRound(n=>n+1);}}/>}
+  {view==="M10-S03"&&!locked&&<NurseTasksList key={listRound} lang={lang} onOpen={drawnOnly?undefined:row=>openContext(row,"M10-S03")} onChanged={()=>setTick(n=>n+1)}/>}
+  {!drawnOnly&&view==="M10-S03"&&!locked&&<div className={styles.panel}>
    <form className="form-stack" noValidate onSubmit={noSubmit}>
     <FormSection legend={t.task}>
      <Field lang={lang} label={t.chooseTask} required><select disabled={dirty} id="nw-task" value={f.task} onChange={e=>{const row=taskOptions.find(r=>r.taskId===e.target.value);if(row)openContext(row,"M10-S03");else if(!e.target.value)set("task")("");}}>
@@ -692,7 +713,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    </DetailPanel>
   </>}
 
-  {view==="M10-S05"&&!locked&&<div className={styles.panel}>
+  {!drawnOnly&&view==="M10-S05"&&!locked&&<div className={styles.panel}>
    <h2>{t.reviewQueue}</h2>
    {side(reviewQueue,t.noReview,rows=><ul className={styles.cards}>{rows.map(p=><li className={styles.revision} key={str(p.planId)}><p><strong>{patientName(p.patientId)}</strong> · {str(p.title)} · {display(p.status)} · {when(p.proposedAt)}</p>
     <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>askLeave(()=>{loadingEpoch.current++;setPlanDoc(null);clearDrafts();setF(previous=>({...previous,patient:str(p.patientId),encounter:str(p.encounterId),plan:str(p.planId),task:""}));void read("care-plans/"+str(p.planId)).then(d=>{if(d&&d.planId===p.planId&&d.patientId===p.patientId&&d.encounterId===p.encounterId)setPlanDoc(d);});})}><ChevronRight aria-hidden="true"/>{t.openPlan}</button></div></li>)}</ul>)}
@@ -721,7 +742,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     </DetailPanel>
    </form>
   </div>}
-  {view==="M10-S05"&&!locked&&<NursingTaskRules lang={lang}/>}
+  {!drawnOnly&&view==="M10-S05"&&!locked&&<NursingTaskRules lang={lang}/>}
   </fieldset>
   {confirmDialog}
  </section>;

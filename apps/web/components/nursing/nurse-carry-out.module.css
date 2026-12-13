@@ -1,0 +1,59 @@
+/* Drawn nurse pages, third pass (3-nurse.html, 13 Dec 2026, "<NFL>" block and the Handover hoForm()): the parts the triage card's
+   nurse-triage.module.css does not already hold. The cards, rows, fields, labels, inputs, end row, buttons, pills and toast of the
+   Vital signs record form, the "Why not?" card, the Collect sample card and the repeat triage card come from nurse-triage.module.css
+   (the same drawn markup). Values are the drawing's own, selectors renamed only:
+     check   <- label[style="display:flex;gap:12px;min-height:48px;align-items:center;margin:8px 0"] and its input (22px x 22px)
+     b20     <- <b> in the Why-not card (the order and the patient, bold)
+     hoBar   <- div.f[style="gap:10px;flex-wrap:wrap;margin-bottom:10px"] (Back, Write handover, Save draft)
+     hoGrid  <- div[style="display:grid;gap:10px;max-width:1100px"]
+     hoCard  <- card(title,body): .card with an .h2 title row and its 1px rule
+     ho3     <- div[style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"] (Shift, Ward, Hand over to)
+     hoSbar  <- div[style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px"]
+     hoArea  <- label[style="display:block;font-weight:600;font-size:13px"] + textarea.in rows=2 margin-top 3px
+     hoTop   <- the patient row: who, Include, the condition select (150px)
+     hoNote  <- <small> "Notes are pre-filled ..."
+     acts    <- acts([...]): the Send handover and Cancel row, left aligned, gap 8px
+   Colours only through globals.css tokens. Changes required by AGENTS.md section 6 (FILES.md, CONFLICTS): 44px desktop / 48px phone
+   controls (the drawn selects are 40px), visible focus outlines. */
+.check{display:flex;gap:12px;min-height:48px;align-items:center;margin:8px 0;font-size:14px;font-weight:400;line-height:1.35;color:var(--text);cursor:pointer}
+.check+.check{margin:0}
+.check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--navy)}
+.check input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.check[data-invalid="true"] span{color:var(--danger)}
+.b{display:block;font-size:15px;font-weight:700;line-height:normal}
+.readback{font-variant-numeric:tabular-nums;letter-spacing:.04em;text-transform:uppercase}
+.hoBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.hoBar h1{flex:1;margin:0;font-size:24px;font-weight:700;line-height:normal;color:var(--text)}
+.hoGrid{display:grid;gap:10px;max-width:1100px}
+.hoCard{box-sizing:border-box;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 18px;min-width:0}
+.hoCard>h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid var(--border);font-size:19px;font-weight:700;line-height:normal;color:var(--text)}
+.hoCard>h2 svg{width:19px;height:19px;color:var(--navy)}
+.ho3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.hoSbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
+.hoArea{display:block;margin:10px 0 0;font-size:13px;font-weight:600;color:var(--text)}
+.hoSbar .hoArea{margin:0}
+.hoArea textarea{box-sizing:border-box;display:block;width:100%;min-height:var(--control-height);margin-top:3px;padding:8px 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui);resize:vertical}
+.hoArea textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.hoArea textarea[aria-invalid="true"]{border-color:var(--danger)}
+.hoTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.hoTop .grow{flex:1}
+.hoWho{display:flex;flex-direction:column;min-width:0}
+.hoWho b{font-size:14.5px;font-weight:700}
+.hoWho small{font-size:12.5px;color:var(--muted)}
+.hoInclude{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);font-size:13.5px;font-weight:600}
+.hoInclude input{width:18px;height:18px;margin:0;accent-color:var(--navy)}
+.hoLevel{width:150px;flex:none}
+.hoNote{display:block;font-size:12.5px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.quiet{margin:0;color:var(--muted);font-size:14px}
+.alert{margin:10px 0 0;color:var(--danger);font-size:14px;font-weight:600}
+.news{margin-top:10px}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.h2{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:19px;font-weight:700;line-height:normal;color:var(--text)}
+.h2 svg{width:19px;height:19px;color:var(--navy)}
+.rowActs{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:767px){
+ .hoArea textarea{min-height:var(--control-height-bedside)}
+ .hoLevel{width:100%}
+ .hoSbar{grid-template-columns:1fr}
+}

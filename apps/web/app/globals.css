@@ -33,6 +33,8 @@
  --info:#174EA6;--info-bg:#EAF2FF;--info-border:#759BC6;
  --success:#166534;--success-bg:#E8F5EC;--success-border:#72A483;
  --neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8;
+ /* <total-nurse-2> department stock requests page as drawn (3-nurse.html #ds-root): canvas, text, row rule, neutral pill text, warning pill text, alert text, danger outline */
+ --ds-canvas:#F5F7F9;--ds-text:#17212B;--ds-rule:#E5EAEF;--ds-pill-fg:#3D4B5C;--ds-warn-fg:#7A5200;--ds-alert-fg:#8A1C13;--ds-danger-line:#E3B4AF;
  /* Type scale: page title, section title, card title, body, helper. Nothing is smaller than helper. */
  --type-page-title:1.75rem;--lh-page-title:2.25rem;--type-page-title-mobile:1.5rem;--lh-page-title-mobile:2rem;
  --type-section-title:1.25rem;--lh-section-title:1.75rem;
