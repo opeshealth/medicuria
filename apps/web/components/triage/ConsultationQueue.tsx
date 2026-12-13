@@ -395,7 +395,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
         {!onPage&&<td data-label={t.colNumber} data-number=""><span className={q.number}>{first+i+1}</span></td>}
         <td data-label={t.colPatient} data-primary=""><div className={q.who}><div className={q.cell}>
          {/* Plain text, as in every patient list: the chart opens with Attend or Resume, which also keep the ticket in step. The row's own age is not said twice. */}
-         <b id={nameId} className={q.name} data-name={identity?.loading?"loading":identity?.name?"read":"none"}><User className={q.person} aria-hidden="true"/> {patientLabel(identity&&hasAge?{...identity,age:null}:identity,lang)}</b>
+         <b className={q.name} data-name={identity?.loading?"loading":identity?.name?"read":"none"}><User className={q.person} aria-hidden="true"/> <span id={nameId}>{patientLabel(identity&&hasAge?{...identity,age:null}:identity,lang)}</span></b>
          {onPage?<small className={q.sub}>{e.recordNumber?(lang==="fr"?"N° de dossier : ":"MRN: ")+e.recordNumber:facts}</small>:facts&&<small className={q.sub}>{facts}</small>}
         </div></div></td>
         {!onPage&&<td data-label={t.colRecord}>{e.recordNumber?<span className={q.nowrap}>{e.recordNumber}</span>:<span className={q.sub}>—</span>}</td>}

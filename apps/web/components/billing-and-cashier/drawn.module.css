@@ -60,7 +60,7 @@
 .search:focus-within{outline:2px solid var(--navy)}
 .count{color:var(--muted);font-size:13px;margin-left:auto;font-variant-numeric:tabular-nums}
 .chipRow{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border)}
-.chipRow button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-weight:500;font-size:13.5px;color:var(--text);cursor:pointer}
+.chipRow button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);font-weight:500;font-size:13.5px;color:var(--text);cursor:pointer}
 .chipRow button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--on-brand)}
 .chipRow em{font-style:normal;font-size:12px;background:var(--surface-subtle);color:var(--muted);border-radius:999px;padding:0 7px}
 .chipRow button[aria-pressed=true] em{background:var(--surface);color:var(--navy)}
