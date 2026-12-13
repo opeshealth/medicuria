@@ -46,6 +46,12 @@ export async function configure(log=console.log){
   // Mobile money recorded by the cashier against the operator's transaction reference (no provider gateway is connected in the demo).
   ["ledger-accounts",{code:"SYN-MOMO",name:"SYNTHETIC-DEMO mobile money clearing",accountType:"ASSET",normalSide:"DEBIT"},"SYN-MOMO"],
   ["tender-types",{code:"MOBILE_MONEY",kind:"MOBILE_MONEY",requiresGateway:false,ledgerAccountCode:"SYN-MOMO"},"MOBILE_MONEY"],
+  // Advance deposits on patient folios need the deposits posting account (applied to bills or refunded, V511).
+  ["ledger-accounts",{code:"SYN-DEP",name:"SYNTHETIC-DEMO patient advances held",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-DEP"],
+  ["system-accounts",{role:"PATIENT_DEPOSITS",accountCode:"SYN-DEP"},"PATIENT_DEPOSITS"],
+  // Bank transfers recorded against the bank's reference (expense payments and deposits in the dataset).
+  ["ledger-accounts",{code:"SYN-BANK",name:"SYNTHETIC-DEMO bank account",accountType:"ASSET",normalSide:"DEBIT"},"SYN-BANK"],
+  ["tender-types",{code:"BANK_TRANSFER",kind:"BANK_TRANSFER",requiresGateway:false,ledgerAccountCode:"SYN-BANK"},"BANK_TRANSFER"],
  ];
  for(const [kind,body,natural] of steps){
   const list=await ops("cashier","GET","/config/"+kind);
