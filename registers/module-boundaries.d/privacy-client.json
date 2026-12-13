@@ -1,0 +1,15 @@
+{
+  "service": "privacy-client",
+  "deployable": "library",
+  "kernel": {
+    "packages": [
+      "org.medicuria.privacyclient"
+    ],
+    "tables": []
+  },
+  "modules": [],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

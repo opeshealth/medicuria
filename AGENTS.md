@@ -11,7 +11,8 @@
 - Patient sex is male or female, nothing else. A sex that is not yet recorded is an empty value, allowed only where a patient is registered before anyone can examine them (emergency, mass casualty); it is shown as "Not recorded" and is never an option in a list.
 
 ## 2. Stack (fixed)
-- Backend: Java 25 and Spring Boot. Every backend process must run on Spring Boot; the few that do not yet are listed in `docs/engineering/backend-target-architecture-plan-2026-12-12.md` and are being moved. No new backend in another language, and no new business logic or SQL in the web app.
+- Backend: Java 25 and Spring Boot. Every backend process must run on Spring Boot; the few that do not yet are listed in `registers/backend-runtimes-baseline.json` and are being moved. No new backend in another language, and no new business logic or SQL in the web app.
+- Shape (owner decision, 13 December 2026): six Spring Boot deployables (clinical, operations, identity, evidence, portal, platform), each a modular monolith with one database and a schema per module, designed domain-driven. See `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. Every module, package and table has one owner in `registers/module-boundaries.d/`; a module uses another only through its `api` package or events, never its tables. CI (`architecture-boundaries.yml`) fails on a new breach, and on a fixed one still listed in a baseline: baselines only shrink. ArchUnit is allowed as a test-only dependency.
 - Database: PostgreSQL 18.6 with FORCE row-level security and a restricted runtime role. Plain SQL migrations.
 - API first: write or update the OpenAPI 3.1 contract before the handler or the screen. A generated spec, a mock or a hardcoded status is not a working feature.
 - Web: Next.js and TypeScript. The web app is a front end and proxy, with no business rules and no SQL in new code.

@@ -1,0 +1,25 @@
+{
+  "service": "staff-signin",
+  "deployable": "identity",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M33s",
+      "name": "Staff sign-in",
+      "packages": [
+        "org.medicuria.signin"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "service": "audit-relay",
+  "deployable": "evidence",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M34r",
+      "name": "Audit relay worker",
+      "packages": [
+        "org.medicuria.auditrelay"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

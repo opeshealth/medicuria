@@ -30,6 +30,24 @@ Version pins come from the frozen stable release policy (`docs/authority/MEDICUR
   - the demo-only OIDC issuer is plain Java (demo only, last).
 - No new backend in another language, and no new business logic or SQL in the web app.
 
+## 2a. Target shape and enforcement (owner decision, 13 December 2026)
+
+Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. The services above are grouped into **six Spring Boot deployables**, each a modular monolith with one database and a schema per module:
+
+| Deployable | Contains |
+|---|---|
+| clinical | clinical-core, pharmacy, scheduling, content, privacy, referrals, specialty, nutrition, programmes |
+| operations | operations-core, insurance, HR and payroll, analytics |
+| identity | staff sign-in and the M33 administration moved out of Next.js |
+| evidence | audit-core, audit-relay |
+| portal | portal-core |
+| platform | M38, M35, M39, M40 |
+
+- Every module, package and table has exactly one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module reaches another only through that module's `api` package (declared in `dependsOn`) or through outbox events; it never reads or writes another module's tables.
+- `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py` run in CI (`.github/workflows/architecture-boundaries.yml`). Today's breaches are frozen in `registers/module-boundaries-baseline.json` and `registers/backend-runtimes-baseline.json`. A new breach fails; a fixed breach must be removed from its baseline in the same change, so the lists only shrink.
+- ArchUnit may be used as a test-only dependency to enforce the same rules inside Java. Spring Modulith is not adopted.
+- Merging deployables happens in the order of the decision record; until then the services run as they do today.
+
 ## 3. Data and integrity
 
 - Every tenant-owned record carries the tenant and facility and a stable opaque ID. Foreign keys and uniqueness are tenant-scoped so a record cannot point into another tenant.

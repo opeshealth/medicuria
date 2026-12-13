@@ -1,0 +1,25 @@
+{
+  "service": "cell-lifecycle-core",
+  "deployable": "platform",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M39",
+      "name": "Fleet and cell lifecycle",
+      "packages": [
+        "org.medicuria.fleet"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "service": "referrals-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M16",
+      "name": "Referrals",
+      "packages": [
+        "org.medicuria.referrals"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": [
+        "M32"
+      ]
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

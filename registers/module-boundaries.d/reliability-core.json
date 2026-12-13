@@ -1,0 +1,25 @@
+{
+  "service": "reliability-core",
+  "deployable": "platform",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M40",
+      "name": "Reliability and backups",
+      "packages": [
+        "org.medicuria.reliability"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

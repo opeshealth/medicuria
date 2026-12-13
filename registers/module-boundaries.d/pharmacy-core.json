@@ -1,0 +1,27 @@
+{
+  "service": "pharmacy-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M13",
+      "name": "Pharmacy",
+      "packages": [
+        "org.medicuria.pharmacy"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": [
+        "M08"
+      ]
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "service": "programmes-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "PROG",
+      "name": "Health programmes and OHN exchange",
+      "packages": [
+        "org.medicuria.programmes"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

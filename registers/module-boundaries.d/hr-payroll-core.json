@@ -1,0 +1,25 @@
+{
+  "service": "hr-payroll-core",
+  "deployable": "operations",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M24",
+      "name": "Workforce, HR and payroll",
+      "packages": [
+        "org.medicuria.hr"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

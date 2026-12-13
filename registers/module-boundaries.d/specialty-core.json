@@ -1,0 +1,25 @@
+{
+  "service": "specialty-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M17",
+      "name": "Specialty clinics",
+      "packages": [
+        "org.medicuria.specialty"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

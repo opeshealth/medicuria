@@ -1,0 +1,25 @@
+{
+  "service": "analytics-core",
+  "deployable": "operations",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M28",
+      "name": "Analytics",
+      "packages": [
+        "org.medicuria.analytics"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}
