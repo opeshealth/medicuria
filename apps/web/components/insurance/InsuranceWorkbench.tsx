@@ -1,4 +1,6 @@
 "use client";
+import {useDrawnSidebar} from "../app-shell/ShellControls";
+import {DrawnInsurance} from "../billing-and-cashier/cx/InsuranceRoute";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -118,7 +120,12 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
  "M20-S04":["DRAFT","VALIDATED","CANCELLED"],"M20-S05":["VALIDATED","SUBMITTED","ADJUDICATED"],"M20-S06":["ADJUDICATED","APPEALED","SETTLED"]};
 /** The states each screen exists to act on: shown first when the screen opens. Nothing is hidden. */
 const pending:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT"],"M20-S03":["SUBMITTED"],"M20-S04":["DRAFT","VALIDATED"],"M20-S05":["VALIDATED","SUBMITTED"],"M20-S06":["ADJUDICATED","APPEALED"]};
+/* total-cashier (13 Dec 2026): the drawn jobs (cashier, billing officer, finance manager) get the drawn pages only; this screen stays for the undrawn jobs. */
 export function InsuranceWorkbench({screen}:{screen:Screen}){
+ return useDrawnSidebar()?<DrawnInsurance page={DRAWN_PAGE[screen]==="claims"?"claims":"cover"}/>:<OldInsuranceWorkbench screen={screen}/>;
+}
+/* end total-cashier */
+function OldInsuranceWorkbench({screen}:{screen:Screen}){
  const profile=useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  // Questions asked while a record is open use that record dialog's own bar (no stacked modal).

@@ -112,7 +112,9 @@ test("the billing homes are wired only from the finance branch of the office hom
  assert.match(src,/Cashier desk[\s\S]*Patient accounts[\s\S]*Invoices[\s\S]*Receipts & refunds[\s\S]*if\(board\.id==="finance"&&job\)/);
  // a profile with no drawn job keeps the billing board (workbench, discharge clearance) in full
  assert.match(src,/\{board\.id==="finance"&&<FinanceDischargeClearance /);assert.match(src,/<BillingWorkbench initial="S04" embed\/>/);
- const css=readFileSync(path.join(dir,"cashier-home.module.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
+ // total-cashier: the homes use the drawing's own CSS (cx.module.css); cashier-home.module.css is deleted by owner order.
+ assert.ok(!existsSync(path.join(dir,"cashier-home.module.css")),"the old home CSS is deleted");
+ const css=readFileSync(path.join(root,"apps/web/components/billing-and-cashier/cx/cx.module.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|gradient|box-shadow/);
 });
 test("cashier home: next to pay is one row per patient with the drawn service chips; emergencies only when the read says so",()=>{
@@ -209,7 +211,7 @@ test("drawn page bodies: one list card per page, the drawn charts read real endp
  assert.match(ap,/<NotBuilt text=\{x\.creditNotBuilt\}/);
  // the deposits-touched screens only gain one mounted insight each (DrawnInsights.tsx), so the deposit work is untouched
  const sc=read("Screens.tsx");
- for(const i of ["AccountsInsight","ChargesInsight","InvoicesInsight","ReceiptsInsight","ShiftInsight","PriceInsight"])assert.equal((sc.match(new RegExp("<"+i+"/>","g"))||[]).length,1,i);
+ for(const i of ["AccountsInsight","ChargesInsight","InvoicesInsight","ReceiptsInsight","ShiftInsight"])assert.equal((sc.match(new RegExp("<"+i+"/>","g"))||[]).length,1,i);
  const ins=read("DrawnInsights.tsx");
  assert.doesNotMatch(ins,/"(POST|PUT|PATCH|DELETE)"/,"the insights only read");
  assert.match(ins,/never add two currencies together|never adds? two currencies/);
@@ -228,7 +230,7 @@ test("drawn page bodies: one list card per page, the drawn charts read real endp
  assert.match(sc,/<details className=\{drawn\.more\}><summary>\{dw\.chargeLists\}<\/summary><CaptureLists\/><\/details>/,"the charge lists stay reachable on the desk");
  assert.equal((sc.match(/<CaptureLists\/>/g)||[]).length,2,"Charges shows the two lists first, as drawn");
  assert.match(sc,/<h2 className=\{drawn\.listTitle\} id="s07-l">\{dw\.earlierShifts\}<\/h2>/);assert.match(sc,/\{noOpenShift&&<DNote tone="warn"/);
- assert.match(sc,/export function PriceList\(\)/);assert.match(sc,/<DTabs label=\{t\("setup\.kind"\)\}/);
+ assert.doesNotMatch(sc,/export function PriceList\(\)/,"the old Price list was deleted (owner order 13 Dec 2026)");assert.match(sc,/<DTabs label=\{t\("setup\.kind"\)\}/);
  // nothing the screens could do disappeared: every write they sent is still there
  for(const w of ['"POST","accounts"','"POST","charges"','"POST","shifts"','payments/"+pay+"/refunds','print/daily-reports','invoices/"+sel+"/issue','folios/${r.accountId}/interim-bill',
   'call("POST",configPath(kind),{body})','${configPath(dlg!.kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}','"print/shifts/"+printId','ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings"'])assert.ok(sc.includes(w),w);
@@ -244,7 +246,7 @@ test("exact pass: no strip under a drawn sidebar, drawn head actions, the drawn 
  assert.match(bench,/const strip=drawnMenu\?\[\]:TABS\.filter\(x=>!DRAWN_ONLY\.includes\(x\)/,"the drawing has no tab strip");
  assert.match(bench,/<div className=\{drawn\.acts\} ref=\{setActs\} data-drawn-actions\/>/);assert.match(bench,/<HeadSlot\.Provider value=\{acts\}>/);
  assert.match(bench,/\{tab==="S05"&&<><S05\/>\{drawnMenu&&tabAllowed\("S06",perms\)&&<S06\/>\}<\/>\}/,"refunds follow the receipts on the drawn page");
- for(const x of ["<PriceList/>","<ReportsScreen/>","<HelpScreen/>","<StockRequestsScreen/>"])assert.ok(bench.includes(x),x);
+ for(const x of ["<PriceList/>","<ReportsScreen/>","<HelpScreen/>","<StockRequestsScreen/>"])assert.ok(!bench.includes(x),x+" deleted by owner order");
  assert.match(read("../app-shell/ShellControls.tsx"),/export const DrawnSidebar=createContext\(false\)/);
  assert.match(read("../app-shell/AppShell.tsx"),/<DrawnSidebar\.Provider value=\{!!drawn\}>/);
  assert.match(kit,/export function HeadActions/);assert.match(kit,/createPortal\(children,el\)/);
@@ -254,14 +256,13 @@ test("exact pass: no strip under a drawn sidebar, drawn head actions, the drawn 
  const i18n=readFileSync(path.join(root,"apps/web/lib/billing-and-cashier/i18n.ts"),"utf8");
  const keys=lang=>[...i18n.split("const fr")[lang==="en"?0:1].matchAll(/"(dw\.[^"]+)":/g)].map(m=>m[1]).sort();
  assert.deepEqual(keys("fr"),keys("en"));for(const k of sc.match(/dw\.[a-zA-Z]+/g).filter(k=>k!=="dw."))assert.ok(keys("en").includes(k),k);
- // Price list: drawn columns, pages of 12, print of the whole list as escaped text; the tariff's missing unit, insurance and category say "—"
- assert.match(sc,/const PRICE_PAGE=12;/);assert.match(sc,/\[dw\.code,dw\.item,dw\.unit,dw\.price,dw\.insurance,dw\.state\]/);assert.match(sc,/<DPager page=\{at\} pages=\{pages\}/);
+ // Price list: the drawn page is cx/PriceListPage.tsx (tests/cx_pages.test.mjs).
  // Billing setup: the drawn tabs and sections
  assert.match(sc,/\["tender-types","waysToPay"\]/);for(const k of ["servicesAuto","templates","moduleSettings"])assert.ok(sc.includes("dw."+k),k);
  // Reports: documents first, then issued documents, then the charts; nothing is drawn from an example
- const order=["rp-docs","rp-issued","chartsTitle"].map(x=>pages.indexOf(x));assert.deepEqual([...order].sort((a,c)=>a-c),order);
+ const rp=read("cx/Reports.tsx");const order=["Documents to preview and print","Issued documents and reprints","Charts and figures"].map(x=>rp.indexOf('w("'+x+'")'));assert.ok(order.every(x=>x>0));assert.deepEqual([...order].sort((a,c)=>a-c),order);
  assert.doesNotMatch(pages,/"(POST|PUT|PATCH|DELETE)"/,"the drawn pages only read");
  assert.match(pages,/\["P11","Payment receipt","Reçu de paiement","80mm",true,\["C","F"\]\]/);
- // Stock requests: no server record yet, so New request is not offered as working
- assert.match(pages,/<button type="button" className="button-primary" disabled title=\{w\("stockEmpty"\)\}>/);
+ // Stock requests (total-cashier): the drawn page reads the stock office's own requests (M22 STOCK_REQUEST); nothing is kept in the browser.
+ const st=read("cx/Stock.tsx");assert.match(st,/recordType==="STOCK_REQUEST"/);assert.doesNotMatch(st,/localStorage/);assert.doesNotMatch(pages,/function StockRequestsScreen/);
 });

@@ -1,6 +1,8 @@
 "use client";
 // M20-S07 Insurance payers and plans: the payer set-up that used to sit at the foot of eligibility review, on its own page so an
 // administrator can reach it from the menu. Same component, same insurance-core endpoints, same maker/activator split.
+import {useDrawnSidebar} from "../app-shell/ShellControls";
+import {DrawnInsurance} from "../billing-and-cashier/cx/InsuranceRoute";
 import Link from "next/link";
 import {useState} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -26,7 +28,10 @@ const text={
   lead:"Ajoutez les assureurs et régimes acceptés par l'hôpital, les services couverts par chacun, ceux qui demandent un accord préalable et les motifs de recours. Un nouvel assureur commence en brouillon ; une deuxième personne le met en service."},
 };
 
-export function PayersAndPlans(){
+/* total-cashier (13 Dec 2026): the drawn jobs get the drawn "Insurers & rules" page only. */
+export function PayersAndPlans(){return useDrawnSidebar()?<DrawnInsurance page="insurers"/>:<OldPayersAndPlans/>;}
+/* end total-cashier */
+function OldPayersAndPlans(){
  const [lang,setLang]=useShellLanguage();const t=text[lang];
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  return <section className={styles.root}>

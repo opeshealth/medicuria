@@ -97,6 +97,12 @@
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box}
 /* One font for the whole interface (owner, 2026-12-10): every screen inherits it; codes and numbers use tabular figures, not another font. */
+/* total-cashier (13 Dec 2026): colours of the owner's drawings (D:\Medicuria-drawings) that had no token. One token per colour; the drawn pages
+   (components/billing-and-cashier/cx) use only these and the tokens above. --border-drawn is the drawings' border (#D9E0E7). The paper colours
+   (--paper-*) are the printed receipt's ink, the same in light and dark like --paper. */
+:root{--border-drawn:#D9E0E7;--overlay-drawn:rgba(15,23,42,.55);--paper-ink:#111111;--paper-ink-soft:#333333;--paper-edge:#9AA7B4;--paper-watermark:rgba(180,35,24,.16)}
+html[data-medicuria-theme="dark"]{--border-drawn:#253650;--overlay-drawn:rgba(2,6,14,.66)}
+/* end total-cashier */
 :root{--font-ui:Inter,system-ui,-apple-system,Arial,sans-serif}
 html{font-family:var(--font-ui);font-size:16px;line-height:var(--lh-body)}
 body{margin:0;background:var(--canvas);color:var(--text)}
