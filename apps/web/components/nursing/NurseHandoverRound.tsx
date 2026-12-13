@@ -6,8 +6,9 @@
  *
  * Reads, the same as the ward round: the ward list (/api/beds/proxy/occupancy), the chosen ward's board, and each stay's ward-check list
  * (M10 encounters/{id}/ward-checks), four at a time. Nothing is written here: the service has no handover of a whole ward yet (one handover
- * is written per patient, with "Write handover"), so "Send handover" stays in its drawn place, disabled, and says why.
+ * is written per patient, with "Write handover"), so "Send handover" is on and, pressed, says nothing was saved (owner order 14 Dec 2026).
  */
+import {NotConnectedButton} from "./NurseNotConnected";
 import {useEffect,useState} from "react";
 import {Pencil,Send} from "lucide-react";
 import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
@@ -83,6 +84,6 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
     {staff.phase==="failed"&&<small>{t.staffDown}</small>}</label>
    <label htmlFor="ho-round-add"><span><Pencil aria-hidden="true"/>{t.add}</span><input id="ho-round-add" value={extra} maxLength={1000} onChange={e=>setExtra(e.target.value)}/></label>
   </div>
-  <div className={d2.roundSend}><button type="button" className="button-primary" disabled aria-describedby="ho-round-why"><Send aria-hidden="true"/>{t.send}</button><span id="ho-round-why" className="visually-hidden">{t.sendNotYet}</span></div>
+  <div className={d2.roundSend}>{/* enable-nurse-2: on; no service takes a whole-ward handover yet, so pressing it says nothing was saved */}<NotConnectedButton lang={lang} label={t.send} icon={Send} className="button-primary" data="ho-round-send"/></div>
  </section>;
 }

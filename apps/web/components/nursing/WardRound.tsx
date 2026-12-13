@@ -22,6 +22,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityDay} from "../../lib/facility-format";
+import {NotConnectedButton} from "./NurseNotConnected"; // enable-nurse-2
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
@@ -145,8 +146,8 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
    </>}
   </div>
   {list.length>0&&<>
-   {/* Drawn "Print round sheet": the platform has no round sheet document yet, so the button stays in its drawn place and says so. */}
-   <div className={styles.printRow}><button type="button" className={cx("button-secondary",styles.printBtn)} disabled aria-describedby="ward-round-print-why"><Printer aria-hidden="true"/><span>{t.printSheet}</span></button><span id="ward-round-print-why" className={styles.sr}>{t.printLater}</span></div>
+   {/* Drawn "Print round sheet": the platform has no round sheet document yet, so the button is on and, pressed, says nothing was saved. */}
+   <div className={styles.printRow}>{/* >>> enable-nurse-2: on; pressed, it says nothing was saved */}<NotConnectedButton lang={lang} label={t.printSheet} icon={Printer} className={cx("button-secondary",styles.printBtn)} data="ward-round-print"/>{/* <<< enable-nurse-2 */}</div>
    <div className={styles.charts} data-ward-round-charts>
     <section className={styles.chartCard} aria-labelledby="ward-round-checks"><h2 id="ward-round-checks">{t.checksLeft}</h2><small className={styles.small}>{t.byBed}</small>
      <RoundBars rows={list.map(b=>{const p=plans.get(b.encounterId);return [nameOf(b.patientId),p&&p.phase==="ready"?toCheckToday(p).length:null] as [string,number|null];})} unread={t.planUnread}/></section>
@@ -434,8 +435,8 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
  const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
   <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
- // Drawn "Use without connection": the round cannot be kept offline yet, so the button stays in its drawn place, disabled, and says so.
- const offline=<><button type="button" className="button-secondary" disabled aria-describedby="ward-round-offline-why" data-ward-round-offline=""><CloudOff aria-hidden="true"/><span>{t.useOffline}</span></button><span id="ward-round-offline-why" className={styles.sr}>{t.offlineLater}</span></>;
+ // Drawn "Use without connection": the round cannot be kept offline yet, so the button is on and, pressed, says nothing was saved.
+ const offline=<>{/* >>> enable-nurse-2 */}<NotConnectedButton lang={lang} label={t.useOffline} icon={CloudOff} className="button-secondary" data="ward-round-offline"/>{/* <<< enable-nurse-2 */}</>;
  const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head></>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>

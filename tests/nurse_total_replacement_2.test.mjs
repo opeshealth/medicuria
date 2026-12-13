@@ -30,17 +30,17 @@ test("identity profile reads the registry only, shows no phone number and keeps 
  assert.match(s,/bff<\{items:Attr\[\]\}>\("registry","GET","attributes\/"\+id\)/);
  assert.doesNotMatch(s,/fields\.(phone|number|value)/,"the phone number itself is never shown");
  for(const w of ["Patient identity profile","Profil d’identité du patient","View history","Voir l’historique"])assert.ok(s.includes(w),w);
- assert.match(s,/disabled aria-label=\{t\.more\} aria-describedby="pi-more-why"/);
+ assert.match(s,/<NotConnectedButton lang=\{lang\} icon=\{MoreVertical\} ariaLabel=\{t\.more\}/);
 });
 
-test("stock requests: M22 records through the proxy, command id kept for retries, unbuilt states disabled with a reason",()=>{
+test("stock requests: M22 records through the proxy, command id kept for retries, unbuilt states on, saying they are not connected",()=>{
  const s=read("apps/web/components/nursing/NurseStockRequests.tsx");
  assert.match(s,/const API="\/api\/operations\/proxy\/";/);
  assert.match(s,/recordType:"STOCK_REQUEST",fields,commandId:s0\.commandId/);
  assert.match(s,/if\(s0\?\.done\)\{ok\+\+;continue;\}/,"a line already sent is never sent again");
  assert.match(s,/action:"CANCEL_REQUEST",expectedVersion:i\.version/);
- assert.match(s,/disabled=\{!real\} aria-describedby=\{real\?undefined:"sr-state-why"\}/);
- assert.match(s,/disabled aria-describedby="sr-draft-why"/);
+ assert.match(s,/aria-pressed=\{tab===k\} aria-describedby=\{real\?undefined:"sr-state-why"\}/);assert.match(s,/data-stock-state-not-connected/);
+ assert.match(s,/aria-describedby="sr-draft-why" onClick=\{\(\)=>setNote\(\{kind:"err",text:NOT_CONNECTED\[L\]/);
  for(const w of ["No stock requests yet. Use New request to ask the stock office for items.","Aucune demande de stock.","Submit to stock office","Envoyer au magasin"])assert.ok(s.includes(w),w);
  const css=read("apps/web/components/nursing/nurse-stock.module.css");
  assert.doesNotMatch(css,/#[0-9a-f]{3,6}\b|box-shadow|gradient/i,"colours through tokens only, flat");

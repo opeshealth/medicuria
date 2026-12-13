@@ -16,6 +16,7 @@ import nursingTemplates from "../../../app/ui/printables/catalog-nur.json";
 import {profileFor} from "../../../app/ui/printables/print-profiles";
 import {printablePath} from "../../../lib/app-shell/public-page-routes.mjs";
 import more from "./nurse-more.module.css";
+import {NotConnectedButton} from "../../nursing/NurseNotConnected";
 
 type Lang="en"|"fr";
 export const MORE_VIEWS=["workday","incidents","team","reports"] as const;
@@ -91,9 +92,9 @@ export function WorkdayShift({lang,department}:{lang:Lang;department?:string|nul
   {department?<p className={more.line}>{department}</p>:null}</>;
 }
 
-/** A disabled drawn button whose work has no service yet; the reason is read to screen readers. */
-export function NotBuiltButton({label,icon:Icon,id,primary,lang}:{label:string;icon:LucideIcon;id:string;primary?:boolean;lang:Lang}){
- return <><button type="button" className={primary?"button-primary":"button-secondary"} disabled aria-describedby={id}><Icon aria-hidden="true"/><span>{label}</span></button><span id={id} className="visually-hidden">{MORE_TEXT[lang].notBuilt}</span></>;
+/** A drawn button whose work has no hospital service yet: on (owner order 14 Dec 2026); pressing it says nothing was saved. */
+export function NotBuiltButton({label,icon,id,primary,lang}:{label:string;icon:LucideIcon;id:string;primary?:boolean;lang:Lang}){
+ return <NotConnectedButton lang={lang} label={label} icon={icon} className={primary?"button-primary":"button-secondary"} data={id}/>;
 }
 
 type Template={id:string;en:string;fr:string;kind:string};

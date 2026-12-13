@@ -14,6 +14,7 @@
  *    for that patient, where the dose is checked and recorded (allergy, dose and witness checks stay there, unchanged).
  * One command id per intent (lib/nursing/task-direction commandIds): a retry after a lost answer is a replay, never a second record.
  */
+import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
@@ -115,6 +116,8 @@ export function NurseDoctorOrders(){
  async function tell(){
   if(!why)return;
   if(!why.reason){setBad("rs");setToast(t.eReason);requestAnimationFrame(()=>document.getElementById("no-rs")?.focus());return;}
+  // enable-nurse-2: "Cannot do" on a medicine order runs on screen; no service takes a missed dose from here yet, so nothing is saved.
+  if(why.row.kind==="med"){setWhy(null);setBad("");setToast(NOT_CONNECTED[L]+" "+t.medCannot);return;}
   const r=why.row,x=r.raw,id=str(x.taskId).toLowerCase(),details=why.details.trim().slice(0,500),inputs={task:id,version:x.version,reason:why.reason,details};
   setBusy(r.key);setToast("");
   try{
@@ -150,13 +153,14 @@ export function NurseDoctorOrders(){
    </div>
   </section>:null}
   <section className={drawnStyles.listCard} aria-label={t.title} data-nurse-orders-list="">
-   <ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={rows.length} label={t.search} chip={chip} onChip={k=>{if(k!=="repeats")setChip(k);}}
+   <ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={rows.length} label={t.search} chip={chip} onChip={setChip}
     chips={[{id:"all",label:t.all,count:rows.length},{id:"due",label:t.due,count:openRows.length},{id:"repeats",label:t.repeats,count:null}]}/>
    <span className={c.sr} id="no-repeats-why">{t.repeatsNot}</span>
    {staff.phase==="failed"?<p className={c.alert} role="alert">{t.staffFailed}</p>:null}
    {tasks.failed?<p className={c.alert} role="alert">{t.tasksFailed} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>:null}
    {meds.failed?<p className={c.quiet} role="status">{t.medsFailed}</p>:null}
-   {loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
+   {chip==="repeats"?<p className={s.g} role="status" data-nurse-orders-repeats="">{t.notConnected}. {t.repeatsNot}</p>
+   :loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{head("patientId",t.patient)}{head("order",t.order)}{head("by",t.by)}{head("state",t.state)}<th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{shown.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
      <td data-label={t.patient}><b className={s.n}>{pname(r.patientId)}</b><small className={s.small}>{isId(r.patientId)?patientRef(r.patientId):""}</small></td>
@@ -168,8 +172,7 @@ export function NurseDoctorOrders(){
      <td data-label={t.action}>{r.state!=="due"?<span className={s.dash}>—</span>:<div className={c.rowActs}>
       {r.kind==="med"?<button type="button" className={"button-primary "+s.btn} onClick={()=>giveDose(r)} data-nurse-orders-dose=""><Pill aria-hidden="true"/>{t.giveDose}</button>
        :<button type="button" className={"button-primary "+s.btn} disabled={!!busy} aria-busy={busy===r.key||undefined} onClick={()=>void markDone(r)} data-nurse-orders-done=""><Check aria-hidden="true"/>{busy===r.key?t.saving:t.markDone}</button>}
-      {r.kind==="med"?<><button type="button" className={"button-secondary "+s.btn} disabled aria-describedby={"no-med-why-"+r.key}><X aria-hidden="true"/>{t.cannot}</button><span id={"no-med-why-"+r.key} className={c.sr}>{t.medCannot}</span></>
-       :<button type="button" className={"button-secondary "+s.btn} disabled={!!busy} onClick={()=>{setWhy({row:r,reason:"",details:""});setBad("");window.scrollTo(0,0);}} data-nurse-orders-cannot=""><X aria-hidden="true"/>{t.cannot}</button>}
+      <button type="button" className={"button-secondary "+s.btn} disabled={!!busy} onClick={()=>{setWhy({row:r,reason:"",details:""});setBad("");window.scrollTo(0,0);}} data-nurse-orders-cannot=""><X aria-hidden="true"/>{t.cannot}</button>
      </div>}</td>
     </tr>)}</tbody></table>}
    <ListFoot/>

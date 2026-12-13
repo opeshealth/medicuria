@@ -207,12 +207,12 @@ test("drawn Vital signs, Doctor's orders and Samples pages: drawn words in EN an
  for(const s of ["Doctor&#x27;s orders","Carry out, then sign.","Ordered by","Ward orders","Orders by doctor","No list of"])assert.ok(ord.includes(s),s);
  assert.doesNotMatch(ord,/<tbody><tr/,"no order row is invented");
  const smp=view("samples","fr");
- for(const s of ["Prélèvements","Imprimer le bordereau","Tubes nécessaires","Pas encore construit"])assert.ok(smp.includes(s),s);
- assert.match(smp,/<button type="button" class="button-secondary" disabled=""/,"the dispatch list waits for its backend");
+ for(const s of ["Prélèvements","Imprimer le bordereau","Tubes nécessaires"])assert.ok(smp.includes(s),s);
+ assert.match(smp,/<button type="button" class="button-secondary" data-not-connected="nurse-dispatch-why"/,"the dispatch list is on and says it is not connected (owner order 14 Dec 2026)");
  assert.match(view("vitals","fr"),/Signes vitaux[\s\S]*S’aggrave/);
 });
 
-test("drawn My workday, Incidents, Team & roster and Reports: drawn words and order in EN and FR, no invented figure, unbuilt buttons disabled",()=>{
+test("drawn My workday, Incidents, Team & roster and Reports: drawn words and order in EN and FR, no invented figure, unbuilt buttons on, saying nothing was saved",()=>{
  const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
  const view=(page,lang)=>renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang,workArea:"M10",page}));
  const order=(html,words)=>{let at=-1;for(const w of words){const i=html.indexOf(w,at+1);assert.ok(i>at,w+" in the drawn order");at=i;}};
@@ -222,7 +222,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  assert.match(view("workday","fr"),/Ma journée[\s\S]*Votre journée en un coup d&#x27;œil[\s\S]*En service[\s\S]*Encore à faire[\s\S]*Demander un congé ou un échange[\s\S]*Travail restant/);
  const inc=view("incidents","en");
  order(inc,["Incidents","Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.","Report incident","Open","Reported by me","With harm","Missed tasks now","Missed tasks, not yet dealt with","Open reports","Number","What","Patient","Where and when","Harm","Review","Action","Missed tasks by person"]);
- assert.match(inc,/<button type="button" class="button-primary" disabled=""[^>]*><svg[\s\S]*?Report incident/,"no incident report service yet: the drawn button waits, disabled");
+ assert.match(inc,/<button type="button" class="button-primary" data-not-connected="[^"]*"><svg[\s\S]*?Report incident/,"no incident report service yet: the drawn button is on and says so when pressed");
  assert.doesNotMatch(inc.slice(inc.indexOf("Open reports")),/<tbody><tr/,"no incident report is invented");
  assert.match(view("incidents","fr"),/Déclarez tout ce qui a nui ou aurait pu nuire\. On déclare pour apprendre, pas pour blâmer\./);
  const team=view("team","en");
@@ -232,7 +232,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
  order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Documents to preview and print","Document","Paper","In platform","Preview","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour"]);
  assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
- for(const w of ["Print shift report","Export to Excel"])assert.match(rep,new RegExp('disabled=""[^>]*><svg[\\s\\S]*?'+w),w+" waits for its backend");
+ for(const w of ["Print shift report","Export to Excel"])assert.match(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on and says it is not connected");
  assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);
 });
 
@@ -271,9 +271,9 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
   const shortcuts=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/button-primary/g)||[]).length,1,"one primary action");
   for(const w of words[lang])assert.ok(shortcuts.includes(w),w);
-  // Nobody waiting yet, M01 not given, no triage in progress: the drawn buttons stay in place, disabled, and open nothing.
+  // Nobody waiting yet, M01 not given, no triage in progress: Find patient stays disabled (no right); Triage next and Resume are on and say why (owner order 14 Dec 2026).
   for(const id of ["M01-S01","M03-S03"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
-  assert.equal((shortcuts.match(/disabled=""/g)||[]).length,3);
+  assert.equal((shortcuts.match(/disabled=""/g)||[]).length,1);
   // Drawing order: welcome card with the page actions beside it, the alert strip, the six tiles, the work queue, the side list, the charts,
   // latest activity, and nothing after it: the ward lists are on the Inpatients page (menu "Inpatients").
   const order=['<h1 id="my-work"','data-nurse-welcome','data-home-actions','data-nurse-urgent','data-nurse-today','id="nurse-work-queue"','id="nurse-meds-next"','id="nurse-samples"','id="nurse-handover-next"','id="nurse-tasks-next"','id="nurse-ward-round"','data-nurse-charts','data-nurse-activity'].map(marker=>html.indexOf(marker));
