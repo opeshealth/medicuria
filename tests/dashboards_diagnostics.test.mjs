@@ -15,6 +15,8 @@ const {DEMO_ROLES,JOB_ROLES}=await import(pathToFileURL(path.join(root,"apps/web
 const {ownHomeArea}=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-profile.mjs")).href);
 const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+// The drawn laboratory pages (owner, 13 December: total replacement by the drawing) live at plain-word addresses outside the screen catalogue.
+const labPages=[...readFileSync(new URL("../apps/web/components/lab/lab-pages-text.ts",import.meta.url),"utf8").split("LAB_PAGE_ROUTES")[1].split("};")[0].matchAll(/"(\/workforce\/laboratory\/[a-z-]+)"/g)].map(m=>m[1]);
 const cache=new Map();
 function load(relative){
  const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
@@ -204,7 +206,7 @@ test("each home renders real rows, links to canonical screens and its urgent str
   assert.match(html,new RegExp('data-diagnostics-home="'+role+'"'));assert.match(html,row);assert.match(html,en);
   assert.ok(html.includes('href="'+screenPath(screen)+'"'),role+" links "+screen);
   assert.match(html,/data-urgent-strip/);assert.match(html,/Needs attention now/);
-  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1].split(/[?#]/)[0]),"only canonical screen routes (a row may add its own reference): "+match[1]);
+  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values(),...labPages].includes(match[1].split(/[?#]/)[0]),"only canonical screen routes (a row may add its own reference): "+match[1]);
   const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
  }
  // Page actions sit in the role home frame (RoleHome, at most three, first one primary).
@@ -228,8 +230,8 @@ test("each home renders real rows, links to canonical screens and its urgent str
  }
  const lab=view("laboratory","en",labReads());
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
- for(const screen of ["M11-S03","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
- assert.equal((lab.match(/Not available yet:/g)||[]).length,2,"equipment and stock say they are not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,2);
+ for(const screen of ["M11-S02","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
+ assert.equal((lab.match(/Not available yet:/g)||[]).length,2,"equipment and stock say they are not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,1);
  assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
 });
@@ -246,7 +248,7 @@ test("loading, empty, denied, gated and unavailable states are explicit and neve
  const down=view("pharmacy","en",{...pharmacyReads(),queue:{phase:"unavailable"}});
  assert.match(down,/Could not be loaded\./,"the home frame says a list could not be read (RoleHome HomeFailed, with retry)");assert.match(down,/Unavailable\. This list could not be read/);
  assert.match(view("pharmacy","en",{...pharmacyReads(),queue:{phase:"login"}}),/Sign in again/);
- const capped=view("laboratory","en",labReads());assert.match(capped,/at least 4/);
+ const capped=view("laboratory","en",labReads());assert.match(capped,/at least 7/);
 });
 test("EN and FR text have the same keys, and the French differs",()=>{
  const keys=(o,p="")=>Object.entries(o).flatMap(([k,v])=>typeof v==="object"?keys(v,p+k+"."):[p+k]);

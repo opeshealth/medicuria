@@ -13,6 +13,7 @@ import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {labPrintPath} from "../../../lib/lab/events";
+import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -521,8 +522,10 @@ function PatientTests({patient,name,t,lang,onClose}:{patient:string;name:string;
 }
 
 // The owner's approved laboratory drawing, card for card. Figures come only from reads; what has no source says so.
-const WORK=[{key:"validated",en:"Released",fr:"Libérés",from:["VERIFIED"]},{key:"progress",en:"In progress",fr:"En cours",from:["RECEIVED"]},
- {key:"pending",en:"Pending",fr:"En attente",from:["REQUESTED","ACCEPTED","COLLECTED"]},{key:"validate",en:"To validate",fr:"À valider",from:["PROCESSED"]},{key:"rejected",en:"Rejected",fr:"Rejetés",from:["RECOLLECT_REQUIRED"]}] as const;
+// Drawn words and order. "Released" stays "—": an order list row does not say whether its report was released (backend listed in the lab FILES note).
+// "Validated" is every verified order, released or not; "In progress" is received plus entered, as drawn.
+const WORK=[{key:"validated",en:"Released",fr:"Libérés",from:[]},{key:"progress",en:"In progress",fr:"En cours",from:["RECEIVED","PROCESSED"]},
+ {key:"pending",en:"Pending",fr:"En attente",from:["REQUESTED","ACCEPTED","COLLECTED"]},{key:"validate",en:"Validated",fr:"Validés",from:["VERIFIED"]},{key:"rejected",en:"Rejected",fr:"Rejetés",from:["RECOLLECT_REQUIRED"]}] as const;
 const clock=(v:unknown)=>parseMs(v)===null?"—":showTime(String(v),{part:"time"});
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 
@@ -601,18 +604,20 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   const c=status==="VERIFIED"?(known(verified?.phase??"loading")?ordersOf(status).length:null):v.statuses.find(x=>x.status===status)?.count??null;
   if(c===null)return null;n+=c;}return n;};
  const queuePhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED","bench"]);
- const work=WORK.map(x=>{const n=count(x.from),capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status));return {...x,n,text:n===null?"—":capped?fill(t.atLeast,{n}):String(n)};});
+ const work=WORK.map(x=>{const n=x.from.length?count(x.from):null,capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status));return {...x,n,text:n===null?"—":capped?fill(t.atLeast,{n}):String(n)};});
  const total=work.reduce((n,x)=>n+(x.n??0),0);
- const link=(screen:string,label:ReactNode,className:string)=>{const to=href(screen);return to?<Link href={to} className={className} onClick={e=>workspaceNavigationIntent(e,to)}>{label}</Link>:null;};
+ // A target is a screen of the catalogue or one of the drawn laboratory pages (an address under /workforce/laboratory).
+ const target=(screen:string)=>screen.startsWith("/")?screen:href(screen);
+ const link=(screen:string,label:ReactNode,className:string)=>{const to=target(screen);return to?<Link href={to} className={className} onClick={e=>workspaceNavigationIntent(e,to)}>{label}</Link>:null;};
  const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),lab.lhLink);
  const benchPhase=combinedPhase(reads,["bench"]);
  const kpis=[
   {title:w("Samples received","Échantillons reçus"),sub:w("On the bench","Sur la paillasse"),n:known(benchPhase)?v.bench.length:null,icon:IconFileText,tone:lab.lhInfo,to:g.bench},
   {title:w("Tests in progress","Examens en cours"),sub:w("Active","Actifs"),n:count(["RECEIVED","PROCESSED"]),icon:IconFlask,tone:lab.lhOk,to:g.bench},
-  {title:w("Results validated","Résultats validés"),sub:w("Released","Libérés"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:"M11-S09"},
+  {title:w("Results validated","Résultats validés"),sub:w("Validated orders","Demandes validées"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
   {title:w("Pending","En attente"),sub:w("Before receipt","Avant réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]),icon:IconClock,tone:lab.lhWarn,to:g.orders}];
- const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S03"],[IconQrcode,w("Scan Barcode","Scanner"),null],[IconListDetails,w("View Worklist","File de travail"),g.bench],
-  [IconFileText,w("Enter Results","Saisir"),"M11-S06"],[IconCircleCheck,w("Validate Results","Valider"),"M11-S07"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Contrôle qualité"),null],[IconSearch,w("Patient Search","Patients"),"M05-S01"]];
+ const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S02"],[IconQrcode,w("Scan Barcode","Scanner"),null],[IconListDetails,w("View Worklist","File de travail"),g.bench],
+  [IconFileText,w("Enter Results","Saisir"),"M11-S06"],[IconCircleCheck,w("Validate Results","Valider"),"M11-S07"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Contrôle qualité"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  const alerts=urgentItems("laboratory",reads,now);
  const notConnected=(what:string)=><p className={lab.lhEmpty}>{what}</p>;
@@ -637,7 +642,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bienvenue,")}</span><strong ref={fit.ref} style={fit.style} data-fit={fit.wrap?"wrap":undefined}>{who.name??l.title}</strong>
    <small>{[who.job??(who.name?l.title:null),who.department??facility.name].filter(Boolean).join("  |  ")}</small>
    <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
-  {kpis.map((k,i)=>{const I=k.icon,to=href(k.to);
+  {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
     {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place says so instead of a made-up percentage. */}
     <em className={lab.lhTrend} data-wide={k.n!==null&&k.n>=100?"":undefined}>{w("Trend not available yet","Tendance pas encore disponible")}</em></>;
@@ -645,7 +650,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
    return <section key={i} className={lab.lhKpi} data-k={i} data-lab-kpi>{to?<Link href={to} className={lab.lhKpiLink} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhKpiLink}>{body}</span>}</section>;})}
 
   <section className={lab.lhQuick}><header><h2 className={lab.lhH}>{w("Quick Actions","Actions rapides")}</h2></header><div>
-   {quick.map(([I,label,screen])=>screen&&href(screen)?<Link key={label} href={href(screen)!} className={lab.lhTile} onClick={e=>workspaceNavigationIntent(e,href(screen)!)}><I aria-hidden="true"/>{label}</Link>
+   {quick.map(([I,label,screen])=>screen&&target(screen)?<Link key={label} href={target(screen)!} className={lab.lhTile} onClick={e=>workspaceNavigationIntent(e,target(screen)!)}><I aria-hidden="true"/>{label}</Link>
     :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
@@ -661,24 +666,24 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
      {shown.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(queuePhase)?w("No sample matches.","Aucun échantillon ne correspond."):<StateMessage {...stateFor(queuePhase,t)!}/>}</td></tr>}</tbody></table></div>
   </section>
 
-  <section id="diag-lab-status" className={lab.lhWorkload}><header><h2 className={lab.lhH}>{w("Today’s workload","Charge du jour")}</h2></header><div>
+  <section id="diag-lab-status" className={lab.lhWorkload}><header><h2 className={lab.lhH}>{w("Today’s workload","Charge du jour")}</h2>{viewAll(LAB_PAGE_ROUTES.reports)}</header><div>
    <div className={lab.lhRing}><svg viewBox="0 0 140 140" role="img" aria-label={work.map(x=>`${w(x.en,x.fr)} ${x.n??"—"}`).join(", ")}>{circle(lab.lhTrack,0,100)}
     {work.map(x=>{const share=total?(x.n??0)/total*100:0;const c=circle("",offset,share,x.key);offset+=share;return c;})}</svg>
     <span><b>{total}</b><small>{w("Orders","Demandes")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
-  <section className={lab.lhEquipment}><header><h2 className={lab.lhH}>{w("Equipment status","État des équipements")}</h2></header>{notConnected(w("Not available yet: the laboratory analyzers are not connected to the maintenance records.","Pas encore disponible : les analyseurs du laboratoire ne sont pas reliés à la maintenance."))}</section>
+  <section className={lab.lhEquipment}><header><h2 className={lab.lhH}>{w("Equipment status","État des équipements")}</h2>{viewAll(LAB_PAGE_ROUTES.equipment)}</header>{notConnected(w("Not available yet: the laboratory analyzers are not connected to the maintenance records.","Pas encore disponible : les analyseurs du laboratoire ne sont pas reliés à la maintenance."))}</section>
 
-  <section className={lab.lhRecent}><header><h2 className={lab.lhH}>{w("Recent results","Résultats récents")}</h2>{viewAll("M11-S09")}</header>
+  <section className={lab.lhRecent}><header><h2 className={lab.lhH}>{w("Recent results","Résultats récents")}</h2>{viewAll(LAB_PAGE_ROUTES.results)}</header>
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
     <colgroup><col style={{width:46}}/><col style={{width:160}}/><col style={{width:96}}/><col/><col style={{width:90}}/><col style={{width:74}}/></colgroup>
     <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
     <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><td>{clock(r.requestedAt)}</td><td><span className={lab.lhPerson}><span className={lab.lhAv} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td title={tests(r)}>{tests(r)}</td><td>{values[id]??"—"}</td>
-     <td><span className={lab.lhPill} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{r.status==="VERIFIED"?w("Released","Libéré"):w("Entered","Saisi")}</span></td>
+     <td><span className={lab.lhPill} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={lab.lhLink} href={"/workforce/laboratory/orders/"+id}>{t.open}</Link>:null}</td></tr>;})}
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
 
-  <section className={lab.lhStock}><header><h2 className={lab.lhH}>{w("Stock & reagents","Stock et réactifs")}</h2></header>{notConnected(w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin."))}</section>
+  <section className={lab.lhStock}><header><h2 className={lab.lhH}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>{notConnected(w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin."))}</section>
 
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2 className={lab.lhH}>{w("Alerts & notifications","Alertes et notifications")}</h2>{viewAll(g.critical)}</header><h3 className="visually-hidden">{t.urgentTitle}</h3>
    <div>{drawn.style&&critical}{failedReads("laboratory",reads)>0&&<HomeFailed lang={lang} onRetry={retry.refresh}/>}
