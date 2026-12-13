@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T22:56:26+00:00",
-  "mainShaInspected": "ae2f230b8982961530eee66ce848b8e3e3d218e6",
+  "generatedAtUtc": "2026-12-13T22:59:05+00:00",
+  "mainShaInspected": "dfb4d5597b3418441ebdcf8438a35be97c75dcff",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -231,6 +231,14 @@
       "title": "Doctor and nurse workspaces replaced by the owner's drawings",
       "head": "d1d320cb2fecb60940b01ec50f3b62143990ffa4",
       "branch": "claude/doctor-nurse-from-drawings",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 654,
+      "title": "feat(reception): reception workspace from the owner's drawing",
+      "head": "8dbb005e1f66e3ffe0d780b357f79fa565f099cf",
+      "branch": "claude/reception-from-drawing",
       "base": "main",
       "draft": false
     }
