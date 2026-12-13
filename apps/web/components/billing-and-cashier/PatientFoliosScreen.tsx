@@ -18,6 +18,7 @@ import {
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/billing-and-cashier/client";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {announceQueueChanged,onQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
@@ -54,7 +55,7 @@ type Row={
 type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
 
 export function PatientFoliosScreen() {
-  const {t, lang} = useBilling();
+  const {t, lang, digits} = useBilling();
   const flow = useBillingFlow();
   const opt = useOptionLabel();
 
@@ -929,7 +930,10 @@ export function PatientFoliosScreen() {
             <select id="dep-dlg-inv" className={styles.input} value={dlgInvoice} onChange={(e) => setDlgInvoice(e.target.value)} required>
               {dueInvoices.map((i) => (
                 <option key={String(i.invoiceId)} value={String(i.invoiceId)}>
-                  {String(i.invoiceNumber || i.invoiceId)}
+                  {t("folios.applyOption", {
+                    number: String(i.invoiceNumber || i.invoiceId),
+                    due: formatMinor(String(i.patientDueMinor ?? 0), digits[String(i.currency)] ?? 0, String(i.currency ?? ""), lang),
+                  })}
                 </option>
               ))}
             </select>

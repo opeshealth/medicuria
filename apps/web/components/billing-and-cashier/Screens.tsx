@@ -960,7 +960,7 @@ export function S05(){
 
 /* ------------------------------------------------------------------ S06 refund and reversal */
 export function S06(){
- const {t,lang}=useBilling();const act=useAction();const rowAct=useAction();const printAct=useAction();const n=useNotes();
+ const {t,lang}=useBilling();const {can}=useBillingFlow();const act=useAction();const rowAct=useAction();const printAct=useAction();const n=useNotes();
  const [pay,setPay]=useState("");const [amount,setAmount]=useState("");const [reason,setReason]=useState("");
  // base: "refunds" (a payment given back) or "deposit-refunds" (an advance deposit given back, V511). Both follow request, decision by another person, settle.
  const [dlg,setDlg]=useState<{kind:"approve"|"reject"|"settle";id:string;base:"refunds"|"deposit-refunds"}|null>(null);const [note,setNote]=useState("");const [ref,setRef]=useState("");
@@ -1003,9 +1003,9 @@ export function S06(){
      <thead><tr><th scope="col">{t("s05.number")}</th><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(depositRefunds.data??[]).map(r=><tr key={r.refundId}><td>{String(r.depositReceiptNumber??"")}</td><td>{r.reason}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td>
       <td><div className={styles.row}>
-       {r.status==="REQUESTED"&&!r.requestedByMe&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId,base:"deposit-refunds"});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
+       {r.status==="REQUESTED"&&!r.requestedByMe&&can("m19:refund_approve")&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId,base:"deposit-refunds"});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
         <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId,base:"deposit-refunds"});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
-       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId,base:"deposit-refunds"});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
+       {r.status==="APPROVED"&&can("m19:cashier")&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId,base:"deposit-refunds"});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing></section>
   <Confirm open={dlg?.kind==="approve"||dlg?.kind==="reject"} title={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} body={t("s06.note")} confirmLabel={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} danger={dlg?.kind==="reject"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
