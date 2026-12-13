@@ -207,9 +207,33 @@ test("drawn Vital signs, Doctor's orders and Samples pages: drawn words in EN an
  for(const s of ["Doctor&#x27;s orders","Carry out, then sign.","Ordered by","Ward orders","Orders by doctor","No list of"])assert.ok(ord.includes(s),s);
  assert.doesNotMatch(ord,/<tbody><tr/,"no order row is invented");
  const smp=view("samples","fr");
- for(const s of ["Prélèvements","Imprimer la liste d’envoi","Tubes nécessaires","Pas encore construit"])assert.ok(smp.includes(s),s);
+ for(const s of ["Prélèvements","Imprimer le bordereau","Tubes nécessaires","Pas encore construit"])assert.ok(smp.includes(s),s);
  assert.match(smp,/<button type="button" class="button-secondary" disabled=""/,"the dispatch list waits for its backend");
- assert.match(view("vitals","fr"),/Signes vitaux[\s\S]*État qui s’aggrave/);
+ assert.match(view("vitals","fr"),/Signes vitaux[\s\S]*S’aggrave/);
+});
+
+test("drawn My workday, Incidents, Team & roster and Reports: drawn words and order in EN and FR, no invented figure, unbuilt buttons disabled",()=>{
+ const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
+ const view=(page,lang)=>renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang,workArea:"M10",page}));
+ const order=(html,words)=>{let at=-1;for(const w of words){const i=html.indexOf(w,at+1);assert.ok(i>at,w+" in the drawn order");at=i;}};
+ const wd=view("workday","en");
+ assert.match(wd,/data-nurse-page="workday"/);
+ order(wd,["Back","My workday · ","Your day in one place","On duty","Still open","Today","Ask for leave or a swap","Work still open"]);
+ assert.match(view("workday","fr"),/Ma journée[\s\S]*Votre journée en un coup d&#x27;œil[\s\S]*En service[\s\S]*Encore à faire[\s\S]*Demander un congé ou un échange[\s\S]*Travail restant/);
+ const inc=view("incidents","en");
+ order(inc,["Incidents","Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.","Report incident","Open","Reported by me","With harm","Missed tasks now","Missed tasks, not yet dealt with","Open reports","Number","What","Patient","Where and when","Harm","Review","Action","Missed tasks by person"]);
+ assert.match(inc,/<button type="button" class="button-primary" disabled=""[^>]*><svg[\s\S]*?Report incident/,"no incident report service yet: the drawn button waits, disabled");
+ assert.doesNotMatch(inc.slice(inc.indexOf("Open reports")),/<tbody><tr/,"no incident report is invented");
+ assert.match(view("incidents","fr"),/Déclarez tout ce qui a nui ou aurait pu nuire\. On déclare pour apprendre, pas pour blâmer\./);
+ const team=view("team","en");
+ order(team,["Team &amp; roster","Nursing","Messages","On duty now","Week roster","All staff","Cover &amp; swaps","Staff listed, by area"]);
+ assert.match(view("team","fr"),/Équipe et planning[\s\S]*Planning de la semaine[\s\S]*Personnel par zone/);
+ const rep=view("reports","en");
+ // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
+ order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Documents to preview and print","Document","Paper","In platform","Preview","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour"]);
+ assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
+ for(const w of ["Print shift report","Export to Excel"])assert.match(rep,new RegExp('disabled=""[^>]*><svg[\\s\\S]*?'+w),w+" waits for its backend");
+ assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);
 });
 
 test("ModuleHome hands nursing areas to this home with a small hook and keeps the generic cards for others",()=>{
@@ -241,7 +265,7 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
 
 
 test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient, Resume, each gated on its module, in EN and FR",()=>{
- const words={en:["Triage next patient","Find patient","Resume"],fr:["Trier le patient suivant","Rechercher un patient","Reprendre"]};
+ const words={en:["Triage next patient","Find patient","Resume"],fr:["Trier le patient suivant","Chercher un patient","Reprendre"]};
  for(const lang of ["en","fr"]){
   const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
   const shortcuts=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)?.[1];

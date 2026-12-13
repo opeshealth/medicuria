@@ -175,3 +175,17 @@ button.pageBtn:disabled{background:var(--surface);color:var(--text);border-color
  .pageBtn{min-width:48px;height:48px}
 }
 @media(forced-colors:active){.listBar[data-queue-held],.note,.menu,.card,.tab{border-color:CanvasText}}
+/* The Patient queue page (2-doctor.html, menu "Patient queue"): the card title 19px with its 32px icon square, a 1px rule under the head,
+   the 300 x 40 search (1px border-strong, radius 6, 14.5px) and the 40px navy Attend at the right; "Showing 1–8 of 8" 13.5px muted above and under the list. */
+.card[data-variant="page"]{padding:16px}
+.card[data-variant="page"] .head{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.card[data-variant="page"] .head h2{font-size:19px}
+.card[data-variant="page"] .head h2 svg{box-sizing:content-box;width:18px;height:18px;padding:7px;border-radius:8px;background:var(--selected-bg)}
+.pageTools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.pageSearch{width:300px;max-width:100%;height:40px;min-height:0;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14.5px}
+.pageSearch:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.next.next{height:40px;min-height:0;padding:0 16px;gap:8px;font-size:14.5px;font-weight:700}
+.next svg{width:16px;height:16px}
+.card[data-variant="page"] [data-queue-showing-top]{margin:0 0 10px;color:var(--muted)}
+.card[data-variant="page"] .showing{color:var(--muted)}
+@media(max-width:767px){.pageSearch{width:100%}.next.next{height:auto;min-height:48px}.pageTools{width:100%}}

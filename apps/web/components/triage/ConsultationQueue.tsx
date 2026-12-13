@@ -6,7 +6,7 @@ import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
-import {CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,TriangleAlert,User,Users,UserX,X,type LucideIcon} from "lucide-react";
+import {CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Play,Plus,RefreshCw,Siren,Stethoscope,TriangleAlert,User,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
@@ -59,7 +59,7 @@ const TEXT={
   stageNotYet:"Not available yet: the queue does not send this stage.",
   emergency:"Emergency",unranked:"Not set",unrankedFull:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",gone:"No longer in this queue",colNumber:"#",colPatient:"Patient",colRecord:"MRN",colReason:"Reason for visit",colWait:"Waiting",colPriority:"Acuity",colAction:"Action",
-  triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
+  triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",pageTitle:"Triage queue",pageSearch:"Search patient or MRN",pageShowing:"Showing {from}–{to} of {n}",pageAttendNone:"Nobody is waiting.",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
   since:"Since",seen:"Being seen",point:"Consultation point: ",thisPatient:"this patient",patientNo:"patient No. {n}",labelFor:"{action}: {name}",
   triage:"Triage",call:"Call",recall:"Call again",noAnswer:"Record no answer",attend:"Attend",start:"Start consultation",resume:"Resume consultation",complete:"Finish",remove:"Remove",
   removeFor:"Remove {name} from the queue",reason:"Reason for removing (required)",reasonMissing:"Give the reason before removing the patient from the queue.",confirm:"Confirm removal",cancel:"Cancel",close:"Close",
@@ -82,7 +82,7 @@ const TEXT={
   stageNotYet:"Pas encore disponible\u00a0: la file n’envoie pas cette étape.",
   emergency:"Urgence",unranked:"Non définie",unrankedFull:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",gone:"N’est plus dans cette file",colNumber:"N°",colPatient:"Patient",colRecord:"N° de dossier",colReason:"Motif",colWait:"Attente",colPriority:"Priorité",colAction:"Action",
-  triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
+  triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",pageTitle:"File de triage",pageSearch:"Rechercher un patient ou un n° de dossier",pageShowing:"Affichage de {from} à {to} sur {n}",pageAttendNone:"Personne n’attend.",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
   since:"Depuis",seen:"Pris en charge",point:"Point de consultation\u00a0: ",thisPatient:"ce patient",patientNo:"le patient n°\u00a0{n}",labelFor:"{action}\u00a0: {name}",
   triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Noter l’absence de réponse",attend:"Recevoir",start:"Commencer la consultation",resume:"Reprendre la consultation",complete:"Terminer",remove:"Retirer",
   removeFor:"Retirer {name} de la file",reason:"Motif du retrait (obligatoire)",reasonMissing:"Indiquez le motif avant de retirer le patient de la file.",confirm:"Confirmer le retrait",cancel:"Annuler",close:"Fermer",
@@ -115,6 +115,10 @@ type Said={code:"sending"|"done";action:QueueAction;entry:Entry}|{code:"upToDate
 type Notice={reason:Exclude<QueueRefusal,"">;action:QueueAction;entry:Entry}|null;
 
 /** One worded, iconed action of a row. While its own command is on the way it stays focusable and says it is busy; it never fires twice. */
+/** The list's panel: a tab panel under the stage tabs on the home; a plain block on the Patient queue page, which draws no stage tabs. */
+function QueuePanel({onPage,stage,children}:{onPage:boolean;stage:QueueStage;children:ReactNode}){
+ return onPage?<div className={q.panel}>{children}</div>:<TabPanel idPrefix="consult-queue" tabKey={stage} active className={q.panel}>{children}</TabPanel>;
+}
 function RowButton({className,icon:I,children,label,describedBy,main=false,remove=false,popup=false,more=false,expanded,controls,pressed=false,blocked=false,onPress}:{
  className:string;icon?:LucideIcon;children:ReactNode;label?:string;describedBy?:string;main?:boolean;remove?:boolean;popup?:boolean;more?:boolean;expanded?:boolean;controls?:string;pressed?:boolean;blocked?:boolean;onPress:(event:MouseEvent<HTMLButtonElement>)=>void;
 }){
@@ -138,7 +142,9 @@ function StageTabs({tabs,active,onChange,label}:{tabs:StageTab[];active:QueueSta
  * `onRead` hands each read (state, rows, names) to the page around the queue, so a home's counts and "Attend next patient" come from this read.
  * Changing `reload` reads the queue again (after an action the page sent itself).
  */
-export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=false}:{lang:Lang;onRead?:(read:QueueRead)=>void;reload?:number;
+export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=false,variant="home"}:{lang:Lang;onRead?:(read:QueueRead)=>void;reload?:number;
+ /** "page": the Patient queue page as drawn (2-doctor.html, menu "Patient queue"): "Triage queue (n)" with its search and Attend, the waiting
+  * patients only, eight to a page, the columns Patient, Reason for visit, Waiting, Acuity, Action. The home keeps its own layout. */variant?:"home"|"page";
  /** Drawn at the right of the card's title (the doctor's home puts its day button there). */headerAction?:ReactNode;
  /** True when the page around the queue shows another day: the queue says it shows the patients waiting now. */otherDay?:boolean}){
  // Times are shown on the hospital's clock: the list renders again when the hospital profile arrives.
@@ -152,7 +158,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  const [data,setData]=useState<Data|null>(null),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden"|"login"|"denied">("loading"),[stale,setStale]=useState(false);
  const [shown,setShown]=useState<Shown>(NOTHING);
  const [stage,setStage]=useState<QueueStage>("waiting"),[handoffFailed,setHandoffFailed]=useState(false);
- const [page,setPage]=useState(0),[menuFor,setMenuFor]=useState("");
+ const [page,setPage]=useState(0),[menuFor,setMenuFor]=useState(""),[query,setQuery]=useState("");
+ const onPage=variant==="page";
  const [at,setAt]=useState(0),[removing,setRemoving]=useState(""),[reason,setReason]=useState(""),[reasonMissing,setReasonMissing]=useState(false);
  const [notice,setNotice]=useState<Notice>(null),[said,setSaid]=useState<Said>(null),[busy,setBusy]=useState(""),[viewing,setViewing]=useState(""),[finishing,setFinishing]=useState<Entry|null>(null);
  const sending=useRef(false),reads=useRef(0),latest=useRef<Data|null>(null),stageNow=useRef<QueueStage>("waiting");
@@ -318,18 +325,28 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  const saidWords=!said?"":said.code==="upToDate"?t.upToDate:sentence(said.code==="sending"?t.sending:t[`done${said.action}`],said.action,said.entry);
  const viewed=viewing?entries.find(e=>e.entryId===viewing)??shown.rows.find(e=>e.entryId===viewing):undefined;
  // Pages: the held list is cut into pages; a page that no longer exists after a read shows the last one.
- const pages=Math.max(1,Math.ceil(shown.rows.length/PAGE_SIZE)),current=Math.min(page,pages-1),first=current*PAGE_SIZE,pageRows=shown.rows.slice(first,first+PAGE_SIZE);
+ // The page variant: eight to a page, and the drawn search over the name, the reason and the record number.
+ const size=onPage?8:PAGE_SIZE,needle=onPage?query.trim().toLocaleLowerCase():"";
+ const listed=needle?shown.rows.filter(e=>[patientLabel(who[e.patientId],lang),e.reasonForVisit??"",e.recordNumber??""].some(x=>x.toLocaleLowerCase().includes(needle))):shown.rows;
+ const pages=Math.max(1,Math.ceil(listed.length/size)),current=Math.min(page,pages-1),first=current*size,pageRows=listed.slice(first,first+size);
+ /** The page's Attend: the queue's own START for the first patient waiting (the drawn "+ Attend"), the same command as the row's Attend. */
+ const nextUp=entries.find(e=>e.state==="WAITING"&&rowAction(e,me)==="start")??entries.find(e=>e.state==="WAITING");
  const readStage=READ_STAGES.includes(stage);
  /** The acuity pill: red with the warning sign for the urgent levels and emergencies, blue with the info sign otherwise. */
  const urgentLevel=(e:Entry)=>queueAcuity(e)==="urgent";
- return <section className={q.card} aria-labelledby={title} data-consultation-queue data-queue-state={state}>
+ return <section className={q.card} aria-labelledby={title} data-consultation-queue data-queue-state={state} data-variant={variant}>
   {go&&<Link ref={goRef} href={go} hidden tabIndex={-1} aria-hidden="true"/>}
   <div className={q.head}>
-   <h2 id={title}><Users aria-hidden="true"/>{t.title}</h2>
+   <h2 id={title}>{onPage?<><ClipboardList aria-hidden="true"/>{t.pageTitle}{state==="ready"&&<> ({entries.filter(inStage("waiting")).length})</>}</>:<><Users aria-hidden="true"/>{t.title}</>}</h2>
    {/* What the last action did, said once and kept until the next one (no message leaves by itself). It sits beside the title, so nothing moves when it speaks. */}
    <p ref={statusLine} className={q.status} role="status" tabIndex={-1} data-queue-status={said?.code??""}>{saidWords}</p>
    {at>0&&<p className="visually-hidden" data-queue-updated="">{t.updated.replace("{time}",showTime(at,{part:"time"}))}</p>}
    {headerAction}
+   {onPage&&state==="ready"&&<span className={q.pageTools} data-queue-page-tools="">
+    <input type="search" className={q.pageSearch} value={query} placeholder={t.pageSearch} aria-label={t.pageSearch} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
+    {nextUp?<RowButton className={"button-open "+q.next} icon={Plus} label={t.labelFor.replace("{action}",t.attend).replace("{name}",named(nextUp))} pressed={busy===nextUp.entryId+":START"} blocked={!rowIdentified(nextUp,who[nextUp.patientId]?.loading===true)||(busy!==""&&busy!==nextUp.entryId+":START")} onPress={event=>press(event,nextUp,"START")}>{t.attend}</RowButton>
+     :<span className={q.sub}>{t.pageAttendNone}</span>}
+   </span>}
   </div>
   {otherDay&&<p className={q.hint} role="note" data-queue-other-day="">{t.otherDay}</p>}
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -342,8 +359,9 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
    action={<button type="button" className="button-secondary" disabled={busy!==""} onClick={tryAgain}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/></div>}
   {state==="ready"&&data&&<>
    {stale&&<StateMessage kind="unavailable" message={t.stale} action={retry}/>}
-   <StageTabs label={t.tabsLabel} tabs={stageTabs} active={stage} onChange={next=>{setStage(next);layOut(next);}}/>
-   <TabPanel idPrefix="consult-queue" tabKey={stage} active className={q.panel}>
+   {!onPage&&<StageTabs label={t.tabsLabel} tabs={stageTabs} active={stage} onChange={next=>{setStage(next);layOut(next);}}/>}
+   {onPage&&listed.length>0&&<p className={q.showing} data-queue-showing-top="">{t.pageShowing.replace("{from}",String(first+1)).replace("{to}",String(first+pageRows.length)).replace("{n}",String(listed.length))}</p>}
+   <QueuePanel onPage={onPage} stage={stage}>
     {!readStage&&<StateMessage kind="unavailable" message={t.stageNotYet}/>}
     {readStage&&entries.length===0&&(data.assignedPoints===0?<StateMessage kind="unavailable" message={t.noPoint}/>:
       data.hidden===0&&<StateMessage kind="empty" message={t.empty}/>)}
@@ -353,11 +371,11 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
     {/* Enter held down does not press the next button that takes the focus. */}
     <div ref={zone} className={q.zone} onKeyDown={event=>{if(event.repeat&&event.key==="Enter"&&(event.target as HTMLElement).closest("button,a"))event.preventDefault();}}>
      {/* The platform list pattern (globals.css .list-rows), drawn as one table: a grey header band, one 57px line per patient. */}
-     {readStage&&shown.rows.length>0&&<div className="list-rows-wrap"><table className={"list-rows "+q.table}>
-      <colgroup><col className={q.colNumber}/><col className={q.colPatient}/><col className={q.colRecord}/><col className={q.colReason}/><col className={q.colWait}/><col className={q.colAcuity}/><col className={q.colAction}/></colgroup>
+     {readStage&&pageRows.length>0&&<div className="list-rows-wrap"><table className={"list-rows "+q.table}>
+      <colgroup>{!onPage&&<col className={q.colNumber}/>}<col className={q.colPatient}/>{!onPage&&<col className={q.colRecord}/>}<col className={q.colReason}/><col className={q.colWait}/><col className={q.colAcuity}/><col className={q.colAction}/></colgroup>
       {/* The drawn header: each column word after its icon (navy 15px, or 1.2em in the header colour for Patient, Reason and Acuity). */}
-      <thead><tr><th scope="col" data-number=""><Dot className={q.thIcon} aria-hidden="true"/>{t.colNumber}</th><th scope="col"><User className={q.thIconBig} aria-hidden="true"/>{t.colPatient}</th>
-       <th scope="col"><IdCard className={q.thIcon} aria-hidden="true"/>{t.colRecord}</th><th scope="col"><MessageSquare className={q.thIconBig} aria-hidden="true"/>{t.colReason}</th>
+      <thead><tr>{!onPage&&<th scope="col" data-number=""><Dot className={q.thIcon} aria-hidden="true"/>{t.colNumber}</th>}<th scope="col"><User className={q.thIconBig} aria-hidden="true"/>{t.colPatient}</th>
+       {!onPage&&<th scope="col"><IdCard className={q.thIcon} aria-hidden="true"/>{t.colRecord}</th>}<th scope="col"><MessageSquare className={q.thIconBig} aria-hidden="true"/>{t.colReason}</th>
        <th scope="col"><Dot className={q.thIcon} aria-hidden="true"/>{t.colWait}</th><th scope="col"><CircleAlert className={q.thIconBig} aria-hidden="true"/>{t.colPriority}</th><th scope="col"><MousePointerClick className={q.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
       <tbody>{pageRows.map((e,i)=>{const ranked=Boolean(e.priorityCode||e.priorityLabelEn||e.priorityLabelFr),wait=queueWait(e,at);
        const facts=rowFacts(e,lang),point=lang==="fr"?e.pointNameFr:e.pointNameEn,main=e.gone?null:rowAction(e,me);
@@ -374,13 +392,13 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
        // The next patient to attend is the drawn highlighted line: the first of the waiting list.
        const isNext=stage==="waiting"&&first+i===0&&!e.gone;
        return <tr key={e.entryId} className={e.emergency?q.emergencyRow:undefined} data-entry={e.entryId} data-next={isNext||undefined} data-emergency={e.emergency||undefined} data-state={e.gone?undefined:e.state} data-gone={e.gone||undefined}>
-        <td data-label={t.colNumber} data-number=""><span className={q.number}>{first+i+1}</span></td>
+        {!onPage&&<td data-label={t.colNumber} data-number=""><span className={q.number}>{first+i+1}</span></td>}
         <td data-label={t.colPatient} data-primary=""><div className={q.who}><div className={q.cell}>
          {/* Plain text, as in every patient list: the chart opens with Attend or Resume, which also keep the ticket in step. The row's own age is not said twice. */}
          <b id={nameId} className={q.name} data-name={identity?.loading?"loading":identity?.name?"read":"none"}><User className={q.person} aria-hidden="true"/> {patientLabel(identity&&hasAge?{...identity,age:null}:identity,lang)}</b>
-         {facts&&<small className={q.sub}>{facts}</small>}
+         {onPage?<small className={q.sub}>{e.recordNumber?(lang==="fr"?"N° de dossier : ":"MRN: ")+e.recordNumber:facts}</small>:facts&&<small className={q.sub}>{facts}</small>}
         </div></div></td>
-        <td data-label={t.colRecord}>{e.recordNumber?<span className={q.nowrap}>{e.recordNumber}</span>:<span className={q.sub}>—</span>}</td>
+        {!onPage&&<td data-label={t.colRecord}>{e.recordNumber?<span className={q.nowrap}>{e.recordNumber}</span>:<span className={q.sub}>—</span>}</td>}
         <td data-label={t.colReason}><div className={q.cell}>
          {e.reasonForVisit?<span>{e.reasonForVisit}</span>:<span className={q.sub}>—</span>}
          {e.triagedAt&&<small className={q.sub}>{t.triaged} {moment(e.triagedAt)}</small>}
@@ -442,10 +460,11 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
       {change&&<button type="button" className="button-secondary" onClick={showChanges}><RefreshCw aria-hidden="true"/>{t.showChanges}</button>}
      </div>
     </div>
-   </TabPanel>
+   </QueuePanel>
    {/* The foot of the card as drawn: how many are shown, and the pages (arrows and page numbers). */}
-   {readStage&&shown.rows.length>0&&<nav className={q.pager} aria-label={t.pages} data-queue-pager="">
-    <p className={q.showing}>{t.showing.replace("{from}",String(first+1)).replace("{to}",String(first+pageRows.length)).replace("{n}",String(shown.rows.length)).replace("{stage}",stage==="waiting"?t.stageWaiting:t.stageActive)}</p>
+   {readStage&&listed.length>0&&<nav className={q.pager} aria-label={t.pages} data-queue-pager="">
+    <p className={q.showing}>{onPage?t.pageShowing.replace("{from}",String(first+1)).replace("{to}",String(first+pageRows.length)).replace("{n}",String(listed.length))
+     :t.showing.replace("{from}",String(first+1)).replace("{to}",String(first+pageRows.length)).replace("{n}",String(shown.rows.length)).replace("{stage}",stage==="waiting"?t.stageWaiting:t.stageActive)}</p>
     <div className={q.pages}>
      <button type="button" className={q.pageBtn} disabled={current===0} onClick={()=>{setMenuFor("");setPage(current-1);}}><ChevronLeft aria-hidden="true"/><span className="visually-hidden">{t.previous}</span></button>
      {Array.from({length:pages},(_,n)=>n).filter(n=>pages<=7||n===0||n===pages-1||Math.abs(n-current)<=1).map(n=><button key={n} type="button" className={q.pageBtn} data-page={n+1} aria-current={n===current?"page":undefined} aria-label={t.page.replace("{page}",String(n+1))} onClick={()=>{setMenuFor("");setPage(n);}}>{n+1}</button>)}

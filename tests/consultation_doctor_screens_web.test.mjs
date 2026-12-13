@@ -207,10 +207,10 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(queue,/\{!readStage&&<StateMessage kind="unavailable" message=\{t\.stageNotYet\}\/>\}/,"the others say so, never an empty list");
  assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":stage==="in_consultation"&&e\.state==="IN_CONSULTATION"/);
  assert.match(queue,/<th scope="col" data-number=""><Dot className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colNumber\}<\/th>/,"the drawn header icons");assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
- assert.match(queue,/<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th><th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns (clinical-core sends both since V508)");
+ assert.match(queue,/\{!onPage&&<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th>\}<th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns on the home (clinical-core sends both since V508); the Patient queue page draws the MRN under the name");
  assert.match(queue,/\{e\.triagedAt&&<small className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/small>\}/);
  assert.match(queue,/const PAGE_SIZE=4;/,"four patients a page, as drawn");
- assert.match(queue,/pageRows=shown\.rows\.slice\(first,first\+PAGE_SIZE\)/);assert.match(queue,/data-queue-pager=""/);
+ assert.match(queue,/const size=onPage\?8:PAGE_SIZE/,"the Patient queue page shows eight, as drawn");assert.match(queue,/pageRows=listed\.slice\(first,first\+size\)/);assert.match(queue,/data-queue-pager=""/);
  assert.match(queue,/told\.current\?\.\(\{state,entries:data\?\.entries\?\?\[\]/,"each read goes to onRead");
  assert.match(queue,/if\(reload!==reloadSeen\.current\)\{reloadSeen\.current=reload;void load\(\);\}/);
  assert.match(queue,/"\[data-remove\],\[data-more\]"/,"after a cancelled removal the focus returns to the row's More button");
@@ -218,4 +218,13 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(home,/<ConsultationQueue lang=\{lang\} onRead=\{onQueueRead\} reload=\{queueReload\} otherDay=\{Boolean\(day\)\}/,"one read, the day button in the queue's head (FINAL drawing)");
  assert.match(queue,/\{headerAction\}/);assert.match(queue,/\{otherDay&&<p className=\{q\.hint\} role="note" data-queue-other-day="">\{t\.otherDay\}<\/p>\}/,"another day: the queue says it shows the patients waiting now");
  assert.doesNotMatch(read("lib/dashboards/doctor.mjs"),/url:\(\)=>"\/api\/clinical\/triage\/consultation\/queue"/,"the home does not read the queue a second time");
+});
+
+test("the Patient queue page is the drawn Triage queue: its title and count, search, Attend, no stage tabs, no number column",()=>{
+ assert.match(queue,/variant="home"\}/);
+ assert.match(queue,/\{onPage\?<><ClipboardList aria-hidden="true"\/>\{t\.pageTitle\}/,"Triage queue (n waiting)");
+ assert.match(queue,/\{!onPage&&<StageTabs /,"the page draws no stage tabs");
+ assert.match(queue,/\{!onPage&&<th scope="col" data-number="">/,"the page draws no # column");
+ assert.match(queue,/onPress=\{event=>press\(event,nextUp,"START"\)\}>\{t\.attend\}<\/RowButton>/,"the page's Attend is the queue's own START");
+ for(const key of ["pageTitle","pageSearch","pageShowing","pageAttendNone"])assert.equal(queue.match(new RegExp("[,{]"+key+":","g"))?.length,2,key+" in English and French");
 });

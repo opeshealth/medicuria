@@ -1,7 +1,8 @@
 "use client";
 /**
  * Results inbox as drawn (2-doctor.html, menu "Results inbox", 13 Dec 2026): head card, To review / Critical / Waiting / Reviewed, the kind
- * buttons, the numbered list (#, Patient, MRN, Result, Time, Flag, Open) and the two charts. Critical results come first.
+ * buttons (All, Laboratory, Blood, X-ray & CT, Ultrasound, Heart), the numbered list (#, Patient, MRN, Result with its department under it,
+ * Time, Flag, Open) and the two charts (a ring of what is to review by kind, and critical against others). Critical results come first.
  *
  * Reads, the same as the doctor's home: open critical laboratory values (/api/lab/proxy/critical/open), verified laboratory orders
  * (/api/lab/proxy/orders/status/VERIFIED) and verified imaging reports (/api/imaging/proxy/worklists/results). Each read is gated by its
@@ -18,14 +19,15 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRing,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
 type Tab="review"|"critical"|"waiting"|"reviewed";
-type Kind="all"|"lab"|"xray"|"us"|"heart";
+type Kind="all"|"lab"|"blood"|"xray"|"us"|"heart";
 const TEXT={
  en:{title:"Results inbox",line:"Laboratory, blood, imaging, ultrasound and heart results. Critical ones come first.",tabs:"Result lists",kinds:"Kind of result",
-  review:"To review",critical:"Critical",waiting:"Waiting",reviewed:"Reviewed",all:"All",lab:"Laboratory",xray:"X-ray & CT",us:"Ultrasound",heart:"Heart",
+  review:"To review",critical:"Critical",waiting:"Waiting",reviewed:"Reviewed",all:"All",lab:"Laboratory",blood:"Blood",xray:"X-ray & CT",us:"Ultrasound",heart:"Heart",
+  deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology",toReview:"to review",
   list:"Results to review",criticalList:"Critical results",num:"#",patient:"Patient",mrn:"MRN",result:"Result",time:"Time",flag:"Flag",action:"Action",open:"Open",
   flagCritical:"Critical",flagNew:"New",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
   none:"No result is waiting for your review.",reading:"Reading results…",
@@ -35,7 +37,8 @@ const TEXT={
   bloodNotYet:"Blood bank results are not connected to this list yet.",mrnNotYet:"No medical record number scheme is configured, so the MRN column stays empty.",
   charts:"Result charts",byKind:"To review, by kind",critVsOther:"Critical against others",other:"Other",imaging:"Imaging"},
  fr:{title:"Boîte des résultats",line:"Résultats de laboratoire, de sang, d’imagerie, d’échographie et cardiaques. Les critiques d’abord.",tabs:"Listes de résultats",kinds:"Type de résultat",
-  review:"À examiner",critical:"Critiques",waiting:"En attente",reviewed:"Examinés",all:"Tous",lab:"Laboratoire",xray:"Radio et scanner",us:"Échographie",heart:"Cœur",
+  review:"À examiner",critical:"Critiques",waiting:"En attente",reviewed:"Examinés",all:"Tous",lab:"Laboratoire",blood:"Sang",xray:"Radio et scanner",us:"Échographie",heart:"Cœur",
+  deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
   list:"Résultats à examiner",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Signal",action:"Action",open:"Ouvrir",
   flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",
@@ -50,7 +53,7 @@ const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGIN
 const asResults=(parse:(b:unknown)=>unknown[]|null)=>(body:unknown)=>parse(body) as Result[]|null;
 const parseLabCritical=asResults(LAB_CRITICAL.parse),parseLabResults=asResults(LAB_RESULTS.parse),parseImaging=asResults(IMAGING.parse);
 /** The kind button a result belongs to: laboratory, or the imaging modality (DICOM codes). */
-export function resultKind(r:Result):Exclude<Kind,"all">{
+export function resultKind(r:Result):Exclude<Kind,"all"|"blood">{
  if(r.source!=="imaging")return "lab";
  const m=String(r.modality??"").toUpperCase();
  return m==="US"?"us":m==="ECG"||m==="EKG"||m==="ECHO"||m==="HD"?"heart":"xray";
@@ -72,10 +75,10 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
  const inTab=tab==="critical"?all.filter(r=>r.critical):all;
- const counts:Record<Kind,number>={all:inTab.length,lab:0,xray:0,us:0,heart:0};
+ const counts:Record<Kind,number>={all:inTab.length,lab:0,blood:0,xray:0,us:0,heart:0};
  for(const r of inTab)counts[resultKind(r)]++;
  const what=(r:Result)=>r.source==="imaging"?(r.procedure??t.imagingResult):t.labResult;
- const kindWord=(r:Result)=>t[resultKind(r)];
+ const kindWord=(r:Result)=>{const k=resultKind(r);return k==="lab"?t.deptLab:k==="heart"?t.deptHeart:t.deptImaging;};
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
  const shownAll=inTab.filter(r=>kind==="all"||resultKind(r)===kind);
  const q=query.trim().toLocaleLowerCase();
@@ -92,7 +95,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   ]}/>
   <div id={"res-panel-"+tab} role="tabpanel" aria-labelledby={"res-tab-"+tab} className={drawnMore.page}>
    {(tab==="review"||tab==="critical")&&<>
-    <ul className={drawnMore.chips} aria-label={t.kinds}>{(["all","lab","xray","us","heart"] as Kind[]).map(k=><li key={k}>
+    <ul className={drawnMore.chips} aria-label={t.kinds}>{(["all","lab","blood","xray","us","heart"] as Kind[]).map(k=><li key={k}>
      <button type="button" className={drawnMore.chip} aria-pressed={kind===k} onClick={()=>setKind(k)}>{t[k]} ({counts[k]})</button></li>)}</ul>
     <DrawnCard icon={tab==="critical"?AlertTriangle:ListChecks} title={(tab==="critical"?t.criticalList:t.list)+(anyReady?" ("+inTab.length+")":"")} titleId="res-list-h">
      <div aria-live="polite">
@@ -100,7 +103,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       {failedSrc.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failedSrc.join(", ")})}/>}
       {deniedSrc.length>0&&<NotConnected>{fill(t.denied,{which:deniedSrc.join(", ")})}</NotConnected>}
      </div>
-     {anyReady&&(!shownAll.length?<p className={drawnMore.none}>{t.none}</p>:<>
+     {anyReady&&(kind==="blood"?null:!shownAll.length?<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:shownAll.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.list}</caption>
@@ -127,7 +130,10 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
    {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed} titleId="res-done-h"><NotConnected>{t.reviewedNotYet}</NotConnected></DrawnCard>}
   </div>
   {anyReady&&<DrawnCharts label={t.charts}>
-   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={(["lab","xray","us","heart"] as const).map(k=>({key:k,label:t[k],value:all.filter(r=>resultKind(r)===k).length}))}/></DrawnChart>
+   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRing label={t.byKind+" ("+all.length+" "+t.toReview+")"} rows={[
+    {key:"lab",label:t.lab,value:all.filter(r=>resultKind(r)==="lab").length,tone:"navy"},{key:"us",label:t.us,value:all.filter(r=>resultKind(r)==="us").length,tone:"blue"},
+    {key:"xray",label:t.xray,value:all.filter(r=>resultKind(r)==="xray").length,tone:"green"},
+    {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/><NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRing label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
  </div>;

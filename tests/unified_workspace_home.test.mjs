@@ -101,13 +101,14 @@ test("each work area with a dedicated home opens that home, once, with links to 
   ["M10","data-nurse-home",null],
   ["M11","data-diagnostics-home","/workforce/laboratory/laboratory-bench-worklist"],
   ["M03","data-triage-home","/workforce/triage/emergency-intake"],
-  ["M01","data-office-dashboard","/workforce/patients/patient-search"]
+  ["M01","data-office-dashboard",null] // 13 Dec, reception drawing: Find patient opens the drawn Patients search (/workforce?desk=patients), checked below.
  ]){
   const html=render(statuses,{},"workforce",area);
   assert.equal(count(html,new RegExp(marker+"=","g")),1,area);
   if(target){assert.ok(html.includes('href="'+target+'"'),area);assert.ok(allScreens.some(s=>s.route===target),target);}
   // A dedicated home is the whole home: the generic status rows are not shown under it.
   assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,area);
+  if(area==="M01")assert.ok(html.includes('href="/workforce?desk=patients"'),area);
  }
  // A person whose role is unknown, without a work area or with one that has no home of its own, gets the same generic home.
  const generic=render(statuses);

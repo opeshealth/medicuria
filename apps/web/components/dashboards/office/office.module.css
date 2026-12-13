@@ -145,7 +145,8 @@
    container widths (the drawing's own 700 px and 1100 px screen rules, measured against the content area). */
 .rxHome{container-type:inline-size;min-width:0;font-variant-numeric:tabular-nums;color:var(--text);line-height:normal}
 .rxHome :is(h1,h2,p,ul){margin:0}
-.rxHome h2{font-size:1.5rem;font-weight:700;line-height:normal;color:var(--text)}
+/* .rxCard h2 as well: the shell's .shell .content :where(h2) (20px navy) would otherwise win over the drawn 24px bold headings. */
+.rxHome h2,.rxHome .rxCard h2{font-size:1.5rem;font-weight:700;line-height:normal;color:var(--text)}
 .rxHome small{display:block;color:var(--muted);font-size:.78125rem;font-weight:400;line-height:1.3}
 /* A view of the drawing (Arrivals, Check-in points) is the whole page: the home's lists below it are not shown. */
 .rxPage:has(> .rxHome[data-reception-view]) > :not(.rxHome){display:none}
@@ -163,6 +164,8 @@
 .rxNote{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius-card);padding:10px 12px;margin:10px 0;background:var(--surface-subtle);font-size:.84375rem}
 .rxNote > svg{width:1em;height:1em;flex:none;margin-top:.15em}
 .rxUrg{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.rxWarn{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning)}
+.rxHome .rxNoteAct{margin-inline-start:4px;vertical-align:middle;text-decoration:none}
 .rxGrow{flex:1}
 
 /* .cx-kpis, .cx-kpi (button.cx-kpi) */
@@ -191,7 +194,10 @@
 
 /* .cx-tb on table.list-rows; row controls 32px (UI rule) */
 .rxTb{padding:0 8px}
+/* Drawn rows: 16px text, 24px line (the list design's own 14px would make the desk rows smaller than drawn). */
+.rxHome table.rxTb{font-size:1rem;line-height:1.5}
 .rxTb :is(td b,td button span,td a span){white-space:nowrap}
+/* Row buttons follow AGENTS §6 (32px desk, 48px phone); the drawing draws 38px. See FILES.md, CONFLICTS. */
 .rxTb td :is(a,button){--control-height:var(--control-height-row);min-height:var(--control-height-row);text-decoration:none}
 .rxTbWrap{padding:0 8px 8px;overflow-x:auto}
 .rxWho{display:flex;gap:10px;align-items:center;text-align:left}
@@ -274,8 +280,78 @@
 }
 @media(max-width:767px){.rxTb td :is(a,button){--control-height:var(--control-height-bedside);min-height:var(--control-height-bedside)}}
 @media(forced-colors:active){.rxHome :is(.rxGreet,.rxNote,.rxKpi,.rxCard,.rxPill){border:1px solid CanvasText}}
+/* Patient phone (phonePage()): the point's real check-in page in a drawn phone frame. */
+.rxPick{display:flex;flex-direction:column;gap:4px;max-width:360px;margin:0 auto 12px;font-size:.8125rem;font-weight:700}
+.rxPick select{min-height:var(--control-height);font:inherit;font-weight:400}
+.rxPhone{max-width:360px;margin:0 auto;border:8px solid var(--text);border-radius:28px;background:var(--canvas);padding:14px;box-sizing:border-box}
+.rxPhone .rxPhoneCard{padding:0;margin:0;overflow:hidden}
+.rxPhoneFrame{display:block;width:100%;height:560px;border:0;background:var(--surface)}
+/* Waiting room screen (screen()): numbers and doors on navy, as drawn. */
+.rxScreen{background:var(--navy);color:var(--on-action);border-radius:8px;padding:28px;text-align:center;print-color-adjust:exact}
+.rxScreenHead{font-size:22px}
+.rxScreenCall{font-size:clamp(34px,8vw,64px);font-weight:700}
+.rxScreenWhere{font-size:20px}
+.rxScreenNext{margin-top:18px;font-size:1.125rem}
+.rxScreenEarlier{margin-top:8px;font-size:.9375rem;color:var(--sidebar-muted)}
+.rxScreenLinks{margin-top:12px}
+@media(max-width:767px){.rxScreen{padding:18px}.rxPhoneFrame{height:520px}}
 .rxFacts{display:grid;gap:10px;margin:0 0 12px}
 .rxFacts div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
 .rxFacts dt{color:var(--muted);font-weight:600}
 .rxFacts dd{margin:0}
 .rxPage{display:grid;gap:var(--space-5);min-width:0}
+/* The drawn page starts 16px under the top bar (the shell leaves 8px). */
+.rxPage[data-office-dashboard="reception"]{padding-block-start:8px}
+/* The drawn reception pages (ReceptionPages): pages of a list, tabs, notes, the search form and the identity check (cx-pages, cx-tabs, cx-note.ok). */
+.rxPages{display:flex;justify-content:flex-end;gap:10px;align-items:center;padding:10px 14px}
+.rxTabs{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:12px;flex-wrap:wrap}
+.rxHome .rxTabs button{border:0;background:none;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 14px;min-height:var(--control-height);font:inherit;font-size:.875rem;font-weight:600;color:var(--muted);cursor:pointer;width:auto}
+.rxHome .rxTabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy)}
+.rxHome .rxTabs button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rxOk{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
+.rxError{color:var(--danger);font-weight:600;margin:8px 0 0}
+.rxFind{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.rxFind label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;margin:0}
+.rxFind input{min-height:var(--control-height);width:100%;box-sizing:border-box}
+.rxIdOther{display:grid;gap:10px;margin-top:12px;max-width:640px}
+@media(max-width:767px){.rxFind{grid-template-columns:1fr}.rxPages{justify-content:space-between}}
+/* The drawn kit (cx-kv, cx-row, cx-form, cx-fields, cx-split, cx-panel, cx-x, sortable headers, chosen and clickable rows). */
+.rxKv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0;font-size:.875rem}
+.rxKvRow{display:contents}
+.rxKv dt{color:var(--muted)}
+.rxKv dd{margin:0;text-align:right;font-weight:600}
+.rxRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.rxRow > a{text-decoration:none}
+.rxRowEnd{justify-content:flex-end}
+.rxForm{border:1px solid var(--navy);border-radius:var(--radius-card);padding:14px;margin-top:12px;background:var(--surface);min-width:0;width:100%;box-sizing:border-box}
+.rxHome .rxForm h3,.rxHome .rxH3{font-size:1rem;font-weight:700;margin:0 0 10px;color:var(--text)}
+.rxHome .rxH3{margin-top:14px}
+.rxFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.rxFields label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;margin:0}
+.rxFields .rxWide{grid-column:1/-1}
+.rxFields .rxCheck{flex-direction:row;align-items:center;gap:10px;min-height:var(--control-height)}
+.rxFields .rxCheck input{width:20px;height:20px}
+.rxHome .rxIn{width:100%;min-height:var(--control-height);box-sizing:border-box;border:1px solid var(--control-border);border-radius:var(--radius-control);padding:0 12px;background:var(--surface);font:inherit;font-size:.875rem;color:var(--text)}
+.rxHome .rxIn:disabled{background:var(--surface-subtle);color:var(--muted)}
+.rxHome .rxIn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.rxTick{display:flex;gap:10px;align-items:center;min-height:var(--control-height);font-size:.875rem;font-weight:600}
+.rxTick input{width:20px;height:20px}
+.rxSplit{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.rxSplit[data-two]{grid-template-columns:minmax(0,1fr) minmax(400px,500px)}
+.rxSplit > *{min-width:0}
+.rxPanel{position:relative;padding-top:52px}
+.rxHome .rxX{position:absolute;right:12px;top:10px;--control-height:var(--control-height-row);min-height:var(--control-height-row)}
+.rxHome .rxSort{border:0;background:none;font:inherit;color:inherit;display:inline-flex;gap:4px;align-items:center;cursor:pointer;padding:0;width:auto;min-height:0;margin:0}
+.rxSort svg{width:14px;height:14px}
+.rxHome .rxSort:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rxTb tr[data-row]{cursor:pointer}
+.rxTb tr[data-row]:hover td{background:var(--surface-hover)}
+.rxTb tr[data-on] td{background:var(--selected-bg)}
+.rxTb tr[data-row]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@container (max-width:960px){.rxSplit[data-two]{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.rxHome .rxIn{min-height:var(--control-height-bedside)}.rxHome .rxX{--control-height:var(--control-height-bedside);min-height:var(--control-height-bedside)}}
+/* On the drawn pages (not the home) card titles are 17px navy, as drawn (.cx h2). */
+.rxHome[data-reception-view] h2{font-size:1.0625rem;margin:0 0 8px;color:var(--navy)}
+.rxHome[data-reception-view] .rxPanel h2{font-size:1.0625rem}
+/* Phone: long bold cell text wraps instead of running out of its card. */
+@media(max-width:767px){.rxTb td b{white-space:normal;overflow-wrap:anywhere}}

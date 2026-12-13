@@ -58,8 +58,8 @@ export function LabDrawnPage({page}:{page:LabPage}){
 // ---------------- test catalog: the hospital's laboratory settings, read from the laboratory service ----------------
 const KINDS=["TEST","REFERENCE_INTERVAL","CRITICAL_LIMIT","REJECTION_REASON","ESCALATION_TIMER"] as const;
 type Kind=typeof KINDS[number];
-type Tab="tests"|"ranges"|"critical"|"reasons"|"timer"|"waiting";
-const TAB_KIND:Record<Exclude<Tab,"waiting">,Kind>={tests:"TEST",ranges:"REFERENCE_INTERVAL",critical:"CRITICAL_LIMIT",reasons:"REJECTION_REASON",timer:"ESCALATION_TIMER"};
+type Tab="tests"|"sampleTypes"|"ranges"|"critical"|"reasons"|"timer"|"waiting";
+const TAB_KIND:Record<Exclude<Tab,"waiting">,Kind>={tests:"TEST",sampleTypes:"TEST",ranges:"REFERENCE_INTERVAL",critical:"CRITICAL_LIMIT",reasons:"REJECTION_REASON",timer:"ESCALATION_TIMER"};
 type Lists=Record<Kind,Row[]|null>;
 
 function useConfig(){
@@ -80,7 +80,9 @@ function TestCatalog({t}:{t:LabPageText}){
  const {lang,post,busy,confirm,t:lt}=useLab();
  const {lists,failed,load}=useConfig();
  const staff=useStaffNames();
- const [tab,setTab]=useState<Tab>("tests"),[query,setQuery]=useState(""),[open,setOpen]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[noteError,setNoteError]=useState("");
+ // The drawing has no search on this page; the code keeps the filter so a future search can be put back in one line.
+ const query="";
+ const [tab,setTab]=useState<Tab>("tests"),[open,setOpen]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[noteError,setNoteError]=useState("");
  const active=(k:Kind)=>(lists?.[k]??[]).filter(r=>r.status==="ACTIVE");
  const waiting=KINDS.flatMap(k=>(lists?.[k]??[]).filter(r=>r.status==="PROPOSED").map(r=>({kind:k,r})));
  const needle=query.trim().toLowerCase();
@@ -101,20 +103,30 @@ function TestCatalog({t}:{t:LabPageText}){
   if(await post("config/versions/"+id+"/review",{decision,...(decision==="REJECT"?{note}:{})}))void load();
  };
  const ranges=(k:Kind)=>active(k).filter(r=>!needle||testCodes.has(s(r.testCode)));
- const counts:Record<Tab,number|undefined>={tests:active("TEST").length,ranges:undefined,critical:undefined,reasons:undefined,timer:undefined,waiting:waiting.length};
+ const counts:Record<Tab,number|undefined>={tests:active("TEST").length,sampleTypes:undefined,ranges:undefined,critical:undefined,reasons:undefined,timer:undefined,waiting:waiting.length};
  const chosen=active("TEST").find(r=>s(r.configId)===open);
  const body=():ReactNode=>{
   // A list that could not be read says so; it is never shown as empty.
   if(!lists)return <Empty>{lt.loading}</Empty>;
   if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&failed)return <Empty>{lt.listFailedTitle}</Empty>;
   switch(tab){
-   case "tests":return tests.length?<Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.open}</span>]}>
-     {tests.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>—</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td><td>{words(r.requiredAnalytes).length}</td><td>—</td><td>—</td><td>{state}</td>
-      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>
+   // Drawn rows: code, name, sample, section, price, time, Edit. Section, price and time are not in the laboratory settings yet: a dash.
+   case "tests":return tests.length?<div>{tests.map(r=><DrawnRow key={s(r.configId)} c="80px 1fr 170px 140px 110px 90px 90px">{[<b key="c">{s(r.testCode)}</b>,name(r),plainCode(s(r.specimenTypeCode),lang)||"—",
+     <span key="s" title={t.notBuilt}>—</span>,<span key="p" title={t.notBuilt}>—</span>,<span key="h" title={t.notBuilt}>—</span>,
+     <button key="e" type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.edit}</button>]}</DrawnRow>)}</div>
     :<Empty>{needle?t.noMatch:t.noTests}</Empty>;
-   case "ranges":case "critical":{const k=TAB_KIND[tab],list=ranges(k);
-    return list.length?<Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,tab==="critical"?t.cols.criticalWhen:t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
-     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{tab==="critical"?<span className={css.red}>{critical(r)}</span>:bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{propose(t.proposeChange)}</td></tr>)}</Table>
+   // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, container and volume have no setting yet.
+   case "sampleTypes":{const types=[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))];
+    return types.length?<div>{types.map(code=><DrawnRow key={code} c="1fr 1fr 100px 90px">{[<b key="n">{plainCode(code,lang)}</b>,<span key="c" title={t.notBuilt}>—</span>,<span key="v" title={t.notBuilt}>—</span>,
+     <Link key="e" className={css.chip} href={LAB_CONFIG_ROUTE}>{t.edit}</Link>]}</DrawnRow>)}</div>:<Empty>{t.noRows}</Empty>;}
+   // Drawn rows: test, reference range, "Critical: …", Edit. Each range with the critical limit of the same analyte.
+   case "ranges":{const list=ranges("REFERENCE_INTERVAL");
+    return list.length?<div>{list.map(r=>{const lim=active("CRITICAL_LIMIT").find(x=>s(x.testCode)===s(r.testCode)&&s(x.analyteCode)===s(r.analyteCode));
+     return <DrawnRow key={s(r.configId)} c="220px 1fr 220px 90px">{[<b key="t">{s(r.testCode)} · {s(r.analyteCode)}</b>,bounds(r)+(s(r.unit)?" "+s(r.unit):""),<span key="l" className={lim?css.red:undefined}>{t.criticalPrefix} {lim?critical(lim):"—"}</span>,propose(t.edit)]}</DrawnRow>;})}</div>
+    :<Empty>{t.noRows}</Empty>;}
+   case "critical":{const k=TAB_KIND[tab],list=ranges(k);
+    return list.length?<Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td><span className={css.red}>{critical(r)}</span></td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{propose(t.proposeChange)}</td></tr>)}</Table>
     :<Empty>{t.noRows}</Empty>;}
    case "reasons":{const list=active("REJECTION_REASON");
     return list.length?<Table label={t.catalogTabs.reasons} head={[t.cols.code,t.cols.reason,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
@@ -136,8 +148,8 @@ function TestCatalog({t}:{t:LabPageText}){
   const ref=pick("REFERENCE_INTERVAL"),lim=pick("CRITICAL_LIMIT");return [a,s(ref?.unit??lim?.unit)||"—",ref?bounds(ref):"—",lim?critical(lim):"—"];}):[];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.catalog}>{(Object.keys(t.catalogTabs) as Tab[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
-  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" aria-label={t.findTest} placeholder={t.findTest} value={query} onChange={e=>setQuery(e.target.value)}/><span className={css.spacer}/>
-   <Link className={css.chip+" "+css.chipPrimary} href={LAB_CONFIG_ROUTE}><Plus aria-hidden="true"/>{t.proposeTest}</Link></div>
+  {/* Drawn on the Tests tab: Add test, at the right. A new test is proposed and approved by a second person in the laboratory settings. */}
+  {tab==="tests"&&<div className={css.bar}><span className={css.spacer}/><Link className={css.chip+" "+css.chipPrimary} href={LAB_CONFIG_ROUTE} title={t.proposeTest}><Plus aria-hidden="true"/>{t.addTest}</Link></div>}
   {body()}
   <DetailPanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
@@ -172,7 +184,10 @@ function Reports({t}:{t:LabPageText}){
   <div className={css.bar}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>setPeriod(p)}>{t.periods[p]}</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button><NotYet t={t}>{t.pdf}</NotYet><NotYet t={t} icon={<Download aria-hidden="true"/>}>{t.excel}</NotYet></div>
+   <button type="button" className={css.chip} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button><NotYet t={t} icon={<Download aria-hidden="true"/>}>{t.export}</NotYet></div>
+  {/* The drawn four figures and the lines by section: no read gives them yet, so the tiles show a dash and the lines say so. */}
+  <Tiles labels={t.reportTiles}/><Empty>{t.sectionsEmpty}</Empty>
+  {/* The reports the app already had stay under the drawn page, among them "Still pending", read from the laboratory service. */}
   <div className={css.bar} role="group" aria-label={t.title.reports}>{t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}</div>
   {report!==5?<Empty>{t.reportEmpty}</Empty>
    :!pending?<Empty>{failed?lt.listFailedTitle:lt.loading}</Empty>
@@ -189,7 +204,9 @@ function Team({t}:{t:LabPageText}){
  const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.team}>{(Object.keys(t.teamTabs) as (keyof typeof t.teamTabs)[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.teamTabs[k]}</button>)}</div>
-  <div className={css.bar}><span className={css.spacer}/><NotYet t={t} icon={tab==="timetable"?<CalendarPlus aria-hidden="true"/>:<Plus aria-hidden="true"/>}>{t.assignTask}</NotYet></div>
+  {/* The drawn bars: Tasks has Assign a task; Timetable has Set a shift and Send for approval; Technicians has none. */}
+  {tab==="tasks"&&<div className={css.bar}><span className={css.spacer}/><NotYet t={t} icon={<Plus aria-hidden="true"/>}>{t.assignTask}</NotYet></div>}
+  {tab==="timetable"&&<div className={css.bar}><NotYet t={t} icon={<CalendarPlus aria-hidden="true"/>}>{t.setShift}</NotYet><span className={css.spacer}/><NotYet t={t} icon={<Send aria-hidden="true"/>}>{t.sendApproval}</NotYet></div>}
   <Empty>{t.teamEmpty}</Empty>
  </div>;
 }

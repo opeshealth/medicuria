@@ -1,5 +1,5 @@
 "use client";
-// Reads and wording of the cashier, billing officer and finance manager homes (the owner's drawing FINAL-cashier.html).
+// Reads and wording of the cashier, billing officer and finance manager homes (the owner's drawing 1-cashier-billing-finance.html).
 // Every figure comes from an existing authorised read of billing (M19) or insurance (M20); each service re-checks the permission.
 // A read that is refused or fails says so inside its drawn block and is never shown as zero. No hospital value is set here.
 import {useCallback,useEffect,useState} from "react";
@@ -156,7 +156,8 @@ export const TEXT={
   waitingApproval:"Waiting approval",discountsRefunds:"discounts, refunds",stillOwedK:"Still owed",byPatients:"by patients",billsToPay:"Bills to pay",overdue:"{n} overdue",
   decision:"Waiting for your decision",request:"Request",askedBy:"Asked by",discount:"Discount",refund:"Refund",closingDay:"Closing the day",cashierShifts:"Cashier shifts",
   toClose:"{n} to close",noneWaiting:"None waiting",bankRec:"Bank reconciliation",overdueBills:"Overdue bills",nBills:"{n} bills",priceChanges:"Price changes",toApprove:"{n} to approve",
-  received7:"Money received, last 7 days",todayDarker:"Today is darker",last200:"Today is darker. From the latest 200 payments.",moneyHeld:"Money held",heldSub:"Cash, mobile money, bank"},
+  received7:"Money received, last 7 days",todayDarker:"Today is darker",last200:"Today is darker. From the latest 200 payments.",moneyHeld:"Money held",heldSub:"Cash, mobile money, bank",
+  nEmergency:"{n} emergency",emergency:"Emergency",emergencyWaiting:"{n} emergency patients waiting",emergencyWaitingOne:"1 emergency patient waiting",treatFirst:"Treat first, pay after"},
  fr:{welcome:"Bon retour,",myWork:"Mon travail",actions:"Actions de la page",figures:"Chiffres",viewAll:"Tout voir",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   retry:"Réessayer",allDone:"Tout est fait",nothingFollow:"Rien à suivre",nothingYet:"Rien pour l’instant",notYet:"Pas encore disponible",
   cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation et assurance",finance:"Finances",
@@ -179,7 +180,8 @@ export const TEXT={
   waitingApproval:"En attente d’approbation",discountsRefunds:"remises, remboursements",stillOwedK:"Encore dû",byPatients:"par les patients",billsToPay:"Factures fournisseurs à payer",overdue:"{n} en retard",
   decision:"En attente de votre décision",request:"Demande",askedBy:"Demandé par",discount:"Remise",refund:"Remboursement",closingDay:"Clôture de la journée",cashierShifts:"Sessions de caisse",
   toClose:"{n} à clôturer",noneWaiting:"Aucune en attente",bankRec:"Rapprochement bancaire",overdueBills:"Factures en retard",nBills:"{n} factures",priceChanges:"Changements de prix",toApprove:"{n} à approuver",
-  received7:"Encaissements, 7 derniers jours",todayDarker:"Aujourd’hui en plus foncé",last200:"Aujourd’hui en plus foncé. D’après les 200 derniers paiements.",moneyHeld:"Fonds détenus",heldSub:"Espèces, mobile money, banque"}
+  received7:"Encaissements, 7 derniers jours",todayDarker:"Aujourd’hui en plus foncé",last200:"Aujourd’hui en plus foncé. D’après les 200 derniers paiements.",moneyHeld:"Fonds détenus",heldSub:"Espèces, mobile money, banque",
+  nEmergency:"{n} urgence(s)",emergency:"Urgence",emergencyWaiting:"{n} patients en urgence en attente",emergencyWaitingOne:"1 patient en urgence en attente",treatFirst:"Soigner d’abord, payer ensuite"}
 } as const;
 export type T={[K in keyof (typeof TEXT)["en"]]:string};
 export const fill=(s:string,n:number|string)=>s.replace("{n}",String(n));

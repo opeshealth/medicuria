@@ -7,6 +7,7 @@ import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
 import nextDynamic from "next/dynamic";
+import type {ReactNode} from "react";
 const ClinicalReadWorkspace=nextDynamic(()=>import("../ClinicalReadWorkspace"));
 const StaffPreferences=nextDynamic(()=>import("../StaffPreferences"));
 const TriageQueueWorkspace=nextDynamic(()=>import("../TriageQueueWorkspace"));
@@ -67,12 +68,6 @@ const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/Nu
 const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
 import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
-/** The nurse's own line under the title of shared pages (owner's nurse drawing, 3-nurse.html); every other role keeps the page's own words. */
-const NURSE_LEADS={
- "G-S04":{en:"Your shift today, and the work still open.",fr:"Votre garde du jour, et le travail encore ouvert."},
- "M40-S02":{en:"Report what went wrong, and deal with missed tasks.",fr:"Signalez ce qui s'est mal passé, et traitez les tâches manquées."},
- "M24-S03":{en:"Who is on duty now, the week roster, and cover and swaps.",fr:"Qui est de garde maintenant, le planning de la semaine, et les remplacements et échanges."},
-} as const;
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
@@ -113,6 +108,21 @@ const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/
 const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
 const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
 const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
+// The doctor's drawn pages (2-doctor.html, 13 Dec 2026): each one is shown first, the existing screen stays as the second tab.
+const DoctorPatientQueuePage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientQueuePage").then(m=>m.PatientQueuePage));
+const DoctorAppointmentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/AppointmentsPage").then(m=>m.AppointmentsPage));
+const DoctorFollowUpsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/FollowUpsPage").then(m=>m.FollowUpsPage));
+const DoctorInpatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/InpatientsPage").then(m=>m.InpatientsPage));
+const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
+const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
+const DoctorWorkdayPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/WorkdayPage").then(m=>m.WorkdayPage));
+const DoctorTasksPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TasksPage").then(m=>m.TasksPage));
+const DoctorTeamPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TeamPage").then(m=>m.TeamPage));
+const DoctorReportsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReportsPage").then(m=>m.ReportsPage));
+const DoctorHandoverPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HandoverPage").then(m=>m.HandoverPage));
+const DoctorIncidentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/IncidentsPage").then(m=>m.IncidentsPage));
+const DoctorHelpPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HelpPage").then(m=>m.HelpPage));
+const DoctorNotificationsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/NotificationsPage").then(m=>m.NotificationsPage));
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
 const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
 const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
@@ -244,6 +254,27 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  const physician=PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??"");
  const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
+ // A doctor (R01, R03, R04) opening one of these from the menu sees the drawn page first and the existing screen as the second tab (DrawnFirst);
+ // a patient handed over or any query string opens the existing screen itself, so nothing that exists today disappears.
+ const doctorPages:Record<string,{drawn:ReactNode;existing:ReactNode;en:string;fr:string}>={
+  "M03-S01":{drawn:<DoctorPatientQueuePage/>,existing:<TriageQueueWorkspace/>,en:"Patient queue",fr:"File des patients"},
+  "M02-S01":{drawn:<DoctorAppointmentsPage/>,existing:<SchedulingWorkbench screen={"M02-S01" as SchedulingScreen}/>,en:"Appointments",fr:"Rendez-vous"},
+  "M02-S04":{drawn:<DoctorFollowUpsPage/>,existing:<SchedulingWorkbench screen={"M02-S04" as SchedulingScreen}/>,en:"Follow-ups",fr:"Suivis"},
+  "M04-S02":{drawn:<DoctorInpatientsPage/>,existing:<EncounterOverview/>,en:"Inpatients",fr:"Patients hospitalisés"},
+  "M04-S04":{drawn:<DoctorInpatientsPage initialTab="beds"/>,existing:<BedBoard screen={"M04-S04" as BedScreen}/>,en:"Ward & beds",fr:"Service et lits"},
+  "M01-S01":{drawn:<DoctorPatientsPage/>,existing:<PatientIdentityPanel screen="M01-S01"/>,en:"Patients",fr:"Patients"},
+  "M16-S01":{drawn:<DoctorReferralsPage/>,existing:<ReferralWorkbench screen={"M16-S01" as ReferralScreen}/>,en:"Referrals",fr:"Références"},
+  "G-S04":{drawn:<DoctorWorkdayPage/>,existing:<SharedOps001Workspace screenId={"G-S04" as Ops001Screen}/>,en:"My workday",fr:"Ma journée"},
+  "M10-S03":{drawn:<DoctorTasksPage/>,existing:<NursingWorkbench screen={"M10-S03" as NursingScreen}/>,en:"Tasks",fr:"Tâches"},
+  "M24-S03":{drawn:<DoctorTeamPage/>,existing:<Roster/>,en:"Team & roster",fr:"Équipe et planning"},
+  "M28-S04":{drawn:<DoctorReportsPage/>,existing:<Reports/>,en:"My reports",fr:"Mes rapports"},
+  "M10-S04":{drawn:<DoctorHandoverPage/>,existing:<NursingWorkbench screen={"M10-S04" as NursingScreen}/>,en:"Handover",fr:"Transmissions"},
+  "M40-S02":{drawn:<DoctorIncidentsPage/>,existing:<Incidents/>,en:"Incidents",fr:"Incidents"},
+  "G-S11":{drawn:<DoctorHelpPage/>,existing:<HelpAndSafeNavigation mode="help"/>,en:"Help",fr:"Aide"},
+  "M37-S01":{drawn:<DoctorNotificationsPage/>,existing:<NotificationWorkbench screen={"M37-S01" as NotificationScreen}/>,en:"Notifications",fr:"Notifications"},
+ };
+ const doctorPage=physician?doctorPages[screenId]:undefined;
+ if(doctorPage)return <DrawnFirst drawn={doctorPage.drawn} existing={doctorPage.existing} drawnLabel={{en:doctorPage.en,fr:doctorPage.fr}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
@@ -314,8 +345,6 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];
- if(nurse&&screenId==="M40-S02")return <Incidents lead={NURSE_LEADS["M40-S02"]}/>;
- if(nurse&&screenId==="M24-S03")return <Roster lead={NURSE_LEADS["M24-S03"]}/>;
  if(ordinary){const ExistingScreen=ordinary;return <ExistingScreen/>;}
  if(screenId==="M28-S02")return <Analytics domain="CLINICAL"/>;
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
@@ -383,7 +412,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   }}/>;
  }
  if(ops001.has(screenId))
-  return <SharedOps001Workspace screenId={screenId as Ops001Screen} lead={nurse&&screenId==="G-S04"?NURSE_LEADS["G-S04"]:undefined}/>;
+  return <SharedOps001Workspace screenId={screenId as Ops001Screen}/>;
 
  // Preserve the real, independently tested subset rather than replacing it with a generic renderer.
  if(operational.has(screenId)){

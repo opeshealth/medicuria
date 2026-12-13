@@ -1,7 +1,7 @@
 "use client";
 import {onQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell,useSidebarRoutes} from "../app-shell/ShellControls";
+import {OutsideShell,useDrawnSidebar,useSidebarRoutes} from "../app-shell/ShellControls";
 import {usePathname} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,Banknote,BedDouble,BellRing,BookOpen,Clock,FilePlus,FileText,Inbox,Landmark,QrCode,Receipt,Settings,Undo2,Wallet,X} from "lucide-react";
@@ -9,19 +9,28 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/billing-and-cashier/client";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
-import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
+import {PriceList,S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
+import {HelpScreen,ReportsScreen,StockRequestsScreen,reportJob} from "./DrawnPages";
+import {HeadSlot} from "./DrawnKit";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import {dayWords} from "../dashboards/cashier/finance-home";
 import {PatientFoliosScreen} from "./PatientFoliosScreen";
 import {LedgerScreen} from "./LedgerScreen";
 import {VerifyPanel} from "./VerifyPanel";
 import {ApprovalsScreen} from "./ApprovalsScreen";
 import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 import {ConsultationFeeQueue} from "./ConsultationFeeQueue";
+import {drawnHead} from "./drawn-heads";
+import drawn from "./drawn.module.css";
 
 // Expenses and bank reconciliation (the owner's design) are offered; billing has no expense or reconciliation routes yet, so the page
 // shows the service's refusal until those routes exist (see AWAITING_SERVER_ROUTES in lib/billing-and-cashier/proxy-policy.ts).
-const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","approvals","ledger","expenses","verify","setup"] as const;
+const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","approvals","ledger","expenses","verify","setup","prices","reports","help","stock"] as const;
+/** Pages of the owner's drawing that only the drawn menus open (?tab=prices|reports|help|stock-requests); they are never added to the tab strip. */
+const DRAWN_ONLY:readonly Tab[]=["prices","reports","help","stock"];
+const QUERY_OF:Partial<Record<Tab,string>>={approvals:"approvals",prices:"prices",reports:"reports",help:"help",stock:"stock-requests"};
 export type Tab=(typeof TABS)[number];
-const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,folios:BedDouble,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,approvals:Inbox,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings};
+const TAB_ICON:Record<Tab,typeof Wallet>={S01:Wallet,folios:BedDouble,S02:FilePlus,S03:FileText,S04:Banknote,S05:Receipt,S06:Undo2,S07:Clock,approvals:Inbox,ledger:BookOpen,expenses:Landmark,verify:QrCode,setup:Settings,prices:Settings,reports:BookOpen,help:Inbox,stock:Inbox};
 /**
  * Which billing permissions make a page useful. A page is offered when the person holds at least one of them; the service still
  * checks every action. "verify" needs only read access. When the permissions cannot be read, every page is offered (fail-open for
@@ -40,14 +49,19 @@ const TAB_NEEDS:Record<Tab,readonly string[]>={
  ledger:["m19:post","m19:config","m19:config_approve","m19:shift_approve"],
  expenses:["m19:post","m19:config","m19:config_approve","m19:shift_approve"],
  verify:["m19:read"],
- setup:["m19:config","m19:config_approve"]
+ setup:["m19:config","m19:config_approve"],
+ // The drawn pages: the price list is read with m19:read (the service checks it); Reports, Help and Stock requests are open to every billing job.
+ prices:["m19:read","m19:config","m19:config_approve"],reports:["m19:read"],help:["m19:read"],stock:["m19:read"]
 };
 export function tabAllowed(x:Tab,perms:readonly string[]|null){return perms===null||TAB_NEEDS[x].some(p=>perms.includes(p));}
-// The approvals inbox has no menu address of its own: it lives on the billing page as ?tab=approvals.
-function tabPath(x:Tab){return x==="approvals"?billingTabPath("S01").split("?")[0]+"?tab=approvals":billingTabPath(x);}
+// The approvals inbox and the drawn pages (price list, reports, help, stock requests) have no screen address of their own: they live on the billing
+// page as ?tab=approvals, ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests.
+function tabPath(x:Tab){const q=QUERY_OF[x];return q?billingTabPath("S01").split("?")[0]+"?tab="+q:billingTabPath(x);}
 function tabForHref(href:string):string|null{
  const u=new URL(href,"http://local");
- if(u.searchParams.get("tab")==="approvals"&&billingTabForHref(href)==="S01")return "approvals";
+ const q=u.searchParams.get("tab");
+ const own=(Object.keys(QUERY_OF) as Tab[]).find(k=>QUERY_OF[k]===q);
+ if(own&&billingTabForHref(href)==="S01")return own;
  return billingTabForHref(href);
 }
 type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patientName?:string};
@@ -181,19 +195,36 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
  },[embed]);
  const can=useCallback((p:string)=>perms===null||perms.includes(p),[perms]);
  const flow=useMemo(()=>({carry,go:(x:string,next:Carry={})=>{if(TABS.includes(x as Tab))show(x as Tab,next);},queueTotal,newQueueIds,ackQueueAlerts,refreshQueue,can}),[carry,show,queueTotal,newQueueIds,ackQueueAlerts,refreshQueue,can]);
- const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="verify"||tab==="approvals"||tab==="expenses";
- // Pages the role menu already lists are not repeated here; the strip only offers the ones the menu does not have, and only the
- // pages this person's billing permissions make useful (the open page always stays).
- const strip=TABS.filter(x=>x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms)));
+ const isVirtualTab=tab==="setup"||tab==="folios"||tab==="ledger"||tab==="verify"||tab==="approvals"||tab==="expenses"||DRAWN_ONLY.includes(tab);
+ // The owner's drawing has no tab strip: with a drawn sidebar (cashier, billing officer, finance manager and the other drawn jobs) the strip is not
+ // shown, and each page the drawn menu lacks is reached where the drawing puts that work (folios from Patient accounts and the Cashier desk,
+ // refunds on Receipts & refunds, ledger and expenses from Patient accounts) or through All work areas. Without a drawn sidebar the strip stays as it
+ // was: it offers only the pages the role menu does not have, and only those this person's billing permissions make useful (the open page stays).
+ const drawnMenu=useDrawnSidebar();
+ const strip=drawnMenu?[]:TABS.filter(x=>!DRAWN_ONLY.includes(x)&&(x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms))));
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%strip.length:e.key==="ArrowLeft"?(i+strip.length-1)%strip.length:-1;
   if(n>=0){e.preventDefault();show(strip[n],{});document.getElementById("m19-tab-"+strip[n])?.focus();}
  };
- const title=isVirtualTab?t("tab."+tab):screenLabel("M19-"+tab,lang);
+ // The page head as drawn (1-cashier-billing-finance.html): the drawn page name with its mark, the line under it, and the page's drawn actions at the right.
+ const profile=useFacilityProfile();
+ const job=reportJob(can);
+ const head=drawnHead(tab,lang),HeadIcon=head.icon;
+ const day=dayWords(new Date(),lang==="fr"?"fr":"en",profile.timeZone).replace(/^(\w+),/,"$1");
+ const sub=tab==="reports"?(job==="C"?t("dw.myTakings")+", "+day:[profile.values.hospitalName,day].filter(Boolean).join(" · "))
+  :tab==="stock"?t("dw.job"+job)+" · "+head.sub:head.sub;
+ const title=head.title||(isVirtualTab?t("tab."+tab):screenLabel("M19-"+tab,lang));
+ const [acts,setActs]=useState<HTMLDivElement|null>(null);
  const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
- return <BillingFlow.Provider value={flow}>
+ return <BillingFlow.Provider value={flow}><HeadSlot.Provider value={acts}>
   <header className={styles.header}>
-   {embed?<h2 id="m19-title" className={styles.title}>{title}</h2>:<h1 id="m19-title" className={styles.title}>{title}</h1>}
+   <div className={drawn.headRow}>
+    <div className={drawn.head} data-drawn-head>
+     {tab!=="stock"&&<span className={drawn.mark} aria-hidden="true"><HeadIcon/></span>}
+     <div>{embed?<h2 id="m19-title" className={styles.title}>{title}</h2>:<h1 id="m19-title" className={styles.title}>{title}</h1>}{sub&&<p>{sub}</p>}</div>
+    </div>
+    <div className={drawn.acts} ref={setActs} data-drawn-actions/>
+   </div>
    <OutsideShell><LanguageChoice/></OutsideShell>
   </header>
   {strip.length>1&&<div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
@@ -220,9 +251,11 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
   </div>}
   <div id="m19-panel" className={styles.stack} role={strip.length>1?"tabpanel":undefined} aria-labelledby="m19-title">
    {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<><ConsultationFeeQueue/><S04/></>}
-   {tab==="S05"&&<S05/>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
+   {/* Receipts & refunds is one drawn page: with the drawn menu, the refund work (S06) follows the receipts on it. */}
+   {tab==="S05"&&<><S05/>{drawnMenu&&tabAllowed("S06",perms)&&<S06/>}</>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
+   {tab==="prices"&&<PriceList/>}{tab==="reports"&&<ReportsScreen/>}{tab==="help"&&<HelpScreen/>}{tab==="stock"&&<StockRequestsScreen/>}
   </div>
- </BillingFlow.Provider>;
+ </HeadSlot.Provider></BillingFlow.Provider>;
 }
 function LanguageChoice(){
  const {t,lang,setLang}=useBilling();

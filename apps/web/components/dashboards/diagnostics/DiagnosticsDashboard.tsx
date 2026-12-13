@@ -3,7 +3,7 @@ import {createContext,createElement,useContext,useEffect,useMemo,useRef,useState
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {plainCode} from "../../../lib/dashboards/plain-code";
-import {AlertTriangle,ArrowDownRight,ArrowRight,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FileText,FlaskConical,MessageCircle,Microscope,Package,PackageX,Pill,PillBottle,RefreshCw,ScanLine,Search,ShieldAlert,Siren,TestTubes,User,Users,Warehouse,X} from "lucide-react";
+import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileCheck2,FileText,Filter,FlaskConical,MessageCircle,Microscope,Package,PackageX,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TestTubes,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
@@ -17,6 +17,7 @@ import {labPrintPath} from "../../../lib/lab/events";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
@@ -24,7 +25,7 @@ import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMes
 // One icon set (Lucide, UI rules): the laboratory drawing's Tabler names are kept as aliases so each card still reads like the drawing.
 import {TriangleAlert as IconAlertTriangle,Barcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
  Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,
- PackageCheck,type LucideIcon as Icon} from "lucide-react";
+ PackageCheck,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import ph from "./pharmacy-home.module.css";
@@ -307,26 +308,25 @@ function useWho(user?:string|null):Who{
 }
 
 /**
- * The owner's pharmacy drawing (pharmacy-dashboard.html v5, first screen), element for element: welcome card, four count cards, the
- * prescription queue beside the patient and prescription details, then quick actions, common medicines and stock alerts. Figures and rows
- * come only from the pharmacy and stores reads; a drawn block with no read keeps its place and says it is not available yet.
- * The problems and register checks that the drawing leaves out stay below it, so no existing work list disappears.
+ * The owner's approved pharmacy drawing (D:\Medicuria-drawings\5-pharmacy.html, 13 December 2026, first screen "Dashboard"), element
+ * for element: welcome card, four count cards, the prescription queue beside the patient and prescription details, then quick actions,
+ * common medicines and stock alerts. Figures and rows come only from the pharmacy and stores reads; a drawn element with no read keeps
+ * its drawn place and says in one short line that it is not available yet. The interventions and the register checks that the drawing
+ * does not put on the home are on their own pages: Dispensing (dispensing exceptions) and Returns & Waste (movements to witness).
  */
 function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lang:Lang;now:number;who:Who;readAt:number|null;refresh:()=>void}){
  const fr=lang==="fr",w=(en:string,f:string)=>fr?f:en;
  const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames(lang);
- const qPhase=combinedPhase(reads,["queue"]);
+ const qPhase=combinedPhase(reads,["queue"]),dPhase=combinedPhase(reads,["dispenses"]);
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
  const [search,setSearch]=useState("");
  const [filter,setFilter]=useState<""|"urgent"|"routine">("");
+ const [filterOpen,setFilterOpen]=useState(false);
  const [picked,setPicked]=useState("");
  const [tab,setTab]=useState<"rx"|"history"|"allergies"|"notes">("rx");
- const [regSearch,setRegSearch]=useState("");
- const filteredRegister=useMemo(()=>{
-  const term=regSearch.trim().toLowerCase();
-  if(!term)return v.registerChecks;
-  return v.registerChecks.filter(r=>[show(r.movementType),show(r.locationCode),show(r.reasonCode)].join(" ").toLowerCase().includes(term));
- },[v.registerChecks,regSearch]);
+ const [ticked,setTicked]=useState<ReadonlySet<string>>(new Set());
+ const [find,setFind]=useState("");
+ const root=useRef<HTMLDivElement>(null);
  // Urgent as drawn: STAT, ASAP and URGENT; Normal: routine.
  const isUrgent=(r:Row)=>priorityRank(r.priority)<=2;
  const rows=useMemo(()=>{
@@ -337,14 +337,21 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
   });
  },[v.queue,filter,search,medicine]);
  const chosen=rows.find(r=>show(r.orderRef)===picked)??rows[0];
+ const chosenAt=chosen?rows.indexOf(chosen):0;
  const allergy=usePatientAllergyStatus(typeof chosen?.patientRef==="string"?chosen.patientRef:null,lang);
+ const allergyCount=allergy.status==="present"?Math.max(1,allergy.summary.split(", ").filter(Boolean).length):allergy.status==="none"?0:null;
+ // The drawn age and sex under the name: the patient registry read (the server decides whether this role may read it); "—" when it cannot be read.
+ const chosenRef=typeof chosen?.patientRef==="string"&&UUID_RE.test(chosen.patientRef)?chosen.patientRef:"";
+ const identity=usePatientIdentities(chosenRef?[chosenRef]:[])[chosenRef];
+ const ageText=identity&&!identity.loading&&identity.age!==null?w(identity.age+" years",identity.age+" ans"):"—";
+ const sexText=!identity||identity.loading?"—":/^f/i.test(String(identity.sex??""))?w("Female","Femme"):/^m/i.test(String(identity.sex??""))?w("Male","Homme"):w("Not recorded","Non renseigné");
  // The drawing's status words: one short word per stage, its full name on hover.
  const status=(r:Row)=>{const s=String(r.stage);
-  if(stopped(r))return <span className={ph.pill+" "+ph.Urgent} data-w="s" title={w("Stop requested by the doctor","Arrêt demandé par le médecin")}>{w("Stop","Arrêt")}</span>;
+  if(stopped(r))return <span className={ph.pill+" "+ph.Urgent+" "+ph.pillS} title={w("Stop requested by the doctor","Arrêt demandé par le médecin")}>{w("Stop","Arrêt")}</span>;
   const [cls,en,f]=s==="verify"?[ph.Pending,"Pending","En attente"]:s==="release"?[ph.Verifying,"Verifying","En vérification"]:s==="handover"?[ph.Given,"Ready","Prête"]:s==="denied"?[ph.Denied,"Denied","Refusée"]:[ph.Verifying,"In progress","En cours"];
-  return <span className={ph.pill+" "+cls} data-w="s" title={stage(s)}>{w(en,f)}</span>;};
+  return <span className={ph.pill+" "+cls+" "+ph.pillS} title={stage(s)}>{w(en,f)}</span>;};
  const priority=(r:Row)=>{const code=String(r.priority??"").toUpperCase(),label=(t.priority as Record<string,string>)[code]??show(r.priority);
-  return <span className={ph.pill+" "+(isUrgent(r)?ph.Urgent:ph.Normal)} data-w="p"><i className={ph.dot} aria-hidden="true"/>{label}</span>;};
+  return <span className={ph.pill+" "+(isUrgent(r)?ph.Urgent:ph.Normal)+" "+ph.pillP}><i className={ph.dot} aria-hidden="true"/>{label}</span>;};
  const quantity=(r:Row)=>show(r.quantity)+(r.unit?" "+r.unit:"");
  const pharmacyAction=(r:Row)=>{
   if(!UUID_RE.test(String(r.orderRef??"")))return <span>—</span>;
@@ -358,6 +365,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
   }
   return <RowChip screen={g.workbench} onNavigate={()=>stashOrder(r)} className={ph.dark}>{w("Dispense","Dispenser")}</RowChip>;
  };
+ // The drawing's "more" (dots) opens the prescription's own page, which holds every other step (part, substitute, hold, ask the doctor, prints).
+ const more=(r:Row)=>{const to=prescriptionHref(r.orderRef),name=show(r.patientLabel);
+  return to?<Link href={to} className={ph.phMoreBtn} onClick={e=>nav(e,to)} aria-label={w("More for ","Plus pour ")+name} title={w("Show details","Voir le détail")}><Ellipsis aria-hidden="true"/></Link>:<span aria-hidden="true">—</span>;};
  const urgentCount=v.queue.filter(isUrgent).length,normalCount=v.queue.length-urgentCount;
  const stopOn=new Set(v.stops.filter(e=>e.status!=="RESOLVED").map(e=>show(e.dispenseId).toLowerCase()));
  const stopped=(r:Row)=>stopOn.has(show(r.latestDispenseId).toLowerCase());
@@ -368,122 +378,167 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
  const go=(screen:string)=>href(screen);
  const nav=(e:MouseEvent<HTMLAnchorElement>,to:string)=>workspaceNavigationIntent(e,to);
  const notYet=w("Not available yet","Pas encore disponible");
- const stat=(k:number,icon:Icon,tone:string,title:string,n:ReactNode,sub:ReactNode,screen:string|null)=>{
-  const body=<><span className={ph.phStatIcon+" "+tone}>{createElement(icon,{"aria-hidden":true})}</span><b>{title}</b><strong>{n}</strong><small>{sub}</small></>;
+ const stat=(k:number,icon:Icon,tone:string,title:string,n:ReactNode,sub:ReactNode,screen:string|null,trend?:ReactNode)=>{
+  const body=<><span className={ph.phStatIcon+" "+tone}>{createElement(icon,{"aria-hidden":true})}</span><b>{title}</b><strong>{n}</strong>{trend}<small>{sub}</small></>;
   const to=screen?go(screen):undefined;
-  return to?<Link key={k} href={to} className={ph.phCard+" "+ph.phStat} data-k={k} onClick={e=>nav(e,to)}>{body}</Link>:<div key={k} className={ph.phCard+" "+ph.phStat} data-k={k}>{body}</div>;
+  return to?<Link key={k} href={to} className={ph.phCard+" "+ph.phStat+" "+ph["phStat"+k]} onClick={e=>nav(e,to)}>{body}</Link>:<div key={k} className={ph.phCard+" "+ph.phStat+" "+ph["phStat"+k]}>{body}</div>;
  };
  const qText=known(qPhase)?countText(t,v.queue.length,!!(reads.queue as Read)?.capped):"—";
+ const dCapped=!!(reads.dispenses as Read)?.capped;
+ // A change against yesterday, as drawn ("+12%"), only when both days were read in full and yesterday had any.
+ const trend=(today:number,before:number)=>{
+  if(!known(dPhase)||dCapped||before<=0)return <em className={ph.phTrend} title={notYet}>—</em>;
+  const pct=Math.round((today/before-1)*100),up=pct>=0;
+  return <em className={ph.phTrend+(up?"":" "+ph.phDown)}>{createElement(up?TrendingUp:TrendingDown,{"aria-hidden":true})}{(up?"+":"−")+Math.abs(pct)+"%"}<span className="visually-hidden">{w(" against yesterday"," par rapport à hier")}</span></em>;
+ };
+ const dShort=(phase:string)=>phase==="denied"?w("No access to this list","Pas d’accès à cette liste"):phase==="loading"?t.loading:phase==="login"?w("Sign in again","Reconnectez-vous"):w("Could not be read","Lecture impossible");
  // Stock alerts: one line per medicine, the most pressing first; each line opens the list where it is handled.
  const alerts:{key:string;name:string;units:string;word:string;cls:string;to:string;href?:string}[]=[...v.expired.map(r=>({key:"x"+show(r.batchId),name:medicine(r.productCode),units:show(r.onHand),word:w("Expired","Périmé"),cls:ph.Urgent,to:g.stock,href:batchHref(r.batchId)??medicineHref(r.productCode)})),
   ...v.outOfStock.map(r=>({key:"o"+show(r.batchId),name:medicine(r.productCode),units:"0",word:w("Out","Rupture"),cls:ph.Urgent,to:g.stock,href:stockViewHref("out")})),
   ...v.lowStock.map(r=>({key:"l"+show(r.itemId),name:show(r.title??r.sku),units:show(r.usableAvailable),word:w("Low","Bas"),cls:ph.Urgent,to:g.stores})),
   ...v.nearExpiry.map(r=>({key:"n"+[r.itemId,r.lot,r.bin].map(show).join("|"),name:show(r.title??r.sku),units:show(r.daysToExpiry)+w(" d"," j"),word:w("Expiring","Expire"),cls:ph.Pending,to:g.stores})),
   ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:show(r.onHand),word:w("Held","Bloqué"),cls:ph.Pending,to:g.stock,href:medicineHref(r.productCode)}))];
- const quick:[Icon,string,string|null][]=[[ScanLine,w("Scan Prescription","Scanner l’ordonnance"),null],[User,w("Find Patient","Trouver un patient"),"M01-S01"],
-  [Pill,w("Dispense","Dispenser"),g.workbench],[MessageCircle,w("Patient Counselling","Conseil au patient"),g.handover]];
+ // Quick actions as drawn, with their keys (F2 to F5). Scan has no scanner connection yet, so it is a disabled tile.
+ const quick:[Icon,string,string|null,string,(()=>void)|undefined][]=[[ScanBarcode,w("Scan Prescription","Scanner l’ordonnance"),null,"F2",undefined],[User,w("Find Patient","Trouver un patient"),"M01-S01","F3",undefined],
+  [Pill,w("Dispense","Dispenser"),g.workbench,"F4",chosen&&!stopped(chosen)?()=>stashOrder(chosen):undefined],[MessageCircle,w("Patient Counselling","Conseil au patient"),g.handover,"F5",undefined]];
+ useEffect(()=>{
+  const onKey=(e:KeyboardEvent)=>{
+   if(!["F2","F3","F4","F5"].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   const tile=root.current?.querySelector<HTMLElement>(`[data-key="${e.key}"]`);
+   if(!tile||tile.matches(":disabled"))return;
+   e.preventDefault();tile.click();
+  };
+  window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
+ },[]);
  const today=new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const items=urgentItems("pharmacy",reads,now),down=failedReads("pharmacy",reads);
  const drawn=useDrawnZoom(1378);
+ const pageKeys=shown.map(r=>show(r.orderRef)),allTicked=pageKeys.length>0&&pageKeys.every(k=>ticked.has(k));
+ const tick=(keys:string[],on:boolean)=>setTicked(prev=>{const next=new Set(prev);for(const k of keys){if(on)next.add(k);else next.delete(k);}return next;});
+ const filters=[["",w("All","Toutes"),v.queue.length],["urgent","Urgent",urgentCount],["routine",w("Normal","Normales"),normalCount]] as const;
+ const pickFilter=(value:""|"urgent"|"routine")=>{setFilter(value);setPage(0);setFilterOpen(false);};
+ // Patient History tab: this patient's dispenses in the pharmacy's dispenses read, latest first.
+ const history=chosen?v.dispenses.filter(d=>show(d.patientRef)===show(chosen.patientRef)&&show(d.patientRef)!=="—").slice(0,5):[];
+ const DISPENSE_WORD:Record<string,[string,string]>={RESERVED:["Stock reserved","Stock réservé"],RELEASE_REQUESTED:["Awaiting release","En attente de libération"],PREPARED:["Awaiting release","En attente de libération"],
+  CONSUME_PENDING:["Outcome unknown","Résultat inconnu"],AUTHORIZED:["Ready to hand over","Prête à remettre"],DENIED:["Release denied","Libération refusée"],HANDED_OVER:["Handed over","Remis"],
+  RECONCILED:["Handed over, reconciled","Remis, rapproché"],RESERVATION_RELEASED:["Reservation released","Réservation libérée"]};
+ const dispenseWord=(s:unknown)=>{const x=DISPENSE_WORD[String(s??"")];return x?w(x[0],x[1]):show(s);};
+ // Common Medicines: the medicines handed over most often in the dispenses read; the search narrows the tiles.
+ const commonTiles=v.common.map(m=>{const full=medicine(m.value),cut=full.indexOf(" · ");return {code:m.value,name:cut>0?full.slice(0,cut):full,form:cut>0?full.slice(cut+3):"",count:m.count};})
+  .filter(m=>!find.trim()||(m.name+" "+m.form).toLowerCase().includes(find.trim().toLowerCase()));
+ const drugInfo=go("M30-S02");
 
- return <div className={ph.phHome} lang={lang} data-role-home data-diagnostics-home="pharmacy">
+ return <div className={ph.phHome} lang={lang} data-role-home data-diagnostics-home="pharmacy" ref={root}>
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
-  {(items.length>0||down>0)&&<Retry.Provider value={{refresh,lang}}><UrgentStrip role="pharmacy" reads={reads} t={t} now={now}/></Retry.Provider>}
+  {/* Below the drawn desktop page (no drawing there, the app's own layout): stop requests, STAT prescriptions, expired stock and denied
+      releases show above the cards when there are any. On the drawn page they are where the drawing puts them: the Stop and Denied status
+      pills and actions in the queue rows, STAT as Urgent in the queue, expired stock first in Stock Alerts; and on the Prescription Queue page. */}
+  {!drawn.style&&(items.length>0||down>0)&&<Retry.Provider value={{refresh,lang}}><UrgentStrip role="pharmacy" reads={reads} t={t} now={now}/></Retry.Provider>}
   <div className={ph.phCanvas} ref={drawn.ref} style={drawn.style}>
-   <section className={ph.phWelcome} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bienvenue,")}</span><b>{who.name??p.title}</b>
+   <section className={ph.phWelcome} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bienvenue,")}</span><b title={who.name??p.title}>{who.name??p.title}</b>
     <small>{[who.job??(who.name?p.title:null),who.department??p.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(" | ")}</small><small suppressHydrationWarning>{today}</small></section>
    <div className={ph.phKpis} data-kpi-row role="group" aria-label={p.kpis}>
     {stat(0,FileText,ph.phBlueBg,w("Prescription Queue","File des ordonnances"),qText,
-     known(qPhase)?<><span className={ph.phRed}>{w(`${urgentCount} Urgent`,`${urgentCount} urgentes`)}</span>{w(` · ${normalCount} Normal`,` · ${normalCount} normales`)}</>:stateFor(qPhase,t)?.message,g.queue)}
-    {stat(1,Check,ph.phGreenBg,w("Dispensed Today","Dispensés aujourd’hui"),"—",notYet,null)}
+     known(qPhase)?<><span className={ph.phRed}>{w(`${urgentCount} Urgent`,`${urgentCount} urgentes`)}</span>{w(` · ${normalCount} Normal · — couns.`,` · ${normalCount} normales · — cons.`)}</>:stateFor(qPhase,t)?.message,g.queue)}
+    {stat(1,Check,ph.phGreenBg,w("Dispensed Today","Dispensés aujourd’hui"),known(dPhase)?countText(t,v.givenToday.length,dCapped):"—",
+     known(dPhase)?w("vs yesterday","par rapport à hier"):dShort(dPhase),g.handover,
+     trend(v.givenToday.length,v.givenYesterday.length))}
     {stat(2,Package,ph.phRedBg,w("Low Stock Items","Articles en stock bas"),known(lowPhase)?countText(t,v.lowStock.length,!!(reads.reorder as Read)?.capped):"—",
-     known(lowPhase)?<>{v.lowStock.length>0&&<ArrowDownRight aria-hidden="true"/>}{v.lowStock.length>0?w("Requires attention","À traiter"):t.empty}</>:stateFor(lowPhase,t)?.message,g.stores)}
-    {stat(3,Users,ph.phBlueBg,w("Patients Served","Patients servis"),"—",notYet,null)}
+     known(lowPhase)?<><ArrowDownRight aria-hidden="true"/>{w("Requires attention","À traiter")}</>:lowPhase==="denied"?w("Stores list: no access","Magasin : pas d’accès"):dShort(lowPhase),known(lowPhase)?g.stores:g.stock)}
+    {stat(3,Users,ph.phBlueBg,w("Patients Served","Patients servis"),known(dPhase)?(dCapped?fill(t.atLeast,{n:v.servedToday}):String(v.servedToday)):"—",
+     known(dPhase)?w("Today","Aujourd’hui"):dShort(dPhase),"M08-S01",trend(v.servedToday,v.servedYesterday))}
    </div>
    <div className={ph.pharmacyWork}>
     <section id="diag-queue" className={ph.phCard+" "+ph.phQueue} aria-labelledby="ph-queue-title">
      <div className={ph.phQueueHead}><h2 id="ph-queue-title" className={ph.phH}>{w("Prescription Queue","File des ordonnances")} <span>({qText})</span></h2>
-      {pages>1&&<span className={ph.phPager}><button type="button" onClick={()=>setPage(at-1)} disabled={at<1} aria-label={w("Previous page","Page précédente")}><ChevronLeft aria-hidden="true"/></button>
-       {w(`Page ${at+1} of ${pages}`,`Page ${at+1} sur ${pages}`)}<button type="button" onClick={()=>setPage(at+1)} disabled={at>=pages-1} aria-label={w("Next page","Page suivante")}><ChevronRight aria-hidden="true"/></button></span>}
-      <span className={ph.phAuto}><i className={ph.dot} aria-hidden="true"/>{readAt!==null?fill(t.updated,{t:when(lang,readAt)}):w("Auto refresh","Actualisation auto")}</span>
+      {/* Drawn: "‹ Page 1 of 2 ›" beside the title, always shown; the arrows are off on the first and last page. */}
+      <span className={ph.phPager}><button type="button" onClick={()=>setPage(at-1)} disabled={at<1} aria-label={w("Previous page","Page précédente")}><ChevronLeft aria-hidden="true"/></button>
+       {w(`Page ${at+1} of ${pages}`,`Page ${at+1} sur ${pages}`)}<button type="button" onClick={()=>setPage(at+1)} disabled={at>=pages-1} aria-label={w("Next page","Page suivante")}><ChevronRight aria-hidden="true"/></button></span>
+      <span className={ph.phAuto} title={readAt!==null?fill(t.updated,{t:when(lang,readAt)}):undefined}><i className={ph.dot} aria-hidden="true"/>{w("Auto refresh","Actualisation auto")}</span>
       <button type="button" className={ph.phRefresh} onClick={refresh} aria-label={w("Refresh","Actualiser")} data-home-refresh><RefreshCw aria-hidden="true"/></button></div>
      <div className={ph.phFilters} role="group" aria-label={p.stageCounts}>
-      {([["",w("All","Toutes"),v.queue.length],["urgent","Urgent",urgentCount],["routine",w("Normal","Normales"),normalCount]] as const).map(([value,label,n])=>
-       <button key={value||"all"} type="button" className={ph.tbtn} aria-pressed={filter===value} data-tone={value==="routine"?"normal":value||undefined} onClick={()=>{setFilter(value);setPage(0);}}>{value&&<i className={ph.dot} aria-hidden="true"/>}{label} ({n})</button>)}
+      {filters.map(([value,label,n])=>
+       <button key={value||"all"} type="button" className={ph.tbtn+(value==="urgent"?" "+ph.toneUrgent:value==="routine"?" "+ph.toneNormal:"")} aria-pressed={filter===value} onClick={()=>pickFilter(value)}>{value&&<i className={ph.dot} aria-hidden="true"/>}{label} ({n})</button>)}
+      {/* Counselling is drawn as a queue filter; no read says which prescriptions need counselling yet. */}
+      <button type="button" className={ph.tbtn+" "+ph.toneCounsel} disabled title={notYet}><i className={ph.dot} aria-hidden="true"/>{w("Counselling","Conseil")} (—)<span className="visually-hidden"> · {notYet}</span></button>
      </div>
      <label className={ph.phSearch}><Search aria-hidden="true"/><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={w("Search in queue...","Rechercher dans la file...")} aria-label={w("Search in queue","Rechercher dans la file")} autoComplete="off"/></label>
+     <div className={ph.phFilterWrap}>
+      <button type="button" className={ph.tbtn+" "+ph.phFilterBtn} aria-expanded={filterOpen} aria-controls="ph-filter-menu" onClick={()=>setFilterOpen(o=>!o)} onKeyDown={e=>{if(e.key==="Escape")setFilterOpen(false);}}><Filter aria-hidden="true"/>{w("Filter","Filtrer")}</button>
+      {filterOpen&&<div id="ph-filter-menu" className={ph.phFilterMenu} role="group" aria-label={w("Filter","Filtrer")} onKeyDown={e=>{if(e.key==="Escape")setFilterOpen(false);}}>
+       {filters.map(([value,label])=><button key={value||"all"} type="button" className={ph.tbtn} aria-pressed={filter===value} onClick={()=>pickFilter(value)}><Filter aria-hidden="true"/>{label}</button>)}
+       <button type="button" className={ph.tbtn} disabled title={notYet}><Filter aria-hidden="true"/>{w("Counselling","Conseil")}</button></div>}
+     </div>
      {qPhase!=="ready"||!rows.length?<div className={ph.phScroll}><Rows t={t} lang={lang} screen={g.queue} phase={qPhase} caption={p.queue} rows={[]} filteredEmpty={qPhase==="ready"&&v.queue.length>0} rowKey={r=>show(r.orderRef)} columns={[]}/></div>
      :<div className={ph.phScroll+" list-rows-wrap"} tabIndex={0} role="region" aria-label={p.queue}><table className={"list-rows "+ph.phTable} aria-label={p.queue}>
-      <colgroup><col style={{width:"9.46%"}}/><col style={{width:"6.88%"}}/><col style={{width:"21.5%"}}/><col style={{width:"18.8%"}}/><col style={{width:"13.51%"}}/><col style={{width:"13.76%"}}/><col/></colgroup>
-      <thead><tr><th scope="col">#</th><th scope="col">{w("Time","Heure")}</th><th scope="col">{c.patient}</th><th scope="col">{w("Prescription","Ordonnance")}</th><th scope="col">{c.priority}</th><th scope="col">{c.status}</th><th scope="col">{w("Actions","Actions")}</th></tr></thead>
-      <tbody>{shown.map((r,k)=>{const i=at*PER+k,key=show(r.orderRef),on=r===chosen;return <tr key={key} data-handed={on||undefined}>
+      <colgroup><col style={{width:"5.28%"}}/><col style={{width:"4.67%"}}/><col style={{width:"7%"}}/><col style={{width:"20.88%"}}/><col style={{width:"18.8%"}}/><col style={{width:"13.51%"}}/><col style={{width:"13.76%"}}/><col style={{width:"11.79%"}}/><col/></colgroup>
+      <thead><tr><th scope="col"><input type="checkbox" className={ph.phCheck} checked={allTicked} onChange={e=>tick(pageKeys,e.target.checked)} aria-label={w("Select all on this page","Tout sélectionner sur cette page")}/></th>
+       <th scope="col">#</th><th scope="col">{w("Time","Heure")}</th><th scope="col">{c.patient}</th><th scope="col">{w("Prescription","Ordonnance")}</th><th scope="col">{c.priority}</th><th scope="col">{c.status}</th><th scope="col">{w("Actions","Actions")}</th><th scope="col"><span className="visually-hidden">{w("More","Plus")}</span></th></tr></thead>
+      <tbody>{shown.map((r,k)=>{const i=at*PER+k,key=show(r.orderRef),on=r===chosen,name=show(r.patientLabel);return <tr key={key} data-handed={on||undefined}>
+       <td data-label={w("Select","Sélection")}><input type="checkbox" className={ph.phCheck} checked={ticked.has(key)} onChange={e=>tick([key],e.target.checked)} aria-label={w("Select ","Sélectionner ")+name}/></td>
        <td data-label="#">{i+1}</td>
        <td data-label={w("Time","Heure")}>{r.updatedAt||r.orderedAt?clock(r.updatedAt??r.orderedAt):"—"}</td>
-       <td data-primary="" data-label={c.patient}><button type="button" className={ph.phPick} aria-pressed={on} data-pick="" onClick={()=>{setPicked(key);setTab("rx");}}><span className={ph.phAv} data-c={i%4} aria-hidden="true">{initials(show(r.patientLabel))}</span><span>{show(r.patientLabel)}</span></button></td>
+       <td data-primary="" data-label={c.patient}><button type="button" className={ph.phPick} aria-pressed={on} data-pick="" onClick={()=>{setPicked(key);setTab("rx");}}><span className={ph.phAv+" "+ph["av"+(i%8)]} aria-hidden="true">{initials(name)}</span><span>{name}</span></button></td>
        <td data-label={w("Prescription","Ordonnance")}><span className={ph.phPresc}>{medicine(r.productCode)}</span><small>{quantity(r)}</small></td>
        <td data-label={c.priority}>{priority(r)}</td>
        <td data-label={c.status}>{status(r)}</td>
-       <td data-label="Action">{pharmacyAction(r)}</td></tr>;})}</tbody></table></div>}
+       <td data-label="Action">{pharmacyAction(r)}</td>
+       <td data-label={w("More","Plus")}>{more(r)}</td></tr>;})}</tbody></table></div>}
     </section>
     <section id="diag-detail" className={ph.phCard+" "+ph.phDetail} aria-labelledby="ph-detail-title"><h2 id="ph-detail-title" className={ph.phH}>{w("Patient & Prescription Details","Patient et ordonnance")}</h2>
+     {/* The drawn "Patient Verified" pill: no read says whether this patient's identity was checked, so it shows a dash, never a claim. */}
+     <span className={ph.phVerified} title={notYet}><ShieldCheck aria-hidden="true"/>{w("Patient Verified","Patient vérifié")}: —</span>
      {!chosen?<div className={ph.phTabBody}><StateMessage kind={qPhase==="ready"||qPhase==="empty"?"empty":"unavailable"} message={w("No prescription to show.","Aucune ordonnance à afficher.")}/></div>:<>
-     <div className={ph.phBox}><span className={ph.phBigAv} aria-hidden="true">{initials(show(chosen.patientLabel))}</span>{prescriptionHref(chosen.orderRef)?<b><Link href={prescriptionHref(chosen.orderRef)!} className={ph.phName} onClick={e=>nav(e,prescriptionHref(chosen.orderRef)!)} aria-label={w("Open the full prescription of ","Ouvrir l’ordonnance complète de ")+show(chosen.patientLabel)}>{show(chosen.patientLabel)}</Link></b>:<b>{show(chosen.patientLabel)}</b>}
-      <span>{stage(chosen.stage)}</span>
-      <p data-allergy={allergy.status}><AlertTriangle aria-hidden="true"/>{allergy.status==="present"?w("Allergies: ","Allergies : ")+allergy.summary:allergy.status==="none"?w("No known allergies","Aucune allergie connue"):w("Allergies not recorded","Allergies non renseignées")}</p></div>
+     <div className={ph.phBox}><span className={ph.phBigAv+" "+ph["av"+(chosenAt%8)]} aria-hidden="true">{initials(show(chosen.patientLabel))}</span>{prescriptionHref(chosen.orderRef)?<b><Link href={prescriptionHref(chosen.orderRef)!} className={ph.phName} onClick={e=>nav(e,prescriptionHref(chosen.orderRef)!)} aria-label={w("Open the full prescription of ","Ouvrir l’ordonnance complète de ")+show(chosen.patientLabel)}>{show(chosen.patientLabel)}</Link></b>:<b>{show(chosen.patientLabel)}</b>}
+      {/* Drawn: prescription number • date time. No read gives a prescription number, so it is a dash. */}
+      <span>—{chosen.updatedAt||chosen.orderedAt?<>{" \u00a0•\u00a0 "}{when(lang,chosen.updatedAt??chosen.orderedAt,true)}{" \u00a0"}{clock(chosen.updatedAt??chosen.orderedAt)}</>:null}</span>
+      <p className={ph.phFacts}><span><IconCalendar aria-hidden="true"/>{ageText}</span><span><UserRound aria-hidden="true"/>{sexText}</span><span title={notYet}><Phone aria-hidden="true"/>—</span></p>
+      {/* The drawn cover chip and line: insurance cover has no read for the pharmacy, so they show a dash. */}
+      <span className={ph.phCnps} title={notYet}><ShieldHalf aria-hidden="true"/>CNPS</span><p className={ph.phCover} title={notYet}><i className={ph.dot} aria-hidden="true"/>{w("Coverage","Couverture")} —</p></div>
      <div className={ph.phTabs} role="group" aria-label={w("Details","Détails")}>
       {([["rx",w("Prescription","Ordonnance")],["history",w("Patient History","Historique")],["allergies",w("Allergies","Allergies")],["notes",w("Notes","Notes")]] as const).map(([id,label])=>
-       <button key={id} type="button" className={ph.tbtn} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id==="allergies"&&allergy.status==="present"&&<b>!</b>}</button>)}
+       <button key={id} type="button" className={ph.tbtn} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id==="allergies"&&<b title={allergyCount===null?w("Allergies not recorded","Allergies non renseignées"):undefined}>{allergyCount??"—"}</b>}</button>)}
      </div>
      <div className={ph.phTabBody}>
       {tab==="rx"?<><table className={ph.phMeds} aria-label={w("Medicines on the prescription","Médicaments de l’ordonnance")}>
         <colgroup><col style={{width:"7.2%"}}/><col style={{width:"30.9%"}}/><col style={{width:"17.6%"}}/><col style={{width:"12.8%"}}/><col/></colgroup>
-        <thead><tr><th scope="col">#</th><th scope="col">{w("Medicine","Médicament")}</th><th scope="col">{w("Dose","Dose")}</th><th scope="col">{c.qty}</th><th scope="col">{w("Instructions","Instructions")}</th></tr></thead>
-        <tbody><tr><td>1</td><td>{medicineHref(chosen.productCode)?<b><Link href={medicineHref(chosen.productCode)!} className={ph.phName} onClick={e=>nav(e,medicineHref(chosen.productCode)!)}>{medicine(chosen.productCode)}</Link></b>:<b>{medicine(chosen.productCode)}</b>}<small>{show(chosen.unit)}</small></td><td>—</td><td>{show(chosen.quantity)}</td><td>—</td></tr></tbody></table>
-       {/* The queue row carries one medicine and its quantity only: dose, instructions, prescriber, prescription type, history and notes have no read yet. */}
-       <Gap t={t}>{w("Not available here yet: dose and instructions, prescriber, prescription type and validity, the patient’s dispensing history, notes.","Pas encore disponible ici : posologie et instructions, prescripteur, type d’ordonnance et validité, historique des dispensations du patient, notes.")}</Gap></>
-      :tab==="allergies"?<p className={ph.phNote}>{allergy.status==="present"?allergy.summary:allergy.status==="none"?w("No known allergies.","Aucune allergie connue."):w("Allergies not recorded.","Allergies non renseignées.")}</p>
-      :<p className={ph.phNote}>{tab==="history"?w("The patient’s dispensing history is not available here yet.","L’historique des dispensations n’est pas encore disponible ici."):w("Notes on a prescription are not available here yet.","Les notes d’ordonnance ne sont pas encore disponibles ici.")}</p>}
+        <thead><tr><th scope="col">#</th><th scope="col">{w("Medicine","Médicament")}</th><th scope="col">{w("Dose","Dose")}</th><th scope="col">{w("Qty","Qté")}</th><th scope="col">{w("Instructions","Instructions")}</th></tr></thead>
+        <tbody><tr><td>1</td><td>{medicineHref(chosen.productCode)?<b><Link href={medicineHref(chosen.productCode)!} className={ph.phName} onClick={e=>nav(e,medicineHref(chosen.productCode)!)}>{medicine(chosen.productCode)}</Link></b>:<b>{medicine(chosen.productCode)}</b>}<small>{show(chosen.unit)}</small></td><td title={notYet}>—</td><td>{show(chosen.quantity)}</td><td title={notYet}>—</td></tr></tbody></table>
+       {/* The queue row carries one medicine and its quantity only: dose and instructions have no read yet, so their cells show a dash. */}</>
+      :tab==="allergies"?(allergy.status==="present"?<div className={ph.w+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span><b>{allergy.summary}</b></span></div>
+       :allergy.status==="none"?<div className={ph.w+" "+ph.wk}><CheckCircle2 aria-hidden="true"/><span>{w("No allergy recorded.","Aucune allergie enregistrée.")}</span></div>
+       :<div className={ph.w+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span>{w("Allergies not recorded for this patient.","Allergies non renseignées pour ce patient.")}</span></div>)
+      :tab==="history"?(!known(dPhase)?<p className={ph.phNote}>{dShort(dPhase)}</p>:history.length===0?<p className={ph.phNote}>{w("No dispensing recorded for this patient.","Aucune dispensation enregistrée pour ce patient.")}</p>
+       :<ul className={ph.phHistory}>{history.map(d=><li key={show(d.dispenseId)} className={ph.m}><b>{when(lang,d.reservedAt,true)}</b><br/>{medicine(d.productCode)} × {show(d.quantity)} {show(d.unit)} · {dispenseWord(d.status)}</li>)}</ul>)
+      :<><textarea className={ph.phNotes} aria-label={w("Note","Note")} placeholder={w("Write a note for this prescription","Écrire une note pour cette ordonnance")} disabled/>
+       <div className={ph.phNoteBar}><button type="button" className={ph.b+" "+ph.bp} disabled>{w("Save note","Enregistrer la note")}</button><span className={ph.phNew}>{notYet}</span></div></>}
      </div>
-     <div className={ph.phFoot}><span aria-hidden="true"><User/></span><p><span className={ph.g}>{w("Prescriber","Prescripteur")}</span><br/><b>—</b></p><i aria-hidden="true"/>
-      <span aria-hidden="true"><FileText/></span><p><span className={ph.g}>{w("Prescription Type","Type d’ordonnance")}</span><br/><b>—</b></p></div></>}
+     <div className={ph.phFoot}><span aria-hidden="true"><User/></span><p title={notYet}><span className={ph.g}>{w("Prescriber","Prescripteur")}</span><br/><b>—</b><br/><span className={ph.g}>—</span></p><i aria-hidden="true"/>
+      <span aria-hidden="true"><FileText/></span><p title={notYet}><span className={ph.g}>{w("Prescription Type","Type d’ordonnance")}</span><br/><b>—</b><br/><span className={ph.g}>{w("Valid until: —","Valable jusqu’au : —")}</span></p></div></>}
     </section>
    </div>
    <nav className={ph.phCard+" "+ph.phQuick} aria-label={w("Quick Actions","Actions rapides")} data-home-actions><h2 className={ph.phH}>{w("Quick Actions","Actions rapides")}</h2><div>
-    {quick.map(([I,label,screen])=>{const to=screen?go(screen):undefined;
-     return to?<Link key={label} href={to} className={ph.phQTile} onClick={e=>nav(e,to)}><I aria-hidden="true"/>{label}</Link>
-      :<button key={label} type="button" className={ph.phQTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>;})}
+    {quick.map(([I,label,screen,key,before])=>{const to=screen?go(screen):undefined;
+     const body=<><I aria-hidden="true"/><span>{label}</span><small aria-hidden="true">{key}</small></>;
+     return to?<Link key={label} href={to} className={ph.phQTile} data-key={key} aria-keyshortcuts={key} onClick={e=>{before?.();nav(e,to);}}>{body}</Link>
+      :<button key={label} type="button" className={ph.phQTile} disabled data-key={key} title={notYet}>{body}</button>;})}
    </div></nav>
-   <section className={ph.phCard+" "+ph.phCommon}><h2 className={ph.phH}>{w("Common Medicines","Médicaments courants")}</h2>
-    <p className={ph.phMsg}>{w("Not available yet: no read lists the medicines dispensed most often.","Pas encore disponible : aucune lecture ne liste les médicaments les plus dispensés.")}</p></section>
+   <section className={ph.phCard+" "+ph.phCommon} aria-labelledby="ph-common-title"><h2 id="ph-common-title" className={ph.phH}>{w("Common Medicines","Médicaments courants")}</h2>
+    <label className={ph.phFind}><Search aria-hidden="true"/><input type="search" value={find} onChange={e=>setFind(e.target.value)} placeholder={w("Search medicine...","Rechercher un médicament...")} aria-label={w("Search medicine","Rechercher un médicament")} autoComplete="off"/></label>
+    <button type="button" className={ph.phScan} disabled title={notYet} aria-label={w("Scan medicine","Scanner un médicament")+" · "+notYet}><Barcode aria-hidden="true"/></button>
+    {drugInfo&&<Link href={drugInfo} className={ph.phLink+" "+ph.phCommonAll} onClick={e=>nav(e,drugInfo)}>{w("View All","Tout voir")}</Link>}
+    {!known(dPhase)?<p className={ph.phMsg}>{dShort(dPhase)}</p>:commonTiles.length===0?<p className={ph.phMsg}>{find.trim()?w("No medicine matches.","Aucun médicament ne correspond."):w("No medicine handed over yet in the dispenses that could be read.","Aucun médicament remis dans les dispensations lues.")}</p>
+    :<ul className={ph.phTiles} aria-label={w("Medicines handed over most often","Médicaments les plus remis")}>{commonTiles.map(m=>{const to=medicineHref(m.code);
+     const body=<><span className={ph.phBoxPic} aria-hidden="true"/><b>{m.name}</b><span className={ph.g}>{m.form||"—"}</span></>;
+     return <li key={m.code}>{to?<Link href={to} className={ph.phTile} onClick={e=>nav(e,to)} title={w(`${m.count} handed over`,`${m.count} remis`)}>{body}</Link>:<span className={ph.phTile}>{body}</span>}</li>;})}</ul>}
+   </section>
    <section id="diag-stock" className={ph.phCard+" "+ph.phStock}><div className={ph.phStockHead}><h2 className={ph.phH}>{w("Stock Alerts","Alertes de stock")}</h2>
     {go(g.stock)&&<Link href={go(g.stock)!} className={ph.phLink} onClick={e=>nav(e,go(g.stock)!)}>{w("View All","Tout voir")}</Link>}</div>
     {!known(stockPhase)?<p className={ph.phMsg}>{stateFor(stockPhase,t)?.message}</p>:alerts.length===0?<p className={ph.phMsg}>{w("No stock alert.","Aucune alerte de stock.")}</p>
-    :<ul aria-label={p.stockAlerts}>{alerts.slice(0,5).map(a=>{const to=a.href??go(a.to);const body=<><PillBottle aria-hidden="true"/><span>{a.name}</span><strong>{a.units}{/\d$/.test(a.units)?w(" units"," unités"):""}</strong><span className={ph.pill+" "+a.cls}>{a.word}</span></>;
+    :<ul aria-label={p.stockAlerts}>{alerts.slice(0,5).map(a=>{const to=a.href??go(a.to);const body=<><PillBottle aria-hidden="true"/><span>{a.name}</span><strong>{a.units}{/\d$/.test(a.units)?w(" units"," unités"):""}</strong><span className={ph.pill+" "+ph.pillA+" "+a.cls}>{a.word}</span></>;
      return <li key={a.key}>{to?<Link href={to} onClick={e=>nav(e,to)}>{body}</Link>:<a>{body}</a>}</li>;})}</ul>}
    </section>
   </div>
-  <Retry.Provider value={{refresh,lang}}><div className={ph.phMore}>
-   <Panel id="diag-interventions" icon={ShieldAlert} title={p.interventions} description={p.interventionsDesc} action={<Open screen={g.exceptions} t={t}/>}>
-    <Rows t={t} lang={lang} screen={g.exceptions} phase={combinedPhase(reads,["exceptions"])} capped={(reads.exceptions as Read)?.capped} caption={p.interventions} rows={v.exceptions}
-     rowKey={r=>show(r.exceptionId)} rowTone={r=>r.kind==="STOP_REQUESTED"?"urgent":undefined} columns={[
-     {key:"kind",label:c.kind,render:r=><Badge tone={r.kind==="STOP_REQUESTED"?"urgent":"warning"}>{(p.kind as Record<string,string>)[r.kind]??show(r.kind)}</Badge>},
-     {key:"opened",label:c.opened,render:r=>when(lang,r.openedAt)},
-     {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.exceptions} params={{exception:r.exceptionId?String(r.exceptionId):undefined}} variant={r.kind==="STOP_REQUESTED"?"urgent":"primary"}>{r.kind==="STOP_REQUESTED"?(fr?"Confirmer arrêt":"Confirm stop"):(fr?"Traiter":"Resolve")}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-   </Panel>
-   <Panel id="diag-register" icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
-    {v.registerChecks.length>0&&<WorklistToolbar query={regSearch} onQuery={setRegSearch} lang={lang} placeholder={fr?"Rechercher mouvement, emplacement ou motif…":"Search movement, location, or reason…"}/>}
-    <Rows t={t} lang={lang} screen={g.register} phase={combinedPhase(reads,["movements"])} capped={(reads.movements as Read)?.capped} caption={p.register} rows={filteredRegister}
-     filteredEmpty={v.registerChecks.length>0&&filteredRegister.length===0} rowKey={r=>show(r.movementId)} columns={[
-     {key:"type",label:c.type,render:r=>show(r.movementType)},
-     {key:"location",label:c.location,render:r=>show(r.locationCode)},
-     {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)},
-     {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
-     {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)},
-     {key:"act",label:fr?"Contrôle":"Sign-off",render:r=><RowChip screen={g.register} params={{movement:r.movementId?String(r.movementId):undefined}} variant="primary">{fr?"Contre-signer":"Witness"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
-    {/* These movements do not say which products are controlled, so they are not presented as a controlled-drug register. */}
-    <Gap t={t}>{p.registerGap}</Gap>
-   </Panel>
-  </div></Retry.Provider>
  </div>;
 }
 
@@ -622,10 +677,11 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
  const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),lab.lhLink);
  const benchPhase=combinedPhase(reads,["bench"]);
  const kpis=[
-  {title:w("Samples received","Échantillons reçus"),sub:w("On the bench","Sur la paillasse"),n:known(benchPhase)?v.bench.length:null,icon:IconFileText,tone:lab.lhInfo,to:g.bench},
+  {title:w("Samples received","Échantillons reçus"),sub:w("Today","Aujourd’hui"),n:known(benchPhase)?v.bench.length:null,icon:IconFileText,tone:lab.lhInfo,to:g.bench},
   {title:w("Tests in progress","Examens en cours"),sub:w("Active","Actifs"),n:count(["RECEIVED","PROCESSED"]),icon:IconFlask,tone:lab.lhOk,to:g.bench},
-  {title:w("Results validated","Résultats validés"),sub:w("Validated orders","Demandes validées"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
-  {title:w("Pending","En attente"),sub:w("Before receipt","Avant réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]),icon:IconClock,tone:lab.lhWarn,to:g.orders}];
+  {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
+  // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
+  {title:w("Pending (time)","En attente (délai)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:lab.lhWarn,to:g.orders}];
  const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S02"],[IconQrcode,w("Scan Barcode","Scanner"),null],[IconListDetails,w("View Worklist","File de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir"),"M11-S06"],[IconCircleCheck,w("Validate Results","Valider"),"M11-S07"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Contrôle qualité"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
@@ -654,8 +710,8 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
    <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
-    {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place says so instead of a made-up percentage. */}
-    <em className={lab.lhTrend} data-wide={k.n!==null&&k.n>=100?"":undefined}>{w("Trend not available yet","Tendance pas encore disponible")}</em></>;
+    {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place shows a dash, never a made-up percentage. */}
+    <em className={lab.lhTrend} data-wide={k.n!==null&&k.n>=100?"":undefined} title={w("Trend not available yet","Tendance pas encore disponible")}>—</em></>;
    // Each figure opens its list, as in the drawing; a figure whose read failed shows "—", never zero.
    return <section key={i} className={lab.lhKpi} data-k={i} data-lab-kpi>{to?<Link href={to} className={lab.lhKpiLink} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhKpiLink}>{body}</span>}</section>;})}
 
@@ -679,7 +735,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   <section id="diag-lab-status" className={lab.lhWorkload}><header><h2 className={lab.lhH}>{w("Today’s workload","Charge du jour")}</h2>{viewAll(LAB_PAGE_ROUTES.reports)}</header><div>
    <div className={lab.lhRing}><svg viewBox="0 0 140 140" role="img" aria-label={work.map(x=>`${w(x.en,x.fr)} ${x.n??"—"}`).join(", ")}>{circle(lab.lhTrack,0,100)}
     {work.map(x=>{const share=total?(x.n??0)/total*100:0;const c=circle("",offset,share,x.key);offset+=share;return c;})}</svg>
-    <span><b>{total}</b><small>{w("Orders","Demandes")}</small></span></div>
+    <span><b>{total}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
   <section className={lab.lhEquipment}><header><h2 className={lab.lhH}>{w("Equipment status","État des équipements")}</h2>{viewAll(LAB_PAGE_ROUTES.equipment)}</header>{notConnected(w("Not available yet: the laboratory analyzers are not connected to the maintenance records.","Pas encore disponible : les analyseurs du laboratoire ne sont pas reliés à la maintenance."))}</section>
@@ -693,7 +749,12 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
      <td>{UUID_RE.test(id)?<Link className={lab.lhLink} href={"/workforce/laboratory/orders/"+id}>{t.open}</Link>:null}</td></tr>;})}
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
 
-  <section className={lab.lhStock}><header><h2 className={lab.lhH}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>{notConnected(w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin."))}</section>
+  <section className={lab.lhStock}><header><h2 className={lab.lhH}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
+   {/* The drawn four lines; laboratory reagents are not read from the stores yet, so each figure is a dash, never a number. */}
+   <ul className={lab.lhStockRows} title={w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin.")}>
+    {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmés")],[IconCalendarClock,lab.lhAmber,w("Expiring within 30 days","Périment dans 30 jours")]] as [Icon,string,string][]).map(([I,tone,label])=>{const to=target(LAB_PAGE_ROUTES.reagents);
+     const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>—</b></>;
+     return <li key={label}>{to?<Link href={to} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span>{body}</span>}</li>;})}</ul></section>
 
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2 className={lab.lhH}>{w("Alerts & notifications","Alertes et notifications")}</h2>{viewAll(g.critical)}</header><h3 className="visually-hidden">{t.urgentTitle}</h3>
    <div>{drawn.style&&critical}{failedReads("laboratory",reads)>0&&<HomeFailed lang={lang} onRetry={retry.refresh}/>}

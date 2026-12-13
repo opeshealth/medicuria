@@ -1,5 +1,5 @@
 "use client";
-import {ArrowRight,Check,Clock,CreditCard,Landmark,Plus,Printer,Receipt} from "lucide-react";
+import {ArrowRight,Check,Clock,CreditCard,Plus,Printer} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {call} from "../../lib/billing-and-cashier/client";
@@ -11,6 +11,7 @@ import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
 import {journalItems, netOnAccount, toJournalEntry} from "../../lib/billing-and-cashier/journal";
 import drawn from "./drawn.module.css";
+import {DBars,DCard,DGrid,DList,DShortcuts,StatePill,useMinor,type Point} from "./DrawnKit";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -58,6 +59,23 @@ const L = {
     vatManual: "Custom VAT amount",
     searchBills: "Search bill, vendor, memo…",
     printBill: "Print Voucher",
+    oweByAge: "What patients and insurers owe, by age",
+    who: "Who",
+    collect: "Collect",
+    ageDetail: "Detail: each open invoice and unpaid bill",
+    actions: "Actions",
+    st: {DRAFT: "Draft", APPROVED: "Approved", PAID: "Paid"},
+    bySupplier: "Bills by supplier",
+    byState: "Bills by state",
+    amountWord: "Amount",
+    numberWord: "Number",
+    newBill: "New bill",
+    newRec: "New",
+    closeForm: "Close the form",
+    bookByAccount: "Book balance by account",
+    latestPeriod: "Latest period",
+    recByState: "Reconciliations",
+    recSt: {OPEN: "Open", CLOSED: "Closed"},
     total: "Total TTC",
     status: "Status",
     recordBill: "Record Vendor Bill (SYSCOHADA AC)",
@@ -128,6 +146,23 @@ const L = {
     vatManual: "Saisie manuelle TVA",
     searchBills: "Rechercher facture, fournisseur…",
     printBill: "Imprimer pièce",
+    oweByAge: "Ce que doivent les patients et les assureurs, par ancienneté",
+    who: "Qui",
+    collect: "Encaisser",
+    ageDetail: "Détail : chaque facture ouverte et chaque facture fournisseur impayée",
+    actions: "Actions",
+    st: {DRAFT: "Brouillon", APPROVED: "Approuvée", PAID: "Payée"},
+    bySupplier: "Factures par fournisseur",
+    byState: "Factures par état",
+    amountWord: "Montant",
+    numberWord: "Nombre",
+    newBill: "Nouvelle facture",
+    newRec: "Nouveau",
+    closeForm: "Fermer le formulaire",
+    bookByAccount: "Solde comptable par compte",
+    latestPeriod: "Dernière période",
+    recByState: "Rapprochements",
+    recSt: {OPEN: "Ouvert", CLOSED: "Clôturé"},
     total: "Total TTC",
     status: "Statut",
     recordBill: "Saisir une facture fournisseur (Journal AC)",
@@ -182,6 +217,28 @@ export function ExpensesReconciliationScreen() {
   const flow = useBillingFlow();
   const tx = L[lang];
   const [view, setView] = useState<SubView>("aging");
+  // The drawn sidebar opens this page as Expenses (?tab=expenses) or as Bank reconciliation (?tab=expenses&view=reconciliation):
+  // the address picks the sub-view, on arrival and when either menu item is followed while the page is open.
+  useEffect(() => {
+    const pick = (href: string) => {
+      const u = new URL(href, window.location.origin);
+      const v = u.searchParams.get("view");
+      if (v === "aging" || v === "expenses" || v === "reconciliation") setView(v);
+      else if (u.searchParams.get("tab") === "expenses") setView("aging");
+    };
+    pick(window.location.href);
+    const onIntent = (event: Event) => {
+      const href = (event as CustomEvent<string>).detail;
+      if (typeof href === "string") pick(href);
+    };
+    const onLocation = () => pick(window.location.href);
+    window.addEventListener("medicuria:navigation-intent", onIntent);
+    window.addEventListener("popstate", onLocation);
+    return () => {
+      window.removeEventListener("medicuria:navigation-intent", onIntent);
+      window.removeEventListener("popstate", onLocation);
+    };
+  }, []);
   const [statusFilter, setStatusFilter] = useState("");
   const [billQuery, setBillQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -211,11 +268,16 @@ export function ExpensesReconciliationScreen() {
   const [clearedIds, setClearedIds] = useState<string[]>([]);
   const [closeDlg, setCloseDlg] = useState<Row | null>(null);
   const [closeNote, setCloseNote] = useState("");
+  // The drawn page opens on its list; the forms open from "New bill" and "New".
+  const [newBill, setNewBill] = useState(false);
+  const [newRec, setNewRec] = useState(false);
+  const [recQuery, setRecQuery] = useState("");
 
   const aging = useLoad<Row>((s) => call("GET", "ledger/aging", {signal: s}), [savedMsg]);
   const expenses = useLoad<Row>(
-    (s) => call("GET", "expenses", {signal: s, query: {status: statusFilter || undefined}}),
-    [statusFilter, savedMsg],
+    // Every bill is read once; the state chips filter on the page so each chip shows its count.
+    (s) => call("GET", "expenses", {signal: s}),
+    [savedMsg],
   );
   const reconciliations = useLoad<Row>((s) => call("GET", "reconciliations", {signal: s}), [savedMsg]);
   const recJournals = useLoad<Row>(
@@ -248,13 +310,19 @@ export function ExpensesReconciliationScreen() {
   }, [recAccount]);
 
   const filteredExpenses = useMemo(() => {
-    const all = (expenses.data?.items as Row[]) ?? [];
+    const all = ((expenses.data?.items as Row[]) ?? []).filter((e) => !statusFilter || e.status === statusFilter);
     const term = billQuery.trim().toLowerCase();
     if (!term) return all;
     return all.filter((e) =>
       `${e.billNumber} ${e.vendorName} ${e.categoryCode} ${e.description}`.toLowerCase().includes(term),
     );
-  }, [expenses.data, billQuery]);
+  }, [expenses.data, billQuery, statusFilter]);
+  const allBills = useMemo(() => (expenses.data?.items as Row[]) ?? [], [expenses.data]);
+  const recItems = useMemo(() => (reconciliations.data?.items as Row[]) ?? [], [reconciliations.data]);
+  const recShown = useMemo(() => {
+    const term = recQuery.trim().toLowerCase();
+    return term ? recItems.filter((r) => `${r.accountCode} ${r.accountName} ${r.periodLabel}`.toLowerCase().includes(term)) : recItems;
+  }, [recItems, recQuery]);
   const recAccounts = useMemo(() => (reconciliations.data?.ledgerAccounts as Row[]) ?? [], [reconciliations.data]);
   useEffect(() => {
     if (recAccounts.length > 0 && !recAccounts.some((x) => x.code === recAccount)) setRecAccount(String(recAccounts[0].code));
@@ -273,6 +341,12 @@ export function ExpensesReconciliationScreen() {
     return recEntries.filter((e) => set.has(e.entryId)).reduce((s, e) => s + e.netMinor, 0);
   }, [recEntries, clearedIds]);
 
+  // Charts: sums per name, largest first; amounts in one currency only.
+  const groupSum = (list: Row[], key: (r: Row) => string, val: (r: Row) => number): Point[] =>
+    [...list.reduce((m, r) => m.set(key(r), (m.get(key(r)) ?? 0) + (val(r) || 0)), new Map<string, number>())].filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+  const minorText = useMinor();
+  // Book balance of each account at its latest reconciliation (the list is newest first).
+  const latestBook: Point[] = [...recItems.reduce((m, r) => (m.has(String(r.accountCode)) ? m : m.set(String(r.accountCode), [String(r.accountName || r.accountCode), Number(r.bookBalanceMinor) || 0] as Point)), new Map<string, Point>()).values()];
   const bucketLabel = (b: string) => (b === "d0_30" ? tx.b0_30 : b === "d31_60" ? tx.b31_60 : b === "d61_90" ? tx.b61_90 : tx.b90p);
 
   const runAction = async (path: string, body: unknown, onSuccess?: (data: Row) => void) => {
@@ -309,67 +383,191 @@ export function ExpensesReconciliationScreen() {
 
   return (
     <div className={styles.stack}>
-      <div className={styles.cxTabs} role="tablist" aria-label={tx.subAging}>
-        <button type="button" role="tab" aria-selected={view === "aging"} onClick={() => setView("aging")}>
-          <Clock aria-hidden="true" />
-          {tx.subAging}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "expenses"} onClick={() => setView("expenses")}>
-          <Receipt aria-hidden="true" />
-          {tx.subExpenses}
-        </button>
-        <button type="button" role="tab" aria-selected={view === "reconciliation"} onClick={() => setView("reconciliation")}>
-          <Landmark aria-hidden="true" />
-          {tx.subReconcile}
-        </button>
-      </div>
+      {/* Expenses and Bank reconciliation are separate pages of the drawn menu (?tab=expenses, ?tab=expenses&view=reconciliation): no sub-view strip. */}
 
-      {view !== "aging" && <p className={styles.cxHead}>{view === "expenses" ? tx.headExpenses : tx.headReconcile}</p>}
       {savedMsg && <p role="status" className={styles.notice}>{savedMsg}</p>}
       {failure && <FailureView failure={failure} />}
       <PrintPreview doc={printedDoc} title={tx.printBill} onClose={() => setPrintedDoc(null)} />
 
-      {view === "aging" && (
+      {view !== "reconciliation" && (
         <>
+          <DShortcuts items={[{key: "new", label: newBill ? tx.closeForm : tx.newBill, onClick: () => setNewBill(v => !v)}]} />
           {aging.loading && !aging.data ? (
             <Loading />
           ) : aging.failure ? (
             <FailureView failure={aging.failure} onRetry={aging.reload} />
           ) : (
-            <>
-              <div className={`${styles.kpiRow} ${drawn.kpis}`}>
-                <div className={`${styles.kpiCard} ${drawn.kpi}`}>
-                  <span className={drawn.kpiIcon}><Receipt aria-hidden="true" /></span>
-                  <div>
-                  <span className={styles.kpiLabel}>{tx.patientAr}</span>
-                  <span className={styles.kpiValue}><Money minor={patSum.total ?? 0} currency={currency} /></span>
-                  <span className={styles.kpiHint}>
-                    {tx.b0_30}: <Money minor={patSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={patSum.d31_60 ?? 0} currency={currency} /> · {tx.b61_90}: <Money minor={patSum.d61_90 ?? 0} currency={currency} />
-                  </span>
-                  </div>
+              <ul className={drawn.kpis} aria-label={tx.vendorAp}>
+                {([["d0_30", tx.b0_30, ""], ["d31_60", tx.b31_60, "warn"], ["d61_90", tx.b61_90, "warn"], ["d90p", tx.b90p, "urg"]] as const).map(([k, label, tone]) => (
+                  <li key={k} className={drawn.kpi + (tone ? " " + drawn[tone] : "")}>
+                    <span className={drawn.kpiIcon} aria-hidden="true"><Clock /></span>
+                    <div><small className={drawn.small}>{label}</small><b className={drawn.kpiValue}><Money minor={Number(apSum[k] ?? 0)} currency={currency} /></b></div>
+                  </li>
+                ))}
+              </ul>
+          )}
+          {newBill && (
+            <section className={styles.panel} aria-labelledby="exp-new-t">
+              <h2 id="exp-new-t">{tx.recordBill}</h2>
+              <form
+                className={styles.grid}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!vendorName.trim() || netAmt.minor === null || netAmt.minor <= 0 || taxAmt.minor === null || taxAmt.minor < 0) return;
+                  void runAction(
+                    "expenses",
+                    {
+                      vendorName: vendorName.trim(),
+                      billNumber: billNumber.trim() || undefined,
+                      categoryCode,
+                      billDate: billDate ? `${billDate}T08:00:00Z` : undefined,
+                      dueDate: dueDate ? `${dueDate}T17:00:00Z` : undefined,
+                      description: description.trim() || vendorName.trim(),
+                      netMinor: netAmt.minor,
+                      taxMinor: taxAmt.minor,
+                      currency,
+                    },
+                    () => {
+                      setVendorName("");
+                      setBillNumber("");
+                      setDescription("");
+                      setNetStr("");
+                      setTaxStr("0");
+                    },
+                  );
+                }}
+              >
+                <Field id="exp-vendor" label={tx.vendor}>
+                  <input id="exp-vendor" className={styles.input} value={vendorName} onChange={(e) => setVendorName(e.target.value)} required />
+                </Field>
+                <Field id="exp-billno" label={tx.billNumber}>
+                  <input id="exp-billno" className={styles.input} value={billNumber} onChange={(e) => setBillNumber(e.target.value)} />
+                </Field>
+                <Field id="exp-cat" label={tx.category}>
+                  <select id="exp-cat" className={styles.input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c.code} value={c.code}>{c[lang]}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field id="exp-bdate" label={tx.billDate}>
+                  <input id="exp-bdate" type="date" className={styles.input} value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
+                </Field>
+                <Field id="exp-ddate" label={tx.dueDate}>
+                  <input id="exp-ddate" type="date" className={styles.input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+                </Field>
+                <Field id="exp-desc" label={tx.description}>
+                  <input id="exp-desc" className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} required />
+                </Field>
+                <AmountField id="exp-net" label={`${tx.netHt} (${currency})`} value={netStr} onChange={setNetStr} amount={netAmt} />
+                <Field id="exp-vatmode" label={tx.vatMode}>
+                  <select id="exp-vatmode" className={styles.input} value={vatMode} onChange={(e) => setVatMode(e.target.value as "TVA_1925" | "EXO" | "MANUAL")}>
+                    <option value="TVA_1925">{tx.vatAuto}</option>
+                    <option value="EXO">{tx.vatExempt}</option>
+                    <option value="MANUAL">{tx.vatManual}</option>
+                  </select>
+                </Field>
+                <div className={styles.stack}>
+                  <AmountField id="exp-tax" label={`${tx.taxTva} (${currency})`} value={taxStr} onChange={(v) => {setVatMode("MANUAL"); setTaxStr(v);}} amount={taxAmt} />
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    disabled={netAmt.minor === null || netAmt.minor <= 0}
+                    onClick={() => {
+                      if (netAmt.minor && netAmt.minor > 0) {
+                        setVatMode("TVA_1925");
+                        setTaxStr(minorToMajorInput(Math.round((netAmt.minor * 1925) / 10000), dec) || "0");
+                      }
+                    }}
+                  >
+                    {tx.autoVat}
+                  </button>
                 </div>
-                <div className={`${styles.kpiCard} ${drawn.kpi}`}>
-                  <span className={drawn.kpiIcon}><Landmark aria-hidden="true" /></span>
-                  <div>
-                  <span className={styles.kpiLabel}>{tx.insurerAr}</span>
-                  <span className={styles.kpiValue}><Money minor={insSum.total ?? 0} currency={currency} /></span>
-                  <span className={styles.kpiHint}>
-                    {tx.b0_30}: <Money minor={insSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={insSum.d31_60 ?? 0} currency={currency} /> · {tx.b61_90}: <Money minor={insSum.d61_90 ?? 0} currency={currency} />
-                  </span>
-                  </div>
+                <div className={styles.row}>
+                  <button
+                    type="submit"
+                    className={styles.btn}
+                    disabled={busy || !vendorName.trim() || !description.trim() || netAmt.minor === null || netAmt.minor <= 0 || taxAmt.minor === null}
+                  >
+                    <Plus aria-hidden="true" />
+                    {tx.submitBill}
+                  </button>
                 </div>
-                <div className={`${styles.kpiCard} ${drawn.kpi} ${drawn.warn}`}>
-                  <span className={drawn.kpiIcon}><Clock aria-hidden="true" /></span>
-                  <div>
-                  <span className={styles.kpiLabel}>{tx.vendorAp}</span>
-                  <span className={styles.kpiValue}><Money minor={apSum.total ?? 0} currency={currency} /></span>
-                  <span className={styles.kpiHint}>
-                    {tx.b0_30}: <Money minor={apSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={apSum.d31_60 ?? 0} currency={currency} /> · {tx.b90p}: <Money minor={apSum.d90p ?? 0} currency={currency} />
-                  </span>
-                  </div>
-                </div>
+              </form>
+            </section>
+          )}
+          <DList id="bills" label={tx.billsList} query={billQuery} onQuery={setBillQuery} shown={filteredExpenses.length} total={allBills.length}
+            chips={[{key: "", label: tx.allStatuses, count: allBills.length}, ...(["DRAFT", "APPROVED", "PAID"] as const).map(k => ({key: k, label: tx.st[k], count: allBills.filter(b => b.status === k).length}))]}
+            chip={statusFilter} onChip={setStatusFilter}>
+            {expenses.loading && !expenses.data ? (
+              <Loading />
+            ) : expenses.failure ? (
+              <FailureView failure={expenses.failure} onRetry={expenses.reload} />
+            ) : filteredExpenses.length === 0 ? (
+              <Empty />
+            ) : (
+              <div className="list-rows-wrap">
+                <table className="list-rows">
+                  <caption className="visually-hidden">{tx.billsList}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tx.billNo}</th>
+                      <th scope="col">{tx.vendor}</th>
+                      <th scope="col">{tx.dueDate}</th>
+                      <th scope="col" className={styles.num}>{tx.total}</th>
+                      <th scope="col">{tx.status}</th>
+                      <th scope="col">{tx.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredExpenses.map((e) => (
+                      <tr key={e.expenseId}>
+                        <td data-primary><b>{e.billNumber}</b><small className={drawn.small}>{e.categoryCode} · {e.description}</small></td>
+                        <td>{e.vendorName}</td>
+                        <td><When value={e.dueDate} /></td>
+                        <td className={styles.num}><Money minor={e.totalMinor} currency={e.currency} /></td>
+                        <td><StatePill text={tx.st[e.status as "DRAFT"] ?? e.status} tone={e.status === "PAID" ? "ok" : "warn"} /></td>
+                        <td data-action>
+                          <div className={styles.row}>
+                            {e.status === "DRAFT" && (
+                              <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void runAction(`expenses/${e.expenseId}/approve`, {})}>
+                                <Check aria-hidden="true" />
+                                {tx.approveBill}
+                              </button>
+                            )}
+                            {e.status === "APPROVED" && (
+                              <button type="button" className={styles.btn} disabled={busy} onClick={() => setPayDlg(e)}>
+                                <CreditCard aria-hidden="true" />
+                                {tx.payBill}
+                              </button>
+                            )}
+                            {e.status === "PAID" && <span className={styles.hint}>{e.paidTenderCode}</span>}
+                            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void printVoucher(e.expenseId)}>
+                              <Printer aria-hidden="true" />
+                              {tx.printBill}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-
+            )}
+          </DList>
+          {aging.data && (
+            <DCard id="ar-age" title={tx.oweByAge}>
+              <div className="list-rows-wrap"><table className="list-rows">
+                <caption className="visually-hidden">{tx.oweByAge}</caption>
+                <thead><tr><th scope="col">{tx.who}</th><th scope="col" className={styles.num}>{tx.b0_30}</th><th scope="col" className={styles.num}>{tx.b31_60}</th><th scope="col" className={styles.num}>{tx.b61_90}</th><th scope="col" className={styles.num}>{tx.b90p}</th><th scope="col">{tx.collect}</th></tr></thead>
+                <tbody>{([[tx.patientAr, patSum, "S01"], [tx.insurerAr, insSum, ""]] as const).map(([who, sum, to]) => (
+                  <tr key={who}>
+                    <td data-primary><b>{who}</b></td>
+                    {(["d0_30", "d31_60", "d61_90", "d90p"] as const).map(k => <td key={k} className={styles.num}><Money minor={Number(sum[k] ?? 0)} currency={currency} /></td>)}
+                    <td data-action>{to === "S01" ? <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => flow.go("S01")}><ArrowRight aria-hidden="true" />{tx.takePayment}</button> : null}</td>
+                  </tr>))}</tbody>
+              </table></div>
+              <details className={drawn.more}><summary>{tx.ageDetail}</summary>
               <section className={styles.panel} aria-labelledby="ar-aging-t">
                 <h2 id="ar-aging-t">{tx.arTable}</h2>
                 {((aging.data?.receivableRows as Row[]) ?? []).length === 0 ? (
@@ -448,293 +646,130 @@ export function ExpensesReconciliationScreen() {
                   </div>
                 )}
               </section>
-            </>
+              </details>
+            </DCard>
           )}
-        </>
-      )}
-
-      {view === "expenses" && (
-        <>
-          <section className={styles.panel} aria-labelledby="exp-new-t">
-            <h2 id="exp-new-t">{tx.recordBill}</h2>
-            <form
-              className={styles.grid}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!vendorName.trim() || netAmt.minor === null || netAmt.minor <= 0 || taxAmt.minor === null || taxAmt.minor < 0) return;
-                void runAction(
-                  "expenses",
-                  {
-                    vendorName: vendorName.trim(),
-                    billNumber: billNumber.trim() || undefined,
-                    categoryCode,
-                    billDate: billDate ? `${billDate}T08:00:00Z` : undefined,
-                    dueDate: dueDate ? `${dueDate}T17:00:00Z` : undefined,
-                    description: description.trim() || vendorName.trim(),
-                    netMinor: netAmt.minor,
-                    taxMinor: taxAmt.minor,
-                    currency,
-                  },
-                  () => {
-                    setVendorName("");
-                    setBillNumber("");
-                    setDescription("");
-                    setNetStr("");
-                    setTaxStr("0");
-                  },
-                );
-              }}
-            >
-              <Field id="exp-vendor" label={tx.vendor}>
-                <input id="exp-vendor" className={styles.input} value={vendorName} onChange={(e) => setVendorName(e.target.value)} required />
-              </Field>
-              <Field id="exp-billno" label={tx.billNumber}>
-                <input id="exp-billno" className={styles.input} value={billNumber} onChange={(e) => setBillNumber(e.target.value)} />
-              </Field>
-              <Field id="exp-cat" label={tx.category}>
-                <select id="exp-cat" className={styles.input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c.code} value={c.code}>{c[lang]}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field id="exp-bdate" label={tx.billDate}>
-                <input id="exp-bdate" type="date" className={styles.input} value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
-              </Field>
-              <Field id="exp-ddate" label={tx.dueDate}>
-                <input id="exp-ddate" type="date" className={styles.input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
-              </Field>
-              <Field id="exp-desc" label={tx.description}>
-                <input id="exp-desc" className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} required />
-              </Field>
-              <AmountField id="exp-net" label={`${tx.netHt} (${currency})`} value={netStr} onChange={setNetStr} amount={netAmt} />
-              <Field id="exp-vatmode" label={tx.vatMode}>
-                <select id="exp-vatmode" className={styles.input} value={vatMode} onChange={(e) => setVatMode(e.target.value as "TVA_1925" | "EXO" | "MANUAL")}>
-                  <option value="TVA_1925">{tx.vatAuto}</option>
-                  <option value="EXO">{tx.vatExempt}</option>
-                  <option value="MANUAL">{tx.vatManual}</option>
-                </select>
-              </Field>
-              <div className={styles.stack}>
-                <AmountField id="exp-tax" label={`${tx.taxTva} (${currency})`} value={taxStr} onChange={(v) => {setVatMode("MANUAL"); setTaxStr(v);}} amount={taxAmt} />
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnSecondary}`}
-                  disabled={netAmt.minor === null || netAmt.minor <= 0}
-                  onClick={() => {
-                    if (netAmt.minor && netAmt.minor > 0) {
-                      setVatMode("TVA_1925");
-                      setTaxStr(minorToMajorInput(Math.round((netAmt.minor * 1925) / 10000), dec) || "0");
-                    }
-                  }}
-                >
-                  {tx.autoVat}
-                </button>
-              </div>
-              <div className={styles.row}>
-                <button
-                  type="submit"
-                  className={styles.btn}
-                  disabled={busy || !vendorName.trim() || !description.trim() || netAmt.minor === null || netAmt.minor <= 0 || taxAmt.minor === null}
-                >
-                  <Plus aria-hidden="true" />
-                  {tx.submitBill}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <section className={styles.panel} aria-labelledby="exp-list-t">
-            <div className={styles.toolbar}>
-              <h2 id="exp-list-t">{tx.billsList}</h2>
-              <div className={styles.row}>
-                <div className={styles.searchInput}>
-                  <Field id="exp-q" label={tx.searchBills}>
-                    <input id="exp-q" type="search" className={styles.input} value={billQuery} onChange={(e) => setBillQuery(e.target.value)} placeholder={tx.searchBills} />
-                  </Field>
-                </div>
-                <Field id="exp-st" label={tx.status}>
-                  <select id="exp-st" className={styles.input} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                    <option value="">{tx.allStatuses}</option>
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="APPROVED">APPROVED</option>
-                    <option value="PAID">PAID</option>
-                  </select>
-                </Field>
-              </div>
-            </div>
-            {expenses.loading && !expenses.data ? (
-              <Loading />
-            ) : expenses.failure ? (
-              <FailureView failure={expenses.failure} onRetry={expenses.reload} />
-            ) : filteredExpenses.length === 0 ? (
-              <Empty />
-            ) : (
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">{tx.billNo}</th>
-                      <th scope="col">{tx.vendor}</th>
-                      <th scope="col">{tx.category}</th>
-                      <th scope="col">{tx.description}</th>
-                      <th scope="col">{tx.dueDate}</th>
-                      <th scope="col" className={styles.num}>{tx.total}</th>
-                      <th scope="col">{tx.status}</th>
-                      <th scope="col">{tx.payBill}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredExpenses.map((e) => (
-                      <tr key={e.expenseId}>
-                        <td><strong>{e.billNumber}</strong></td>
-                        <td>{e.vendorName}</td>
-                        <td>{e.categoryCode}</td>
-                        <td>{e.description}</td>
-                        <td><When value={e.dueDate} /></td>
-                        <td className={styles.num}><Money minor={e.totalMinor} currency={e.currency} /></td>
-                        <td><Badge status={e.status} /></td>
-                        <td>
-                          <div className={styles.row}>
-                            {e.status === "DRAFT" && (
-                              <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void runAction(`expenses/${e.expenseId}/approve`, {})}>
-                                <Check aria-hidden="true" />
-                                {tx.approveBill}
-                              </button>
-                            )}
-                            {e.status === "APPROVED" && (
-                              <button type="button" className={styles.btn} disabled={busy} onClick={() => setPayDlg(e)}>
-                                <CreditCard aria-hidden="true" />
-                                {tx.payBill}
-                              </button>
-                            )}
-                            {e.status === "PAID" && <span className={styles.hint}>{e.paidTenderCode}</span>}
-                            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void printVoucher(e.expenseId)}>
-                              <Printer aria-hidden="true" />
-                              {tx.printBill}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          {allBills.length > 0 && (
+            <DGrid>
+              <DCard id="bills-supplier" title={tx.bySupplier} sub={tx.amountWord}><DBars list={groupSum(allBills.filter(b => b.currency === currency), b => String(b.vendorName), b => Number(b.totalMinor))} show={v => minorText(v, currency)} /></DCard>
+              <DCard id="bills-state" title={tx.byState} sub={tx.numberWord}><DBars list={groupSum(allBills, b => tx.st[b.status as "DRAFT"] ?? String(b.status), () => 1)} show={v => String(v)} /></DCard>
+            </DGrid>
+          )}
         </>
       )}
 
       {view === "reconciliation" && (
         <>
-          <section className={styles.panel} aria-labelledby="rec-new-t">
-            <h2 id="rec-new-t">{tx.startRec}</h2>
-            <form
-              className={styles.grid}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!recAccount || stmtAmt.minor === null) return;
-                void runAction(
-                  "reconciliations",
-                  {
-                    accountCode: recAccount,
-                    periodLabel: recPeriod.trim() || "2026-04",
-                    statementEndingMinor: stmtAmt.minor,
-                    clearedEntryIds: clearedIds,
-                  },
-                  () => setStmtStr(""),
-                );
-              }}
-            >
-              <Field id="rec-acc" label={tx.recAccount}>
-                <select id="rec-acc" className={styles.input} value={recAccount} onChange={(e) => setRecAccount(e.target.value)}>
-                  {recAccounts.map((a) => (
-                    <option key={a.code} value={a.code}>{a.code} — {a.name}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field id="rec-per" label={tx.periodLabel}>
-                <input id="rec-per" className={styles.input} value={recPeriod} onChange={(e) => setRecPeriod(e.target.value)} required />
-              </Field>
-              <AmountField id="rec-bal" label={`${tx.stmtEnd} (${currency})`} value={stmtStr} onChange={setStmtStr} amount={stmtAmt} />
-              <div className={styles.row}>
-                <button type="submit" className={styles.btn} disabled={busy || !recAccount || stmtAmt.minor === null}>
-                  <Plus aria-hidden="true" />
-                  {tx.startRecBtn}
-                </button>
-              </div>
-            </form>
-
-            <div className={styles.subCard}>
-              <div className={styles.toolbar}>
-                <strong>{tx.clearedLines} ({recAccount})</strong>
+          <DShortcuts items={[{key: "new", label: newRec ? tx.closeForm : tx.newRec, onClick: () => setNewRec(v => !v)}]} />
+          {newRec && (
+            <section className={styles.panel} aria-labelledby="rec-new-t">
+              <h2 id="rec-new-t">{tx.startRec}</h2>
+              <form
+                className={styles.grid}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!recAccount || stmtAmt.minor === null) return;
+                  void runAction(
+                    "reconciliations",
+                    {
+                      accountCode: recAccount,
+                      periodLabel: recPeriod.trim() || "2026-04",
+                      statementEndingMinor: stmtAmt.minor,
+                      clearedEntryIds: clearedIds,
+                    },
+                    () => setStmtStr(""),
+                  );
+                }}
+              >
+                <Field id="rec-acc" label={tx.recAccount}>
+                  <select id="rec-acc" className={styles.input} value={recAccount} onChange={(e) => setRecAccount(e.target.value)}>
+                    {recAccounts.map((a) => (
+                      <option key={a.code} value={a.code}>{a.code} — {a.name}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field id="rec-per" label={tx.periodLabel}>
+                  <input id="rec-per" className={styles.input} value={recPeriod} onChange={(e) => setRecPeriod(e.target.value)} required />
+                </Field>
+                <AmountField id="rec-bal" label={`${tx.stmtEnd} (${currency})`} value={stmtStr} onChange={setStmtStr} amount={stmtAmt} />
                 <div className={styles.row}>
-                  <span className={`${styles.badge} ${styles.info}`}>
-                    {tx.clearedSum}: <Money minor={clearedTotalMinor} currency={currency} />
-                  </span>
-                  {stmtAmt.minor !== null && (
-                    <span className={`${styles.badge} ${stmtAmt.minor - clearedTotalMinor === 0 ? styles.ok : styles.warn}`}>
-                      {tx.clearedNetDelta}: <Money minor={stmtAmt.minor - clearedTotalMinor} currency={currency} />
+                  <button type="submit" className={styles.btn} disabled={busy || !recAccount || stmtAmt.minor === null}>
+                    <Plus aria-hidden="true" />
+                    {tx.startRecBtn}
+                  </button>
+                </div>
+              </form>
+  
+              <div className={styles.subCard}>
+                <div className={styles.toolbar}>
+                  <strong>{tx.clearedLines} ({recAccount})</strong>
+                  <div className={styles.row}>
+                    <span className={`${styles.badge} ${styles.info}`}>
+                      {tx.clearedSum}: <Money minor={clearedTotalMinor} currency={currency} />
                     </span>
-                  )}
+                    {stmtAmt.minor !== null && (
+                      <span className={`${styles.badge} ${stmtAmt.minor - clearedTotalMinor === 0 ? styles.ok : styles.warn}`}>
+                        {tx.clearedNetDelta}: <Money minor={stmtAmt.minor - clearedTotalMinor} currency={currency} />
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {recEntries.length === 0 ? (
+                  <Empty />
+                ) : (
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">{tx.entry}</th>
+                          <th scope="col">{tx.memo}</th>
+                          <th scope="col">{tx.issued}</th>
+                          <th scope="col" className={styles.num}>{tx.movement}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recEntries.map((je) => {
+                          const checked = clearedIds.includes(je.entryId);
+                          return (
+                            <tr key={je.entryId}>
+                              <td>
+                                <label className={styles.row}>
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(ev) =>
+                                      setClearedIds((prev) =>
+                                        ev.target.checked ? [...prev, je.entryId] : prev.filter((id) => id !== je.entryId),
+                                      )
+                                    }
+                                  />
+                                  <strong>{je.entryNumber}</strong>
+                                </label>
+                              </td>
+                              <td>{je.label}</td>
+                              <td><When value={je.postedAt} /></td>
+                              <td className={styles.num}><Money minor={je.netMinor} currency={je.currency || currency} /></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-              {recEntries.length === 0 ? (
-                <Empty />
-              ) : (
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">{tx.entry}</th>
-                        <th scope="col">{tx.memo}</th>
-                        <th scope="col">{tx.issued}</th>
-                        <th scope="col" className={styles.num}>{tx.movement}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recEntries.map((je) => {
-                        const checked = clearedIds.includes(je.entryId);
-                        return (
-                          <tr key={je.entryId}>
-                            <td>
-                              <label className={styles.row}>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(ev) =>
-                                    setClearedIds((prev) =>
-                                      ev.target.checked ? [...prev, je.entryId] : prev.filter((id) => id !== je.entryId),
-                                    )
-                                  }
-                                />
-                                <strong>{je.entryNumber}</strong>
-                              </label>
-                            </td>
-                            <td>{je.label}</td>
-                            <td><When value={je.postedAt} /></td>
-                            <td className={styles.num}><Money minor={je.netMinor} currency={je.currency || currency} /></td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className={styles.panel} aria-labelledby="rec-list-t">
-            <h2 id="rec-list-t">{tx.recList}</h2>
+            </section>
+          )}
+          <DList id="reconciliations" label={tx.recList} query={recQuery} onQuery={setRecQuery} shown={recShown.length} total={recItems.length}>
             {reconciliations.loading && !reconciliations.data ? (
               <Loading />
             ) : reconciliations.failure ? (
               <FailureView failure={reconciliations.failure} onRetry={reconciliations.reload} />
-            ) : ((reconciliations.data?.items as Row[]) ?? []).length === 0 ? (
+            ) : recShown.length === 0 ? (
               <Empty />
             ) : (
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
+              <div className="list-rows-wrap">
+                <table className="list-rows">
+                  <caption className="visually-hidden">{tx.recList}</caption>
                   <thead>
                     <tr>
                       <th scope="col">{tx.recAccount}</th>
@@ -747,9 +782,9 @@ export function ExpensesReconciliationScreen() {
                     </tr>
                   </thead>
                   <tbody>
-                    {((reconciliations.data?.items as Row[]) ?? []).map((r) => (
+                    {recShown.map((r) => (
                       <tr key={r.reconciliationId}>
-                        <td><strong>{r.accountCode}</strong> · {r.accountName}</td>
+                        <td data-primary><b>{r.accountCode}</b><small className={drawn.small}>{r.accountName}</small></td>
                         <td>{r.periodLabel}</td>
                         <td className={styles.num}><Money minor={r.bookBalanceMinor} currency={currency} /></td>
                         <td className={styles.num}><Money minor={r.statementEndingMinor} currency={currency} /></td>
@@ -758,7 +793,7 @@ export function ExpensesReconciliationScreen() {
                             <Money minor={r.differenceMinor} currency={currency} />
                           </span>
                         </td>
-                        <td><Badge status={r.status} /></td>
+                        <td><StatePill text={tx.recSt[r.status as "OPEN"] ?? r.status} tone={r.status === "OPEN" ? "warn" : "ok"} /></td>
                         <td>
                           {r.status === "OPEN" ? (
                             <button type="button" className={styles.btn} disabled={busy} onClick={() => setCloseDlg(r)}>
@@ -775,7 +810,13 @@ export function ExpensesReconciliationScreen() {
                 </table>
               </div>
             )}
-          </section>
+          </DList>
+          {recItems.length > 0 && (
+            <DGrid>
+              <DCard id="rec-book" title={tx.bookByAccount} sub={tx.latestPeriod}><DBars list={latestBook} show={v => minorText(v, currency)} /></DCard>
+              <DCard id="rec-state" title={tx.recByState} sub={tx.numberWord}><DBars list={groupSum(recItems, r => tx.recSt[r.status as "OPEN"] ?? String(r.status), () => 1)} show={v => String(v)} /></DCard>
+            </DGrid>
+          )}
         </>
       )}
 

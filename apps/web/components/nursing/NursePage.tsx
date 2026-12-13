@@ -5,7 +5,7 @@
  * Only layout lives here: each screen passes its own real rows, words and actions. Styles: nurse-page.module.css.
  */
 import type {ReactNode} from "react";
-import {ArrowUpDown,Search,type LucideIcon} from "lucide-react";
+import {ArrowLeft,ArrowUpDown,Search,type LucideIcon} from "lucide-react";
 import styles from "./nurse-page.module.css";
 import nurse from "../dashboards/nurse/nurse.module.css";
 
@@ -21,9 +21,11 @@ export function DrawnPage({children,className,...rest}:{children:ReactNode;class
  return <div className={className?styles.page+" "+className:styles.page} {...rest}>{children}</div>;
 }
 
-/** Drawn .g4head: the 46px icon tile, the 23px title with its one-line purpose, and the page's own actions on the right. */
-export function DrawnHead({icon:Icon,title,sub,children}:{icon:LucideIcon;title:ReactNode;sub?:ReactNode;children?:ReactNode}){
+/** Drawn .g4head: the 46px icon tile, the 23px title with its one-line purpose, and the page's own actions on the right.
+ *  back: the words of the drawn "Back" button some pages put before the tile (My workday, Help); it returns to the page before. */
+export function DrawnHead({icon:Icon,title,sub,children,back}:{icon:LucideIcon;title:ReactNode;sub?:ReactNode;children?:ReactNode;back?:string}){
  return <header className={styles.head} data-drawn-head="">
+  {back?<button type="button" className={"button-secondary "+styles.back} onClick={()=>{if(window.history.length>1)window.history.back();else window.location.assign("/workforce");}}><ArrowLeft aria-hidden="true"/>{back}</button>:null}
   <span className={styles.tile} aria-hidden="true"><Icon/></span>
   <div className={styles.titles}><h1>{title}</h1>{sub?<p>{sub}</p>:null}</div>
   {children?<div className={styles.headActs}>{children}</div>:null}

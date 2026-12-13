@@ -45,10 +45,11 @@ export function Ring({rows,label,empty,missing=[]}:{rows:ChartRow[];label:string
  </div>;
 }
 
-/** Drawn .cx-cols: one column per time, the figure above and the time below; 210px high. */
+/** Drawn .cx-cols: one column per time, the figure above and the time below; 210px high. Two columns may carry the same words
+ *  (the same hour on two days), so a column is keyed by its place. */
 export function Cols({rows,label,empty}:{rows:ChartRow[];label:string;empty:string}){
  if(!rows.length)return <p className={styles.chartEmpty}>{empty}</p>;
  const m=Math.max(1,...rows.map(r=>r[1]));
- return <div className={styles.cols} role="img" aria-label={label+": "+rows.map(([n,x])=>n+" "+x).join(", ")}>{rows.map(([n,x])=>{const p=pct(x,m);
-  return <div key={n}><em>{x||""}</em><i>{p>0&&<svg aria-hidden="true" focusable="false"><rect className={styles.colFill} y={(100-p)+"%"} width="100%" height={p+"%"} rx="4"/><rect className={styles.colFill} y="100%" width="100%" height="4" transform="translate(0,-4)"/></svg>}</i><span>{n}</span></div>;})}</div>;
+ return <div className={styles.cols} role="img" aria-label={label+": "+rows.map(([n,x])=>n+" "+x).join(", ")}>{rows.map(([n,x],k)=>{const p=pct(x,m);
+  return <div key={k}><em>{x||""}</em><i>{p>0&&<svg aria-hidden="true" focusable="false"><rect className={styles.colFill} y={(100-p)+"%"} width="100%" height={p+"%"} rx="4"/><rect className={styles.colFill} y="100%" width="100%" height="4" transform="translate(0,-4)"/></svg>}</i><span>{n}</span></div>;})}</div>;
 }

@@ -8,16 +8,19 @@ import {readFileSync} from "node:fs";
 
 const read=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8");
 
-test("triage queue: every row carries worded, keyboard-reachable links to reassess, the chart and the bed board",()=>{
+// Drawn nurse triage queue (3-nurse.html, 13 Dec 2026): each row has one worded button ("Triage" or its first step); the patient's name is a
+// keyboard button that opens "Next steps for this patient", where the worded links to assess, reassess, hand over, the chart and the bed board are.
+test("triage queue: every patient's worded, keyboard-reachable links to reassess, the chart and the bed board are one keypress from the row",()=>{
  const src=read("app/workforce/clinical/TriageQueueWorkspace.tsx");
- const start=src.indexOf("function rowActions("),actions=src.slice(start,src.indexOf("\n function banners(",start));
- assert.ok(start>0&&actions.length>0,"row actions found");
+ const start=src.indexOf('<section id="m03-focused"'),panel=src.slice(start,src.indexOf("</section>",start));
+ assert.ok(start>0&&panel.length>0,"next steps panel found");
  for(const [screen,word] of [["M03-S03","t.toAssess"],["M03-S04","t.toReassess"],["M03-S05","t.toHandover"],["M05-S01","t.toChart"],["M04-S04","t.toBeds"]]){
-  const link=new RegExp('<Link className="button-quiet" href=\\{[^>]*'+(screen==="M03-S03"?"caseHref\\(r\\)":'screenPath\\("'+screen+'"\\)')+'[^>]*onClick=\\{handoff\\(r\\.patientId\\)\\}>\\s*<[A-Za-z]+ aria-hidden="true"/>\\{'+word.replace(".","\\.")+'\\}</Link>');
-  assert.match(actions,link,word+" is a real link with its word in each row");
+  const link=new RegExp('<Link className="button-secondary" href=\\{[^>]*'+(screen==="M03-S03"?"caseHref\\(focusedRow\\)":'screenPath\\("'+screen+'"\\)')+'[^>]*onClick=\\{handoff\\(focusedRow\\.patientId\\)\\}>\\s*<[A-Za-z]+ aria-hidden="true"/>\\{'+word.replace(".","\\.")+'\\}</Link>');
+  assert.match(panel,link,word+" is a real link with its word for the chosen patient");
  }
- assert.ok(!/tabIndex=\{-1\}|aria-hidden="true"[^>]*href/.test(actions),"none of the row links is taken out of the tab order");
- assert.match(src,/<td data-label=\{t\.actions\}>\{rowActions\(r\)\}<\/td>/,"the actions sit in the row's own labelled cell");
+ assert.ok(!/aria-hidden="true"[^>]*href/.test(panel),"none of the links is hidden");
+ assert.match(src,/<button type="button" className=\{q\.open\} aria-expanded=\{focusedCaseId===r\.caseId\} aria-controls="m03-focused"/,"the name is a keyboard button that opens the panel");
+ assert.match(src,/<td data-label=\{t\.actions\}>\{rowActions\(r,"row"\)\}<\/td>/,"the drawn button sits in the row's own labelled cell");
  assert.match(src,/<table className="list-rows">/,"still the shared patient list");
  for(const key of ["toAssess","toReassess","toHandover","toChart","toBeds"])
   assert.equal([...src.matchAll(new RegExp("\\b"+key+':"[^"]+"',"g"))].length,2,key+" has an English and a French word");

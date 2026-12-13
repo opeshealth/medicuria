@@ -235,8 +235,9 @@ const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
 // a job menu uses the drawing of the designed menu it behaves as. Undrawn pages stay reachable through All work areas (account menu) and search.
 const drawnItems=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li[^>]*><a[^>]*><svg[\s\S]*?<\/svg><span>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&").replaceAll("&#x27;","'").replaceAll("&quot;","\""));
-test("doctor, nurse, reception, laboratory and pharmacy sidebars are exactly as drawn, in English and French",()=>{
- for(const [profile,drawing] of [["R01","R01"],["JOB-DOCTOR","R01"],["JOB-DOCTOR-2","R01"],["R06","R06"],["JOB-NURSE","R06"],["R08","R08"],["JOB-RECEPTIONIST","R08"],["R15","R15"],["JOB-LABORATORYSCIENTIST","R15"],["R11","R11"],["JOB-PHARMACIST","R11"]]){
+test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finance sidebars are exactly as drawn, in English and French",()=>{
+ for(const [profile,drawing] of [["R01","R01"],["JOB-DOCTOR","R01"],["JOB-DOCTOR-2","R01"],["R06","R06"],["JOB-NURSE","R06"],["R08","R08"],["JOB-RECEPTIONIST","R08"],["R15","R15"],["JOB-LABORATORYSCIENTIST","R15"],["R11","R11"],["JOB-PHARMACIST","R11"],
+  ["R25","R25"],["JOB-CASHIER","R25"],["R26","R26"],["JOB-BILLINGANDINSURANCEOFFICER","R26"],["JOB-FINANCEMANAGER","JOB-FINANCEMANAGER"]]){
   const plan=nav.drawn[drawing];
   for(const language of ["en","fr"]){
    const rail=sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:profile}}));
@@ -257,6 +258,15 @@ test("doctor, nurse, reception, laboratory and pharmacy sidebars are exactly as 
  const doctorRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}));
  assert.deepEqual(sectionLabels(doctorRail),["OPD · Outpatients","IPD · Inpatients","All patients","My department"]);
  assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
+ // The owner's cashier, billing officer and finance manager drawing (1-cashier-billing-finance.html), word for word; Help sits in the drawn list
+ // and Stock requests is drawn below it.
+ assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
+ const financeRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-FINANCEMANAGER"}}));
+ assert.deepEqual(sectionLabels(financeRail),["Finance","Insurance","Books"]);
+ assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Billing setup","Help","Stock requests"]);
+ // Without insurance switched on, its drawn items are not shown (a menu grants nothing).
+ const noInsurance=drawnItems(sidebar(render({statuses:{M19:"available"},extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
+ assert.ok(noInsurance.includes("Charges")&&!noInsurance.includes("Claims"),noInsurance.join());
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());
@@ -300,6 +310,23 @@ test("the critical-results count is read only when its page is on the menu, and 
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}),/data-nav-count/);
  // Lucide only: no other icon set in the shell.
  assert.doesNotMatch(source,/@tabler\//);
+});
+// Added 2026-12-13 (pharmacy drawing 5-pharmacy.html): the Prescription Queue count, and each drawn pharmacy item lights up only its own page.
+test("pharmacy sidebar: the queue count is read only when its item is on the menu, and Settings and Counselling light up their own pages",()=>{
+ assert.match(source,/const PHARMACY_QUEUE_API="\/api\/pharmacy\/proxy\/queue",PHARMACY_QUEUE_CAP=200;/);
+ assert.match(source,/if\(!queueGroup\)\{setQueueCount\(null\);return;\}/);
+ assert.match(source,/\.catch\(\(\)=>\{if\(live\)setQueueCount\(null\);\}\)/);
+ assert.equal(nav.drawn.R11.sections[0].items[0].count,"pharmacyQueue");
+ assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R11"}}),/data-nav-count/,"no count before the read, never a zero badge");
+ const current=route=>[...sidebar(render({route,statuses:allAvailable(),extra:{roleProfile:"R11"}})).matchAll(/<a[^>]*aria-current="page"[^>]*><svg[\s\S]*?<\/svg><span>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&"));
+ assert.deepEqual(current("/workforce/pharmacy/clinical-release-review"),["Medication Review"]);
+ assert.deepEqual(current("/workforce/pharmacy/clinical-release-review?view=settings"),["Settings"],"Settings, not Medication Review");
+ assert.deepEqual(current(screenPath("M13-S04")),["Counselling"],"Counselling, not Dispensing");
+ assert.deepEqual(current(screenPath("M13-S02")),["Dispensing"]);
+ assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry?view=stock"),["Inventory"]);
+ assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry"),["Stock & Expiry"]);
+ // Only items marked "match":"exact" take precedence by their query: the laboratory Settings item keeps its current behaviour.
+ assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||!JSON.stringify(menu).includes('"match"')));
 });
 // Updated 2026-12-13: widths and heights copied from the owner's drawings (sidebar 254, bar 68); the rail stays 72.
 test("shell widths follow the drawings: sidebar 254, bar 68, rail 72, the bar across the full width above the sidebar",()=>{

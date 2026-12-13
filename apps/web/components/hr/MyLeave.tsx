@@ -75,9 +75,10 @@ function Body({lang}:{lang:Lang}){
  </div>;
 }
 
-export function MyLeave({lang}:{lang:Lang}){
+/** label: the words of the button that opens it, where a drawing names it ("Ask for leave or a swap" on the nurse's My workday). */
+export function MyLeave({lang,label}:{lang:Lang;label?:string}){
  const [open,setOpen]=useState(false);
- return <InFrontDisclosure label={copy[lang].title} icon={CalendarClock} title={copy[lang].title} lang={lang} onOpenChange={setOpen}>
+ return <InFrontDisclosure label={label??copy[lang].title} icon={CalendarClock} title={label??copy[lang].title} lang={lang} onOpenChange={setOpen}>
   {open&&<Body lang={lang}/>}
  </InFrontDisclosure>;
 }
