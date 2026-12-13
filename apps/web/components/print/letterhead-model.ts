@@ -1,0 +1,198 @@
+/**
+ * The universal letterhead and footer of every printed document (owner's drawing 0-letterhead.html, approved 13 December 2026).
+ * Each document keeps its own content: only the hospital header, the rule, the title box, the patient table, the signature boxes, the footer
+ * and the contact band are shared. There is no national header.
+ *
+ * Every hospital value comes from the administration settings (M29 hospital profile, M31 print branding); nothing about a hospital is
+ * typed here. A value with no setting yet (tax number NIU, licence number, confidentiality line, verification code, copy number) keeps its
+ * slot at the drawn size and stays empty: it is never invented. Page numbers come from the browser at print time (CSS page counter).
+ *
+ * The parts are built once as a small node tree, so the same markup is rendered by React (Letterhead.tsx) and as an HTML string for the
+ * documents printed from a frame (blood bank slips, consultation print). Pure and dependency-free, so it is unit-tested without a browser.
+ */
+import {BRAND,sealSvg,uploadedSealUrl} from "../../lib/brand/marks.mjs";
+
+export type PrintLang="en"|"fr";
+/** The four drawn page sizes. */
+export const PAPERS=["a4","a4-landscape","a5","receipt-80mm"] as const;
+export type Paper=(typeof PAPERS)[number];
+
+export const LETTERHEAD_TEXT={
+ en:{noName:"Hospital name not set in the hospital settings",address:"Address",phone:"Telephone",email:"Email",number:"No.",date:"Date",
+  prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
+ fr:{noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",number:"N°",date:"Date",
+  prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
+} as const;
+
+/** What the letterhead prints, read from the settings only. null means "not set": the slot stays, the value is never guessed. */
+export type LetterheadModel={
+ name:string|null;altName:string|null;emblem:string;seal:string;address:string|null;phone:string|null;email:string|null;footer:string|null;
+ /** Slots drawn by the owner that have no setting yet (backend to be built). Always null today. */
+ taxNumber:null;licenceNumber:null;confidentiality:null;verificationCode:null;copyNumber:null;
+};
+type Values=Record<string,unknown>;
+const obj=(v:unknown)=>(v&&typeof v==="object"&&!Array.isArray(v)?v:{}) as Values;
+const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():null;
+const svgUri=(svg:string)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+
+/**
+ * Builds the letterhead of one print from the M29 hospital profile of the signed-in facility and the M31 print branding.
+ * Name: the name in the print language (M31 French name for French), with the other language's name under it when it differs.
+ * Emblem: the hospital's own logo (PNG or JPEG) when one is saved, else its seal. Watermark: the hospital's uploaded seal, else the
+ * Medicuria document seal drawn with the hospital name and city.
+ */
+export function letterheadModel(profile:{values?:Values}|null|undefined,branding:Values|null|undefined,lang:PrintLang):LetterheadModel{
+ const v=obj(profile?.values),b=obj(branding);
+ const local=str(v.hospitalName)??str(b.nameEn),french=str(b.nameFr);
+ const name=lang==="fr"?french??local:local??french;
+ const other=lang==="fr"?local:french;
+ const altName=other&&other!==name?other:null;
+ const type=str(v.logoMediaType),data=str(v.logoBase64);
+ const logo=(type==="image/png"||type==="image/jpeg")&&data&&/^[A-Za-z0-9+/]+=*$/.test(data)?"data:"+type+";base64,"+data:null;
+ const seal=uploadedSealUrl(v.sealMediaType,v.sealBase64)??svgUri(sealSvg({hospitalName:local??"",city:str(v.city)??"",color:BRAND.blue,id:"letterhead-seal"}));
+ const phone=str(v.phone),email=str(v.email);
+ return {name,altName,emblem:logo??seal,seal,address:str(v.address)??str(b.address),phone:phone??(email?null:str(b.contact)),email,
+  footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:null,licenceNumber:null,confidentiality:null,verificationCode:null,copyNumber:null};
+}
+
+/** A node of the shared markup: [tag, attributes, ...children]. Attribute "class" becomes className in React. */
+export type LhElement=[string,Record<string,string>,...LhNode[]];
+export type LhNode=string|null|LhElement;
+const el=(tag:string,attrs:Record<string,string>,...children:LhNode[]):LhElement=>[tag,attrs,...children];
+const root=(part:string,paper:Paper)=>"mc-lh mc-lh-"+paper+" mc-lh-"+part;
+/** The drawn contact icons (pin, telephone, envelope), outline only; the words beside them are read, the icons are skipped. */
+const ICONS:Record<"pin"|"tel"|"mail",LhNode[]>={
+ pin:[el("path",{d:"M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"}),el("circle",{cx:"12",cy:"10",r:"2.5"})],
+ tel:[el("path",{d:"M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"})],
+ mail:[el("rect",{x:"3",y:"5",width:"18",height:"14",rx:"2"}),el("path",{d:"m3 7 9 6 9-6"})],
+};
+const icon=(n:keyof typeof ICONS)=>el("svg",{viewBox:"0 0 24 24","aria-hidden":"true",focusable:"false"},...ICONS[n]);
+const contact=(n:keyof typeof ICONS,label:string,value:string|null)=>value?el("span",{},icon(n),el("span",{},el("span",{class:"mc-lh-sr"},label+": "),value)):null;
+
+/** Pale seal behind the page. Decorative. */
+export function watermarkNode(m:LetterheadModel):LhElement{
+ return el("div",{class:"mc-lh mc-lh-wm","aria-hidden":"true"},el("img",{src:m.seal,alt:""}));
+}
+/** Hospital header and the double rule under it. */
+export function headNode(m:LetterheadModel,paper:Paper,lang:PrintLang):LhElement{
+ const t=LETTERHEAD_TEXT[lang];
+ return el("div",{class:root("top",paper)},
+  el("header",{class:"mc-lh-head","data-letterhead":"universal"},
+   el("img",{class:"mc-lh-emblem",src:m.emblem,alt:""}),
+   el("div",{class:"mc-lh-nm"},
+    m.name?el("p",{class:"mc-lh-name"},m.name):el("p",{class:"mc-lh-name mc-lh-unset"},"["+t.noName+"]"),
+    m.altName?el("p",{class:"mc-lh-alt"},m.altName):null,
+    // Tax number (NIU) and licence number: drawn, no setting yet. The slot keeps its height and stays empty.
+    el("p",{class:"mc-lh-ids","data-awaiting-setting":"tax-number licence-number"})),
+   el("address",{class:"mc-lh-ct"},contact("pin",t.address,m.address),contact("tel",t.phone,m.phone),contact("mail",t.email,m.email))),
+  el("div",{class:"mc-lh-rule","aria-hidden":"true"}));
+}
+/** The outlined title box: the document's own title, with its number and date when the document has them. */
+export type TitleMeta={number?:string|null;date?:string|null;id?:string;level?:"h1"|"h2"|"h3"};
+export function titleNode(title:string,paper:Paper,lang:PrintLang,meta:TitleMeta={}):LhElement{
+ const t=LETTERHEAD_TEXT[lang];
+ const rows:[string,string|null|undefined][]=[[t.number,meta.number],[t.date,meta.date]];
+ const shown=rows.filter(([,v])=>v);
+ return el("div",{class:root("title",paper)},el(meta.level??"h1",{class:"mc-lh-title-text",...(meta.id?{id:meta.id}:{})},title),
+  shown.length?el("dl",{},...shown.map(([k,v])=>el("div",{},el("dt",{},k),el("dd",{},String(v))))):null);
+}
+/** The two-column patient table. Rows come from the document itself. */
+export function patientNode(rows:[string,string][],paper:Paper,lang:PrintLang):LhElement{
+ return el("div",{class:root("who",paper),role:"group","aria-label":LETTERHEAD_TEXT[lang].patient},...rows.map(([k,v])=>el("div",{},el("span",{},k),el("b",{},v))));
+}
+/** The two signature and stamp boxes. Not printed on an 80 mm receipt (as drawn). */
+export function signsNode(paper:Paper,lang:PrintLang):LhElement{
+ const t=LETTERHEAD_TEXT[lang];
+ return el("div",{class:root("signs",paper)},el("div",{},el("b",{},t.prepared),el("span",{},t.nameSignDate)),el("div",{},el("b",{},t.stamp),el("span",{},t.nameSignDate)));
+}
+/** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
+export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null}={}):LhElement{
+ const t=LETTERHEAD_TEXT[lang];
+ const printed=[o.printedBy?t.printedBy+" "+o.printedBy:null,o.printedAt?(o.printedBy?o.printedAt:t.printed+" "+o.printedAt):null].filter(Boolean).join(" · ");
+ const band=[m.name,m.address].filter(Boolean).join(" · ");
+ return el("div",{class:root("bottom",paper)},
+  el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
+   // Verification code: drawn, not built yet. The slot keeps its size and stays empty; no picture of a code is drawn.
+   el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","aria-hidden":"true"}),
+   el("div",{class:"mc-lh-m"},
+    m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
+    el("p",{class:"mc-lh-line","data-awaiting-setting":"confidentiality-line"}),
+    printed?el("p",{class:"mc-lh-line"},printed):null),
+   el("div",{class:"mc-lh-pg"},el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"}),el("span",{},"Medicuria"))),
+  band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
+}
+
+const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
+const VOID=new Set(["img"]);
+/** The node tree as HTML. Every text and attribute value is escaped. */
+export function renderHtml(n:LhNode):string{
+ if(!n)return "";
+ if(typeof n==="string")return esc(n);
+ const [tag,attrs,...kids]=n;
+ const a=Object.entries(attrs).map(([k,v])=>" "+k+"=\""+esc(v)+"\"").join("");
+ return VOID.has(tag)?"<"+tag+a+">":"<"+tag+a+">"+kids.map(renderHtml).join("")+"</"+tag+">";
+}
+
+/**
+ * The drawing's styles, classes renamed mc-lh-*. Colours are the shared tokens of apps/web/app/globals.css (--navy, --border, --paper and
+ * the drawn --print-ink and --print-muted); the value after each comma is that same token's value, for print frames that do not load
+ * globals.css. Element rules of a host print frame (header, footer, dl) are reset on the letterhead classes. Sizes: A4 and A4 landscape as drawn; A5 and the 80 mm receipt use the drawing's own smaller scale. Nothing is under 11px.
+ */
+export const LETTERHEAD_CSS=[
+ ".mc-lh{--lh-f0:21px;--lh-f1:23px;--lh-f2:13px;--lh-f3:12px;--lh-f4:11px;font-family:var(--font-ui,Inter,sans-serif);color:var(--print-ink,#17202A);font-size:var(--lh-f3);line-height:1.5;font-variant-numeric:tabular-nums;box-sizing:border-box}",
+ ".mc-lh *{box-sizing:border-box}",
+ ".mc-lh-a5{--lh-f0:19px;--lh-f1:21px;--lh-f2:12px;--lh-f3:12px;--lh-f4:11px}",
+ ".mc-lh-receipt-80mm{--lh-f0:15px;--lh-f1:18px;--lh-f2:12px;--lh-f3:12px;--lh-f4:11px}",
+ ".mc-lh-paper{position:relative;isolation:isolate}",
+ ".mc-lh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}",
+ ".mc-lh-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.06;z-index:-1;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.mc-lh-wm img{width:62%;max-width:520px;height:auto}",
+ ".mc-lh-head{display:flex;gap:18px;align-items:center;padding:0 0 12px;margin:0;border:0}.mc-lh-emblem{width:92px;height:92px;flex:none;object-fit:contain}",
+ ".mc-lh-nm{display:block;flex:1;min-width:0}.mc-lh-name{margin:0;font-size:var(--lh-f1);line-height:1.3;font-weight:700;color:var(--navy,#073656);text-transform:uppercase}",
+ ".mc-lh-name.mc-lh-unset{text-transform:none;font-style:italic}.mc-lh-alt{margin:0 0 4px;font-size:var(--lh-f2);font-weight:600;color:var(--navy,#073656)}",
+ ".mc-lh-ids{margin:4px 0 0;font-size:var(--lh-f4);color:var(--print-muted,#52606D);min-height:1.5em}",
+ ".mc-lh-ct{font-style:normal;font-size:var(--lh-f4);color:var(--print-ink,#17202A);display:flex;flex-direction:column;gap:3px;align-items:flex-end;text-align:right}",
+ ".mc-lh-ct span{display:flex;gap:6px;align-items:center;flex-direction:row-reverse}.mc-lh-ct span span{display:inline}",
+ ".mc-lh-ct svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--navy,#073656);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
+ ".mc-lh-rule{height:3px;background:var(--navy,#073656);position:relative;margin-bottom:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+ ".mc-lh-rule::after{content:\"\";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--navy,#073656)}",
+ ".mc-lh-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 10px;color:var(--navy,#073656);border:1px solid var(--navy,#073656);border-left:6px solid var(--navy,#073656);padding:8px 14px}",
+ ".mc-lh-title-text{margin:0;font-size:var(--lh-f0);line-height:1.28;letter-spacing:.02em;font-weight:700;color:var(--navy,#073656)}",
+ ".mc-lh-title dl{display:block;margin:0;font-size:var(--lh-f4);color:var(--print-ink,#17202A)}.mc-lh-title dl div{display:flex;gap:8px;justify-content:flex-end}",
+ ".mc-lh-title dt{color:var(--print-muted,#52606D)}.mc-lh-title dd{margin:0;font-weight:600;min-width:100px;text-align:right}",
+ ".mc-lh-who{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border,#D9E0E7)}",
+ ".mc-lh-who div{display:grid;grid-template-columns:40% 1fr;gap:8px;padding:5px 12px;border-bottom:1px solid var(--border,#D9E0E7)}",
+ ".mc-lh-who div:nth-child(odd){border-right:1px solid var(--border,#D9E0E7)}.mc-lh-who div:nth-last-child(-n+2){border-bottom:0}",
+ ".mc-lh-who span{color:var(--print-muted,#52606D)}.mc-lh-who b{font-weight:600;text-align:left}",
+ ".mc-lh-signs{display:flex;gap:20px;margin:18px 0}",
+ ".mc-lh-signs div{flex:1;border:1px solid var(--border,#D9E0E7);text-align:left;padding:8px 12px;height:92px;display:flex;flex-direction:column;justify-content:space-between;font-size:var(--lh-f4)}",
+ ".mc-lh-signs b{color:var(--navy,#073656);font-weight:600;font-size:var(--lh-f4)}.mc-lh-signs span{color:var(--print-muted,#52606D);border-top:1px solid var(--border,#D9E0E7);padding-top:4px}",
+ ".mc-lh-bottom{margin-top:18px;break-inside:avoid}",
+ ".mc-lh-foot{border:0;border-top:1px solid var(--navy,#073656);margin:0;padding:9px 0 0;display:flex;justify-content:flex-start;gap:12px;align-items:center;font-size:var(--lh-f4);color:var(--print-muted,#52606D)}",
+ ".mc-lh-qr{width:58px;height:58px;flex:none}.mc-lh-m{flex:1;min-width:0}.mc-lh-line{margin:0;min-height:1.5em}.mc-lh-pre{white-space:pre-wrap}",
+ ".mc-lh-foot b{color:var(--navy,#073656);font-weight:600}.mc-lh-pg{text-align:right;white-space:nowrap;display:flex;flex-direction:column}.mc-lh-pg b{font-size:var(--lh-f3);min-height:1.5em}",
+ ".mc-lh-band{display:flex;justify-content:space-between;gap:12px;background:var(--navy,#073656);color:var(--paper,#FFFFFF);font-size:var(--lh-f4);padding:5px 12px;margin-top:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+ ".mc-lh-receipt-80mm .mc-lh-head{flex-direction:column;text-align:center;gap:6px}.mc-lh-receipt-80mm .mc-lh-emblem{width:56px;height:56px}",
+ ".mc-lh-receipt-80mm .mc-lh-ct{align-items:center;text-align:center}.mc-lh-receipt-80mm .mc-lh-ct span{flex-direction:row}",
+ ".mc-lh-receipt-80mm.mc-lh-title{flex-direction:column;text-align:center;gap:2px}.mc-lh-receipt-80mm.mc-lh-title dl div{justify-content:center}",
+ ".mc-lh-receipt-80mm.mc-lh-who{grid-template-columns:1fr}.mc-lh-receipt-80mm.mc-lh-who div{border-right:0;border-bottom:1px solid var(--border,#D9E0E7)}.mc-lh-receipt-80mm.mc-lh-who div:last-child{border-bottom:0}",
+ ".mc-lh-receipt-80mm.mc-lh-signs{display:none}",
+ ".mc-lh-receipt-80mm .mc-lh-foot{flex-direction:column;text-align:center}.mc-lh-receipt-80mm .mc-lh-pg{text-align:center}",
+ ".mc-lh-receipt-80mm .mc-lh-band{flex-direction:column;align-items:center;gap:0}",
+ "@media print{.mc-lh-wm{position:fixed}}",
+ // Page numbers: the browser numbers each printed page ("Page" is the same word in French). The rule exists only while a document with the
+ // letterhead is on the screen, because these styles travel with the letterhead; the document keeps its own page size and margins.
+ "@page{@bottom-right{content:\"Page \" counter(page) \" / \" counter(pages);font-family:Inter,sans-serif;font-size:12px;font-weight:600;color:var(--navy,#073656)}}",
+].join("\n");
+
+/** Map from the paper names other print code already uses to the four drawn sizes. Anything else prints as A4. */
+export function paperOf(media:string|null|undefined):Paper{
+ const m=String(media??"").toLowerCase();
+ return m.includes("landscape")?"a4-landscape":m.startsWith("a5")?"a5":m.includes("receipt")||m.includes("80mm")||m.includes("thermal")?"receipt-80mm":"a4";
+}
+
+/** The letterhead parts of a document printed from a frame (HTML string). The caller puts the document's own content between head and foot. */
+export function letterheadHtml(m:LetterheadModel,paper:Paper,lang:PrintLang){
+ return {css:LETTERHEAD_CSS,head:renderHtml(headNode(m,paper,lang)),watermark:renderHtml(watermarkNode(m)),
+  foot:(o?:{printedAt?:string|null;printedBy?:string|null})=>renderHtml(footNode(m,paper,lang,o)),
+  title:(title:string,meta?:TitleMeta)=>renderHtml(titleNode(title,paper,lang,meta))};
+}

@@ -17,7 +17,11 @@ import {Badge,InFrontDisclosure,PatientBanner,StatTile,StateMessage,TileList} fr
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
-import {ArrowDown,BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,SlidersHorizontal,TriangleAlert,UserRoundCheck,UserRoundPlus,X} from "lucide-react";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,listIn,drawnStyles} from "../../../components/nursing/NursePage";
+import {Bars,Cols,type ChartRow} from "../../../components/dashboards/nurse/NurseCharts";
+import {ArrowDown,BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,SlidersHorizontal,TriangleAlert,UserRoundCheck,UserRoundPlus,Users,X} from "lucide-react";
+/** Arrivals per hour of the hospital day, in the server order (arrival), as the drawn column chart shows them. */
+function arrivalRows(times:string[]):ChartRow[]{const m=new Map<string,number>();for(const at of times){const h=showTime(at,{part:"time"}).replace(/:\d\d/,":00");m.set(h,(m.get(h)??0)+1);}return [...m.entries()];}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
 type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null;
@@ -56,7 +60,8 @@ const text={
   signedUnchecked1:"Where {n} patient with a signed assessment is could not be checked.",signedUncheckedN:"Where {n} patients with a signed assessment are could not be checked.",
   signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again.",
-  toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient"},
+  toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient",
+  drawnSub1:"{n} waiting, emergencies first, then in order of arrival",drawnSubN:"{n} waiting, emergencies first, then in order of arrival",waitChart:"Waiting time, minutes",arrivalsChart:"Arrivals",byHour:"By hour of arrival",noWaits:"No waiting time recorded yet."},
  fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session a expiré. Reconnectez-vous.",session:"Votre session a expiré. Reconnectez-vous.",noRight:"Votre rôle ne permet pas cette action.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste n'est peut-être plus à jour\u00a0: la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
   patient:"Patient",position:"N°",queueNo:"N° {n} dans la file",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
@@ -70,7 +75,8 @@ const text={
   signedUnchecked1:"L'emplacement de {n} patient dont l'évaluation est signée n'a pas pu être vérifié.",signedUncheckedN:"L'emplacement de {n} patients dont l'évaluation est signée n'a pas pu être vérifié.",
   signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée\u00a0; vérifiez-la puis réessayez.",
-  toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient"}
+  toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient",
+  drawnSub1:"{n} en attente, urgences d’abord, puis par ordre d’arrivée",drawnSubN:"{n} en attente, urgences d’abord, puis par ordre d’arrivée",waitChart:"Temps d’attente, minutes",arrivalsChart:"Arrivées",byHour:"Par heure d’arrivée",noWaits:"Aucun temps d’attente enregistré pour l’instant."}
 };
 const actionIcons:Record<string,typeof Check>={start:Play,call:PhoneCall,look:UserRoundCheck,lookE:Siren,enq:ListPlus,pay:CreditCard};
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
@@ -302,11 +308,11 @@ export default function TriageQueueWorkspace(){
  const signedNow=signed.read?.state==="ready"?signedCounts(signed.read.rows,signed.read.standings):null;
  const signedTop=signed.read?.state==="failed"?[t.signedFailed]:signedNow?[...(signedNow.notInQueue?[countText(signedNow.notInQueue,t.signedOut1,t.signedOutN)]:[]),...(signedNow.unchecked?[countText(signedNow.unchecked,t.signedUnchecked1,t.signedUncheckedN)]:[])]:[];
  const toSigned=(e:MouseEvent<HTMLAnchorElement>)=>{const heading=document.getElementById(SIGNED_LIST_ID);if(!heading)return;e.preventDefault();heading.scrollIntoView({block:"start"});heading.focus({preventScroll:true});};
- return <section className={q.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
-  <header className={q.head}><h1>{screenLabel("M03-S01",locale)}</h1>
+ return <section className={q.page+" "+drawnStyles.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
+  <DrawnHead icon={Users} title={screenLabel("M03-S01",locale)} sub={phase==="ready"?countText(rows.length,t.drawnSub1,t.drawnSubN):undefined}>
    <div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
     <button type="button" className="button-secondary" onClick={()=>void load(true)}><RefreshCcw aria-hidden="true"/>{t.refresh}</button></div>
-  </header>
+  </DrawnHead>
   {!online&&<StateMessage kind="unavailable" message={t.offline}/>}
   {online&&stale&&<StateMessage kind="unavailable" message={t.stale} onRetry={()=>void load(true)} lang={locale}/>}
   {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -350,7 +356,6 @@ export default function TriageQueueWorkspace(){
    {/* On a phone only the search stays open; the other filters open with one control, which says how many are in use. */}
    <button type="button" className={"button-secondary "+q.filterToggle} aria-expanded={filtersOpen} aria-controls="m03-queue-filters" onClick={()=>setFiltersOpen(open=>!open)}><SlidersHorizontal aria-hidden="true"/>{filtersInUse?fill(t.filtersActive,{n:String(filtersInUse)}):t.filters}</button>
    <div id="m03-queue-filters" className={q.filters} data-open={filtersOpen||undefined}>
-    <label>{t.fSearch}<input type="search" value={fSearch} onChange={e=>setFSearch(e.target.value)} placeholder={t.fSearchPlaceholder} autoComplete="off"/></label>
     {sel(t.fStation,fStation,setFStation,[...stations.map(s=>[s,stationName(s)] as [string,string]),["__none",t.noStation]])}
     {sel(t.fUrgency,fUrgency,setFUrgency,urgencies.map(u=>{const a=Object.values(ann).find(x=>(x.priority?.code??"__none")===u);return [u,u==="__none"?x2.unassessed:((locale==="fr"?a?.priority?.labelFr:a?.priority?.labelEn)??u)] as [string,string];}))}
     {sel(t.fLook,fLook,setFLook,[["needed",t.lookNeeded],["none",t.lookNone],["emergency",t.lookEmergency]])}
@@ -361,11 +366,19 @@ export default function TriageQueueWorkspace(){
    {feeMissing>0&&<p role="alert" className="form-note"><CreditCard aria-hidden="true"/>{c.feeMissing.replace("{n}",String(feeMissing))}</p>}
    {fPay==="released"&&atCashier>0&&<p role="note" className="form-note"><CreditCard aria-hidden="true"/>{c.cashierHidden.replace("{n}",String(atCashier))} <button type="button" className="button-quiet" onClick={()=>setFPay("cashier")}><ListPlus aria-hidden="true"/>{c.showCashier}</button></p>}
    <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{noteText}</p>
+   <div className={drawnStyles.listCard} data-drawn-list="">
+   <ListTools lang={locale==="fr"?"fr":"en"} query={fSearch} onQuery={setFSearch} shown={visible.length} total={rows.length} label={t.fSearch}/>
    {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
-    <p className="form-note">{countText(visible.length,t.shown1,t.shownN)}</p>
-    <div className={"list-rows-wrap "+q.rows}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
+    <p className="visually-hidden">{countText(visible.length,t.shown1,t.shownN)}</p>
+    <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-time="" data-label={t.arrived}><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td data-label={t.firstLook}>{look(r)}</td><td data-label={c.column}>{payment(r)}</td><td data-label={t.acuity}>{priorityOf(r)??x2.notAnnotated}</td><td data-label={x2.wait}>{wait(ann[r.caseId])}</td><td data-label={t.reassess}>{due(ann[r.caseId])}</td><td data-label={t.stage}>{stateLabel(r.stage,locale)}</td><td data-label={t.station}>{stationName(r.station)}</td><td data-label={t.assigned}>{r.assignee?t.yes:t.noneAssigned}</td><td data-label={t.actions}>{rowActions(r)}</td></tr>)}</tbody></table></div>
    </>}
+   <ListFoot/>
+   </div>
+   <ChartGrid data-triage-charts="">
+    <ChartCard title={t.waitChart}><Bars rows={visible.flatMap(r=>{const a=ann[r.caseId];return a&&a.waitSeconds!==null?[[identity[r.patientId]?.name??t.unnamed,Math.floor(a.waitSeconds/60)] as ChartRow]:[];}).slice(0,8)} empty={t.noWaits}/></ChartCard>
+    <ChartCard title={t.arrivalsChart} sub={t.byHour}><Cols rows={arrivalRows(rows.map(r=>r.arrivedAt))} label={t.arrivalsChart} empty={t.noRows}/></ChartCard>
+   </ChartGrid>
    <SignedPatients lang={locale==="fr"?"fr":"en"} canSend={canSend} signed={signed}/>
   </>}
   <dialog ref={dialogRef} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>

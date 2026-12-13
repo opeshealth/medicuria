@@ -3,7 +3,9 @@ import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
-import {Check,ChevronRight,ClipboardCheck,ClipboardList,FilePen,FileText,Plus,Printer,RotateCcw,RotateCw,Save,Send,ShieldCheck,Trash2,UserCheck,X} from "lucide-react";
+import {Check,ChevronRight,CircleAlert,ClipboardCheck,ClipboardList,Droplet,FilePen,FileText,FlaskConical,LayoutDashboard,ListChecks,MousePointerClick,OctagonPause,Pill,Plus,Printer,Radiation,RotateCcw,RotateCw,Save,Send,ShieldCheck,Stethoscope,Trash2,User,UserCheck,X,type LucideIcon} from "lucide-react";
+import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {DrawnHead as NurseHead,ListTools,drawnStyles as nurseStyles,listClass as nurseList,matches} from "../nursing/NursePage";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
@@ -21,7 +23,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
-import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import actions from "../shared-pickers/actions.module.css";
@@ -59,6 +61,19 @@ const blankEditor=():Editor=>({patient:"",encounter:"",entry:"",entryVersion:"",
 const SCREENS:{id:MedicationScreen;key:Key}[]=[{id:"M08-S01",key:"s01"},{id:"M08-S02",key:"s02"},{id:"M08-S03",key:"s03"},{id:"M08-S04",key:"s04"},{id:"M08-S05",key:"s05"},{id:"M08-S06",key:"s06"},{id:"M08-S07",key:"s07"}];
 /** Canonical M08 route. Identifiers never go in the URL: they travel through the one-use hand-off in lib/medication-prescribing/task-context. */
 const here=(s:MedicationScreen)=>M08_ROUTE(s);
+/** FINAL-doctor.html, "Orders & prescriptions" (13 Dec): the words the drawn page adds to the medication worklist. */
+const DRAWN={
+ en:{line:"Every order, and how far it has got.",newOrder:"New order",strip:"Orders still open",rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imagingOpen:"Imaging still open",bloodOpen:"Blood still open",
+  notYet:"Not available yet",showing:"Showing {a}–{b} of {n}",
+  s05Line:"Open an order to see it, its dispensing and what changed.",s05List:"Orders",open:"Open",opened:"Open now",all:"All",chipReview:"Needs review",chipStop:"Release stopped",action:"Action"},
+ fr:{line:"Chaque demande, et où elle en est.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imagingOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore ouvert",
+  notYet:"Pas encore disponible",showing:"Affichage {a}–{b} sur {n}",
+  s05Line:"Ouvrez une prescription pour la voir, avec sa dispensation et ses modifications.",s05List:"Prescriptions",open:"Ouvrir",opened:"Ouverte",all:"Toutes",chipReview:"À réévaluer",chipStop:"Délivrance bloquée",action:"Action"},
+} as const;
+/** States that end a prescription: the "still open" tile counts every other row of the list. */
+const CLOSED_STATES=new Set(["COMPLETED","DISCONTINUED","CANCELLED","REJECTED","ENTERED_IN_ERROR"]);
+/** The drawn column icons, by column key. */
+const COL_ICON:Record<string,LucideIcon>={patient:User,medication:Pill,status:ListChecks,priority:CircleAlert,prescriber:Stethoscope,changed:FilePen,reassess:RotateCcw,review:ShieldCheck,dispensing:OctagonPause};
 const LEAVE={en:"You have unsaved changes. Leave this screen and discard them?",fr:"Des modifications ne sont pas enregistrées. Quitter cet écran et les abandonner ?"} as const;
 const wrap={overflowWrap:"anywhere" as const,whiteSpace:"normal" as const};
 /** Screen wording that belongs to this file only. */
@@ -136,6 +151,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const pending=useRef<Record<string,string>>({});
  const router=useRouter();
  const [autoOrder,setAutoOrder]=useState("");
+ const [s05Query,setS05Query]=useState(""),[s05Chip,setS05Chip]=useState("all");
  const [query,setQuery]=useState("");const [listTab,setListTab]=useState<"all"|"review"|"stop">("all");
  const [s04Tab,setS04Tab]=useState<"review"|"settings">("review");
  const [pendingAuthorize,setPendingAuthorize]=useState(false);
@@ -271,6 +287,25 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {(rows??[]).map(r=><option key={r.orderId} value={r.orderId}>{name(r.patientId)+" · "+r.medication+" · "+label(lang,"st",r.status)}</option>)}</select></KitField>
    {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:listFail}/>:rows.length===0&&<StateMessage kind="empty" message={t("noOrders")}/>}</FormSection></div></div>;
  const listScreen=screen==="M08-S01"||screen==="M08-S07";
+ // M08-S05 (the nurse's "Doctor's orders"), as drawn in FINAL-nurse.html: the orders of the same list read, searchable, with chips; Open
+ // chooses the order exactly as the order picker does, and the detail opens under the list.
+ const s05Rows=(rows??[]).filter(r=>matches(s05Query,name(r.patientId),r.medication,r.prescriberId?who(r.prescriberId):"",label(lang,"st",r.status)));
+ const s05Shown=s05Chip==="review"?s05Rows.filter(r=>r.reviewRequired):s05Chip==="stop"?s05Rows.filter(r=>r.openStop):s05Rows;
+ const s05List=<section className={nurseStyles.listCard} aria-labelledby="md-s05-h" data-m08-s05-list="">
+  <h2 id="md-s05-h" className="visually-hidden">{DRAWN[lang].s05List}</h2>
+  <ListTools lang={lang} query={s05Query} onQuery={setS05Query} shown={s05Shown.length} total={rows?.length??0} chip={s05Chip} onChip={setS05Chip}
+   chips={[{id:"all",label:DRAWN[lang].all,count:s05Rows.length},{id:"review",label:DRAWN[lang].chipReview,count:s05Rows.filter(r=>r.reviewRequired).length},{id:"stop",label:DRAWN[lang].chipStop,count:s05Rows.filter(r=>r.openStop).length}]}/>
+  {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:listFail}/>:rows.length===0?<StateMessage kind="empty" message={t("noOrders")}/>:!s05Shown.length?<StateMessage kind="empty" message={W.noMatch[lang]}/>:
+  <div className="list-rows-wrap"><table className={nurseList}><caption className="visually-hidden">{DRAWN[lang].s05List}</caption>
+   <thead><tr><th scope="col">{t("patient")}</th><th scope="col">{t("medication")}</th><th scope="col">{t("prescriber")}</th><th scope="col">{t("status")}</th><th scope="col"><MousePointerClick className={drawn.thIcon} aria-hidden="true"/>{DRAWN[lang].action}</th></tr></thead>
+   <tbody>{s05Shown.map(r=><tr key={r.orderId} data-tone={priorityTone(r.priority)} data-open={r.orderId===order||undefined}>
+    <td data-label={t("patient")} data-primary=""><b>{name(r.patientId)}</b><small>{stateLabel(r.priority,lang)}</small></td>
+    <td data-label={t("medication")}>{r.medication}</td>
+    <td data-label={t("prescriber")}>{who(r.prescriberId)}</td>
+    <td data-label={t("status")}><span className={drawn.pill} data-tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":"neutral"}>{label(lang,"st",r.status)}</span>{r.reviewRequired&&<> <span className={drawn.pill} data-tone="warning">{t("review")}</span></>}</td>
+    <td data-action=""><button type="button" className={"button-open "+drawn.rowAction} aria-pressed={r.orderId===order} onClick={()=>chooseOrder(r.orderId)}><FileText aria-hidden="true"/>{r.orderId===order?DRAWN[lang].opened:DRAWN[lang].open}</button></td>
+   </tr>)}</tbody></table></div>}
+ </section>;
  const q=query.trim().toLowerCase();
  const sorted=(rows??[]).map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r.priority)-urgency(b.r.priority)||(Date.parse(a.r.updatedAt)||0)-(Date.parse(b.r.updatedAt)||0)||a.i-b.i).map(x=>x.r);
  const matching=sorted.filter(r=>!q||(name(r.patientId)+" "+r.medication).toLowerCase().includes(q));
@@ -294,7 +329,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const listFailure=listFail?refusalText(lang,listFail.code,serverMessage):"";
 
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
-  <div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
+  {screen==="M08-S05"?<NurseHead icon={ClipboardList} title={t("s05")} sub={DRAWN[lang].s05Line}/>
+  :screen==="M08-S01"?<DrawnHead icon={LayoutDashboard} title={t("s01")} line={DRAWN[lang].line}
+   actions={<Link className={"button-primary "+drawn.headAction} href={here("M08-S03")}><Plus aria-hidden="true"/>{DRAWN[lang].newOrder}</Link>}/>
+  :<div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>}
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
   {refusal==="module_not_authorized"&&<StateMessage kind="unavailable" message={errorText(lang,refusal)}/>}
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
@@ -309,14 +347,27 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    {!rows?(refusal?null:listFail?<StateMessage kind="error" title={W.listFailed[lang]} message={listFailure+" "+W.listFailedBody[lang]} action={retryList}/>:<StateMessage kind="loading" message={W.listLoading[lang]}/>)
    :<>
     {listFail&&<StateMessage kind="error" message={W.listStale[lang]} action={retryList}/>}
-    <div className="form-stack"><KitField label={W.search[lang]} lang={lang}><input id="md-search" type="search" value={query} autoComplete="off" onChange={e=>setQuery(e.target.value)}/></KitField></div>
-    {screen==="M08-S01"&&<TabList idPrefix="md-list" label={t("s01")} active={listTab} onChange={setListTab} tabs={[
-     {key:"all",label:W.tabAll[lang],count:matching.length},
-     {key:"review",label:t("review"),count:matching.filter(r=>r.reviewRequired).length,urgent:matching.some(r=>r.reviewRequired)},
-     {key:"stop",label:t("openStop"),count:matching.filter(r=>r.openStop).length},
+    {screen==="M08-S01"&&<DrawnStrip label={DRAWN[lang].strip} tiles={[
+     {key:"rx",icon:Pill,label:DRAWN[lang].rxOpen,value:rows.filter(r=>!CLOSED_STATES.has(r.status)).length},
+     {key:"lab",icon:FlaskConical,label:DRAWN[lang].labOpen,value:<span className={drawn.notYet} data-phase="not-connected">{DRAWN[lang].notYet}</span>},
+     {key:"imaging",icon:Radiation,label:DRAWN[lang].imagingOpen,value:<span className={drawn.notYet} data-phase="not-connected">{DRAWN[lang].notYet}</span>},
+     {key:"blood",icon:Droplet,label:DRAWN[lang].bloodOpen,value:<span className={drawn.notYet} data-phase="not-connected">{DRAWN[lang].notYet}</span>},
     ]}/>}
-    <WorklistTable caption={t(screen==="M08-S01"?"s01":"s07")} clinical columns={columns} rows={listed} rowKey={r=>r.orderId} rowTone={r=>priorityTone(r.priority)}
-     state={listed.length?undefined:{kind:"empty",message:q?W.noMatch[lang]:W.emptyList[lang]}}/>
+    {screen==="M08-S01"&&<DrawnTabs idPrefix="md-list" label={t("s01")} active={listTab} onChange={setListTab} tabs={[
+     {key:"all",label:W.tabAll[lang],icon:LayoutDashboard,count:matching.length},
+     {key:"review",label:t("review"),icon:ShieldCheck,count:matching.filter(r=>r.reviewRequired).length},
+     {key:"stop",label:t("openStop"),icon:OctagonPause,count:matching.filter(r=>r.openStop).length},
+    ]}/>}
+    <DrawnCard icon={screen==="M08-S01"?LayoutDashboard:RotateCcw} title={t(screen==="M08-S01"?"s01":"s07")} titleId="md-list-h">
+     <DrawnTools query={query} onQuery={setQuery} searchLabel={W.search[lang]}
+      showing={DRAWN[lang].showing.replace("{a}",listed.length?"1":"0").replace("{b}",String(listed.length)).replace("{n}",String(matching.length))}/>
+     {!listed.length?<StateMessage kind="empty" message={q?W.noMatch[lang]:W.emptyList[lang]}/>:
+     <div className="list-rows-wrap" id={"md-list-panel-"+listTab} role={screen==="M08-S01"?"tabpanel":undefined} aria-labelledby={screen==="M08-S01"?"md-list-tab-"+listTab:undefined}>
+      <table className={"list-rows "+drawn.list}><caption className="visually-hidden">{t(screen==="M08-S01"?"s01":"s07")}</caption>
+       <thead><tr>{columns.map(col=><th key={col.key} scope="col"><ThIcon icon={COL_ICON[col.key]??MousePointerClick}/>{col.label}</th>)}</tr></thead>
+       <tbody>{listed.map(r=><tr key={r.orderId} data-tone={priorityTone(r.priority)}>{columns.map((col,i)=><td key={col.key} data-label={col.label} data-primary={i===0?"":undefined}>{col.render(r)}</td>)}</tr>)}</tbody>
+      </table></div>}
+    </DrawnCard>
    </>}</section>}
 
   {screen==="M08-S02"&&<>
@@ -412,7 +463,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <div className={styles.actions}>
      {doseTimes.length<100&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>setDoseTimes(ts=>[...ts,""])}><Plus aria-hidden="true"/>{t("addTime")}</button>}
      <button className={detail.status==="AUTHORIZED"?"button":actions.secondary} type="submit" disabled={busy}><Send aria-hidden="true"/>{t("issueSubmit")}</button></div></form>}</section>}</TabPanel>}
-  {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go(here("M08-S06"),{order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div>
+  {screen==="M08-S05"&&<>{s05List}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go(here("M08-S06"),{order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div>
    <h3>{W.relatedActions[lang]}</h3>
    <div className={styles.actions}>
     <Link href={clinicalHref("M05-S01",detail.patientId,detail.encounterId)} onClick={()=>carryClinical(detail.patientId,detail.encounterId)} className={actions.secondary}><FileText className="icon-md" aria-hidden="true"/>{W.chart[lang]}</Link>

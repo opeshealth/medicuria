@@ -11,7 +11,7 @@ status=read('registers/screen-status-matrix.json')
 # The gaps file is a dated checkpoint (2026-11-05) and stays as history; its size is pinned by name.
 # Every current register is compared with the canonical screen register, never with a fixed number.
 HISTORICAL_GAPS_CHECKPOINT_SCREENS=261
-SCREENS_ADDED_AFTER_GAPS_CHECKPOINT={'M19-S08','M20-S07','M28-S21','M28-S22','M28-S23','M28-S24','M28-S25','M28-S26','M28-S27','M39-S06','M40-S07'}
+SCREENS_ADDED_AFTER_GAPS_CHECKPOINT={'M19-S08','M20-S07','M28-S21','M28-S22','M28-S23','M28-S24','M28-S25','M28-S26','M28-S27','M39-S06','M40-S07','M04-S08'}
 total=len(screens)
 assert total==read('registers/canonical-screens.json')['total_screens']
 assert len(routes['screens'])==total,(len(routes['screens']),total)
@@ -53,13 +53,13 @@ expected={
  'api_read_subset_not_clinically_complete':16,
  'nonclinical_functional':3,
  'source_api_workflow_ci_verified_unaccepted':16,
- 'existing_module_source_integrated_unaccepted':81
+ 'existing_module_source_integrated_unaccepted':82
 }
 assert counts==expected,counts
 assert sum(expected.values())==total
 assert routes['route_summary']=={
  'registered':total,'apiReadSubsets':16,'nonclinicalFunctional':3,
- 'domainLocked':156,'sourceApiCiVerified':16,'existingModuleSourceIntegrated':81,
+ 'domainLocked':156,'sourceApiCiVerified':16,'existingModuleSourceIntegrated':82,
  'clinicallyAccepted':0,'clinicallyCertifiedModules':0
 }
 assert gaps['date']=='2026-11-05' and gaps['missingDomainIntegration']==240

@@ -1009,8 +1009,6 @@
      "en": "Consultations",
      "fr": "Consultations",
      "ids": [
-      "M04-S02",
-      "M04-S04",
       "M05-S01",
       "M05-S02",
       "M05-S03",
@@ -1026,6 +1024,33 @@
      ]
     },
     {
+     "en": "Appointments",
+     "fr": "Rendez-vous",
+     "ids": [
+      "M02-S01",
+      "M02-S03"
+     ]
+    },
+    {
+     "en": "Inpatients",
+     "fr": "Hospitalisés",
+     "ids": [
+      "M04-S02",
+      "M04-S08",
+      "M04-S06",
+      "M04-S07",
+      "M04-S03",
+      "M04-S05"
+     ]
+    },
+    {
+     "en": "Ward & beds",
+     "fr": "Service et lits",
+     "ids": [
+      "M04-S04"
+     ]
+    },
+    {
      "en": "Results inbox",
      "fr": "Résultats à examiner",
      "ids": [
@@ -1033,14 +1058,6 @@
       "M11-S09",
       "M12-S01",
       "M12-S07"
-     ]
-    },
-    {
-     "en": "Appointments",
-     "fr": "Rendez-vous",
-     "ids": [
-      "M02-S01",
-      "M02-S03"
      ]
     },
     {
@@ -1078,29 +1095,12 @@
      ]
     },
     {
-     "en": "Follow-ups",
-     "fr": "Suivis",
-     "ids": [
-      "M04-S06",
-      "M04-S07",
-      "M04-S03",
-      "M04-S05"
-     ]
-    },
-    {
      "en": "Clinical documents",
      "fr": "Documents cliniques",
      "ids": [
       "M31-S04",
       "M31-S05",
       "M31-S06"
-     ]
-    },
-    {
-     "en": "Nursing",
-     "fr": "Soins infirmiers",
-     "ids": [
-      "M10-S01"
      ]
     }
    ]
@@ -1273,11 +1273,35 @@
      ]
     },
     {
-     "en": "My patients",
-     "fr": "Mes patients",
+     "en": "Vital signs",
+     "fr": "Signes vitaux",
+     "ids": [
+      "M06-S01",
+      "M06-S04",
+      "M06-S05"
+     ]
+    },
+    {
+     "en": "Doctor's orders",
+     "fr": "Prescriptions médicales",
+     "ids": [
+      "M08-S05"
+     ]
+    },
+    {
+     "en": "Samples",
+     "fr": "Prélèvements",
+     "ids": [
+      "M11-S03"
+     ]
+    },
+    {
+     "en": "Inpatients",
+     "fr": "Hospitalisés",
      "ids": [
       "M04-S02",
       "M04-S04",
+      "M04-S08",
       "M10-S01",
       "M14-S06"
      ],
@@ -1286,27 +1310,12 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
-      },
-      {
-       "href": "/workforce/nurse?view=patients",
-       "en": "Patients",
-       "fr": "Patients"
       }
      ]
     },
     {
-     "en": "Care tasks",
-     "fr": "Tâches de soins",
-     "ids": [
-      "M10-S02",
-      "M10-S03",
-      "M10-S05",
-      "M11-S03"
-     ]
-    },
-    {
-     "en": "Medication administration",
-     "fr": "Administration des médicaments",
+     "en": "Medication round",
+     "fr": "Tournée des médicaments",
      "ids": [
       "M09-S01",
       "M09-S02",
@@ -1316,12 +1325,43 @@
      ]
     },
     {
-     "en": "Vitals",
-     "fr": "Constantes",
+     "en": "Transfusion",
+     "fr": "Transfusion",
      "ids": [
-      "M06-S01",
-      "M06-S04",
-      "M06-S05"
+      "M15-S05",
+      "M15-S06"
+     ]
+    },
+    {
+     "en": "Patients",
+     "fr": "Patients",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/nurse?view=patients",
+       "en": "Patients",
+       "fr": "Patients"
+      }
+     ]
+    },
+    {
+     "en": "Clinical reference",
+     "fr": "Références cliniques",
+     "ids": [
+      "M07-S01",
+      "M11-S08",
+      "M37-S01",
+      "M11-S09",
+      "M12-S01"
+     ]
+    },
+    {
+     "en": "Tasks",
+     "fr": "Tâches",
+     "ids": [
+      "M10-S02",
+      "M10-S03",
+      "M10-S05"
      ]
     },
     {
@@ -1330,26 +1370,6 @@
      "ids": [
       "M10-S04",
       "M04-S05"
-     ]
-    },
-    {
-     "en": "Clinical reference",
-     "fr": "Références cliniques",
-     "ids": [
-      "M07-S01",
-      "M08-S05",
-      "M11-S08",
-      "M37-S01",
-      "M11-S09",
-      "M12-S01"
-     ]
-    },
-    {
-     "en": "Transfusion",
-     "fr": "Transfusion",
-     "ids": [
-      "M15-S05",
-      "M15-S06"
      ]
     }
    ]
@@ -2768,7 +2788,8 @@
      "ids": [
       "M04-S01",
       "M04-S02",
-      "M04-S04"
+      "M04-S04",
+      "M04-S08"
      ]
     },
     {
@@ -4102,6 +4123,918 @@
       "M28-S01",
       "M28-S02",
       "M28-S03"
+     ]
+    }
+   ]
+  }
+ },
+ "sections": {
+  "R01": [
+   {
+    "en": "OPD · Outpatients",
+    "fr": "Consultations externes",
+    "groups": [
+     "Patient queue",
+     "Consultations",
+     "Appointments",
+     "Emergency queue",
+     "Assessment",
+     "Specialty episodes",
+     "Specialty clinics"
+    ]
+   },
+   {
+    "en": "IPD · Inpatients",
+    "fr": "Hospitalisation",
+    "groups": [
+     "Inpatients",
+     "Ward & beds",
+     "Nursing",
+     "Issue & transfusion follow-up"
+    ]
+   },
+   {
+    "en": "All patients",
+    "fr": "Tous les patients",
+    "groups": [
+     "Results inbox",
+     "Patients",
+     "Orders and prescriptions",
+     "Referrals",
+     "Clinical documents"
+    ]
+   },
+   {
+    "en": "My department",
+    "fr": "Mon service",
+    "groups": [
+     "Handover",
+     "My notifications"
+    ]
+   }
+  ],
+  "R06": [
+   {
+    "en": "Outpatients and triage",
+    "fr": "Consultations externes et triage",
+    "groups": [
+     "Patient queue",
+     "Vital signs",
+     "Doctor's orders",
+     "Samples",
+     "Consultations",
+     "Appointments"
+    ]
+   },
+   {
+    "en": "Ward",
+    "fr": "Service",
+    "groups": [
+     "Inpatients",
+     "Medication round",
+     "Ward & beds",
+     "Transfusion"
+    ]
+   },
+   {
+    "en": "All patients",
+    "fr": "Tous les patients",
+    "groups": [
+     "Patients",
+     "Clinical documents",
+     "Results inbox",
+     "Clinical reference",
+     "Orders and prescriptions",
+     "Referrals"
+    ]
+   },
+   {
+    "en": "My department",
+    "fr": "Mon service",
+    "groups": [
+     "Tasks",
+     "Handover",
+     "My notifications"
+    ]
+   }
+  ]
+ },
+ "drawn": {
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search.",
+  "R01": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": true,
+   "sections": [
+    {
+     "en": "OPD · Outpatients",
+     "fr": "Consultations externes",
+     "items": [
+      {
+       "en": "Patient queue",
+       "fr": "File des patients",
+       "icon": "Users",
+       "ids": [
+        "M03-S01",
+        "M03-S05",
+        "M04-S01"
+       ]
+      },
+      {
+       "en": "Consultations",
+       "fr": "Consultations",
+       "icon": "Stethoscope",
+       "ids": [
+        "M05-S01",
+        "M05-S02",
+        "M05-S03",
+        "M05-S04",
+        "M05-S05",
+        "M06-S01",
+        "M06-S02",
+        "M06-S03",
+        "M06-S04",
+        "M07-S01",
+        "M07-S02",
+        "M07-S03"
+       ]
+      },
+      {
+       "en": "Appointments",
+       "fr": "Rendez-vous",
+       "icon": "Calendar",
+       "ids": [
+        "M02-S01",
+        "M02-S03"
+       ]
+      },
+      {
+       "en": "Follow-ups",
+       "fr": "Suivis",
+       "icon": "History",
+       "ids": [
+        "M02-S04",
+        "M16-S05"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "IPD · Inpatients",
+     "fr": "Hospitalisation",
+     "gap": 11,
+     "items": [
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Bed",
+       "ids": [
+        "M04-S02",
+        "M04-S08",
+        "M04-S06",
+        "M04-S07",
+        "M04-S03"
+       ]
+      },
+      {
+       "en": "Ward & beds",
+       "fr": "Services et lits",
+       "icon": "Hospital",
+       "ids": [
+        "M04-S04"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "All patients",
+     "fr": "Tous les patients",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Results inbox",
+       "fr": "Résultats reçus",
+       "icon": "FlaskConical",
+       "ids": [
+        "M11-S08",
+        "M11-S09",
+        "M12-S01",
+        "M12-S07"
+       ],
+       "count": "critical"
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "ids": [
+        "M01-S01",
+        "M01-S03"
+       ]
+      },
+      {
+       "en": "Orders & prescriptions",
+       "fr": "Demandes et prescriptions",
+       "icon": "Pill",
+       "ids": [
+        "M08-S01",
+        "M08-S02",
+        "M08-S03",
+        "M08-S04",
+        "M08-S05",
+        "M08-S06",
+        "M08-S07",
+        "M09-S01",
+        "M11-S02",
+        "M12-S02",
+        "M11-S01"
+       ]
+      },
+      {
+       "en": "Referrals",
+       "fr": "Références",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M16-S01",
+        "M16-S02"
+       ]
+      },
+      {
+       "en": "Clinical documents",
+       "fr": "Documents cliniques",
+       "icon": "FileText",
+       "ids": [
+        "M31-S04",
+        "M31-S05",
+        "M31-S06"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "My department",
+     "fr": "Mon service",
+     "gap": 12,
+     "items": [
+      {
+       "en": "My workday",
+       "fr": "Ma journée",
+       "icon": "Calendar",
+       "ids": [
+        "M37-S01",
+        "M37-S02",
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Tasks",
+       "fr": "Tâches",
+       "icon": "ListChecks",
+       "ids": [
+        "M10-S03",
+        "M10-S02",
+        "M10-S05",
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Team & roster",
+       "fr": "Équipe et planning",
+       "icon": "UsersRound",
+       "ids": [
+        "M24-S03",
+        "M24-S01",
+        "M24-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Handover",
+       "fr": "Transmissions",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M10-S04",
+        "M04-S05",
+        "M16-S04"
+       ]
+      },
+      {
+       "en": "Incidents",
+       "fr": "Incidents",
+       "icon": "OctagonAlert",
+       "ids": [
+        "M40-S02"
+       ],
+       "gap": 3
+      }
+     ]
+    }
+   ],
+   "helpGap": 3
+  },
+  "R06": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": true,
+   "sections": [
+    {
+     "en": "Outpatients and triage",
+     "fr": "Consultations externes et triage",
+     "items": [
+      {
+       "en": "Triage queue",
+       "fr": "File de triage",
+       "icon": "Users",
+       "ids": [
+        "M03-S01",
+        "M03-S03",
+        "M03-S04"
+       ]
+      },
+      {
+       "en": "Vital signs",
+       "fr": "Signes vitaux",
+       "icon": "HeartPulse",
+       "ids": [
+        "M06-S01",
+        "M06-S04",
+        "M06-S05"
+       ]
+      },
+      {
+       "en": "Doctor's orders",
+       "fr": "Prescriptions médicales",
+       "icon": "ClipboardList",
+       "ids": [
+        "M08-S05"
+       ]
+      },
+      {
+       "en": "Samples",
+       "fr": "Prélèvements",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S03"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Ward",
+     "fr": "Service",
+     "gap": 11,
+     "items": [
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Bed",
+       "ids": [
+        "M04-S02",
+        "M10-S01",
+        "M14-S06"
+       ],
+       "href": "/workforce/nurse?view=my-patients",
+       "area": "M10"
+      },
+      {
+       "en": "Medication round",
+       "fr": "Tournée des médicaments",
+       "icon": "Pill",
+       "ids": [
+        "M09-S01",
+        "M09-S02",
+        "M09-S03",
+        "M09-S04",
+        "M09-S05"
+       ]
+      },
+      {
+       "en": "Ward round",
+       "fr": "Tour de salle",
+       "icon": "Bed",
+       "ids": [
+        "M04-S08"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "All patients",
+     "fr": "Tous les patients",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "ids": [
+        "M01-S01",
+        "M01-S03"
+       ],
+       "href": "/workforce/nurse?view=patients",
+       "area": "M10"
+      },
+      {
+       "en": "Clinical documents",
+       "fr": "Documents cliniques",
+       "icon": "FileText",
+       "ids": [
+        "M31-S04",
+        "M31-S05",
+        "M31-S06"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "My department",
+     "fr": "Mon service",
+     "gap": 12,
+     "items": [
+      {
+       "en": "My workday",
+       "fr": "Ma journée",
+       "icon": "Calendar",
+       "ids": [
+        "M37-S01",
+        "M37-S02",
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Tasks",
+       "fr": "Tâches",
+       "icon": "ListChecks",
+       "ids": [
+        "M10-S03",
+        "M10-S02",
+        "M10-S05",
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Handover",
+       "fr": "Transmissions",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M10-S04",
+        "M04-S05",
+        "M16-S04"
+       ]
+      },
+      {
+       "en": "Incidents",
+       "fr": "Incidents",
+       "icon": "OctagonAlert",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Team & roster",
+       "fr": "Équipe et planning",
+       "icon": "UsersRound",
+       "ids": [
+        "M24-S03",
+        "M24-S01",
+        "M24-S04"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R08": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": true,
+   "sections": [
+    {
+     "en": "Front desk",
+     "fr": "Accueil",
+     "items": [
+      {
+       "en": "Arrivals",
+       "fr": "Arrivées",
+       "icon": "UserCheck",
+       "href": "/workforce?desk=arrivals"
+      },
+      {
+       "en": "Register patient",
+       "fr": "Enregistrer un patient",
+       "icon": "UserPlus",
+       "ids": [
+        "M01-S02",
+        "M01-S04"
+       ]
+      },
+      {
+       "en": "Appointments",
+       "fr": "Rendez-vous",
+       "icon": "Calendar",
+       "ids": [
+        "M02-S01",
+        "M02-S02",
+        "M02-S03",
+        "M02-S04"
+       ]
+      },
+      {
+       "en": "Today's queue",
+       "fr": "File du jour",
+       "icon": "Users",
+       "ids": [
+        "M03-S01"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Self check-in",
+     "fr": "Enregistrement autonome",
+     "gap": 11,
+     "items": [
+      {
+       "en": "Check-in points",
+       "fr": "Points d’enregistrement",
+       "icon": "QrCode",
+       "href": "/workforce?desk=points"
+      },
+      {
+       "en": "Patient phone",
+       "fr": "Téléphone du patient",
+       "icon": "Smartphone",
+       "href": "/workforce?desk=points"
+      },
+      {
+       "en": "Waiting room screen",
+       "fr": "Écran de la salle d’attente",
+       "icon": "Tv",
+       "href": "/workforce?desk=points"
+      }
+     ]
+    },
+    {
+     "en": "Records",
+     "fr": "Dossiers",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "Users",
+       "ids": [
+        "M01-S01",
+        "M01-S03",
+        "M01-S05",
+        "M01-S06"
+       ]
+      },
+      {
+       "en": "Messages",
+       "fr": "Messages",
+       "icon": "MessagesSquare",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "My department",
+     "fr": "Mon service",
+     "gap": 12,
+     "items": [
+      {
+       "en": "My workday",
+       "fr": "Ma journée",
+       "icon": "Calendar",
+       "ids": [
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Tasks",
+       "fr": "Tâches",
+       "icon": "ListChecks",
+       "ids": [
+        "M10-S03",
+        "M10-S02",
+        "M10-S05",
+        "G-S04"
+       ]
+      },
+      {
+       "en": "Handover",
+       "fr": "Transmissions",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M10-S04",
+        "M04-S05",
+        "M16-S04"
+       ]
+      },
+      {
+       "en": "Incidents",
+       "fr": "Incidents",
+       "icon": "OctagonAlert",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Team & roster",
+       "fr": "Équipe et planning",
+       "icon": "UsersRound",
+       "ids": [
+        "M24-S03",
+        "M24-S01",
+        "M24-S04"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R15": {
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Samples",
+       "fr": "Échantillons",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S01",
+        "M11-S02",
+        "M11-S03",
+        "M11-S04"
+       ]
+      },
+      {
+       "en": "Worklist",
+       "fr": "Liste de travail",
+       "icon": "ListChecks",
+       "ids": [
+        "M11-S05"
+       ]
+      },
+      {
+       "en": "Results",
+       "fr": "Résultats",
+       "icon": "FileText",
+       "ids": [
+        "M11-S06",
+        "M11-S08",
+        "M11-S09"
+       ]
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "User",
+       "ids": [
+        "M01-S01",
+        "M01-S03"
+       ]
+      },
+      {
+       "en": "Test Catalog",
+       "fr": "Catalogue des analyses",
+       "icon": "FlaskConical",
+       "ids": [
+        "M30-S01",
+        "M29-S03"
+       ]
+      },
+      {
+       "en": "Quality Control",
+       "fr": "Contrôle qualité",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M11-S07"
+       ]
+      },
+      {
+       "en": "Equipment",
+       "fr": "Équipements",
+       "icon": "Monitor",
+       "ids": [
+        "M23-S01",
+        "M36-S01"
+       ]
+      },
+      {
+       "en": "Reagents & Inventory",
+       "fr": "Réactifs et stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S01",
+        "M22-S03"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Team & Tasks",
+       "fr": "Équipe et tâches",
+       "icon": "UsersRound",
+       "ids": [
+        "M24-S03",
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "area": "M11"
+      }
+     ]
+    }
+   ]
+  },
+  "R11": {
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ]
+      },
+      {
+       "en": "Dispensing",
+       "fr": "Dispensation",
+       "icon": "Pill",
+       "ids": [
+        "M13-S02",
+        "M13-S04",
+        "M13-S05"
+       ]
+      },
+      {
+       "en": "Patient Medications",
+       "fr": "Médicaments du patient",
+       "icon": "User",
+       "ids": [
+        "M08-S01",
+        "M09-S01"
+       ]
+      },
+      {
+       "en": "Drug Information",
+       "fr": "Informations sur les médicaments",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02",
+        "M30-S01"
+       ]
+      },
+      {
+       "en": "Inventory",
+       "fr": "Inventaire",
+       "icon": "Package",
+       "ids": [
+        "M22-S01",
+        "M22-S03"
+       ]
+      },
+      {
+       "en": "Procurement",
+       "fr": "Achats",
+       "icon": "ShoppingCart",
+       "ids": [
+        "M21-S01",
+        "M21-S02"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Pharmacy services",
+     "fr": "Services de pharmacie",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Medication Review",
+       "fr": "Revue des traitements",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M13-S03"
+       ]
+      },
+      {
+       "en": "Counselling",
+       "fr": "Conseil au patient",
+       "icon": "MessageSquare",
+       "ids": [
+        "M13-S04"
+       ]
+      },
+      {
+       "en": "Drug Interactions",
+       "fr": "Interactions médicamenteuses",
+       "icon": "Link",
+       "ids": [
+        "M08-S04",
+        "M08-S07"
+       ]
+      },
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et déchets",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Administration",
+     "fr": "Administration",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Users & Roles",
+       "fr": "Utilisateurs et rôles",
+       "icon": "UsersRound",
+       "ids": [
+        "M33-S01",
+        "M33-S03"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M29-S01"
+       ]
+      }
      ]
     }
    ]

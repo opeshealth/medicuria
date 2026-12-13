@@ -85,7 +85,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
-  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
+  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const area=workArea?workAreas.get(workArea):undefined;

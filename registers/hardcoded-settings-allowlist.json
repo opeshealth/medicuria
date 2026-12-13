@@ -2512,30 +2512,6 @@
   },
   {
    "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "hospital_name",
-   "text": "Centre Hospitalier Universitaire",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "hospital_name",
-   "text": "Saint-Raphaël University Hospital",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "phone",
-   "text": "+237 233 42 18 90",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
    "kind": "phone",
    "text": "+237 677 48 12 09",
    "count": 1,
@@ -3821,6 +3797,14 @@
    "count": 1,
    "category": "to_fix",
    "reason": "Default of MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (how old an open visit may be and still be continued by a new consultation). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/WardRoundJdbc.java",
+   "kind": "duration",
+   "text": "CLOCK_DRIFT_SECONDS=120",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Device clock drift tolerated on a ward-round entry's recordedAt (an entry is never dated in the future); matches the V507 table check. Not a hospital choice."
   }
  ]
 }

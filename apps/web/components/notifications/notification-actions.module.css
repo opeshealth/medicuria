@@ -14,3 +14,9 @@
  .primary,.secondary{min-height:var(--space-8);flex:1 1 auto}
  .scroll table{min-width:560px}
 }
+/* The drawn page head of Messages (FINAL-reception.html messages(), head(): .cx-head, .cx-title, .cx-mark, .cx h1): icon mark beside the title. */
+.rdHead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.rdTitle{display:flex;gap:12px;align-items:center;min-width:0}
+.rdHead .rdTitle h1{font-size:28px;line-height:1.2;margin:0;color:var(--navy)}
+.rdMark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.rdMark svg{width:24px;height:24px}

@@ -23,6 +23,8 @@ function load(relative){
  new Function("require","module","exports",out)(name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
+  // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
+  if(name==="next/navigation")return {useSearchParams:()=>globalThis.__officeSearch??null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("office.mjs"))return office;
   if(name.endsWith("catalog.json"))return catalog;
@@ -138,7 +140,8 @@ test("reception shows today's queue, arrivals, waiting list and provisional iden
  assert.match(t,/Appointments today 7/);assert.match(t,/Still expected 3/);assert.match(t,/Arrived 3/);assert.match(t,/Did not attend 1/);
  assert.match(t,/On the waiting list 2/);
  assert.match(t,/Check-in queue/);assert.match(t,/SYN-CLINIC-B/);assert.match(t,/Late/);
- assert.match(html,/href="\/workforce\/patients\/new-patient-registration"/,"quick register");assert.match(html,/href="\/workforce\/appointments\/appointment-booking"/,"quick book");
+ assert.match(html,/href="\/workforce\/patients\/new-patient-registration"/,"quick register");// The reception home follows the owner's drawing: its large actions are Register patient and Appointments (the calendar, where booking starts).
+ assert.match(html,/data-reception-action="appointments" href="\/workforce\/appointments\/appointment-calendar"|href="\/workforce\/appointments\/appointment-calendar"[^>]*data-reception-action="appointments"/,"appointments");
  assert.doesNotMatch(html,/00000000-0000-4000-8000-0000000000(2[123])/,"patient identifiers are not printed");
  const fr=text(render(board,all,loaded,"fr"));
  assert.match(fr,/File d’accueil/);assert.match(fr,/Rendez-vous du jour 7/);assert.match(fr,/Confirmé/);
@@ -294,4 +297,53 @@ test("an untranslated code is shown as plain words and dates follow the hospital
  const ctx={lang:"en",now:NOW,digits:{},when:(v,k)=>k==="day"?"05/12/2026":k==="time"?"09:30":"05/12/2026 09:30"};
  assert.equal(office.showDate(ctx,"2026-12-05"),"05/12/2026");assert.equal(office.showTime(ctx,"2026-12-05T09:30:00Z"),"09:30");assert.equal(office.showDateTime(ctx,"2026-12-05T09:30:00Z"),"05/12/2026 09:30");
  assert.equal(office.showDate({lang:"en",now:NOW,digits:{}},"2026-12-05"),"5 Dec 2026");
+});
+
+test("reception home follows the final drawing: three actions, emergency rule, five counts, desk, appointments, check-in, charts, activity",async()=>{
+ const board=office.OFFICE_DASHBOARDS.reception;
+ const {loaded}=await loadAll(board,all,ok);
+ const html=render(board,all,loaded),t=text(html);
+ for(const w of ["Take next arrival","Find patient","Resume","Alert emergency nurse","To confirm","At cashier","In the queue","Appointments left","Arrivals today",
+  "Waiting at the desk","Next appointments","Self check-in","Arrivals by hour","How they came","Queue by service","Arrivals, last 7 days","Latest activity"])assert.ok(t.includes(w),w);
+ // Drawn actions with no service yet stay in place, switched off, and say so; the 7-day history has no read yet.
+ assert.equal((html.match(/data-not-available/g)||[]).length,3,"Resume, Alert emergency nurse, last 7 days");
+ assert.match(t,/Not available yet/);
+ // Before the arrivals read answers, no count is printed as zero.
+ assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/li>).)*<b>0<\/b>/s);
+ assert.match(html,/href="\/workforce\/patients\/patient-search"[^>]*data-reception-action="find"|data-reception-action="find"[^>]*href="\/workforce\/patients\/patient-search"/);
+ assert.match(html,/href="\/workforce\?desk=points"/,"Self check-in opens the drawn check-in points page");
+ const fr=text(render(board,all,loaded,"fr"));
+ for(const w of ["Prendre l’arrivée suivante","Trouver un patient","En attente à l’accueil","Prochains rendez-vous","Arrivées par heure","Dernière activité"])assert.ok(fr.includes(w),w);
+});
+
+test("reception menu pages: ?desk=arrivals is the arrivals desk, ?desk=points the check-in points; the home lists are hidden under them",async()=>{
+ const board=office.OFFICE_DASHBOARDS.reception;
+ const {loaded}=await loadAll(board,all,ok);
+ try{
+  globalThis.__officeSearch=new URLSearchParams("desk=arrivals");
+  const a=render(board,all,loaded);
+  assert.match(a,/data-reception-view="arrivals"/);assert.match(a,/data-reception-arrivals-page/);assert.doesNotMatch(a,/data-reception-counts/);
+  globalThis.__officeSearch=new URLSearchParams("desk=points");
+  const p=render(board,all,loaded);
+  assert.match(p,/data-reception-view="points"/);assert.match(text(p),/Check-in points/);
+  globalThis.__officeSearch=new URLSearchParams("desk=other");
+  assert.match(render(board,all,loaded),/data-reception-counts/,"an unknown page is the home");
+ }finally{delete globalThis.__officeSearch;}
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/office.module.css"),"utf8");
+ assert.match(css,/\.rxPage:has\(> \.rxHome\[data-reception-view\]\) > :not\(\.rxHome\)\{display:none\}/);
+ // Fluid as drawn: fr columns, never a fixed 1382px frame.
+ assert.match(css,/\.rxGrid3\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(0,1fr\)/);
+ assert.doesNotMatch(css,/1382px/);
+ const desk=load("apps/web/components/dashboards/office/ReceptionDesk.tsx");
+ assert.deepEqual(desk.pointLinks({pointId:"p 1",qrToken:"a".repeat(43)},"fr"),{screen:"/queue-display?point=p%201&lang=fr",phone:"/check-in?point="+"a".repeat(43)+"&lang=fr"});
+ assert.equal(desk.pointLinks({pointId:"p",qrToken:"short"},"en").phone,null,"no usable QR token, no phone link");
+ assert.deepEqual(desk.arrivalsByHour([]).map(x=>x[0]),["07:00","08:00","09:00","10:00","11:00","12:00"]);
+ assert.deepEqual(desk.arrivalsByHour([6,8,8,null,14]).map(x=>x.join(" ")),["06:00 1","07:00 0","08:00 2","09:00 0","10:00 0","11:00 0","12:00 0","13:00 0","14:00 1"]);
+});
+
+test("registration: a failed or missing duplicate check can never be ticked past",()=>{
+ const src=readFileSync(path.join(root,"apps/web/components/registry/RegistrationForm.tsx"),"utf8");
+ assert.match(src,/\{Array\.isArray\(dup\)&&<CheckField id="rg-cleared"/,"the box appears only after a check that read the register");
+ assert.match(src,/setDup\("checking"\);\s*\/\/[^\n]*\n\s*setV\(s=>\(\{\.\.\.s,cleared:false\}\)\);/,"a new check withdraws the earlier answer");
+ assert.match(src,/if\(!v\.cleared\|\|!Array\.isArray\(dup\)\)\{setDone\(null\);setFailure\(t\.dupFirst\);return;\}/,"Enter cannot submit past the check");
 });

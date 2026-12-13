@@ -1,5 +1,5 @@
 "use client";
-import {BookOpen,CheckCircle2,Download,FileSpreadsheet,Plus,Printer,Scale,Trash2} from "lucide-react";
+import {BookOpen,BookText,CalendarCheck,CheckCircle2,Download,FileSpreadsheet,ListTree,Plus,Printer,Scale,Trash2,Users,Wallet} from "lucide-react";
 import {useMemo,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
 import type {Failure} from "../../lib/billing-and-cashier/client";
@@ -23,10 +23,20 @@ type Row={
   balanceSheet:Row;incomeStatement:Row;treasury:Row;vatSummary:Row;
   assets:Row[];expenses:Row[];liabilitiesAndEquity:Row[];lines:Row[];revenues:Row[];
 };
-type SubView = "statements" | "trial" | "journals" | "coa";
+type SubView = "gl" | "trial" | "journals" | "coa" | "aux" | "cash" | "months" | "statements";
+/** The ledger pages in the order of the owner’s drawing (FINAL-cashier.html, Ledger). */
+const SUB_VIEWS: SubView[] = ["gl", "trial", "journals", "coa", "aux", "cash", "months", "statements"];
+const SUB_ICON: Record<SubView, typeof BookOpen> = {gl: BookText, trial: FileSpreadsheet, journals: BookOpen, coa: ListTree, aux: Users, cash: Wallet, months: CalendarCheck, statements: Scale};
 
 const L = {
   en: {
+    tabGl: "General ledger", tabTrial: "Trial balance", tabJournals: "Journals", tabCoa: "Chart of accounts", tabAux: "Patients, insurers, suppliers", tabCash: "Cash & transfers", tabMonths: "Months", tabStatements: "Statements",
+    ledgerHead: "SYSCOHADA books. Entries are never edited: a mistake is reversed.",
+    soonGl: "Not available yet: the account ledger (brought forward, every movement and the running balance of one account) needs opening balances and an account ledger read. To be built.",
+    soonAux: "Not available yet: the patients, insurers and suppliers sub-ledgers and the aged balance. To be built.",
+    soonCash: "Not available yet: moving money from the drawer to the safe and the bank, and the cash book, count sheet, deposit slip and petty cash voucher. To be built.",
+    soonMonths: "Not available yet: locking a month, year-end closing and the tax return file (DSF). To be built.",
+    soonReverse: "Reversing a posted entry is to be built. Entries are never edited.",
     removeLine: "Remove line",
     subStatements: "Financial Statements",
     subTrial: "Trial Balance (6-Col)",
@@ -96,6 +106,13 @@ const L = {
     noRows: "No records match the current filter.",
   },
   fr: {
+    tabGl: "Grand livre", tabTrial: "Balance", tabJournals: "Journaux", tabCoa: "Plan comptable", tabAux: "Patients, assureurs, fournisseurs", tabCash: "Trésorerie et virements", tabMonths: "Mois", tabStatements: "États financiers",
+    ledgerHead: "Comptabilité SYSCOHADA. Une écriture n’est jamais modifiée : une erreur est contre-passée.",
+    soonGl: "Pas encore disponible : le grand livre d’un compte (report à nouveau, chaque mouvement et le solde progressif) demande les soldes d’ouverture et une lecture par compte. À construire.",
+    soonAux: "Pas encore disponible : les comptes auxiliaires patients, assureurs et fournisseurs et la balance âgée. À construire.",
+    soonCash: "Pas encore disponible : les virements du tiroir-caisse vers le coffre et la banque, le brouillard de caisse, le billetage, le bordereau de versement et le bon de caisse. À construire.",
+    soonMonths: "Pas encore disponible : la clôture d’un mois, la clôture de l’exercice et la liasse fiscale (DSF). À construire.",
+    soonReverse: "La contre-passation d’une écriture validée est à construire. Une écriture n’est jamais modifiée.",
     removeLine: "Retirer la ligne",
     subStatements: "États financiers",
     subTrial: "Balance Générale (6 col.)",
@@ -369,22 +386,13 @@ export function LedgerScreen() {
   return (
     <div className={styles.stack}>
       <div className={styles.toolbar}>
-        <div className={styles.row} role="tablist" aria-label={tx.subStatements}>
-          <button type="button" role="tab" aria-selected={view === "statements"} className={`${styles.btn} ${view === "statements" ? "" : styles.btnSecondary}`} onClick={() => setView("statements")}>
-            <Scale aria-hidden="true" />
-            {tx.subStatements}
-          </button>
-          <button type="button" role="tab" aria-selected={view === "trial"} className={`${styles.btn} ${view === "trial" ? "" : styles.btnSecondary}`} onClick={() => setView("trial")}>
-            <FileSpreadsheet aria-hidden="true" />
-            {tx.subTrial}
-          </button>
-          <button type="button" role="tab" aria-selected={view === "journals"} className={`${styles.btn} ${view === "journals" ? "" : styles.btnSecondary}`} onClick={() => setView("journals")}>
-            <BookOpen aria-hidden="true" />
-            {tx.subJournals}
-          </button>
-          <button type="button" role="tab" aria-selected={view === "coa"} className={`${styles.btn} ${view === "coa" ? "" : styles.btnSecondary}`} onClick={() => setView("coa")}>
-            {tx.subCoa}
-          </button>
+        <div className={styles.cxTabs} role="tablist" aria-label={tx.subStatements}>
+          {SUB_VIEWS.map((v) => (
+            <button key={v} type="button" role="tab" aria-selected={view === v} data-ledger-tab={v} onClick={() => setView(v)}>
+              {(() => { const I = SUB_ICON[v]; return <I aria-hidden="true" />; })()}
+              {({gl: tx.tabGl, trial: tx.tabTrial, journals: tx.tabJournals, coa: tx.tabCoa, aux: tx.tabAux, cash: tx.tabCash, months: tx.tabMonths, statements: tx.tabStatements})[v]}
+            </button>
+          ))}
         </div>
         {(view === "statements" || view === "trial") && (
           <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={() => void printSyscohada(view)}>
@@ -397,6 +405,22 @@ export function LedgerScreen() {
       {failure && <FailureView failure={failure} />}
       <PrintPreview doc={printedDoc} title={tx.printStatements} onClose={() => setPrintedDoc(null)} />
 
+      <p className={styles.cxHead} data-ledger-head>{tx.ledgerHead}</p>
+      {view === "gl" && <p className={styles.cxSoon} data-ledger-soon="gl">{tx.soonGl}</p>}
+      {view === "aux" && <p className={styles.cxSoon} data-ledger-soon="aux">{tx.soonAux}</p>}
+      {view === "months" && <p className={styles.cxSoon} data-ledger-soon="months">{tx.soonMonths}</p>}
+      {view === "cash" && (
+        <>
+          {statements.loading && !st ? <Loading /> : statements.failure ? <FailureView failure={statements.failure} onRetry={statements.reload} /> : (
+            <div className={styles.kpiRow} data-ledger-cash>
+              <div className={styles.kpiCard}><span className={styles.kpiLabel}>{tx.cashOnHand}</span><span className={styles.kpiValue}><Money minor={treasury.cashOnHandMinor ?? 0} currency={currency} /></span></div>
+              <div className={styles.kpiCard}><span className={styles.kpiLabel}>{tx.bankBalance}</span><span className={styles.kpiValue}><Money minor={treasury.bankMinor ?? 0} currency={currency} /></span></div>
+              <div className={styles.kpiCard}><span className={styles.kpiLabel}>{tx.momoBalance}</span><span className={styles.kpiValue}><Money minor={treasury.mobileMoneyMinor ?? 0} currency={currency} /></span></div>
+            </div>
+          )}
+          <p className={styles.cxSoon} data-ledger-soon="cash">{tx.soonCash}</p>
+        </>
+      )}
       {view === "statements" && (
         <>
           {statements.loading && !st ? (
@@ -625,6 +649,7 @@ export function LedgerScreen() {
 
       {view === "journals" && (
         <section className={styles.panel} aria-labelledby="jr-title">
+          <p className={styles.cxSoon} data-ledger-soon="reverse">{tx.soonReverse}</p>
           <div className={styles.toolbar}>
             <h2 id="jr-title">{tx.journalsTitle}</h2>
             <div className={styles.row}>

@@ -1,0 +1,54 @@
+[
+ {
+  "key": "m33.screenLock.unlockTries",
+  "module": "M33",
+  "labelEn": "Wrong PINs at the lock screen before signing in again",
+  "labelFr": "Codes PIN erronés à l'écran verrouillé avant une nouvelle connexion",
+  "type": "integer",
+  "default": 3,
+  "min": 1,
+  "max": 10,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count in the sign-in lockout (lock_after), which is never weakened.",
+  "table": "medicuria_signin.settings.screen_unlock_tries",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 3). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (3 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.screenLock.idleMinutes",
+  "module": "M33",
+  "labelEn": "Minutes without use before the screen locks itself",
+  "labelFr": "Minutes sans utilisation avant le verrouillage automatique de l'écran",
+  "type": "integer",
+  "default": 5,
+  "min": 1,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the screen locks by itself after 5 minutes without use (hospital setting). Industry default 5 minutes for shared clinical workstations.",
+  "table": "medicuria_signin.settings.idle_lock_minutes",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 5). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (5 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ }
+]

@@ -1,17 +1,16 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import {Ban,Check,Plus,Printer,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from "lucide-react";
+import {Ban,Check,Plus,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {useFacilityProfile} from "../../lib/facility-profile";
 import {badField,checkInUrl,readPoints,request,POINTS_BASE,ROLES,STAFF_PATH,type Draft,type Point,type PointRole,type Points,type Practitioner} from "../../lib/consultation/admin";
 import {CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,RequiredNote,useInFrontClose} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
-import {PointDoor} from "./PointDoor";
-import {PRINT_FRAME_SANDBOX} from "./print-document";
+import {PointDoor,usePointPlace} from "./PointDoor";
+import {PointPosters} from "./PointPosters";
 
 type Lang="en"|"fr";
 const TEXT={
@@ -22,9 +21,9 @@ const TEXT={
   add:"Create point",save:"Save changes",deactivate:"Deactivate",reactivate:"Reactivate",cancel:"Cancel",confirm:"Confirm",
   stopAsk:"Deactivate this point? New patients can no longer be queued here.",rotateAsk:"Replace the QR code? Every printed copy of the old code stops working.",removeAsk:"Remove this person from the point?",
   staff:"Assigned staff",noStaff:"Nobody is assigned yet.",role:"Role",person:"Staff member",choose:"Select",assign:"Assign",remove:"Remove",
-  DOCTOR:"Doctor",NURSE:"Nurse",TRIAGE_OFFICER:"Triage officer",
+  DOCTOR:"Doctor",NURSE:"Assisting nurse",TRIAGE_OFFICER:"Triage officer",
   staffDenied:"Your role cannot read the practitioner register, so staff cannot be assigned here.",staffFailed:"The practitioner register could not be loaded.",staffNone:"The practitioner register is empty. Register staff there first.",
-  qr:"QR code",qrImage:"Check-in QR code",print:"Print QR poster",rotate:"Replace QR code",noQr:"The QR code is not available to your role.",noOrigin:"The web address of this system is not configured, so no QR code can be made.",
+  qr:"QR code",qrImage:"Check-in QR code",print:"Poster and door card",inactivePrint:"This point is inactive. Reactivate it before printing its poster and door card.",rotate:"Replace QR code",noQr:"The QR code is not available to your role.",noOrigin:"The web address of this system is not configured, so no QR code can be made.",
   noName:"The hospital name is not set in Hospital settings. The poster would print without it.",printFailed:"Printing did not start. Try again.",
   scan:"Scan to join the queue for this consultation point. You will be asked to sign in.",saved:"Saved.",
   badCode:"Check the code format.",badName:"Enter a name of 1 to 80 characters without < or >.",badDepartment:"Use at most 80 characters without < or >.",
@@ -36,9 +35,9 @@ const TEXT={
   add:"Créer le point",save:"Enregistrer",deactivate:"Désactiver",reactivate:"Réactiver",cancel:"Annuler",confirm:"Confirmer",
   stopAsk:"Désactiver ce point ? Aucun nouveau patient ne pourra y être mis en file.",rotateAsk:"Remplacer le code QR ? Toutes les copies imprimées de l’ancien code cessent de fonctionner.",removeAsk:"Retirer cette personne du point ?",
   staff:"Personnel affecté",noStaff:"Personne n’est encore affecté.",role:"Fonction",person:"Membre du personnel",choose:"Choisir",assign:"Affecter",remove:"Retirer",
-  DOCTOR:"Médecin",NURSE:"Infirmier ou infirmière",TRIAGE_OFFICER:"Agent de triage",
+  DOCTOR:"Médecin",NURSE:"Infirmier ou infirmière assistant(e)",TRIAGE_OFFICER:"Agent de triage",
   staffDenied:"Votre rôle ne permet pas de lire le registre des praticiens ; aucune affectation n’est possible ici.",staffFailed:"Le registre des praticiens n’a pas pu être chargé.",staffNone:"Le registre des praticiens est vide. Enregistrez-y d’abord le personnel.",
-  qr:"Code QR",qrImage:"Code QR d’enregistrement",print:"Imprimer l’affiche QR",rotate:"Remplacer le code QR",noQr:"Le code QR n’est pas accessible à votre rôle.",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",
+  qr:"Code QR",qrImage:"Code QR d’enregistrement",print:"Affiche et carte de porte",inactivePrint:"Ce point est inactif. Réactivez-le avant d’imprimer son affiche et sa carte de porte.",rotate:"Remplacer le code QR",noQr:"Le code QR n’est pas accessible à votre rôle.",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",
   noName:"Le nom de l’hôpital n’est pas renseigné dans les paramètres. L’affiche serait imprimée sans lui.",printFailed:"L’impression n’a pas démarré. Réessayez.",
   scan:"Scannez pour rejoindre la file de ce point de consultation. Une connexion vous sera demandée.",saved:"Enregistré.",
   badCode:"Vérifiez le format du code.",badName:"Saisissez un nom de 1 à 80 caractères sans < ni >.",badDepartment:"80 caractères au maximum, sans < ni >.",
@@ -187,43 +186,21 @@ function PointCard({point:p,lang,canManage,send,staff,origin}:{point:Point;lang:
 
 function QrBlock({point:p,lang,origin,onRotate}:{point:Point;lang:Lang;origin:string|null;onRotate:()=>void}){
  const t=TEXT[lang];
- const profile=useFacilityProfile().values;
- const [open,setOpen]=useState(false),[failed,setFailed]=useState(false);
- const frame=useRef<HTMLIFrameElement|null>(null);
- useEffect(()=>()=>{frame.current?.remove();},[]);
+ const [open,setOpen]=useState(false);
+ const place=usePointPlace(p.pointId,p.revision),door=place===undefined?undefined:place.door;
  const url=checkInUrl(origin,p.qrToken);
  let image="";
  if(open&&url){const qr=qrcode(0,"M");qr.addData(url);qr.make();image=qr.createDataURL(8,32);}
- /** The poster is printed from its own frame, so nothing else on the screen reaches the paper. */
- async function print(){
-  frame.current?.remove();setFailed(false);
-  const f=document.createElement("iframe");frame.current=f;f.title=t.print;f.style.cssText="position:fixed;width:1px;height:1px;border:0;inset:0;opacity:0;pointer-events:none";f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
-  document.body.appendChild(f);
-  const doc=f.contentDocument,win=f.contentWindow;if(!doc||!win||!image){setFailed(true);return;}
-  doc.documentElement.lang=lang;doc.title=p.code;
-  const style=doc.createElement("style");style.textContent="@page{margin:12mm}body{margin:0;font-family:sans-serif;color:black;background:white;text-align:center}h1{font-size:18pt;margin:0 0 2mm}h2{font-size:28pt;margin:8mm 0 2mm}p{font-size:12pt;margin:2mm 0;overflow-wrap:anywhere}img{width:120mm;max-width:100%;height:auto;image-rendering:pixelated;break-inside:avoid}";
-  doc.head.appendChild(style);
-  const add=(tag:string,text:string,language?:string)=>{if(!text)return;const e=doc.createElement(tag);e.textContent=text;if(language)e.lang=language;doc.body.appendChild(e);};
-  add("h1",profile.hospitalName??"");
-  add("p",[profile.address,profile.city,profile.phone].filter(Boolean).join(" · "));
-  const first=lang,other:Lang=lang==="fr"?"en":"fr";
-  const named=(l:Lang)=>l==="fr"?p.nameFr:p.nameEn;
-  add("h2",named(first),first);add("p",named(other),other);add("p",p.department);
-  const img=doc.createElement("img");img.alt=t.qrImage;img.src=image;doc.body.appendChild(img);
-  add("p",TEXT[first].scan,first);add("p",TEXT[other].scan,other);add("p",p.code);
-  try{await img.decode();if(f.isConnected){win.focus();win.print();}}catch{setFailed(true);}
- }
  if(!p.qrToken)return <p>{t.noQr}</p>;
- return <InFrontDisclosure label={t.qr} icon={QrCode} title={t.qr+" · "+(lang==="fr"?p.nameFr:p.nameEn)} size="simple" lang={lang} initialFocus="close" onOpenChange={setOpen}>
+ // The A4 wall poster and the door card replace the earlier single QR poster and keep everything it printed (hospital, address, both names,
+ // department, QR, the scan line in both languages and the point code). A closed point prints nothing: its code would queue nobody.
+ return <InFrontDisclosure label={t.print} icon={QrCode} title={t.qr+" · "+(lang==="fr"?p.nameFr:p.nameEn)} size="wide" lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {open&&!url&&<p role="alert">{t.noOrigin}</p>}
   {image&&<>
-   <p><img className={styles.qr} width="220" height="220" src={image} alt={t.qrImage+": "+(lang==="fr"?p.nameFr:p.nameEn)}/></p>
-   {!profile.hospitalName&&<p role="status">{t.noName}</p>}
+   {p.active?<PointPosters point={{...p,block:place?.block,floor:place?.floor}} door={door} qrImage={image} lang={lang}/>:<p role="status">{t.inactivePrint}</p>}
    <div className={styles.actions}>
-    <button type="button" disabled={!p.active} onClick={()=>void print()}><Printer aria-hidden="true"/>{t.print}</button>
     <CloseFirst onClick={onRotate}><RotateCw aria-hidden="true"/>{t.rotate}</CloseFirst>
    </div>
-   {failed&&<p role="alert">{t.printFailed}</p>}
   </>}
  </InFrontDisclosure>;
 }

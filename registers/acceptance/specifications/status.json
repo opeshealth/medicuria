@@ -4,10 +4,10 @@
   "sourceCodeRevalidated": false,
   "fullSpecHumanAcceptedModules": 0,
   "productionAcceptedModules": 0,
-  "totalModuleRequirements": 1112,
+  "totalModuleRequirements": 1114,
   "platformRequirements": 72,
-  "totalModuleScreens": 260,
-  "totalCanonicalScreens": 272,
+  "totalModuleScreens": 261,
+  "totalCanonicalScreens": 273,
   "modules": {
     "M01": {
       "requirements": 29,
@@ -28,8 +28,8 @@
       "wholeSpecReview": "pending"
     },
     "M04": {
-      "requirements": 31,
-      "screens": 7,
+      "requirements": 33,
+      "screens": 8,
       "verified": 0,
       "wholeSpecReview": "pending"
     },
@@ -260,6 +260,7 @@
     "Extract and review the screens listed in screensPendingExtraction (added to the canonical register after the baseline specification)"
   ],
   "screensPendingExtraction": [
+    "M04-S08",
     "M19-S08",
     "M20-S07",
     "M28-S21",

@@ -1,7 +1,7 @@
 "use client";
 import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,RefreshCw} from "lucide-react";
+import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,ListFilter,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -37,6 +37,7 @@ const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="
 export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?:(patient:FoundPatient)=>void;showRegister?:boolean}){
  const t=dict[lang];
  const [query,setQuery]=useState(""),[dob,setDob]=useState("");
+ const [identityChip,setIdentityChip]=useState("ALL");
  const [rows,setRows]=useState<FoundPatient[]|null>(null),[state,setState]=useState<StateProps|null>(null);
  const [inputError,setInputError]=useState(""),[busy,setBusy]=useState(false),[truncated,setTruncated]=useState(false);
  const generation=useRef(0);
@@ -91,6 +92,10 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
      {p.identityStatus!=="MERGED"&&onward(p,"M03-S01",t.checkIn,<UserCheck size={20} aria-hidden="true"/>)}
      {p.identityStatus!=="MERGED"&&onward(p,"M02-S02",t.book,<CalendarPlus size={20} aria-hidden="true"/>)}</>}</span>}
  ];
+ // The drawn filter chips (FINAL-reception.html patients(): Verified, Provisional, Merged) filter the rows already read; no new search.
+ const chipStates=rows?[...new Set(rows.map(p=>p.identityStatus))].sort():[];
+ const chip=identityChip==="ALL"||chipStates.includes(identityChip)?identityChip:"ALL";
+ const shown=rows&&chip!=="ALL"?rows.filter(p=>p.identityStatus===chip):rows;
  const errId="m01-search-error",hintId="m01-search-hint";
  return <div className={s.root} lang={lang} data-m01-search="">
   <form className={s.form} role="search" onSubmit={e=>{e.preventDefault();void run();}}>
@@ -108,7 +113,9 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   <div className={s.results} aria-live="polite">
    {state&&<StateMessage {...state} action={state.kind==="error"?<button type="button" className={s.secondary} onClick={()=>void run()}><RefreshCw size={20} aria-hidden="true"/>{t.retry}</button>
     :state.kind==="empty"&&showRegister?<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>:undefined}/>}
-   {!state&&rows&&<WorklistTable caption={t.results+" ("+rows.length+")"} columns={columns} rows={rows} rowKey={p=>p.patientId}/>}
+   {!state&&rows&&chipStates.length>1&&<div className={s.rdChips} role="group" aria-label={t.identity} data-drawn-chips>
+    {["ALL",...chipStates].map(k=><button key={k} type="button" aria-pressed={chip===k} onClick={()=>setIdentityChip(k)}><ListFilter size={20} aria-hidden="true"/>{k==="ALL"?(lang==="fr"?"Tous":"All"):stateLabel(k,lang)}<em>{k==="ALL"?rows.length:rows.filter(p=>p.identityStatus===k).length}</em></button>)}</div>}
+   {!state&&shown&&<WorklistTable caption={t.results+" ("+shown.length+")"} columns={columns} rows={shown} rowKey={p=>p.patientId}/>}
    {truncated&&<p className={s.hint} role="note">{t.more}</p>}
   </div>
  </div>;

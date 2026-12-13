@@ -141,8 +141,11 @@ final class TriageSignAndSendPgIntegrationTest {
   * A routine patient is called on a cleared payment, as the rule requires; the payment answer is then withdrawn, so each test states what
   * M19 answers at the moment of signing. An emergency is called without M19 being asked.
   */
- private int readyToSign(UUID caseId,boolean emergency){
+ private int readyToSign(UUID caseId,boolean emergency){return readyToSign(caseId,emergency,null);}
+ /** The same, with the reason for the visit recorded at arrival when {@code reason} is given. */
+ private int readyToSign(UUID caseId,boolean emergency,String reason){
   int r=coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null).revision();
+  if(reason!=null)r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_REASON",reason));
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station));
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("FIRST_LOOK",emergency?"EMERGENCY":"NO_EMERGENCY_SIGNS"));
   if(!emergency)payments.put(caseId,PAID);
@@ -271,6 +274,31 @@ final class TriageSignAndSendPgIntegrationTest {
   assertEquals(0,openHolds());
  }
 
+ /** V508: the doctor's list shows the reason for the visit and the triage time without reading the triage case; the ticket carries a copy. */
+ @Test void theTicketCarriesTheReasonForTheVisitAndTheTimeTriageSigned()throws Exception{
+  UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false,"Fever\nand  cough");
+  payments.put(caseId,PAID);
+  expect(post(NURSE,caseId,sign(UUID.randomUUID(),revision,roomA)),200,queuedAt(roomA));
+  var ticket=db.find(db.liveFor(patient).orElseThrow().entryId());
+  assertEquals("Fever and cough",ticket.reasonForVisit(),"one line, as the list shows it");
+  assertEquals(Instant.parse(stored(caseId).metadata().get("attestedAt")),ticket.triagedAt());
+  // The case itself is unchanged: the copy is the ticket's.
+  assertEquals("Fever\nand  cough",stored(caseId).metadata().get("arrivalReason"));
+ }
+ @Test void aTicketQueuedWithoutTriageHasNoReasonUntilTriageSendsThePatient()throws Exception{
+  UUID ticket=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"REGISTRATION",null,null,null,false,null),Instant.now()).entryId();
+  assertNull(db.find(ticket).reasonForVisit(),"nothing is invented");
+  assertNull(db.find(ticket).triagedAt());
+  UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false,"Headache");
+  payments.put(caseId,PAID);
+  expect(post(NURSE,caseId,sign(UUID.randomUUID(),revision,roomA)),200,queuedAt(roomA));
+  // Triage sends the patient to the point where the ticket already waits: the ticket is refreshed, not replaced (R508).
+  var after=db.find(ticket);
+  assertEquals(ticket,db.liveFor(patient).orElseThrow().entryId());
+  assertEquals("Headache",after.reasonForVisit());
+  assertNotNull(after.triagedAt());
+  assertEquals(1,tickets());
+ }
  @Test void theSameSignatureSentAgainAfterALostReplyReplaysAndQueuesNothingMore()throws Exception{
   UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false);
   payments.put(caseId,PAID);

@@ -261,6 +261,8 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now);
      switch(r.state()){
       case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
+      case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"replay\":true}",rid);
+      case CONFLICT->send(x,409,ClinicalResponse.problem(409,"command_id_reused"),rid);
       case REJECTED->send(x,403,ClinicalResponse.problem(403,"registration_refused"),rid);
       case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required"),rid);
       default->send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);

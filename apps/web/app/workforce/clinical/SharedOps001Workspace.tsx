@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {FolderOpen,House,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
+import {CalendarDays,FolderOpen,House,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -232,7 +232,9 @@ function EmergencyAccess({locale}:{locale:Locale}){
 export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
  const [locale]=useShellLanguage();
  return <section className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
-  <header><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{summaries[screenId][locale]}</p></header>
+  {/* My workday (G-S04) carries the drawn page head of FINAL-reception.html workday(): icon mark beside a 28px navy title. */}
+  {screenId==="G-S04"?<header className="ops001-drawn-head"><span className="ops001-drawn-mark"><CalendarDays aria-hidden="true"/></span><div><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{summaries[screenId][locale]}</p></div></header>
+  :<header><h1>{screenLabel(screenId,locale)}</h1><p className="form-note">{summaries[screenId][locale]}</p></header>}
   {(screenId==="G-S01"||screenId==="G-S02")&&<SignInService locale={locale}/>}
   {screenId==="G-S04"&&<RoleHub locale={locale}/>}
   {screenId==="G-S05"&&<PatientLookup locale={locale}/>}

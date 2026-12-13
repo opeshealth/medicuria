@@ -1,4 +1,4 @@
-.page{display:flex;flex-direction:column;gap:var(--space-5);max-width:var(--content-form-max);min-width:0;overflow-wrap:anywhere}
+.page{display:flex;flex-direction:column;gap:var(--space-5);max-width:var(--content-dashboard-max);min-width:0;overflow-wrap:anywhere}
 .page h1,.page p{margin:0}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13.75rem),1fr));gap:var(--space-3);margin:0}
 .facts dt{font-size:var(--type-helper);color:var(--muted)}
@@ -9,3 +9,39 @@
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .secondary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:var(--weight-label);cursor:pointer}
 .secondary:disabled{background:var(--surface);opacity:.6;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*6)),1fr));gap:var(--space-4);align-items:start}
+.quiet{color:var(--muted);font-size:var(--type-helper);margin:0}
+.identity{display:flex;gap:var(--space-4);align-items:flex-start;padding:var(--space-4) var(--space-5);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
+.identity p{margin:0}
+.name{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy)}
+.staffId{display:inline-flex;align-items:center;min-height:var(--badge-height);padding:0 var(--space-3);border:1px solid var(--navy);border-radius:var(--radius-tag);font-weight:var(--weight-title);font-variant-numeric:tabular-nums}
+.notice{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface-subtle)}
+.notice span{flex:1 1 calc(var(--space-9)*3)}
+/* Staff identity card: two faces side by side, stacked on a phone. Flat, tokens only. */
+.cards{display:flex;flex-wrap:wrap;gap:var(--space-5);justify-content:center}
+.card{display:flex;flex-direction:column;gap:var(--space-2);width:min(100%,calc(var(--space-9)*5));border:1px solid var(--border-strong);border-radius:var(--radius-card);overflow:hidden;background:var(--surface);text-align:center;padding-bottom:var(--space-4)}
+.card p{margin:0;padding:0 var(--space-4)}
+.cardBand{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);padding:var(--space-4);background:var(--brand);color:var(--on-brand)}
+.cardSeal{width:var(--space-8);height:var(--space-8);object-fit:contain}
+.cardPhoto{display:flex;align-items:center;justify-content:center;align-self:center;width:calc(var(--space-9)*1.75);height:calc(var(--space-9)*2);margin-top:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface-subtle);color:var(--muted)}
+.cardPhoto svg{width:var(--space-8);height:var(--space-8)}
+.cardName{font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy)}
+.cardRole{font-weight:var(--weight-title)}
+.cardFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*2)),1fr));gap:var(--space-2);margin:var(--space-2) var(--space-4) 0;text-align:left}
+.cardFacts div{padding:var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag)}
+.cardFacts dt{font-size:var(--type-helper);color:var(--muted)}
+.cardFacts dd{margin:0;font-weight:var(--weight-title);font-variant-numeric:tabular-nums}
+.cardQr{display:flex;gap:var(--space-3);align-items:center;padding:var(--space-4) var(--space-4) 0;text-align:left;font-size:var(--type-helper)}
+.cardQr img{width:calc(var(--space-9)*1.5);height:calc(var(--space-9)*1.5);image-rendering:pixelated;flex:none}
+.cardQr p{padding:0}
+.cardLine{margin-top:var(--space-5)!important;padding-top:var(--space-1)!important;border-top:1px solid var(--navy);margin-left:var(--space-4)!important;margin-right:var(--space-4)!important;text-align:left;font-size:var(--type-helper);color:var(--muted)}
+.cardFoot{margin-top:auto;padding:var(--space-2) var(--space-4);background:var(--brand);color:var(--on-brand);font-size:var(--type-helper)}
+/* Week of shifts: seven days in a row on a wide screen, one under the other on a phone. */
+.week{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*2.5)),1fr));gap:var(--space-2)}
+.weekDay{border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.weekDay[data-today]{border-color:var(--navy)}
+.weekDay h3{margin:0;font-size:var(--type-card-title);line-height:var(--lh-card-title);text-transform:capitalize}
+.weekDay h3 span{font-weight:400;text-transform:none;color:var(--muted)}
+.todayMark{color:var(--navy)!important;font-weight:var(--weight-title)!important}
+.entries{list-style:none;margin:0;padding:0 0 0 var(--space-2);border-left:1px solid var(--navy);display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--type-helper)}
+@media print{.noPrint{display:none!important}.card{break-inside:avoid}}

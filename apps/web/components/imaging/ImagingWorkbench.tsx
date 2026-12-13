@@ -34,7 +34,10 @@ import {recordPath} from "../record-detail/detail-routes.mjs";
 import {imagingPrintPath} from "../../lib/imaging/print";
 import {protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
-import {CalendarPlus,ScanLine,Check,CheckCheck,ClipboardCheck,ExternalLink,FilePen,FileText,FolderOpen,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
+import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
+import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+/** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
+const COL_ICON:Record<string,LucideIcon>={patient:User,exam:ScanLine,number:Hash,modality:LayoutDashboard,priority:CircleAlert,screening:ShieldCheck,state:ListChecks,action:MousePointerClick,time:Clock};
 const I={size:20,"aria-hidden":true};
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
  * Dark by default: the BFF answers 503 module_not_authorized until the module flag and authorization reference are configured, and 503 cell_not_integrated until a trusted cell exists.
@@ -61,6 +64,7 @@ const dict={
   nothingWaiting:"Nothing waiting.",noMatch:"No request matches this search.",
   number:"Examination no.",patient:"Patient",procedure:"Examination",modality:"Modality",priority:"Priority",screening:"Safety screening",state:"Status",action:"Action",cancelled:"Cancelled",
   open:"Open",openStudy:"Open study",writeReport:"Write report",reviewScreening:"Review screening",schedule:"Schedule",recordAcquisition:"Record acquisition",viewImages:"View images",
+  drawnLine:"Imaging requests and their results. Critical results come first.",showing:"Showing {a}–{b} of {n}",
   requestsList:"Imaging requests",scheduleList:"Requests to schedule",acquireList:"Examinations to perform",studyList:"Studies with images",reportList:"Examinations to report",verifyList:"Reports to verify",
   resultsTab:"Results to confirm",resultsNote:"Open the report, then confirm that you have read it. An amended report needs a new confirmation.",
   criticalWaiting:"Critical findings waiting for your confirmation",criticalShort:"Critical finding",amended:"Amended",openResult:"Open report",acknowledge:"Confirm receipt",
@@ -100,6 +104,7 @@ const dict={
   nothingWaiting:"Rien en attente.",noMatch:"Aucune demande ne correspond à cette recherche.",
   number:"N° d'examen",patient:"Patient",procedure:"Examen",modality:"Modalité",priority:"Priorité",screening:"Dépistage de sécurité",state:"État",action:"Action",cancelled:"Annulée",
   open:"Ouvrir",openStudy:"Ouvrir l'étude",writeReport:"Rédiger le compte rendu",reviewScreening:"Relire le dépistage",schedule:"Planifier",recordAcquisition:"Saisir l'acquisition",viewImages:"Voir les images",
+  drawnLine:"Les demandes d'imagerie et leurs résultats. Les résultats critiques d'abord.",showing:"Affichage {a}–{b} sur {n}",
   requestsList:"Demandes d'imagerie",scheduleList:"Demandes à planifier",acquireList:"Examens à réaliser",studyList:"Études avec images",reportList:"Examens à interpréter",verifyList:"Comptes rendus à vérifier",
   resultsTab:"Résultats à confirmer",resultsNote:"Ouvrez le compte rendu, puis confirmez que vous l'avez lu. Un compte rendu rectifié exige une nouvelle confirmation.",
   criticalWaiting:"Découvertes critiques en attente de votre confirmation",criticalShort:"Découverte critique",amended:"Rectifié",openResult:"Ouvrir le compte rendu",acknowledge:"Confirmer la réception",
@@ -415,14 +420,20 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {key:"screening",label:t.screening,render:r=>stateLabel(r.screeningState,lang)},
    {key:"state",label:t.state,render:r=>r.cancelledAt?<Badge>{t.cancelled}</Badge>:stateLabel(r.lifecycleState,lang)},
    {key:"action",label:t.action,render:r=><div className={styles.actions}>{actionsFor(r)}<RecordLink href={recordPath("imagingRequest",r.requestId)} label={DETAIL_TEXT[lang].openRecord}/></div>}];
-  return <Panel title={caption}>
-   <label className={styles.search} htmlFor="im-search">{t.search}<input id="im-search" type="search" value={search} autoComplete="off" onChange={e=>setSearch(e.target.value)}/></label>
+  return <DrawnCard icon={ScanLine} title={caption} titleId={"im-list-h-"+screen}>
+   <div className={styles.drawnTools}>
+    <input id="im-search" className={drawn.search} type="search" value={search} autoComplete="off" placeholder={t.search} aria-label={t.search} onChange={e=>setSearch(e.target.value)}/>
+    <span className={drawn.count} aria-live="polite">{t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(found.length))}</span>
+   </div>
    {listedModalities.length>1&&<label className={styles.search} htmlFor="im-modality">{t.modalityFilter}<select id="im-modality" value={modalityFilter} onChange={e=>setModalityFilter(e.target.value)}><option value="">{t.allModalities}</option>{listedModalities.map(m=><option key={m} value={m}>{m}</option>)}</select></label>}
-   <TabList tabs={requestTabs} active={activeTab} onChange={setTab} label={caption} idPrefix="im-list"/>
+   <DrawnTabs tabs={requestTabs.map(x=>({key:x.key,label:x.label,count:x.count,icon:x.key==="all"?LayoutDashboard:x.key==="results"?FileText:ListChecks}))} active={activeTab} onChange={setTab} label={caption} idPrefix="im-list"/>
    {requestTabs.filter(x=>x.key!=="results"&&x.key!=="settings").map(x=><TabPanel key={x.key} idPrefix="im-list" tabKey={x.key} active={activeTab===x.key}>
-    <WorklistTable caption={caption} columns={columns} rows={shown} rowKey={r=>r.requestId} rowTone={r=>r.priority==="STAT"&&!r.cancelledAt?"urgent":undefined} clinical
-     state={!rows?unread("rows"):!shown.length?{kind:"empty",message:needle?t.noMatch:t.nothingWaiting}:undefined}/></TabPanel>)}
-  </Panel>;
+    {!rows?<StateMessage {...unread("rows")}/>:!shown.length?<StateMessage kind="empty" message={needle?t.noMatch:t.nothingWaiting}/>:
+    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}><caption className="visually-hidden">{caption}</caption>
+     <thead><tr>{columns.map(col=><th key={col.key} scope="col"><ThIcon icon={COL_ICON[col.key]??ListChecks}/>{col.label}</th>)}</tr></thead>
+     <tbody>{shown.map(r=><tr key={r.requestId} data-tone={r.priority==="STAT"&&!r.cancelledAt?"urgent":undefined}>{columns.map((col,i)=><td key={col.key} data-label={col.label} data-primary={i===0?"":undefined} data-action={col.key==="action"?"":undefined}>{col.render(r)}</td>)}</tr>)}</tbody>
+    </table></div>}</TabPanel>)}
+  </DrawnCard>;
  };
  const banner=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string},allergy:ReturnType<typeof usePatientAllergyStatus>)=><PatientBanner name={who(r.patientId)} demographics={studyName(r)} allergy={allergy} lang={lang}/>;
  const activePatient=detail?.patientId??chosen?.patientId??(screen==="M12-S02"&&uuid.test(f.patient)?f.patient:null);
@@ -475,8 +486,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   <button type="button" className={secondary} disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>void acknowledge(v)}><CheckCheck {...I}/>{t.acknowledge}</button></span></li>;
  const viewerLabels:Record<string,string>={accessionNumber:t.number,studyInstanceUid:t.study,numberOfSeries:t.series,numberOfInstances:t.instances,outcome:t.outcome};
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
-  <div className={styles.head}><h1>{screenLabel(screen,lang)}</h1>
-   <OutsideShell><label className={styles.lang} htmlFor="im-lang">{t.language}<select id="im-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <DrawnHead icon={ScanLine} title={screenLabel(screen,lang)} line={screen==="M12-S01"?t.drawnLine:undefined}
+   actions={<OutsideShell><label className={styles.lang} htmlFor="im-lang">{t.language}<select id="im-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>}/>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
   {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden} action={again}/>}

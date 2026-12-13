@@ -1,0 +1,654 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria consultation point places (calling service)",
+    "version": "1.0.0",
+    "description": "Where each consultation point is: its door, block and floor (clinical-core V490 and V506). Administrators set them; the A4 poster, the door card, the waiting-room display and the patient's phone show them. No patient or staff detail is carried. Served by QueueCallHttpHandler; its waiting-room display and patient status routes are described elsewhere.",
+    "license": {
+      "name": "Proprietary"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{cellHost}/api/v1",
+      "description": "The hospital's clinical service. All paths below are under /api/v1.",
+      "variables": {
+        "cellHost": {
+          "default": "hospital.example.invalid"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Consultation points",
+      "description": "Where a consultation point is."
+    }
+  ],
+  "paths": {
+    "/triage/queue-calls/points": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "get": {
+        "operationId": "listPointPlaces",
+        "tags": [
+          "Consultation points"
+        ],
+        "summary": "List the consultation points with their door, block and floor",
+        "description": "For the administrator who sets where each point is, and for the printed poster and door card. Ordered active points first, then by English name. A query string is refused with 400.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The points of the caller's facility.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "points"
+                  ],
+                  "properties": {
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PointPlace"
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "onePoint": {
+                    "value": {
+                      "points": [
+                        {
+                          "pointId": "00000000-0000-4000-8000-0000000000b1",
+                          "code": "OPD_ROOM_1",
+                          "nameEn": "Outpatient room 1",
+                          "nameFr": "Salle de consultation 1",
+                          "door": "3B",
+                          "block": "B",
+                          "floor": "2",
+                          "active": true,
+                          "revision": 3
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/queue-calls/points/{pointId}/door": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "name": "pointId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "setPointPlace",
+        "tags": [
+          "Consultation points"
+        ],
+        "summary": "Set where a consultation point is: door, block and floor",
+        "description": "Changes the door and, when sent, the block and floor in one revision step, with one audit record (`point.door_set` for the door alone, `point.place_set` otherwise). Calls made earlier keep the door they were made with. The body is at most 1024 bytes of `application/json`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "re-read-then-retry",
+          "afterLostReply": "Read the point list: if its revision moved on and shows the values sent, the change was made; otherwise send it again with the current revision."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointPlaceChange"
+              },
+              "examples": {
+                "fullPlace": {
+                  "value": {
+                    "expectedRevision": 2,
+                    "door": "3B",
+                    "block": "B",
+                    "floor": "2"
+                  }
+                },
+                "doorOnly": {
+                  "value": {
+                    "expectedRevision": 2,
+                    "door": "3B"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change was made.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointPlaceChanged"
+                },
+                "examples": {
+                  "fullPlace": {
+                    "value": {
+                      "pointId": "00000000-0000-4000-8000-0000000000b1",
+                      "revision": 3,
+                      "door": "3B",
+                      "block": "B",
+                      "floor": "2"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/QueueWriteConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PointPlaceLabel": {
+        "description": "Typed by the administrator, trimmed: 1 to 24 characters, no control characters or angle brackets. Null until set; nothing is assumed.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 24,
+        "pattern": "^[^<>\\u0000-\\u001F\\u007F]+$"
+      },
+      "PointPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "code",
+          "nameEn",
+          "nameFr",
+          "door",
+          "block",
+          "floor",
+          "active",
+          "revision"
+        ],
+        "description": "Where a consultation point is: the door patients are called to, with its block and floor (V506). What a waiting-room display, a poster or a patient's phone may show: no patient or staff detail.",
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,39}$"
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nameFr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PointPlaceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "door"
+        ],
+        "description": "Sets or clears the door and, when the key is sent, the block and floor. An absent block or floor keeps the stored value; null clears it. Any other key is refused with 400.",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The point's current revision; a different one is refused with 409 stale_revision."
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          }
+        }
+      },
+      "PointPlaceChanged": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "revision",
+          "door"
+        ],
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "door": {
+            "$ref": "#/components/schemas/PointPlaceLabel"
+          },
+          "block": {
+            "$ref": "#/components/schemas/PointPlaceLabel",
+            "description": "Present only when the request sent block."
+          },
+          "floor": {
+            "$ref": "#/components/schemas/PointPlaceLabel",
+            "description": "Present only when the request sent floor."
+          }
+        }
+      },
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "A UUID in lowercase."
+      },
+      "Problem": {
+        "type": "object",
+        "description": "The body of every refusal. `status` repeats the HTTP status; `code` is a fixed word a screen can act on. There is no free text and no patient detail.",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]{2,64}$"
+          }
+        }
+      }
+    },
+    "responses": {
+      "PayloadTooLarge": {
+        "description": "The body is larger than this operation accepts.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 413
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 404
+                    },
+                    "code": {
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "The request is malformed or carries a header the service does not accept from callers. Nothing was recorded.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 400
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueUnavailable": {
+        "description": "The service could not complete the request. service_unavailable: a general failure. unavailable: the database failed. lock_timeout: another request held the record too long. Follow the operation's retry rule.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "service_unavailable",
+                        "unavailable",
+                        "lock_timeout"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueForbidden": {
+        "description": "The caller's role does not allow this. permission_denied: a required permission, or assignment to the consultation point, is missing. forbidden: the database refused the caller's access.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": [
+                        "permission_denied",
+                        "forbidden"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "The Content-Type is not exactly application/json. On the consultation queue the code is unsupported_media_type.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 415
+                    },
+                    "code": {
+                      "enum": [
+                        "unsupported_media_type"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "QueueWriteConflict": {
+        "description": "The database refused a competing write. Nothing was recorded; read again and retry.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "conflict",
+                        "serialization_conflict"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "No valid bearer token. Sign in again.",
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/X-Request-ID"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "enum": [
+                        "authentication_required"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "X-Request-ID": {
+        "description": "An identifier the service generates for this answer, for support and tracing. It is never taken from the request.",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The staff member's access token, verified by the service. The hospital, facility, staff member and permissions are taken from it and from the staff roster, never from the request."
+      }
+    }
+  }
+}

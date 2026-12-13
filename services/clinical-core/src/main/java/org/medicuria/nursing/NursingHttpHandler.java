@@ -40,7 +40,12 @@ public final class NursingHttpHandler implements HttpHandler {
   r("POST","/tasks/("+U+")/assign","task.assign"),r("POST","/tasks/("+U+")/perform","task.perform"),r("POST","/tasks/("+U+")/not-done","task.notDone"),
   r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),
   r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
-  r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"));
+  r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"),
+  // V507 shared ward round (WardRoundJdbc)
+  r("GET","/encounters/("+U+")/ward-checks","ward.checks"),r("POST","/encounters/("+U+")/ward-checks","ward.addCheck"),
+  r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"));
+ /** Bodies that carry measured values (decimals) or the hospital's ward-round settings (more keys per object). */
+ private static final Set<String> RICH_BODIES=Set.of("ward.entry","ward.changeSettings");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final ScopedShifts scopedShifts;private final NursingModuleGate gate;private final Clock clock;
  public NursingHttpHandler(BearerAdmission bearer,ScopedConnections connections,ShiftAuthority shifts,NursingModuleGate gate,Clock clock){
   this(bearer,connections,caller->shifts,gate,clock);
@@ -66,9 +71,9 @@ public final class NursingHttpHandler implements HttpHandler {
    case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
-        "already_accepted","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
+        "already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
    case "invalid_request","invalid_content","invalid_coding","invalid_policy","invalid_task","invalid_note","invalid_reason","invalid_handover","invalid_task_reference","invalid_care_plan","invalid_filter","invalid_limit","filter_required","invalid_ward","invalid_instructions","invalid_dose_reference",
-        "no_active_policy","plan_empty","constraint_violation"->422;
+        "no_active_policy","plan_empty","constraint_violation","invalid_kind","invalid_answers","invalid_recorded_at","invalid_settings"->422;
    default->503;
   };
  }
@@ -122,7 +127,7 @@ public final class NursingHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(NursingJson.MAX_BYTES+1);
     if(raw.length>NursingJson.MAX_BYTES||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=NursingJson.parseObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=RICH_BODIES.contains(kind)?NursingJson.parseRichObject(raw):NursingJson.parseObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    String ref=authRef.get();
    var conn=connections.forActor(a);var beds=new BedOccupancyJdbc(conn);var ctx=new NursingContext.Placement(beds);
@@ -221,6 +226,22 @@ public final class NursingHttpHandler implements HttpHandler {
      case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
      case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
      case "ho.withdraw"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).withdraw(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     // ---- V507 shared ward round ----
+     case "ward.checks"->send(x,200,ok(new WardRoundJdbc(conn,beds,ref).checks(a,id)),rid);
+     case "ward.addCheck"->{
+      allow(body,Set.of("commandId","expectedVersion","kind","reason"),Set.of());
+      var res=new WardRoundJdbc(conn,beds,ref).addCheck(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"kind"),text(body,"reason"),now);
+      send(x,res.replayed()?200:201,ok(res.body()),rid);}
+     case "ward.entry"->{
+      allow(body,Set.of("commandId","kind","recordedAt","answers"),Set.of());
+      Instant at;try{at=Instant.parse(text(body,"recordedAt"));}catch(RuntimeException e){throw new IllegalArgumentException("recordedAt");}
+      var res=new WardRoundJdbc(conn,beds,ref).record(a,uuid(body.get("commandId")),id,text(body,"kind"),at,body.get("answers"),now);
+      send(x,res.replayed()?200:201,ok(res.body()),rid);}
+     case "ward.settings"->send(x,200,ok(new WardRoundJdbc(conn,beds,ref).settings(a)),rid);
+     case "ward.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","diagnosisChecks","worryingRules","reasonCode"),Set.of());
+      var res=new WardRoundJdbc(conn,beds,ref).changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),body.get("diagnosisChecks"),body.get("worryingRules"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(res.body()),rid);}
      default->throw new IllegalStateException("unrouted");
     }
    }catch(Refused rf){

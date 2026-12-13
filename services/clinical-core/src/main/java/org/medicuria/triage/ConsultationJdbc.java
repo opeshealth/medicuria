@@ -17,7 +17,39 @@ public final class ConsultationJdbc {
   public Refused(String code){super(code);}
   public String code(){return getMessage();}
  }
- public record NewEntry(UUID patient,UUID pointId,String source,UUID triageCaseId,UUID encounterId,String priorityCode,boolean emergency,String paymentState){}
+ /**
+  * A request to queue a patient. {@code reasonForVisit} and {@code triagedAt} are copied from the triage case when the ticket is written
+  * (V508), so the doctor's list never reads every triage case: the arrival reason and the moment the assessment was signed. Null without triage.
+  */
+ public record NewEntry(UUID patient,UUID pointId,String source,UUID triageCaseId,UUID encounterId,String priorityCode,boolean emergency,String paymentState,String reasonForVisit,Instant triagedAt){
+  public NewEntry(UUID patient,UUID pointId,String source,UUID triageCaseId,UUID encounterId,String priorityCode,boolean emergency,String paymentState){
+   this(patient,pointId,source,triageCaseId,encounterId,priorityCode,emergency,paymentState,null,null);
+  }
+  /** The same request carrying the triage case's reason for the visit and sign time (unchanged when there is no case). */
+  NewEntry withTriage(TriageCase c){
+   return c==null?this:new NewEntry(patient,pointId,source,triageCaseId,encounterId,priorityCode,emergency,paymentState,ConsultationJdbc.reasonForVisit(c),ConsultationJdbc.triagedAt(c));
+  }
+ }
+ /** Longest reason for the visit a ticket keeps (V508 CHECK). */
+ static final int REASON_MAX=200;
+ /**
+  * The case's arrival reason as one line for the list: control characters and runs of white space become one space, at most 200 characters
+  * (cut on a whole character, ending with "\u2026"). Null when the case has none.
+  */
+ static String reasonForVisit(TriageCase c){
+  String raw=c==null?null:c.metadata().get("arrivalReason");
+  if(raw==null)return null;
+  String line=raw.replaceAll("[\\p{Cntrl}\\s]+"," ").strip();
+  if(line.isEmpty())return null;
+  if(line.codePointCount(0,line.length())<=REASON_MAX)return line;
+  return line.substring(0,line.offsetByCodePoints(0,REASON_MAX-1)).stripTrailing()+"\u2026";
+ }
+ /** When the assessment was signed (metadata attestedAt, written by the signature); null when unsigned or unreadable. */
+ static Instant triagedAt(TriageCase c){
+  String at=c==null||!c.assessedSigned()?null:c.metadata().get("attestedAt");
+  if(at==null)return null;
+  try{return Instant.parse(at);}catch(java.time.format.DateTimeParseException unreadable){return null;}
+ }
  /**
   * {@code moved}: the patient's live ticket at another point was closed and this one opened in its place (V500). {@code pointId}: the point the
   * patient is expected at, which is the point of the ticket or of the held request and not always the point asked for.
@@ -32,7 +64,7 @@ public final class ConsultationJdbc {
  public record Staff(UUID staffId,String role,String displayName){}
  public record Point(UUID pointId,String code,String nameEn,String nameFr,String department,boolean active,int revision,String qrToken,List<Staff> staff){}
  public record Entry(UUID entryId,UUID patient,UUID pointId,String pointCode,String pointNameEn,String pointNameFr,String source,String state,int revision,UUID triageCaseId,UUID encounterId,
-  String priorityCode,boolean emergency,String paymentState,Instant queuedAt,Instant calledAt,Instant startedAt,UUID startedBy){}
+  String priorityCode,boolean emergency,String paymentState,Instant queuedAt,Instant calledAt,Instant startedAt,UUID startedBy,String reasonForVisit,Instant triagedAt){}
  public static final Set<String> SOURCES=Set.of("SCAN","TRIAGE","REGISTRATION"),ROLES=Set.of("DOCTOR","NURSE","TRIAGE_OFFICER");
  private static final String LIVE="('WAITING','CALLED','IN_CONSULTATION')";
  private static final SecureRandom RANDOM=new SecureRandom();
@@ -209,10 +241,14 @@ public final class ConsultationJdbc {
     UUID triageCase=e.triageCaseId()!=null?e.triageCaseId():elsewhere.triageCaseId(),encounter=visit;
     // The wait already served counts at the new point only within one triage case; a ticket for another case starts waiting now.
     Instant waitingSince=Objects.equals(triageCase,elsewhere.triageCaseId())?elsewhere.queuedAt():now;
-    SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at) "
-      +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?)",
+    // The reason and the triage time travel with the ticket only within one triage case.
+    boolean sameTriage=Objects.equals(triageCase,elsewhere.triageCaseId());
+    String reason=e.reasonForVisit()!=null?e.reasonForVisit():sameTriage?elsewhere.reasonForVisit():null;
+    Instant triaged=e.triagedAt()!=null?e.triagedAt():sameTriage?elsewhere.triagedAt():null;
+    SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at,reason_for_visit,triaged_at) "
+      +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,e.patient(),e.pointId(),e.source(),text(triageCase),text(encounter),e.priorityCode()!=null?e.priorityCode():elsewhere.priorityCode(),
-     e.emergency()||elsewhere.emergency(),e.paymentState()!=null?e.paymentState():elsewhere.paymentState(),waitingSince,a.actorId(),a.actorId(),now);
+     e.emergency()||elsewhere.emergency(),e.paymentState()!=null?e.paymentState():elsewhere.paymentState(),waitingSince,a.actorId(),a.actorId(),now,reason,triaged);
     audit(c,a,id,e.patient(),"queue.moved",e.source(),now);
     settleHolds(c,a,e.patient(),e.pointId(),id,now);
     return new Enqueued(id,false,"WAITING",true,e.pointId());
@@ -221,9 +257,10 @@ public final class ConsultationJdbc {
     // A consultation that has started is not rewritten by a later request: the ticket is answered as it is.
     if(!elsewhere.state().equals("IN_CONSULTATION")){
      if(seen)throw new Refused("already_consulted");
+     // A ticket queued before triage (registration, a scan) takes the triage case's reason and time when triage sends the patient (R508).
      SafetySql.exec(c,"UPDATE consultation_queue_entries SET triage_case_id=COALESCE(?::uuid,triage_case_id),encounter_id=?::uuid,priority_code=COALESCE(?,priority_code),"
-       +"emergency=emergency OR ?,payment_state=COALESCE(?,payment_state),revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
-      text(e.triageCaseId()),text(visit),e.priorityCode(),e.emergency(),e.paymentState(),a.actorId(),now,elsewhere.entryId());
+       +"emergency=emergency OR ?,payment_state=COALESCE(?,payment_state),reason_for_visit=COALESCE(?,reason_for_visit),triaged_at=COALESCE(?,triaged_at),revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
+      text(e.triageCaseId()),text(visit),e.priorityCode(),e.emergency(),e.paymentState(),e.reasonForVisit(),e.triagedAt(),a.actorId(),now,elsewhere.entryId());
      audit(c,a,elsewhere.entryId(),e.patient(),"queue.refreshed",e.source(),now);
     }
     settleHolds(c,a,e.patient(),e.pointId(),elsewhere.entryId(),now);
@@ -231,9 +268,10 @@ public final class ConsultationJdbc {
    }
    if(seen)throw new Refused("already_consulted");
    UUID id=UUID.randomUUID();
-   SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at) "
-     +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),id,e.patient(),e.pointId(),e.source(),text(e.triageCaseId()),text(e.encounterId()),e.priorityCode(),e.emergency(),e.paymentState(),now,a.actorId(),a.actorId(),now);
+   SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at,reason_for_visit,triaged_at) "
+     +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,e.patient(),e.pointId(),e.source(),text(e.triageCaseId()),text(e.encounterId()),e.priorityCode(),e.emergency(),e.paymentState(),now,a.actorId(),a.actorId(),now,
+    e.reasonForVisit(),e.triagedAt());
    audit(c,a,id,e.patient(),"queue.added",e.source(),now);
    settleHolds(c,a,e.patient(),e.pointId(),id,now);
    return new Enqueued(id,true,"WAITING",false,e.pointId());
@@ -241,11 +279,12 @@ public final class ConsultationJdbc {
  }
  private static String text(UUID u){return u==null?null:u.toString();}
  private static Instant instant(ResultSet r,int i) throws SQLException {var t=r.getTimestamp(i);return t==null?null:t.toInstant();}
- private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at,e.started_by "
+ private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at,e.started_by,e.reason_for_visit,e.triaged_at "
   +"FROM consultation_queue_entries e JOIN consultation_points p ON p.tenant_id=e.tenant_id AND p.facility_id=e.facility_id AND p.point_id=e.point_id ";
  private static Entry entry(ResultSet r) throws SQLException {
   return new Entry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8),r.getInt(9),
-   r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getBoolean(13),r.getString(14),instant(r,15),instant(r,16),instant(r,17),r.getObject(18,UUID.class));
+   r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getBoolean(13),r.getString(14),instant(r,15),instant(r,16),instant(r,17),r.getObject(18,UUID.class),
+   r.getString(19),instant(r,20));
  }
  /** Live entries in the supplied points. The caller applies the facility's clinical ordering. */
  public List<Entry> live(Collection<UUID> points){
@@ -407,7 +446,7 @@ public final class ConsultationJdbc {
      closeHold(c,a,held,after.patient(),"NOT_NEEDED",null,"hold.dropped","destination changed",now);
     return null;
    });
-   if(target.isPresent())admit(a,new NewEntry(after.patient(),target.get().pointId(),"TRIAGE",after.id(),null,after.clinicianPriority(),TriageQueueService.emergency(after),after.metadata().get("paymentState")),now);
+   if(target.isPresent())admit(a,new NewEntry(after.patient(),target.get().pointId(),"TRIAGE",after.id(),null,after.clinicianPriority(),TriageQueueService.emergency(after),after.metadata().get("paymentState")).withTriage(after),now);
    return;
   }
   tx(c->SafetySql.exec(c,"UPDATE consultation_queue_entries SET priority_code=COALESCE(?,priority_code),emergency=emergency OR ?,revision=revision+1,updated_by=?,updated_at=? WHERE patient_id=? AND triage_case_id=? AND state IN "+LIVE,

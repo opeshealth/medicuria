@@ -191,4 +191,77 @@ class CredentialStorePgTest {
       assertThrows(java.sql.SQLException.class, () -> s.execute("UPDATE medicuria_signin.credentials SET pin_hash='402917' WHERE staff_id='" + id + "'"));
     }
   }
+  // ---- screen lock (V004) ----------------------------------------------------------------------------------------------------
+
+  private UUID readyRef(String pin) throws Exception {
+    String id = StaffId.format("PPH", seq.incrementAndGet());
+    UUID ref = UUID.randomUUID();
+    store.createAccount(cell, id, ref, "first-time-test-pw".toCharArray(), admin);
+    assertEquals(Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, id, Method.PASSWORD, "first-time-test-pw".toCharArray(), true, t0).outcome());
+    assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, id, "first-time-test-pw".toCharArray(), "new-test-password-1".toCharArray(), pin.toCharArray(), t0));
+    return ref;
+  }
+
+  private java.util.List<String> kinds() throws Exception {
+    try (var c = connect(); var s = c.createStatement()) {
+      s.execute("SELECT set_config('medicuria.signin_cell','" + cell + "',false)");
+      var r = s.executeQuery("SELECT kind FROM medicuria_signin.audit ORDER BY occurred_at, kind");
+      var out = new java.util.ArrayList<String>();
+      while (r.next()) out.add(r.getString(1));
+      return out;
+    }
+  }
+
+  @Test void screenUnlocksWithTheOwnPinAndIsAudited() throws Exception {
+    UUID ref = readyRef("402917");
+    assertEquals(CredentialStore.UnlockOutcome.OK, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(60)));
+    assertTrue(kinds().contains("SCREEN_UNLOCKED"));
+    // Another person's PIN never unlocks this person's screen.
+    UUID other = readyRef("839172");
+    assertEquals(CredentialStore.UnlockOutcome.REFUSED, store.unlockScreen(cell, ref, "839172".toCharArray(), t0.plusSeconds(70)));
+    assertEquals(CredentialStore.UnlockOutcome.OK, store.unlockScreen(cell, other, "839172".toCharArray(), t0.plusSeconds(80)));
+  }
+
+  @Test void wrongPinsSignOutAfterTheHospitalsTriesAndCountTowardsTheAccountLockout() throws Exception {
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true, 2, 5), admin, "two tries for test");
+    UUID ref = readyRef("402917");
+    assertEquals(CredentialStore.UnlockOutcome.REFUSED, store.unlockScreen(cell, ref, "111111".toCharArray(), t0.plusSeconds(60)));
+    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "111112".toCharArray(), t0.plusSeconds(61)));
+    // Once signed out by the lock screen, even the right PIN does not unlock it: the person signs in again.
+    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(62)));
+    assertEquals(3, kinds().stream().filter("SCREEN_UNLOCK_DENIED"::equals).count());
+    // The two wrong PINs count in the sign-in failure counter: three wrong sign-ins more lock the account (lock_after 5).
+    for (int i = 0; i < 3; i++) store.signIn(cell, staffIdOf(ref), Method.PASSWORD, "wrong-password-x".toCharArray(), true, t0.plusSeconds(70 + i));
+    assertEquals(Outcome.LOCKED, store.signIn(cell, staffIdOf(ref), Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0.plusSeconds(80)).outcome());
+  }
+
+  @Test void aLockedPasswordOnlyOrUnknownAccountCannotUnlockTheScreen() throws Exception {
+    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, UUID.randomUUID(), "402917".toCharArray(), t0));
+    UUID ref = readyRef("402917");
+    store.adminSetPasswordOnly(cell, staffIdOf(ref), true, admin, "administrator powers");
+    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(60)));
+    UUID locked = readyRef("839172");
+    for (int i = 0; i < 5; i++) store.signIn(cell, staffIdOf(locked), Method.PASSWORD, "wrong-password-x".toCharArray(), true, t0.plusSeconds(100 + i));
+    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, locked, "839172".toCharArray(), t0.plusSeconds(120)));
+    assertEquals(CredentialStore.UnlockOutcome.REFUSED, store.unlockScreen(cell, ref, "".toCharArray(), t0.plusSeconds(130)));
+  }
+
+  @Test void screenLockSettingsAreStoredWithHistoryAndBounded() throws Exception {
+    assertEquals(3, store.settings(cell).screenUnlockTries());
+    assertEquals(5, store.settings(cell).idleLockMinutes());
+    store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true, 4, 10), admin, "ward computers");
+    assertEquals(4, store.settings(cell).screenUnlockTries());
+    assertEquals(10, store.settings(cell).idleLockMinutes());
+    assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, 0, 5));
+    assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, 3, 121));
+  }
+
+  private String staffIdOf(UUID ref) throws Exception {
+    try (var c = connect(); var s = c.createStatement()) {
+      s.execute("SELECT set_config('medicuria.signin_cell','" + cell + "',false)");
+      var r = s.executeQuery("SELECT staff_id FROM medicuria_signin.credentials WHERE user_ref='" + ref + "'");
+      assertTrue(r.next());
+      return r.getString(1);
+    }
+  }
 }

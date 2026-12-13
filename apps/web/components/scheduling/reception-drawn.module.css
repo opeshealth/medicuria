@@ -1,0 +1,25 @@
+/* Appointments as the owner's final reception drawing (FINAL-reception.html, appts(); rec_style.css), added beside the screen's own classes.
+   Drawing class -> here: .cx -> rdPage, .cx-head/.cx-title/.cx-mark/.cx-acts -> rdHead/rdTitle/rdMark/rdActs, .cx-tabs -> rdTabs, .cx-card -> rdCard,
+   .cx h2 -> .rdCard h2, .cx-tb -> .rdCard list-rows. Colours are tokens of the drawn values. Behaviour, fields and controls are the screen's own. */
+.rdPage{font-variant-numeric:tabular-nums;color:var(--text)}
+.rdHead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.rdTitle{display:flex;gap:12px;align-items:center;min-width:0}
+.rdTitle p{margin:0;color:var(--muted)}
+.rdHead .rdTitle h1{font-size:28px;line-height:1.2;margin:0;color:var(--navy)}
+.rdMark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.rdMark svg{width:24px;height:24px}
+.rdActs{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rdTabs{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:12px;flex-wrap:wrap;min-width:0}
+.rdTabs a{display:inline-flex;align-items:center;min-height:var(--control-height);border:0;background:none;border-bottom:3px solid transparent;margin-bottom:-2px;padding:0 14px;font-size:.875rem;font-weight:600;color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
+.rdTabs a[aria-current="page"]{color:var(--navy);border-bottom-color:var(--navy)}
+.rdTabs a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rdCard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;margin-bottom:12px}
+.rdCard h2{font-size:1.0625rem;margin:0 0 8px;color:var(--navy)}
+.rdCard :global(table.list-rows){padding:0 8px}
+/* .cx-bar, .cx-search, .cx-count: the drawn search box over a list (44px, the application control height, not the drawn 38px). */
+.rdBar{display:flex;gap:12px;align-items:center;padding:12px 0;flex-wrap:wrap}
+.rdSearch{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:0 10px;margin:0;max-width:420px;min-width:0;background:var(--surface)}
+.rdSearch svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.rdSearch input{border:0;outline:0;min-height:var(--control-height);width:100%;font:inherit;font-size:.875rem;background:none;padding:0}
+.rdSearch:focus-within{outline:2px solid var(--navy)}
+.rdCount{color:var(--muted);font-size:.8125rem;margin-left:auto}

@@ -8,8 +8,8 @@ import {imaging} from "../../lib/imaging/client";
 import {protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
 import {fromResult,idFrom,noteRevision,noteSteps,notSavedMessage,outcome,stepKey,type Outcome} from "./drawer-commands";
-import {Seal} from "../brand/Brand";
-import {showDate,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate} from "../../lib/facility-profile";
+import {PrintFooter,PrintLetterhead,PrintPatient,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {printElement} from "./print-document";
@@ -89,7 +89,7 @@ export function ConsultationDrawers({
  onImgSaved:(req:{requestId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;priority:string;lifecycleState:string;screeningState:string})=>void;
 }){
  const fr=locale==="fr";
- const facility=useFacilityProfile().values;
+ const head=usePrintLetterhead(locale);
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
 
@@ -501,25 +501,18 @@ export function ConsultationDrawers({
        </select>
       </label>
      </div>
-     <article className="cvw-doc-sheet" ref={printArea}>
-      <header className="cvw-doc-head">
-       <div className="cvw-doc-seal"><Seal size={64} id="chart-doc-seal"/></div>
-       <div className="cvw-doc-inst">
-        <strong>{facility.hospitalName??(fr?"Coordonnées de l’hôpital non configurées":"Hospital details not configured")}</strong>
-        {facility.address&&<span>{facility.address}</span>}
-        <span>{fr?"Département de Médecine Clinique · Dossier Patient Officiel":"Department of Clinical Medicine · Official Patient Record"}</span>
-        <span>{showDate(Date.now(),fr?"fr":"en")}</span>
-       </div>
-      </header>
-      <h3 className="cvw-doc-title">
-       {docKind==="summary"?(fr?"COMPTE RENDU DE CONSULTATION":"CLINICAL CONSULTATION SUMMARY"):(fr?"ORDONNANCE MÉDICALE":"MEDICAL PRESCRIPTION")}
-      </h3>
-      <dl className="cvw-doc-meta">
-       <div><dt>{fr?"Patient":"Patient"}</dt><dd>{patient.name}</dd></div>
-       <div><dt>{fr?"Référence":"MRN / Ref"}</dt><dd>{recordNumber(patient.patientId)}</dd></div>
-       <div><dt>{fr?"Âge / Sexe":"Age / Sex"}</dt><dd>{patient.age!=null?`${patient.age} ${fr?"ans":"yrs"}`:"—"} {patient.sex&&patient.sex!=="—"?`· ${patient.sex}`:""}</dd></div>
-       <div><dt>{fr?"Localisation":"Location"}</dt><dd>{patient.wardBed}</dd></div>
-      </dl>
+     <article className="cvw-doc-sheet mc-lh-paper" ref={printArea}>
+      {/* Universal letterhead (owner's drawing): hospital identity from the settings; the document's own title, patient lines and body are unchanged. */}
+      <PrintWatermark model={head}/>
+      <PrintLetterhead model={head} lang={locale}/>
+      <PrintTitle level="h3" lang={locale} date={showDate(Date.now(),fr?"fr":"en")} title={docKind==="summary"?(fr?"COMPTE RENDU DE CONSULTATION":"CLINICAL CONSULTATION SUMMARY"):(fr?"ORDONNANCE MÉDICALE":"MEDICAL PRESCRIPTION")}/>
+      <p className="cvw-doc-dept">{fr?"Département de Médecine Clinique · Dossier Patient Officiel":"Department of Clinical Medicine · Official Patient Record"}</p>
+      <PrintPatient lang={locale} rows={[
+       [fr?"Patient":"Patient",patient.name],
+       [fr?"Référence":"MRN / Ref",recordNumber(patient.patientId)],
+       [fr?"Âge / Sexe":"Age / Sex",(patient.age!=null?`${patient.age} ${fr?"ans":"yrs"}`:"—")+(patient.sex&&patient.sex!=="—"?` · ${patient.sex}`:"")],
+       [fr?"Localisation":"Location",patient.wardBed],
+      ]}/>
       {patient.allergies.length>0&&<p className="cvw-doc-allergy"><strong>{fr?"Allergies documentées":"Documented Allergies"}:</strong> {patient.allergies.join(", ")}</p>}
       <div className="cvw-doc-body">
        {docKind==="summary"&&<><strong>{fr?"Diagnostics actifs":"Active diagnoses"}</strong>
@@ -531,6 +524,7 @@ export function ConsultationDrawers({
        <span>{fr?"Document officiel scellé · Medicuria HIS · non valable sans signature.":"Official Sealed Hospital Document · Medicuria HIS · not valid without a signature."}</span>
        <span>{fr?"Signature du médecin praticien":"Attending Physician Signature"}: _______________________</span>
       </footer>
+      <PrintFooter model={head} lang={locale}/>
      </article>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>

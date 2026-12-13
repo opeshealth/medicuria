@@ -18,8 +18,10 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
-import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Printer,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
+import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,FilePen,FileText,Inbox,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,NotYet,PrintRow,drawnStyles,listIn,printButton,ofText,headAction} from "./NursePage";
+import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
 import {TaskAssignment} from "./TaskAssignment";
 import {MyNursingTasks} from "./MyNursingTasks";
@@ -37,7 +39,8 @@ type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const HANDOFF="synq.m10.worklist.encounter";
 const dict={
- en:{openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
+ en:{sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
+  openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
   ok:"Saved.",refused:"Action refused: ",invalid:"Check the entered values.",
   ward:"Ward",patient:"Patient",task:"Care task",assignee:"Assigned nurse",receiver:"Receiving nurse",
   empty:"No task is waiting.",overdue:"Overdue",onTime:"on time",due:"Due",status:"Status",priority:"Priority",assigned:"Assigned to",category:"Category",open:"Open care plan",
@@ -54,7 +57,8 @@ const dict={
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
- fr:{openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
+ fr:{sub01:"Ce que vous devez faire, et ce que vous avez demandé aux autres",sub04:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la feuille de relève",
+  openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
   ok:"Enregistré.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
   ward:"Service",patient:"Patient",task:"Tâche de soins",assignee:"Infirmier assigné",receiver:"Infirmier destinataire",
   empty:"Aucune tâche en attente.",overdue:"En retard",onTime:"dans les temps",due:"Échéance",status:"État",priority:"Priorité",assigned:"Assigné à",category:"Catégorie",open:"Ouvrir le plan de soins",
@@ -351,14 +355,17 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?unread(list.failure,()=>setTick(n=>n+1)):!list.rows?<StateMessage kind="loading" message={t.loading}/>:!list.rows.length?<StateMessage kind="empty" message={empty}/>:body(list.rows);
 
  const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
-  <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.patientName}</th><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
+  <div className={styles.tableWrap+" "+listIn}><table className={styles.table}><thead><tr><th>{t.patientName}</th><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
    <tbody>{rows.map(r=><tr key={str(r.taskId)}><td data-label={t.patientName}>{patientName(r.patientId)}</td><td data-label={t.category}>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td data-label={t.priority}>{display(r.priority)}{r.critical===true?" · "+t.critical:""}</td><td data-label={t.due}>{when(r.dueAt)}</td>
     <td data-label={t.status}>{display(r.status)}{r.verificationPending===true?" · "+t.toVerify:""}{" "}<strong>{r.overdue===true?t.overdue:r.overdue===false?t.onTime:""}</strong></td><td data-label={t.assigned}>{str(r.assignedTo)?t.isAssigned:t.unassigned}</td>
     <td><button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button></td></tr>)}</tbody></table></div>;
 
+ const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
-  <div className={styles.head}><div><h1>{t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
+   {(view==="M10-S01"||view==="M10-S03")&&!locked&&<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTask}</a>}
+   {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Pencil aria-hidden="true"/>{t.newHandover}</button>}
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
   <p className={styles.warning} role="note">{t.gated}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="gated"&&<div role="alert"><RefusalState kind="off"/></div>}
@@ -366,7 +373,6 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
  </>;
- const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const wipe=state==="gated"||state==="integrated"||state==="signin";
  useEffect(()=>{if(!wipe)return;loadingEpoch.current++;taskListEpoch.current++;setLoading(false);pending.current={};setTasks([]);setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,patient:"",encounter:"",task:"",plan:""}));},[wipe]);
  const revs=arr(planDoc?.revisions);
@@ -391,7 +397,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
- return <section className={styles.root} lang={lang} data-real-screen-id={view}>
+ return <section className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
   {head}
   {!locked?<section className={styles.context} aria-label={t.context}>
    {f.patient&&ok(f.patient)?<>
@@ -407,7 +413,11 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}><Eraser aria-hidden="true"/>{t.clear}</button></div>}
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
-  {view==="M10-S01"&&!locked&&<div className={styles.panel}>
+  {view==="M10-S01"&&!locked&&<div className={drawnStyles.kpis} data-nursing-kpis="">
+   {([[t.kForMe,source==="mine"&&state==="ready"&&!loading?tasks.length:null,ListChecks,""],[t.kToVerify,toVerify.rows?toVerify.rows.length:null,ClipboardCheck,"warn"],[t.kMissed,state==="ready"&&!loading?tasks.filter(r=>r.overdue===true).length:null,CircleAlert,"urg"],[t.kDone,null,CircleCheck,"ok"]] as const).map(([label,value,Icon,tone])=>
+    <div key={label} className={drawnStyles.kpi} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span><div><b>{value??"—"}</b><small>{value===null?label+" · "+DRAWN_TEXT[lang].notYet:label}</small></div></div>)}
+  </div>}
+  {view==="M10-S01"&&!locked&&<div className={styles.panel+" "+drawnStyles.listCard} data-drawn-list="">
    <p>{t.start}</p>
    <TabList idPrefix="nw-list" label={t.tabs} active={source} onChange={setSource} tabs={[
     {key:"mine",label:t.mine,count:source==="mine"&&state==="ready"&&!loading?tasks.length:undefined},
@@ -417,10 +427,13 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    {source==="verify"?side(toVerify,t.noVerify,rows=>taskTable(rows,row=>openContext(row,"M10-S03"),t.openTask)):<>
     {source==="ward"&&<div className={"form-stack "+styles.picker}><WardPicker id="nw-ward" value={f.ward} onChange={set("ward")} lang={lang} label={t.ward}/></div>}
     {source==="ward"&&!ok(f.ward)?<StateMessage kind="empty" message={t.wardFirst}/>:<>
-     {state==="ready"&&tasks.length>0&&<div className={styles.filters}>
-      <input type="search" className={styles.search} aria-label={t.search} placeholder={t.search} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/>
-      <label className={styles.check}><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/><span>{t.overdue} ({tasks.filter(r=>r.overdue===true).length})</span></label>
-      <label className={styles.check}><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/><span>{t.critical} ({tasks.filter(r=>r.critical===true).length})</span></label>
+     {state==="ready"&&tasks.length>0&&<div data-drawn-tools="">
+      <div className={drawnStyles.bar}><label className={drawnStyles.search}><Search aria-hidden="true"/><input type="search" aria-label={t.search} placeholder={t.search} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/></label><span className={drawnStyles.count} role="status">{ofText(lang,filteredTasks.length,tasks.length)}</span></div>
+      <div className={drawnStyles.chips} role="group" aria-label={t.search}>
+       <button type="button" className={drawnStyles.chip} aria-pressed={!overdueOnly&&!criticalOnly} onClick={()=>{setOverdueOnly(false);setCriticalOnly(false);}}><span>{t.allTasks}</span><em>{tasks.length}</em></button>
+       <button type="button" className={drawnStyles.chip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(v=>!v)}><span>{t.overdue}</span><em>{tasks.filter(r=>r.overdue===true).length}</em></button>
+       <button type="button" className={drawnStyles.chip} aria-pressed={criticalOnly} onClick={()=>setCriticalOnly(v=>!v)}><span>{t.critical}</span><em>{tasks.filter(r=>r.critical===true).length}</em></button>
+      </div>
      </div>}
      {loading?<StateMessage kind="loading" message={t.loading}/>:readFailure?unread(readFailure,()=>void reload()):state==="ready"?taskTable(filteredTasks,row=>openContext(row,"M10-S02")):null}
     </>}
@@ -428,6 +441,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    </TabPanel>
    <TaskAssignment initialWard={f.ward}/>
   </div>}
+  {view==="M10-S01"&&!locked&&<ChartGrid data-nursing-charts="">
+   <ChartCard title={t.byState}><Ring rows={[...tasks.reduce((m,r)=>{const k=display(r.status);m.set(k,(m.get(k)??0)+1);return m;},new Map<string,number>())] as ChartRow[]} label={t.byState} empty={t.empty}/></ChartCard>
+   <ChartCard title={t.byPerson}><NotYet lang={lang}/></ChartCard>
+  </ChartGrid>}
 
   {view==="M10-S02"&&!locked&&<div className={styles.panel}>
    <form className="form-stack" noValidate onSubmit={noSubmit}>
@@ -510,8 +527,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
   {view==="M10-S04"&&!locked&&<div className={styles.panel}>
    <p role="note">{t.handoverNote}</p>
-   <div className={styles.actions}><button type="button" className={styles.primaryAction} data-open-new-handover="" aria-haspopup="dialog" onClick={()=>setHandoverOpen(true)}><Plus aria-hidden="true"/>{t.newHandover}</button></div>
-   <h2>{t.inbox}{received.rows?` (${received.rows.length})`:""}</h2>
+   <h2>{t.inbox}{received.rows?` (${received.rows.length})`:""}</h2><p className={styles.muted}>{t.inboxSub}</p>
+   <PrintRow start><button type="button" className={printButton} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
    {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=>{
     const focused=focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
     const hPat=str(h.patientId),hEnc=str(h.encounterId);

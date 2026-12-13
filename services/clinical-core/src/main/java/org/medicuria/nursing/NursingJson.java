@@ -12,17 +12,24 @@ import java.util.*;
 public final class NursingJson {
  private NursingJson(){}
  static final int MAX_BYTES=32768,MAX_DEPTH=6,MAX_NODES=700,MAX_KEYS=24,MAX_STRING=1200;
- private static final class P{final String s;final int maxNodes;int i;int nodes;P(String s,int maxNodes){this.s=s;this.maxNodes=maxNodes;}}
+ private static final class P{final String s;final int maxNodes;final int maxKeys;final boolean decimals;int i;int nodes;P(String s,int maxNodes,int maxKeys,boolean decimals){this.s=s;this.maxNodes=maxNodes;this.maxKeys=maxKeys;this.decimals=decimals;}}
  public static Object parse(byte[] raw){
   return parse(raw,MAX_BYTES,MAX_NODES);
  }
  /** Roster snapshots have larger bounds than user-submitted clinical forms. */
- static Object parse(byte[] raw,int maxBytes,int maxNodes){
+ static Object parse(byte[] raw,int maxBytes,int maxNodes){return parse(raw,maxBytes,maxNodes,MAX_KEYS,false);}
+ /** V507 ward round: bodies that carry measured values (decimals such as a wound length in cm) and the hospital's ward-round settings (more keys per object). */
+ static final int RICH_NODES=4000,RICH_KEYS=100;
+ @SuppressWarnings("unchecked") static Map<String,Object> parseRichObject(byte[] raw){
+  Object o=parse(raw,MAX_BYTES,RICH_NODES,RICH_KEYS,true);if(!(o instanceof Map<?,?>))throw new IllegalArgumentException("object");return (Map<String,Object>)o;
+ }
+ /** Integers are Long; with decimals allowed, a fraction (no exponent, at most 6 places) is a BigDecimal. */
+ static Object parse(byte[] raw,int maxBytes,int maxNodes,int maxKeys,boolean decimals){
   if(raw==null||raw.length==0||raw.length>maxBytes)throw new IllegalArgumentException("size");
   String s;
   try{s=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();}
   catch(CharacterCodingException e){throw new IllegalArgumentException("utf8");}
-  P p=new P(s,maxNodes);ws(p);Object v=value(p,0);ws(p);
+  P p=new P(s,maxNodes,maxKeys,decimals);ws(p);Object v=value(p,0);ws(p);
   if(p.i!=s.length())throw new IllegalArgumentException("trailing");
   return v;
  }
@@ -40,7 +47,7 @@ public final class NursingJson {
    if(peek(p)=='}'){p.i++;return m;}
    while(true){
     ws(p);String k=str(p);ws(p);if(peek(p)!=':')throw new IllegalArgumentException("colon");p.i++;ws(p);
-    if(m.containsKey(k)||m.size()>=MAX_KEYS)throw new IllegalArgumentException("keys");
+    if(m.containsKey(k)||m.size()>=p.maxKeys)throw new IllegalArgumentException("keys");
     m.put(k,value(p,depth+1));ws(p);
     char d=peek(p);p.i++;if(d=='}')return m;if(d!=',')throw new IllegalArgumentException("separator");
    }
@@ -56,8 +63,12 @@ public final class NursingJson {
   if(p.s.startsWith("true",p.i)){p.i+=4;return Boolean.TRUE;}
   if(p.s.startsWith("false",p.i)){p.i+=5;return Boolean.FALSE;}
   if(p.s.startsWith("null",p.i)){p.i+=4;return null;}
-  int st=p.i;while(p.i<p.s.length()&&(Character.isDigit(p.s.charAt(p.i))||p.s.charAt(p.i)=='-'))p.i++;
+  int st=p.i;while(p.i<p.s.length()&&(Character.isDigit(p.s.charAt(p.i))||p.s.charAt(p.i)=='-'||(p.decimals&&p.s.charAt(p.i)=='.')))p.i++;
   String n=p.s.substring(st,p.i);
+  if(p.decimals&&n.indexOf('.')>=0){
+   if(!n.matches("-?(0|[1-9][0-9]{0,15})\\.[0-9]{1,6}"))throw new IllegalArgumentException("number");
+   return new java.math.BigDecimal(n);
+  }
   if(!n.matches("-?(0|[1-9][0-9]{0,15})"))throw new IllegalArgumentException("number");
   return Long.parseLong(n);
  }

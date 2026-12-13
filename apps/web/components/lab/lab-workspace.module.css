@@ -66,3 +66,28 @@
 .taskHeading{margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);overflow-wrap:anywhere;scroll-margin-block-start:var(--space-4)}
 .taskHeading:focus{outline:none}
 .taskHeading:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* The owner's laboratory drawing (13 Dec 2026), copied rule for rule: the page title (.page h2) and the line under it (.sub), the step
+   chips above a list (.bar .chip), the six-step flow (.steps) and the critical reminder (.w.r). Every colour is the drawing's own and
+   equals a shared token. */
+.drawnHead{display:grid;gap:0;min-width:0}
+.head .drawnHead h1{font-size:22px;line-height:normal;margin:0 0 4px}
+.drawnSub{margin:0;color:var(--muted);font-size:13px}
+.drawnSteps{display:flex;gap:4px;margin:0;padding:0;list-style:none}
+.drawnSteps li{flex:1;min-width:0;border-top:4px solid var(--border);padding-top:5px;font-size:11px;color:var(--muted);font-weight:600}
+.drawnSteps li[data-state="done"]{border-color:var(--success);color:var(--success)}
+.drawnSteps li[data-state="now"]{border-color:var(--navy);color:var(--navy)}
+.drawnWarn{display:flex;gap:9px;align-items:center;margin:0;border-radius:8px;padding:10px 12px;font-size:13px;background:var(--danger-bg);color:var(--danger)}
+.drawnWarn svg{flex:none;width:16px;height:16px;fill:none}
+.stack div.drawnBar{gap:8px;border-bottom:0;padding-bottom:0;align-items:center}
+.drawnBar [role="tab"]{height:32px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;line-height:normal;font-weight:600;gap:4px;white-space:nowrap}
+.drawnBar [role="tab"]:hover{border-color:var(--border-strong);background:var(--surface);filter:brightness(.95)}
+.drawnBar [role="tab"][aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+/* The count reads "(n)" after the step's name, as drawn; an urgent count keeps the danger colour on an unselected chip. */
+.drawnBar [role="tab"] span+span{min-width:0;height:auto;padding:0;border-radius:0;background:none;color:inherit;font:inherit}
+.drawnBar [role="tab"] span+span::before{content:"("}
+.drawnBar [role="tab"] span+span::after{content:")"}
+.drawnBar [role="tab"][aria-selected="false"] span+span[data-urgent="true"]{color:var(--danger)}
+.drawnBar [role="tab"][aria-selected="true"] span+span[data-urgent="true"]{background:none;color:inherit}
+@media(max-width:767px),(pointer:coarse){.drawnBar [role="tab"]{height:auto;min-height:48px;white-space:normal}.drawnSteps{flex-wrap:wrap}.drawnSteps li{flex:1 1 30%}}
+@media(forced-colors:active){.drawnBar [role="tab"][aria-selected="true"]{border:2px solid Highlight}.drawnSteps li[data-state="now"]{border-top-color:Highlight}}

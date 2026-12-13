@@ -292,4 +292,55 @@ class SignInHttpPgTest {
     assertEquals(200, redeem(code, REDEEM).statusCode(), "a refused redeem does not burn the code");
     assertEquals(400, redeem("nonsense", REDEEM).statusCode());
   }
+  // ---- screen lock over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml) ----------------------------------
+
+  private static final String UNLOCK = "unlock-secret-for-tests-only-9876543210";
+
+  private HttpResponse<String> unlock(String b, String secret, String userRef, String pin) throws Exception {
+    String body = "user_ref=" + enc(userRef) + "&pin=" + enc(pin);
+    return http.send(HttpRequest.newBuilder(URI.create(b + "/internal/unlock")).header("Authorization", "Bearer " + secret)
+        .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  @Test void screenUnlockIsOffWithoutItsSecretAndAnswersOnlyOkOrRefused() throws Exception {
+    // The pages' server of this test has no unlock secret: both addresses answer 404.
+    assertEquals(404, unlock(base, UNLOCK, UUID.randomUUID().toString(), "402917").statusCode());
+    assertEquals(404, http.send(HttpRequest.newBuilder(URI.create(base + "/internal/screen-lock-settings")).header("Authorization", "Bearer " + UNLOCK).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+    assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", REDEEM), "the unlock secret is not the redeem secret");
+    assertThrows(IllegalArgumentException.class, () -> new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", "short"));
+
+    var locking = new SignInServer(store, new SignInServer.Config(cell, RETURN, REDEEM, false, 20, "", UNLOCK), Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC));
+    String b = "http://127.0.0.1:" + locking.start("127.0.0.1", 0);
+    try {
+      String id = StaffId.format("PPH", ++seq);
+      UUID ref = UUID.randomUUID();
+      store.createAccount(cell, id, ref, "first-time-test-pw".toCharArray(), admin);
+      store.signIn(cell, id, CredentialStore.Method.PASSWORD, "first-time-test-pw".toCharArray(), true, Instant.parse("2026-12-09T08:00:00Z"));
+      assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, id, "first-time-test-pw".toCharArray(), "new-test-password-1".toCharArray(), "402917".toCharArray(), Instant.parse("2026-12-09T08:00:00Z")));
+
+      assertEquals(401, unlock(b, "wrong-secret", ref.toString(), "402917").statusCode(), "only the web server's secret");
+      assertEquals(401, unlock(b, REDEEM, ref.toString(), "402917").statusCode(), "the redeem secret does not open the lock screen");
+      assertEquals(400, unlock(b, UNLOCK, "PPH-000001-0", "402917").statusCode(), "the person is named by user_ref only");
+      var ok = unlock(b, UNLOCK, ref.toString(), "402917");
+      assertEquals(200, ok.statusCode());
+      assertEquals("{\"result\":\"ok\"}", ok.body());
+      assertEquals("no-store", ok.headers().firstValue("cache-control").orElse(""));
+      var wrong = unlock(b, UNLOCK, ref.toString(), "111111");
+      assertEquals(403, wrong.statusCode());
+      assertEquals("{\"result\":\"refused\",\"signOut\":false}", wrong.body(), "never why");
+      assertEquals(403, unlock(b, UNLOCK, ref.toString(), "111112").statusCode());
+      assertEquals("{\"result\":\"refused\",\"signOut\":true}", unlock(b, UNLOCK, ref.toString(), "111113").body(), "third wrong PIN: sign in again");
+      // Per person, at most UNLOCKS_PER_MINUTE attempts a minute, whatever address they come from.
+      UUID nobody = UUID.randomUUID();
+      for (int i = 0; i < SignInServer.UNLOCKS_PER_MINUTE; i++) unlock(b, UNLOCK, nobody.toString(), "402917");
+      assertEquals("{\"result\":\"refused\",\"signOut\":false}", unlock(b, UNLOCK, nobody.toString(), "402917").body());
+
+      var settings = http.send(HttpRequest.newBuilder(URI.create(b + "/internal/screen-lock-settings")).header("Authorization", "Bearer " + UNLOCK).GET().build(), HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, settings.statusCode());
+      assertEquals("{\"unlockTries\":3,\"idleMinutes\":5}", settings.body());
+      assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(b + "/internal/screen-lock-settings")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+    } finally {
+      locking.stop();
+    }
+  }
 }

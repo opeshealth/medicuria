@@ -1,4 +1,9 @@
 // Runs the actual consultation queue in Chromium with synthetic transport replies and the real style sheets.
+// Drawing 2026-12-13: the row's main action is Attend (START); Call, Call again, Record no answer, Finish, Triage and Remove are in the row's
+// "More" menu; the stage tabs are Waiting (waiting and called) and In consultation; a # column comes first.
+// The drawn columns (2026-12-13 rebuild): # · Patient · MRN · Reason for visit · Waiting time · Acuity · Action. There is no status column:
+// a called patient, a patient who left and a colleague's consultation are said under the waiting time. The drawn queue has no Refresh
+// button (it reads again every 15 seconds); a read "asked for" here is that read, with the pointer and the focus out of the list.
 // English at 1280px and French at 375px: call, no answer, reload, call again; a ticket that changed; a reply lost once and twice
 // (the identical request is repeated with the same command id); start consultation (the chart opens on the visit the answer names);
 // resume consultation for the clinician's own ticket; a colleague's consultation as a plain state; no sideways scroll.
@@ -14,7 +19,8 @@ import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import {createRequire} from "node:module";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath} from "node:url";
+
 // The hospital profile arrives after the first paint, so a time is read until it is the hospital's.
 const shows=async(cell,expected)=>{for(let i=0;i<60&&!expected.test(await cell.innerText());i++)await new Promise(r=>setTimeout(r,100));assert.match(await cell.innerText(),expected);};
 
@@ -104,41 +110,54 @@ try{
   await page.goto("http://127.0.0.1:"+server.address().port+"/"+lang);
   const rowOf=e=>page.locator('tr[data-entry="'+e.entryId+'"]');
   const inRow=(e,en,fr)=>rowOf(e).getByRole("button",{name:word(en,fr),exact:true});
+  // The row's "More" menu (a disclosure): opened when it is not already open. Only one row's menu is open at a time.
+  const moreOf=e=>rowOf(e).locator("[data-more]");
+  const openMore=async e=>{const b=moreOf(e);if(await b.getAttribute("aria-expanded")!=="true")await b.click();await rowOf(e).locator("[data-more-menu]").waitFor();};
+  const stageTab=key=>page.locator('[data-tab-key="'+key+'"]');
   const order=()=>page.locator("tr[data-entry]").evaluateAll(rows=>rows.map(r=>r.dataset.entry));
   const ids=(...list)=>list.map(e=>e.entryId);
-  const refresh=page.getByRole("button",{name:word("Refresh","Actualiser"),exact:true});
   const held=page.locator("[data-queue-held]"),showChanges=page.getByRole("button",{name:word("Show changes","Afficher les changements"),exact:true});
   const status=page.locator("[data-queue-status]"),refusal=kind=>page.locator('[data-queue-refusal="'+kind+'"]');
   // A read with no click and no key: what the 15-second refresh does, without moving the pointer or the focus.
   const quietRefresh=async()=>{const before=reads;await page.evaluate(()=>window.dispatchEvent(new Event("online")));while(reads===before)await page.waitForTimeout(20);await page.waitForTimeout(80);};
-  const readAgain=async()=>{const before=reads;await refresh.click();while(reads===before)await page.waitForTimeout(20);await page.waitForTimeout(80);};
+  const readAgain=async()=>{await page.mouse.move(0,0);await page.evaluate(()=>document.activeElement?.blur?.());await quietRefresh();};
 
   // 7. Names still loading: the row says so (never "Name not known"). Commands wait unless the row already identifies the patient
   //    by the day's queue number; reading the triage record does not wait. The wait shown is the server's count.
   await rowOf(B).waitFor();
   assert.equal(await page.locator('[data-name="loading"]').count(),2);
-  assert.equal(await rowOf(B).locator("td").first().innerText().then(text=>text.trim()),word("Loading name…","Chargement du nom…"));
-  assert.match(await rowOf(A).locator("td").first().innerText(),phone?/Chargement du nom…\s+N°\s7 · 36 ans/:/Loading name…\s+No\. 7 · 36 yrs/);
+  assert.match(await rowOf(A).locator("td").first().innerText(),/^\s*1\s*$/,"the # column numbers the rows");
+  assert.equal(await rowOf(B).locator("td").nth(1).innerText().then(text=>text.trim()),word("Loading name…","Chargement du nom…"));
+  assert.match(await rowOf(A).locator("td").nth(1).innerText(),phone?/Chargement du nom…\s+N°\s7 · 36 ans/:/Loading name…\s+No\. 7 · 36 yrs/);
   assert.equal(await page.getByText(word("Name not known","Nom inconnu")).count(),0);
-  assert.ok(await inRow(A,"Call","Appeler").isEnabled(),"the queue number identifies the patient while the name loads");
-  for(const [en,fr] of [["Call","Appeler"],["Start consultation","Commencer la consultation"]])assert.ok(await inRow(B,en,fr).isDisabled(),en+" waits for the name");
+  assert.ok(await inRow(A,"Attend","Recevoir").isEnabled(),"the queue number identifies the patient while the name loads");
+  await openMore(A);
+  assert.ok(await inRow(A,"Call","Appeler").isEnabled());
+  await openMore(B);
+  assert.equal(await rowOf(A).locator("[data-more-menu]").count(),0,"one menu open at a time");
+  for(const [en,fr] of [["Call","Appeler"],["Attend","Recevoir"]])assert.ok(await inRow(B,en,fr).isDisabled(),en+" waits for the name");
   assert.ok(await rowOf(B).getByRole("button",{name:/^(Remove|Retirer)/}).isDisabled());
   assert.ok(await rowOf(B).getByRole("button",{name:/^Triage/}).isEnabled());
-  assert.match(await rowOf(A).locator("td").nth(1).innerText(),/1 h 35 min/);assert.match(await rowOf(B).locator("td").nth(1).innerText(),/12 min/);
+  assert.ok(await moreOf(B).isEnabled(),"the More button itself never waits");
+  assert.match(await rowOf(A).locator("td").nth(4).innerText(),/1 h 35\s*min/);assert.match(await rowOf(B).locator("td").nth(4).innerText(),/12\s*min/);
   openGate();
   await rowOf(B).getByText(names[B.patientId]).waitFor();
   assert.equal(await page.locator('[data-name="read"]').count(),2);
   assert.ok(await inRow(B,"Call","Appeler").isEnabled());
-  // The buttons are named by their words and described by the patient's name; the two small ones carry the name in their own.
+  // The buttons are named by their words and described by the patient's name; the small ones (More, Triage, Remove) carry the name in their own.
   assert.equal(await inRow(B,"Call","Appeler").evaluate(b=>document.getElementById(b.getAttribute("aria-describedby")).textContent),names[B.patientId]);
+  assert.equal(await inRow(B,"Attend","Recevoir").evaluate(b=>document.getElementById(b.getAttribute("aria-describedby")).textContent),names[B.patientId]);
+  assert.equal(await moreOf(B).getAttribute("aria-label"),word("More actions: ","Plus d’actions\u00a0: ")+names[B.patientId]);
+  await openMore(A);
   assert.equal(await rowOf(A).getByRole("button",{name:word("Triage: Awa Synthetic","Triage\u00a0: Awa Synthetic"),exact:true}).count(),1);
   await readAgain();await readAgain();
   assert.deepEqual(nameReads,{[A.patientId]:1,[B.patientId]:1},"a name already read is not read again at each refresh");
-  assert.equal(await page.locator('[data-consultation-queue] button:not([role="tab"])').evaluateAll(all=>all.filter(b=>!b.closest("dialog")&&(!b.textContent.trim()||!b.querySelector("svg"))).length),0,"every button of the queue has an icon and its words");
+  assert.equal(await page.locator('[data-consultation-queue] button:not([role="tab"])').evaluateAll(all=>all.filter(b=>!b.closest("dialog")&&!b.textContent.trim()).length),0,"every button of the queue has its words (shown, or kept for assistive technology where the drawing shows a sign)");
+  assert.equal(await page.locator('[data-consultation-queue] [data-more-menu] button').evaluateAll(all=>all.filter(b=>!b.querySelector("svg")).length),0,"every item of the More menu has its icon");
 
   // 8. The pointer is on a row when the queue changes (an emergency arrives, the order changes): no row moves, none is inserted.
   //    A line says what waits; "Show changes" lays the list out again and the focus goes to the status line.
-  await rowOf(B).locator("td").first().hover();
+  await rowOf(B).locator("td").nth(1).hover();
   const topBefore=await rowOf(A).evaluate(r=>r.getBoundingClientRect().top);
   queue=[C,B,A];
   await quietRefresh();
@@ -148,7 +167,7 @@ try{
   assert.equal(await rowOf(A).evaluate(r=>r.getBoundingClientRect().top),topBefore,"the line that announces the change moves no row");
   assert.match(await held.innerText(),phone?/La file a changé\.\s+Nouveaux patients\s: 1 \(urgences\s: 1\) · Ordre modifié/:/The queue has changed\.\s+New patients: 1 \(emergencies: 1\) · Order changed/);
   assert.equal(await held.getAttribute("data-tone"),"urgent");
-  assert.match(await page.locator('[data-tab-key="all"]').innerText(),/3/,"the stage counts follow the latest read");
+  assert.match(await stageTab("waiting").innerText(),/3/,"the stage counts follow the latest read");
   await showChanges.click();
   await rowOf(C).waitFor();
   assert.deepEqual(await order(),ids(C,B,A));
@@ -156,18 +175,19 @@ try{
   assert.equal(await status.innerText(),word("The queue is up to date.","La file est à jour."));
   assert.ok(await status.evaluate(line=>document.activeElement===line),"the focus is on the status line");
   assert.equal(await rowOf(C).getAttribute("data-emergency"),"true");
-  assert.match(await rowOf(C).locator("td").nth(2).innerText(),phone?/Urgence\s+Immédiat\s+Paiement non validé/:/Emergency\s+Immediate\s+Payment not cleared/);
-  assert.equal(await rowOf(B).locator("td").nth(2).innerText().then(text=>text.trim()),word("Priority not set","Priorité non définie"));
-  assert.equal(await rowOf(B).locator("td").nth(3).innerText().then(text=>text.trim()),word("Waiting","En attente"));
+  assert.match(await rowOf(C).locator("td").nth(5).innerText(),phone?/Urgence\s+Immédiat\s+Paiement non validé/:/Emergency\s+Immediate\s+Payment not cleared/);
+  assert.equal(await rowOf(B).locator("td").nth(5).innerText().then(text=>text.trim()),word("Priority not set","Priorité non définie"));
+  assert.match(await rowOf(B).locator("td").nth(4).innerText().then(text=>text.trim()),/^\d+\s*min$/,"a waiting patient shows the waiting time only");
+  assert.deepEqual(await page.locator("tr[data-entry] td[data-number]").allInnerTexts().then(all=>all.map(x=>x.trim())),["1","2","3"]);
 
   // 9. The keyboard focus is in the list when a patient leaves the queue: the row stays where it is, says so, and offers nothing.
   await page.mouse.move(0,0);
-  await inRow(A,"Call","Appeler").focus();
+  await inRow(A,"Attend","Recevoir").focus();
   queue=[C,A];
   await quietRefresh();
   await page.waitForFunction(id=>document.querySelector('tr[data-entry="'+id+'"]')?.hasAttribute("data-gone"),B.entryId);
   assert.deepEqual(await order(),ids(C,B,A));
-  assert.match(await rowOf(B).locator("td").nth(3).innerText(),phone?/N’est plus dans cette file/:/No longer in this queue/);
+  assert.match(await rowOf(B).locator("td").nth(4).innerText(),phone?/N’est plus dans cette file/:/No longer in this queue/);
   assert.equal(await rowOf(B).getByRole("button").count(),0);
   assert.match(await held.innerText(),phone?/Sortis ou passés à une autre étape\s: 1/:/Left or changed stage: 1/);
   await showChanges.click();
@@ -178,10 +198,13 @@ try{
   //     shows since when, not a waiting time that keeps counting.
   Object.assign(A,{state:"IN_CONSULTATION",revision:A.revision+1,startedBy:ME,startedAt:"2026-01-01T10:42:00Z",encounterId:VISIT});
   await readAgain();
+  // A patient being seen is under "In consultation"; Finish is in the row's More menu, which stays open behind the question.
+  await stageTab("in_consultation").click();
   const finish=inRow(A,"Finish","Terminer"),dialog=page.getByRole("dialog");
+  await openMore(A);
   await finish.waitFor();
-  await shows(rowOf(A).locator("td").nth(1),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
-  assert.doesNotMatch(await rowOf(A).locator("td").nth(1).innerText(),/\d min/);
+  await shows(rowOf(A).locator("td").nth(4),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
+  assert.doesNotMatch(await rowOf(A).locator("td").nth(4).innerText(),/\d\s*min/);
   await finish.click();
   await dialog.waitFor();
   assert.match(await dialog.innerText(),phone?/Terminer cette consultation\s\?[\s\S]*Awa Synthetic/:/Finish this consultation\?[\s\S]*Awa Synthetic/);
@@ -195,28 +218,38 @@ try{
   await rowOf(A).waitFor({state:"detached"});
   assert.deepEqual(sent.map(b=>b.action),["COMPLETE"]);
   assert.equal(await status.innerText(),word("Consultation finished for Awa Synthetic.","Consultation terminée pour Awa Synthetic."));
+  // The In consultation list is now empty: the focus goes to the status line. Under Waiting the next patient's Attend leads the row.
+  assert.deepEqual(await order(),[]);
+  await page.waitForFunction(()=>document.activeElement?.matches("[data-queue-status]"));
+  await stageTab("waiting").click();
   assert.deepEqual(await order(),ids(C));
-  await page.waitForFunction(id=>document.activeElement?.closest("tr")?.dataset.entry===id&&document.activeElement.hasAttribute("data-main"),C.entryId);
+  assert.equal(await rowOf(C).locator("[data-main]").innerText().then(text=>text.trim()),word("Attend","Recevoir"));
 
   // 11. One sentence per refusal. A colleague has just started this patient: said as such, and the row becomes a plain state.
   next={status:409,code:"state_conflict",meanwhile:()=>Object.assign(C,{state:"IN_CONSULTATION",revision:C.revision+1,startedBy:COLLEAGUE,startedAt:new Date().toISOString(),encounterId:VISIT})};
+  await openMore(C);
   await inRow(C,"Call","Appeler").click();
   await refusal("taken").waitFor();
+  //     The colleague's consultation is under "In consultation", as a plain state.
+  await stageTab("in_consultation").click();
   assert.match(await refusal("taken").innerText(),phone?/Un collègue vient de commencer la consultation de Che Synthetic/:/A colleague has just started the consultation for Che Synthetic/);
   assert.equal(await rowOf(C).locator("[data-with-colleague]").count(),1);
   assert.equal(await rowOf(C).getByRole("button",{name:/^(Call|Appeler|Start|Commencer|Resume|Reprendre|Finish|Terminer)/}).count(),0);
   //     Not allowed for this person (the web layer answers 404 for the service's 403 as well): the sentence covers both, and blames nobody.
   Object.assign(C,{state:"WAITING",revision:C.revision+1,startedBy:null,startedAt:null,encounterId:null});
   await readAgain();
+  await stageTab("waiting").click();
   next={status:404,code:"not_found"};
+  await openMore(C);
   await inRow(C,"Call","Appeler").click();
   await refusal("denied").waitFor();
   assert.match(await refusal("denied").innerText(),phone?/«\sAppeler\s» ne vous est pas possible pour Che Synthetic/:/“Call” is not available to you for Che Synthetic/);
   assert.equal(await refusal("taken").count(),0,"one message at a time");
 
-  // 12. The removal form: the focus goes to the reason, an empty reason is said next to the field, Escape closes it and returns the
-  //     focus to Remove. The field is 16px, so a phone does not zoom into it.
+  // 12. The removal form (from the row's More menu): the focus goes to the reason, an empty reason is said next to the field, Escape
+  //     closes it and returns the focus to the row's More button. The field is 16px, so a phone does not zoom into it.
   const remove=rowOf(C).getByRole("button",{name:/^(Remove|Retirer)/});
+  await openMore(C);
   await remove.click();
   const reason=rowOf(C).getByRole("textbox");
   await reason.waitFor();
@@ -228,14 +261,17 @@ try{
   await sideways("removal form");
   await reason.press("Escape");
   await reason.waitFor({state:"detached"});
-  assert.ok(await remove.evaluate(b=>document.activeElement===b),"the focus returns to Remove");
+  assert.ok(await moreOf(C).evaluate(b=>document.activeElement===b),"the focus returns to the row's More button");
+  assert.equal(await moreOf(C).getAttribute("aria-expanded"),"false");
 
   // 13. The layout, with the longest labels of each language, at the room a phone, a tablet and a desktop really give the list.
   //     No sideways scroll, no word or time cut in two, no button outside its row or over another, row controls at their height.
   Object.assign(C,{state:"CALLED",revision:C.revision+1,calledAt:new Date().toISOString()});
   queue=[C,ticket("d",{state:"IN_CONSULTATION",startedBy:COLLEAGUE,startedAt:"2026-01-01T10:42:00Z",encounterId:VISIT,patientId:B.patientId,waitedMinutes:40}),ticket("e",{patientId:A.patientId,queueNumber:"A-012",waitedMinutes:5})];
   await readAgain();
-  await page.locator("[data-with-colleague]").waitFor();
+  // Measured under Waiting (C called, e waiting: one Attend each); the colleague's consultation d is under In consultation.
+  await page.locator('tr[data-entry^="e1111111"]').waitFor();
+  assert.match(await stageTab("in_consultation").innerText(),/1/);
   for(const width of [320,375,516,768,772,948,1024,1200,1280,1440]){
    await page.setViewportSize({width,height:900});
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
@@ -290,7 +326,7 @@ try{
   await section.getByRole("button",{name:word("Try again","Réessayer"),exact:true}).click();
   await rowOf(C).waitFor();
   next={status:401,code:"unauthenticated",meanwhile:()=>{queueStatus=401;}};
-  await inRow(C,"Start consultation","Commencer la consultation").click();
+  await inRow(C,"Attend","Recevoir").click();
   await page.locator('[data-queue-state="login"]').waitFor();
   assert.match(await section.innerText(),phone?/Votre session a expiré\s: rien n’a été enregistré\. Reconnectez-vous, puis refaites l’action\./:/Your session has ended, so nothing was recorded\. Sign in again, then repeat the action\./);
   assert.equal(await page.locator("tr[data-entry]").count(),0,"no patient stays on screen after the session ended");
@@ -366,16 +402,21 @@ try{
    }
    return m.filled.length;
   };
-  const missed=button("Record no answer","Noter l’absence de réponse"),start=button("Start consultation","Commencer la consultation");
+  const missed=button("Record no answer","Noter l’absence de réponse"),start=button("Attend","Recevoir");
   const recall=button("Call again","Rappeler");
+  // The row's "More" menu holds Call, Call again and Record no answer; it is opened when it is not already open.
+  const more=page.locator("[data-more]");
+  const openMore=async()=>{if(await more.getAttribute("aria-expanded")!=="true")await more.click();await page.locator("[data-more-menu]").waitFor();};
+  const stageTab=key=>page.locator('[data-tab-key="'+key+'"]');
 
-  // 1. Call, no answer, reload, call again offered. While waiting, "Call" is the filled button and the direct start stays available.
-  await button("Call","Appeler").waitFor();
+  // 1. Call, no answer, reload, call again offered. While waiting, "Attend" is the filled button; Call is in the More menu.
+  await start.waitFor();
   assert.equal(await layout("waiting"),1);assert.equal(await start.count(),1);
-  await button("Call","Appeler").click();await missed.click();
-  await recall.waitFor();
+  await openMore();await button("Call","Appeler").click();
+  await openMore();await missed.click();
+  await openMore();await recall.waitFor();
   assert.equal(await missed.count(),0);
-  await page.reload();await recall.waitFor();
+  await page.reload();await openMore();await recall.waitFor();
 
   // 2. A colleague changed the ticket: the action is refused as stale, the queue is read again and the person is told the list changed.
   row.revision++;
@@ -384,13 +425,14 @@ try{
   await alerts.filter({hasText:word("The queue changed before your action was recorded","La file a changé avant l’enregistrement de votre action")}).waitFor();
   assert.ok(reads>readsBefore,"the queue is read again after a stale revision");
   assert.equal(sent.at(-1).expectedRevision,row.revision-1);
+  await openMore();
   assert.equal(await recall.count(),1,"nothing was recorded");
 
   // 3. The reply is lost twice: one automatic retry, then "Try again"; all three requests are the identical command.
   lose=2;
   await recall.click();
   const noReply=page.locator("[data-queue-no-reply]");
-  await noReply.waitFor();await missed.waitFor();
+  await noReply.waitFor();await openMore();await missed.waitFor();
   assert.match(await noReply.innerText(),phone?/La réponse n’est pas arrivée\s: on ne sait pas encore si «\sRappeler\s» a été enregistré pour Synthetic patient/:/The answer did not arrive, so it is not known yet whether “Call again” was recorded for Synthetic patient/);
   await layout("no reply");
   await noReply.getByRole("button",{name:word("Try again","Réessayer"),exact:true}).click();
@@ -412,7 +454,8 @@ try{
   assert.equal(chart.href,(await import("../apps/web/lib/app-shell/workforce-routes.mjs")).screenPath("M05-S01"));
   assert.equal(await alerts.count(),0,"a lost reply never reads as a refusal");
 
-  // 5. The clinician's own consultation: "Resume consultation" is the one filled action and carries the ticket to the chart.
+  // 5. The clinician's own consultation, under "In consultation": "Resume consultation" is the one filled action and carries the ticket to the chart.
+  await stageTab("in_consultation").click();
   await resume.waitFor();
   assert.equal(await start.count(),0);assert.equal(await missed.count(),0);
   assert.equal(await layout("in consultation"),1);
@@ -425,12 +468,14 @@ try{
   //    reader's language only: a title the directory stores in English is not put inside a French sentence. The start time is in its own column.
   row.startedBy=COLLEAGUE;
   await page.reload();
+  await stageTab("in_consultation").click();
   const colleague=page.locator("[data-with-colleague]");
   await colleague.filter({hasText:"Synthetic colleague"}).waitFor();
   assert.match(await colleague.innerText(),phone?/^Avec un autre clinicien\s: Synthetic colleague$/:/^With another clinician: Synthetic colleague \(General practitioner\)$/);
-  await shows(page.locator("tr[data-state='IN_CONSULTATION'] td").nth(1),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
+  await shows(page.locator("tr[data-state='IN_CONSULTATION'] td").nth(4),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
   assert.equal(await resume.count(),0);assert.equal(await start.count(),0);
-  assert.equal(await button("Finish","Terminer").count(),0);
+  await openMore();
+  assert.equal(await button("Finish","Terminer").count(),0,"the More menu of a colleague's consultation holds no Finish");
   assert.equal(await layout("with a colleague"),0);
 
   assert.deepEqual(sent.map(b=>b.action),["CALL","NO_ANSWER","CALL","CALL","CALL","CALL","START","START"]);

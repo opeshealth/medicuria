@@ -1,7 +1,7 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck} from "lucide-react";
+import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
 import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
@@ -29,12 +29,14 @@ const T={
   healthId:"Health ID",phone:"Phone",payer:"Payer",thisVisit:"This visit",arrived:"Arrived",priority:"Triage priority",doctor:"Doctor",
   notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
   allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
+  fullRecord:"Full record",moreAllergies:"+{n} more",
   problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read",synthetic:"Synthetic"},
  fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
   years:"ans",est:"estimé",born:"né(e) le",record:"Dossier",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
   healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
   notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
   allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
+  fullRecord:"Dossier complet",moreAllergies:"+{n} autres",
   problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu",synthetic:"Synthétique"},
 } as const;
 
@@ -103,6 +105,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   }catch{if(live)setVisit({phase:"unavailable"});}
  })();return()=>{live=false;};},[patientId,encounterId,entryId]);
 
+ const [full,setFull]=useState(false),detailsId=useId();
  const qr=useMemo(()=>{
   const payload=patientQrPayload(patientId);if(!payload)return null;
   const code=qrcode(0,"M");code.addData(payload);code.make();return code.createDataURL(4,0);
@@ -136,14 +139,32 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   :blood.value.kind==="conflict"?<span className={styles.warn}><AlertTriangle aria-hidden="true"/>{t.groupConflict}</span>
   :<span className={styles.warn}>{t.notTyped}</span>;
 
- return <section className={styles.card} aria-label={t.card} data-patient-summary-card>
+ // FINAL-doctor.html (13 Dec): the patient band (avatar, name, the facts line, the allergy pill, Full record). Everything the card held before
+ // opens under the band with Full record; the allergy state is always in the band.
+ const list=allergies??[];
+ const allergyPill=allergyState===""?<span className={styles.pill} data-tone="urgent"><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</span>
+  :list.length>0?<span className={styles.pill} data-tone="urgent"><AlertTriangle aria-hidden="true"/>{t.allergy}: {list[0].label}{list[0].high?` (${t.highRisk})`:""}{list.length>1?" "+t.moreAllergies.replace("{n}",String(list.length-1)):""}</span>
+  :allergies&&allergyState==="NO_KNOWN_ALLERGIES"?<span className={styles.pill} data-tone="good"><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</span>
+  :allergies&&allergyState==="NOT_ASSESSED"?<span className={styles.pill} data-tone="warning"><Activity aria-hidden="true"/>{t.allergyNotAssessed}</span>
+  :<span className={styles.pill}>{t.allergy}: {t.loading}</span>;
+ return <section className={styles.card} aria-label={t.card} data-patient-summary-card data-full={full||undefined}>
+  <div className={styles.band}>
+   <span className={styles.avatar} aria-hidden="true"><User/></span>
+   <div className={styles.bandText}>
+    <h2 className={styles.bandName}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}</h2>
+    <span className={styles.bandFacts}>{[facts,stage?stateLabel(stage,lang):""].filter(Boolean).join(" · ")}</span>
+   </div>
+   {allergyPill}
+   <span className={styles.bandSpace}/>
+   <button type="button" className={styles.bandButton} aria-expanded={full} aria-controls={detailsId} onClick={()=>setFull(x=>!x)}><User aria-hidden="true"/>{t.fullRecord}</button>
+  </div>
+  {full&&<div id={detailsId} className={styles.details}>
   <div className={styles.photo}>
    <div className={styles.portrait} role="img" aria-label={t.photo+": "+name}><span aria-hidden="true">{initials(d?.legalName??nameHint)}</span></div>
    <button type="button" className={"button-secondary "+styles.photoButton} aria-expanded={photoNote} aria-label={t.addPhoto} onClick={()=>setPhotoNote(x=>!x)}><Camera aria-hidden="true"/>{t.addPhotoShort}</button>
   </div>
   <div className={styles.main}>
-   <h2 className={styles.name}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}{stage&&<span className={styles.stage} data-stage={stage}><span className={styles.dot} aria-hidden="true"/>{stateLabel(stage,lang)}</span>}</h2>
-   {facts&&<p className={styles.facts}>{facts}</p>}
+   {stage&&<p className={styles.name}><span className={styles.stage} data-stage={stage}><span className={styles.dot} aria-hidden="true"/>{stateLabel(stage,lang)}</span></p>}
    {photoNote&&<p className={styles.note} role="status">{t.photoLater}</p>}
    <dl className={styles.grid}>
     <div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>
@@ -169,5 +190,6 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    <img src={qr} alt={t.qrAlt} width={84} height={84}/>
    <figcaption>{t.scan}</figcaption>
   </figure>}
+  </div>}
  </section>;
 }

@@ -33,7 +33,9 @@ public final class SignInMain {
     var config = new SignInServer.Config(cell, need("MEDICURIA_SIGNIN_RETURN_URL"),
         need("MEDICURIA_SIGNIN_REDEEM_SECRET"), "1".equals(System.getenv("MEDICURIA_SIGNIN_TRUST_FORWARDED")),
         Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")),
-        System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""));
+        System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""),
+        // The web server's back-channel secret for the screen lock; unset leaves the lock-screen addresses off.
+        System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
     int port = new SignInServer(store, config, Clock.systemUTC()).start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
   }

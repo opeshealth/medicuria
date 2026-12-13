@@ -1,5 +1,6 @@
 "use client";
-import {ArrowRight,Check,X} from "lucide-react";
+import {ArrowRight,Check,ShieldCheck,X} from "lucide-react";
+import drawn from "./drawn.module.css";
 import {useState} from "react";
 import type {ReactNode} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
@@ -64,18 +65,18 @@ export function ApprovalsScreen() {
  };
  const sections = [can("m19:discount_approve"), can("m19:refund_approve"), can("m19:shift_approve"), can("m19:issue"), can("m19:dispute_resolve"), can("m19:config_approve")];
  return <>
-  <section className={styles.panel} aria-labelledby="ap-t"><h2 id="ap-t">{t("approvals.title")}</h2><p className={styles.hint}>{t("approvals.note")}</p>
+  <section className={styles.panel} aria-labelledby="ap-t"><h2 id="ap-t">{t("approvals.title")}</h2><p className={drawn.note}><ShieldCheck aria-hidden="true"/><span>{t("approvals.note")}</span></p>
    {!sections.some(Boolean) && <p className={styles.notice}>{t("approvals.nothingForYou")}</p>}</section>
 
   {can("m19:discount_approve") && <section className={styles.panel} aria-labelledby="ap-d"><h2 id="ap-d">{t("approvals.discounts")}</h2>
    {discounts.loading ? <Loading/> : discounts.failure ? <FailureView failure={discounts.failure} onRetry={discounts.reload}/> : (discounts.data ?? []).length === 0 ? <Empty/> :
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("approvals.discountsNote")}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className={styles.hint}>{t("approvals.discountsNote")}</caption>
      <thead><tr><th scope="col">{t("s04.patient")}</th><th scope="col">{t("s02.code")}</th><th scope="col" className={styles.num}>{t("approvals.gross")}</th><th scope="col" className={styles.num}>{t("s02.discountAmount")}</th><th scope="col">{t("s02.discountBasis")}</th><th scope="col">{t("approvals.requested")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(discounts.data ?? []).map(d => {const mine = d.requestedByMe === true || d.capturedByMe === true; return <tr key={d.chargeId}>
-      <td>{names(d.patientRef)}</td><td>{d.description || d.chargeCode} × {d.quantity}</td>
+      <td data-primary>{names(d.patientRef)}</td><td>{d.description || d.chargeCode} × {d.quantity}</td>
       <td className={styles.num}><Money minor={Number(d.unitPriceMinor) * Number(d.quantity)} currency={d.currency}/></td>
-      <td className={styles.num}><Money minor={d.discountRequestedMinor} currency={d.currency}/></td><td>{d.discountRequestBasis}</td><td><When value={d.requestedAt}/></td>
-      <td>{mine ? <span className={styles.hint}>{t(d.requestedByMe ? "approvals.yourRequest" : "approvals.yourCharge")}</span> : <div className={styles.row}>
+      <td className={styles.num}><Money minor={d.discountRequestedMinor} currency={d.currency}/></td><td>{d.discountRequestBasis}</td><td data-time><When value={d.requestedAt}/></td>
+      <td data-action>{mine ? <span className={styles.hint}>{t(d.requestedByMe ? "approvals.yourRequest" : "approvals.yourCharge")}</span> : <div className={styles.row}>
        <button type="button" className={styles.btn} disabled={act.busy} onClick={() => { act.clear(); setNote(""); setDlg({decision: "APPROVE", row: d}); }}><Check aria-hidden="true"/>{t("approvals.approveDiscount")}</button>
        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={act.busy} onClick={() => { act.clear(); setNote(""); setDlg({decision: "REJECT", row: d}); }}><X aria-hidden="true"/>{t("approvals.rejectDiscount")}</button></div>}</td></tr>;})}</tbody></table></div>}
   </section>}

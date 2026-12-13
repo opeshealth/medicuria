@@ -2,7 +2,7 @@
   "version": "1.1",
   "source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
   "status": "specified_only",
-  "total_screens": 272,
+  "total_screens": 273,
   "screen_register": [
     {
       "id": "G-S01",
@@ -423,6 +423,18 @@
       "primary_action": "Authorize discharge",
       "slug": "admissions/discharge-authorization",
       "path": "/workforce/admissions/discharge-authorization"
+    },
+    {
+      "id": "M04-S08",
+      "module": "M04",
+      "name": "Ward round",
+      "en": "Ward round",
+      "fr": "Tournée du service",
+      "layout": "L",
+      "data_input_groups": "beds, allergies, checks that fit the admission, readings, doctor's review",
+      "primary_action": "See patient",
+      "slug": "admissions/ward-round",
+      "path": "/workforce/admissions/ward-round"
     },
     {
       "id": "M05-S01",
@@ -3697,6 +3709,18 @@
       "path": "/workforce/admissions/discharge-authorization"
     },
     {
+      "id": "M04-S08",
+      "module": "M04",
+      "name": "Ward round",
+      "en": "Ward round",
+      "fr": "Tournée du service",
+      "layout": "L",
+      "data_input_groups": "beds, allergies, checks that fit the admission, readings, doctor's review",
+      "primary_action": "See patient",
+      "slug": "admissions/ward-round",
+      "path": "/workforce/admissions/ward-round"
+    },
+    {
       "id": "M05-S01",
       "module": "M05",
       "name": "Clinical workspace",
@@ -6961,6 +6985,18 @@
       "primary_action": "Authorize discharge",
       "slug": "admissions/discharge-authorization",
       "path": "/workforce/admissions/discharge-authorization"
+    },
+    "M04-S08": {
+      "id": "M04-S08",
+      "module": "M04",
+      "name": "Ward round",
+      "en": "Ward round",
+      "fr": "Tournée du service",
+      "layout": "L",
+      "data_input_groups": "beds, allergies, checks that fit the admission, readings, doctor's review",
+      "primary_action": "See patient",
+      "slug": "admissions/ward-round",
+      "path": "/workforce/admissions/ward-round"
     },
     "M05-S01": {
       "id": "M05-S01",

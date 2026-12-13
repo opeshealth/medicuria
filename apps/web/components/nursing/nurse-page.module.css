@@ -1,0 +1,67 @@
+/* Drawn nurse screens (3-nurse.html / FINAL-nurse.html, 13 Dec 2026): the page head (.g4head with its .g4tile), the list card
+   (.nur-tools: .cx-bar with .cx-search and .cx-count, .cx-chips, the sortable table.list-rows.cx-tb as it computes in the drawing,
+   .cx-pages), the print row (.cx-row.end) and the two chart cards (.cx-grid2 .cx-card). Values are the drawing's computed values;
+   class names are renamed only. Some classes are doubled so they hold inside screens whose own sheet styles every button, input or h1. Controls keep the platform heights (44px, 32px in rows): the drawing's 34px chips and print
+   buttons and its 38px search box are heights the app does not allow. */
+.page{display:block;min-width:0;font-family:var(--font-ui);font-variant-numeric:tabular-nums;color:var(--text)}
+.head{box-sizing:border-box;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.tile{width:46px;height:46px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;background:var(--selected-bg);color:var(--navy)}
+.tile svg{width:25px;height:25px}
+.titles{flex:1 1 200px;min-width:min(200px,100%)}
+.titles.titles h1{margin:0;font-size:23px;font-weight:700;line-height:28px;color:var(--text)}
+.titles.titles p{margin:0;font-size:16px;line-height:20px;color:var(--muted)}
+.headActs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.headAct.headAct{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:var(--control-height-bedside);padding:0 16px;border-radius:5px;font-size:15px;font-weight:600}
+.headAct.headAct svg{width:16px;height:16px}
+.listCard{box-sizing:border-box;margin:0 0 12px;padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
+.listCard.listCard>h2{margin:0;font-size:24px;font-weight:700;line-height:normal;color:var(--text)}
+.listCard>small{display:block;font-size:13px;color:var(--muted);margin:0 0 0}
+.bar{display:flex;gap:12px;align-items:center;padding:4px 0 8px}
+.search{flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);font-size:13px;font-weight:700}
+.search:focus-within{outline:2px solid var(--navy)}
+.search svg{width:15px;height:15px;flex:none}
+.search.search input{border:0;outline:0;min-height:var(--control-height);width:100%;padding:0;font:inherit;font-size:14px;font-weight:400;background:none;color:var(--text)}
+.count{margin-left:auto;font-size:13px;color:var(--text)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 8px}
+.chip.chip{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--navy);font:500 13.5px var(--font-ui);cursor:pointer}
+.chip.chip em{font-style:normal;font-size:12px;padding:0 7px;border-radius:999px;background:var(--surface-subtle);color:var(--muted)}
+.chip.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.chip.chip[aria-pressed="true"] em{background:var(--surface);color:var(--navy)}
+.chip.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.listIn>table,table.list{width:100%;margin:0;padding:0 8px;border-collapse:separate;border-spacing:0;font-size:16px;line-height:normal}
+.listIn>table th,table.list th{height:40px;padding:0;background:none;border:0;color:var(--text);font-size:16px;font-weight:600;line-height:normal;text-align:start;vertical-align:bottom}
+.listIn>table td,.listIn>table td:first-child,.listIn>table td:last-child,table.list td,table.list td:first-child,table.list td:last-child{height:56px;padding:0;background:none;border:0;border-radius:0;vertical-align:middle}
+.listIn>table tbody tr:hover td,table.list tbody tr:hover td{background:var(--surface-hover)}
+.listIn>table td small,table.list td small{display:block;font-size:13px;color:var(--muted)}
+.sortBtn.sortBtn{display:inline-flex;gap:4px;align-items:center;min-height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.sortBtn.sortBtn svg{width:16px;height:16px;flex:none}
+.sortBtn.sortBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pages{display:flex;justify-content:flex-end;gap:10px;align-items:center;min-height:20px;padding:0 14px;font-size:13px;color:var(--muted)}
+.printRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;justify-content:flex-end}
+.printRow[data-start]{justify-content:flex-start}
+.printBtn.printBtn{min-height:var(--control-height);padding:0 10px;font-size:16px}
+.printBtn.printBtn svg{width:16px;height:16px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0 0}
+.chartCard{background:var(--surface);padding:16px;min-width:0}
+.chartCard h2{margin:0;font-size:24px;font-weight:700;line-height:normal;color:var(--text)}
+.chartCard>small{display:block;font-size:13px;color:var(--muted)}
+.notYet{margin:8px 0 0;color:var(--muted)}
+.section{box-sizing:border-box;margin:0 0 12px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
+.section>b{display:block;font-size:16px;margin:0 0 6px}
+@media(max-width:767px){.listIn>table td,.listIn>table td:first-child,.listIn>table td:last-child,table.list td,table.list td:first-child,table.list td:last-child{height:auto;padding:var(--space-1) var(--space-3)}}
+@media(max-width:700px){.search{max-width:none}.bar{flex-wrap:wrap}.listCard{padding:12px}.titles.titles h1{font-size:20px}}
+@media(forced-colors:active){.chip.chip[aria-pressed="true"]{border:2px solid CanvasText}}
+/* An existing list kept with more columns than the drawing keeps a small gap between columns. */
+.listIn>table th,.listIn>table td,.listIn>table td:first-child,.listIn>table td:last-child{padding-inline-end:12px}
+@media(max-width:767px){.listIn>table td,.listIn>table td:first-child,.listIn>table td:last-child{padding:var(--space-1) var(--space-3)}}
+/* Drawn .cx-kpis (Tasks): four figures across, a 42px round icon, the figure at 21px. */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:0 0 12px}
+.kpi{box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.kpi>span{width:42px;height:42px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--selected-bg);color:var(--navy)}
+.kpi>span svg{width:21px;height:21px}
+.kpi b{display:block;font-size:21px}
+.kpi small{display:block;font-size:13px;color:var(--muted)}
+
+.kpi[data-tone="ok"]>span{background:var(--success-bg);color:var(--success)}
+.kpi[data-tone="warn"]>span{background:var(--warning-bg);color:var(--warning)}
+.kpi[data-tone="urg"]>span{background:var(--danger-bg);color:var(--danger)}

@@ -10,7 +10,9 @@ const GET_ROUTES=[
  "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,
  // V496: the tasks the caller assigned (head of department / administrator status view)
  "tasks-assigned-by-me",
- "encounters/"+U+"/handovers","my-handovers","handovers/"+U
+ "encounters/"+U+"/handovers","my-handovers","handovers/"+U,
+ // V507 shared ward round: the checks of a stay, and the hospital's ward-round settings
+ "encounters/"+U+"/ward-checks","ward-round-settings"
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
@@ -18,7 +20,9 @@ const POST_ROUTES=[
  "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|not-done|verify|cancel)",
  // V496: a ward-level task directed by the head of department or an administrator
  "wards/"+U+"/tasks",
- "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)"
+ "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)",
+ // V507 shared ward round: add a check with its reason, record a wound/drip/falls-skin/incident entry, change the ward-round settings
+ "encounters/"+U+"/ward-checks","encounters/"+U+"/ward-check-entries","ward-round-settings"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);

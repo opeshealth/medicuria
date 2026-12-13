@@ -1,6 +1,7 @@
 "use client";
 import {Printer,QrCode,ShieldCheck,X} from "lucide-react";
-import {useRef} from "react";
+import {useRef,useState} from "react";
+import drawn from "./drawn.module.css";
 import {printDocumentSrc} from "../../lib/billing-and-cashier/stored-print.mjs";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
@@ -15,13 +16,20 @@ export type PrintedDoc={
  copyNo?:number;
  duplicate?:boolean;
  official?:boolean;
+ locale?:string;
 };
+/** Preview widths as drawn: the browser print dialog still chooses the printer paper; the stored copy flows to it. */
+const PAPERS=["A4","A5","80mm"] as const;
+type Paper=typeof PAPERS[number];
+const PV={en:{paper:"Paper",language:"Language",duplicateMark:"DUPLICATA · DUPLICATE"},fr:{paper:"Papier",language:"Langue",duplicateMark:"DUPLICATA · DUPLICATE"}} as const;
 
 /** In-app A4 document preview with explicit user-initiated Print & QR Authenticity verification (never auto-prints on load). */
 export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:string;onClose:()=>void}){
- const {t}=useBilling();
+ const {t,lang}=useBilling();
  const flow=useBillingFlow();
  const frame=useRef<HTMLIFrameElement>(null);
+ const [paper,setPaper]=useState<Paper>("A4");
+ const pv=PV[lang==="fr"?"fr":"en"];
  if(!doc?.documentId)return null;
  // What is printed on the paper and checked under "Verify": the stored copy's id, and the first 16 characters of its SHA-256 digest.
  const docNumber=doc.docNumber||String(doc.documentId);
@@ -39,6 +47,8 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
      {doc.copyNo!=null&&<span className={`${styles.badge} ${doc.duplicate?styles.warn:styles.info}`}>
       {t("s05.copy",{n:doc.copyNo})}{doc.duplicate?` · ${t("s05.duplicate")}`:""}
      </span>}
+     {doc.docCode&&<span className={drawn.pvTag}>{doc.docCode}</span>}
+     {doc.locale&&<span className={drawn.pvTag}>{pv.language}: {doc.locale.toUpperCase()}</span>}
     </div>
     <p className={styles.hint}>
      <strong>{t("print.docNumber")}:</strong> <code>{docNumber}</code>
@@ -46,6 +56,7 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
     </p>
    </div>
    <div className={`${styles.row} ${styles.noPrint}`}>
+    <label className={drawn.pvPaper}>{pv.paper}<select className={styles.input} value={paper} onChange={e=>setPaper(e.target.value as Paper)}>{PAPERS.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
     <button type="button" className={styles.btn} onClick={()=>frame.current?.contentWindow?.print()}>
      <Printer aria-hidden="true"/>{t("print.printNow")}
     </button>
@@ -61,13 +72,16 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
    <QrCode size={15} aria-hidden="true"/>
    <span>{t("print.docNumber")} {docNumber}</span>
   </div>}
+  <div className={drawn.pvStage}><div className={drawn.pvSheet} data-paper={paper}>
+  {doc.duplicate&&<div className={drawn.pvMark} aria-hidden="true">{pv.duplicateMark}</div>}
   <iframe
    key={String(doc.documentId)}
    ref={frame}
    title={title||t("print.previewTitle")}
    sandbox="allow-same-origin allow-modals"
    src={printDocumentSrc(String(doc.documentId))}
-   className={styles.printFrame}
+   className={`${styles.printFrame} ${drawn.pvFrame}`}
   />
+  </div></div>
  </section>;
 }

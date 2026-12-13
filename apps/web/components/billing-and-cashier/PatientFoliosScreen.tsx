@@ -21,6 +21,7 @@ import {announceQueueChanged,onQueueChanged} from "../../lib/billing-and-cashier
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
 import {DetailPanel} from "../ui/DetailPanel";
+import drawn from "./drawn.module.css";
 import {
   AmountField,
   Badge,
@@ -291,46 +292,61 @@ export function PatientFoliosScreen() {
           </button>
         </div>
 
-        <div className={styles.kpiRow}>
-          <div className={styles.kpiCard}>
+        <div className={`${styles.kpiRow} ${drawn.kpis}`}>
+          <div className={`${styles.kpiCard} ${drawn.kpi}`}>
+            <span className={drawn.kpiIcon}><BedDouble aria-hidden="true" /></span>
+            <div>
             <span className={styles.kpiLabel}>{t("folios.kpiAdmitted")}</span>
             <strong className={styles.kpiValue}>{Number(summary.admittedCount ?? 0)}</strong>
             <span className={styles.kpiHint}>
               {Number(summary.unclearInpatientCount ?? 0)} {t("folios.uncleared").toLowerCase()}
             </span>
+            </div>
           </div>
-          <div className={styles.kpiCard}>
+          <div className={`${styles.kpiCard} ${drawn.kpi}`}>
+            <span className={drawn.kpiIcon}><Activity aria-hidden="true" /></span>
+            <div>
             <span className={styles.kpiLabel}>{t("folios.kpiWip")}</span>
             <strong className={styles.kpiValue}>
               <Money minor={summary.totalWipMinor ?? 0} currency={cur} />
             </strong>
             <span className={styles.kpiHint}>SYSCOHADA 4181</span>
+            </div>
           </div>
-          <div className={styles.kpiCard}>
+          <div className={`${styles.kpiCard} ${drawn.kpi}`}>
+            <span className={drawn.kpiIcon}><FileCheck aria-hidden="true" /></span>
+            <div>
             <span className={styles.kpiLabel}>{t("folios.kpiBilledDue")}</span>
             <strong className={styles.kpiValue}>
               <Money minor={summary.totalBilledDueMinor ?? 0} currency={cur} />
             </strong>
             <span className={styles.kpiHint}>SYSCOHADA 4111</span>
+            </div>
           </div>
-          <div className={styles.kpiCard}>
+          <div className={`${styles.kpiCard} ${drawn.kpi} ${drawn.ok}`}>
+            <span className={drawn.kpiIcon}><Wallet aria-hidden="true" /></span>
+            <div>
             <span className={styles.kpiLabel}>{t("folios.kpiDeposits")}</span>
             <strong className={styles.kpiValue}>
               <Money minor={summary.totalDepositsHeldMinor ?? 0} currency={cur} />
             </strong>
             <span className={styles.kpiHint}>SYSCOHADA 4191</span>
+            </div>
           </div>
-          <div className={styles.kpiCard}>
+          <div className={`${styles.kpiCard} ${drawn.kpi} ${drawn.warn}`}>
+            <span className={drawn.kpiIcon}><CircleAlert aria-hidden="true" /></span>
+            <div>
             <span className={styles.kpiLabel}>{t("folios.kpiNetDebt")}</span>
             <strong className={styles.kpiValue}>
               <Money minor={summary.totalNetOutstandingMinor ?? 0} currency={cur} />
             </strong>
             <span className={styles.kpiHint}>4181 + 4111 − 4191</span>
+            </div>
           </div>
         </div>
 
         <div className={styles.toolbar}>
-          <div className={styles.queueTabs} role="group" aria-label={t("folios.title")}>
+          <div className={`${styles.queueTabs} ${drawn.chips}`} role="group" aria-label={t("folios.title")}>
             {(
               [
                 ["ALL", t("folios.filterAll")],
@@ -594,7 +610,7 @@ export function PatientFoliosScreen() {
             <FailureView failure={detail.failure} onRetry={detail.reload} />
           ) : (
             <>
-              <div className={styles.kpiRow}>
+              <div className={`${styles.kpiRow} ${drawn.kpis}`}>
                 <div className={styles.kpiCard}>
                   <span className={styles.kpiLabel}>{t("folios.grossCare")}</span>
                   <strong className={styles.kpiValue}>

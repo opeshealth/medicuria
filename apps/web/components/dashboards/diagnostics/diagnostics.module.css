@@ -166,3 +166,22 @@
 .lab span,.lab strong,.lab button,.lab a,.lab h4{font-size:max(1em,var(--type-helper))}
 .lab a,.lab button{min-height:var(--control-height)}
 .lab table td>span{white-space:nowrap}
+
+/* Pharmacist home, owner's drawing v5: the queue (7 of 12 columns) beside the chosen prescription (5 of 12); one column below the desktop width. */
+.pharmacyWork{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--card-gap);align-items:start;min-width:0}
+.pharmacyWork>*{min-width:0}
+@media(min-width:1200px){.pharmacyWork{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+.pharmacyWork a,.pharmacyWork button{min-height:var(--control-height)}
+.pharmacyWork table td>span{white-space:nowrap}
+.segments{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3)}
+.segments button{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper);font-weight:600;cursor:pointer;white-space:nowrap}
+.segments button:hover{background:var(--surface-hover);border-color:var(--navy)}
+.segments button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--on-brand)}
+.segments i{width:var(--space-2);height:var(--space-2);border-radius:50%;background:var(--danger);display:inline-block;flex:none}
+.segments button[aria-pressed="true"] i{background:var(--on-brand)}
+.segments button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.avatar{width:var(--space-6);height:var(--space-6);border-radius:50%;background:var(--selected-bg);color:var(--selected-fg);display:inline-flex;align-items:center;justify-content:center;font-size:var(--type-helper);font-weight:700;flex:none;margin-inline-end:var(--space-2)}
+.pick{display:inline-flex;align-items:center}
+.detailHead{margin:0;font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
+@media(max-width:767px),(pointer:coarse){.segments button{min-height:48px}}
+@media(forced-colors:active){.segments button{border-color:CanvasText}}

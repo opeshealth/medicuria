@@ -63,7 +63,7 @@ test("M16 BFF validates status, limit and cursor query with no pass-through",asy
 });
 test("M16 workbench wires detail, paging, status tabs, links, escalations and withdraw bilingually",()=>{
  const ui=read(root+"components/referrals/ReferralWorkbench.tsx");
- for(const s of ['"GET","page"','"detail/"','"escalations/"','"link/"','"escalate/"','"ack/"','/withdraw','<TabList tabs={tabs} active={tab}','Charger plus','Retirer la référence','Aucune escalade.','role="alert"','role="status"'])assert.ok(ui.includes(s),s);
+ for(const s of ['"GET","page"','"detail/"','"escalations/"','"link/"','"escalate/"','"ack/"','/withdraw','<DrawnTabs tabs={tabs} active={tab}','Charger plus','Retirer la référence','Aucune escalade.','role="alert"','role="status"'])assert.ok(ui.includes(s),s);
  assert.ok(!ui.includes("proof_id")&&!ui.includes("consent_proof_id"));
 });
 test("M16 reject carries a mandatory reason and the workbench captures the UI/UX master fields",async()=>{

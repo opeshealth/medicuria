@@ -40,3 +40,24 @@
 /* Stack the search form on phones and narrow tablets (below 768px), whether the viewport or the containing panel is narrow. */
 @container (max-width:767px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}
 @media (max-width:767px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}
+/* Register patient as the owner's final reception drawing (FINAL-reception.html, registerForm()): each part of the form is a .cx-card
+   (white, 1px border, 8px corners, 16px padding, 12px apart) titled by its h2 (17px, navy) over a .cx-fields grid (auto-fit columns of at least
+   170px, 10px apart, labels 13px semibold). The app's fields, checks and controls stay as they are (44px controls, not the drawing's 40px). */
+.rgDrawn{gap:12px;max-width:none}
+.rgDrawn > :global(.form-section){max-width:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;margin:0;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
+.rgDrawn > :global(.form-section) > legend{float:left;width:100%;padding:0;margin:0 0 8px;font-size:1.0625rem;font-weight:700;color:var(--navy)}
+.rgDrawn > :global(.form-section) label{font-size:.8125rem;font-weight:600}
+/* The drawn page head of the records screens (FINAL-reception.html head(): .cx-head, .cx-title, .cx-mark, .cx h1): icon mark, title, subtitle. */
+.rdHead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.rdTitle{display:flex;gap:12px;align-items:center;min-width:0}
+.rdTitle p{margin:0;color:var(--muted)}
+.rdHead .rdTitle h1{font-size:28px;line-height:1.2;margin:0;color:var(--navy)}
+.rdMark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.rdMark svg{width:24px;height:24px}
+/* .cx-chips: the drawn filter chips over the patient list (row control height, not the drawn 34px). */
+.rdChips{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 10px}
+.rdChips button{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row);padding:0 12px;border:1px solid var(--control-border);border-radius:999px;background:var(--surface);font:500 .84375rem var(--font-ui);color:var(--text);cursor:pointer}
+.rdChips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.rdChips svg{width:16px;height:16px;flex:none}
+.rdChips em{font-style:normal;font-size:.75rem;background:var(--surface-subtle);color:var(--muted);border-radius:999px;padding:0 7px}
+.rdChips button[aria-pressed=true] em{background:var(--surface);color:var(--navy)}

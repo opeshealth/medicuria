@@ -1,0 +1,45 @@
+// Check-in point printouts: only known facts are printed, both languages always, the team by name, A4 white.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {POSTER_TEXT,bilingual,placeCells,pointTeam,sheetColours,sheetCss} from "./point-posters.ts";
+
+const point={nameEn:"General medicine",nameFr:"Médecine générale",department:"Outpatients",staff:[]};
+
+test("block, floor and door print only when known, in that order, never guessed",()=>{
+ assert.deepEqual(placeCells(point,null),[]);
+ assert.deepEqual(placeCells(point,"  ").map(c=>c.key),[]);
+ assert.deepEqual(placeCells(point,"3B").map(c=>[c.key,c.value]),[["door","3B"]]);
+ assert.deepEqual(placeCells({...point,block:"A",floor:"Ground floor"},"3").map(c=>c.key),["block","floor","door"]);
+ assert.deepEqual(placeCells({...point,block:7,floor:""},"3").map(c=>c.key),["door"],"a non-text block is not printed");
+ const door=placeCells(point,"3")[0];assert.equal(door.en,"Door");assert.equal(door.fr,"Porte");
+});
+
+test("the door card names the doctor and the assisting nurse from the point's staff",()=>{
+ assert.deepEqual(pointTeam([]),{doctor:null,nurse:null});
+ assert.deepEqual(pointTeam([{role:"DOCTOR",displayName:"Dr A"},{role:"NURSE",displayName:"B"},{role:"TRIAGE_OFFICER",displayName:"C"},{role:"DOCTOR",displayName:" "}]),{doctor:"Dr A",nurse:"B"});
+ assert.equal(pointTeam([{role:"DOCTOR",displayName:"Dr A"},{role:"DOCTOR",displayName:"Dr D"}]).doctor,"Dr A, Dr D");
+});
+
+test("every line is printed in both languages, the reader's first",()=>{
+ assert.deepEqual(bilingual("en","scan"),["Scan to get your queue number","Scannez pour obtenir votre numéro de passage"]);
+ assert.deepEqual(bilingual("fr","noPhone"),[POSTER_TEXT.noPhone.fr,POSTER_TEXT.noPhone.en]);
+ for(const [k,v] of Object.entries(POSTER_TEXT))assert.ok(v.en&&v.fr&&v.en!==v.fr||k==="door"&&v.en!==v.fr,k);
+});
+
+test("the sheets are A4 and white; colours come from the tokens, plain black when a token is unusable",()=>{
+ const tokens={"--text":"#172B4D","--navy":"#073656","--muted":"#526174","--border-strong":"url(x)"};
+ const c=sheetColours(n=>tokens[n]??"");
+ assert.deepEqual(c,{ink:"#172B4D",brand:"#073656",muted:"#526174",rule:"gray"});
+ for(const kind of ["poster","card"]){
+  const css=sheetCss(kind,c);
+  assert.match(css,/@page\{size:A4/);assert.match(css,/background:white/);assert.doesNotMatch(css,/shadow|gradient/);
+ }
+ assert.match(sheetCss("card",c),/width:120mm/,"the door card keeps its smaller size");
+});
+
+test("the poster tells people without a phone to go to reception; the old QR poster's facts stay printed",()=>{
+ const src=readFileSync(new URL("./PointPosters.tsx",import.meta.url),"utf8");
+ assert.match(src,/noPhone/);assert.match(src,/hospitalName/);assert.match(src,/sealBase64/);assert.match(src,/profile\.address/);assert.match(src,/point\.code/);
+ assert.match(src,/data-sheet="poster"/);assert.match(src,/data-sheet="card"/);
+});

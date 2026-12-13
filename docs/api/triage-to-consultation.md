@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.1.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.2.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -1404,6 +1404,8 @@ This operation takes no body.
 | `entries[].ageYears` | no | whole number or null | Age in whole years. Absent when the registry could not be read; null when the registry holds no birth date or estimate. |
 | `entries[].ageEstimated` | no | true or false | True when the age is an estimate recorded at registration. |
 | `entries[].administrativeSex` | no | one of `male`, `female`, `null` | male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value. |
+| `entries[].reasonForVisit` | yes | text or null, 1 to 200 characters | The reason for the visit given at triage (the case's arrival reason as one line, at most 200 characters), copied onto the ticket when triage sends the patient. Null for a ticket queued without triage, and for tickets queued before 1.3.0. |
+| `entries[].triagedAt` | yes | text (date-time) or null | When triage signed the assessment, copied onto the ticket with the reason. Null without a signed triage assessment, and for tickets queued before 1.3.0. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
@@ -1477,7 +1479,9 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "waitedMinutes": 6,
       "ageYears": 34,
       "ageEstimated": false,
-      "administrativeSex": "female"
+      "administrativeSex": "female",
+      "reasonForVisit": "Fever and cough for three days",
+      "triagedAt": "2026-12-12T08:52:10.004211Z"
     }
   ],
   "assignedPoints": 1,
@@ -1520,7 +1524,9 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "waitedMinutes": 12,
       "ageYears": 34,
       "ageEstimated": false,
-      "administrativeSex": "female"
+      "administrativeSex": "female",
+      "reasonForVisit": "Fever and cough for three days",
+      "triagedAt": "2026-12-12T08:52:10.004211Z"
     }
   ],
   "assignedPoints": 1,
@@ -2716,6 +2722,14 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.2.0
+
+Each ticket in the doctor's queue can carry the reason for the visit and the time triage signed the assessment. The change is additive: no member and no problem code was removed.
+
+Added:
+
+- Every ConsultationQueueEntry carries `reasonForVisit` (the triage case's arrival reason as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them.
 
 ### Version 1.1.0
 
