@@ -9,9 +9,9 @@ const read=path=>readFileSync(new URL(path,root),"utf8");
 const areaOf=route=>route.split("/")[2];
 const renamedAreas={scheduling:"appointments","access-admin":"access"};
 
-test("the catalogue still registers 272 screens with distinct plain addresses",()=>{
- assert.equal(screens.length,272);
- assert.equal(new Set(screens.map(s=>s.route)).size,272);
+test("the catalogue still registers 273 screens with distinct plain addresses",()=>{
+ assert.equal(screens.length,273);
+ assert.equal(new Set(screens.map(s=>s.route)).size,273);
  for(const s of screens)assert.match(s.route,/^\/(workforce|portal\/patient)\/[a-z0-9-]+(\/[a-z0-9-]+)?$/,s.id);
 });
 

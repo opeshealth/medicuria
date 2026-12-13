@@ -64,6 +64,9 @@ import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/Pha
 const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
+const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
+import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
+import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
@@ -195,8 +198,8 @@ const extendedScreens:Record<string,{module:string;Component:typeof Configuratio
  "M28-S24":{module:"M28",Component:StatReports},"M28-S25":{module:"M28",Component:StatArchive},
  "M28-S27":{module:"M28",Component:StatTemplates},
 };
-// The register and the catalogue must list the same screens once each (272 since prices and billing setup and insurance payers and plans were registered).
-if(allScreens.length!==272||new Set(allScreens.map(s=>s.id)).size!==272)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
+// The register and the catalogue must list the same screens once each (273 since prices and billing setup, insurance payers and plans and the ward round were registered).
+if(allScreens.length!==273||new Set(allScreens.map(s=>s.id)).size!==273)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
@@ -221,7 +224,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  const screen=allScreens.find(s=>s.id===screenId);
  if(!screen)notFound();
  // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.
- const access=(await loadShellState()).statuses[screen.module];
+ const shellState=await loadShellState();
+ const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
@@ -254,6 +258,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
  if(screenId==="M04-S07")return <DischargeAuthorityWorkbench/>;
+ // Ward round (drawings ward.js and ward2.js): one screen for the nurse and the doctor; a doctor's menu gets the doctor's review. Every read re-authorises.
+ if(screenId==="M04-S08")return <><ScreenHeading screenId={screenId}/><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;

@@ -90,8 +90,9 @@ export function weekDates(day: string, offset = 0): string[] {
  if (!m || !Number.isSafeInteger(offset)) return [];
  const base = Date.UTC(+m[1], +m[2] - 1, +m[3]);
  if (new Date(base).toISOString().slice(0, 10) !== day) return [];
- const monday = base - ((new Date(base).getUTCDay() + 6) % 7) * 86_400_000 + offset * 7 * 86_400_000;
- return Array.from({ length: 7 }, (_, i) => new Date(monday + i * 86_400_000).toISOString().slice(0, 10));
+ // Calendar arithmetic on the date itself (Monday-first week), so no time-length constant is involved.
+ const back = (new Date(base).getUTCDay() + 6) % 7;
+ return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - back + offset * 7 + i)).toISOString().slice(0, 10));
 }
 /** Shown in place of a pay amount until the person chooses to see it (a shared screen stays private). */
 export const HIDDEN_AMOUNT = "••••••";

@@ -15,6 +15,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {NEWS_RESPONSE} from "../../lib/triage-news.mjs";
@@ -324,4 +325,10 @@ export function WardRoundScreen({lang,role="nurse",initialWard}:{lang:Lang;role?
     :<WardRound lang={lang} role={role} wardLabel={current?(current.name||current.ward):undefined} beds={beds}/>}
   </>}
  </div>;
+}
+
+/** The registered ward round screen (M04-S08, /workforce/admissions/ward-round): in the shell language; the page passes the doctor's role for doctors. */
+export function WardRoundPage({role="nurse"}:{role?:Role}){
+ const [lang]=useShellLanguage();
+ return <WardRoundScreen lang={lang} role={role}/>;
 }

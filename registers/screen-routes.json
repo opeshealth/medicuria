@@ -335,6 +335,15 @@
       "legacyRoute": "/workforce/clinical/M04-S07"
     },
     {
+      "screen_id": "M04-S08",
+      "module": "M04",
+      "route": "/workforce/admissions/ward-round",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M04-S08"
+    },
+    {
       "screen_id": "M05-S01",
       "module": "M05",
       "route": "/workforce/clinical-notes/clinical-workspace",
@@ -2469,12 +2478,12 @@
     }
   ],
   "route_summary": {
-    "registered": 272,
+    "registered": 273,
     "apiReadSubsets": 16,
     "nonclinicalFunctional": 3,
     "domainLocked": 156,
     "sourceApiCiVerified": 16,
-    "existingModuleSourceIntegrated": 81,
+    "existingModuleSourceIntegrated": 82,
     "clinicallyAccepted": 0,
     "clinicallyCertifiedModules": 0
   }

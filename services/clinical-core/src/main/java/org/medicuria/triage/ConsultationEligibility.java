@@ -133,9 +133,10 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;
  public ConsultationEligibility workflowRules(WorkflowRules.Reader reader){this.rules=Objects.requireNonNull(reader);return this;}
  private static ConsultationJdbc.NewEntry ready(ConsultationJdbc.NewEntry e,TriageCase c,Decision d){
+  // The triage case's reason for the visit and sign time are copied onto the ticket here (V508); without a case the request's own stand.
   return new ConsultationJdbc.NewEntry(e.patient(),e.pointId(),e.source(),c==null?e.triageCaseId():c.id(),
    e.encounterId(),e.priorityCode()!=null||c==null?e.priorityCode():c.clinicianPriority(),
-   d.emergency(),d.paymentState());
+   d.emergency(),d.paymentState(),e.reasonForVisit(),e.triagedAt()).withTriage(c);
  }
 
  /** Queues now, or holds the request and answers with the waiting reason as the state and no entry id. */

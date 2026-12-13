@@ -1,0 +1,148 @@
+openapi: 3.1.0
+info:
+  title: Medicuria Staff Sign-in Back Channel API
+  version: 1.0.0
+  description: 'Back-channel addresses of services/staff-signin (docs/specs/SPEC-staff-id-and-pin.md). Engineering contract; NOT security
+    certification. The browser pages of the service (/start, /signin, /signin/first, /signin/pin, /change-pin) are HTML forms and are not
+    described here. CALLERS: /internal/redeem is called only by the hospital sign-in issuer with the redeem secret; /internal/unlock and
+    /internal/screen-lock-settings only by the Medicuria web server with its own unlock secret (MEDICURIA_SIGNIN_UNLOCK_SECRET, at least 32
+    characters, never the redeem secret). Without an unlock secret both screen-lock addresses answer 404. SCREEN LOCK: the web server names
+    the person by the user_ref of the session it has verified (the sub claim of the session token), never by anything the browser typed.
+    A wrong PIN counts in the same failure counter as a wrong sign-in, so the account lockout is never weaker; a success resets it as a
+    sign-in does. After the hospital''s unlockTries wrong PINs in a row, or when the account is locked, password-only, has PIN sign-in
+    off or must still set its PIN, the answer is refused with signOut true and stays so until the person signs in again. The answer never
+    says why. Every attempt is audited (SCREEN_UNLOCKED, SCREEN_UNLOCK_DENIED) without the PIN. At most 5 unlock attempts per person per
+    minute (software ceiling). All answers carry Cache-Control: no-store.'
+servers:
+- url: http://staff-signin:8095
+paths:
+  /internal/unlock:
+    post:
+      operationId: unlockScreen
+      summary: Unlock the locked screen of a signed-in person with their own PIN
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, pin]
+              properties:
+                user_ref:
+                  type: string
+                  format: uuid
+                  description: The sub of the caller's verified session; equals the account's user_ref.
+                pin:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                  writeOnly: true
+      responses:
+        '200':
+          description: The PIN is the person's own; the screen may be unlocked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result: {type: string, const: ok}
+        '403':
+          description: Refused. signOut true means the screen cannot be unlocked any more and the person must sign in again.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, signOut]
+                properties:
+                  result: {type: string, const: refused}
+                  signOut: {type: boolean}
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The screen lock is not configured (no unlock secret).
+  /internal/screen-lock-settings:
+    get:
+      operationId: screenLockSettings
+      summary: The hospital's screen-lock settings
+      security:
+      - unlockSecret: []
+      responses:
+        '200':
+          description: Wrong PINs before sign-out, and idle minutes before the screen locks itself.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unlockTries, idleMinutes]
+                properties:
+                  unlockTries: {type: integer, minimum: 1, maximum: 10, default: 3}
+                  idleMinutes: {type: integer, minimum: 1, maximum: 120, default: 5}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The screen lock is not configured (no unlock secret).
+  /internal/redeem:
+    post:
+      operationId: redeemSignInCode
+      summary: Exchange a one-time sign-in code for who signed in
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        '200':
+          description: The code was valid; it is used up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [staff_id, user_ref]
+                properties:
+                  staff_id: {type: string, pattern: '^[A-Z]{2,6}-[0-9]{6}-[0-9]$'}
+                  user_ref: {type: string, format: uuid}
+        '400':
+          description: Unknown, used or expired code.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    unlockSecret:
+      type: http
+      scheme: bearer
+      description: The web server's screen-lock secret.
+    redeemSecret:
+      type: http
+      scheme: bearer
+      description: The sign-in issuer's redeem secret.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+  responses:
+    Unauthorized:
+      description: Missing or wrong back-channel secret.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Invalid:
+      description: user_ref is not a UUID.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

@@ -3,7 +3,7 @@
   "source": "apps/web/lib/app-shell/catalog.json",
   "historicalOnlyRegister": "registers/screen-routes.json",
   "verifiedCount": 0,
-  "expectedCount": 272,
+  "expectedCount": 273,
   "assertion": "SOURCE_ROUTE_INVENTORY_ONLY_NOT_FUNCTIONAL_BROWSER_EVIDENCE",
   "shells": [
     "workforce",
@@ -12,7 +12,7 @@
   ],
   "moduleCount": 40,
   "sharedScreenCount": 12,
-  "moduleScreenCount": 260,
+  "moduleScreenCount": 261,
   "entries": [
     {
       "screenId": "G-S01",
@@ -601,6 +601,18 @@
       "source": "catalog",
       "status": "NOT_VERIFIED",
       "legacyCodedHref": "/workforce/clinical/M04-S07"
+    },
+    {
+      "screenId": "M04-S08",
+      "moduleId": "M04",
+      "shell": "workforce",
+      "href": "/workforce/admissions/ward-round",
+      "pathname": "/workforce/admissions/ward-round",
+      "taskSelector": null,
+      "legacyHref": null,
+      "source": "catalog",
+      "status": "NOT_VERIFIED",
+      "legacyCodedHref": "/workforce/clinical/M04-S08"
     },
     {
       "screenId": "M05-S01",

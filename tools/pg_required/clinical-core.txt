@@ -96,3 +96,4 @@ ConsultationVisitOpenerPgIntegrationTest
 FacilityDayBoundaryPgIntegrationTest
 TriageSignAndSendPgIntegrationTest
 WorkflowRulesPgIntegrationTest
+WardRoundPgIntegrationTest

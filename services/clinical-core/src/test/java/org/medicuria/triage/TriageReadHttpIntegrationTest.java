@@ -211,6 +211,26 @@ public final class TriageReadHttpIntegrationTest {
       // The two reads answer the shared members alike.
       var forNurse=TriageRecordView.forCase(stored);
       for(String shared:List.of("caseId","patientId","signed","arrivalReason","narrative","addenda","declinedMeasurements","priorityCode"))ok(Objects.equals(forNurse.get(shared),forDoctor.get(shared)));
+      // V508: the ticket triage writes carries the reason for the visit and the sign time, so the doctor's list reads no triage case.
+      var request=new ConsultationJdbc.NewEntry(P,UUID.randomUUID(),"TRIAGE",C,null,null,false,"PAID");
+      ok(request.reasonForVisit()==null&&request.triagedAt()==null);
+      var sent=request.withTriage(stored);
+      ok("Synthetic arrival reason".equals(sent.reasonForVisit()));
+      ok(sent.triagedAt()!=null&&sent.triagedAt().equals(Instant.parse(stored.metadata().get("attestedAt"))));
+      ok(sent.patient().equals(P)&&sent.triageCaseId().equals(C)&&"PAID".equals(sent.paymentState()));
+      ok(request.withTriage(null)==request);
+      // As the queue list writes them: present on every row, null when the ticket has none.
+      String row=ConsultationHttpHandler.json(new LinkedHashMap<String,Object>(Map.of("reasonForVisit",sent.reasonForVisit())));
+      ok(row.equals("{\"reasonForVisit\":\"Synthetic arrival reason\"}"));
+      // One line, at most 200 characters, cut on a whole character; an unsigned case has no triage time; blank is no reason.
+      var unsigned=new TriageCase(UUID.randomUUID(),stored.tenant(),stored.facility(),P,null,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,
+        NOW,null,Map.of(),Map.of("arrivalReason","Chest\r\n\tpain  "+"\uD83D\uDE00".repeat(250),"attestedAt",NOW.toString()),List.of());
+      String kept=ConsultationJdbc.reasonForVisit(unsigned);
+      ok(kept.startsWith("Chest pain \uD83D\uDE00")&&kept.endsWith("\u2026")&&kept.codePointCount(0,kept.length())==ConsultationJdbc.REASON_MAX);
+      ok(ConsultationJdbc.triagedAt(unsigned)==null);
+      var blank=new TriageCase(UUID.randomUUID(),stored.tenant(),stored.facility(),P,null,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,
+        NOW,null,Map.of(),Map.of("arrivalReason"," \n "),List.of());
+      ok(ConsultationJdbc.reasonForVisit(blank)==null);
     }
   }
 }

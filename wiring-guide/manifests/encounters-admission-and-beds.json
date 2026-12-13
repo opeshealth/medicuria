@@ -331,6 +331,55 @@
           "exceptionOwner": ""
         }
       ]
+    },
+    {
+      "id": "M04-S08",
+      "route": "/workforce/admissions/ward-round",
+      "name": "Ward round",
+      "sourcePageCandidates": [
+        "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+        "apps/web/components/nursing/WardRound.tsx"
+      ],
+      "actionInventoryReviewed": false,
+      "actionInventoryReviewer": "",
+      "screenProof": {
+        "authorizedNavigation": false,
+        "allActionsEnumerated": false,
+        "enFr": false,
+        "uiStates": false,
+        "responsive": false,
+        "accessibility": false,
+        "negativePermissions": false,
+        "traceableSource": false,
+        "applicableReportsNative": false
+      },
+      "actions": [
+        {
+          "id": "M04-S08-PRIMARY",
+          "label": "See patient",
+          "kind": "UNMAPPED",
+          "state": "NOT_VERIFIED",
+          "source": {
+            "uiPath": "",
+            "bffPath": "",
+            "apiOperation": "",
+            "javaPath": "",
+            "dbPath": "",
+            "consumerPath": ""
+          },
+          "request": {
+            "method": "",
+            "route": "",
+            "role": "",
+            "patientScope": "",
+            "tenantCellScope": "",
+            "idempotency": "NOT_ASSESSED"
+          },
+          "proof": [],
+          "reason": "",
+          "exceptionOwner": ""
+        }
+      ]
     }
   ],
   "crossModuleJourneys": [

@@ -207,6 +207,14 @@ export function checksFor(role,plan){
  return {ids:CHECKS.filter(forRole).map(c=>c.id),planKnown:false,due:{}};
 }
 
+/**
+ * Which ward round a signed-in person gets, from the role menu the server confirmed (ShellState.roleProfile, a job resolved to the menu it
+ * behaves as). The menus of physicians who see inpatients (general, specialist, inpatient, emergency physician, surgeon) get the doctor's
+ * round with the doctor's review; everyone else, and an unknown role, the nurse's. Chooses a view only: every read and write re-authorises.
+ */
+export const WARD_ROUND_DOCTOR_MENUS=Object.freeze(["R01","R02","R03","R04","R20"]);
+export function wardRoundRole(menu){return typeof menu==="string"&&WARD_ROUND_DOCTOR_MENUS.includes(menu)?"doctor":"nurse";}
+
 /** "Add a check" needs a reason that is kept with it: 3 to 300 characters after trimming. */
 export function reasonError(reason){
  const r=String(reason??"").trim();

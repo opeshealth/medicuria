@@ -35,6 +35,7 @@
     "M04-S05": "/ui/catalog/admissions/transfer-coordination",
     "M04-S06": "/ui/catalog/admissions/discharge-planning",
     "M04-S07": "/ui/catalog/admissions/discharge-authorization",
+    "M04-S08": "/ui/catalog/admissions/ward-round",
     "M05-S01": "/ui/catalog/clinical-notes/clinical-workspace",
     "M05-S02": "/ui/catalog/clinical-notes/note-editor",
     "M05-S03": "/ui/catalog/clinical-notes/diagnosis-and-problem-list",

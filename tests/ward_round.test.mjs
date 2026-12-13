@@ -107,3 +107,27 @@ test("the screen: one design system, one CriticalAlert, patient list rows, nothi
  assert.match(home,/data-nurse-today/);assert.match(home,/data-nurse-triage-list/);
 }
 );
+
+test("the ward round is a registered screen with a plain address, reached from the nurse's and the doctor's inpatient menus",()=>{
+ const canon=JSON.parse(read("registers/canonical-screens.json"));
+ const screen=canon.screen_register.find(s=>s.id==="M04-S08");
+ assert.equal(screen.path,"/workforce/admissions/ward-round");assert.equal(screen.en,"Ward round");assert.equal(screen.fr,"Tournée du service");
+ assert.equal(canon.byId["M04-S08"].path,screen.path);
+ const catalog=JSON.parse(read("apps/web/lib/app-shell/catalog.json"));
+ const m04=catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M04");
+ assert.deepEqual(m04.screens.find(s=>s.id==="M04-S08"),{id:"M04-S08",en:"Ward round",fr:"Tournée du service",route:"/workforce/admissions/ward-round"});
+ const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
+ const has=(role,group)=>nav.roles[role].groups.find(g=>g.en===group).ids.includes("M04-S08");
+ assert.ok(has("R06","Inpatients"),"nurse menu");assert.ok(has("R01","Inpatients"),"doctor menu, IPD · Inpatients");assert.ok(has("R03","Ward patients"),"inpatient physician menu");
+ assert.ok(nav.sections.R01.find(s=>s.en==="IPD · Inpatients").groups.includes("Inpatients"));
+ const jobs=JSON.parse(read("apps/web/lib/app-shell/job-nav.json"));
+ for(const job of ["JOB-NURSE","JOB-DOCTOR"])assert.ok(jobs.roles[job].groups.some(g=>g.ids.includes("M04-S08")),job);
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(page,/screenId==="M04-S08"\)return <><ScreenHeading screenId=\{screenId\}\/><WardRoundPage role=\{wardRoundRole\(dashboardProfile\(shellState\.roleProfile\)\)\}\/><\/>/);
+ assert.match(read("apps/web/components/nursing/WardRound.tsx"),/export function WardRoundPage\(\{role="nurse"\}[^)]*\)\{\n const \[lang\]=useShellLanguage\(\);/);
+});
+
+test("a doctor's menu gets the doctor's round; any other or unknown role gets the nurse's",()=>{
+ for(const menu of ["R01","R02","R03","R04","R20"])assert.equal(wr.wardRoundRole(menu),"doctor",menu);
+ for(const menu of ["R06","R07","R05","R57",null,undefined,"","JOB-DOCTOR"])assert.equal(wr.wardRoundRole(menu),"nurse",String(menu));
+});

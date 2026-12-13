@@ -1,6 +1,6 @@
 {
   "version": "2026-11-07-progressive-source-integration",
-  "status": "97 workstations source-integrated, acceptance unverified; no module clinically certified",
+  "status": "98 workstations source-integrated, acceptance unverified; no module clinically certified",
   "items": [
     {
       "id": "G-S01",
@@ -347,6 +347,16 @@
       "specified": "baseline",
       "designed": false,
       "implemented": false,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M04-S08",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
       "tested": false,
       "independently_reviewed": false,
       "clinically_reviewed": false,

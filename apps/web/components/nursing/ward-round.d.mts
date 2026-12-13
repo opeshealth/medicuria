@@ -37,3 +37,5 @@ export function addWardCheck(encounterId:string,body:{kind:CheckId;reason:string
 export function recordWardCheckEntry(encounterId:string,body:{kind:CheckId;answers:Values;commandId:string}):Promise<ApiAnswer>;
 export function requestDoctorCall(encounterId:string,body:{reason:string;observationIds:string[];commandId:string}):Promise<ApiAnswer>;
 export const WARD_ROUND_TEXT:Readonly<Record<Lang,Readonly<Record<string,string>>>>;
+export const WARD_ROUND_DOCTOR_MENUS:readonly string[];
+export function wardRoundRole(menu:string|null|undefined):Role;

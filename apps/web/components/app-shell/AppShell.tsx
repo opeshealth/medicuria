@@ -4,13 +4,13 @@ import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {createElement,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
-import roleNav from "../../lib/app-shell/role-nav.mjs";
-import {IconCircleCheck,IconCoins,IconFileDescription,IconHome,IconListDetails,IconSettings,IconShieldCheck,IconTestPipe} from "@tabler/icons-react";
+import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
+import jobCards from "../../lib/job-cards.json";
 import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintValue} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,MapPin,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleCheck,CircleHelp,CircleUserRound,ClipboardList,Coins,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListChecks,ListOrdered,Lock,LogIn,LogOut,MapPin,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,ShieldCheck,Stethoscope,Sun,TestTube,Truck,UserPlus,Users,Wallet,Wifi,WifiOff,X,type LucideIcon} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
@@ -21,6 +21,8 @@ import {CurrentStaff} from "./CurrentStaff";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
+import {ScreenLock} from "./ScreenLock";
+import {ACTIVITY_EVENTS,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,lockMarkerPresent} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
@@ -28,13 +30,14 @@ import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREF
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/^(hospital areas|services de l.h[oô]pital)$/i,MapPin],[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 
-/** The person's own pages reached from the profile menu: personal settings and accessibility (G-S06), help and support (G-S11). Never in a sidebar. */
+/** The person's own pages reached from the profile menu: personal settings and accessibility (G-S06), help and support (G-S11). Never a sidebar menu group;
+ * help is the one link at the foot of the sidebar (doctor and nurse drawings, 13 December). */
 const ACCOUNT_SCREENS=["G-S06","G-S11"];
 /** Screens that carry their own section tabs, so the shell shows no row of sibling screen links over them: the clinical workspace (M05-S01). */
 const OWN_NAVIGATION_SCREENS=["M05-S01"];
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",offlineWork:"Open offline work status",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",sidebar:"Barre latérale de navigation",nav:"Espaces de travail",areaPages:"Pages de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",spaces:"Espaces",administration:"Administration",analytics:"Analyses et rapports",management:"Direction de l’hôpital",programmes:"Programmes de santé",user:"Connecté en tant que",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",hideAreas:"Masquer tous les espaces",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",offlineWork:"Ouvrir l’état du travail hors ligne",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",offlineWork:"Open offline work status",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical",lock:"Lock screen",otherWork:"Other work",criticalWaiting:"critical results waiting"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",sidebar:"Barre latérale de navigation",nav:"Espaces de travail",areaPages:"Pages de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",spaces:"Espaces",administration:"Administration",analytics:"Analyses et rapports",management:"Direction de l’hôpital",programmes:"Programmes de santé",user:"Connecté en tant que",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",hideAreas:"Masquer tous les espaces",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",offlineWork:"Ouvrir l’état du travail hors ligne",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux",lock:"Verrouiller l’écran",otherWork:"Autres tâches",criticalWaiting:"résultats critiques en attente"},
 } as const;
 
 const AREA_ICONS:Record<string,LucideIcon>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
@@ -52,10 +55,20 @@ type MenuLink={href:string;en:string;fr:string};
 /** Work area of a menu link outside the screen catalogue (a section of a screen); a link of an unknown area is never offered. */
 const LINK_AREAS:[string,string][]=[["/workforce/surgery/","M14"],["/workforce/laboratory/","M11"],["/workforce/radiology/","M12"],["/workforce/nurse?","M10"],["/workforce/ward-manager?","M04"]];
 const linkArea=(href:string)=>LINK_AREAS.find(([prefix])=>href.startsWith(prefix))?.[1];
-// Laboratory jobs use the icons of the owner's approved laboratory drawing.
-const LAB_MENU_ICONS:Record<string,typeof IconHome>={"Laboratory orders & specimens":IconTestPipe,"Bench worklist & results":IconListDetails,"Verification and release":IconCircleCheck,
- "Laboratory settings":IconSettings,"Laboratory and imaging settings":IconSettings,"Theatre configuration":IconSettings,"Settings to approve":IconShieldCheck,"Prices and payers":IconCoins,"Document templates":IconFileDescription};
-const ROLE_MENUS=roleNav.roles as unknown as Record<string,{groups:{en:string;fr:string;ids:string[];links?:MenuLink[]}[]}>;
+// Laboratory jobs use the icons of the owner's approved laboratory drawing, drawn with their closest Lucide icons (Lucide only, one stroke width).
+const LAB_MENU_ICONS:Record<string,LucideIcon>={"Laboratory orders & specimens":TestTube,"Bench worklist & results":ListChecks,"Verification and release":CircleCheck,
+ "Laboratory settings":Settings,"Laboratory and imaging settings":Settings,"Theatre configuration":Settings,"Settings to approve":ShieldCheck,"Prices and payers":Coins,"Document templates":FileText};
+const ROLE_MENUS=roleNav.roles as unknown as Record<string,{name?:string;groups:{en:string;fr:string;ids:string[];links?:MenuLink[]}[]}>;
+/** Sidebar sections of a designed menu (doctor and nurse drawings): small labels over the menu groups they name. A job menu uses the sections of the
+ * designed menu it behaves as. A group no section names is listed under "Other work", so nothing on a menu is lost. Labels only: they grant nothing. */
+type MenuSection={en:string;fr:string;groups:string[]};
+const MENU_SECTIONS=roleNav.sections as Record<string,MenuSection[]|undefined>;
+/** The job title of a menu in the reader's language: the job sign-in card names it in French, the designed menus use the staff titles. */
+const JOB_TITLES=jobCards as {menu:string;en:string;fr:string;second:boolean}[];
+/** The menu page whose group shows a count: critical laboratory results waiting for acknowledgement (M11-S08), from the same read the doctor home uses. */
+const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="/api/lab/proxy/critical/open";
+/** The session-lock screen (G-S07): it ends the sign-in. The lock button uses it only where the PIN screen lock is not configured. */
+const LOCK_SCREEN="G-S07";
 // Menu entries that need a permission, by screen id or address prefix. The server says which of them this session cannot use (state.hiddenMenu).
 const MENU_PERMISSION_KEYS=Object.keys(roleNav.permissions);
 const entryKey=(id:string,href:string)=>Object.hasOwn(roleNav.permissions,id)?id:MENU_PERMISSION_KEYS.filter(key=>key.startsWith("/")&&(href===key||href.startsWith(key+"/")||href.startsWith(key+"#"))).sort((a,b)=>b.length-a.length)[0]??null;
@@ -305,6 +318,25 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   }];
  }):[];
  const useRoleMenu=roleMenu.length>0;
+ // Sections of the drawings: the designed menu's own sections, else those of the designed menu this job behaves as; otherwise one "Workspace" label.
+ const sectionPlan=effectiveRoleKey?MENU_SECTIONS[effectiveRoleKey]??MENU_SECTIONS[dashboardProfile(effectiveRoleKey)??""]:undefined;
+ const menuSections=sectionPlan?[
+  ...sectionPlan.map(section=>({key:section.en,label:section[lang],items:section.groups.flatMap(name=>roleMenu.filter(item=>item.key===name))})),
+  {key:"other",label:t.otherWork,items:roleMenu.filter(item=>!sectionPlan.some(section=>section.groups.includes(item.key)))},
+ ].filter(section=>section.items.length>0):[{key:"workspace",label:t.workspace,items:roleMenu}];
+ // Count on the menu group that holds the critical-result acknowledgement page, read only when that page is on this session's menu.
+ const criticalGroup=roleMenu.find(item=>item.items.some(page=>page.id===CRITICAL_RESULTS_SCREEN))?.key??null;
+ const [criticalCount,setCriticalCount]=useState<number|null>(null);
+ useEffect(()=>{
+  if(!criticalGroup){setCriticalCount(null);return;}
+  let live=true;
+  // A failed read shows no count (never zero): the results page itself says what failed and offers "Try again".
+  fetch(CRITICAL_RESULTS_API,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+   .then(res=>res.ok?res.json():null)
+   .then((body:{notifications?:{status?:string}[]}|null)=>{if(live)setCriticalCount(Array.isArray(body?.notifications)?body.notifications.filter(n=>n.status==="OPEN"||n.status===""||n.status==null).length:null);})
+   .catch(()=>{if(live)setCriticalCount(null);});
+  return()=>{live=false;};
+ },[criticalGroup,pathname,activeScope]);
  // The role navigation context includes all permitted pages, including workspace tabs.
  const menuRoutes=roleMenu.flatMap(item=>item.items.map(page=>page.href)).join(" ");
  const sidebarRoutes=useMemo(()=>menuRoutes?menuRoutes.split(" "):[],[menuRoutes]);
@@ -377,10 +409,56 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
  },[state.signedIn,router,home,notificationsHref]);
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
+ const lockHref=SCREEN_INDEX.get(LOCK_SCREEN)?.route??null;
+ // Top bar: the person's name, and under it the job title of this sign-in's menu (once, when the name already is the title).
+ const personName=staffTitle(state.user,lang);
+ const menuTitle=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.name??null:null;
+ const jobTitle=menuTitle?(lang==="fr"?JOB_TITLES.find(card=>card.menu===effectiveRoleKey&&card.en===menuTitle)?.fr??staffTitle(menuTitle,"fr"):menuTitle):null;
+ const titleLine=jobTitle&&jobTitle!==personName?jobTitle:null;
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
+ // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.
+ const forgetSession=()=>{try{sessionStorage.removeItem(SCOPE_STORE);document.cookie=ROLE_HINT_COOKIE+"=; Path=/; Max-Age=0; SameSite=Strict";window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
+ // Screen lock (doctor and nurse drawings): the lock button and the idle timer cover the screen and keep the sign-in; the person's own
+ // PIN unlocks it (checked by the staff sign-in service). Where that is not configured, the button falls back to the session-lock screen.
+ const [locked,setLocked]=useState(false);
+ const [lockSettings,setLockSettings]=useState<{unlockTries:number;idleMinutes:number}|null>(null);
+ const [lockName,setLockName]=useState<string|null>(null);
+ useEffect(()=>{if(lockMarkerPresent(document.cookie)){setLocked(true);try{setLockName(sessionStorage.getItem(LOCK_NAME_STORE));}catch{/* storage unavailable */}}},[]);
+ const lockable=shell==="workforce"&&(state.signedIn||locked);
+ useEffect(()=>{
+  if(!lockable)return;
+  let live=true;
+  fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+   .then(res=>res.ok?res.json():null)
+   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(live)setLockSettings(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes)?{unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!}:null);})
+   .catch(()=>{if(live)setLockSettings(null);});
+  return()=>{live=false;};
+ },[lockable,activeScope]);
+ const lockScreen=async()=>{
+  setProfileOpen(false);
+  try{sessionStorage.setItem(LOCK_NAME_STORE,personName);}catch{/* storage unavailable */}
+  try{
+   const res=await fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"lock"})});
+   if(res.ok){setLockName(personName);setLocked(true);return;}
+  }catch{/* falls back below */}
+  // No PIN screen lock here: the session-lock screen ends the sign-in instead, so the screen is never left open.
+  forgetSession();
+  if(lockHref)window.location.href=lockHref;
+ };
+ const lockRef=useRef(lockScreen);
+ lockRef.current=lockScreen;
+ // Idle lock after the hospital's minutes without use; only while signed in, unlocked and with the PIN lock available.
+ const idleMs=state.signedIn&&!locked&&lockSettings?idleDelay(lockSettings.idleMinutes):null;
+ useEffect(()=>{
+  if(!idleMs)return;
+  let timer=window.setTimeout(()=>void lockRef.current(),idleMs);
+  const used=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void lockRef.current(),idleMs);};
+  for(const name of ACTIVITY_EVENTS)window.addEventListener(name,used,{passive:true,capture:true});
+  return()=>{window.clearTimeout(timer);for(const name of ACTIVITY_EVENTS)window.removeEventListener(name,used,{capture:true});};
+ },[idleMs]);
  const signOut=async()=>{
   setSignOutError(false);
-  try{sessionStorage.removeItem(SCOPE_STORE);document.cookie=ROLE_HINT_COOKIE+"=; Path=/; Max-Age=0; SameSite=Strict";window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}
+  forgetSession();
   try{
    const res=await fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"});
    if(res.ok){window.location.href="/";return;}
@@ -401,17 +479,22 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const offlineHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M38)?SCREEN_INDEX.get("M38-S01")?.route??null:null;
  // Icon rail (1024 to 1279 px): the focused or hovered row's label shows as a tooltip beside the rail; this records where the row is.
  const placeRailTip=(event:{target:EventTarget})=>{const row=(event.target as HTMLElement).closest?.("a,button");if(row instanceof HTMLElement){const box=row.getBoundingClientRect();row.style.setProperty("--tip-top",(box.top+box.height/2)+"px");}};
- return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
+ return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
+  {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} idleMinutes={lockSettings?.idleMinutes??null}
+   onUnlocked={()=>{setLocked(false);try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
+   onSignedOut={()=>{forgetSession();try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label="Medicuria"><Logo height={30}/></Link>
-   {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={24} aria-hidden="true"/><span>{hospital?<><strong>{hospital}</strong><span>{place}</span></>:<strong>{place}</strong>}</span></p>}
+   {/* The hospital seal, its name and the work area of this sign-in, from the hospital profile and the session. */}
+   {state.signedIn&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={40} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={24} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {state.signedIn&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={t.searchFull} aria-label={t.searchFull} aria-haspopup="dialog"><Search size={20} aria-hidden="true"/><span className={styles.searchLong}>{t.search}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span><kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&(offlineHref
     ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className="visually-hidden">{t.connection}: </span><span className={styles.onlineWord}>{online?t.online:t.offline}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
     :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className="visually-hidden">{t.connection}: </span><span className={styles.onlineWord}>{online?t.online:t.offline}</span></p>)}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
+    {state.signedIn&&<button type="button" className={styles.iconButton} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={20} aria-hidden="true"/></button>}
     <div role="group" aria-label={t.lang} className={styles.lang} data-bar-lang={state.signedIn||undefined}>
      <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
      <button type="button" aria-pressed={lang==="fr"} aria-label={t.toFr} onClick={()=>change("fr")}>FR</button>
@@ -420,9 +503,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     {state.signedIn
      ?<>
       <details ref={profileRef} className={styles.profile} data-shell-profile open={profileOpen} onToggle={event=>setProfileOpen(event.currentTarget.open)}>
-       <summary><CircleUserRound size={20} aria-hidden="true"/><span className="visually-hidden">{t.account}: </span><span className={styles.profileName}>{staffTitle(state.user,lang)}</span><ChevronDown size={20} aria-hidden="true"/></summary>
+       <summary><span className={styles.avatar} aria-hidden="true"><CircleUserRound size={20}/></span><span className="visually-hidden">{t.account}: </span><span className={styles.profileText}><span className={styles.profileName}>{personName}</span>{titleLine&&<span className={styles.profileTitle} data-shell-job-title>{titleLine}</span>}</span><ChevronDown size={20} aria-hidden="true"/></summary>
        <div className={styles.profileMenu}>
-        <p className={styles.profileWho}><span>{t.user} <strong>{staffTitle(state.user,lang)}</strong></span>{hospital?<span>{hospital}</span>:null}</p>
+        <p className={styles.profileWho}><span>{t.user} <strong>{personName}</strong></span>{titleLine?<span>{titleLine}</span>:null}{hospital?<span>{hospital}</span>:null}</p>
         <ul>
          {shell==="workforce"&&<li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
@@ -437,6 +520,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
           <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
           <button type="button" aria-pressed={lang==="fr"} aria-label={t.toFr} onClick={()=>change("fr")}>FR</button>
          </div>
+         <button type="button" className={styles.profileMenuAction} onClick={()=>void lockScreen()} data-shell-lock-menu><Lock size={20} aria-hidden="true"/>{t.lock}</button>
          <button type="button" className={styles.profileMenuAction} data-shell-signout-menu onClick={()=>{setProfileOpen(false);void signOut();}}><LogOut size={20} aria-hidden="true"/>{t.signOut}</button>
         </div>
         {spaces}
@@ -454,10 +538,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}>{labRole?<IconHome size={25} aria-hidden="true"/>:<Home size={20} aria-hidden="true"/>}<span>{homeLabel}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}><Home size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
      {/* Flat single-level role menu: workflow pages render as top-level horizontal tabs in the workspace pane. */}
-     {useRoleMenu&&<div data-role-menu={effectiveRoleKey}><p className={styles.sideLabel}>{t.workspace}</p>
-      <ul>{roleMenu.map(item=><li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:25,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}</span></Link></li>)}</ul>
+     {useRoleMenu&&<div data-role-menu={effectiveRoleKey}>{menuSections.map(section=><div key={section.key} data-menu-section={section.key}><p className={styles.sideLabel}>{section.label}</p>
+      <ul>{section.items.map(item=>{const count=item.key===criticalGroup&&criticalCount?criticalCount:0;return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:20,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}{count>0&&<span className="visually-hidden">, {count} {t.criticalWaiting}</span>}</span>{count>0&&<b className={styles.navBadge} aria-hidden="true" data-nav-count>{count}</b>}</Link></li>;})}</ul></div>)}
       {roleArea==="programmes"&&programmesLink}</div>}
      {useRoleMenu&&(workAreas.length>0||programmes&&roleArea!=="programmes")&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
      {showAreas&&workAreas.map(group=>{
@@ -474,6 +558,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      })}
      {showAreas&&roleArea!=="programmes"&&programmesLink}
      {!useRoleMenu&&workAreas.length===0&&!programmes&&<p className={styles.navHint}>{t.noAreas}</p>}
+     {shell==="workforce"&&helpHref&&<div className={styles.sideFoot}><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)} title={t.help} aria-current={activeScreenId==="G-S11"?"page":undefined} data-shell-help><CircleHelp size={20} aria-hidden="true"/><span>{t.help}</span></Link></div>}
     </nav>}
    </aside>
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}

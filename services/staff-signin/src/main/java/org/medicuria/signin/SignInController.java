@@ -39,6 +39,12 @@ class SignInController {
   @PostMapping("/internal/redeem")
   void redeem(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::redeem); }
 
+  @PostMapping("/internal/unlock")
+  void unlock(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::unlock); }
+
+  @GetMapping("/internal/screen-lock-settings")
+  void screenLockSettings(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::screenLockSettings); }
+
   @GetMapping("/healthz")
   void health(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::health); }
 
