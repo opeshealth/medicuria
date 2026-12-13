@@ -20,6 +20,7 @@ import {groupedRows} from "./FigureTable";
 import {rt} from "./i18n-reports";
 import {Alert,an,areaName,breakdownWords,failKey,fmtTime,periodWords,styles,useLoad,useStat} from "./ui";
 import type {T} from "./ui";
+import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 
 /** The assigned form the report below it is laid out with; null when it is the draft layout shipped with the software. */
 export const RmaLayout=createContext<RmaTemplate|null>(null);
@@ -95,7 +96,11 @@ function DocPage({doc,generated,titleId,identity}:{doc:StatDoc;generated:string;
  const figures=groupedRows(doc.rows);
  const absent=doc.rows.filter(r=>r.status==="NOT_CAPTURED");
  const manyAreas=new Set(doc.rows.map(r=>r.area)).size>1;
- return <article className={`${an.sheet} ${styles.doc}`} lang={lang}>
+ const head=usePrintLetterhead(lang);
+ return <article className={`${an.sheet} ${styles.doc} mc-lh-paper`} lang={lang}>
+  {/* Universal letterhead (owner's drawing). The report's own identity block below (facility code, district, region) is unchanged. */}
+  <PrintWatermark model={head}/>
+  <PrintLetterhead model={head} lang={lang}/>
   <header className={an.sheetHead}>
    <div>
     <strong>{identity?.facilityNameOnReports||facility||t("print.noHospitalName")}</strong>
@@ -156,6 +161,7 @@ function DocPage({doc,generated,titleId,identity}:{doc:StatDoc;generated:string;
   <footer className={an.sheetFoot}>
    <p>{t("print.footer",{reference:shortDigest(doc.rows),time:generated})}</p>
   </footer>
+  <PrintFooter model={head} lang={lang} printedAt={generated}/>
  </article>;
 }
 

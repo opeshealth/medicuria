@@ -220,6 +220,20 @@ export function queueCounts(rows){
  const list=rows??[];
  return {waiting:list.filter(r=>r.state==="WAITING"||r.state==="CALLED").length,inConsultation:list.filter(r=>r.state==="IN_CONSULTATION").length};
 }
+/** Acuity as drawn on the queue: urgent (red, the warning sign) for emergencies and the urgent levels, routine (blue) for the others,
+ * "not set" when triage gave no priority. The same reading as the queue's acuity pill, so the chart and the list agree. */
+export const URGENT_LEVELS=Object.freeze(["P1","P2","RED","ORANGE","IMMEDIATE","VERY_URGENT","URGENT","EMERGENCY"]);
+export function queueAcuity(e){
+ if(!e)return "unset";
+ if(e.emergency||URGENT_LEVELS.includes(String(e.priorityCode??"").toUpperCase())||/urgent|immediate|emergency|urgence|immédiat/i.test(e.priorityLabelEn??""))return "urgent";
+ return e.priorityCode||e.priorityLabelEn||e.priorityLabelFr?"routine":"unset";
+}
+/** "Acuity of those waiting": the waiting and called tickets of the queue read, by acuity. */
+export function acuityCounts(entries){
+ const out={urgent:0,routine:0,unset:0};
+ for(const e of entries??[])if(e&&(e.state==="WAITING"||e.state==="CALLED"))out[queueAcuity(e)]++;
+ return out;
+}
 /** The next patient to attend: the first waiting or called ticket in the server's order (emergency, acuity, longest wait). */
 export function nextToAttend(rows){return (rows??[]).find(r=>r.state==="WAITING"||r.state==="CALLED")??null;}
 /** The consultation this clinician may resume: in consultation and started by them (or with no recorded starter, as the queue does). */
@@ -331,6 +345,11 @@ export const DOCTOR_TEXT=Object.freeze({
   open:"Open",openList:"Open full list",more:"{n} more in the full list",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",
   notConnected:"Not connected",mrn:"Record numbers are not shown: no medical record number scheme is configured. The reference is the first part of the patient identifier.",
+  viewAll:"View all",viewAllNotYet:"Not available yet: no follow-up list is connected.",reviewRequired:"Review required",
+  chartHours:"Patients by hour today",chartAcuity:"Acuity of those waiting",chartOrders:"Today's orders",activity:"Latest activity",
+  hoursNotYet:"Not available yet: no count of today's patients by hour is connected.",ordersNotYet:"Not available yet: no count of today's orders by kind is connected.",
+  activityNotYet:"Not available yet: no activity history is connected.",colWhat:"What happened",colAction:"Action",
+  acuityUrgent:"Urgent",acuityRoutine:"Routine",acuityUnset:"Priority not set",acuityWaiting:"waiting",acuityNone:"Nobody is waiting.",acuityLabel:"Acuity of those waiting: {list}",
   
  },
  fr:{
@@ -372,6 +391,11 @@ export const DOCTOR_TEXT=Object.freeze({
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
+  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"À examiner",
+  chartHours:"Patients par heure aujourd’hui",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
+  hoursNotYet:"Pas encore disponible : aucun décompte des patients du jour par heure n’est connecté.",ordersNotYet:"Pas encore disponible : aucun décompte des demandes du jour par type n’est connecté.",
+  activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Événement",colAction:"Action",
+  acuityUrgent:"Urgent",acuityRoutine:"Courant",acuityUnset:"Priorité non définie",acuityWaiting:"en attente",acuityNone:"Personne n’attend.",acuityLabel:"Priorité des patients en attente : {list}",
   
  },
 });

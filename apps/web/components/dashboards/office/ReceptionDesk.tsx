@@ -1,7 +1,8 @@
 "use client";
-import {useCallback,useEffect,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import Link from "next/link";
-import {Banknote,Calendar,Check,ChevronRight,IdCard,QrCode,TriangleAlert,User,UserCheck,UserPlus,Users,X} from "lucide-react";
+import {useSearchParams} from "next/navigation";
+import {Ambulance,ArrowRight,Banknote,Calendar,Check,CheckCheck,CircleCheck,ExternalLink,History,IdCard,PieChart,Play,QrCode,Search,Smartphone,SquarePen,TriangleAlert,Tv,UserCheck,UserPlus,Users,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -25,33 +26,53 @@ export type ReceptionWho={name:string|null;job:string|null;department:string|nul
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 const navigable=(s?:string)=>s==="available"||s==="check";
+/** The reception pages the drawing draws on their own, opened from the reception menu: /workforce?desk=arrivals and /workforce?desk=points. */
+export const RECEPTION_VIEWS=["arrivals","points"] as const;
+type View=(typeof RECEPTION_VIEWS)[number];
+export const receptionViewHref=(v:View)=>"/workforce?desk="+v;
 
-/* Wording of the drawing ("My work", reception), with the French. */
+/* Wording of the drawing (FINAL-reception.html: "My work", Arrivals, Check-in points), with the French. */
 const TEXT={
- en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",next:"Next arrival",register:"Register patient",appointments:"Appointments",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",
-  toConfirm:"To confirm",atCashier:"At cashier",waiting:"Waiting",apptsLeft:"Appointments left",counts:"Counts",
-  desk:"Waiting at the desk",nobody:"Nobody is waiting.",confirm:"Confirm identity",nextAppts:"Next appointments",noAppts:"No appointment left today.",
-  checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",block:"Block",door:"Door",floor:"Floor",
-  SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",retry:"Try again",
+ en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not available yet",
+  toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
+  arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
+  desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
+  confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",register:"Register patient",
+  nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",
+  block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",
+  byHour:"Arrivals by hour",byHourSub:"Today",byHow:"How they came",byHowSub:"Today's arrivals",byPoint:"Queue by service",byPointSub:"Waiting or called now",
+  byWeek:"Arrivals, last 7 days",byWeekSub:"Today is the dark column",nothing:"Nothing yet",total:"total",activity:"Latest activity",arrived:"arrived",
+  loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",retry:"Try again",
   arrivals:"Arrivals",arrivalsNote:"People who scanned a check-in QR code or were given a number at the desk. Give a number to a walk-in, confirm who they are, then they join the queue.",
+  arrivalsSub:"to handle · from QR codes, the desk and appointments",
   identifyTitle:"Confirm who this person is",identifyBody:"Choose the registered patient this ticket belongs to. The ticket keeps its number and joins the queue.",
-  patient:"Registered patient *",choose:"Choose the patient.",close:"Close",confirmShort:"Confirm",number:"No.",
+  patient:"Registered patient *",choose:"Choose the patient.",close:"Close",confirmShort:"Confirm",no:"No.",
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
-  department:"Department",state:"State",place:"Place",notSet:"Not set",staff:"Staff at this point",noStaff:"Nobody assigned"},
- fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",next:"Arrivée suivante",register:"Enregistrer un patient",appointments:"Rendez-vous",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",
-  toConfirm:"À confirmer",atCashier:"À la caisse",waiting:"En attente",apptsLeft:"Rendez-vous restants",counts:"Compteurs",
-  desk:"En attente à l’accueil",nobody:"Personne n’attend.",confirm:"Confirmer l’identité",nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun rendez-vous aujourd’hui.",
-  checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Fermé",block:"Bloc",door:"Porte",floor:"Étage",
-  SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",retry:"Réessayer",
+  department:"Department",state:"State",place:"Place",notSet:"Not set",staff:"Staff at this point",noStaff:"Nobody assigned",
+  points:"Check-in points",pointsSub:"Each point has its own QR code, a poster for the wall and a card for the door.",point:"Point",doctorNurse:"Doctor and nurse",noDoctor:"No doctor",
+  screen:"Waiting room screen",phone:"Patient phone",noQr:"No QR code yet",all:"All",search:"Search",searchLabel:"Search this list",of:"of",noMatch:"Nothing matches",changeSearch:"Change the search or the filter."},
+ fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Pas encore disponible",
+  toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
+  arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
+  desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
+  confirm:"Confirmer l’identité",cashierConfirmed:"Caisse confirmée",register:"Enregistrer un patient",
+  nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Fermé",
+  block:"Bloc",door:"Porte",floor:"Étage",SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",
+  byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Comment ils sont venus",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelés maintenant",
+  byWeek:"Arrivées, 7 derniers jours",byWeekSub:"Aujourd’hui est la colonne foncée",nothing:"Rien pour l’instant",total:"total",activity:"Dernière activité",arrived:"est arrivé(e)",
+  loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",retry:"Réessayer",
   arrivals:"Arrivées",arrivalsNote:"Personnes qui ont scanné un code QR d’enregistrement ou reçu un numéro à l’accueil. Donnez un numéro à une personne sans rendez-vous, confirmez son identité, puis elle rejoint la file.",
+  arrivalsSub:"à traiter · par code QR, à l’accueil et sur rendez-vous",
   identifyTitle:"Confirmer l’identité de cette personne",identifyBody:"Choisissez le patient enregistré à qui appartient ce ticket. Le ticket garde son numéro et rejoint la file.",
-  patient:"Patient enregistré *",choose:"Choisissez le patient.",close:"Fermer",confirmShort:"Confirmer",number:"N°",
+  patient:"Patient enregistré *",choose:"Choisissez le patient.",close:"Fermer",confirmShort:"Confirmer",no:"N°",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
-  department:"Service",state:"État",place:"Emplacement",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Personne n’est affecté"}
+  department:"Service",state:"État",place:"Emplacement",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Personne n’est affecté",
+  points:"Points d’enregistrement",pointsSub:"Chaque point a son code QR, une affiche murale et une carte de porte.",point:"Point",doctorNurse:"Médecin et infirmier",noDoctor:"Pas de médecin",
+  screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de code QR",all:"Tous",search:"Rechercher",searchLabel:"Rechercher dans cette liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre."}
 } as const;
 type T=(typeof TEXT)[Lang];
 
@@ -82,13 +103,14 @@ function useArrivals(on:boolean){
  useAutoRefresh(()=>void read(),on,15000);
  return {state,read};
 }
-/** Stages counted as "Waiting": in the queue, or waiting for triage or vital signs. */
+/** Stages counted as "In the queue": in the queue, or waiting for triage or vital signs. */
 const WAITING_STAGES=new Set(["WAITING","AWAITING_TRIAGE","AWAITING_VITALS"]);
 /** The reason for the visit the person gave: the first written answer (a yes/no answer is not a reason). */
 function reason(a:Arrival,lang:Lang){
  const x=a.answers?.find(v=>v.value&&v.value!=="YES"&&v.value!=="NO");
  return x?(lang==="fr"?x.valueFr:x.valueEn)??x.value:"";
 }
+const initials=(n:string)=>n.split(/\s+/).filter(w=>/^\p{L}/u.test(w)).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
 /* The check-in points (M03 consultation points). */
 type PointsState={kind:"loading"|"denied"|"failed"}|{kind:"ready";points:Point[]};
@@ -130,16 +152,34 @@ function dayWords(now:Date,lang:Lang,timeZone?:string|null){
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(x=>[x.type,x.value]));
  return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
 }
+/** The hour (0-23) of a moment at the hospital, or null. */
+function hourAt(value:string,timeZone?:string|null):number|null{
+ const v=Date.parse(value);if(Number.isNaN(v))return null;
+ try{const h=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",...(timeZone?{timeZone}:{})}).format(new Date(v)));return Number.isInteger(h)?h:null;}catch{return null;}
+}
+/** Arrivals per hour, as drawn: 07:00 to 12:00 at least, widened to the first and last hour anyone arrived. */
+export function arrivalsByHour(times:(number|null)[]):[string,number][]{
+ const hs=times.filter((h):h is number=>h!==null);
+ const from=Math.min(7,...hs),to=Math.max(12,...hs);
+ const out:[string,number][]=[];
+ for(let h=from;h<=to;h++)out.push([String(h).padStart(2,"0")+":00",hs.filter(x=>x===h).length]);
+ return out;
+}
 
 /**
- * The reception home ("My work") as the owner's drawing: welcome card, three large actions, the emergency rule, four count tiles,
- * the people waiting at the desk with their identity to confirm, the next appointments and the self check-in points.
- * Every figure comes from a real read (arrivals M03, appointment day M02, check-in points M03); a read that is refused or fails says so
- * inside its drawn block, never as zero. The arrivals desk (a number for a walk-in, every ticket of the day) opens from the counts.
+ * Reception "My work" as the owner's final drawing (FINAL-reception.html, 13 December 2026): the welcome card beside three actions, the
+ * emergency rule, five count tiles, the people waiting at the desk, the next appointments and the self check-in points, four charts and the
+ * latest activity. Every figure comes from a real read (arrivals M03, appointment day M02, check-in points M03); a read that is refused or
+ * fails says so inside its drawn block, never as zero. Blocks with no read behind them keep their drawn place and say "Not available yet".
+ * The drawn Arrivals and Check-in points pages are views of the same component (?desk=arrivals, ?desk=points), opened from the menu.
  */
 export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePatientName}:{lang:Lang;arrivals:boolean;statuses?:Statuses;loaded?:Loaded;now?:Date;
  who?:ReceptionWho;resolvePatientName?:(id:string)=>string|null}){
+ const params=useSearchParams();
+ const asked=params?.get("desk")??"";
+ const view:View|null=(RECEPTION_VIEWS as readonly string[]).includes(asked)?asked as View:null;
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
+ const timeZone=profile?.timeZone;
  const t=TEXT[lang];
  const {state:day,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
@@ -147,134 +187,262 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const [identify,setIdentify]=useState<Arrival|null>(null);
  const [desk,setDesk]=useState(false);
  const [point,setPoint]=useState<Point|null>(null);
- const list=day.kind==="ready"?day.day.arrivals:[];
- const toConfirm=list.filter(a=>a.state==="AWAITING_IDENTITY").sort((a,b)=>a.queueNumber-b.queueNumber);
- const canIdentify=day.kind==="ready"&&day.day.canIdentify;
+ const list=useMemo(()=>day.kind==="ready"?day.day.arrivals:[],[day]);
  const stage=(a:Arrival)=>String(arrivalStage(a));
- const count=(n:number)=>day.kind==="ready"?n:null;
  const why=day.kind==="loading"?t.loading:day.kind==="failed"?t.failed:t.denied;
+ const toConfirm=list.filter(a=>a.state==="AWAITING_IDENTITY").sort((a,b)=>a.queueNumber-b.queueNumber);
+ const atDesk=list.filter(a=>a.state==="AWAITING_IDENTITY"||stage(a)==="AWAITING_PAYMENT").sort((a,b)=>a.queueNumber-b.queueNumber);
+ const canIdentify=day.kind==="ready"&&day.day.canIdentify;
+ const count=(n:number)=>day.kind==="ready"?n:null;
  const registerHref=navigable(statuses?.M01)?routes.get("M01-S02"):undefined;
+ const findHref=navigable(statuses?.M01)?routes.get("M01-S01"):undefined;
  const apptsHref=navigable(statuses?.M02)?routes.get("M02-S01"):undefined;
  const detailHref=navigable(statuses?.M02)?routes.get("M02-S03"):undefined;
+ const pointsHref=arrivals?receptionViewHref("points"):undefined;
  const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):t.receptionist;
- const line=[[job,who?.department||t.reception].filter(Boolean).join(" | "),dayWords(now??new Date(),lang,profile?.timeZone)].filter(Boolean).join(" · ");
+ const line=[[job,who?.department||t.reception].filter(Boolean).join(" | "),dayWords(now??new Date(),lang,timeZone)].filter(Boolean).join(" · ");
  const apptWhy=appts.phase==="loading"?t.loading:appts.phase==="off"||appts.phase==="denied"?t.denied:t.failed;
+ const pointsWhy=points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied;
  const openDesk=arrivals?()=>setDesk(true):undefined;
- return <div className={styles.rxHome} data-reception-home>
-  <div className={styles.rxCanvas}>
-   <header className={styles.rxGreet} data-reception-welcome>
-    <span className={styles.rxGreetHello}>{t.welcome}</span>
-    <b className={styles.rxGreetName}>{who?.name||"—"}</b>
-    <span className={styles.rxGreetLine} suppressHydrationWarning>{line}</span>
-   </header>
+ const called=list.filter(a=>stage(a)==="CALLED").length;
 
-   <nav className={styles.rxActions} aria-label={t.actions} data-home-actions data-reception-actions>
-    <button type="button" className={styles.rxBtn+" "+styles.rxP+" "+styles.rxA1} data-reception-next data-primary="true" disabled={!canIdentify||!toConfirm.length}
-     onClick={()=>{if(toConfirm[0])setIdentify(toConfirm[0]);}}><UserCheck aria-hidden="true"/>{t.next}</button>
-    <ActionLink href={registerHref} className={styles.rxBtn+" "+styles.rxA2} icon={UserPlus} data="register">{t.register}</ActionLink>
-    <ActionLink href={apptsHref} className={styles.rxBtn+" "+styles.rxA3} icon={Calendar} data="appointments">{t.appointments}</ActionLink>
-   </nav>
+ /* The drawing's charts, from today's arrivals and the check-in points. */
+ const notRead=<Problem text={why} t={t}/>;
+ const how=(["SELF","GATE","TRIAGE"] as const).map(c=>[t[c],list.filter(a=>a.channel===c).length] as [string,number]).filter(x=>x[1]>0);
+ const queueByPoint=points.kind==="ready"?points.points.map(p=>[lang==="fr"?p.nameFr:p.nameEn,list.filter(a=>a.pointId===p.pointId&&(stage(a)==="WAITING"||stage(a)==="CALLED")).length] as [string,number]):[];
+ const byHour=<Chart title={t.byHour} sub={t.byHourSub}>{day.kind==="ready"?<Columns rows={arrivalsByHour(list.map(a=>hourAt(a.recordedAt,timeZone)))} label={t.byHour}/>:notRead}</Chart>;
+ const byHow=<Chart title={t.byHow} sub={t.byHowSub}>{day.kind==="ready"?<Donut rows={how} label={t.byHow} t={t}/>:notRead}</Chart>;
+ const byPoint=<Chart title={t.byPoint} sub={t.byPointSub}>{day.kind!=="ready"?notRead:points.kind!=="ready"?<Problem text={pointsWhy} t={t}/>:<HBars rows={queueByPoint} t={t}/>}</Chart>;
+ const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}><div className={styles.rxColsEmpty} data-not-available><Empty icon={PieChart} title={t.notYet}/></div></Chart>;
+ const activity=[...list].sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt)).slice(0,6);
 
-   <section className={styles.rxEmergency} aria-label={t.emergency} data-reception-emergency>
-    <b className={styles.rxEmergencyText}><TriangleAlert aria-hidden="true"/>{t.emergency}</b>
-   </section>
-
-   <ul className={styles.rxTiles} aria-label={t.counts} data-reception-counts>
-    <CountTile n={1} icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} why={why} onOpen={openDesk}/>
-    <CountTile n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} why={why} onOpen={openDesk}/>
-    <CountTile n={3} icon={Users} label={t.waiting} value={count(list.filter(a=>WAITING_STAGES.has(stage(a))).length)} why={why} onOpen={openDesk}/>
-    <CountTile n={4} icon={Calendar} label={t.apptsLeft} value={appts.phase==="ready"?appts.left:null} why={apptWhy} href={apptsHref}/>
-   </ul>
-
-   <section className={styles.rxDesk} aria-labelledby="reception-desk-title" data-reception-arrivals={day.kind}>
-    <h2 id="reception-desk-title" className={styles.rxH2+" "+styles.rxDeskTitle}><Users aria-hidden="true"/> {t.desk}</h2>
-    <div className={styles.rxRows}>
-     {day.kind!=="ready"?<p className={styles.rxNote} role="status">{why}{day.kind==="failed"&&<> · <button type="button" className={styles.rxRetry} onClick={()=>void read()}>{t.retry}</button></>}</p>
-      :toConfirm.length===0?<p className={styles.rxNote}>{t.nobody}</p>
-      :<ul className={styles.rxRowList}>{toConfirm.slice(0,6).map(a=><li key={a.arrivalId} className={styles.rxRow} data-arrival={a.arrivalId}>
-       <b className={styles.rxRowNo}>{a.queueNumber}</b>
-       <span className={styles.rxRowWho}><b className={styles.rxN}>{a.declaredName||"—"}</b><small className={styles.rxSmall}>{reason(a,lang)}</small></span>
-       <span className={styles.rxRowHow}>{t[a.channel]??a.channel} · {showTime(a.recordedAt,{part:"time"})}</span>
-       {canIdentify&&<button type="button" className={styles.rxSm+" "+styles.rxP+" "+styles.rxRowBtn} onClick={()=>setIdentify(a)}><IdCard aria-hidden="true"/>{t.confirm}</button>}
-      </li>)}</ul>}
-    </div>
-   </section>
-
-   <section className={styles.rxCard+" "+styles.rxAppts} aria-labelledby="reception-appts-title" data-reception-appointments={appts.phase}>
-    <h2 id="reception-appts-title" className={styles.rxH2+" "+styles.rxCardTitle}><Calendar aria-hidden="true"/> {t.nextAppts}</h2>
-    {appts.phase!=="ready"?<p className={styles.rxNote+" "+styles.rxCardNote} role="status">{apptWhy}</p>
-     :appts.rows.length===0?<p className={styles.rxNote+" "+styles.rxCardNote}>{t.noAppts}</p>
-     :<ul className={styles.rxItems}>{appts.rows.slice(0,2).map((r,k)=>{
-      const pid=typeof r.patientId==="string"?r.patientId:null;
-      const name=(pid&&resolvePatientName?resolvePatientName(pid):null)||"—";
-      const href=detailHref&&r.id?`${detailHref}?appointment=${encodeURIComponent(String(r.id))}`:undefined;
-      return <li key={String(r.id??k)}><Item tall icon={User} title={name} sub={typeof r.resourceCode==="string"?r.resourceCode:""} right={typeof r.startsAt==="string"?showTime(r.startsAt,{part:"time"}):"—"}
-       rightSub={statusText(r.status,lang)} href={href} top={52+k*66}/></li>;})}</ul>}
-   </section>
-
-   <section className={styles.rxCard+" "+styles.rxPoints} aria-labelledby="reception-points-title" data-reception-points={points.kind}>
-    <h2 id="reception-points-title" className={styles.rxH2+" "+styles.rxCardTitle}><QrCode aria-hidden="true"/> {t.checkIn}</h2>
-    {points.kind!=="ready"?<p className={styles.rxNote+" "+styles.rxCardNote} role="status">{points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied}
-      {points.kind==="failed"&&<> · <button type="button" className={styles.rxRetry} onClick={()=>void loadPoints()}>{t.retry}</button></>}</p>
-     :points.points.length===0?<p className={styles.rxNote+" "+styles.rxCardNote}>{t.noPoints}</p>
-     :<ul className={styles.rxItems+" "+styles.rxPointItems}>{points.points.map((p,k)=><li key={p.pointId}><PointItem point={p} lang={lang} top={52+k*56} onOpen={()=>setPoint(p)}/></li>)}</ul>}
-   </section>
-  </div>
-
+ const dialogs=<>
   {identify&&<IdentifyDialog arrival={identify} lang={lang} onClose={()=>setIdentify(null)} onDone={read}/>}
   <InFrontDialog open={desk} onClose={()=>{setDesk(false);void read();}} title={t.arrivals} description={t.arrivalsNote} size="wide" lang={lang} initialFocus="close">
    {desk&&<div data-reception-desk-dialog><ArrivalDesk lang={lang} titled={false} hideWhenDenied/></div>}
   </InFrontDialog>
   {point&&<PointDialog point={point} lang={lang} onClose={()=>setPoint(null)}/>}
+ </>;
+
+ if(view==="arrivals")return <div className={styles.rxHome} data-reception-home data-reception-view="arrivals">
+  <Head icon={UserCheck} title={t.arrivals} sub={day.kind==="ready"?`${atDesk.length} ${t.arrivalsSub}`:why}/>
+  <section className={styles.rxCard} aria-label={t.arrivals} data-reception-arrivals-page>
+   {arrivals?<ArrivalDesk lang={lang} titled={false} hideWhenDenied/>:<Empty icon={UserCheck} title={t.denied}/>}
+  </section>
+  <div className={styles.rxGrid2}>{byHour}{byHow}</div>
+  {dialogs}
+ </div>;
+ if(view==="points")return <div className={styles.rxHome} data-reception-home data-reception-view="points">
+  <Head icon={QrCode} title={t.points} sub={t.pointsSub}/>
+  <PointsList state={points} retry={loadPoints} lang={lang} onOpen={setPoint}/>
+  <div className={styles.rxGrid2}>{byPoint}{byHow}</div>
+  {dialogs}
+ </div>;
+
+ return <div className={styles.rxHome} data-reception-home>
+  <div className={styles.rxTop}>
+   <header className={styles.rxGreet} data-reception-welcome>
+    <span>{t.welcome}</span>
+    <b>{who?.name||"—"}</b>
+    <span className={styles.rxM} suppressHydrationWarning>{line}</span>
+   </header>
+   <nav className={styles.rxThree} aria-label={t.actions} data-home-actions data-reception-actions>
+    <button type="button" className="button-primary" data-reception-next data-primary="true" disabled={!canIdentify||!toConfirm.length}
+     onClick={()=>{if(toConfirm[0])setIdentify(toConfirm[0]);}}><Play aria-hidden="true"/><span>{t.takeNext}</span></button>
+    <ActionLink href={findHref} icon={Search} data="find">{t.find}</ActionLink>
+    <NotYet icon={History} label={t.resume} t={t} data="resume"/>
+   </nav>
+  </div>
+
+  <div className={styles.rxNote+" "+styles.rxUrg} role="note" data-reception-emergency>
+   <TriangleAlert aria-hidden="true"/><span className={styles.rxGrow}>{t.emergency}</span>
+   <NotYet icon={Ambulance} label={t.alertNurse} t={t} data="alert-nurse"/>
+  </div>
+
+  <ul className={styles.rxKpis} aria-label={t.counts} data-reception-counts>
+   <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} sub={t.atDesk} why={why} onOpen={openDesk}/>
+   <Kpi n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} onOpen={openDesk}/>
+   <Kpi n={3} icon={Users} label={t.inQueue} value={count(list.filter(a=>WAITING_STAGES.has(stage(a))).length)} sub={`${called} ${t.called}`} why={why} onOpen={openDesk}/>
+   <Kpi n={4} icon={Calendar} label={t.apptsLeft} value={appts.phase==="ready"?appts.left:null} sub={t.today} why={apptWhy} href={apptsHref}/>
+   <Kpi n={5} tone="ok" icon={CheckCheck} label={t.arrivalsToday} value={count(list.filter(a=>a.state!=="CANCELLED").length)} sub={`${list.filter(a=>stage(a)==="COMPLETED").length} ${t.seen}`} why={why} onOpen={openDesk}/>
+  </ul>
+
+  <div className={styles.rxGrid3}>
+   <Box title={t.desk} id="reception-desk-title" min="desk" data={{"data-reception-arrivals":day.kind}}
+    acts={<>{registerHref&&<ActionLink href={registerHref} icon={UserPlus} data="register">{t.register}</ActionLink>}
+     {openDesk&&<button type="button" className="button-secondary" onClick={openDesk} data-reception-desk-all><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></button>}</>}>
+    {day.kind!=="ready"?<Problem text={why} retry={day.kind==="failed"?()=>void read():undefined} t={t}/>
+     :atDesk.length===0?<Empty icon={CircleCheck} title={t.nobody}/>
+     :<table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.number}</th><th>{t.person}</th><th>{t.cameBy}</th><th>{t.action}</th></tr></thead>
+      <tbody>{atDesk.slice(0,6).map(a=><tr key={a.arrivalId} data-arrival={a.arrivalId}>
+       <td data-label={t.number}><b>{a.queueNumber}</b></td>
+       <td data-label={t.person}><Who name={a.declaredName||"—"} sub={reason(a,lang)}/></td>
+       <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {showTime(a.recordedAt,{part:"time"})}</td>
+       <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
+        ?(canIdentify&&<button type="button" className="button-primary" onClick={()=>setIdentify(a)}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
+        :<NotYet icon={Banknote} label={t.cashierConfirmed} t={t} data="cashier-confirmed" primary/>}</td>
+      </tr>)}</tbody></table>}
+   </Box>
+   <div className={styles.rxStack}>
+    <Box title={t.nextAppts} id="reception-appts-title" min="appts" data={{"data-reception-appointments":appts.phase}}
+     acts={apptsHref&&<Link href={apptsHref} className="button-secondary" data-reception-action="appointments" onClick={e=>workspaceNavigationIntent(e,apptsHref)}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
+     {appts.phase!=="ready"?<Problem text={apptWhy} t={t}/>
+      :appts.rows.length===0?<p className={styles.rxG}>{t.noAppts}</p>
+      :appts.rows.slice(0,3).map((a,k)=>{
+       const pid=typeof a.patientId==="string"?a.patientId:null;
+       const name=(pid&&resolvePatientName?resolvePatientName(pid):null)||"—";
+       const href=detailHref&&a.id?`${detailHref}?appointment=${encodeURIComponent(String(a.id))}`:undefined;
+       const ok=a.status==="CONFIRMED";
+       const at=typeof a.startsAt==="string"?showTime(a.startsAt,{part:"time"}):"—";
+       return <Line key={String(a.id??k)} href={href} title={at+" · "+name} sub={typeof a.resourceCode==="string"?a.resourceCode:""}
+        right={<>{ok?<Check className={styles.rxLineIcon} aria-hidden="true"/>:<SquarePen className={styles.rxLineIcon} aria-hidden="true"/>}<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill></>}/>;})}
+    </Box>
+    <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
+     acts={pointsHref&&<Link href={pointsHref} className="button-secondary" data-reception-action="points" onClick={e=>workspaceNavigationIntent(e,pointsHref)}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
+     {points.kind!=="ready"?<Problem text={pointsWhy} retry={points.kind==="failed"?()=>void loadPoints():undefined} t={t}/>
+      :points.points.length===0?<p className={styles.rxG}>{t.noPoints}</p>
+      :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang} onOpen={()=>setPoint(p)}/>)}
+    </Box>
+   </div>
+  </div>
+
+  <div className={styles.rxGrid2}>{byHour}{byHow}{byPoint}{byWeek}</div>
+  <Box title={t.activity} id="reception-activity-title" data={{"data-reception-activity":day.kind}}>
+   {day.kind!=="ready"?notRead
+    :activity.length===0?<p className={styles.rxG}>{t.nothing}</p>
+    :activity.map(a=><div key={a.arrivalId} className={styles.rxLine}><span>{`${a.declaredName||t.no+" "+a.queueNumber} ${t.arrived} (${t.no} ${a.queueNumber}, ${t[a.channel]??a.channel})`}</span><b>{showTime(a.recordedAt,{part:"time"})}</b></div>)}
+  </Box>
+  {dialogs}
  </div>;
 }
 
-function ActionLink({href,className,icon:I,data,children}:{href?:string;className:string;icon:LucideIcon;data:string;children:ReactNode}){
- if(!href)return <button type="button" className={className} disabled data-reception-action={data}><I aria-hidden="true"/>{children}</button>;
- return <Link href={href} className={className} data-reception-action={data} onClick={e=>workspaceNavigationIntent(e,href)}><I aria-hidden="true"/>{children}</Link>;
+function Head({icon:I,title,sub}:{icon:LucideIcon;title:string;sub:string}){
+ return <div className={styles.rxHead}><div className={styles.rxTitle}><span className={styles.rxMark}><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div></div>;
+}
+function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:ReactNode;data?:Record<string,string>;min?:"desk"|"appts"|"points";children:ReactNode}){
+ return <section className={styles.rxCard} data-min={min} aria-labelledby={id} {...data}>
+  <div className={styles.rxBetween}><h2 id={id}>{title}</h2>{acts&&<div className={styles.rxActs}>{acts}</div>}</div>
+  {children}
+ </section>;
+}
+function Chart({title,sub,children}:{title:string;sub:string;children:ReactNode}){
+ return <section className={styles.rxCard}><h2>{title}</h2><small>{sub}</small>{children}</section>;
+}
+function Problem({text,retry,t}:{text:string;retry?:()=>void;t:T}){
+ return <p className={styles.rxG} role="status">{text}{retry&&<> · <button type="button" className={styles.rxRetry} onClick={retry}>{t.retry}</button></>}</p>;
+}
+function Empty({icon:I,title}:{icon:LucideIcon;title:string}){
+ return <div className={styles.rxEmpty}><I aria-hidden="true"/><b>{title}</b></div>;
+}
+/** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
+function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
+ return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-reception-action={data} data-not-available>
+  <I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
+}
+function Who({name,sub}:{name:string;sub:string}){
+ return <div className={styles.rxWho}><span className={styles.rxAv} aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
+}
+function Pill({tone,children}:{tone:"ok"|"warn"|"urg";children:ReactNode}){
+ return <span className={styles.rxPill} data-tone={tone}>{children}</span>;
+}
+function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:ReactNode;href?:string;onOpen?:()=>void}){
+ const body=<><span>{title}<small>{sub}</small></span><b>{right}</b></>;
+ if(href)return <Link href={href} className={styles.rxLine} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>;
+ if(onOpen)return <button type="button" className={styles.rxLine} onClick={onOpen}>{body}</button>;
+ return <div className={styles.rxLine}>{body}</div>;
+}
+function ActionLink({href,icon:I,data,children}:{href?:string;icon:LucideIcon;data:string;children:ReactNode}){
+ if(!href)return <button type="button" className="button-secondary" disabled data-reception-action={data}><I aria-hidden="true"/><span>{children}</span></button>;
+ return <Link href={href} className="button-secondary" data-reception-action={data} onClick={e=>workspaceNavigationIntent(e,href)}><I aria-hidden="true"/><span>{children}</span></Link>;
+}
+/** One count tile as drawn (kpis()): round icon, label over the number over a note. An unknown count shows "—" and why, never 0. */
+function Kpi({n,tone,icon:I,label,value,sub,why,href,onOpen}:{n:number;tone?:"ok"|"warn";icon:LucideIcon;label:string;value:number|null;sub:string;why:string;href?:string;onOpen?:()=>void}){
+ const body=<><span className={styles.rxKpiIcon}><I aria-hidden="true"/></span>
+  <span className={styles.rxKpiText}><small>{label}</small><b>{value===null?"—":value}</b><small>{value===null?why:sub}</small></span></>;
+ const p={className:styles.rxKpi,"data-tone":tone,"data-reception-count":n};
+ return <li className={styles.rxKpiSlot}>{href?<Link href={href} {...p} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>
+  :onOpen?<button type="button" {...p} onClick={onOpen}>{body}</button>:<div {...p}>{body}</div>}</li>;
+}
+function Columns({rows,label}:{rows:[string,number][];label:string}){
+ const m=Math.max(1,...rows.map(x=>x[1]));
+ return <div className={styles.rxCols} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}>{rows.map(([n,v],k)=><div key={n} data-now={k===rows.length-1||undefined}>
+  <em>{v||""}</em><i><b style={{height:Math.round(v/m*100)+"%"} as CSSProperties}/></i><span>{n}</span></div>)}</div>;
+}
+const PALETTE=["var(--navy)","var(--chart-steel-blue)","var(--chart-sky)","var(--success)","var(--warning)","var(--control-border)"];
+function Donut({rows,label,t}:{rows:[string,number][];label:string;t:T}){
+ const total=rows.reduce((s,x)=>s+x[1],0);
+ if(!total)return <Empty icon={PieChart} title={t.nothing}/>;
+ let at=0;const stops=rows.map(([,v],k)=>{const a=at;at+=v/total*100;return `${PALETTE[k%6]} ${a}% ${at}%`;}).join(",");
+ return <div className={styles.rxDonut}><div className={styles.rxRing} style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}><div><b>{total}</b><small>{t.total}</small></div></div>
+  <ul>{rows.map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k%6]}}/><span>{n}</span><b>{v}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
+}
+function HBars({rows,t}:{rows:[string,number][];t:T}){
+ const m=Math.max(1,...rows.map(x=>x[1]));
+ if(!rows.length)return <p className={styles.rxG}>{t.nothing}</p>;
+ return <>{rows.map(([n,v],k)=><div key={n+k} className={styles.rxBar2}><span>{n}</span><i><b style={{width:Math.round(v/m*100)+"%"}}/></i><em>{v}</em></div>)}</>;
 }
 
-/** One count tile as drawn (stat()): icon tile, label over the number, chevron. An unknown count shows "—" and why, never 0. */
-function CountTile({n,icon:I,label,value,why,href,onOpen}:{n:number;icon:LucideIcon;label:string;value:number|null;why:string;href?:string;onOpen?:()=>void}){
- const body=<><span className={styles.rxIco}><I aria-hidden="true"/></span>
-  <span className={styles.rxTileText}><span className={styles.rxTileLabel}>{label}</span><b className={styles.rxTileValue}>{value===null?"—":value}</b>
-   {value===null&&<span className="visually-hidden">{why}</span>}</span>
-  <span className={styles.rxChev} aria-hidden="true"><ChevronRight/></span></>;
- const cls=styles.rxTile+" "+styles["rxT"+n];
- const title=value===null?why:undefined;
- return <li className={styles.rxTileSlot}>{href?<Link href={href} className={cls} title={title} data-reception-count={n} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>
-  :onOpen?<button type="button" className={cls} title={title} data-reception-count={n} onClick={onOpen}>{body}</button>
-  :<div className={cls} title={title} data-reception-count={n}>{body}</div>}</li>;
+function placeWords(t:T,place:{block?:string|null;floor?:string|null;door?:string|null}|null|undefined){
+ return [place?.block?t.block+" "+place.block:null,place?.floor?t.floor+" "+place.floor:null,place?.door?t.door+" "+place.door:null].filter(Boolean).join(" · ");
 }
-
-/** A row of the right-hand cards as drawn (item()): icon, name over detail, two lines on the right, chevron. */
-function Item({tall,icon:I,title,sub,right,rightSub,href,onOpen,top}:{tall?:boolean;icon:LucideIcon;title:string;sub:string;right:string;rightSub:string;href?:string;onOpen?:()=>void;top:number}){
- const body=<><span className={styles.rxItemIcon}><I aria-hidden="true"/></span>
-  <span className={styles.rxItemMain}><b className={styles.rxN}>{title}</b><small className={styles.rxSmall}>{sub}</small></span>
-  <span className={styles.rxItemSide}><span className={styles.rxItemRight}>{right}</span><small className={styles.rxSmall}>{rightSub}</small></span>
-  <span className={styles.rxItemChev} aria-hidden="true"><ChevronRight/></span></>;
- const cls=styles.rxItem+" "+(tall?styles.rxItemTall:styles.rxItemShort);
- const style={"--rx-top":top+"px"} as CSSProperties;
- if(href)return <Link href={href} className={cls} style={style} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>;
- if(onOpen)return <button type="button" className={cls} style={style} onClick={onOpen}>{body}</button>;
- return <div className={cls} style={style}>{body}</div>;
-}
-
-function PointItem({point:p,lang,top,onOpen}:{point:Point;lang:Lang;top:number;onOpen:()=>void}){
+function PointLine({point:p,lang,onOpen}:{point:Point;lang:Lang;onOpen:()=>void}){
  const t=TEXT[lang];
- const place=usePointPlace(p.pointId,p.revision);
- const where=place?[place.block?t.block+" "+place.block:null,place.door?t.door+" "+place.door:null].filter(Boolean).join(" · "):"";
- return <Item icon={QrCode} title={lang==="fr"?p.nameFr:p.nameEn} sub={where||p.department} right={p.active?t.open:t.closed} rightSub="" onOpen={onOpen} top={top}/>;
+ const where=placeWords(t,usePointPlace(p.pointId,p.revision));
+ return <Line title={lang==="fr"?p.nameFr:p.nameEn} sub={where||p.department} onOpen={onOpen}
+  right={<>{p.active&&<ExternalLink className={styles.rxLineIcon} aria-hidden="true"/>}<Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></>}/>;
 }
-/** A check-in point's details (the drawing opens its own page): department, place, state and the staff at the point. */
+/** The check-in points page as drawn (points()): search, Open/Closed chips, one row per point with its place, staff and state. Reception only
+ *  reads: each row opens the point's waiting room screen and its patient phone page. Creating and editing points stay with the administrator. */
+function PointsList({state,retry,lang,onOpen}:{state:PointsState;retry:()=>Promise<void>;lang:Lang;onOpen:(p:Point)=>void}){
+ const t=TEXT[lang];
+ const [q,setQ]=useState(""),[chip,setChip]=useState<"all"|"open"|"closed">("all");
+ if(state.kind!=="ready")return <section className={styles.rxCard}><Problem text={state.kind==="loading"?t.loading:state.kind==="failed"?t.failed:t.denied} retry={state.kind==="failed"?()=>void retry():undefined} t={t}/></section>;
+ const all=state.points;
+ const found=all.filter(p=>!q||[p.nameEn,p.nameFr,p.department,p.code,...(p.staff??[]).map(s=>s.displayName)].join(" ").toLowerCase().includes(q.toLowerCase()));
+ const n=(c:typeof chip)=>c==="all"?found.length:found.filter(p=>p.active===(c==="open")).length;
+ const shown=chip==="all"?found:found.filter(p=>p.active===(chip==="open"));
+ return <div className={styles.rxCard+" "+styles.rxList} data-reception-points-page>
+  <div className={styles.rxBar}><label className={styles.rxSearch}><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
+   <span className={styles.rxCount}>{shown.length} {t.of} {all.length}</span></div>
+  <div className={styles.rxChips}>{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
+  {shown.length===0?<div className={styles.rxEmpty}><Search aria-hidden="true"/><b>{all.length?t.noMatch:t.noPoints}</b>{all.length>0&&<span>{t.changeSearch}</span>}</div>
+   :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
+    <tbody>{shown.map(p=><PointRow key={p.pointId} point={p} lang={lang} onOpen={()=>onOpen(p)}/>)}</tbody></table></div>}
+ </div>;
+}
+/** The point's waiting room screen (/queue-display?point=<id>) and its patient phone page (/check-in?point=<QR token>). */
+export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
+ const token=p.qrToken&&/^[A-Za-z0-9_-]{43}$/.test(p.qrToken)?p.qrToken:null;
+ return {screen:"/queue-display?point="+encodeURIComponent(p.pointId)+"&lang="+lang,phone:token?"/check-in?point="+token+"&lang="+lang:null};
+}
+function PointRow({point:p,lang,onOpen}:{point:Point;lang:Lang;onOpen:()=>void}){
+ const t=TEXT[lang];
+ const where=placeWords(t,usePointPlace(p.pointId,p.revision));
+ const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
+ const {screen,phone}=pointLinks(p,lang);
+ return <tr data-point={p.pointId}>
+  <td data-label={t.point}><button type="button" className={styles.rxRowOpen} onClick={onOpen}><b>{lang==="fr"?p.nameFr:p.nameEn}</b></button><small className={styles.rxSmall}>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
+  <td data-label={t.place}>{where||t.notSet}</td>
+  <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small className={styles.rxSmall}>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
+  <td data-label={t.state}><Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></td>
+  <td data-label={t.action}><div className={styles.rxRowActs}>
+   <a className="button-primary" href={screen} target="_blank" rel="noopener" data-point-screen><Tv aria-hidden="true"/><span>{t.screen}</span></a>
+   {phone?<a className="button-secondary" href={phone} target="_blank" rel="noopener" data-point-phone><Smartphone aria-hidden="true"/><span>{t.phone}</span></a>
+    :<button type="button" className="button-secondary" disabled title={t.noQr}><Smartphone aria-hidden="true"/><span>{t.phone}</span></button>}
+  </div></td>
+ </tr>;
+}
+/** A check-in point's details: department, place, state and the staff at the point, with its two screens. */
 function PointDialog({point:p,lang,onClose}:{point:Point;lang:Lang;onClose:()=>void}){
  const t=TEXT[lang];
- const place=usePointPlace(p.pointId,p.revision);
- const where=[place?.block?t.block+" "+place.block:null,place?.floor?t.floor+" "+place.floor:null,place?.door?t.door+" "+place.door:null].filter(Boolean).join(" · ");
+ const where=placeWords(t,usePointPlace(p.pointId,p.revision));
+ const {screen,phone}=pointLinks(p,lang);
  const rows:[string,string][]=[[t.department,p.department||t.notSet],[t.place,where||t.notSet],[t.state,p.active?t.open:t.closed],
   [t.staff,p.staff?.length?p.staff.map(s=>s.displayName).join(", "):t.noStaff]];
  return <InFrontDialog open onClose={onClose} title={lang==="fr"?p.nameFr:p.nameEn} size="simple" lang={lang} initialFocus="close">
   <dl className={styles.rxFacts}>{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  <div className={styles.rxRowActs}><a className="button-secondary" href={screen} target="_blank" rel="noopener"><Tv aria-hidden="true"/><span>{t.screen}</span></a>
+   {phone&&<a className="button-secondary" href={phone} target="_blank" rel="noopener"><Smartphone aria-hidden="true"/><span>{t.phone}</span></a>}</div>
  </InFrontDialog>;
 }
 
@@ -295,7 +463,7 @@ function IdentifyDialog({arrival:a,lang,onClose,onDone}:{arrival:Arrival;lang:La
   if(r.error==="stale_revision"){setError(t.stale);await onDone();return;}
   setError(refusal(t,r));
  }
- return <InFrontDialog open onClose={onClose} title={t.identifyTitle+" · "+t.number+" "+a.queueNumber} size="simple" lang={lang} busy={busy} initialFocus={first}
+ return <InFrontDialog open onClose={onClose} title={t.identifyTitle+" · "+t.no+" "+a.queueNumber} size="simple" lang={lang} busy={busy} initialFocus={first}
   footer={<><button ref={first} type="button" className="button-secondary" disabled={busy} onClick={onClose}><X className="icon-sm" aria-hidden="true"/>{t.close}</button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void run()} data-reception-identify><Check className="icon-sm" aria-hidden="true"/>{t.confirmShort}</button></>}>
   <p>{t.identifyBody}</p><p><strong>{a.declaredName||"—"}</strong></p>

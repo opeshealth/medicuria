@@ -4,7 +4,7 @@
  * and prints that sheet alone through a hidden frame, so the workspace around it is never printed. Values come only from the blood bank service.
  */
 import {useCallback} from "react";
-import {useLetterhead} from "../print-bound/useLetterhead";
+import {usePrintLetterhead} from "../print/Letterhead";
 import catalog from "../../app/ui/printables/catalog-blo.json";
 import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
 import type {LabResult,TxEvent,Unit} from "../../lib/blood-bank/client";
@@ -63,9 +63,9 @@ export function reactionSections(lang:SlipLang,unit:Unit,events:TxEvent[],n:Name
 }
 /** Prints one sheet in a hidden frame and removes the frame afterwards. */
 export function useBloodSlip(lang:SlipLang){
- const head=useLetterhead(lang);
+ const head=usePrintLetterhead(lang);
  return useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
-  const html=slipHtml({kind,lang,title:title(kind,lang),hospital:{name:head.name,lines:head.lines,footer:head.footer},sections,printedAt:showTime(new Date().toISOString()),warning});
+  const html=slipHtml({kind,lang,title:title(kind,lang),hospital:head,sections,printedAt:showTime(new Date().toISOString()),warning});
   const frame=document.createElement("iframe");
   frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
   Object.assign(frame.style,{position:"fixed",width:"0",height:"0",border:"0",right:"0",bottom:"0"});

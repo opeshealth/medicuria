@@ -109,8 +109,9 @@ test("the doctor's queue is the platform's patient list: plain name, drawn acuit
 });
 
 test("the queue's sheet wins over the list pattern, never cuts a word, and lays out by the room it has",()=>{
- assert.match(sheet,/table\.table tbody td\{vertical-align:top;overflow-wrap:break-word\}/,"the drawn lines place each cell from the top");
- assert.match(sheet,/table\.table tbody td\[data-action\]\{inline-size:auto;white-space:normal\}/);
+ // FINAL drawing (13 Dec 2026): the platform list as drawn (cells centred); words break rather than being cut; the row's buttons stay on one line.
+ assert.match(sheet,/table\.table tbody td :is\(span,a,button,label\)\{overflow-wrap:break-word\}/,"a long word breaks, never cut");
+ assert.match(sheet,/table\.table tbody td\[data-action\]\{white-space:nowrap\}/);
  assert.match(sheet,/\.zone\{[^}]*container-type:inline-size\}/);
  assert.match(sheet,/@media\(max-width:859px\)\{/,"below 860px the drawing stacks the patients as cards");assert.match(sheet,/@container \(max-width:37\.5rem\)/,"and so does a list narrower than 600px");
  assert.doesNotMatch(sheet,/min-width:1200px|text-overflow:ellipsis|overflow-wrap:(?:normal|anywhere)/);
@@ -202,8 +203,8 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(queue,/const READ_STAGES:readonly QueueStage\[\]=\["waiting","in_consultation"\]/,"only two are filled by the queue API");
  assert.match(queue,/\{!readStage&&<StateMessage kind="unavailable" message=\{t\.stageNotYet\}\/>\}/,"the others say so, never an empty list");
  assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":stage==="in_consultation"&&e\.state==="IN_CONSULTATION"/);
- assert.match(queue,/<th scope="col" data-number="">\{t\.colNumber\}<\/th>/);assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
- assert.match(queue,/<th scope="col">\{t\.colRecord\}<\/th><th scope="col">\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns (clinical-core sends both since V508)");
+ assert.match(queue,/<th scope="col" data-number=""><Dot className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colNumber\}<\/th>/,"the drawn header icons");assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
+ assert.match(queue,/<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th><th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns (clinical-core sends both since V508)");
  assert.match(queue,/\{e\.triagedAt&&<small className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/small>\}/);
  assert.match(queue,/const PAGE_SIZE=4;/,"four patients a page, as drawn");
  assert.match(queue,/pageRows=shown\.rows\.slice\(first,first\+PAGE_SIZE\)/);assert.match(queue,/data-queue-pager=""/);
@@ -211,6 +212,7 @@ test("the queue follows the drawing's Patient queue and hands its one read to th
  assert.match(queue,/if\(reload!==reloadSeen\.current\)\{reloadSeen\.current=reload;void load\(\);\}/);
  assert.match(queue,/"\[data-remove\],\[data-more\]"/,"after a cancelled removal the focus returns to the row's More button");
  const home=read("components/dashboards/doctor/DoctorDashboard.tsx");
- assert.match(home,/<ConsultationQueue lang=\{lang\} onRead=\{onQueueRead\} reload=\{queueReload\}\/>/);
+ assert.match(home,/<ConsultationQueue lang=\{lang\} onRead=\{onQueueRead\} reload=\{queueReload\} otherDay=\{Boolean\(day\)\}/,"one read, the day button in the queue's head (FINAL drawing)");
+ assert.match(queue,/\{headerAction\}/);assert.match(queue,/\{otherDay&&<p className=\{q\.hint\} role="note" data-queue-other-day="">\{t\.otherDay\}<\/p>\}/,"another day: the queue says it shows the patients waiting now");
  assert.doesNotMatch(read("lib/dashboards/doctor.mjs"),/url:\(\)=>"\/api\/clinical\/triage\/consultation\/queue"/,"the home does not read the queue a second time");
 });

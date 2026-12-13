@@ -10,7 +10,8 @@ import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} f
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
- ArrowDownRight,ArrowRight,ArrowUpRight,HeartPulse,History,ListChecks,Lock,LogOut,MessageSquareText,Pill,Printer,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2
+ ArrowDownRight,ArrowRight,ArrowUpRight,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
+ type LucideIcon
 } from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
@@ -80,6 +81,9 @@ const T={
   chart:"Patient chart",thisVisit:"This visit",otherVisit:"Another visit",unknownVisit:"Visit unconfirmed",visit:"Visit",bed:"Bed",ward:"Ward",outpatient:"Outpatient, no bed",admitted:"Admitted",notAdmitted:"Not admitted",since:"since",admissionUnknown:"Admission status could not be read",print:"Print summary",
   allergies:"Active allergies",high:"high risk",context:"Patient context",allergyState:"Allergy status",allergyUnread:"Allergies could not be read. Check the patient banner or the allergy screen.",
   sideVitals:"Latest vitals",sideMeds:"Medicines",seeVitals:"Vitals and trend",seeMeds:"All medicines",moreMeds:"more",
+  flow:"Consultation in seven steps",f_triage:"Triage",f_note:"History and examination",f_dx:"Diagnosis and plan",f_rx:"Prescription",f_lab:"Laboratory",f_img:"Imaging",f_blood:"Blood",
+  f_triageState:"Reason, assessment and vitals",f_bloodNotYet:"Not available yet: blood cannot be requested from the consultation.",f_current:"Next step",
+  done_note:"Notes",done_tests:"Tests",done_dx:"Diagnosis",done_rx:"Prescription",doneLabel:"What this visit holds",
   steps:"Consultation steps",stepSaved:"Saved for this visit",stepTodo:"Not yet saved",progress:"steps saved for this visit",
   prescribedBy:"Prescribed by",priority:"Priority",updatedAt:"Updated",
   openLabList:"Laboratory orders",openImaging:"Imaging requests",openPharmacy:"Pharmacy dispensing",
@@ -114,6 +118,9 @@ const T={
   chart:"Dossier du patient",thisVisit:"Cette consultation",otherVisit:"Autre consultation",unknownVisit:"Consultation non confirmée",visit:"Consultation",bed:"Lit",ward:"Service",outpatient:"Ambulatoire, sans lit",admitted:"Hospitalisé",notAdmitted:"Non hospitalisé",since:"depuis le",admissionUnknown:"Le statut d’hospitalisation n’a pas pu être lu",print:"Imprimer le résumé",
   allergies:"Allergies actives",high:"risque élevé",context:"Contexte du patient",allergyState:"Statut allergique",allergyUnread:"Les allergies n’ont pas pu être lues. Vérifiez le bandeau du patient ou l’écran des allergies.",
   sideVitals:"Dernières constantes",sideMeds:"Médicaments",seeVitals:"Constantes et tendance",seeMeds:"Tous les médicaments",moreMeds:"de plus",
+  flow:"La consultation en sept étapes",f_triage:"Triage",f_note:"Anamnèse et examen",f_dx:"Diagnostic et conduite à tenir",f_rx:"Ordonnance",f_lab:"Laboratoire",f_img:"Imagerie",f_blood:"Sang",
+  f_triageState:"Motif, évaluation et constantes",f_bloodNotYet:"Pas encore disponible : le sang ne peut pas être demandé depuis la consultation.",f_current:"Étape suivante",
+  done_note:"Notes",done_tests:"Examens",done_dx:"Diagnostic",done_rx:"Ordonnance",doneLabel:"Ce que contient cette consultation",
   steps:"Étapes de la consultation",stepSaved:"Enregistré pour cette consultation",stepTodo:"Pas encore enregistré",progress:"étapes enregistrées pour cette consultation",
   prescribedBy:"Prescrit par",priority:"Priorité",updatedAt:"Mis à jour",
   openLabList:"Demandes de laboratoire",openImaging:"Demandes d’imagerie",openPharmacy:"Dispensation en pharmacie",
@@ -159,6 +166,14 @@ const STEPS=[
  ["refer","M16-S02",Send,"a_refer"],
  ["discharge","M04-S06",LogOut,"a_discharge"],
 ] as const;
+
+/** FINAL-doctor.html (13 Dec): the consultation in seven numbered steps. Each opens what the chart already has for it: triage goes to the
+ * reason card, the others open the same drawer as the action row did. Blood has no request from the consultation yet. */
+const FLOW:readonly {key:"triage"|"note"|"dx"|"rx"|"lab"|"img"|"blood";Icon:LucideIcon}[]=[
+ {key:"triage",Icon:ClipboardCheck},{key:"note",Icon:Stethoscope},{key:"dx",Icon:ClipboardList},{key:"rx",Icon:Pill},
+ {key:"lab",Icon:FlaskConical},{key:"img",Icon:Radiation},{key:"blood",Icon:Droplet}];
+/** Steps the seven-step strip opens: the bottom bar no longer repeats them. */
+const IN_FLOW=new Set(["note","dx","rx","lab","img"]);
 
 /** The reading before this one (same code, earlier, not withdrawn), to show which way a vital moved; null when there is none. */
 function previous(rows:Obs[],current:Obs):Obs|null{
@@ -644,6 +659,11 @@ export default function ConsultationOverview({
  };
  const stepStates=steps.map(s=>stepState(s.key,stepCounts,savedHere));
  const progress=progressSummary(stepStates);
+ const stateOf=(key:string)=>{const i=steps.findIndex(s=>s.key===key);return i<0?null:stepStates[i]??null;};
+ /** The first of the seven steps this visit does not hold yet (from the same saved states as the action row). */
+ const nextStep=(["note","dx","rx"] as const).find(k=>stateOf(k)==="todo")??null;
+ /** Triage opens the Overview tab and brings its reason card into view. */
+ const showTriage=()=>{setActiveTab("overview");requestAnimationFrame(()=>{const el=document.getElementById("cvw-ov-reason");el?.scrollIntoView({block:"start"});(el?.closest("section") as HTMLElement|null)?.focus();});};
  const identity=identities[patientId];
  const drawerPatient:DrawerPatient=useMemo(()=>({
   patientId,
@@ -698,32 +718,23 @@ export default function ConsultationOverview({
 
   {criticals.length>0&&<div className="cvw-alert" role="alert"><AlertTriangle aria-hidden="true"/><div><strong>{t.alerts}</strong><p>{criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p></div></div>}
 
-  {/* One row of actions: the consultation steps in working order, then admit and print; finishing sits at the end. Saved steps show a check. */}
-  <nav className="cvw-steps cvw-noprint" aria-label={t.actions}>
-   <ol className="cvw-actions">{steps.map(({key,screen,Icon,label},i)=>{
-    const inlineKind=INLINE_DRAWER_KEYS[key];
-    const state=stepStates[i];
-    const mark=state==="saved"?<><CheckCircle2 className="cvw-step-check" aria-hidden="true"/><span className="visually-hidden">{t.stepSaved}</span></>:null;
-    const extra=key==="discharge"&&!finishAction?<>
-     <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
-     <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
-    </>:null;
-    const end=key==="discharge"&&!finishAction?" cvw-step-end":"";
-    const stepLabel=key==="discharge"&&finishAction?t.a_discharge_plan:t[label];
-    if(inlineKind){
-     return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</button></li></Fragment>;
-    }
-    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</PatientTaskLink></li></Fragment>;
-   })}
-   {finishAction&&<>
-    <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
-    <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
-    {extraActions}
-    <li className="cvw-step cvw-step-end">{finishAction}</li>
-   </>}
-   {!finishAction&&extraActions}
-   </ol>
+  {/* FINAL-doctor.html: the seven numbered steps, a check once this visit holds the step; the first step still to do is the next one. */}
+  <nav className="cvw-flow cvw-noprint" aria-label={t.flow} data-consult-flow="">
+   <ol className="cvw-flow-list">{FLOW.map(({key,Icon},n)=>{
+    const state=key==="triage"||key==="blood"?null:stateOf(key);
+    const kind=INLINE_DRAWER_KEYS[key];
+    const current=key===nextStep;
+    const head=<><span className="cvw-flow-n" aria-hidden="true">{state==="saved"?<Check/>:n+1}</span><Icon className="cvw-flow-icon" aria-hidden="true"/>
+     <span className="cvw-flow-text"><b>{t[("f_"+key) as "f_note"]}</b><small>{key==="triage"?t.f_triageState:key==="blood"?t.f_bloodNotYet:state==="saved"?t.stepSaved:state==="todo"?t.stepTodo:"\u00a0"}</small></span></>;
+    return <li key={key} className="cvw-flow-step" data-step-state={state??undefined} data-current={current||undefined}>
+     {key==="blood"?<button type="button" className="cvw-flow-card" disabled data-phase="not-connected">{head}</button>
+     :key==="triage"?<button type="button" className="cvw-flow-card" onClick={showTriage}>{head}</button>
+     :kind?<button type="button" className="cvw-flow-card" data-open-drawer={kind} aria-current={current?"step":undefined} onClick={()=>setDrawer(kind)}>{head}</button>
+     :<span className="cvw-flow-card">{head}</span>}</li>;
+   })}</ol>
   </nav>
+
+  {/* The rest of the visit's actions sit in the drawn bar under the chart (below). */}
 
   <div className="cvw-layout">
   <div className="cvw-main">
@@ -751,7 +762,7 @@ export default function ConsultationOverview({
       <p className="cvw-muted">{t.takenAt} {showTime(latestTime(tiles))}</p>
      </>}
     </section>
-    <section className="cvw-card" aria-labelledby="cvw-ov-reason">
+    <section className="cvw-card" aria-labelledby="cvw-ov-reason" tabIndex={-1}>
      <h3 className="cvw-h" id="cvw-ov-reason"><MessageSquareText aria-hidden="true"/>{t.reason}</h3>
      <div className="cvw-reason">{triageReason??triageSummary??<p className="cvw-muted">{t.noReason}</p>}</div>
     </section>
@@ -1032,6 +1043,35 @@ export default function ConsultationOverview({
      {reader.body&&<div className="cvw-note-body"><strong>{t.noteBody}</strong><p>{reader.body}</p></div>}
     </div>}
    </DetailPanel>;})()}
+  {/* One row of actions (FINAL-doctor.html bottom bar): what the visit holds, then the actions the strip does not open; finishing sits at the end. */}
+  <nav className="cvw-steps cvw-bar cvw-noprint" aria-label={t.actions}>
+   <ul className="cvw-done" aria-label={t.doneLabel}>{([["note",stateOf("note")],["tests",stateOf("lab")==="saved"||stateOf("img")==="saved"?"saved":stateOf("lab")??stateOf("img")],["dx",stateOf("dx")],["rx",stateOf("rx")]] as const).map(([k,s])=>
+    <li key={k} className="cvw-done-pill" data-step-state={s??undefined}>{s==="saved"?<CheckCircle2 aria-hidden="true"/>:<Circle aria-hidden="true"/>}{t[("done_"+k) as "done_note"]}<span className="visually-hidden">: {s==="saved"?t.stepSaved:t.stepTodo}</span></li>)}</ul>
+   <ol className="cvw-actions">{steps.map(({key,screen,Icon,label},i)=>{
+    if(IN_FLOW.has(key))return null;
+    const inlineKind=INLINE_DRAWER_KEYS[key];
+    const state=stepStates[i];
+    const mark=state==="saved"?<><CheckCircle2 className="cvw-step-check" aria-hidden="true"/><span className="visually-hidden">{t.stepSaved}</span></>:null;
+    const extra=key==="discharge"&&!finishAction?<>
+     <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
+     <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
+    </>:null;
+    const end=key==="discharge"&&!finishAction?" cvw-step-end":"";
+    const stepLabel=key==="discharge"&&finishAction?t.a_discharge_plan:t[label];
+    if(inlineKind){
+     return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</button></li></Fragment>;
+    }
+    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</PatientTaskLink></li></Fragment>;
+   })}
+   {finishAction&&<>
+    <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
+    <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
+    {extraActions}
+    <li className="cvw-step cvw-step-end">{finishAction}</li>
+   </>}
+   {!finishAction&&extraActions}
+   </ol>
+  </nav>
   <ConsultationDrawers
    kind={drawer}
    locale={locale}

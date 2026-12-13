@@ -19,6 +19,9 @@
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0}
 td>.actions{margin:0;gap:var(--space-2)}
 
+/* A name in a list that opens its record page (prescription detail, drug detail): the drawing's blue, bold name. */
+.recordLink{color:var(--link);font-weight:700;text-decoration:none}
+.recordLink:hover{text-decoration:underline}
 /* Workbench lists use the shared row strips (globals.css .list-rows); this only spaces them from the controls around. */
 .listWrap{margin:var(--space-4) 0}
 /* Settings table (PharmacySettings). */
@@ -45,6 +48,7 @@ td>.actions{margin:0;gap:var(--space-2)}
  .panel{padding:var(--space-4)}
  .root dl{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}.root dd{margin-bottom:var(--space-3)}
  .actions>*,.lang{width:100%}
+ .recordLink{display:inline-flex;align-items:center;min-height:var(--control-height-touch)}
  .root button:not([role="tab"]),.actions a,.table a{min-height:var(--control-height-touch)}
  .tableWrap{overflow-x:visible}
  .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

@@ -6,10 +6,12 @@ import {Printer,X} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {useLetterhead} from "../print-bound/useLetterhead";
 import type {Letterhead} from "../../lib/print-bound/bindings";
+import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import styles from "./pharmacy.module.css";
 import actions from "../shared-pickers/actions.module.css";
 import "./pharmacy-print.css";
+import drawn from "./pharmacy-drawn.module.css";
 /**
  * M13 print views. Both print only what the pharmacy service already returned for the rows shown: nothing is looked up, invented or suggested here.
  * The dispense label has no dosing, frequency or storage wording; a detail the record does not carry is left out, never filled in.
@@ -65,10 +67,10 @@ function Sheet({kind,lang,title,onClose,children}:{kind:"label"|"manifest";lang:
  useEffect(()=>{document.body.dataset.pharmacyPrint=kind;ref.current?.focus();return()=>{delete document.body.dataset.pharmacyPrint;};},[kind]);
  const cls="pharmacy-sheet pharmacy-sheet-"+(kind==="label"?"label":"manifest");
  return <>
-  <section className={styles.panel} aria-label={title} tabIndex={-1} ref={ref}>
-   <div className={styles.actions}>
-    <button type="button" className={styles.primaryAction} onClick={()=>window.print()}><Printer size={20} aria-hidden="true"/>{t.print}</button>
-    <button type="button" className={actions.secondary} onClick={onClose}><X size={20} aria-hidden="true"/>{t.close}</button>
+  <section className={styles.panel+" "+drawn.sec} aria-label={title} tabIndex={-1} ref={ref}>
+   <div className={styles.actions+" "+drawn.bar}>
+    <button type="button" className={styles.primaryAction+" "+drawn.b+" "+drawn.p} onClick={()=>window.print()}><Printer size={20} aria-hidden="true"/>{t.print}</button>
+    <button type="button" className={actions.secondary+" "+drawn.b} onClick={onClose}><X size={20} aria-hidden="true"/>{t.close}</button>
    </div>
    {children(cls)}
   </section>
@@ -88,15 +90,17 @@ export function LabelSheet({d,lang,patient,medicine,onClose}:{d:Row;lang:Lang;pa
  </article>}</Sheet>;
 }
 export function ManifestSheet({all,view,lang,filterText,med,expiryNote,statusText,onClose}:{all:Row[];view:Row[];lang:Lang;filterText:string;med:(code:unknown)=>string;expiryNote:(r:Row)=>string;statusText:(r:Row)=>string;onClose:()=>void}){
- const t=PRINT_TEXT[lang],h=useLetterhead(lang);
+ const t=PRINT_TEXT[lang],h=usePrintLetterhead(lang);
  const {mode,rows}=restockRows(all,view);
  const head=[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status,...(mode==="level"?[t.level]:[])];
- return <Sheet kind="manifest" lang={lang} title={t.listTitle} onClose={onClose}>{cls=><article className={cls}>
-  <Head h={h} title={t.listTitle}/>
+ return <Sheet kind="manifest" lang={lang} title={t.listTitle} onClose={onClose}>{cls=><article className={cls+" mc-lh-paper"}>
+  {/* Universal letterhead (owner's drawing) on the A4 restock list; the list itself is unchanged. */}
+  <PrintWatermark model={h}/><PrintLetterhead model={h} lang={lang}/><PrintTitle title={t.listTitle} lang={lang}/>
   <p className="pharmacy-sheet-note">{t.printed}: {showTime(new Date())} · {t.shown}: {rows.length} {t.items}{mode==="view"&&filterText?" · "+t.selection+": "+filterText:""}</p>
   <p className="pharmacy-sheet-note">{mode==="level"?t.atLevel:t.noLevel}</p>
   {rows.length===0?<p>{mode==="level"?t.noneAtLevel:t.empty}</p>
    :<div className="pharmacy-sheet-scroll"><table><thead><tr>{head.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
     <tbody>{rows.map((r,i)=><tr key={s(r.batchId)+":"+s(r.locationCode)+":"+i}><td>{med(r.productCode)}</td><td>{s(r.batchNo)}</td><td>{s(r.locationCode)||"—"}</td><td data-num>{qty(s(r.available))||"0"}</td><td data-num>{qty(s(r.reserved))||"0"}</td><td>{s(r.expiryDate)}{expiryNote(r)?" · "+expiryNote(r):""}</td><td>{statusText(r)}</td>{mode==="level"&&<td>{s(r.reorderLevel)}</td>}</tr>)}</tbody></table></div>}
+  <PrintFooter model={h} lang={lang}/>
  </article>}</Sheet>;
 }

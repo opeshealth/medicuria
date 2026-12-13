@@ -1,0 +1,234 @@
+{
+  "schema": "medicuria.drawings-sample.v1",
+  "about": "SAMPLE (SYNTHETIC-DEMO) records copied from the owner's six workspace drawings of 13 December 2026 (1-cashier-billing-finance, 2-doctor, 3-nurse, 4-reception, 5-pharmacy, 6-laboratory). Every person and record here is invented. Names, figures, prices, doses and dosing text are samples, not clinical guidance. Loaded only through the services' HTTP APIs by deploy/synthetic/init/seed-drawings.mjs.",
+  "marker": {
+    "text": "SYNTHETIC-DEMO",
+    "nameSuffix": " (SYNTHETIC-DEMO)",
+    "rule": "Every patient's family name carries the suffix and every free-text field, evidence reference and order indication carries SYNTHETIC-DEMO, the label the existing synthetic seed uses, so staff can tell sample records from real ones."
+  },
+  "timeZone": "Africa/Douala",
+  "dayRule": "dayOffset 0 is today in Africa/Douala when the seed runs; times are local wall-clock times of that day. The drawings show Friday 4 December 2026 (laboratory: 12 December); that day maps to today.",
+  "conflicts": [
+    {"what":"Joseph B.","drawn":"base queue: Male, 8 years, MC-00138; cashier, reception, nurse: Joseph Bih, MC-00141, 47 years, Surgical bed 2","chosen":"Joseph Bih, male, 47, MC-00141 (three drawings agree)"},
+    {"what":"MC-00150","drawn":"cashier and nurse: Alice Moukoko (Alice M.); doctor: Henri T.","chosen":"Alice Moukoko keeps MC-00150; Henri T. is recorded with the drawn number marked as a conflict"},
+    {"what":"Sarah K. / Sarah Kede","drawn":"doctor: 61 years, MC-00116; nurse: 51, MC-00119; reception: born 05/07/1998, MC-00119","chosen":"born 1998-07-05, MC-00119 (reception holds the date of birth)"},
+    {"what":"Louis B. / Louis Bassa","drawn":"doctor 55, nurse 42, reception born 30/11/1959","chosen":"born 1959-11-30 (reception)"},
+    {"what":"Grace N.","drawn":"doctor 47 years, nurse 63","chosen":"47 (doctor's patient record)"},
+    {"what":"Ruth E. allergy","drawn":"doctor: latex, itching; nurse (two places): no known allergy","chosen":"no known allergy (two of three)"},
+    {"what":"Pharmacy and laboratory ages","drawn":"Lucie M. Tchinda 27/41, Patrick T. Ewane 61/27, Sandra M. Ebong 47/36","chosen":"pharmacy ages (pharmacy drawing approved as is)"},
+    {"what":"Appointments","drawn":"doctor and reception list different times for Louis, Marie, Paul and Sarah","chosen":"reception list (reception owns booking); doctor-only appointments added for Alice F., Daniel M., Joseph B., Marie T. (+3 days), Samuel K. (+4 days)"},
+    {"what":"Family names","drawn":"Daniel M., Esther M., Grace N., Peter A., Henri T., Odile N. have only an initial","chosen":"an invented family name with that initial (familyInvented: true)"}
+  ],
+  "patients": [
+    {"id":"pt-marie-tabi","sample":true,"given":"Marie","family":"Tabi","shownAs":"Marie T.","sex":"female","dateOfBirth":"1992-03-12","language":"en","mrnAsDrawn":"MC-00124","town":"Bonapriso, Douala","identity":"VERIFIED","allergies":{"state":"HAS_ALLERGIES","items":[{"substance":"Penicillin","category":"medication","reactionAsDrawn":"rash"}]},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-paul-nkem","sample":true,"given":"Paul","family":"Nkem","shownAs":"Paul N.","sex":"male","dateOfBirth":"1968-01-17","language":"fr","mrnAsDrawn":"MC-00125","town":"Akwa, Douala","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-alice-fon","sample":true,"given":"Alice","family":"Fon","shownAs":"Alice F.","sex":"female","estimatedAgeYears":27,"language":"fr","mrnAsDrawn":"MC-00128","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["doctor","nurse","cashier"]},
+    {"id":"pt-daniel-mbida","sample":true,"given":"Daniel","family":"Mbida","familyInvented":true,"shownAs":"Daniel M.","sex":"male","dateOfBirth":"1984-07-05","language":"fr","mrnAsDrawn":"MC-00129","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse"]},
+    {"id":"pt-ruth-ewane","sample":true,"given":"Ruth","family":"Ewane","shownAs":"Ruth E.","sex":"female","dateOfBirth":"1975-10-21","language":"fr","mrnAsDrawn":"MC-00131","town":"Deido, Douala","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-samuel-kamga","sample":true,"given":"Samuel","family":"Kamga","shownAs":"Samuel K.","sex":"male","estimatedAgeYears":66,"language":"fr","mrnAsDrawn":"MC-00133","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse","cashier"]},
+    {"id":"pt-esther-mballa","sample":true,"given":"Esther","family":"Mballa","familyInvented":true,"shownAs":"Esther M.","sex":"female","dateOfBirth":"2017-06-02","language":"fr","mrnAsDrawn":"MC-00136","identity":"VERIFIED","allergies":{"state":"HAS_ALLERGIES","items":[{"substance":"Penicillin","category":"medication","reactionAsDrawn":"rash"}]},"drawings":["doctor","nurse"]},
+    {"id":"pt-joseph-bih","sample":true,"given":"Joseph","family":"Bih","shownAs":"Joseph B.","sex":"male","estimatedAgeYears":47,"language":"fr","mrnAsDrawn":"MC-00141","identity":"VERIFIED","allergies":{"state":"HAS_ALLERGIES","items":[{"substance":"Penicillin","category":"medication"}]},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-grace-nana","sample":true,"given":"Grace","family":"Nana","familyInvented":true,"shownAs":"Grace N.","sex":"female","estimatedAgeYears":47,"language":"fr","mrnAsDrawn":"MC-00147","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse"]},
+    {"id":"pt-peter-ayuk","sample":true,"given":"Peter","family":"Ayuk","familyInvented":true,"shownAs":"Peter A.","sex":"male","estimatedAgeYears":39,"language":"en","mrnAsDrawn":"MC-00139","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["doctor"]},
+    {"id":"pt-louis-bassa","sample":true,"given":"Louis","family":"Bassa","shownAs":"Louis B.","sex":"male","dateOfBirth":"1959-11-30","language":"fr","mrnAsDrawn":"MC-00111","town":"Bonaberi, Douala","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-sarah-kede","sample":true,"given":"Sarah","family":"Kede","shownAs":"Sarah K.","sex":"female","dateOfBirth":"1998-07-05","language":"fr","mrnAsDrawn":"MC-00119","town":"Makepe, Douala","identity":"PROVISIONAL","allergies":{"state":"HAS_ALLERGIES","items":[{"substance":"Sulfonamide antibiotics","category":"medication","reactionAsDrawn":"rash"}]},"drawings":["doctor","nurse","reception","cashier"]},
+    {"id":"pt-alice-moukoko","sample":true,"given":"Alice","family":"Moukoko","shownAs":"Alice M.","sex":"female","estimatedAgeYears":29,"language":"fr","mrnAsDrawn":"MC-00150","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["doctor","nurse","cashier"]},
+    {"id":"pt-henri-tchoua","sample":true,"given":"Henri","family":"Tchoua","familyInvented":true,"shownAs":"Henri T.","sex":"male","estimatedAgeYears":47,"language":"fr","mrnAsDrawn":"MC-00150 (clashes with Alice Moukoko)","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["doctor"]},
+    {"id":"pt-odile-nguele","sample":true,"given":"Odile","family":"Nguele","familyInvented":true,"shownAs":"Odile N.","sex":"female","estimatedAgeYears":36,"language":"fr","mrnAsDrawn":"MC-00151","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["doctor"]},
+    {"id":"pt-alice-mbarga","sample":true,"given":"Alice T.","family":"Mbarga","shownAs":"Alice T. Mbarga","sex":"female","estimatedAgeYears":32,"language":"fr","mrnAsDrawn":"P-20261012-001","identity":"VERIFIED","allergies":{"state":"HAS_ALLERGIES","items":[{"substance":"Penicillin","category":"medication","reactionAsDrawn":"rash"}]},"drawings":["pharmacy","laboratory"]},
+    {"id":"pt-jean-kaya","sample":true,"given":"Jean N.","family":"Kaya","shownAs":"Jean N. Kaya","sex":"male","estimatedAgeYears":54,"language":"fr","mrnAsDrawn":"P-20261012-002","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy","laboratory"]},
+    {"id":"pt-lucie-tchinda","sample":true,"given":"Lucie M.","family":"Tchinda","shownAs":"Lucie M. Tchinda","sex":"female","estimatedAgeYears":27,"language":"fr","mrnAsDrawn":"P-20261012-003","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy","laboratory"]},
+    {"id":"pt-patrick-ewane","sample":true,"given":"Patrick T.","family":"Ewane","shownAs":"Patrick T. Ewane","sex":"male","estimatedAgeYears":61,"language":"fr","mrnAsDrawn":"P-20261012-004","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy","laboratory"]},
+    {"id":"pt-sandra-ebong","sample":true,"given":"Sandra M.","family":"Ebong","shownAs":"Sandra M. Ebong","sex":"female","estimatedAgeYears":47,"language":"fr","mrnAsDrawn":"P-20261012-005","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy","laboratory"]},
+    {"id":"pt-david-nguimatsia","sample":true,"given":"David B.","family":"Nguimatsia","shownAs":"David B. Nguimatsia","sex":"male","estimatedAgeYears":39,"language":"fr","mrnAsDrawn":"P-20261012-006","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-fatou-ali","sample":true,"given":"Fatou K.","family":"Ali","shownAs":"Fatou K. Ali","sex":"female","estimatedAgeYears":22,"language":"fr","mrnAsDrawn":"P-20261012-007","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-charles-ondoa","sample":true,"given":"Charles M.","family":"Ondoa","shownAs":"Charles M. Ondoa","sex":"male","estimatedAgeYears":68,"language":"fr","mrnAsDrawn":"P-20261012-008","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-jean-owona","sample":true,"given":"Jean","family":"Owona","shownAs":"Owona Jean","sex":"male","estimatedAgeYears":44,"language":"fr","mrnAsDrawn":"P-20261012-009","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-marthe-abega","sample":true,"given":"Marthe","family":"Abega","shownAs":"Abega Marthe","sex":"female","estimatedAgeYears":35,"language":"fr","mrnAsDrawn":"P-20261012-010","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-esther-nfor","sample":true,"given":"Esther","family":"Nfor","shownAs":"Nfor Esther","sex":"female","estimatedAgeYears":29,"language":"en","mrnAsDrawn":"P-20261012-011","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-samuel-biya","sample":true,"given":"Samuel","family":"Biya","shownAs":"Biya Samuel","sex":"male","estimatedAgeYears":51,"language":"fr","mrnAsDrawn":"P-20261012-012","identity":"VERIFIED","allergies":{"state":"NO_KNOWN_ALLERGIES"},"drawings":["pharmacy"]},
+    {"id":"pt-eric-fotso","sample":true,"given":"Eric N.","family":"Fotso","shownAs":"Eric N. Fotso","sex":"male","estimatedAgeYears":45,"language":"fr","mrnAsDrawn":"P-20261212-006","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["laboratory"]},
+    {"id":"pt-grace-njoya","sample":true,"given":"Grace A.","family":"Njoya","shownAs":"Grace A. Njoya","sex":"female","estimatedAgeYears":29,"language":"fr","mrnAsDrawn":"P-20261212-007","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["laboratory"]},
+    {"id":"pt-bernard-atangana","sample":true,"given":"Bernard K.","family":"Atangana","shownAs":"Bernard K. Atangana","sex":"male","estimatedAgeYears":63,"language":"fr","mrnAsDrawn":"P-20261212-008","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["laboratory"]},
+    {"id":"pt-mireille-onana","sample":true,"given":"Mireille K.","family":"Onana","shownAs":"Mireille K. Onana","sex":"female","estimatedAgeYears":58,"language":"fr","mrnAsDrawn":"P-20261212-009","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["laboratory"]},
+    {"id":"pt-daniel-biya","sample":true,"given":"Daniel F.","family":"Biya","shownAs":"Daniel F. Biya","sex":"male","estimatedAgeYears":19,"language":"fr","mrnAsDrawn":"P-20261212-010","identity":"VERIFIED","allergies":{"state":"NOT_RECORDED"},"drawings":["laboratory"]},
+    {"id":"pt-ruth-ewane-duplicate","sample":true,"seed":false,"skipReason":"Drawn on purpose as a duplicate of Ruth Ewane (MC-00142, provisional) for the merge screen. Registering it would create a real duplicate record that staff then have to merge, so it is left out.","given":"Ruth","family":"Ewané","shownAs":"Ruth Ewané","sex":"female","dateOfBirth":"1975-10-21","language":"fr","mrnAsDrawn":"MC-00142","identity":"PROVISIONAL","allergies":{"state":"NOT_RECORDED"},"drawings":["reception"]}
+  ],
+  "arrivals": [
+    {"id":"arr-g008","sample":true,"ticketAsDrawn":"G-008","patient":"pt-louis-bassa","point":"general","at":"07:35","how":"Desk","reason":"Review","stateAsDrawn":"At cashier"},
+    {"id":"arr-g009","sample":true,"ticketAsDrawn":"G-009","patient":"pt-sarah-kede","point":"maternity","at":"07:48","how":"Appointment","reason":"Antenatal visit","stateAsDrawn":"Seen"},
+    {"id":"arr-g010","sample":true,"ticketAsDrawn":"G-010","patient":"pt-ruth-ewane","point":"general","at":"08:12","how":"Appointment","reason":"Blood pressure review","stateAsDrawn":"Called"},
+    {"id":"arr-g011","sample":true,"ticketAsDrawn":"G-011","patient":"pt-paul-nkem","point":"general","at":"08:30","how":"Desk","reason":"Chest discomfort","stateAsDrawn":"Waiting"},
+    {"id":"arr-g012","sample":true,"ticketAsDrawn":"G-012","unidentifiedName":"Marie Tabi","point":"general","at":"08:41","how":"QR code","reason":"Fever since yesterday","stateAsDrawn":"To confirm"},
+    {"id":"arr-g013","sample":true,"ticketAsDrawn":"G-013","unidentifiedName":"Joseph Bih","point":"general","at":"08:52","how":"QR code","reason":"Wound dressing","stateAsDrawn":"To confirm"}
+  ],
+  "appointments": [
+    {"id":"ap-201","sample":true,"refAsDrawn":"AP-201","patient":"pt-sarah-kede","dayOffset":0,"time":"07:45","point":"maternity","reason":"Antenatal visit","state":"ARRIVED"},
+    {"id":"ap-202","sample":true,"refAsDrawn":"AP-202","patient":"pt-louis-bassa","dayOffset":0,"time":"09:30","point":"general","reason":"Review lab results","state":"CONFIRMED"},
+    {"id":"ap-203","sample":true,"refAsDrawn":"AP-203","patient":"pt-marie-tabi","dayOffset":0,"time":"10:00","point":"maternity","reason":"Antenatal visit","state":"REQUESTED"},
+    {"id":"ap-204","sample":true,"refAsDrawn":"AP-204","patient":"pt-ruth-ewane","dayOffset":0,"time":"14:00","point":"general","reason":"Blood pressure follow-up","state":"CONFIRMED"},
+    {"id":"ap-205","sample":true,"refAsDrawn":"AP-205","patient":"pt-paul-nkem","dayOffset":0,"time":"08:00","point":"general","reason":"Follow-up","state":"NO_SHOW"},
+    {"id":"ap-206","sample":true,"refAsDrawn":"AP-206","patient":"pt-paul-nkem","dayOffset":3,"time":"09:00","point":"general","reason":"Chest review","state":"REQUESTED"},
+    {"id":"ap-doc-alice-fon","sample":true,"patient":"pt-alice-fon","dayOffset":0,"time":"10:00","point":"general","reason":"Abdominal pain review","state":"CONFIRMED"},
+    {"id":"ap-doc-daniel","sample":true,"patient":"pt-daniel-mbida","dayOffset":0,"time":"11:00","point":"general","reason":"Cough not improving","state":"CONFIRMED"},
+    {"id":"ap-doc-joseph","sample":true,"patient":"pt-joseph-bih","dayOffset":1,"time":"09:00","point":"general","reason":"Wound dressing","state":"CONFIRMED"},
+    {"id":"ap-doc-marie","sample":true,"patient":"pt-marie-tabi","dayOffset":3,"time":"09:00","point":"general","reason":"Check fever has settled","state":"CONFIRMED"},
+    {"id":"ap-doc-samuel","sample":true,"patient":"pt-samuel-kamga","dayOffset":4,"time":"10:30","point":"general","reason":"Consultation","state":"REQUESTED"}
+  ],
+  "triage": [
+    {"id":"tr-marie","sample":true,"patient":"pt-marie-tabi","reason":"Fever and headache","arrivedAt":"10:02","waitedMinutesAsDrawn":28,"acuityAsDrawn":"Urgent","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"38.6","BP_SYSTOLIC":"118","BP_DIASTOLIC":"76","HEART_RATE":"96","SPO2_ROOM_AIR":"98","RESPIRATORY_RATE":"18","PAIN_SCORE":"5"}},
+    {"id":"tr-paul","sample":true,"patient":"pt-paul-nkem","reason":"Chest discomfort","arrivedAt":"10:10","waitedMinutesAsDrawn":20,"acuityAsDrawn":"Urgent","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"36.9","BP_SYSTOLIC":"162","BP_DIASTOLIC":"98","HEART_RATE":"104","SPO2_ROOM_AIR":"95","RESPIRATORY_RATE":"20","PAIN_SCORE":"6"}},
+    {"id":"tr-alice-fon","sample":true,"patient":"pt-alice-fon","reason":"Abdominal pain","arrivedAt":"10:14","waitedMinutesAsDrawn":16,"acuityAsDrawn":"Routine","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"37.2","BP_SYSTOLIC":"112","BP_DIASTOLIC":"70","HEART_RATE":"88","SPO2_ROOM_AIR":"99","RESPIRATORY_RATE":"17","PAIN_SCORE":"4"}},
+    {"id":"tr-daniel","sample":true,"patient":"pt-daniel-mbida","reason":"Persistent cough","arrivedAt":"10:18","waitedMinutesAsDrawn":12,"acuityAsDrawn":"Routine","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"37.4","BP_SYSTOLIC":"124","BP_DIASTOLIC":"80","HEART_RATE":"82","SPO2_ROOM_AIR":"97","RESPIRATORY_RATE":"19","PAIN_SCORE":"2"}},
+    {"id":"tr-ruth","sample":true,"patient":"pt-ruth-ewane","reason":"Dizziness","arrivedAt":"10:21","waitedMinutesAsDrawn":10,"acuityAsDrawn":"Routine","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"36.7","BP_SYSTOLIC":"150","BP_DIASTOLIC":"94","HEART_RATE":"86","SPO2_ROOM_AIR":"98","RESPIRATORY_RATE":"16","PAIN_SCORE":"2"}},
+    {"id":"tr-samuel","sample":true,"patient":"pt-samuel-kamga","reason":"Blood pressure check","arrivedAt":"10:25","waitedMinutesAsDrawn":8,"acuityAsDrawn":"Routine","target":"SIGNED","vitals":{"BODY_TEMPERATURE":"36.5","BP_SYSTOLIC":"146","BP_DIASTOLIC":"90","HEART_RATE":"76","SPO2_ROOM_AIR":"97","RESPIRATORY_RATE":"16","PAIN_SCORE":"0"}},
+    {"id":"tr-esther","sample":true,"patient":"pt-esther-mballa","reason":"Sore throat","arrivedAt":"10:28","waitedMinutesAsDrawn":5,"acuityAsDrawn":"Routine","target":"QUEUED"},
+    {"id":"tr-joseph","sample":true,"patient":"pt-joseph-bih","reason":"Wound dressing review","arrivedAt":"10:30","waitedMinutesAsDrawn":3,"acuityAsDrawn":"Routine","target":"QUEUED"}
+  ],
+  "admissions": [
+    {"id":"adm-ruth","sample":true,"patient":"pt-ruth-ewane","wardCode":"MED-A","wardName":"Medical A","bed":"3","reason":"Severe hypertension","dayAsDrawn":3},
+    {"id":"adm-samuel","sample":true,"patient":"pt-samuel-kamga","wardCode":"MED-A","wardName":"Medical A","bed":"4","reason":"Chest infection","dayAsDrawn":2},
+    {"id":"adm-alice-moukoko","sample":true,"patient":"pt-alice-moukoko","wardCode":"MED-A","wardName":"Medical A","bed":"5","reason":"Severe malaria","dayAsDrawn":1},
+    {"id":"adm-daniel","sample":true,"patient":"pt-daniel-mbida","wardCode":"MED-A","wardName":"Medical A","bed":"6","reason":"Kidney stone","dayAsDrawn":1},
+    {"id":"adm-grace","sample":true,"patient":"pt-grace-nana","wardCode":"MED-B","wardName":"Medical B","bed":"1","reason":"High potassium","dayAsDrawn":1},
+    {"id":"adm-joseph","sample":true,"patient":"pt-joseph-bih","wardCode":"SURG-A","wardName":"Surgical","bed":"2","reason":"Leg wound, day 4 after surgery","dayAsDrawn":4}
+  ],
+  "labOrders": [
+    {"id":"lab-alice-mbarga","sample":true,"patient":"pt-alice-mbarga","tests":["FBC","CRP"],"priority":"URGENT","stage":"RECEIVED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"08:12"},
+    {"id":"lab-jean-kaya","sample":true,"patient":"pt-jean-kaya","tests":["RBS","HBA1C"],"priority":"ROUTINE","stage":"ENTERED","specimenAsDrawn":"Blood (fluoride)","orderedAt":"08:25","results":[{"test":"RBS","analyte":"GLU","value":"5.6","unit":"mmol/L"},{"test":"HBA1C","analyte":"HBA1C","value":"5.1","unit":"%"}]},
+    {"id":"lab-lucie-tchinda","sample":true,"patient":"pt-lucie-tchinda","tests":["LFT","UE"],"priority":"ROUTINE","stage":"RECEIVED","specimenAsDrawn":"Serum","orderedAt":"08:47"},
+    {"id":"lab-patrick-ewane","sample":true,"patient":"pt-patrick-ewane","tests":["MAL","FBC"],"priority":"URGENT","stage":"COLLECTED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"09:03"},
+    {"id":"lab-sandra-ebong","sample":true,"patient":"pt-sandra-ebong","tests":["HIV","CD4"],"priority":"STAT","stage":"ENTERED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"09:18","results":[{"test":"HIV","analyte":"HIV","value":"Non-reactive"},{"test":"CD4","analyte":"CD4","value":"812","unit":"cells/uL"}]},
+    {"id":"lab-eric-fotso","sample":true,"patient":"pt-eric-fotso","tests":["UA"],"priority":"ROUTINE","stage":"ACCEPTED","specimenAsDrawn":"Urine","orderedAt":"09:26"},
+    {"id":"lab-grace-njoya","sample":true,"patient":"pt-grace-njoya","tests":["HB"],"priority":"STAT","stage":"ACCEPTED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"09:31"},
+    {"id":"lab-bernard-atangana","sample":true,"patient":"pt-bernard-atangana","tests":["CREA"],"priority":"URGENT","stage":"REQUESTED","specimenAsDrawn":"Serum","orderedAt":"09:40"},
+    {"id":"lab-mireille-onana","sample":true,"patient":"pt-mireille-onana","tests":["K"],"priority":"URGENT","stage":"VERIFIED","specimenAsDrawn":"Serum","orderedAt":"07:50","critical":true,"results":[{"test":"K","analyte":"K","value":"6.8","unit":"mmol/L"}]},
+    {"id":"lab-daniel-biya","sample":true,"patient":"pt-daniel-biya","tests":["FBC"],"priority":"ROUTINE","stage":"REPORTED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"07:35","results":[{"test":"FBC","analyte":"HB","value":"13.4","unit":"g/dL"}]},
+    {"id":"lab-grace-nana-ue","sample":true,"patient":"pt-grace-nana","tests":["UE"],"priority":"URGENT","stage":"REPORTED","specimenAsDrawn":"Serum","orderedAt":"09:40","critical":true,"results":[{"test":"UE","analyte":"K","value":"6.8","unit":"mmol/L"},{"test":"UE","analyte":"NA","value":"137","unit":"mmol/L"},{"test":"UE","analyte":"CREA","value":"182","unit":"umol/L"}]},
+    {"id":"lab-marie-fbc","sample":true,"patient":"pt-marie-tabi","tests":["FBC"],"priority":"ROUTINE","stage":"REPORTED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"10:35","results":[{"test":"FBC","analyte":"HB","value":"12.4","unit":"g/dL"},{"test":"FBC","analyte":"WBC","value":"11.8","unit":"10*9/L"},{"test":"FBC","analyte":"PLT","value":"240","unit":"10*9/L"}]},
+    {"id":"lab-ruth-ue","sample":true,"patient":"pt-ruth-ewane","tests":["UE"],"priority":"ROUTINE","stage":"COLLECTED","specimenAsDrawn":"Serum","orderedAt":"09:40"},
+    {"id":"lab-louis-hba1c","sample":true,"patient":"pt-louis-bassa","tests":["HBA1C"],"priority":"ROUTINE","stage":"COLLECTED","specimenAsDrawn":"Blood (EDTA)","orderedAt":"09:40"}
+  ],
+  "imagingRequests": [
+    {"id":"img-daniel-cxr","sample":true,"patient":"pt-daniel-mbida","procedureCode":"SYN-CXR","procedureDisplay":"Chest X-ray","modality":"DX","priority":"ROUTINE","stage":"REQUESTED","orderedAt":"10:20"},
+    {"id":"img-peter-us","sample":true,"patient":"pt-peter-ayuk","procedureCode":"SYN-US","procedureDisplay":"Abdominal ultrasound","modality":"US","priority":"ROUTINE","stage":"REQUESTED","orderedAt":"09:10","stageAsDrawn":"Result ready (report not seeded)"}
+  ],
+  "medicines": {
+    "Paracetamol 500mg": {"formularyCode":"CM_PARACETAMOL_500_TAB","match":["PARACETAMOL","500"]},
+    "Amoxicillin 500mg": {"formularyCode":"CM_AMOXICILLINE_500","match":["AMOXICILLIN","500"]},
+    "Omeprazole 20mg": {"formularyCode":"CM_OMEPRAZOLE_20_GEL","match":["OMEPRAZOLE","20"]},
+    "Amlodipine 5mg": {"formularyCode":"CM_AMLODIPINE_5_TAB","match":["AMLODIPINE","5"]},
+    "Salbutamol Inhaler": {"formularyCode":"CM_SALBUTAMOL_100UG_AERO","match":["SALBUTAMOL"]},
+    "Ceftriaxone 1g": {"formularyCode":"CM_CEFTRIAXONE_1G_INJ","match":["CEFTRIAXONE","1"]},
+    "Metronidazole 400mg": {"match":["METRONIDAZOLE","400"]},
+    "Metformin 850mg": {"match":["METFORMIN","850"]},
+    "Atorvastatin 20mg": {"match":["ATORVASTATIN","20"]},
+    "Insulin Glargine": {"match":["GLARGINE"]},
+    "Artemether-lumefantrine": {"match":["ARTEMETHER","LUMEFANTRINE"]},
+    "Ferrous sulfate 200mg": {"match":["FERROUS","200"]},
+    "Morphine 10mg": {"match":["MORPHINE","10"]},
+    "Diazepam 5mg": {"match":["DIAZEPAM","5"]},
+    "Oral rehydration salts": {"match":["REHYDRATION"]}
+  },
+  "prescriptions": [
+    {"id":"rx-001","sample":true,"refAsDrawn":"RX-001","patient":"pt-alice-mbarga","priority":"urgent","stateAsDrawn":"To verify","orderedAt":"09:12","items":[{"medicine":"Paracetamol 500mg","quantity":20,"dose":"1","frequency":"THREE_TIMES_DAILY","days":7},{"medicine":"Omeprazole 20mg","quantity":14,"dose":"1","frequency":"ONCE_DAILY","days":14}],"itemsNotSeeded":[{"medicine":"Amoxicillin 500mg","quantity":21,"reason":"Drawn to show the penicillin-allergy review; the seed does not create a known-unsafe order. The service's own allergy check produces that review."}]},
+    {"id":"rx-002","sample":true,"refAsDrawn":"RX-002","patient":"pt-jean-kaya","priority":"urgent","stateAsDrawn":"To verify","orderedAt":"09:18","items":[{"medicine":"Amlodipine 5mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30},{"medicine":"Metformin 850mg","quantity":60,"dose":"1","frequency":"TWICE_DAILY","days":30},{"medicine":"Atorvastatin 20mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30},{"medicine":"Paracetamol 500mg","quantity":10,"dose":"1","frequency":"THREE_TIMES_DAILY","days":3},{"medicine":"Omeprazole 20mg","quantity":14,"dose":"1","frequency":"ONCE_DAILY","days":14}]},
+    {"id":"rx-003","sample":true,"refAsDrawn":"RX-003","patient":"pt-lucie-tchinda","priority":"routine","stateAsDrawn":"To prepare","orderedAt":"09:24","items":[{"medicine":"Metronidazole 400mg","quantity":21,"dose":"1","frequency":"THREE_TIMES_DAILY","days":7},{"medicine":"Paracetamol 500mg","quantity":12,"dose":"1","frequency":"THREE_TIMES_DAILY","days":4}]},
+    {"id":"rx-004","sample":true,"refAsDrawn":"RX-004","patient":"pt-patrick-ewane","priority":"urgent","stateAsDrawn":"To verify","orderedAt":"09:31","inpatient":true,"items":[{"medicine":"Morphine 10mg","quantity":4,"dose":"1","frequency":"ONCE_DAILY","days":4},{"medicine":"Diazepam 5mg","quantity":6,"dose":"1","frequency":"ONCE_DAILY","days":6},{"medicine":"Paracetamol 500mg","quantity":20,"dose":"1","frequency":"THREE_TIMES_DAILY","days":7},{"medicine":"Omeprazole 20mg","quantity":7,"dose":"1","frequency":"ONCE_DAILY","days":7}]},
+    {"id":"rx-005","sample":true,"refAsDrawn":"RX-005","patient":"pt-sandra-ebong","priority":"routine","stateAsDrawn":"To verify","orderedAt":"09:37","items":[{"medicine":"Amlodipine 5mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30},{"medicine":"Atorvastatin 20mg","quantity":10,"dose":"1","frequency":"ONCE_DAILY","days":10}]},
+    {"id":"rx-006","sample":true,"refAsDrawn":"RX-006","patient":"pt-david-nguimatsia","priority":"routine","stateAsDrawn":"To verify (counselling)","orderedAt":"09:42","items":[{"medicine":"Insulin Glargine","quantity":1,"dose":"1","frequency":"ONCE_DAILY","days":30},{"medicine":"Metformin 850mg","quantity":6,"dose":"1","frequency":"TWICE_DAILY","days":3},{"medicine":"Paracetamol 500mg","quantity":10,"dose":"1","frequency":"THREE_TIMES_DAILY","days":3},{"medicine":"Omeprazole 20mg","quantity":14,"dose":"1","frequency":"ONCE_DAILY","days":14},{"medicine":"Amlodipine 5mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30},{"medicine":"Atorvastatin 20mg","quantity":2,"dose":"1","frequency":"ONCE_DAILY","days":2}]},
+    {"id":"rx-007","sample":true,"refAsDrawn":"RX-007","patient":"pt-fatou-ali","priority":"routine","stateAsDrawn":"To verify","orderedAt":"09:48","items":[{"medicine":"Artemether-lumefantrine","quantity":24,"dose":"4","frequency":"TWICE_DAILY","days":3},{"medicine":"Paracetamol 500mg","quantity":12,"dose":"1","frequency":"THREE_TIMES_DAILY","days":4},{"medicine":"Oral rehydration salts","quantity":4,"dose":"1","frequency":"ONCE_DAILY","days":4}]},
+    {"id":"rx-008","sample":true,"refAsDrawn":"RX-008","patient":"pt-charles-ondoa","priority":"routine","stateAsDrawn":"To verify (counselling)","orderedAt":"09:55","items":[{"medicine":"Amlodipine 5mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30}]},
+    {"id":"rx-009","sample":true,"refAsDrawn":"RX-009","patient":"pt-jean-owona","priority":"urgent","stateAsDrawn":"Awaiting second check","orderedAt":"10:03","inpatient":true,"items":[{"medicine":"Ceftriaxone 1g","quantity":3,"dose":"1","frequency":"ONCE_DAILY","days":3}]},
+    {"id":"rx-010","sample":true,"refAsDrawn":"RX-010","patient":"pt-marthe-abega","priority":"urgent","stateAsDrawn":"To verify","orderedAt":"10:10","items":[{"medicine":"Salbutamol Inhaler","quantity":1,"dose":"2","frequency":"ONCE_DAILY","days":30},{"medicine":"Paracetamol 500mg","quantity":10,"dose":"1","frequency":"THREE_TIMES_DAILY","days":3}]},
+    {"id":"rx-011","sample":true,"refAsDrawn":"RX-011","patient":"pt-esther-nfor","priority":"urgent","stateAsDrawn":"Ready to hand over; stop requested by Dr. Fon","orderedAt":"10:14","inpatient":true,"items":[{"medicine":"Ceftriaxone 1g","quantity":3,"dose":"1","frequency":"ONCE_DAILY","days":3}]},
+    {"id":"rx-012","sample":true,"refAsDrawn":"RX-012","patient":"pt-samuel-biya","priority":"routine","stateAsDrawn":"Ready to hand over","orderedAt":"10:21","items":[{"medicine":"Ferrous sulfate 200mg","quantity":30,"dose":"1","frequency":"ONCE_DAILY","days":30}]},
+    {"id":"rx-nurse-marie-paracetamol","sample":true,"patient":"pt-marie-tabi","priority":"routine","stateAsDrawn":"Dose due 10:45 (medication round)","orderedAt":"10:30","items":[{"medicine":"Paracetamol 500mg","quantity":6,"dose":"2","frequency":"THREE_TIMES_DAILY","days":1}],"itemsNotSeeded":[{"medicine":"Amoxicillin 500mg","reason":"Drawn as the medication round's allergy stop (penicillin allergy); not created on purpose."}]},
+    {"id":"rx-doctor-marie-coartem","sample":true,"patient":"pt-marie-tabi","priority":"routine","stateAsDrawn":"Waiting at pharmacy (doctor's order list)","orderedAt":"10:41","items":[{"medicine":"Artemether-lumefantrine","quantity":24,"dose":"4","frequency":"TWICE_DAILY","days":3}]},
+    {"id":"rx-nurse-daniel-morphine","sample":true,"patient":"pt-daniel-mbida","priority":"routine","stateAsDrawn":"As needed, due 12:00 (controlled)","orderedAt":"09:10","inpatient":true,"items":[{"medicine":"Morphine 10mg","quantity":2,"dose":"1","frequency":"ONCE_DAILY","days":1}]},
+    {"id":"rx-nurse-ruth-ceftriaxone","sample":true,"patient":"pt-ruth-ewane","priority":"routine","stateAsDrawn":"Due 12:00, into the vein","orderedAt":"08:00","inpatient":true,"items":[{"medicine":"Ceftriaxone 1g","quantity":3,"dose":"1","frequency":"ONCE_DAILY","days":3}]},
+    {"id":"rx-nurse-ruth-paracetamol","sample":true,"patient":"pt-ruth-ewane","priority":"routine","stateAsDrawn":"When needed; last given 10:00","orderedAt":"08:00","inpatient":true,"items":[{"medicine":"Paracetamol 500mg","quantity":12,"dose":"2","frequency":"THREE_TIMES_DAILY","days":2}]}
+  ],
+  "nursing": {
+    "tasks": [
+      {"id":"nt-t31","sample":true,"refAsDrawn":"T-31","patient":"pt-samuel-kamga","text":"Tell the doctor about rising blood pressure","category":"OBSERVATION_ROUND","due":"11:00","priority":"URGENT","toWardNurse":true,"stateAsDrawn":"Assigned"},
+      {"id":"nt-t32","sample":true,"refAsDrawn":"T-32","patient":"pt-alice-moukoko","text":"Start the fluid chart","category":"OBSERVATION_ROUND","due":"12:00","priority":"ROUTINE","toWardNurse":true,"accept":true,"stateAsDrawn":"Accepted"},
+      {"id":"nt-t29","sample":true,"refAsDrawn":"T-29","patient":"pt-grace-nana","text":"Review potassium result","category":"OBSERVATION_ROUND","due":"09:00","priority":"URGENT","toWardNurse":true,"stateAsDrawn":"Assigned, missed"},
+      {"id":"nt-t33","sample":true,"refAsDrawn":"T-33","patient":"pt-daniel-mbida","text":"Strain urine for stone","category":"OBSERVATION_ROUND","due":"16:00","priority":"ROUTINE","toWardNurse":false,"stateAsDrawn":"To verify (aide)"},
+      {"id":"nt-t34","sample":true,"refAsDrawn":"T-34","patient":"pt-joseph-bih","text":"Turn and check skin","category":"HYGIENE_AND_COMFORT","due":"14:00","priority":"ROUTINE","toWardNurse":false,"stateAsDrawn":"Assigned (aide)"},
+      {"id":"nt-t30","sample":true,"refAsDrawn":"T-30","patient":"pt-ruth-ewane","text":"Check blood pressure","category":"OBSERVATION_ROUND","due":"07:30","priority":"ROUTINE","toWardNurse":true,"accept":true,"stateAsDrawn":"Accepted, missed"},
+      {"id":"nt-doc-ruth-bp","sample":true,"patient":"pt-ruth-ewane","text":"Repeat blood pressure in 2 hours","category":"OBSERVATION_ROUND","due":"12:00","priority":"URGENT","toWardNurse":true,"stateAsDrawn":"Open (doctor's task list)"},
+      {"id":"nt-joseph-wound","sample":true,"patient":"pt-joseph-bih","text":"Change wound dressing","category":"WOUND_CARE","due":"10:00","priority":"ROUTINE","toWardNurse":true,"stateAsDrawn":"Order from Dr. A. Fon 09:50"}
+    ],
+    "carePlans": [
+      {"id":"cp-ruth","sample":true,"patient":"pt-ruth-ewane","problem":"Raised blood pressure","goal":"Below 150/95 before going home","activities":"Vital signs every 4 hours; rest; low salt","reviewDayOffset":1,"stateAsDrawn":"Published","publish":true},
+      {"id":"cp-samuel","sample":true,"patient":"pt-samuel-kamga","problem":"Difficulty breathing","goal":"SpO2 above 94% on room air","activities":"Oxygen; sit upright; breathing exercises","reviewDayOffset":0,"stateAsDrawn":"To review","publish":false},
+      {"id":"cp-joseph","sample":true,"patient":"pt-joseph-bih","problem":"Leg wound","goal":"Clean wound, no infection","activities":"Dressing daily; pain score each shift","reviewDayOffset":2,"stateAsDrawn":"Draft","publish":false}
+    ],
+    "handovers": [
+      {"id":"ho-h12","sample":true,"refAsDrawn":"H-12","patient":"pt-ruth-ewane","situation":"Blood pressure high overnight.","background":"Admitted with severe hypertension, day 3.","assessment":"Blood pressure still above target.","recommendation":"Recheck at 12:00."},
+      {"id":"ho-h13","sample":true,"refAsDrawn":"H-13","patient":"pt-samuel-kamga","situation":"Oxygen 2 L/min since 03:00.","background":"Chest infection, day 2.","assessment":"Breathing easier on oxygen.","recommendation":"Keep checking SpO2."},
+      {"id":"ho-h14","sample":true,"refAsDrawn":"H-14","patient":"pt-joseph-bih","situation":"Theatre at 15:00.","background":"Leg wound, day 4 after surgery.","assessment":"Ready for theatre.","recommendation":"Nothing to eat."}
+    ],
+    "woundEntries": [
+      {"id":"we-joseph","sample":true,"patient":"pt-joseph-bih","dayOffset":-1,"time":"14:10","answers":{"site":"Lower right leg","kind":"SURGICAL","length":6,"width":2,"look":"CLEAN_HEALING","exudate":"CLEAR","smell":"NO","pain":3,"dressing":"Dry dressing","nextChange":"TOMORROW"}}
+    ]
+  },
+  "billing": {
+    "currency": "XAF",
+    "tariffNote": "Sample charge codes (SYN-DRAW-*) and prices copied from the cashier drawing's price list. A hospital's prices are its own settings: these are created on the demo only, or on live only with SEED_DRAWINGS_ALLOW_SAMPLE_TARIFF_ON_LIVE=yes.",
+    "ledgerAccounts": [
+      {"code":"SYN-DRAW-REV","name":"SYNTHETIC-DEMO care income (drawings)","accountType":"REVENUE","normalSide":"CREDIT"},
+      {"code":"SYN-DRAW-6011","name":"SYNTHETIC-DEMO medicine purchases (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"},
+      {"code":"SYN-DRAW-6051","name":"SYNTHETIC-DEMO electricity and water (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"},
+      {"code":"SYN-DRAW-6052","name":"SYNTHETIC-DEMO medical gases (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"}
+    ],
+    "prices": [
+      {"code":"SYN-DRAW-CON-001","name":"General consultation","priceMinor":5000},
+      {"code":"SYN-DRAW-CON-003","name":"Emergency consultation","priceMinor":8000},
+      {"code":"SYN-DRAW-LAB-001","name":"Full blood count","priceMinor":4000},
+      {"code":"SYN-DRAW-LAB-002","name":"Malaria rapid test","priceMinor":2000},
+      {"code":"SYN-DRAW-IMG-001","name":"Chest X-ray","priceMinor":10000},
+      {"code":"SYN-DRAW-IMG-002","name":"Limb X-ray","priceMinor":9000},
+      {"code":"SYN-DRAW-IMG-003","name":"Obstetric ultrasound","priceMinor":12000},
+      {"code":"SYN-DRAW-PHA-002","name":"Ceftriaxone 1 g","priceMinor":2500},
+      {"code":"SYN-DRAW-PHA-004","name":"Artesunate 60 mg","priceMinor":3500},
+      {"code":"SYN-DRAW-PRO-001","name":"Wound dressing","priceMinor":3000},
+      {"code":"SYN-DRAW-PRO-002","name":"Suturing","priceMinor":7000},
+      {"code":"SYN-DRAW-WRD-001","name":"General ward, per day","priceMinor":10000}
+    ],
+    "accounts": [
+      {"id":"ac-1040","sample":true,"refAsDrawn":"AC-1040","patient":"pt-marie-tabi","type":"Outpatient","where":"Reception","charges":[{"code":"SYN-DRAW-CON-001","quantity":1}]},
+      {"id":"ac-1041","sample":true,"refAsDrawn":"AC-1041","patient":"pt-paul-nkem","type":"Outpatient","where":"Laboratory","insurerAsDrawn":"CNPS","charges":[{"code":"SYN-DRAW-LAB-001","quantity":1},{"code":"SYN-DRAW-LAB-002","quantity":1}]},
+      {"id":"ac-1042","sample":true,"refAsDrawn":"AC-1042","patient":"pt-joseph-bih","type":"Outpatient","where":"Imaging","charges":[{"code":"SYN-DRAW-IMG-001","quantity":1},{"code":"SYN-DRAW-PRO-001","quantity":1},{"code":"SYN-DRAW-PRO-002","quantity":1,"post":false}]},
+      {"id":"ac-1043","sample":true,"refAsDrawn":"AC-1043","patient":"pt-alice-fon","type":"Emergency","where":"Emergency","charges":[{"code":"SYN-DRAW-CON-003","quantity":1},{"code":"SYN-DRAW-PHA-002","quantity":2}]},
+      {"id":"ac-1044","sample":true,"refAsDrawn":"AC-1044","patient":"pt-samuel-kamga","type":"Inpatient","where":"Medical A, bed 4","charges":[{"code":"SYN-DRAW-WRD-001","quantity":2},{"code":"SYN-DRAW-PHA-002","quantity":4},{"code":"SYN-DRAW-LAB-001","quantity":1}],"deposit":{"amountMinor":20000,"tender":"CASH"},"invoice":{"refAsDrawn":"INV-2210","state":"DRAFT"}},
+      {"id":"ac-1045","sample":true,"refAsDrawn":"AC-1045","patient":"pt-sarah-kede","type":"Outpatient","where":"Billing","charges":[{"code":"SYN-DRAW-IMG-003","quantity":1}],"invoice":{"refAsDrawn":"INV-2209","state":"ISSUED"}},
+      {"id":"ac-1046","sample":true,"refAsDrawn":"AC-1046","patient":"pt-louis-bassa","type":"Outpatient","where":"Billing","charges":[{"code":"SYN-DRAW-IMG-002","quantity":1}],"invoice":{"refAsDrawn":"INV-2207","state":"DISPUTED","disputeReason":"Says the test was not done"}},
+      {"id":"ac-1047","sample":true,"refAsDrawn":"AC-1047","patient":"pt-alice-moukoko","type":"Inpatient","where":"Medical A, bed 5","charges":[{"code":"SYN-DRAW-WRD-001","quantity":1},{"code":"SYN-DRAW-LAB-002","quantity":1},{"code":"SYN-DRAW-PHA-004","quantity":3}]},
+      {"id":"ac-rc-000230","sample":true,"refAsDrawn":"RC-000230 / INV-2201","patient":"pt-ruth-ewane","type":"Outpatient","where":"Reception","charges":[{"code":"SYN-DRAW-CON-001","quantity":1}],"invoice":{"refAsDrawn":"INV-2201","state":"PAID","tender":"CASH"}}
+    ],
+    "expenses": [
+      {"id":"ex-064","sample":true,"refAsDrawn":"EX-064","vendorName":"Pharma Distribution SA","description":"Medicines, November","categoryCode":"SYN-DRAW-6011","netMinor":310000,"billDayOffset":-20,"dueDayOffset":-6,"state":"PAID","tender":"BANK_TRANSFER"},
+      {"id":"ex-065","sample":true,"refAsDrawn":"EX-065","vendorName":"ENEO","description":"Electricity","categoryCode":"SYN-DRAW-6051","netMinor":184500,"billDayOffset":-10,"dueDayOffset":6,"state":"APPROVED"},
+      {"id":"ex-066","sample":true,"refAsDrawn":"EX-066","vendorName":"CAMWATER","description":"Water","categoryCode":"SYN-DRAW-6051","netMinor":46000,"billDayOffset":-30,"dueDayOffset":-19,"state":"DRAFT"},
+      {"id":"ex-067","sample":true,"refAsDrawn":"EX-067","vendorName":"Oxygen Plus","description":"Oxygen cylinders","categoryCode":"SYN-DRAW-6052","netMinor":120000,"billDayOffset":-90,"dueDayOffset":-65,"state":"APPROVED"}
+    ]
+  },
+  "notSeeded": [
+    {"drawing":"pharmacy","what":"Unit prices (DRUG price column) and reorder levels / minimum stock (BATCH min)","reason":"No API: listed as to be built."},
+    {"drawing":"pharmacy","what":"Batches, quantities on hand, shelf locations, stock moves MV-028..031, waste and returns","reason":"POST pharmacy/batches exists, but sample quantities would change a live hospital's real stock counts; not seeded."},
+    {"drawing":"pharmacy","what":"Dispensing progress (To prepare, Ready to hand over, Awaiting second check) and the 48 handovers of the day (DS-101..148)","reason":"Needs stock reservation and handover records (append-only dispense records); prescriptions stop at AUTHORIZED, in the pharmacy queue. On the demo, test-pharmacy-dispense.mjs drives one order further."},
+    {"drawing":"pharmacy","what":"Exceptions EXC-11..14, substitution SU-05, store requests SR-012..014, counselling list, medication review list, rules, interaction table","reason":"Produced by the services from real work or hospital settings; not sample records."},
+    {"drawing":"laboratory","what":"Equipment, reagents and lots, quality-control runs and chart, technician rota and tasks, test prices, rejection reasons, escalation timer, waiting approvals","reason":"No API for equipment, reagents and QC (to be built); catalogue values are settings (seed-demo-lab-board.mjs proposes them on the demo)."},
+    {"drawing":"cashier","what":"Ledger balances, journal JV-879..881, trial balance, bank reconciliations BR-12/13, currencies, tax rates","reason":"Ledger and reconciliation views are derived from postings or listed as to be built; no sample journal is written."},
+    {"drawing":"cashier","what":"Insurance cover (CNPS, Activa), prior authorisations PA-029/031, claims CL-035..041, payers and rules","reason":"Insurance (M20) is a gated module; builders never switch it on."},
+    {"drawing":"cashier","what":"Exemption AP-16 (Ngo Bell) and refund AP-17 (Louis Bassa)","reason":"Ngo Bell has no identity in the drawings; Louis Bassa's invoice is disputed, not paid, so there is no payment to refund."},
+    {"drawing":"cashier","what":"Closed shifts SH-0117/0118 and drawn receipt numbers","reason":"Past shifts cannot be back-dated; numbers are issued by the service."},
+    {"drawing":"reception","what":"Waiting list WL-07/08, messages, desk tasks, night handover notes, incident IN-12, team, day plan, activity log, history chart","reason":"Waiting list not seeded in this version (needs identity proofs and an offer window); the rest are staff notes or derived counts."},
+    {"drawing":"reception","what":"Phone numbers","reason":"The drawn numbers look like real Cameroon mobile numbers; reminders could reach real people, so no contact is seeded."},
+    {"drawing":"doctor","what":"Signed consultation notes and diagnoses (Alice F., Esther M., Joseph B., Peter A., Henri T., Odile N.), referrals, issued documents, troponin, ECG, blood group and cross-match, blood product request, imaging reports","reason":"Not seeded in this version: note signing, blood bank and reporting are clinician acts; Henri T., Odile N. and Peter A. are registered so they can be found."},
+    {"drawing":"nurse","what":"Medication round doses, vital-sign chart entries and warnings, acuity labels (Urgent/Routine), bed states Reserved and Cleaning, weights","reason":"Dose and observation records are append-only and cannot be back-dated; acuity needs a clinician's priority decision; bed states and weights have no sample route."},
+    {"drawing":"all","what":"Staff names, rosters, shifts and reports","reason":"Staff are real accounts, not sample data; report figures are computed by the services."}
+  ]
+}

@@ -18,6 +18,8 @@ export type DoctorData={
  updatedAt:Date|null;refresh:()=>void;
  /** Names the consultation queue panel read for its own rows (the home adds them from the queue's read; never read twice). */
  queueNames?:Record<string,{name:string|null;loading:boolean}>;
+ /** The queue rows as the queue panel read them (acuity included), for the "Acuity of those waiting" chart. */
+ queueEntries?:{state:string;emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}[];
 };
 
 /** One bounded same-origin GET. Never throws; offline, network and parse failures are status 0. */

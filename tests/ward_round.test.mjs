@@ -184,6 +184,11 @@ test("the screen copies the drawing: head card, the bed table, the bedside cards
   ".addRow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px;border-top:1px solid var(--border);padding-top:10px}"])assert.ok(css.includes(rule),rule);
  const {en}=wr.WARD_ROUND_TEXT;
  for(const k of ["wardAndBed","patient","inFor","toCheck","lastEntry","action"])assert.ok(tsx.includes("{t."+k+"}"),k);
+ // FINAL-nurse.html list tools: "Search this list" with its count, sortable headers on the shared list, the print button (no document yet, said),
+ // and the two drawn bar charts from the stay check lists and the board's last warning score.
+ for(const rule of [".bar{display:flex;gap:12px;align-items:center;padding:4px 0 8px}","table.roundList th{height:40px;padding:0;",".charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0 0}"])assert.ok(css.includes(rule),rule);
+ assert.match(tsx,/className=\{cx\("list-rows",styles\.roundList\)\}/);assert.match(tsx,/aria-sort=/);assert.ok(tsx.includes("{t.printSheet}")&&tsx.includes("{t.printLater}"));
+ for(const k of ["searchList","shownOf","noMatch","printSheet","printLater","checksLeft","byBed","warningScore"])assert.ok(en[k]&&wr.WARD_ROUND_TEXT.fr[k],k);
  assert.equal(en.intro,"Bed by bed. Record what you find; it goes on the patient's chart under your name.");
  assert.equal(en.checking,"What are you checking?");assert.equal(en.chart,"Chart today and before");assert.equal(en.addKind,"New problem to check");assert.equal(en.addSave,"Add to this patient");
  assert.equal(en.tellDoctor,"Tell the doctor now");assert.equal(en.save,"Save to chart");

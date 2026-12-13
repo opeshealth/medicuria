@@ -22,6 +22,8 @@ import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
 import {ReceptionDesk,type ReceptionWho} from "./ReceptionDesk";
+import {FinanceHome,financeJobFor} from "../cashier/FinanceHome";
+import type {Job as FinanceJob} from "../cashier/finance-home";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
@@ -356,7 +358,9 @@ export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea
  const directory=useStaffDirectory(),entry=directory.find(state.staffId);
  const who:ReceptionWho={name:entry?.displayName?.trim()||state.user||null,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
  if(!board)return null;
- return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh} who={who}/>;
+ // Cashier, billing officer and finance manager: the owner’s drawn home of the confirmed job (FINAL-cashier.html); an unknown job keeps the billing board.
+ const job=board.id==="finance"?financeJobFor(state.roleProfile):null;
+ return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh} who={who} job={job} staffId={state.staffId}/>;
 }
 
 /** One overview visual: a ring or a stacked bar built from the figures the board already read. Unknown figures show as unavailable, never zero. */
@@ -601,7 +605,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
 }
 
 /** Presentation only: everything shown comes from the loaded source states. */
-export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh,who}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void;who?:ReceptionWho}){
+export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh,who,job,staffId}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void;who?:ReceptionWho;job?:FinanceJob|null;staffId?:string|null}){
  useFacilityProfile();
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
@@ -702,9 +706,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    {lists}
   </>}
  </section>;
- return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
-  attributes={{"data-office-dashboard":board.id}}>
-  {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
+ const officeBody=!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
    {board.id==="finance"&&newPayItems.length>0&&<div role="status" aria-live="polite" className={styles.queueAlertBanner}>
     <div className={styles.queueAlertHead}>
      <BellRing className={styles.queueAlertIcon} size={20} aria-hidden="true"/>
@@ -726,6 +728,15 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    </section>}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {lists}
-  </>}
+  </>;
+ // Cashier, billing officer, finance manager: the drawn home first; the billing board (queue alert, discharge clearance, workbench, lists) stays below it, so nothing is lost.
+ if(board.id==="finance"&&job)return <section className={styles.rxPage} aria-labelledby="my-work" lang={lang} data-role-home data-office-dashboard={board.id} data-finance-job={job}>
+  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
+  <FinanceHome job={job} lang={lang} statuses={statuses} who={who} staffId={staffId} now={ctx.now}/>
+  {officeBody}
+ </section>;
+ return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
+  attributes={{"data-office-dashboard":board.id}}>
+  {officeBody}
  </RoleHome>;
 }

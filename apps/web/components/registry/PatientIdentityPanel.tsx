@@ -5,7 +5,7 @@ import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {CalendarPlus,ClipboardList,FileText,HeartPulse,PencilLine,UserCheck,UserPlus,Users,RefreshCw} from "lucide-react";
+import {CalendarPlus,ClipboardList,FileText,Folders,HeartPulse,PencilLine,UserCheck,UserPlus,Users,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
@@ -54,7 +54,8 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
   const id=takePatientHandoff();
   if(id)void open(id);
  },[screen,open]);
- const head=(intro:string,action?:React.ReactNode)=><header className={s.pageHead}><div><h1>{screenLabel(screen,lang)}</h1><p>{intro}</p></div>{action}</header>;
+ // The drawn page head (FINAL-reception.html, Patients): icon mark beside the title and its line.
+ const head=(intro:string,action?:React.ReactNode)=><header className={s.pageHead+" "+s.rdHead}><div className={s.rdTitle}><span className={s.rdMark}><Folders aria-hidden="true"/></span><div><h1>{screenLabel(screen,lang)}</h1><p>{intro}</p></div></div>{action}</header>;
  if(screen==="M01-S01")return <section className={s.root} data-m01-panel={screen} lang={lang}>
   {head(t.searchIntro,sidebar.includes(screenPath("M01-S02"))?undefined:<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>)}
   <PatientSearch lang={lang}/></section>;

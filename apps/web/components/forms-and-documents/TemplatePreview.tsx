@@ -4,8 +4,7 @@ import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {Seal} from "../brand/Brand";
-import {BRAND} from "../../lib/brand/marks.mjs";
+import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {PrintMark} from "../print-marks/PrintMark";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
@@ -33,6 +32,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const [mode,setMode]=useState<PreviewMode>("desktop");
  const [seen,setSeen]=useState<ReadonlySet<PreviewMode>>(new Set(["desktop"]));
  const [lang,setLang]=useShellLanguage();
+ const head=usePrintLetterhead(lang);
  const [sample,setSample]=useState<Record<string,string>>({});
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -72,15 +72,12 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
      </div>
      <h3>{t.sample}</h3>
      {/* The repeating PREVIEW mark is the panel's first child so it heads every printed page, before the branding header. */}
-     <div id="m31-preview-panel" role="tabpanel" aria-labelledby={`m31-preview-tab-${mode}`} data-preview-mode={mode} className="print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
+     <div id="m31-preview-panel" role="tabpanel" aria-labelledby={`m31-preview-tab-${mode}`} data-preview-mode={mode} className="mc-lh-paper print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
       <PrintMark id="M31" title="Template preview" titleFr="Aperçu du modèle" locale={lang} kind="preview" reference={selected.id+" v"+selected.version}/>
-      <div style={{display:"flex",alignItems:"center",gap:12,paddingBottom:10,marginBottom:12,borderBottom:"2px solid #073656"}}>
-       <Seal size={44} color={BRAND.blue} id="m31-preview-seal"/>
-       <div>
-        <strong style={{fontSize:16,color:"#073656",display:"block"}}>Medicuria</strong>
-        <small style={{fontSize:11,color:"#475569"}}>{String(selected.fields?.title||selected.fields?.templateName||"Clinical Template")} · v{selected.version}</small>
-       </div>
-      </div>
+      {/* Universal letterhead (owner's drawing), from the hospital settings; the template name and version line stays. */}
+      <PrintWatermark model={head}/>
+      <PrintLetterhead model={head} paper={mode==="mobile"?"receipt-80mm":"a4"} lang={lang}/>
+      <p style={{margin:"0 0 12px"}}><small style={{fontSize:11,color:"#475569"}}>{String(selected.fields?.title||selected.fields?.templateName||"Clinical Template")} · v{selected.version}</small></p>
       {stored.definition.sections.map(s=><section key={s.key} aria-label={s.title[lang]}>
        <h4>{s.title[lang]}</h4>
        <div style={{display:"grid",gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))",gap:12}}>
@@ -90,6 +87,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
       <div style={{marginTop:16,display:"flex",justifyContent:"flex-end"}}>
        <DocumentQrCode templateId={selected.id} title={String(selected.fields?.title||selected.fields?.templateName||"Template")} reference={"v"+selected.version} digest={stored.contentDigest} mode="preview" locale={lang} compact={mode==="mobile"}/>
       </div>
+      <PrintFooter model={head} paper={mode==="mobile"?"receipt-80mm":"a4"} lang={lang}/>
      </div>
      <h3>{t.checks}</h3>
      <ul>{accessibilityChecks(stored.definition).map(c=><li key={c.id}>{c.ok?"✓":"✗"} {(t as Record<string,string>)["check_"+c.id]}</li>)}</ul>

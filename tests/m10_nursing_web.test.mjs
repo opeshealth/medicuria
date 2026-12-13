@@ -66,8 +66,9 @@ test("M10-S01..S05 extend the existing canonical routes with a bilingual, access
  assert.ok(ui.includes("uuidV4()")&&ui.includes("pending.current")&&!ui.includes("localStorage.getItem(\"token\"));"));
  // a refused/unauthorized module shows a refusal and removes every action
  assert.ok(ui.includes("module_not_authorized")&&ui.includes('const locked=state==="gated"||state==="integrated"'));
- // five screens plus the task-category rules panel on M10-S05 (maker/checker settings), all removed when locked
- assert.equal((ui.match(/!locked&&/g)||[]).length,6);
+ // five screens plus the task-category rules panel on M10-S05 (maker/checker settings), and the drawn parts (13 Dec 2026: the two head
+ // actions, the task figures and the task charts), all removed when locked
+ assert.equal((ui.match(/!locked&&/g)||[]).length,10);
  assert.ok(ui.includes('view==="M10-S05"&&!locked&&<NursingTaskRules'));
  // handover completion is explained, and acknowledgement is by the receiver's own inbox
  assert.ok(ui.includes("handoverNote")&&ui.includes('"my-handovers"'));

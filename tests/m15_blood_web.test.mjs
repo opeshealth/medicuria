@@ -121,12 +121,14 @@ test("M15 transfusion reaction is a structured report with a physician worklist 
 });
 test("M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)",async()=>{
  const {slipHtml,escapeHtml,SLIP_TEMPLATE}=await import("../apps/web/lib/blood-bank/print-slip.ts");
+ const {letterheadModel}=await import("../apps/web/components/print/letterhead-model.ts");
  assert.equal(escapeHtml("<b>&\"'"),"&lt;b&gt;&amp;&quot;&#39;");
- const html=slipHtml({kind:"CROSSMATCH",lang:"en",title:"Crossmatch verification worksheet",hospital:{name:null,lines:[],footer:null},printedAt:"now",
+ const html=slipHtml({kind:"CROSSMATCH",lang:"en",title:"Crossmatch verification worksheet",hospital:letterheadModel(null,{},"en"),printedAt:"now",
   sections:[{heading:"Identity",rows:[["Patient","<script>x</script>"],["Sample reference",null]]}],warning:"NOT VERIFIED"});
  assert.ok(html.includes("&lt;script&gt;")&&!html.includes("<script>x"));
  assert.ok(html.includes("[Not recorded]")&&html.includes("WORKING COPY")&&html.includes(SLIP_TEMPLATE.CROSSMATCH)&&html.includes("NOT VERIFIED"));
- assert.ok(slipHtml({kind:"ISSUE",lang:"fr",title:"t",hospital:{name:"H",lines:[],footer:null},printedAt:"x",sections:[]}).includes("COPIE DE TRAVAIL"));
+ assert.ok(slipHtml({kind:"ISSUE",lang:"fr",title:"t",hospital:letterheadModel({values:{hospitalName:"H"}},{},"fr"),printedAt:"x",sections:[]}).includes("COPIE DE TRAVAIL"));
+ assert.ok(html.includes("data-letterhead=\"universal\"")&&html.includes("data-letterfoot=\"universal\""),"the blood bank sheets carry the universal letterhead and footer");
  const ui=read(root+"components/blood-bank/BloodBankWorkbench.tsx");
  assert.ok(ui.includes('slip("ISSUE"')&&ui.includes('slip("REACTION"')&&ui.includes("printCrossmatch")&&ui.includes("transfusionRecordPrintPath(sel.unitId,sel.state)"));
  assert.ok(!ui.includes("window.print()"),"the workspace itself is never printed");

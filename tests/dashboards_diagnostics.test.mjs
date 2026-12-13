@@ -23,6 +23,8 @@ function load(relative){
  const from=createRequire(file);
  new Function("require","module","exports",out)(name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
+  if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/diagnostics.mjs"))return diag;
@@ -227,7 +229,7 @@ test("each home renders real rows, links to canonical screens and its urgent str
  const lab=view("laboratory","en",labReads());
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
  for(const screen of ["M11-S03","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
- assert.equal((lab.match(/Not connected/g)||[]).length,2);assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,2);
+ assert.equal((lab.match(/Not available yet:/g)||[]).length,2,"equipment and stock say they are not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,2);
  assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
 });
@@ -362,4 +364,26 @@ test("owner's drawings copied verbatim: pharmacy queue beside the prescription w
  assert.match(labCss,/width:1242px;height:804px/);assert.match(labCss,/left:0;top:0;width:298px;height:121px/,"the drawn welcome card");
  const phCss=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/pharmacy-home.module.css"),"utf8");
  assert.match(phCss,/width:1378px;height:824px/);assert.match(phCss,/left:0;top:129px;width:838px;height:536px/,"the drawn queue card");
+});
+
+test("pharmacy home v2 (FINAL-pharmacy-v2): names open the prescription and drug detail pages, a doctor's stop shows in the queue, eight rows a page",()=>{
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const queue=Array.from({length:9},(_,i)=>({orderRef:id(i+1),priority:"ROUTINE",latestDispenseStatus:i===0?"RESERVED":null,latestDispenseId:i===0?id(100):null,patientLabel:"Synthetic "+i,productCode:id(200),quantity:1,unit:"tab"}));
+ const reads={...pharmacyReads(),queue:ok(queue),exceptions:ok([{exceptionId:"e9",dispenseId:id(100),kind:"STOP_REQUESTED",status:"OPEN",openedAt:"2026-12-04T09:00:00Z"}]),
+  stock:ok([{batchId:"b9",productCode:id(200),batchNo:"L9",expiryDate:"2026-12-01",status:"ACTIVE",onHand:4,available:4}])};
+ for(const lang of ["en","fr"]){
+  const html=view("pharmacy",lang,reads);
+  const queuePart=html.slice(html.indexOf('id="diag-queue"'),html.indexOf('id="diag-detail"'));
+  assert.equal((queuePart.match(/<td data-label="#">/g)||[]).length,8,"eight rows a page");
+  assert.match(queuePart,lang==="en"?/Page 1 of 2/:/Page 1 sur 2/);
+  assert.match(queuePart,lang==="en"?/>Stop</:/>Arrêt</,"the doctor's stop request is visible in the queue");
+  assert.ok(queuePart.includes('href="'+screenPath("M13-S01")+"?order="+id(1)+'"'),"the stop opens the prescription detail page");
+  const detail=html.slice(html.indexOf('id="diag-detail"'),html.indexOf('id="diag-stock"'));
+  assert.ok(detail.includes('href="'+screenPath("M13-S01")+"?order="+id(1)+'"'),"the patient name opens the prescription detail page");
+  assert.ok(detail.includes('href="'+screenPath("M13-S06")+"?medicine="+id(200)+'"'),"the medicine opens the drug detail page");
+  const stock=html.slice(html.indexOf('id="diag-stock"'));
+  assert.ok(stock.includes('href="'+screenPath("M13-S06")+"?medicine="+id(200)+'"'),"a pharmacy batch alert opens the drug detail page");
+ }
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/pharmacy-home.module.css"),"utf8");
+ assert.match(css,/\.phPager\{position:absolute;left:476px;top:5px\}/,"the pager sits where the drawing puts it");
 });

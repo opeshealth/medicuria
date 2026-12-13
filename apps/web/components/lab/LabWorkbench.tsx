@@ -9,7 +9,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
-import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
+import {Check,CircleAlert,CircleCheck,ClipboardCheck,Eye,FileText,FlaskConical,PackageCheck,Phone,RotateCw,Send,Settings,TestTube,X} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {DetailPanel} from "../ui/DetailPanel";
 import {uuidV4} from "../../lib/uuid";
@@ -38,6 +38,11 @@ export type Screen=LabTask;
 type Blocked=""|"off"|"setup"|"signin"|"denied";
 type Notice={kind:"saved"|"problem";text:string}|null;
 const PRIORITIES=["ROUTINE","URGENT","ASAP","STAT"] as const;
+/** The owner's laboratory drawing: which drawn page each screen is (its line under the title) and where it stands on the six-step flow. */
+const DRAWN:Record<Screen,{sub:"samples"|"bench"|"results";step:number}>={
+ "M11-S01":{sub:"samples",step:1},"M11-S02":{sub:"samples",step:0},"M11-S03":{sub:"samples",step:1},"M11-S04":{sub:"samples",step:2},
+ "M11-S05":{sub:"bench",step:3},"M11-S06":{sub:"bench",step:3},"M11-S07":{sub:"results",step:4},"M11-S08":{sub:"results",step:4},"M11-S09":{sub:"results",step:5},
+};
 
 /** `view="settings"` mounts the laboratory settings on their own, for an administrator page. */
 export function LabWorkbench({screen,view:given}:{screen:Screen;view?:"settings"}){
@@ -90,11 +95,14 @@ export function LabWorkbench({screen,view:given}:{screen:Screen;view?:"settings"
  const onOrders=screen==="M11-S01";
  return <LabContext.Provider value={lab}>
   <section className={css.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
-   <header className={css.head}><h1>{settings?t.settingsTitle:t.names[screen]}</h1>
+   <header className={css.head}><div className={css.drawnHead}><h1>{settings?t.settingsTitle:t.names[screen]}</h1><p className={css.drawnSub}>{t.drawnSub[settings?"settings":DRAWN[screen].sub]}</p></div>
     <div className={css.headActions}>
      <OutsideShell><label className={css.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
     </div>
    </header>
+   {!settings&&screen==="M11-S08"&&<p className={css.drawnWarn} role="note"><Phone aria-hidden="true"/><span>{t.criticalTell}</span></p>}
+   {!settings&&<ol className={css.drawnSteps} aria-label={t.flowLabel}>{t.flowSteps.map((name,i)=>{const step=DRAWN[screen].step;
+    return <li key={name} data-state={i<step?"done":i===step?"now":undefined} aria-current={i===step?"step":undefined}>{name}{i<step&&<span className="visually-hidden"> ({t.flowDone})</span>}</li>;})}</ol>}
    <div className={css.messages} aria-live="polite">{notice&&<p className={css.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
    {blocked&&<div role="alert"><StateMessage kind={blocked==="signin"?"login":blocked==="denied"?"denied":"unavailable"} title={t.blocked[blocked][0]} message={t.blocked[blocked][1]}
     action={<button type="button" className={css.secondary} onClick={()=>{setBlocked("");setNotice(null);}}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}

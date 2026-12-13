@@ -16,7 +16,7 @@
  /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */
  --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
  /* Drawn colours from the owner's workspace drawings (13 Dec 2026), copied exactly. */
- --kbd-text:#757575;--status-online:#14934B;--nav-selected-bg:#14667F;--nav-section-rule:#3D6A86;--nav-section-text:#9FC3D8;--violet-bg:#F1E9FE;--violet:#5B21B6;--orange:#C2620E;--tile-bg:#F8FAFC;--amber-ring:#D9A400;--amber-strong:#B98900;--person-icon:#14507E;--link-strong:#0B3A7E;--navy-hover-drawn:#0A4A72;--border-soft:#C3CCD8;
+ --kbd-text:#757575;--status-online:#14934B;--nav-selected-bg:#14667F;--nav-section-rule:#3D6A86;--nav-section-text:#9FC3D8;--violet-bg:#F1E9FE;--violet:#5B21B6;--orange:#C2620E;--tile-bg:#F8FAFC;--amber-ring:#D9A400;--amber-strong:#B98900;--person-icon:#14507E;--link-strong:#0B3A7E;--navy-hover-drawn:#0A4A72;--border-soft:#C3CCD8;--chart-teal:#1F6F8B;--chart-sky:#7FA7C9;--chart-gold:#C9A227;--chart-blue:#1D6FB8;--chart-green:#2E8B57;--chart-amber:#B7791F;--chart-ochre:#C47F0E;--chart-violet:#8B5CF6;--chart-teal-deep:#0E7C86;--chart-brown:#8A6D3B;--chart-steel-blue:#2E6DA4;--print-ink:#17202A;--print-muted:#52606D;
  /* Paper: the white behind a printed-page preview or a scan code. The same in light and dark, so a QR code always scans. */
  --paper:#FFFFFF;
  /* Text: body, supporting, headings and outlined-button labels, links. */

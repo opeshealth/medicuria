@@ -80,3 +80,16 @@
 .escalateCue{display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:var(--danger-bg);color:var(--danger-fg);border:1px solid var(--danger-border)}
 .escalateCue svg,.newsCue svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;vertical-align:middle}
 .escalate textarea{width:100%;font:inherit}
+/* Drawn triage (3-nurse.html, 13 Dec 2026): the page head is the shared drawn head; the form spans the page, cards are 18px in from a
+   1px border with a 9px corner, labels are 13px bold above their fields, fields sit 10px apart and the actions are 48px, 15px, 5px corners.
+   Kept from the platform: the 44px field height and the --control-border field edge (the drawing's 40px field with a pale edge
+   is below the 3:1 contrast a field edge needs). */
+.root{max-width:none;margin:0;gap:12px}
+.card{padding:18px;border:1px solid var(--border);border-radius:9px;gap:10px}
+.grid{gap:10px}
+.field{gap:5px}
+.field>label,.group>legend{font-size:13px;font-weight:700;color:var(--text)}
+.field input,.field select{padding:0 12px;font-size:14px}
+.field textarea{font-size:14px}
+.actions{gap:10px}
+.primary,.secondary{min-height:var(--control-height-bedside);padding:0 16px;border-radius:5px;font-size:15px;gap:7px}

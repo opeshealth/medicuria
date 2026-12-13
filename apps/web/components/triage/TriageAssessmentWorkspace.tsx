@@ -22,6 +22,7 @@ import {locateSignedCase,readRecordedAssessment,type RecordedAssessment} from ".
 import {AcuityPolicyGovernance} from "./AcuityPolicyGovernance";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "./TriageAssessmentWorkspace.module.css";
+import {DrawnHead} from "../nursing/NursePage";
 
 /**
  * M03-S03 triage assessment for the nurse: pick a case from the care-scope facility queue, start the assessment,
@@ -517,7 +518,7 @@ export function TriageAssessmentWorkspace(){
  return <section className={styles.root} lang={locale} aria-label={t.title} data-m03-assessment="M03-S03">
   <OutsideShell><label className={styles.lang}>{t.language}<select value={locale} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
 
-  <header className={styles.pageHead}><h1 className="page-title">{t.title}</h1><p className={styles.lead}>{t.lead}</p></header>
+  <DrawnHead icon={Users} title={t.title} sub={t.lead}/>
 
   <div className={styles.card} id="m03-s03-queue">
    <h2><Users aria-hidden="true"/>{t.queue}</h2>

@@ -634,9 +634,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    <div className={styles.content}>
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {state.signedIn&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <nav className={styles.crumbs} aria-label={t.crumb}>
+    {!onHome&&<nav className={styles.crumbs} aria-label={t.crumb}>
      <ol>{trail.map((crumb,i)=><li key={i}>{crumb.href?<Link href={crumb.href} onClick={event=>navigateIntent(event,crumb.href!)}>{crumb.label}</Link>:<span aria-current={crumb.current?"page":undefined}>{crumb.label}</span>}</li>)}</ol>
-    </nav>
+    </nav>}
     {workspaceTabs.length>0&&<nav className={styles.workspaceTabs} data-workspace-tabs data-workspace-pages aria-label={workspaceTabsLabel}>
      <ul>{workspaceTabs.map(tab=><li key={tab.id}><Link ref={tab.active?activeTabRef:undefined} href={tab.href} onClick={event=>navigateIntent(event,tab.href)} aria-current={tab.active?"page":undefined}><tab.icon size={16} aria-hidden="true"/><span>{tab.label}</span></Link></li>)}</ul>
     </nav>}

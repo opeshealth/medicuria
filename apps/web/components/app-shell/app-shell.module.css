@@ -19,10 +19,10 @@
 .wordmark{font-size:29px;font-weight:700;letter-spacing:-.5px;line-height:35px;color:var(--navy);white-space:nowrap}
 .barRule{flex:none;width:1px;height:36px;background:var(--border-strong)}
 .brand+.barRule{margin-left:45px}
-.place{display:flex;align-items:center;gap:8px;margin:0 0 0 20px;min-width:0;color:var(--text)}
+.place{display:flex;flex:0 1 auto;align-items:center;gap:8px;margin:0 0 0 20px;min-width:0;color:var(--text)}
 .place svg{flex:none;fill:none;color:var(--navy)}
 .placeSeal{flex:none;width:48px;height:48px}
-.place>span{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.place>span{display:flex;flex-direction:column;min-width:0;max-width:300px;line-height:1.35}
 /* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. */
 .place>span>*{line-height:21.6px}
 .place strong{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
@@ -72,13 +72,13 @@
 .profile>summary::-webkit-details-marker{display:none}
 .profile>summary>svg:last-child{flex:none;width:21px;height:21px;margin-left:8px;fill:none}
 /* L-14: a long name wraps onto a second line instead of being cut; the account menu repeats it in full. */
-.profileName{max-width:32ch;font-size:14px;font-weight:700;overflow-wrap:break-word;text-align:start}
+.profileName{max-width:24ch;font-size:14px;font-weight:700;overflow-wrap:break-word;text-align:start}
 .avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--neutral-bg);color:var(--text)}
 .avatar svg{width:31px;height:31px}
 .profileText{display:flex;flex-direction:column;min-width:132px;margin-left:12px;text-align:start}
 /* The drawing sets the name and title in a 16px block at line-height 1.4: 22.4px lines. */
 .profileText>*{line-height:22.4px}
-.profileTitle{max-width:32ch;font-size:13.5px;font-weight:400;overflow-wrap:break-word;color:var(--text)}
+.profileTitle{max-width:24ch;font-size:13.5px;font-weight:400;overflow-wrap:break-word;color:var(--text)}
 .profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:max-content;min-width:240px;max-width:min(320px,calc(100vw - var(--space-4)));padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card);line-height:var(--lh-body)}
 .profileWho{display:flex;flex-direction:column;margin:0;padding:var(--space-2) var(--space-3) var(--space-3);border-bottom:1px solid var(--border);font-size:var(--type-small);line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .profileWho strong{color:var(--navy)}
@@ -335,3 +335,5 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 .lockSecondary:hover{background:var(--surface-hover)}
 .lockPrimary svg,.lockSecondary svg{flex:none;fill:none}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
+/* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
+@media(min-width:1280px){.top{flex-wrap:nowrap}.main{padding:8px 16px 20px 21px}}

@@ -1,0 +1,194 @@
+"use client";
+// Reads and wording of the cashier, billing officer and finance manager homes (the owner's drawing FINAL-cashier.html).
+// Every figure comes from an existing authorised read of billing (M19) or insurance (M20); each service re-checks the permission.
+// A read that is refused or fails says so inside its drawn block and is never shown as zero. No hospital value is set here.
+import {useCallback,useEffect,useState} from "react";
+import catalog from "../../../lib/app-shell/catalog.json";
+import {billingTabPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {call} from "../../../lib/billing-and-cashier/client";
+import {onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
+import {formatMinor,currencyDisplayName} from "../../../lib/billing-and-cashier/format";
+import {decimalsFromCurrencyList,type DecimalsMap} from "../../../lib/billing-and-cashier/amount";
+import {facilityDay} from "../../../lib/facility-format";
+
+export type Lang="en"|"fr";
+export type Job="cashier"|"billing"|"finance";
+export type Row=Record<string,unknown>;
+export type Statuses=Record<string,string|undefined>|undefined;
+export type Who={name:string|null;job:string|null;department:string|null};
+
+/**
+ * Which drawn home a confirmed role or job opens (ShellState.roleProfile). The cashier, the billing and insurance officer and the finance
+ * manager share the billing work area (M19/M20); an unknown profile keeps the existing billing board. Chooses a page, grants nothing.
+ */
+const JOBS:Record<string,Job>={"JOB-CASHIER":"cashier",R25:"cashier",cashier:"cashier",
+ "JOB-BILLINGANDINSURANCEOFFICER":"billing",R26:"billing",billing:"billing",billingconfigmaker:"billing",
+ "JOB-FINANCEMANAGER":"finance",R54:"finance",financemaker:"finance",financechecker:"finance",billingapprover:"finance",billingsupervisor:"finance"};
+export function financeJobFor(profile:string|null|undefined):Job|null{return typeof profile==="string"&&Object.hasOwn(JOBS,profile)?JOBS[profile]:null;}
+
+const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+export const navigable=(s?:string)=>s==="available"||s==="check";
+/** The address of a screen when its module is open to this session; undefined otherwise (the control is then shown disabled). */
+export function screenHref(statuses:Statuses,screen:string):string|undefined{return navigable(statuses?.[screen.split("-")[0]])?routes.get(screen):undefined;}
+export function billingHref(statuses:Statuses,tab:string):string|undefined{
+ if(!navigable(statuses?.M19))return undefined;
+ if(tab==="approvals")return billingTabPath("S01").split("?")[0]+"?tab=approvals";
+ try{return billingTabPath(tab);}catch{return undefined;}
+}
+
+// ------------------------------------------------------------------ reads
+export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"};
+type Source={id:string;billing?:string;insurance?:string;query?:Record<string,string|number>};
+const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
+const INS=(id:string,insurance:string):Source=>({id,insurance});
+const SOURCES:Record<Job,Source[]>={
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("shifts","shifts"),
+  B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests")],
+ billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:100}),
+  B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100}),INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
+ finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),
+  B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
+  B("trial","ledger/trial-balance"),B("disputes","disputes"),B("tariffs","config/tariff-prices"),B("serviceTariffs","config/service-tariffs"),
+  INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100")]
+};
+async function readInsurance(path:string,signal:AbortSignal):Promise<Src>{
+ try{
+  const res=await fetch("/api/insurance/proxy/"+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal});
+  if(res.status===401||res.status===403||res.status===404)return {phase:"denied"};
+  if(!res.ok)return {phase:"failed"};
+  return {phase:"ready",data:await res.json()};
+ }catch{return {phase:"failed"};}
+}
+/** Reads the job's sources; insurance is read only when M20 is open to this session (its release gate decides, never this page). */
+export function useFinanceHome(job:Job,statuses:Statuses){
+ const insurance=navigable(statuses?.M20),billing=navigable(statuses?.M19);
+ const [src,setSrc]=useState<Record<string,Src>>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
+ const refresh=useCallback(()=>setTick(n=>n+1),[]);
+ useAutoRefresh(refresh,billing);
+ useEffect(()=>onQueueChanged(refresh),[refresh]);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  const list=SOURCES[job];
+  setSrc(prev=>Object.fromEntries(list.map(s=>[s.id,prev[s.id]?.phase==="ready"?prev[s.id]:{phase:(s.insurance?insurance:billing)?"loading":"off"}])));
+  for(const s of list){
+   if(!(s.insurance?insurance:billing))continue;
+   const p:Promise<Src>=s.insurance?readInsurance(s.insurance,ctl.signal)
+    :call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal}).then(r=>r.ok?{phase:"ready",data:r.data} as Src:r.kind==="forbidden"||r.kind==="unauthorized"||r.kind==="notfound"?{phase:"denied"} as Src:{phase:"failed"} as Src);
+   void p.then(v=>{if(!ctl.signal.aborted){setSrc(prev=>({...prev,[s.id]:v}));setAt(new Date());}});
+  }
+  return()=>ctl.abort();
+ },[job,insurance,billing,tick]);
+ return {src,refresh,at};
+}
+export const rows=(s:Src|undefined):Row[]|null=>{
+ if(s?.phase!=="ready")return null;
+ const d=s.data as unknown;
+ const l=Array.isArray(d)?d:d&&typeof d==="object"&&Array.isArray((d as {items?:unknown}).items)?(d as {items:unknown[]}).items
+  :d&&typeof d==="object"&&Array.isArray((d as {accounts?:unknown}).accounts)?(d as {accounts:unknown[]}).accounts:null;
+ return l?l.filter((r):r is Row=>!!r&&typeof r==="object"):null;
+};
+export const num=(v:unknown):number=>{const n=typeof v==="number"?v:typeof v==="string"&&/^-?\d+$/.test(v)?Number(v):Number.NaN;return Number.isFinite(n)?n:0;};
+export const str=(v:unknown):string=>typeof v==="string"?v:"";
+/** Several reads at once: ready when all are, otherwise the first state that is not. */
+export function joined(...l:(Src|undefined)[]):Src["phase"]{
+ for(const p of ["denied","off","failed","loading"] as const)if(l.some(s=>(s?.phase??"loading")===p))return p;
+ return "ready";
+}
+
+// ------------------------------------------------------------------ money
+export type Money={sum:(list:Row[],field:string,currencyField?:string)=>string;one:(minor:unknown,currency:unknown)=>string;short:(minor:number,currency:string)=>string;name:(currency:string)=>string};
+/** Totals are kept per currency (never added across currencies); the decimals come only from the hospital's currency list. */
+export function useMoney(src:Record<string,Src>,lang:Lang):Money{
+ const digits:DecimalsMap=src.currencies?.phase==="ready"?decimalsFromCurrencyList(src.currencies.data):{};
+ const settings=src.settings?.phase==="ready"?src.settings.data:null;
+ const name=(c:string)=>currencyDisplayName(settings,c,lang);
+ const one=(minor:unknown,currency:unknown)=>{const c=str(currency);const d=digits[c];return d===undefined?"—":formatMinor(num(minor),d,name(c),lang);};
+ const sum=(list:Row[],field:string,currencyField="currency")=>{
+  const by=new Map<string,number>();for(const r of list){const c=str(r[currencyField]);if(!c)continue;by.set(c,(by.get(c)??0)+num(r[field]));}
+  if(!by.size){const only=Object.keys(digits);return only.length===1?one(0,only[0]):"—";}
+  return [...by].map(([c,v])=>one(v,c)).join(" + ");
+ };
+ const short=(minor:number,currency:string)=>{const d=digits[currency];if(d===undefined)return "—";const major=minor/10**d;
+  return major>=1e6?(major/1e6).toFixed(1)+" M":major>=1000?Math.round(major/1000)+" k":String(Math.round(major));};
+ return {sum,one,short,name};
+}
+/** The main currency of a list (the one most rows use), for charts that need a single scale. */
+export function mainCurrency(list:Row[],field="currency"):string{
+ const n=new Map<string,number>();for(const r of list){const c=str(r[field]);if(c)n.set(c,(n.get(c)??0)+1);}
+ return [...n].sort((a,b)=>b[1]-a[1])[0]?.[0]??"";
+}
+export const isToday=(v:unknown,zone?:string|null,now=new Date())=>typeof v==="string"&&facilityDay(v,zone)===facilityDay(now,zone);
+
+/** "Friday, 4 December 2026" (English) or "vendredi 4 décembre 2026" (French): the hospital's day, as drawn. */
+export function dayWords(now:Date,lang:Lang,timeZone?:string|null){
+ const day=facilityDay(now,timeZone);if(!day)return "";
+ const d=new Date(day+"T00:00:00Z");
+ if(lang==="fr")return new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d);
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(x=>[x.type,x.value]));
+ return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
+}
+/** A code as plain words: MTN_MOBILE_MONEY -> Mtn mobile money. */
+export const words=(code:unknown)=>{const s=str(code).replace(/[_-]+/g," ").trim().toLowerCase();return s?s.charAt(0).toUpperCase()+s.slice(1):"—";};
+export const initials=(n:string)=>n.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join("").toUpperCase()||"—";
+
+// ------------------------------------------------------------------ wording (the drawing is English; French added)
+export const TEXT={
+ en:{welcome:"Welcome back,",myWork:"My work",actions:"Page actions",figures:"Figures",viewAll:"View all",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
+  retry:"Try again",allDone:"All done",nothingFollow:"Nothing to follow up",nothingYet:"Nothing yet",notYet:"Not available yet",
+  cashier:"Cashier",cashierDept:"Cashier and billing",billingOfficer:"Billing and insurance",finance:"Finance",
+  takeNext:"Take next payment",findPayment:"Find payment",resumePayment:"Resume payment",attendClaim:"Attend next claim",findAccount:"Find account",resumeClaim:"Resume claim",
+  decideNext:"Decide next request",findDocument:"Find document",resumeRec:"Resume reconciliation",resumeSoon:"Not available yet: resuming where you stopped is to be built.",
+  waitingToPay:"Waiting to pay",bills:"{n} bills",receivedToday:"Received today",receipts:"{n} receipts",toCollect:"To collect",fromPatients:"from {n} patients",
+  waitingSupervisor:"Waiting for supervisor",myRequests:"my requests",
+  quick:"Quick actions",takePayment:"Take a payment",myShift:"My shift",reprint:"Reprint or refund",checkPrice:"Check a price",cover:"Cover & permission",printReport:"Print a report",
+  nextToPay:"Next to pay",patient:"Patient",bill:"Bill",balance:"Balance",take:"Take payment",
+  noShift:"No shift is open.",openShift:"Open my shift",startAmount:"Start amount",cashTaken:"Cash taken",inDrawer:"Should be in the drawer",
+  alerts:"Alerts",shiftClosed:"Your shift is closed",shiftClosedSub:"Open it before taking cash",toCheck:"{n} payments to check",toCheckOne:"1 payment to check",toCheckSub:"Mobile money, card or bank",
+  requestsWaiting:"{n} requests waiting",requestWaiting:"1 request waiting",withSupervisor:"With the supervisor",
+  latestReceipts:"Latest receipts",receipt:"Receipt",how:"How",amount:"Amount",state:"State",
+  byCategory:"To collect, by category",stillOwed:"Money still owed",noCategory:"Not available yet: the list of unpaid bills does not say which service each bill is for. To be built.",
+  chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",withInsurers:"With insurers",waitingAnswer:"waiting for answer",
+  deniedClaims:"Denied claims",reviseAppeal:"revise or appeal",claimsAction:"Claims needing action",claim:"Claim",toDo:"To do today",postCharges:"Post charges",nWaiting:"{n} waiting",
+  issueInvoices:"Issue invoices",nDrafts:"{n} drafts",disputes:"Disputes",nOpen:"{n} open",permissions:"Permissions",claimsByState:"Claims by state",balanceOwed:"Balance owed",
+  byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",
+  needsAttention:"Needs attention: ",disputedInvoice:"{n} disputed invoice",claimAwaiting:"{n} claim awaiting the insurer",permAwaiting:"{n} permission awaiting answer",paymentsToCheck:"{n} payments to check",
+  waitingApproval:"Waiting approval",discountsRefunds:"discounts, refunds",stillOwedK:"Still owed",byPatients:"by patients",billsToPay:"Bills to pay",overdue:"{n} overdue",
+  decision:"Waiting for your decision",request:"Request",askedBy:"Asked by",discount:"Discount",refund:"Refund",closingDay:"Closing the day",cashierShifts:"Cashier shifts",
+  toClose:"{n} to close",noneWaiting:"None waiting",bankRec:"Bank reconciliation",overdueBills:"Overdue bills",nBills:"{n} bills",priceChanges:"Price changes",toApprove:"{n} to approve",
+  received7:"Money received, last 7 days",todayDarker:"Today is darker",last200:"Today is darker. From the latest 200 payments.",moneyHeld:"Money held",heldSub:"Cash, mobile money, bank"},
+ fr:{welcome:"Bon retour,",myWork:"Mon travail",actions:"Actions de la page",figures:"Chiffres",viewAll:"Tout voir",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
+  retry:"Réessayer",allDone:"Tout est fait",nothingFollow:"Rien à suivre",nothingYet:"Rien pour l’instant",notYet:"Pas encore disponible",
+  cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation et assurance",finance:"Finances",
+  takeNext:"Encaisser le suivant",findPayment:"Trouver un paiement",resumePayment:"Reprendre le paiement",attendClaim:"Traiter la demande suivante",findAccount:"Trouver un compte",resumeClaim:"Reprendre la demande",
+  decideNext:"Décider la demande suivante",findDocument:"Trouver un document",resumeRec:"Reprendre le rapprochement",resumeSoon:"Pas encore disponible : reprendre là où vous vous êtes arrêté est à construire.",
+  waitingToPay:"En attente de paiement",bills:"{n} factures",receivedToday:"Encaissé aujourd’hui",receipts:"{n} reçus",toCollect:"À encaisser",fromPatients:"de {n} patients",
+  waitingSupervisor:"En attente du superviseur",myRequests:"mes demandes",
+  quick:"Actions rapides",takePayment:"Encaisser un paiement",myShift:"Ma session de caisse",reprint:"Réimprimer ou rembourser",checkPrice:"Vérifier un prix",cover:"Couverture et accord",printReport:"Imprimer un rapport",
+  nextToPay:"Prochains à payer",patient:"Patient",bill:"Facture",balance:"Solde",take:"Encaisser",
+  noShift:"Aucune session de caisse ouverte.",openShift:"Ouvrir ma session",startAmount:"Fonds de caisse",cashTaken:"Espèces reçues",inDrawer:"Doit être dans le tiroir",
+  alerts:"Alertes",shiftClosed:"Votre session est fermée",shiftClosedSub:"Ouvrez-la avant d’encaisser",toCheck:"{n} paiements à vérifier",toCheckOne:"1 paiement à vérifier",toCheckSub:"Mobile money, carte ou banque",
+  requestsWaiting:"{n} demandes en attente",requestWaiting:"1 demande en attente",withSupervisor:"Chez le superviseur",
+  latestReceipts:"Derniers reçus",receipt:"Reçu",how:"Mode",amount:"Montant",state:"État",
+  byCategory:"À encaisser, par catégorie",stillOwed:"Montants encore dus",noCategory:"Pas encore disponible : la liste des factures impayées n’indique pas le service de chaque facture. À construire.",
+  chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"à valider par une autre personne",withInsurers:"Chez les assureurs",waitingAnswer:"en attente de réponse",
+  deniedClaims:"Demandes refusées",reviseAppeal:"à corriger ou contester",claimsAction:"Demandes à traiter",claim:"Demande",toDo:"À faire aujourd’hui",postCharges:"Valider les actes",nWaiting:"{n} en attente",
+  issueInvoices:"Émettre les factures",nDrafts:"{n} brouillons",disputes:"Contestations",nOpen:"{n} ouvertes",permissions:"Accords préalables",claimsByState:"Demandes par état",balanceOwed:"Soldes dus",
+  byVisit:"Par type de séjour",inpatient:"Hospitalisé",outpatient:"Externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",
+  needsAttention:"À traiter : ",disputedInvoice:"{n} facture contestée",claimAwaiting:"{n} demande chez l’assureur",permAwaiting:"{n} accord en attente de réponse",paymentsToCheck:"{n} paiements à vérifier",
+  waitingApproval:"En attente d’approbation",discountsRefunds:"remises, remboursements",stillOwedK:"Encore dû",byPatients:"par les patients",billsToPay:"Factures fournisseurs à payer",overdue:"{n} en retard",
+  decision:"En attente de votre décision",request:"Demande",askedBy:"Demandé par",discount:"Remise",refund:"Remboursement",closingDay:"Clôture de la journée",cashierShifts:"Sessions de caisse",
+  toClose:"{n} à clôturer",noneWaiting:"Aucune en attente",bankRec:"Rapprochement bancaire",overdueBills:"Factures en retard",nBills:"{n} factures",priceChanges:"Changements de prix",toApprove:"{n} à approuver",
+  received7:"Encaissements, 7 derniers jours",todayDarker:"Aujourd’hui en plus foncé",last200:"Aujourd’hui en plus foncé. D’après les 200 derniers paiements.",moneyHeld:"Fonds détenus",heldSub:"Espèces, mobile money, banque"}
+} as const;
+export type T={[K in keyof (typeof TEXT)["en"]]:string};
+export const fill=(s:string,n:number|string)=>s.replace("{n}",String(n));
+
+/** Payment, refund and claim states in words. */
+const STATE:Record<string,[string,string,"ok"|"warn"|"urg"]>={CONFIRMED:["Paid","Payé","ok"],INITIATED:["Started","Commencé","warn"],UNKNOWN_PENDING_LOOKUP:["Not checked","Non vérifié","warn"],
+ FAILED:["Failed","Échoué","urg"],REVERSED:["Reversed","Annulé","urg"],REQUESTED:["Waiting","En attente","warn"],DRAFT:["Draft","Brouillon","warn"],VALIDATED:["Validated","Validée","warn"],
+ SUBMITTED:["Submitted","Envoyée","warn"],ADJUDICATED:["Adjudicated","Jugée","warn"],APPEALED:["Appealed","Contestée","warn"],SETTLED:["Settled","Réglée","ok"],CANCELLED:["Cancelled","Annulée","urg"]};
+export const stateOf=(code:unknown,lang:Lang):[string,"ok"|"warn"|"urg"]=>{const s=STATE[str(code)];return s?[lang==="fr"?s[1]:s[0],s[2]]:[words(code),"warn"];};
+/** Service category of a bill when the read gives it (orderCategory). */
+export const CATEGORY:Record<string,[string,string]>={CONSULTATION:["Consultation","Consultation"],LAB_TEST:["Laboratory","Laboratoire"],IMAGING:["Imaging","Imagerie"],
+ MEDICATION:["Pharmacy","Pharmacie"],PROCEDURE:["Procedures","Actes"],WARD:["Ward","Hospitalisation"],INVOICE:["Other","Autre"]};

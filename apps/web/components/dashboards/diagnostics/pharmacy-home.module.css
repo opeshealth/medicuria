@@ -84,6 +84,13 @@
 .Denied{background:var(--danger-bg);color:var(--danger)}
 /* .dark: the row action */
 .phHome .dark{background:var(--navy);color:var(--surface);border-radius:6px;display:inline-block;text-align:center;line-height:30px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;min-width:82px;height:30px;padding:0 10px;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+/* v2 (FINAL-pharmacy-v2): the queue pages beside the title ("Page 1 of 2", 12px) and the names that open the prescription and drug detail pages. */
+.phPager{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.phHome .phPager button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+.phHome .phPager button:disabled{opacity:.5;cursor:not-allowed}
+.phPager svg{width:16px;height:16px}
+.phName{color:inherit;text-decoration:none}
+.phName:hover{text-decoration:underline}
 .phEmpty{font-size:14px;color:var(--muted);padding:13px 21px}
 
 /* Patient & Prescription Details */
@@ -135,6 +142,15 @@
 .phMore{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9) * 6)),1fr));gap:var(--card-gap);align-items:start;min-width:0}
 .phMore>*{min-width:0}
 
+/* Interventions and the register checks below the drawn home: drawn as the drawing's pages (FINAL-pharmacy-v2 Dispensing > Exceptions and
+   Stock & Expiry > Controlled register): white card, 17px section title, the drawing's table (12.5px head on #F3F5F7, 11px 10px cells). */
+.phHome .phMore>section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px}
+.phHome .phMore>section h2{font-size:17px;font-weight:700;line-height:normal;color:var(--text)}
+@media(min-width:768px){
+ .phHome .phMore table{border-collapse:collapse;border-spacing:0;font-size:14px;line-height:normal;width:100%}
+ .phHome .phMore table th{text-align:left;background:var(--surface-subtle);padding:10px;font-size:12.5px;font-weight:700;color:var(--text)}
+ .phHome .phMore table td{padding:11px 10px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none}
+}
 @media(min-width:768px){
  .phCanvas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
  .phCanvas>*:not(.phKpis,.pharmacyWork),.pharmacyWork>*{grid-column:1/-1}
@@ -161,6 +177,7 @@
  .phQueueHead{display:block}
  .phQueue .phH{position:absolute;left:13px;top:13px}
  .phAuto{position:absolute;right:59px;top:19px}
+ .phPager{position:absolute;left:476px;top:5px}
  .phHome .phRefresh{position:absolute;right:12px;top:10px}
  .phFilters{position:absolute;left:13px;top:50px;margin:0}
  .phFilters{gap:0}
@@ -185,5 +202,5 @@
  .phStock ul{position:absolute;left:11px;right:12px;top:30px;margin:0}
  .phStock .phMsg{position:absolute;left:15px;right:12px;top:34px;margin:0}
 }
-@media(max-width:767px),(pointer:coarse){.phHome .tbtn,.phHome .dark,.phPick,.phLink,.phHome .phRefresh{min-height:48px}.phHome table.phTable td{height:auto}}
+@media(max-width:767px),(pointer:coarse){.phHome .tbtn,.phHome .dark,.phPick,.phLink,.phHome .phRefresh,.phHome .phPager button{min-height:48px}.phHome table.phTable td{height:auto}}
 @media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile{border:1px solid CanvasText}}

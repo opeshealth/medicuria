@@ -1,5 +1,5 @@
 /* Patient chart of one visit. Flat; colours, sizes and spacing only from the tokens in app/globals.css. */
-.cvw{display:grid;gap:var(--space-4);margin:0 0 var(--space-5);min-width:0}
+.cvw{display:grid;gap:8px;margin:0 0 var(--space-5);min-width:0}
 .cvw *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .cvw svg{width:var(--icon-md);height:var(--icon-md);flex:none}
 .cvw-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
@@ -189,3 +189,35 @@
 .cvw-doc-body ul{margin:0;padding-left:var(--space-5);display:grid;gap:var(--space-1)}
 .cvw-doc-body p{margin:0;color:var(--text-muted)}
 .cvw-doc-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--border-strong);font-size:var(--type-helper);color:var(--text-muted)}
+
+/* FINAL-doctor.html (13 Dec), consultation. The seven numbered steps: white cards (1px border, radius 10, padding 10px 12px), 8px apart;
+   the 22px navy number (a check once saved), the 18px navy icon, the 15px bold name and one line under it. The next step has a navy edge. */
+.cvw-flow{min-width:0}
+.cvw-flow-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.cvw-flow-step{display:grid;min-width:0}
+.cvw-flow-card{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:var(--control-height);padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;text-align:start;cursor:pointer}
+.cvw-flow-card:hover:not(:disabled){background:var(--surface-subtle)}
+.cvw-flow-card:disabled{cursor:not-allowed}
+.cvw-flow-step[data-current] .cvw-flow-card{border-color:var(--navy)}
+.cvw-flow-n{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--navy);color:var(--surface);font-size:12px;font-weight:700}
+.cvw .cvw-flow-n svg{width:13px;height:13px}
+.cvw .cvw-flow-icon{width:18px;height:18px;margin-top:2px;color:var(--navy)}
+.cvw-flow-text{display:grid;gap:2px;min-width:0}
+.cvw-flow-text b{font-size:15px;line-height:1.3;font-weight:700}
+.cvw-flow-text small{font-size:12.5px;line-height:1.3;color:var(--muted)}
+.cvw-flow-step[data-step-state="saved"] .cvw-flow-text small{color:var(--success)}
+/* The drawn bottom bar: white, 1px border, radius 10, padding 8px 12px; the done pills (32px, radius 6, 13.5px bold: green when the visit
+   holds it, grey otherwise), then the actions as the drawn .sm buttons (44px, the control height, for the drawn 42px); finishing is navy. */
+.cvw-steps.cvw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.cvw-done{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.cvw-done-pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;background:var(--surface-subtle);color:var(--muted);font-size:13.5px;font-weight:700}
+.cvw-done-pill[data-step-state="saved"]{background:var(--success-bg);color:var(--success)}
+.cvw .cvw-done-pill svg{width:19px;height:19px}
+.cvw-bar .cvw-actions{flex:1;justify-content:flex-end;gap:8px}
+.cvw-bar .cvw-actions :is(.cvw-primary,.cvw-secondary){padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;gap:7px}
+.cvw-bar .cvw-actions :is(.cvw-primary,.cvw-secondary):hover{background:var(--surface-subtle)}
+.cvw-bar .cvw-step-end{margin-inline-start:0}
+.cvw-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary){background:var(--navy);border-color:var(--navy);color:var(--surface);font-size:15px}
+.cvw-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary):hover{background:var(--navy-hover-drawn)}
+@media(max-width:1199px){.cvw-flow-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:767px){.cvw-flow-list{grid-template-columns:minmax(0,1fr)}.cvw-flow-card{min-height:var(--control-height-touch)}.cvw-bar .cvw-actions{justify-content:flex-start}}

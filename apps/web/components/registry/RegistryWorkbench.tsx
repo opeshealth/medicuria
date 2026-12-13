@@ -13,7 +13,7 @@ import {AttributeCodeGovernance,PatientAttributesPanel,type AttributeLeaveGuard}
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,StateMessage,type Tone} from "../dashboards/kit";
-import {Save,ShieldCheck,GitMerge,RefreshCw,Check,Printer} from "lucide-react";
+import {Save,ShieldCheck,GitMerge,RefreshCw,Check,Printer,UserPlus,PencilLine,Users} from "lucide-react";
 import {identityCardPrintPath} from "../../lib/print-bound/source-links";
 import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
 import s from "./patient-search.module.css";
@@ -132,7 +132,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   const intent="merge-request|"+sel!.patientId+"|"+f.target.toLowerCase()+"|"+proof;
   void run("merge-request",{commandId:intentId(intent),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:proof},intent);};
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
-  <div className={styles.head}><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div>
+  <div className={styles.head+" "+s.rdHead}><div className={s.rdTitle}><span className={s.rdMark}>{(()=>{const Mark=screen==="M01-S02"?UserPlus:screen==="M01-S04"?PencilLine:screen==="M01-S05"?Users:GitMerge;return <Mark aria-hidden="true"/>;})()}</span><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {screen!=="M01-S02"&&<p className={styles.warning} role="note">{t.warning}</p>}
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>

@@ -13,7 +13,7 @@
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {Activity,ArrowLeft,ArrowRight,Bandage,Bed,Calendar,Check,CircleHelp,ClipboardPlus,Dot,Droplet,Droplets,Footprints,HeartPulse,LineChart,MousePointerClick,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,User,Wind,X} from "lucide-react";
+import {ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -34,7 +34,7 @@ import styles from "./ward-round.module.css";
 
 type Lang="en"|"fr";
 type T=Readonly<Record<string,string>>;
-export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;lastRoundAt?:string|null;allergy:AllergyState};
+export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
 type Saved={at:string;kind:CheckId;line:string};
 type Told="idle"|"busy"|"done"|"refused"|"failed"|"unavailable";
 type Shown={lines:string[];alerts:Worry|null};
@@ -95,6 +95,17 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
  const opened=useRef(false);
  useEffect(()=>{if(!opened.current&&initialPatient&&list.some(b=>b.patientId===initialPatient)){opened.current=true;setOpen(initialPatient);}},[initialPatient,list]);
  const bed=list.find(b=>b.patientId===open)??null;
+ // Drawn list tools (FINAL-nurse.html ward round): "Search this list" with "{n} of {t}", and every column header sorts.
+ const [query,setQuery]=useState("");
+ const [sort,setSort]=useState<{key:SortKey;dir:1|-1}>({key:"bed",dir:1});
+ const shown=useMemo(()=>{
+  const q=query.trim().toLocaleLowerCase(),reason=(b:{encounterId:string})=>{const p=plans.get(b.encounterId);return p&&p.phase==="ready"?p.admissionReason??"":"";};
+  const due=(b:{encounterId:string})=>{const p=plans.get(b.encounterId);return p&&p.phase==="ready"?toCheckToday(p).length:-1;};
+  const key=(b:typeof list[number]):string|number=>sort.key==="patient"?nameOf(b.patientId):sort.key==="inFor"?reason(b):sort.key==="toCheck"?due(b):sort.key==="last"?(b.lastRoundAt??""):b.bed;
+  return list.filter(b=>!q||[b.bed,nameOf(b.patientId),reason(b)].some(s=>s.toLocaleLowerCase().includes(q)))
+   .sort((x,y)=>{const a=key(x),b=key(y);return (typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),lang,{numeric:true}))*sort.dir;});
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[list,plans,query,sort,lang]);
  const where=(b:{bed:string})=>(wardLabel?wardLabel+" · ":"")+t.bed+" "+b.bed;
  if(bed)return <Bedside key={bed.patientId+":"+bed.encounterId} lang={lang} role={role} t={t} bed={bed} where={where(bed)} nameOf={nameOf} heading={heading}
   plan={plans.get(bed.encounterId)??null} setPlan={p=>setPlan(bed.encounterId,p)}
@@ -103,24 +114,51 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
   {head}
   <div className={styles.card}>
    {!list.length?<p className={styles.empty}>{t.noBeds}</p>
-   :<table className={styles.tb} aria-label={t.title}>
+   :<>
+    <div className={styles.bar}>
+     <label className={styles.search}><Search aria-hidden="true"/><input type="search" aria-label={t.searchList} placeholder={t.searchList} value={query} onChange={e=>setQuery(e.target.value)} autoComplete="off"/></label>
+     <span className={styles.count} role="status">{fill(t.shownOf,{n:shown.length,t:list.length})}</span>
+    </div>
+    <table className={cx("list-rows",styles.roundList)} aria-label={t.title}>
     <thead><tr>
-     <th scope="col"><Bed aria-hidden="true"/>{t.wardAndBed}</th><th scope="col"><User aria-hidden="true"/>{t.patient}</th><th scope="col"><Dot aria-hidden="true"/>{t.inFor}</th>
-     <th scope="col"><Calendar aria-hidden="true"/>{t.toCheck}</th><th scope="col"><Dot aria-hidden="true"/>{t.lastEntry}</th><th scope="col"><MousePointerClick aria-hidden="true"/>{t.action}</th>
+     {([["bed",t.wardAndBed],["patient",t.patient],["inFor",t.inFor],["toCheck",t.toCheck],["last",t.lastEntry]] as [SortKey,string][]).map(([k,label])=>
+      <th scope="col" key={k} aria-sort={sort.key===k?(sort.dir===1?"ascending":"descending"):undefined}><button type="button" className={styles.sortBtn} onClick={()=>setSort(s=>({key:k,dir:s.key===k?-s.dir as 1|-1:1}))}>{label}<ArrowUpDown aria-hidden="true"/></button></th>)}
+     <th scope="col">{t.action}</th>
     </tr></thead>
-    <tbody>{list.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
-     <td><b className={styles.n}>{where(b)}</b></td>
-     <td><b className={styles.n}>{nameOf(b.patientId)}</b></td>
-     <td>{!p?"…":p.phase==="ready"?(p.admissionReason??<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
-     <td>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
+    <tbody>{shown.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
+     <td data-label={t.wardAndBed}><b className={styles.n}>{where(b)}</b></td>
+     <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
+     <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason??<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
+     <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
       :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,late?styles.urg:styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
        :<span className={cx(styles.pill,styles.ok)}>{t.nothingListed}</span>;})()}</td>
-     <td>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td>
-     <td><button type="button" className={cx(styles.sm,styles.p)} onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+where(b)}><Bed aria-hidden="true"/>{t.seePatient}</button></td>
+     <td data-label={t.lastEntry}>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td>
+     <td data-label={t.action}><button type="button" className={cx(styles.sm,styles.p)} onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+where(b)}><Bed aria-hidden="true"/>{t.seePatient}</button></td>
     </tr>;})}</tbody>
-   </table>}
+   </table>
+   {!shown.length&&<p className={styles.empty}>{t.noMatch}</p>}
+   </>}
   </div>
+  {list.length>0&&<>
+   {/* Drawn "Print round sheet": the platform has no round sheet document yet, so the button stays in its drawn place and says so. */}
+   <div className={styles.printRow}><button type="button" className={cx("button-secondary",styles.printBtn)} disabled aria-describedby="ward-round-print-why"><Printer aria-hidden="true"/><span>{t.printSheet}</span></button><span id="ward-round-print-why" className={styles.sr}>{t.printLater}</span></div>
+   <div className={styles.charts} data-ward-round-charts>
+    <section className={styles.chartCard} aria-labelledby="ward-round-checks"><h2 id="ward-round-checks">{t.checksLeft}</h2><small className={styles.small}>{t.byBed}</small>
+     <RoundBars rows={list.map(b=>{const p=plans.get(b.encounterId);return [nameOf(b.patientId),p&&p.phase==="ready"?toCheckToday(p).length:null] as [string,number|null];})} unread={t.planUnread}/></section>
+    <section className={styles.chartCard} aria-labelledby="ward-round-score"><h2 id="ward-round-score">{t.warningScore}</h2>
+     <RoundBars rows={list.map(b=>[nameOf(b.patientId),typeof b.lastNews2==="number"?b.lastNews2:null] as [string,number|null])} unread={t.nothingYet}/></section>
+   </div>
+  </>}
  </section>;
+}
+
+type SortKey="bed"|"patient"|"inFor"|"toCheck"|"last";
+/** Drawn .cx-bar2 rows: name, a 10px track with the share of the largest value, the figure. A value that could not be read says so. */
+function RoundBars({rows,unread}:{rows:[string,number|null][];unread:string}){
+ const m=Math.max(1,...rows.map(r=>r[1]??0));
+ return <div>{rows.map(([n,x],k)=><div className={styles.bar2} key={n+k}><span>{n}</span>
+  <svg className={styles.bar2Track} aria-hidden="true" focusable="false"><rect className={styles.barFill} data-c={k%9} width={(x===null?0:Math.round(x/m*100))+"%"} height="100%"/></svg>
+  <em>{x===null?<span className={styles.g}>{unread}</span>:x}</em></div>)}</div>;
 }
 
 function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};where:string;
@@ -387,8 +425,8 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const failed=(phase:string|undefined)=>phase!==undefined&&phase!=="loading"&&phase!=="denied"&&phase!=="login"&&phase!=="empty";
  const wardRows=(wards&&hasRows(wards)?wards.rows??[]:[]) as {wardId:string;ward:string;name:string}[];
  const current=wardRows.find(w=>w.wardId===ward);
- const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;lastRoundAt:string|null}[])
-  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
+ const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
+  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
  const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
   <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
  const head=<Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head>;

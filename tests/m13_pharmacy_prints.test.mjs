@@ -49,6 +49,8 @@ test("printing reuses the browser print mechanism with print rules; nothing is s
  assert.match(css,/body\[data-pharmacy-print\]>\*:not\(\.pharmacy-print-root\)\{display:none!important\}/);
  assert.doesNotMatch(stripped,/fetch\(|XMLHttpRequest|sendBeacon/);
  assert.match(prints,/useLetterhead\(lang\)/);
+ // The A4 restock list carries the universal letterhead and footer; the 100 x 75 mm dispense label keeps its own small head.
+ assert.match(prints,/usePrintLetterhead\(lang\)/);assert.match(prints,/<PrintLetterhead model=\{h\} lang=\{lang\}\/>/);assert.match(prints,/<PrintFooter model=\{h\} lang=\{lang\}\/>/);
 });
 test("flat styling and an icon on every action",()=>{
  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/box-shadow|text-shadow|gradient|backdrop-filter|filter:/);

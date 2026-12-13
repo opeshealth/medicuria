@@ -15,6 +15,8 @@ function load(relative){
  const from=createRequire(file);const localRequire=name=>{
  if(name==="react"||name.startsWith("react/"))return appRequire(name);
  if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
+ // Outside the app router there is no address: the screens render their lists, not a record page.
+ if(name==="next/navigation")return {__esModule:true,useSearchParams:()=>null};
  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
  if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);const found=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>target+x).find(x=>existsSync(x))??target+".tsx";return load(path.relative(repository,found));}
  return from(name);};

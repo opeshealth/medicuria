@@ -1,9 +1,10 @@
 /* M13 pharmacy print views (dispense label, restock list). Flat: 1px borders, no shadows, no gradients, black on white for the printed copy.
    While a preview is open the page sets body[data-pharmacy-print]; the printed page then holds only the copy of the sheet rendered directly under <body>. */
 .pharmacy-print-root{display:none}
-.pharmacy-sheet{background:#fff;color:#000;border:1px solid var(--border-strong,#cbd2d5);border-radius:var(--radius,12px);padding:16px;max-width:100%;font-size:1rem;line-height:1.4}
-.pharmacy-sheet-label{max-width:420px}
-.pharmacy-sheet-head{display:flex;align-items:center;gap:12px;border-bottom:1px solid #000;padding-bottom:8px;margin-bottom:12px}
+/* On screen the sheet is the drawing's paper (FINAL-pharmacy-v2 .ph-paper, .ph-lh, tables): values copied as drawn. */
+.pharmacy-sheet{background:#fff;color:#000;border:1px solid var(--border-strong,#cbd2d5);border-radius:0;padding:26px;margin:0 auto;max-width:720px;font-size:12px;line-height:1.45}
+.pharmacy-sheet-label{max-width:378px;min-height:283px;padding:12px}
+.pharmacy-sheet-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px}
 .pharmacy-sheet-head img{max-height:36px;max-width:120px}
 .pharmacy-sheet-head strong{font-size:1rem}
 .pharmacy-sheet-head p{margin:0;font-size:.875rem}
@@ -13,8 +14,8 @@
 .pharmacy-sheet .pharmacy-sheet-fields dd{margin:0;overflow-wrap:anywhere}
 .pharmacy-sheet .pharmacy-sheet-fields dd.pharmacy-sheet-main{font-size:1.125rem;font-weight:700}
 .pharmacy-sheet-note{font-size:.875rem;margin:12px 0 0}
-.pharmacy-sheet table{border-collapse:collapse;width:100%;font-size:.875rem;margin-top:8px}
-.pharmacy-sheet th,.pharmacy-sheet td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+.pharmacy-sheet table{border-collapse:collapse;width:100%;font-size:11px;margin:10px 0}
+.pharmacy-sheet th,.pharmacy-sheet td{border:1px solid #777;padding:4px 6px;text-align:left;vertical-align:top;background:none;font-size:11px}
 .pharmacy-sheet th{font-weight:700}
 .pharmacy-sheet td[data-num]{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pharmacy-sheet th{white-space:nowrap}

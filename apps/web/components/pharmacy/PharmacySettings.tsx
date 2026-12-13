@@ -8,6 +8,7 @@ import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form
 import {UnreadList} from "../app-shell/ListRead";
 import {Badge,StateMessage} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
+import drawn from "./pharmacy-drawn.module.css";
 const I={size:20,"aria-hidden":true} as const;
 /**
  * Pharmacy settings: the hospital's own lists and limits (medicines that need a witness, largest quantity, reasons for stock movements, checks, waiting times).
@@ -61,7 +62,7 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
  };
  const field=(k:string,label:string,type="text")=><Field lang={lang} label={label} required><input id={"m13set-"+k} type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
  const yesNo=(k:string,label:string)=><Field lang={lang} label={label}><select id={"m13set-"+k} value={f[k]??"false"} onChange={set(k)}><option value="false">{lang==="fr"?"Non":"No"}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option></select></Field>;
- return <section className={styles.panel} aria-labelledby="m13-settings">
+ return <section className={styles.panel+" "+drawn.sec} aria-labelledby="m13-settings">
   <h2 id="m13-settings">{t.title}</h2><p className={styles.intro}>{t.intro}</p>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <RequiredNote lang={lang}/>
@@ -76,14 +77,14 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
      :field("codes",t.codes)}
     {field("source",t.source)}
    </FormSection>
-   <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}/>
+   <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={styles.primaryAction+" "+drawn.b+" "+drawn.p} disabled={busy}/>
   </form>
   {!rows&&<UnreadList/>}
   {rows&&!rows.length&&<StateMessage kind="empty" message={t.none}/>}
   {rows&&rows.length>0&&<><div className="form-stack"><Field lang={lang} label={t.note}><input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></Field></div>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.actions}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={s(r.configId)}><td data-label={t.key}>{keyText(r.configKey)}</td><td data-label={t.version}>{s(r.version)}</td><td data-label={t.value}>{shown(r.body)}</td><td data-label={t.status}><Badge tone={r.status==="ACTIVE"?"good":r.status==="PROPOSED"?"info":undefined}>{t.states[s(r.status)]??stateLabel(r.status,lang)}</Badge></td><td data-label={t.proposedBy}>{staffName(staff,s(r.proposedBy),lang)}</td>
-    <td data-label={t.actions}>{r.status==="PROPOSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></div>}
+    <td data-label={t.actions}>{r.status==="PROPOSED"&&<div className={styles.actions+" "+drawn.bar}><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></div>}
      {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}><Archive {...I}/>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
  </section>;
 }

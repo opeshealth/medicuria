@@ -304,3 +304,28 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  const noQueue=render("en",fixture());
  assert.doesNotMatch(noQueue,/Attend next patient|Resume consultation|>Waiting<\/h3>/,"without the queue read there is no attend action and no queue count");
 });
+
+// Owner, 13 Dec 2026: the FINAL drawing (FINAL-doctor.html). The welcome card and the three large actions share one line, the day button is in the
+// queue's head, Needs attention starts with the critical result's patient, each card has "View all", and the three charts and "Latest activity"
+// follow the queue. Only the acuity chart has a read behind it; the others keep their drawn place and say "Not available yet".
+test("FINAL drawing: top line, day button in the queue head, View all, charts and latest activity say only what was read",()=>{
+ for(const lang of ["en","fr"]){
+  const t=doc.DOCTOR_TEXT[lang];
+  const html=renderToStaticMarkup(React.createElement(DoctorDashboardView,{data:{...withQueue(),queueEntries:[{state:"WAITING",priorityCode:"P1"},{state:"CALLED",priorityLabelEn:"Standard",priorityCode:"P4"},{state:"WAITING"},{state:"IN_CONSULTATION",emergency:true}]},
+   state:STATE,lang,workArea:"M05",now:NOW,timeZone:"Africa/Douala",onDay(){}}));
+  const order=['data-doctor-top','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-followups','data-doctor-charts','data-doctor-activity','data-doctor-panel="patients"'].map(m=>html.indexOf(m));
+  assert.ok(order.every((i,n)=>i>=0&&(n===0||i>order[n-1])),lang+" "+order);
+  const attention=html.slice(html.indexOf("data-doctor-attention"),html.indexOf('data-doctor-panel="results"'));
+  const has=(text,...words)=>{let at=0;for(const w of words){at=text.indexOf(w,at);if(at<0)return false;}return true;};
+  assert.ok(has(attention,'class="item itemUrgent"',"Synthetic Patient One",t.criticalLabWhat,t.reviewRequired),"the critical result's patient leads Needs attention, as drawn");
+  assert.equal((html.match(new RegExp(">"+t.viewAll+"<","g"))||[]).length,3,"View all on the three cards");
+  assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?disabled=""[^>]*aria-describedby="doctor-followups-why"/,"no follow-up list: its View all is off and says why");
+  assert.match(html,/data-chart="hours" data-phase="not-connected"[\s\S]*?data-kind="unavailable"/);assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-kind="unavailable"/);
+  const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));
+  assert.match(ring,/<text[^>]*>3<\/text>/,"three waiting (the one in consultation is not)");
+  assert.match(ring,new RegExp(t.acuityUrgent+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityRoutine+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityUnset+"</span><b>1</b>"));
+  assert.ok(has(html,'data-doctor-activity="true" data-phase="not-connected"',t.activityNotYet),"no activity history: said in the drawn block");
+  assert.doesNotMatch(html.slice(html.indexOf("data-doctor-welcome"),html.indexOf("data-home-actions")),/type="date"/,"the day button is no longer in the welcome card");
+ }
+ assert.deepEqual(doc.acuityCounts([{state:"WAITING",emergency:true},{state:"CALLED",priorityCode:"red"},{state:"WAITING",priorityLabelFr:"Courant"},{state:"IN_CONSULTATION",priorityCode:"P1"}]),{urgent:2,routine:1,unset:0});
+});

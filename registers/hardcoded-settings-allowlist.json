@@ -2512,30 +2512,6 @@
   },
   {
    "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "hospital_name",
-   "text": "Centre Hospitalier Universitaire",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "hospital_name",
-   "text": "Saint-Raphaël University Hospital",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
-   "kind": "phone",
-   "text": "+237 233 42 18 90",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Specimen document gallery: sample values (amounts, phone, hospital name and address) filled into a template preview; the facility letterhead replaces the name and lines once the hospital has saved it."
-  },
-  {
-   "file": "apps/web/app/documents/DocumentRenderer.tsx",
    "kind": "phone",
    "text": "+237 677 48 12 09",
    "count": 1,

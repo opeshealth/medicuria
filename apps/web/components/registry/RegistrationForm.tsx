@@ -73,6 +73,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   const name=v.name.trim();
   if(name.length<2||/\d/.test(name)){setDup("noName");return;}
   const run=++dupRun.current;setDup("checking");
+  // A new check withdraws the earlier answer: the box is ticked again only after this check has read the register.
+  setV(s=>({...s,cleared:false}));
   const dob=v.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"";
   const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body:dob?{legalName:name,dateOfBirth:dob}:{legalName:name}});
   if(run!==dupRun.current)return;
@@ -143,6 +145,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  };
  const submit=(event:FormEvent)=>{
   event.preventDefault();
+  // Enter in a field submits the form too: without a duplicate check that read the register and was cleared, nothing is sent.
+  if(!v.cleared||!Array.isArray(dup)){setDone(null);setFailure(t.dupFirst);return;}
   const found=validate();setErrors(found);
   if(Object.keys(found).length){setDone(null);setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
   guard(()=>void send());
@@ -153,7 +157,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  const choice=(k:"idCode"|"use",label:string,list:GovernedCode[],required:boolean)=>
   <Field label={label} lang={lang} required={required} error={errors[k]}>
    <select id={"rg-"+k} value={v[k]} onChange={e=>set(k)(e.target.value)}><option value="">{t.choose}</option>{list.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>;
- return <form ref={form} className="form-stack" noValidate onSubmit={submit} aria-busy={busy||undefined} data-m01-registration="">
+ return <form ref={form} className={"form-stack "+ps.rgDrawn} noValidate onSubmit={submit} aria-busy={busy||undefined} data-m01-registration="">
   <RequiredNote lang={lang}/>
   <FormSection legend={t.person} columns={2}>
    {text("name",t.name,{hint:t.nameHint,wide:true})}
@@ -191,7 +195,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
       <span><strong>{m.name??t.unnamed}</strong><small>{[age===null?"":age+" "+t.years,sexShort(m.sex,lang),m.dob??"",recordNumber(m.patientId)].filter(Boolean).join(" · ")}</small></span>
       <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(m.patientId)}><FolderOpen size={20} aria-hidden="true"/>{t.openRecord}</Link></li>;})}</ul></>)}
    </div>
-   {dup!==null&&dup!=="checking"&&<CheckField id="rg-cleared" label={Array.isArray(dup)&&dup.length>0?t.cleared:t.clearedNone} lang={lang} required checked={v.cleared} onChange={set("cleared")}/>}
+   {/* Only a check that read the register can be cleared: a failed check or a missing name never offers the box. */}
+   {Array.isArray(dup)&&<CheckField id="rg-cleared" label={Array.isArray(dup)&&dup.length>0?t.cleared:t.clearedNone} lang={lang} required checked={v.cleared} onChange={set("cleared")}/>}
   </FormSection>
   <div role="status" aria-live="polite">{done&&<StateMessage kind="empty" title={t.registeredTitle+": "+done.name} message={t.registered+recordNumber(done.id)} action={<span className={ps.actions}>
     <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(done.id)}><FolderOpen size={20} aria-hidden="true"/>{t.openProfile}</Link>

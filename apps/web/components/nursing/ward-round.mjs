@@ -380,6 +380,8 @@ export const WARD_ROUND_TEXT=Object.freeze({
  en:{
   title:"Ward round",intro:"Bed by bed. Record what you find; it goes on the patient's chart under your name.",
   wardAndBed:"Ward and bed",bed:"Bed",patient:"Patient",inFor:"In for",toCheck:"To check today",lastEntry:"Last entry",action:"Action",
+  searchList:"Search this list",shownOf:"{n} of {t}",noMatch:"No bed matches this search.",printSheet:"Print round sheet",printLater:"Not available yet: the platform has no round sheet document.",
+  checksLeft:"Checks still to do",byBed:"By bed",warningScore:"Warning score",
   seePatient:"See patient",back:"Ward round",nextBed:"Next bed",noBeds:"No occupied beds with a stay on this ward.",
   nothingYet:"Nothing yet",nothingListed:"Nothing listed",overdue:"overdue",planUnread:"Could not be read",notListed:"Not recorded",
   allergy:"Allergy",allergyNone:"No known allergy",allergyUnknown:"Not checked",
@@ -448,6 +450,8 @@ export const WARD_ROUND_TEXT=Object.freeze({
  fr:{
   title:"Tournée du service",intro:"Lit par lit. Notez ce que vous constatez ; cela va dans le dossier du patient, sous votre nom.",
   wardAndBed:"Service et lit",bed:"Lit",patient:"Patient",inFor:"Hospitalisé pour",toCheck:"À surveiller aujourd’hui",lastEntry:"Dernière saisie",action:"Action",
+  searchList:"Rechercher dans cette liste",shownOf:"{n} sur {t}",noMatch:"Aucun lit ne correspond à cette recherche.",printSheet:"Imprimer la feuille de tournée",printLater:"Pas encore disponible : la plateforme n’a pas de document de feuille de tournée.",
+  checksLeft:"Contrôles encore à faire",byBed:"Par lit",warningScore:"Score d’alerte",
   seePatient:"Voir le patient",back:"Tournée du service",nextBed:"Lit suivant",noBeds:"Aucun lit occupé avec un séjour dans ce service.",
   nothingYet:"Rien pour l’instant",nothingListed:"Rien de prévu",overdue:"en retard",planUnread:"Lecture impossible",notListed:"Non renseigné",
   allergy:"Allergie",allergyNone:"Aucune allergie connue",allergyUnknown:"Non vérifiée",

@@ -10,7 +10,12 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useRef,useState} from "react";
+import {useSearchParams} from "next/navigation";
+import {DrugDetailPage,PrescriptionDetailPage} from "./PharmacyDetailPages";
+import {BatchExpiryPage,ExpiryListPage,InteractionListPage,OutOfStockPage,StockCountPage} from "./PharmacyStockPages";
+import {batchHref,interactionListHref,medicineHref,prescriptionHref,stockViewHref,validBatchRef,validMedicineRef,validOrderRef,validStockView} from "./detail-links";
 import type {ReactNode} from "react";
+import {Barcode,BookOpen,CalendarClock,ClipboardList,PackageX,ShieldAlert,MessageCircleQuestion,PauseCircle,Play,RefreshCw,Repeat,SlidersHorizontal,Truck,Plus,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -30,6 +35,9 @@ import {RecordLink} from "../record-detail/RecordDetail";
 import {recordPath} from "../record-detail/detail-routes.mjs";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,FileText,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,PackageCheck,PackagePlus,Printer,RotateCw,Search,Send,Settings,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
+import drawn from "./pharmacy-drawn.module.css";
+/** The drawing's classes (FINAL-pharmacy-v2): a section of the page, the button bar, the outlined and the navy button. */
+const PANEL=styles.panel+" "+drawn.sec,BAR=styles.actions+" "+drawn.bar,PRIMARY=styles.primaryAction+" "+drawn.b+" "+drawn.p,SECONDARY=actions.secondary+" "+drawn.b;
 const I={size:20,"aria-hidden":true} as const;
 /**
  * Pharmacy screens: dispensing queue, dispensing workbench, release review, handover, exceptions, stock and stock movements.
@@ -252,6 +260,14 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
 }
 export function PharmacyWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
+ // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
+ const address=useSearchParams();
+ const orderParam=address?.get("order")?.toLowerCase()??"",medicineParam=address?.get("medicine")??"";
+ // The stock pages of the drawing open the same way: ?view=expiry|out|count and ?batch= on stock, ?view=interactions on the release review.
+ const viewParam=address?.get("view")??"",batchParam=address?.get("batch")?.toLowerCase()??"";
+ const detail:"order"|"medicine"|"batch"|"expiry"|"out"|"count"|"interactions"|null=screen==="M13-S01"&&validOrderRef(orderParam)?"order"
+  :screen==="M13-S06"&&validMedicineRef(medicineParam)?"medicine":screen==="M13-S06"&&validBatchRef(batchParam)?"batch"
+  :screen==="M13-S06"&&validStockView(viewParam)?viewParam:screen==="M13-S03"&&viewParam==="interactions"?"interactions":null;
  const [lang,setLang]=useShellLanguage();const t=dict[lang] as T;
  const requestScope=useRef(screen),admissionDenied=useRef(false),pending=useRef(false);requestScope.current=screen;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
@@ -294,11 +310,12 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   }finally{pending.current=false;setBusy(false);}
  };
  const num=screen.slice(4);
+ const medicineName=useMedicineNames(t);
  const p:Props={t,get,post,busy,setNotice,notice};
- return <section className={styles.root} lang={lang} data-testid={"pharmacy-"+screen}>
-  <div className={styles.head}><div><h1>{t.names[screen]}</h1></div>
+ return <section className={styles.root+(detail?"":" "+drawn.page)} lang={lang} data-testid={"pharmacy-"+screen}>
+  <div className={styles.head}>{!detail&&<div><h1>{t.names[screen]}</h1></div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  <div aria-live="polite">{notice&&<p className={styles.notice+" "+drawn.w+" "+drawn.n} role="status">{notice}</p>}</div>
   {blocked==="dark"&&<StateMessage kind="unavailable" title={t.offTitle} message={t.offBody}/>}
   {blocked==="nocell"&&<div role="alert"><RefusalState kind="setup"/></div>}
   {blocked==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -306,16 +323,23 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
-  {num==="S01"&&<Queue {...p}/>}
+  {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
+  {detail==="medicine"&&<DrugDetailPage key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
+  {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
+  {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
+  {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
+  {detail==="count"&&<StockCountPage lang={lang}/>}
+  {detail==="interactions"&&<InteractionListPage lang={lang}/>}
+  {num==="S01"&&!detail&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
-  {num==="S03"&&<>
+  {num==="S03"&&!detail&&<>
    <TabList idPrefix="pharmacy-s03" label={t.names["M13-S03"]} active={s03Tab} onChange={setS03Tab} tabs={[{key:"review",label:t.reviewTab},{key:"settings",label:t.settingsTab}]}/>
    <TabPanel idPrefix="pharmacy-s03" tabKey="review" active={s03Tab==="review"}><Release {...p}/></TabPanel>
    <TabPanel idPrefix="pharmacy-s03" tabKey="settings" active={s03Tab==="settings"}><PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/></TabPanel>
   </>}
   {num==="S04"&&<HandoverScreen {...p}/>}
   {num==="S05"&&<Exceptions {...p}/>}
-  {num==="S06"&&<Stock {...p}/>}
+  {num==="S06"&&!detail&&<Stock {...p}/>}
   {num==="S07"&&<Movements {...p}/>}
   </fieldset>}</ListReadContext.Provider>
  </section>;
@@ -402,7 +426,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
     {!prep?<UnreadList/>:!prep.length?<p role="status">{t.noChecks}</p>:prep.map(c=><CheckField key={c} id={"pd-k-"+c} lang={lang} label={codeText(t,c)} checked={picked.includes(c)} onChange={on=>{setErrors(x=>({...x,checks:""}));setPicked(x=>on?[...x,c]:x.filter(v=>v!==c));}}/>)}
     {errors.checks&&<p role="alert">{REFUSALS.preparation_checks_incomplete[lang==="fr"?1:0]}</p>}
    </FormSection>}
-   {needsReview&&<div className={styles.panel}><InteractionPanel embedded orderId={s(row.orderRef).toLowerCase()} orderVersion={Number(row.orderVersion)||0} lang={lang} mode="pharmacy" onChoice={setChoice} onScreen={setScreening}/>
+   {needsReview&&<div className={PANEL}><InteractionPanel embedded orderId={s(row.orderRef).toLowerCase()} orderVersion={Number(row.orderVersion)||0} lang={lang} mode="pharmacy" onChoice={setChoice} onScreen={setScreening}/>
     {errors.review&&<p role="alert">{errors.review}</p>}</div>}
    <FormSection legend={t.names["M13-S04"]} columns={2}>
     <Input t={t} id="pd-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
@@ -411,8 +435,8 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
    </FormSection>
    <CheckField id="pd-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <div aria-live="polite">{stoppedAt&&<p role="alert">{stoppedAt}{reviewError?" "+reviewError:notice?" "+notice:""}</p>}</div>
-   <FormActions primary={w.action} icon={<HandHelping {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||(!dispenseId&&places?.length===0)}
-    secondary={<button type="button" className={actions.secondary} disabled={busy} onClick={onClose}><X {...I}/>{lang==="fr"?"Fermer":"Close"}</button>}/>
+   <FormActions primary={w.action} icon={<HandHelping {...I}/>} primaryClassName={PRIMARY} disabled={busy||(!dispenseId&&places?.length===0)}
+    secondary={<button type="button" className={SECONDARY} disabled={busy} onClick={onClose}><X {...I}/>{lang==="fr"?"Fermer":"Close"}</button>}/>
   </form>
  </InFrontDialog>;
 }
@@ -432,38 +456,57 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  const found=byUrgency(rows??[]).filter(r=>!q||[orderName(r,patientName),med(r.productCode),stateLabel(r.priority,lang)].join(" ").toLowerCase().includes(q));
  const count=(stage:Stage)=>found.filter(r=>stageOf(r)===stage).length;
  const visible=found.filter(r=>stageOf(r)===tab);
+ // "Take next prescription": the first prescription waiting to be verified, urgent first, as the drawing takes it.
+ const nextUp=byUrgency(rows??[]).find(r=>stageOf(r)==="verify");
  const outage=Boolean(reads.failure&&isOutage(reads.failure));
- const retry=<div className={styles.actions}><button type="button" onClick={()=>void load()}><RotateCw {...I}/>{t.retryRead}</button></div>;
+ const retry=<div className={BAR}><button type="button" onClick={()=>void load()}><RotateCw {...I}/>{t.retryRead}</button></div>;
  const next=(r:Row)=>{
   const stage=stageOf(r),dispense=s(r.latestDispenseId);
   // Every row opens its prescription record on the dispensing workbench; a later stage also offers its own next step.
   const who=orderName(r,patientName);
   // One action for the whole dispense; the step screens stay for exceptions, substitutions and a dispense someone wants to walk by hand.
-  const one=stage!=="exception"&&s(r.latestDispenseStatus)!=="HANDED_OVER"?<button key="d" type="button" className={styles.primaryAction} disabled={busy} onClick={()=>setDispensing(r)} aria-label={ONE[lang].action+": "+who}><HandHelping {...I}/>{ONE[lang].action}</button>:null;
+  const one=stage!=="exception"&&s(r.latestDispenseStatus)!=="HANDED_OVER"?<button key="d" type="button" className={PRIMARY} disabled={busy} onClick={()=>setDispensing(r)} aria-label={ONE[lang].action+": "+who}><HandHelping {...I}/>{ONE[lang].action}</button>:null;
   const record=<Link key="r" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.openRecord+": "+who}><FileText {...I}/>{t.openRecord}</Link>;
-  const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={styles.actions}><Link className="button-open" href={href} onClick={()=>stashDispense(dispense)} aria-label={text+": "+who}>{icon}{text}</Link>{record}</div>;
-  if(one)return <div key="o" className={styles.actions}>{one}{record}</div>;
+  const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={BAR}><Link className="button-open" href={href} onClick={()=>stashDispense(dispense)} aria-label={text+": "+who}>{icon}{text}</Link>{record}</div>;
+  if(one)return <div key="o" className={BAR}>{one}{record}</div>;
   if(uuid.test(dispense)&&stage==="check")return step(screenPath("M13-S03"),<ShieldCheck {...I}/>,t.stageAction.check);
   if(uuid.test(dispense)&&stage==="exception")return step(screenPath("M13-S05"),<TriangleAlert {...I}/>,t.stageAction.exception);
   return <Link key="o" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.stageAction[stage]+": "+who}><ArrowRight {...I}/>{t.stageAction[stage]}</Link>;
  };
  // Dispensing cannot work until the hospital's own lists exist: one state, with what is missing and where to set it, instead of a queue nobody can finish.
  if(missing?.length)return <StateMessage kind="unavailable" title={t.setupTitle} message={t.setupBody+" "+missing.map(k=>t.setupKinds[k]??k).join(", ")+"."}
-  action={<div className={styles.actions}><Link href={screenPath("M13-S03")} onClick={openSettingsTab}><Settings {...I}/>{t.setupLink}</Link></div>}/>;
+  action={<div className={BAR}><Link href={screenPath("M13-S03")} onClick={openSettingsTab}><Settings {...I}/>{t.setupLink}</Link></div>}/>;
  if(!rows)return failed?(outage?null:<StateMessage kind="error" title={t.queueFailedTitle} message={t.queueFailed} action={retry}/>):<StateMessage kind="loading" message={t.queueLoading}/>;
  return <>
   {failed&&!outage&&<StateMessage kind="error" message={t.queueStale} action={retry}/>}
+  <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp},
+   {icon:Barcode,en:"Scan barcode",fr:"Scanner le code-barres"}]}/>
   <div className={styles.search}><Field lang={lang} label={t.queueSearch}><input id="pq-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/></Field></div>
   <TabList idPrefix="pharmacy-queue" label={t.names["M13-S01"]} active={tab} onChange={setTab} tabs={STAGES.map(k=>({key:k,label:t.stages[k],count:count(k),urgent:k==="exception"&&count(k)>0}))}/>
   <TabPanel idPrefix="pharmacy-queue" tabKey={tab} active>
    {!visible.length?<StateMessage kind="empty" message={q?t.queueNoMatch:t.stageEmpty[tab]}/>
-    :<Table action head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,t.nextStep]} empty={t.empty} rows={visible.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),
+    :<Table action head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,t.nextStep]} empty={t.empty} rows={visible.map(r=>[<DetailLink key="n" href={prescriptionHref(r.orderRef)}>{orderName(r,patientName)}</DetailLink>,<DetailLink key="m" href={medicineHref(r.productCode)}>{med(r.productCode)}</DetailLink>,s(r.quantity)+" "+s(r.unit),
      <Badge key="p" tone={urgency(r)<2?"urgent":urgency(r)===2?"warning":undefined}>{stateLabel(r.priority,lang)}</Badge>,r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.newOrder,next(r)])}/>}
   </TabPanel>
+  <DrawnBar lang={lang} items={[{icon:RefreshCw,en:"Check for overdue releases",fr:"Contrôler les libérations en retard",href:screenPath("M13-S05")},
+   {icon:FileText,en:"Daily dispensing report",fr:"Rapport quotidien de dispensation"}]}/>
   {dispensing&&<DispenseDialog key={s(dispensing.orderRef)} t={t} get={get} post={post} busy={busy} setNotice={setNotice} notice={notice} row={dispensing} patient={orderName(dispensing,patientName)} medicine={med(dispensing.productCode)}
    onClose={()=>{setDispensing(null);void load();}} onDone={()=>{setDispensing(null);setNotice(ONE[lang].done);void load();}}/>}
  </>;
 }
+/**
+ * A bar of the drawing's buttons. A drawn action that a screen of the app already does links there; one with no service yet is shown at
+ * its drawn size, disabled, with the drawing's "to be built" tag saying "Not available yet" (owner: "Not available yet" at drawn size).
+ */
+type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;primary?:boolean;off?:boolean};
+function DrawnBar({lang,items}:{lang:Locale;items:Drawn[]}){
+ const notYet=lang==="fr"?"Pas encore disponible":"Not available yet";
+ return <div className={drawn.bar+" "+drawn.barDrawn} data-drawn-bar="">{items.map(a=>{const cls=drawn.b+(a.primary?" "+drawn.p:""),text=lang==="fr"?a.fr:a.en,Icon=a.icon;
+  return a.href&&!a.off?<Link key={a.en} className={cls} href={a.href} onClick={a.onGo}><Icon aria-hidden="true"/><span>{text}</span></Link>
+   :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{!a.off&&<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
+}
+/** A name that opens its record page (the drawing's prescription and drug detail pages); plain text when the reference is not valid. */
+function DetailLink({href,children}:{href:string|undefined;children:ReactNode}){return href?<Link className={styles.recordLink} href={href}>{children}</Link>:<>{children}</>;}
 /** The name on the pharmacy order; orders fed before names were sent carry the reference, resolved as before. */
 const orderName=(row:Row,fallback:(id:unknown)=>string)=>{const label=s(row.patientLabel);return label&&!uuid.test(label)?label:fallback(row.patientRef);};
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
@@ -545,7 +588,8 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  return <>
   {selected&&<PatientBanner name={orderName(selected,patientName)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={allergyStatus} lang={lang}
    action={<RecordLink href={recordPath("prescription",s(selected.orderRef))} label={lang==="fr"?"Ouvrir la prescription":"Open prescription"}/>}/>}
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();reserve();}}>
+  <DrawnBar lang={lang} items={[{icon:MessageCircleQuestion,en:"Ask the doctor",fr:"Demander au médecin"},{icon:PauseCircle,en:"Put on hold",fr:"Suspendre"},{icon:FileText,en:"Patient instructions",fr:"Consignes au patient"}]}/>
+  <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();reserve();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.orderSection} columns={2}>
     <Pick t={t} id="pw-order" label={t.order} required error={errors.order} value={f.order.toLowerCase()} onChange={choose} options={queue?.map(r=>({value:s(r.orderRef).toLowerCase(),label:orderName(r,patientName)+" · "+med(r.productCode)+" · "+s(r.quantity)+" "+s(r.unit)}))??null} hint={selected?t.prescribed+": "+s(selected.quantity)+" "+s(selected.unit):undefined}/>
@@ -556,28 +600,28 @@ function Workbench({t,get,post,busy,setNotice}:Props){
     <Pick t={t} id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")} options={subOptions("APPROVED")}/>
    </FormSection>
    <p className="form-note">{t.fefo}</p>
-   <FormActions primary={t.reserve} icon={<PackageCheck {...I}/>} primaryClassName={reservedAlready?actions.secondary:styles.primaryAction} disabled={busy}/>
+   <FormActions primary={t.reserve} icon={<PackageCheck {...I}/>} primaryClassName={reservedAlready?SECONDARY:PRIMARY} disabled={busy}/>
   </form>
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+  <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <FormSection legend={t.subSection} columns={2}>
     <Pick t={t} id="pw-subp" label={t.subProduct} required error={errors.subProduct} value={f.subProduct} onChange={set("subProduct")} options={stock?unique(stock.map(r=>s(r.productCode))).filter(c=>c&&c!==s(selected?.productCode)).map(c=>({value:c,label:med(c)})):null} hint={stock&&!unique(stock.map(r=>s(r.productCode))).some(c=>c&&c!==s(selected?.productCode))?t.subNoStock:undefined}/>
     <Input t={t} id="pw-subr" label={t.subReason} required error={errors.subReason} value={f.subReason} onChange={set("subReason")}/>
     <Pick t={t} id="pw-subi" label={t.subWaiting} error={errors.subId} value={f.subId} onChange={set("subId")} options={subOptions("PROPOSED")}/>
    </FormSection>
-   <FormActions primary={t.subPropose} icon={<Send {...I}/>} primaryClassName={actions.secondary} disabled={busy}
-    secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.subApprove}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.subReject}</button></>}/>
+   <FormActions primary={t.subPropose} icon={<Send {...I}/>} primaryClassName={SECONDARY} disabled={busy}
+    secondary={<><button type="button" className={SECONDARY} disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.subApprove}</button><button type="button" className={SECONDARY} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.subReject}</button></>}/>
   </form>
   {f.order&&<Table head={[t.dispense,t.product,t.batch,t.expiry,t.quantity,t.status]} empty={t.empty} rows={rows?.map(r=>[<Link key="review" href={screenPath("M13-S03")} onClick={()=>stashDispense(r.dispenseId)}><ShieldCheck {...I}/>{t.reviewLink}</Link>,med(r.productCode),s(r.batchNo)||"—",s(r.expiryDate)||"—",s(r.quantity)+" "+s(r.unit),label(t,r.status)])}/>}
-  {uuid.test(f.order)&&<div className={styles.panel}><InteractionPanel key={f.order.toLowerCase()} orderId={f.order.toLowerCase()} orderVersion={Number(selected?.orderVersion)||0} lang={lang} mode="pharmacy" onChoice={()=>{}}/></div>}
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();act("release-request");}}>
+  {uuid.test(f.order)&&<div className={PANEL}><InteractionPanel key={f.order.toLowerCase()} orderId={f.order.toLowerCase()} orderVersion={Number(selected?.orderVersion)||0} lang={lang} mode="pharmacy" onChoice={()=>{}}/></div>}
+  <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();act("release-request");}}>
    <FormSection legend={t.prepSection}>
     <Pick t={t} id="pw-disp" label={t.dispense} required error={errors.dispense} value={f.dispense} onChange={set("dispense")} options={!f.order?[]:rows?.map(r=>({value:s(r.dispenseId),label:med(r.productCode)+" · "+s(r.quantity)+" "+s(r.unit)+" · "+label(t,r.status)}))??null}/>
    </FormSection>
    <FormSection legend={t.checksLegend} columns={2}>
     {!checks?<UnreadList/>:!checks.length?<p role="status">{t.noChecks}</p>:checks.map(c=><CheckField key={c} lang={lang} label={codeText(t,c)} checked={picked.includes(c)} onChange={on=>set("checks")((on?[...picked,c]:picked.filter(x=>x!==c)).join(" "))}/>)}
    </FormSection>
-   <FormActions primary={t.requestRelease} icon={<Send {...I}/>} primaryClassName={reservedAlready?styles.primaryAction:actions.secondary} disabled={busy}
-    secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("preparation",{checks:picked})}><ClipboardCheck {...I}/>{t.prepare}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("reservation-release")}><Undo2 {...I}/>{t.releaseReservation}</button></>}/>
+   <FormActions primary={t.requestRelease} icon={<Send {...I}/>} primaryClassName={reservedAlready?PRIMARY:SECONDARY} disabled={busy}
+    secondary={<><button type="button" className={SECONDARY} disabled={busy} onClick={()=>void act("preparation",{checks:picked})}><ClipboardCheck {...I}/>{t.prepare}</button><button type="button" className={SECONDARY} disabled={busy} onClick={()=>void act("reservation-release")}><Undo2 {...I}/>{t.releaseReservation}</button></>}/>
   </form>
   {dialog}
  </>;
@@ -599,16 +643,17 @@ function Release({t,get,post,busy,setNotice}:Props){
  const live=tickets.find(x=>x.status!=="EXPIRED")??tickets[0];
  const act=(path:string)=>{if(!uuid.test(id)){setNotice(t.invalid);return;}void post("dispenses/"+id+"/"+path,{}).then(()=>{void load();void reload();});};
  return <>
-  <div className={"form-stack "+styles.panel}><Pick t={t} id="pr-id" label={t.dispense} value={id} onChange={setId} options={options}/></div>
+  <DrawnBar lang={langOfT(t)} items={[{icon:ShieldAlert,en:"Interaction list",fr:"Liste des interactions",href:interactionListHref()}]}/>
+  <div className={"form-stack "+PANEL}><Pick t={t} id="pr-id" label={t.dispense} value={id} onChange={setId} options={options}/></div>
   {d&&<PatientBanner name={patientName(d.patientRef)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)} location={label(t,d.status)} allergy={allergyStatus} lang={langOfT(t)}/>}
-  {d&&<div className={styles.panel}>
+  {d&&<div className={PANEL}>
    <dl><dt>{t.patient}</dt><dd>{patientName(d.patientRef)}</dd><dt>{t.product}</dt><dd>{med(d.productCode)} · {s(d.quantity)} {s(d.unit)}</dd><dt>{t.batch}</dt><dd>{s(d.batchNo)||"—"} · {t.expiry} {s(d.expiryDate)||"—"}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live&&live.expiresAt?showTime(String(live.expiresAt)):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd>{Boolean(decision?.denialCode)&&<><dt>{t.denial}</dt><dd>{codeText(t,decision?.denialCode)}</dd></>}</dl>
-   <div className={styles.actions}>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}><ArrowRight {...I}/>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
+   <div className={BAR}>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}><ArrowRight {...I}/>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
    {d.status==="CONSUME_PENDING"&&<p role="alert">{t.unknown}</p>}
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
-   <div className={styles.actions}>
+   <div className={BAR}>
     {d.status==="CONSUME_PENDING"?<button type="button" disabled={busy} onClick={()=>act("status-lookup")}><Search {...I}/>{t.lookup}</button>
-     :<button className={styles.primaryAction} type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}><KeyRound {...I}/>{t.consume}</button>}</div></div>}
+     :<button className={PRIMARY} type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}><KeyRound {...I}/>{t.consume}</button>}</div></div>}
  </>;
 }
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
@@ -648,10 +693,10 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   setId(value);
  };
  return <>
-  <div className={"form-stack "+styles.panel}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/></div>
+  <div className={"form-stack "+PANEL}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/></div>
   {d&&<PatientBanner name={patientName(d.patientRef)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={allergyStatus} lang={lang}/>}
-  {d&&<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
-   <div className={styles.actions}><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
+  {d&&<form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
+   <div className={BAR}><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
    <p>{t.durable}: {decision?.outcome==="AUTHORIZED"?t.states.AUTHORIZED:t.none} · {t.status}: {label(t,d.status)}</p>
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
    <RequiredNote lang={lang}/>
@@ -663,10 +708,10 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
     <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
    </FormSection>
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
-   <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}
-    secondary={<><button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(refresh)}><CheckCheck {...I}/>{t.reconcile}</button>
-     <button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(refresh)}><RotateCw {...I}/>{t.retry}</button>
-     {["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>setLabelOpen(true)}><Tag {...I}/>{PRINT_TEXT[lang].printLabel}</button>}</>}/></form>}
+   <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={PRIMARY} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}
+    secondary={<><button type="button" className={SECONDARY} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(refresh)}><CheckCheck {...I}/>{t.reconcile}</button>
+     <button type="button" className={SECONDARY} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(refresh)}><RotateCw {...I}/>{t.retry}</button>
+     {["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<button type="button" className={SECONDARY} disabled={busy} onClick={()=>setLabelOpen(true)}><Tag {...I}/>{PRINT_TEXT[lang].printLabel}</button>}</>}/></form>}
   {d&&labelOpen&&["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<LabelSheet d={d} lang={lang} patient={patientName(d.patientRef)} medicine={med(d.productCode)} onClose={()=>setLabelOpen(false)}/>}
   {dialog}
  </>;
@@ -686,24 +731,24 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  const done=(ok:boolean)=>{if(ok){setEvidence("");void load();}};
  const check=(found:Err)=>{setErrors(found);if(Object.keys(found).length){setNotice(t.invalid);return false;}return true;};
  const evidenceError=():Err=>evidence.trim().length<3?{evidence:t.fieldRequired}:{};
- const outcomeForm=<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();if(!check(evidenceError()))return;void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(done);}}>
+ const outcomeForm=<form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();if(!check(evidenceError()))return;void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(done);}}>
    <FormSection legend={t.newException} columns={2}>
     <Field lang={langOfT(t)} label={t.outcome}><select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{stateLabel(x,langOfT(t))}</option>)}</select></Field>
     <Pick t={t} id="pe-d" label={t.dispense} error={errors.disp} value={disp} onChange={changeDispense} options={options}/>
     <Field lang={langOfT(t)} label={t.evidence} required error={errors.evidence} wide><textarea id="pe-e" rows={4} maxLength={1000} value={evidence} onChange={e=>setEvidence(e.target.value)}/></Field>
    </FormSection>
-   <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||selected?.status!=="OPEN"}
-    secondary={<><button type="button" className={actions.secondary} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
-     <button type="button" className={actions.secondary} disabled={busy} onClick={()=>{const found=evidenceError();if(!uuid.test(disp))found.disp=t.fieldRequired;if(!check(found))return;void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(done);}}><FilePlus {...I}/>{t.openDiscrepancy}</button></>}/>
+   <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={PRIMARY} disabled={busy||selected?.status!=="OPEN"}
+    secondary={<><button type="button" className={SECONDARY} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
+     <button type="button" className={SECONDARY} disabled={busy} onClick={()=>{const found=evidenceError();if(!uuid.test(disp))found.disp=t.fieldRequired;if(!check(found))return;void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(done);}}><FilePlus {...I}/>{t.openDiscrepancy}</button></>}/>
    <p className="form-note">{t.noClose}</p></form>;
  return <>
-  {sweep==="failed"?<StateMessage kind="error" message={t.sweepFailed} action={<button type="button" className={actions.secondary} onClick={()=>void load()}><RotateCw {...I}/>{t.tryAgain}</button>}/>
+  {sweep==="failed"?<StateMessage kind="error" message={t.sweepFailed} action={<button type="button" className={SECONDARY} onClick={()=>void load()}><RotateCw {...I}/>{t.tryAgain}</button>}/>
    :sweep&&<p role="status" className="form-note">{sweep.ran?<>{t.sweepLast}: <time dateTime={s(sweep.lastRunAt)}>{showTime(s(sweep.lastRunAt))}</time>{sweep.configured===false?" · "+t.sweepUnconfigured:" · "+s(sweep.opened)+" "+t.sweepOpened+" · "+s(sweep.escalated)+" "+t.sweepEscalated}</>:t.sweepNever}</p>}
   <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOfT(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOfT(t)),options?.find(o=>o.value===s(r.dispenseId).toLowerCase())?.label??"—",r.openedAt?showTime(String(r.openedAt)):"—",r.escalatedAt?showTime(String(r.escalatedAt)):"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOfT(t)):"—")])}/>
   {/* A chosen exception opens over the list with its evidence and its outcome form (owner rule 2026-12-09); with none chosen the same form stays below
       the list to open a new discrepancy. */}
   <DetailPanel open={Boolean(selected)} onClose={()=>setSel(-1)} title={selected?t.evidenceTitle+": "+stateLabel(selected.kind,langOfT(t)):t.evidenceTitle} closeLabel={langOfT(t)==="fr"?"Fermer":"Close"}>
-   {selected&&<><div className={styles.panel}><dl><dt>{t.recorded}</dt><dd>{details(selected.evidence)}</dd><dt>{t.proposedEvidence}</dt><dd>{s(selected.proposedEvidence)||"—"}</dd></dl></div>{outcomeForm}</>}
+   {selected&&<><div className={PANEL}><dl><dt>{t.recorded}</dt><dd>{details(selected.evidence)}</dd><dt>{t.proposedEvidence}</dt><dd>{s(selected.proposedEvidence)||"—"}</dd></dl></div>{outcomeForm}</>}
   </DetailPanel>
   {!selected&&outcomeForm}
  </>;
@@ -746,29 +791,34 @@ function Stock({t,get,post,busy,setNotice}:Props){
  const all=rows??[];const view=all.map((r,i)=>test(r)?i:-1).filter(i=>i>=0).sort((a,b)=>s(all[a].expiryDate).localeCompare(s(all[b].expiryDate)));
  const expiryNote=(r:Row)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s(r.expiryDate));if(!m)return "";const d=new Date();const days=Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/86400000);return days===0?t.expiresToday:days>0?days+" "+t.daysLeft:(-days)+" "+t.daysPast;};
  return <>
-  {expired>0&&<p role="alert" className={styles.warning}>{expired} · {t.expiredNote}</p>}
+  <DrawnBar lang={langOfT(t)} items={[{icon:CalendarClock,en:"Expiry list",fr:"Liste des péremptions",href:stockViewHref("expiry")},{icon:PackageX,en:"Out of stock",fr:"Ruptures de stock",href:stockViewHref("out")},{icon:ClipboardList,en:"Stock count",fr:"Inventaire",href:stockViewHref("count")}]}/>
+  <DrawnBar lang={langOfT(t)} items={[{icon:Truck,en:"Receive delivery",fr:"Réceptionner une livraison",primary:true,href:screenPath("M13-S07")},{icon:SlidersHorizontal,en:"Adjust stock",fr:"Ajuster le stock",href:screenPath("M13-S07")},
+   {icon:Repeat,en:"Move between stores",fr:"Transférer entre magasins"},{icon:Plus,en:"Register batch",fr:"Enregistrer un lot",href:screenPath("M13-S07")}]}/>
+  {expired>0&&<p role="alert" className={styles.warning+" "+drawn.w+" "+drawn.r}>{expired} · {t.expiredNote}</p>}
   {rows&&rows.length>0&&<TabList idPrefix="pharmacy-stock" label={t.stockFilter} active={filter} onChange={setFilter} tabs={[{key:"all",label:t.stockAll,count:counts.all},{key:"expired",label:t.stockExpired,count:counts.expired,urgent:counts.expired>0},{key:"held",label:t.stockHeld,count:counts.held},{key:"empty",label:t.stockEmpty,count:counts.empty}]}/>}
-  {rows&&rows.length>0&&<div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={()=>setListOpen(true)}><Printer {...I}/>{PRINT_TEXT[langOfT(t)].printList}</button></div>}
+  {rows&&rows.length>0&&<div className={BAR}><button type="button" className={SECONDARY} disabled={busy} onClick={()=>setListOpen(true)}><Printer {...I}/>{PRINT_TEXT[langOfT(t)].printList}</button></div>}
   {rows&&listOpen&&<ManifestSheet all={rows} view={view.map(i=>rows[i])} lang={langOfT(t)} filterText={{all:t.stockAll,expired:t.stockExpired,held:t.stockHeld,empty:t.stockEmpty}[filter]} med={med} expiryNote={expiryNote} statusText={r=>isExpired(r)?t.expiredState:stateLabel(r.status,langOfT(t))} onClose={()=>setListOpen(false)}/>}
   <Table head={[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status]} idKey={t.openBatch} selected={view.indexOf(sel)} pick={i=>void open(view[i])} empty={t.empty}
-   rows={rows?view.map(i=>{const r=rows[i];return [med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",<span key="e">{s(r.expiryDate)}{expiryNote(r)&&<><br/><span className={isExpired(r)?styles.bad:styles.note}>{expiryNote(r)}</span></>}</span>,<Badge key="s" tone={isExpired(r)||isHeld(r)?"warning":undefined}>{isExpired(r)?t.expiredState:stateLabel(r.status,langOfT(t))}</Badge>];}):undefined}/>
+   rows={rows?view.map(i=>{const r=rows[i];return [<DetailLink key="m" href={medicineHref(r.productCode)}>{med(r.productCode)}</DetailLink>,s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",<span key="e">{s(r.expiryDate)}{expiryNote(r)&&<><br/><span className={isExpired(r)?styles.bad:styles.note}>{expiryNote(r)}</span></>}</span>,<Badge key="s" tone={isExpired(r)||isHeld(r)?"warning":undefined}>{isExpired(r)?t.expiredState:stateLabel(r.status,langOfT(t))}</Badge>];}):undefined}/>
   {/* The chosen batch opens in front of the stock list, not below it. */}
   <InFrontDialog open={sel>=0} onClose={()=>{batchRead.current++;setSel(-1);setBatch(null);setReason("");setError("");}} lang={langOfT(t)} busy={busy} size="wide" icon={PackageCheck}
    title={batch?s(batch.batchNo):s(rows?.[sel]?.batchNo)||t.openBatch} description={batch?med(batch.productCode):rows?.[sel]?med(rows[sel].productCode):undefined} dirty={reasonText.trim()!==""}>
   {bridge}
   {!batch&&(batchFailed
-   ?<div role="alert"><StateMessage kind="error" message={langOfT(t)==="fr"?"Le lot n’a pas pu être lu.":"The batch could not be read."} action={<button type="button" className={actions.secondary} onClick={()=>void open(sel)}><RotateCw {...I}/>{t.tryAgain}</button>}/></div>
+   ?<div role="alert"><StateMessage kind="error" message={langOfT(t)==="fr"?"Le lot n’a pas pu être lu.":"The batch could not be read."} action={<button type="button" className={SECONDARY} onClick={()=>void open(sel)}><RotateCw {...I}/>{t.tryAgain}</button>}/></div>
    :<StateMessage kind="loading" message={langOfT(t)==="fr"?"Lecture du lot…":"Reading the batch…"}/>)}
-  {batch&&<div className={styles.panel}>
+  {batch&&<div className={PANEL}>
+   {batchHref(id)&&<p><DetailLink href={batchHref(id)}>{langOfT(t)==="fr"?"Ouvrir la fiche du lot (péremption et mouvements)":"Open the batch page (expiry and movements)"}</DetailLink></p>}
    <dl><dt>{t.product}</dt><dd>{med(batch.productCode)}</dd><dt>{t.expiry}</dt><dd>{s(batch.expiryDate)}</dd><dt>{t.unit}</dt><dd>{s(batch.unit)}</dd><dt>{t.status}</dt><dd>{stateLabel(batch.status,langOfT(t))}</dd>{Boolean(batch.statusReason)&&<><dt>{t.statusReason}</dt><dd>{s(batch.statusReason)}</dd></>}</dl>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void hold("quarantine");}}>
     <Input t={t} id="ps-r" label={t.reason} required error={error} value={reasonText} onChange={v=>{setError("");setReason(v);}}/>
-    <FormActions primary={t.quarantine} icon={<Lock {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}
-     secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(done)}><LockOpen {...I}/>{t.quarantineRelease}</button>
-      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
+    <FormActions primary={t.quarantine} icon={<Lock {...I}/>} primaryClassName={PRIMARY} disabled={busy}
+     secondary={<><button type="button" className={SECONDARY} disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(done)}><LockOpen {...I}/>{t.quarantineRelease}</button>
+      <button type="button" className={SECONDARY} disabled={busy} onClick={()=>void hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
    <h3>{t.ledger}</h3>
    <Table head={[t.movementType,t.location,t.onHand,t.reserved,t.when]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[stateLabel(r.entryType,langOfT(t)),s(r.locationCode)||"—",s(r.onHandDelta),s(r.reservedDelta),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
   </InFrontDialog>
+  <DrawnBar lang={langOfT(t)} items={[{icon:FileText,en:"Expiry and recall list",fr:"Liste des péremptions et rappels",href:stockViewHref("expiry")},{icon:BookOpen,en:"Controlled register",fr:"Registre des produits contrôlés",href:screenPath("M13-S07")}]}/>
   {dialog}
  </>;
 }
@@ -791,7 +841,8 @@ function Movements({t,get,post,busy,setNotice}:Props){
   void post("batches",{productCode:f.product.trim(),batchNo:f.batchNo.trim(),expiryDate:f.expiry,unit:f.unit.trim()}).then(ok=>{if(ok){setF(x=>({...x,product:"",batchNo:"",expiry:"",unit:""}));void reloadStock();}});};
  const decide=(approve:boolean)=>void post("movements/"+id+"/decision",{approve,note:note.trim()||null}).then(ok=>{if(ok){setNote("");void load();void reloadStock();}});
  return <>
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
+  <DrawnBar lang={lang} items={[{icon:FileText,en:"Stock movement report",fr:"Rapport des mouvements de stock"}]}/>
+  <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.newMovement} columns={2}>
     <Field lang={lang} label={t.movementType} required><select id="pm-t" value={f.type} onChange={e=>set("type")(e.target.value)}>{Object.entries(t.types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
@@ -801,24 +852,24 @@ function Movements({t,get,post,busy,setNotice}:Props){
     <Input t={t} id="pm-s" label={t.source} required error={errors.source} value={f.source} onChange={set("source")}/>
     <Pick t={t} id="pm-r" label={t.reasonCode} required error={errors.reason} value={f.reason} onChange={set("reason")} options={reasons?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={reasons&&!reasons.length?t.noChecks:undefined}/>
    </FormSection>
-   <FormActions primary={t.submit} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}/>
+   <FormActions primary={t.submit} icon={<Send {...I}/>} primaryClassName={PRIMARY} disabled={busy}/>
   </form>
-  <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();register();}}>
+  <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();register();}}>
    <FormSection legend={t.newBatch} columns={2}>
     <Pick t={t} id="pm-p" label={t.product} required error={errors.product} value={f.product} onChange={set("product")} options={stock?unique([...stock.map(r=>s(r.productCode)),...med.ids]).map(c=>({value:c,label:med(c)})).sort((a,b)=>a.label.localeCompare(b.label)):null}/>
     <Input t={t} id="pm-n" label={t.batchNo} required error={errors.batchNo} value={f.batchNo} onChange={set("batchNo")}/>
     <Input t={t} id="pm-e" type="date" label={t.expiry} required error={errors.expiry} value={f.expiry} onChange={set("expiry")}/>
     <Input t={t} id="pm-u" label={t.unit} required error={errors.unit} value={f.unit} onChange={set("unit")}/>
    </FormSection>
-   <FormActions primary={t.newBatch} icon={<PackagePlus {...I}/>} primaryClassName={actions.secondary} disabled={busy}/>
+   <FormActions primary={t.newBatch} icon={<PackagePlus {...I}/>} primaryClassName={SECONDARY} disabled={busy}/>
   </form>
   <Table head={[t.movementType,t.product,t.batch,t.location,t.quantity,t.source,t.reason,t.approval]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows?.map(r=>[t.types[s(r.movementType)]??s(r.movementType),med(r.productCode),s(r.batchNo)||"—",s(r.locationCode)||"—",s(r.quantity),s(r.sourceRef),codeText(t,r.reasonCode),stateLabel(r.status,langOfT(t))])}/>
   {/* A chosen movement opens over the list with its details and its approval controls (owner rule 2026-12-09); a decision reloads the list and closes it. */}
   <DetailPanel open={Boolean(chosen)} onClose={()=>setSel(-1)} title={chosen?(t.types[s(chosen.movementType)]??s(chosen.movementType))+": "+med(chosen.productCode):t.approval} closeLabel={lang==="fr"?"Fermer":"Close"}>
-   {chosen&&<><dl className={styles.panel}><dt>{t.movementType}</dt><dd>{t.types[s(chosen.movementType)]??s(chosen.movementType)}</dd><dt>{t.product}</dt><dd>{med(chosen.productCode)}</dd><dt>{t.batch}</dt><dd>{s(chosen.batchNo)||"—"}</dd>
+   {chosen&&<><dl className={PANEL}><dt>{t.movementType}</dt><dd>{t.types[s(chosen.movementType)]??s(chosen.movementType)}</dd><dt>{t.product}</dt><dd>{med(chosen.productCode)}</dd><dt>{t.batch}</dt><dd>{s(chosen.batchNo)||"—"}</dd>
     <dt>{t.location}</dt><dd>{s(chosen.locationCode)||"—"}</dd><dt>{t.quantity}</dt><dd>{s(chosen.quantity)}</dd><dt>{t.source}</dt><dd>{s(chosen.sourceRef)||"—"}</dd><dt>{t.reason}</dt><dd>{codeText(t,chosen.reasonCode)}</dd><dt>{t.approval}</dt><dd>{stateLabel(chosen.status,lang)}</dd></dl>
    <div className="form-stack"><Input t={t} id="pm-note" label={t.note} value={note} onChange={setNote}/>
-    <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.approve}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.rejectIt}</button></div></div></>}
+    <div className={BAR}><button className={SECONDARY} type="button" disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.approve}</button><button type="button" className={SECONDARY} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.rejectIt}</button></div></div></>}
   </DetailPanel>
  </>;
 }

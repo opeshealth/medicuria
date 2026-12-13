@@ -1,14 +1,14 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,Calendar,CalendarClock,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FileText,FlaskConical,HeartPulse,History,Pill,Play,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
+import {Activity,BedDouble,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardList,Clock,FilePen,FileText,FlaskConical,HeartPulse,History,MousePointerClick,NotebookText,Pill,Play,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,parseQueue,attentionItems,codeLabel,consultationToResume,criticalResults,myPatients,navigable,nextToAttend,panelOrder,patientNeeds,queueCounts,quickActions,resultsToReview,shortRef,
- type MyPatient,type Need,type NeedRow,type PanelId,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
+import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,parseQueue,attentionItems,codeLabel,consultationToResume,criticalResults,myPatients,navigable,nextToAttend,panelOrder,patientNeeds,queueCounts,quickActions,resultsToReview,shortRef,acuityCounts,
+ type Acuity,type MyPatient,type Need,type NeedRow,type PanelId,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../kit/Controls";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
@@ -197,46 +197,79 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
  </nav>;
 }
 
-/** The welcome card as drawn: "Welcome back,", the doctor's name, job | department · the day at the hospital, and at its right the day the day lists
- * show ("Today, 4 Dec 2026", the calendar and the chevron). The day button is the native date input laid over the drawn face: the browser's own picker. */
-function Welcome({who,t,lang,now,timeZone,day,onDay,role,note}:{who?:DoctorWho;t:T;lang:Lang;now:Date;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;
- role?:string;note?:string}){
+/** The welcome card as drawn (380px): "Welcome back,", the doctor's name, job | department · the day at the hospital. */
+function Welcome({who,t,lang,now,timeZone,role,note}:{who?:DoctorWho;t:T;lang:Lang;now:Date;timeZone?:string|null;role?:string;note?:string}){
  const today=facilityDay(now,timeZone);
  const locale=lang==="fr"?"fr-FR":"en-GB";
  const words=today?new Intl.DateTimeFormat(locale,{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(today+"T00:00:00Z")):"";
- const shown=day??today;
- const short=shown?new Intl.DateTimeFormat(locale,{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(shown+"T00:00:00Z")):"";
  const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):role;
  const line=[[job,who?.department].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
  return <header className={styles.welcome} data-doctor-welcome>
   <span>{t.welcome}</span><strong>{who?.name??"—"}</strong><span className={styles.welcomeLine} suppressHydrationWarning>{line}</span>
   {note&&<span className="visually-hidden" aria-live="polite">{note}</span>}
-  {onDay&&today&&<label className={styles.dayControl}><Calendar aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
-   <span aria-hidden="true" suppressHydrationWarning>{shown===today?t.today+", "+short:short}</span><ChevronDown className={styles.dayChevron} aria-hidden="true"/>
-   <input type="date" value={shown??""} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own picker */}}}
-    onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>}
  </header>;
 }
 
-/** One drawn count tile: the icon on its pale square, the label above the figure, the chevron at the right. The figure is shown only when the
- * read succeeded; otherwise the tile keeps its size and says why there is no figure. The whole tile opens its list (a stretched link). */
+/** The day button of the queue's head as drawn ("Today, 4 Dec 2026", the calendar and the chevron): the native date input laid over the drawn
+ * face, so the browser's own picker opens. It moves the day lists (clinic, theatre); the queue itself is always "now" and says so on another day. */
+function DayButton({t,lang,now,timeZone,day,onDay}:{t:T;lang:Lang;now:Date;timeZone?:string|null;day?:string|null;onDay:(day:string|null)=>void}){
+ const today=facilityDay(now,timeZone);
+ if(!today)return null;
+ const shown=day??today;
+ const short=new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(shown+"T00:00:00Z"));
+ return <label className={styles.dayControl}><Calendar aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
+  <span aria-hidden="true" suppressHydrationWarning>{shown===today?t.today+", "+short:short}</span><ChevronDown aria-hidden="true"/>
+  <input type="date" value={shown} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own picker */}}}
+   onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>;
+}
+
+/** One drawn count tile (button.card): the icon on its pale square, the label above the figure, the chevron at the right. The figure is shown
+ * only when the read succeeded; otherwise the tile keeps its size and says why there is no figure. The whole tile opens its list. */
 function CountTile({icon:I,label,value,state,href,linkLabel}:{icon:LucideIcon;label:string;value?:number;state?:StateProps;href?:string;linkLabel:string}){
  return <li className={styles.tile}>
   <span className={styles.tileIcon}><I aria-hidden="true"/></span>
   <span className={styles.tileText}><h3 className={styles.tileLabel}>{label}</h3>{state?<StateMessage {...state}/>:<p className={styles.tileValue}>{value}</p>}</span>
-  {href&&<Link className={styles.tileGo} href={href} onClick={e=>{if(!href.startsWith("#"))workspaceNavigationIntent(e,href);}}><span className="visually-hidden">{label}: {linkLabel}</span><ChevronRight aria-hidden="true"/></Link>}
+  <ChevronRight className={styles.tileChevron} aria-hidden="true"/>
+  {href&&<Link className={styles.tileGo} href={href} onClick={e=>{if(!href.startsWith("#"))workspaceNavigationIntent(e,href);}}><span className="visually-hidden">{label}: {linkLabel}</span></Link>}
  </li>;
 }
 
-/** A drawn line of the right-hand cards: an icon, the patient (or the item) and what it is, the chevron. Red when it needs attention now. */
-function SideItem({icon:I,main,sub,side,sideSub,tone,patient}:{icon:LucideIcon;main:ReactNode;sub?:ReactNode;side?:ReactNode;sideSub?:ReactNode;tone?:"urgent";patient?:boolean}){
+/** A drawn line of the right-hand cards: the patient (the person sign, the name, the reference under it), what it is with its state under it,
+ * the chevron. Red when it needs attention now. */
+function SideItem({main,sub,side,sideSub,patient}:{main:ReactNode;sub?:ReactNode;side?:ReactNode;sideSub?:ReactNode;patient?:boolean}){
  return <>
-  <I className={styles.itemIcon} aria-hidden="true"/>
-  <span className={styles.itemMain} data-wide={side===undefined||undefined}><b>{patient&&<User className={styles.itemWho} aria-hidden="true"/>}{main}</b>{sub&&<small>{sub}</small>}</span>
-  {side!==undefined&&<span className={styles.itemSide}><span>{side}</span>{sideSub&&<small>{sideSub}</small>}</span>}
-  <ChevronRight className={styles.itemGo} aria-hidden="true" data-tone={tone}/>
+  <span className={styles.itemMain}><b>{patient&&<><User className={styles.itemWho} aria-hidden="true"/> </>}{main}</b>{sub&&<small>{sub}</small>}</span>
+  <span className={styles.itemSide}>{side}{sideSub&&<small>{sideSub}</small>}</span>
+  <ChevronRight className={styles.itemGo} aria-hidden="true"/>
  </>;
 }
+
+/** The head of a right-hand card or a chart as drawn: the icon and the title (16px bold navy) and, for the cards, "View all" at the right. */
+function CardHead({id,icon:I,title,action}:{id:string;icon:LucideIcon;title:ReactNode;action?:ReactNode}){
+ return <div className={styles.cardHead}><h2 id={id}><I aria-hidden="true"/>{title}</h2>{action}</div>;
+}
+function ViewAll({href,t,onClick,disabledReason}:{href?:string;t:T;onClick?:()=>void;disabledReason?:string}){
+ if(href)return <Link href={href} className={styles.viewAll} onClick={e=>{if(href.startsWith("#")){onClick?.();}else workspaceNavigationIntent(e,href);}}><ArrowRight aria-hidden="true"/>{t.viewAll}</Link>;
+ if(onClick)return <button type="button" className={styles.viewAll} onClick={onClick}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
+ return <button type="button" className={styles.viewAll} disabled aria-describedby={disabledReason}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
+}
+
+/** "Acuity of those waiting" as drawn: the ring (130px, 6-wide strokes from the top) with the number waiting, and the legend beside it. */
+function AcuityRing({counts,t}:{counts:Record<Acuity,number>;t:T}){
+ const parts:[Acuity,string][]=[["urgent",t.acuityUrgent],["routine",t.acuityRoutine],["unset",t.acuityUnset]];
+ const shown=parts.filter(([k])=>k!=="unset"||counts.unset>0),total=counts.urgent+counts.routine+counts.unset;
+ if(!total)return <p className={styles.chartNone}>{t.acuityNone}</p>;
+ let offset=25;
+ return <div className={styles.ring}>
+  <svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label={t.acuityLabel.replace("{list}",shown.map(([k,w])=>w+" "+counts[k]).join(", "))}>
+   {shown.map(([k])=>{const v=counts[k]/total*100,c=<circle key={k} className={styles.ringPart} data-acuity={k} r="15.9" cx="21" cy="21" fill="none" strokeWidth="6" strokeDasharray={v+" "+(100-v)} strokeDashoffset={offset}/>;offset-=v;return c;})}
+   <text x="21" y="22" textAnchor="middle" fontSize="8" fontWeight="700" className={styles.ringTotal}>{total}</text>
+   <text x="21" y="28" textAnchor="middle" fontSize="3.6" className={styles.ringWord}>{t.acuityWaiting}</text>
+  </svg>
+  <div className={styles.legend}>{shown.map(([k,w])=><div key={k} className={styles.legendRow}><span className={styles.swatch} data-acuity={k}/><span>{w}</span><b>{counts[k]}</b></div>)}</div>
+ </div>;
+}
+
 
 /**
  * Doctor / clinician home ("My work"), laid out as the approved drawing: welcome card, three large actions, one critical alert, the count tiles,
@@ -250,7 +283,7 @@ export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lan
  // The queue is read once, by the queue panel; its answer feeds the counts and the large actions (QueueRead -> rows and a phase).
  const [queue,setQueue]=useState<QueueRead|null>(null),[reload,setReload]=useState(0);
  const queuePhase:Loaded=!queue?"loading":queue.state==="ready"?(queue.entries.length?"ready":"empty"):queue.state==="failed"?"unavailable":queue.state==="hidden"?"off":queue.state;
- const data:DoctorData={...read,phases:{...read.phases,queue:queuePhase},data:{...read.data,queue:queue?parseQueue({entries:queue.entries})??[]:undefined},queueNames:queue?.names,
+ const data:DoctorData={...read,phases:{...read.phases,queue:queuePhase},data:{...read.data,queue:queue?parseQueue({entries:queue.entries})??[]:undefined},queueNames:queue?.names,queueEntries:queue?.entries,
   refresh:()=>{read.refresh();setReload(n=>n+1);}};
  const directory=useStaffDirectory(),entry=directory.find(state.staffId);
  const who:DoctorWho={name:entry?.displayName?.trim()||state.user,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
@@ -436,28 +469,33 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const queueHref="#doctor-queue";
  const resultsScreen=results[0]?.source==="imaging"?"M12-S01":"M11-S08";
  const resultsHref=routes.get(resultsScreen),ordersHref=routes.get("M08-S01");
- // The drawn "Results ready" card shows one line: the oldest result that is not already the critical alert above.
- const readyResult=results.find(r=>!r.critical)??results[0];
+ // The drawn "Results ready" card shows two lines: the results that are not already the critical alert, else the critical ones.
+ const plain=results.filter(r=>!r.critical),readyResults=(plain.length?plain:results).slice(0,2);
  const resultWhat=(r:Result)=>r.critical?(r.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)
   :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
+ const resultScreen=(r:Result)=>r.source==="imaging"?(r.critical?"M12-S07":"M12-S01"):r.critical?"M11-S08":"M11-S09";
+ const acuity=acuityCounts(data.queueEntries??d.queue);
+ // "View all" of Needs attention opens the home's own list of patients to attend.
+ const openNeeds=()=>{setPicked("needs");document.getElementById("doctor-lists")?.scrollIntoView({block:"start"});};
  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
   {/* The drawing has no visible page title: the one h1 still names the page "My work", like its tab and menu entry (UI rules 1.5, 2.1). */}
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
-  <Welcome who={who??{name:state.user,job:null,department:null}} t={t} lang={lang} now={now} timeZone={timeZone} day={day} onDay={onDay} role={workArea?moduleLabel(workArea,lang):undefined}
-   note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}/>
+  {/* Drawn: the 380px welcome card and, beside it, the three large actions, centred on one line. */}
+  <div className={styles.top} data-doctor-top>
+   <Welcome who={who??{name:state.user,job:null,department:null}} t={t} lang={lang} now={now} timeZone={timeZone} role={workArea?moduleLabel(workArea,lang):undefined}
+    note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}/>
+   <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
+  </div>
 
-  <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
-
-  {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical".
-      On a phone the drawing shows it as one line, "1 critical result awaiting review: Grace N.", the whole line opening the result. */}
+  {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
   {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
-   {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={<>{critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}<span className={styles.alertWho}>{lang==="fr"?"\u00a0: ":": "}{criticalName}</span></>}
+   {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
     href={routes.get(firstCritical.source==="imaging"?"M12-S07":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
-  {/* The four drawn count tiles, in one row. */}
+  {/* The four drawn count tiles. */}
   <div id="doctor-counts" data-doctor-counts><ul className={styles.tiles} aria-label={t.counts}>
    {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Users} label={t.countWaiting} value={counts_.waiting} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
    {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Stethoscope} label={t.countConsulting} value={counts_.inConsultation} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
@@ -466,41 +504,71 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     state={resultsPhase==="ready"||resultsPhase==="empty"?undefined:tileState(resultsPhase)} href={resultsHref} linkLabel={t.openCount}/>}
   </ul><p className="visually-hidden">{t.investigationsNotYet}</p></div>
 
-  {/* The queue (two thirds) and, beside it, Needs attention, Results ready and Follow-ups (today), as drawn. */}
-  <div className={styles.board} data-lead={lead??"patients"}>
-   <div id="doctor-queue" className={styles.queueSlot}><ConsultationQueue lang={lang} onRead={onQueueRead} reload={queueReload}/></div>
+  {/* The queue (two thirds) and, beside it, Needs attention, Results ready and Follow-ups (Today), as drawn. */}
+  <div className={styles.main} data-lead={lead??"patients"}>
+   <div id="doctor-queue" className={styles.queueSlot}><ConsultationQueue lang={lang} onRead={onQueueRead} reload={queueReload} otherDay={Boolean(day)}
+    headerAction={onDay?<DayButton t={t} lang={lang} now={now} timeZone={timeZone} day={day} onDay={onDay}/>:undefined}/></div>
    <div className={styles.side}>
     {attentionOn&&<section id="doctor-attention" className={styles.sideCard} data-card="attention" aria-labelledby="doctor-attention-title">
-     <h2 id="doctor-attention-title"><Bell aria-hidden="true"/>{t.attention}</h2>
+     <CardHead id="doctor-attention-title" icon={Bell} title={t.attention} action={<ViewAll t={t} onClick={openNeeds}/>}/>
      <div className={styles.items} data-doctor-attention>
       {attentionDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
-      {attention.length>0?<ul>{attention.map(u=>{const href=routes.get(u.target);const body=<SideItem icon={URGENT_ICON[u.id]??TriangleAlert} tone="urgent" main={t[u.id]} sub={t.attentionCount.replace("{n}",String(u.count))}/>;
-        return <li key={u.id}>{href?<Link href={href} className={styles.item} data-tone="urgent" onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<span className={styles.item} data-tone="urgent">{body}</span>}</li>;})}</ul>
+      {critical.length+attention.length>0?<ul>
+        {critical.slice(0,2).map(r=><li key={"c"+(r.source??"")+r.id}><ScreenLink screen={resultScreen(r)} className={styles.item+" "+styles.itemUrgent} patientId={r.patientId}>
+         <SideItem patient main={nameOf(r.patientId)} sub={t.ref+" "+shortRef(r.patientId)} side={resultWhat(r)} sideSub={t.reviewRequired}/></ScreenLink></li>)}
+        {attention.map(u=>{const href=routes.get(u.target);const body=<SideItem main={t[u.id]} side={t.attentionCount.replace("{n}",String(u.count))}/>;
+        return <li key={u.id}>{href?<Link href={href} className={styles.item+" "+styles.itemUrgent} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<span className={styles.item+" "+styles.itemUrgent}>{body}</span>}</li>;})}</ul>
        :anyLoading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&<StateMessage kind="empty" message={t.attentionNone}/>}
      </div>
     </section>}
     {resultsPhase!=="off"&&<section id="doctor-results" className={styles.sideCard} data-card="results" aria-labelledby="doctor-results-title">
-     <h2 id="doctor-results-title"><FlaskConical aria-hidden="true"/>{t.resultsReady}</h2>
+     <CardHead id="doctor-results-title" icon={FlaskConical} title={t.resultsReady} action={resultsHref?<ViewAll t={t} href={resultsHref}/>:undefined}/>
      <div className={styles.items} data-doctor-panel="results" data-phase={resultsPhase}>
-      {resultsPhase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:readyResult?<ul><li>
-        <ScreenLink screen={readyResult.source==="imaging"?"M12-S01":readyResult.critical?"M11-S08":"M11-S09"} className={styles.item} patientId={readyResult.patientId} orderId={readyResult.source==="lab"&&!readyResult.critical?readyResult.id:undefined}>
-         <SideItem icon={readyResult.critical?TriangleAlert:FileText} patient main={nameOf(readyResult.patientId)} sub={t.ref+" "+shortRef(readyResult.patientId)} side={resultWhat(readyResult)} sideSub={t.waitingFor.replace("{t}",waited(t,readyResult.at,now))}/>
-        </ScreenLink></li></ul>
+      {resultsPhase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:readyResults.length?<ul>{readyResults.map(r=><li key={(r.source??"")+r.id}>
+        <ScreenLink screen={resultScreen(r)} className={styles.item} patientId={r.patientId} orderId={r.source==="lab"&&!r.critical?r.id:undefined}>
+         <SideItem patient main={nameOf(r.patientId)} sub={t.ref+" "+shortRef(r.patientId)} side={resultWhat(r)} sideSub={t.waitingFor.replace("{t}",waited(t,r.at,now))}/>
+        </ScreenLink></li>)}</ul>
        :<StateMessage {...(stateOf(resultsPhase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>)??{kind:"empty" as const,message:t.empty})}/>}
      </div>
     </section>}
     <section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
-     <h2 id="doctor-followups-title"><Calendar aria-hidden="true"/><span>{t.followUpsTitle} <span className={styles.when}>{t.followUpsWhen}</span></span></h2>
-     <div className={styles.items} data-doctor-followups data-phase="not-connected"><StateMessage kind="unavailable" message={t.followUpsNotYet}/></div>
+     <CardHead id="doctor-followups-title" icon={Calendar} title={<>{t.followUpsTitle} {t.followUpsWhen}</>} action={<ViewAll t={t} disabledReason="doctor-followups-why"/>}/>
+     <div className={styles.items} data-doctor-followups data-phase="not-connected"><StateMessage kind="unavailable" message={t.followUpsNotYet}/><span id="doctor-followups-why" className="visually-hidden">{t.viewAllNotYet}</span></div>
     </section>
    </div>
   </div>
+
+  {/* The three drawn charts under the queue. Only the acuity of those waiting has a read behind it (the queue); the other two say so. */}
+  <div className={styles.charts} data-doctor-charts>
+   <section className={styles.chartCard} aria-labelledby="doctor-chart-hours" data-chart="hours" data-phase="not-connected">
+    <CardHead id="doctor-chart-hours" icon={ChartColumn} title={t.chartHours}/>
+    <div className={styles.chartBody}><StateMessage kind="unavailable" message={t.hoursNotYet}/></div>
+   </section>
+   {queuePhase!=="off"&&queuePhase!=="denied"&&<section className={styles.chartCard} aria-labelledby="doctor-chart-acuity" data-chart="acuity" data-phase={queuePhase}>
+    <CardHead id="doctor-chart-acuity" icon={TriangleAlert} title={t.chartAcuity}/>
+    {queuePhase==="ready"||queuePhase==="empty"?<AcuityRing counts={acuity} t={t}/>:queuePhase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:<StateMessage {...(tileState(queuePhase)??{kind:"unavailable" as const,message:t.unavailable})}/>}
+   </section>}
+   <section className={styles.chartCard} aria-labelledby="doctor-chart-orders" data-chart="orders" data-phase="not-connected">
+    <CardHead id="doctor-chart-orders" icon={Pill} title={t.chartOrders}/>
+    <StateMessage kind="unavailable" message={t.ordersNotYet}/>
+   </section>
+  </div>
+
+  {/* Latest activity, as drawn: the time, what happened, the patient and "Open record". No activity history is connected yet. */}
+  <section className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase="not-connected">
+   <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
+   <div className={styles.activityTable}><table className="list-rows">
+    <thead><tr><th scope="col"><Clock className={styles.thIconBig} aria-hidden="true"/>{t.time}</th><th scope="col"><NotebookText className={styles.thIcon} aria-hidden="true"/>{t.colWhat}</th>
+     <th scope="col"><User className={styles.thIconBig} aria-hidden="true"/>{t.patient}</th><th scope="col"><MousePointerClick className={styles.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
+   </table></div>
+   <StateMessage kind="unavailable" message={t.activityNotYet}/>
+  </section>
 
   {/* Below the drawn screen: what this home already offered and the drawing has no place for (further page actions, the patient lists, notes to sign). */}
   <div className={styles.extras}>
    {moreActions.length>0&&<ul className={styles.moreActions} aria-label={t.pageActions} data-doctor-more-actions>{moreActions.map(a=>{const I=a.icon;
     return <li key={a.key}><Link href={a.href} className="button-quiet" onClick={e=>workspaceNavigationIntent(e,a.href)}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul>}
-   {tabs.length>0&&<div className={styles.queue} data-doctor-queue>
+   {tabs.length>0&&<div id="doctor-lists" className={styles.queue} data-doctor-queue>
     {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
     <div className={styles.panelToolbar}>
      <div className={styles.searchBox}>

@@ -212,8 +212,8 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed nursing
 });
 test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type sizes, 48px touch targets",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
- // The drawn home copies the drawing's colours; the two with no token of identical value are written as drawn (patient icon, primary hover).
- assert.deepEqual([...new Set((css.match(/#[0-9a-f]{3,8}\b/gi)??[]).map(c=>c.toUpperCase()))].sort(),["#0A4A72","#14507E"],"no other hex colours");
+ // The drawn home (FINAL-nurse.html) copies the drawing's colours as tokens; a drawn colour with no token of identical value is a plainly named token in globals.css.
+ assert.deepEqual([...new Set((css.replace(/\/\*[\s\S]*?\*\//g,"").match(/#[0-9a-f]{3,8}\b/gi)??[]).map(c=>c.toUpperCase()))].sort(),[],"no hex colours");
  assert.doesNotMatch(css,/shadow|gradient/i);
  for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
  assert.match(css,/\.wardPick select\{min-height:var\(--control-height-bedside\)/);/* Refresh is RoleHome's button (one shell): 44px, 48px on touch. */const home=readFileSync(path.join(root,"apps/web/components/app-shell/workspace-home.module.css"),"utf8");assert.match(home,/\.homeButton,\.homeRetry,\.signin\{min-height:var\(--control-height-touch\)\}/);/* CSS-03: a bedside screen uses the bedside height (48px) at every width, not 44px with a touch-only override. */for(const sel of ["rowLink","filterBtn","viewBtn","quickChip","boardSearch","expandBtn","news2Select"])assert.match(css,new RegExp("\\."+sel+"\\{[^}]*min-height:var\\(--control-height-bedside\\)"),sel);assert.match(css,/\.tabs button\{min-height:var\(--control-height-bedside\)/);assert.doesNotMatch(css,/min-height:(?:4[0-7]|3\d)px/);
@@ -223,23 +223,29 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
 });
 
 
-test("drawn large actions: Triage next patient, Find patient, Start medication round, each gated on its module, in EN and FR",()=>{
- const words={en:["Triage next patient","Find patient","Start medication round"],fr:["Trier le patient suivant","Rechercher un patient","Commencer le tour des médicaments"]};
+test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient, Resume, each gated on its module, in EN and FR",()=>{
+ const words={en:["Triage next patient","Find patient","Resume"],fr:["Trier le patient suivant","Rechercher un patient","Reprendre"]};
  for(const lang of ["en","fr"]){
   const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
   const shortcuts=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/bigPrimary/g)||[]).length,1,"one primary action");
+  assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/button-primary/g)||[]).length,1,"one primary action");
   for(const w of words[lang])assert.ok(shortcuts.includes(w),w);
-  // Nobody waiting yet, M01 not given and M09 only "check": the drawn buttons stay in place, disabled, and open nothing.
-  for(const id of ["M01-S01","M09-S01","M03-S03"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
+  // Nobody waiting yet, M01 not given, no triage in progress: the drawn buttons stay in place, disabled, and open nothing.
+  for(const id of ["M01-S01","M03-S03"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
   assert.equal((shortcuts.match(/disabled=""/g)||[]).length,3);
-  // Drawing order: welcome card, page actions, the alert bar, the count tiles, the triage list, then the ward lists.
-  const order=['<h1 id="my-work"','data-nurse-welcome','data-home-actions','data-nurse-urgent','data-nurse-today','id="nurse-triage"','id="nurse-meds-next"','id="nurse-samples"','id="nurse-handover-next"','id="nurse-board"'].map(marker=>html.indexOf(marker));
+  // Drawing order: welcome card with the page actions beside it, the alert strip, the six tiles, the work queue, the side list, the charts,
+  // latest activity, then the ward lists the app already had.
+  const order=['<h1 id="my-work"','data-nurse-welcome','data-home-actions','data-nurse-urgent','data-nurse-today','id="nurse-work-queue"','id="nurse-meds-next"','id="nurse-samples"','id="nurse-handover-next"','id="nurse-tasks-next"','id="nurse-ward-round"','data-nurse-charts','data-nurse-activity','id="nurse-board"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
  }
  const open=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M01:"available",M04:"available",M09:"available",M10:"available"}),lang:"en",workArea:"M10"}));
  const nav=open.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)[1];
- for(const id of ["M01-S01","M09-S01"])assert.ok(nav.includes('href="'+screenPath(id)+'"'),id);
+ for(const id of ["M01-S01"])assert.ok(nav.includes('href="'+screenPath(id)+'"'),id);
+ // The six drawn tiles, in drawn order; the two with no list behind them yet say so at their drawn size.
+ const tiles=open.match(/data-nurse-today="true"[\s\S]*?<\/ul>/)[0];
+ const at=["To triage","Medicines due","Vital signs due","Doctor&#x27;s orders","Samples to collect","Inpatients"].map(w=>tiles.indexOf(w));
+ assert.ok(at.every((i,n)=>i>=0&&(n===0||i>at[n-1])),String(at));
+ assert.equal((tiles.match(/>Not available yet</g)||[]).length,2);
 });
 
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{

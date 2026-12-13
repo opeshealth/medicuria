@@ -12,13 +12,14 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleCheck,CircleX,FilePlus,FolderCheck,FolderOpen,Link2,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck} from "lucide-react";
+import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
+import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
-import type {Column,TabItem,Tone} from "../dashboards/kit";
+import type {Column,Tone} from "../dashboards/kit";
 import {EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
 import {DOCUMENT_KINDS} from "../../lib/referrals/summary-digest.mjs";
@@ -42,7 +43,8 @@ const dictionary={
   accept:"Record acceptance",reject:"Record refusal",
   transfer:"Confirm handover",attend:"Record attendance",
   close:"Close referral",cancel:"Cancel referral",
-  work:"Referrals",status:"Status",time:"Created",action:"Action",
+  work:"Referrals",status:"Status",time:"Created",action:"Action",line:"Refer in one screen, then follow where it is",referNew:"Refer a patient",showing:"Showing {a}–{b} of {n}",
+  charts:"Referral charts",chartDirection:"Sent and received",chartUrgency:"Urgency",directionNotYet:"Not available yet: the referral list does not say which referrals were received from another hospital.",chartNone:"No referral read yet.",
   detail:"Referral",history:"History",empty:"Nothing waiting.",noMatch:"No referral matches this search.",search:"Search by patient or reason",
   invalid:"Check the marked fields.",
   uncertain:"This action is not confirmed yet. Try the same action again or check its outcome below.",
@@ -78,7 +80,8 @@ const dictionary={
   accept:"Enregistrer l'acceptation",reject:"Enregistrer le refus",
   transfer:"Confirmer le transfert",attend:"Enregistrer la présence",
   close:"Clore la référence",cancel:"Annuler la référence",
-  work:"Références",status:"État",time:"Créée le",action:"Action",
+  work:"Références",status:"État",time:"Créée le",action:"Action",line:"Orientez en un seul écran, puis suivez où en est la référence",referNew:"Orienter un patient",showing:"Affichage {a}–{b} sur {n}",
+  charts:"Graphiques des références",chartDirection:"Envoyées et reçues",chartUrgency:"Urgence",directionNotYet:"Pas encore disponible : la liste des références n'indique pas celles reçues d'un autre hôpital.",chartNone:"Aucune référence lue pour l'instant.",
   detail:"Référence",history:"Historique",empty:"Rien en attente.",noMatch:"Aucune référence ne correspond à cette recherche.",search:"Rechercher par patient ou motif",
   invalid:"Vérifiez les champs signalés.",
   uncertain:"Cette action n’est pas encore confirmée. Refaites la même action ou vérifiez son résultat ci-dessous.",
@@ -128,6 +131,12 @@ type GroupKey=(typeof GROUPS)[number][0];
 const groupOf=(status:string)=>GROUPS.find(g=>(g[1] as readonly string[]).includes(status));
 const FIRST_TAB:Record<Screen,"all"|GroupKey>={"M16-S01":"all","M16-S02":"toSend","M16-S03":"waiting","M16-S04":"accepted","M16-S05":"followup"};
 const URGENCY:Record<string,number>={EMERGENCY:0,URGENT:1,ROUTINE:2};
+/** Icons of the drawn referral tabs (FINAL-doctor.html), one per group of the app. */
+const TAB_ICON:Record<GroupKey,LucideIcon>={toSend:Send,waiting:Hourglass,returned:X,accepted:CircleCheck,followup:UserCheck,closed:FolderCheck};
+/** The drawn column icons, by column key. */
+const COL_ICON:Record<string,LucideIcon>={patient:User,reason:MessageSquare,time:Clock,urgency:CircleAlert,status:ListChecks,deadline:Hourglass,owner:Inbox,action:MousePointerClick};
+/** Drawn bar colours of the urgency chart, most urgent first. */
+const URGENCY_COLOUR:Record<string,string>={EMERGENCY:"var(--danger)",URGENT:"var(--navy)",ROUTINE:"var(--chart-blue)"};
 const overdue=(row:Row)=>row.status==="SENT"&&!!row.response_deadline&&Date.parse(row.response_deadline)<Date.now();
 /** Most urgent first, then overdue replies, then the longest waiting. */
 const byUrgency=(a:Row,b:Row)=>(URGENCY[a.urgency??""]??3)-(URGENCY[b.urgency??""]??3)||Number(overdue(b))-Number(overdue(a))||Date.parse(a.created_at)-Date.parse(b.created_at);
@@ -353,26 +362,30 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  const needle=search.trim().toLowerCase();
  const found=[...rows].sort(byUrgency).filter(r=>!needle||[who(r.patient_ref),words(r.reason_code)].some(x=>x.toLowerCase().includes(needle)));
  const tabLabels:Record<GroupKey,string>={toSend:t.tabToSend,waiting:t.tabWaiting,returned:t.tabReturned,accepted:t.tabAccepted,followup:t.tabFollowup,closed:t.tabClosed};
- const tabs:TabItem[]=[{key:"all",label:t.all,count:found.length},...GROUPS.map(g=>({key:g[0] as string,label:tabLabels[g[0]],count:found.filter(r=>(g[1] as readonly string[]).includes(r.status)).length,urgent:g[0]==="waiting"&&found.some(overdue)}))];
+ const tabs=[{key:"all",label:t.all,icon:LayoutDashboard,count:found.length},...GROUPS.map(g=>({key:g[0] as string,label:tabLabels[g[0]],icon:TAB_ICON[g[0]],count:found.filter(r=>(g[1] as readonly string[]).includes(r.status)).length}))];
  const shown=tab==="all"?found:found.filter(r=>groupOf(r.status)?.[0]===tab);
  const statusBadge=(row:Row)=><Badge tone={row.status==="REJECTED"?"warning":["CLOSED","ATTENDED","ACCEPTED"].includes(row.status)?"good":["CANCELLED","WITHDRAWN"].includes(row.status)?undefined:"info"}>{stateLabel(row.status,lang)}</Badge>;
  const columns:Column<Row>[]=[
-  {key:"patient",label:t.subject,render:row=>who(row.patient_ref)},
+  {key:"patient",label:t.subject,render:row=><span className={styles.person}><User className={styles.personIcon} aria-hidden="true"/><b>{who(row.patient_ref)}</b></span>},
   {key:"reason",label:t.reasonCol,render:row=>reasonText(row.reason_code)},
+  {key:"time",label:t.time,render:row=>showTime(row.created_at)},
   {key:"urgency",label:t.urgency,render:row=>row.urgency?<Badge tone={urgencyTone(row.urgency)}>{stateLabel(row.urgency,lang)}</Badge>:"—"},
   {key:"status",label:t.status,render:statusBadge},
   {key:"deadline",label:t.deadline,render:row=><>{row.response_deadline?showTime(row.response_deadline):"—"}{overdue(row)&&<Badge tone="urgent">{t.overdue}</Badge>}</>},
   {key:"owner",label:t.owner,render:row=>stateLabel(row.owner_side,lang)},
-  {key:"time",label:t.time,render:row=>showTime(row.created_at)},
-  {key:"action",label:t.action,render:row=><><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></>}];
+  {key:"action",label:t.action,render:row=><span className={styles.rowActions}><button type="button" className={"button-open "+styles.rowOpen} aria-haspopup="dialog" onClick={()=>select(row)}><FolderOpen {...I}/>{t.open}</button><RecordLink href={recordPath("referral",row.id)} label={DETAIL_TEXT[lang].openRecord}/></span>}];
+ const urgencyCounts=Object.keys(URGENCY).map(k=>({k,n:found.filter(r=>r.urgency===k).length}));
+ const urgencyMax=Math.max(1,...urgencyCounts.map(x=>x.n));
  const stepScreen=selected?groupOf(selected.status)?.[2]??null:null;
  const section=(title:string,children:ReactNode)=><Panel title={title} headingLevel={3}>{children}</Panel>;
  return <section className={styles.root} lang={lang} data-workstation-state={state}>
-  <div className={styles.head}><h1 data-screen-id={screen}>{current[lang]}</h1>
+  <DrawnHead icon={Send} title={<span data-screen-id={screen}>{current[lang]}</span>} line={t.line} actions={<>
+   {screen==="M16-S02"?<button type="button" className={"button-primary "+drawn.headAction} onClick={()=>setView("new")}><Send {...I}/>{t.referNew}</button>
+    :<Link className={"button-primary "+drawn.headAction} href={screenPath("M16-S02")}><Send {...I}/>{t.referNew}</Link>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option>
-   </select></label></OutsideShell></div>
+   </select></label></OutsideShell></>}/>
   {state==="ready"&&<StaleBanner lang={lang} show={stale}/>}
   <div aria-live="polite">{notice&&state==="ready"&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -432,15 +445,30 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    </form>
   </TabPanel>}
   {view==="new"&&state==="ready"&&screen==="M16-S02"&&<EvidencePanel module="M16" lang={lang}/>}
-  {state==="ready"&&view==="list"&&<Panel title={t.work} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
-   <label className={styles.search} htmlFor="rf-search">{t.search}<input id="rf-search" type="search" value={search} autoComplete="off" onChange={e=>setSearch(e.target.value)}/></label>
-   <TabList tabs={tabs} active={tab} onChange={setTab} label={t.work} idPrefix="rf-list"/>
+  {state==="ready"&&view==="list"&&<div className={styles.tabBar}>
+   <DrawnTabs tabs={tabs} active={tab} onChange={k=>setTab(k as typeof tab)} label={t.work} idPrefix="rf-list"/>
+   <input id="rf-search" className={drawn.search+" "+styles.topSearch} type="search" value={search} autoComplete="off" placeholder={t.search} aria-label={t.search} onChange={e=>setSearch(e.target.value)}/>
+  </div>}
+  {state==="ready"&&view==="list"&&<DrawnCard icon={Send} title={t.work} titleId="rf-list-h" actions={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
    <TabPanel idPrefix="rf-list" tabKey={tab} active>
-    <WorklistTable caption={t.work} columns={columns} rows={shown} rowKey={row=>row.id} rowTone={row=>row.urgency==="EMERGENCY"||overdue(row)?"urgent":undefined} clinical
-     state={!shown.length?{kind:"empty",message:needle?t.noMatch:t.empty}:undefined}/>
+    <p className={drawn.count+" "+styles.showing} aria-live="polite">{t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(found.length))}</p>
+    {!shown.length?<StateMessage kind="empty" message={needle?t.noMatch:t.empty}/>:
+    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+     <caption className="visually-hidden">{t.work}</caption>
+     <thead><tr>{columns.map(col=><th key={col.key} scope="col"><ThIcon icon={COL_ICON[col.key]??ListChecks}/>{col.label}</th>)}</tr></thead>
+     <tbody>{shown.map(row=><tr key={row.id} data-tone={row.urgency==="EMERGENCY"||overdue(row)?"urgent":undefined}>
+      {columns.map((col,i)=><td key={col.key} data-label={col.label} data-primary={i===0?"":undefined} data-action={col.key==="action"?"":undefined}>{col.render(row)}</td>)}</tr>)}</tbody>
+    </table></div>}
     {cursor&&<div className={styles.actions}><button className={secondary} type="button" disabled={busy} onClick={()=>void refresh(cursor)}><ChevronsDown {...I}/>{t.more}</button></div>}
    </TabPanel>
-  </Panel>}
+  </DrawnCard>}
+  {state==="ready"&&view==="list"&&<section className={styles.charts} aria-label={t.charts} data-referral-charts="">
+   <div className={styles.chart} data-phase="not-connected"><h3 className={styles.chartTitle}><ArrowRightLeft {...I}/>{t.chartDirection}</h3><p className={styles.chartEmpty}>{t.directionNotYet}</p></div>
+   <div className={styles.chart}><h3 className={styles.chartTitle}><TriangleAlert {...I}/>{t.chartUrgency}</h3>
+    {found.length?<dl className={styles.bars}>{urgencyCounts.map(({k,n})=><div key={k} className={styles.bar}><dt>{stateLabel(k,lang)}</dt>
+     <dd className={styles.barTrack}><span className={styles.barFill} style={{width:Math.round(100*n/urgencyMax)+"%",background:URGENCY_COLOUR[k]}}/></dd><dd className={styles.barValue}>{n}</dd></div>)}</dl>
+     :<p className={styles.chartEmpty}>{t.chartNone}</p>}</div>
+  </section>}
   {state==="ready"&&view==="list"&&!selected&&screen!=="M16-S01"&&<StateMessage kind="empty" message={t.noSelection}/>}
   {/* The chosen referral (detail, next step, forms and history) opens in front of the worklist, not below it. */}
   <InFrontDialog open={state==="ready"&&view==="list"&&selected!==null} onClose={closeSelected} lang={lang} busy={busy} size="wide" icon={FolderOpen}

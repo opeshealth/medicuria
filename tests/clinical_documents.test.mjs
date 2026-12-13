@@ -102,7 +102,8 @@ test("the screen reads only the existing allow-listed clinical routes, and carri
  assert.match(src,/"encounter-worklist-patient\/"\+/);
  assert.match(src,/<DetailPanel/);
  assert.match(src,/className="list-rows"/);
- assert.match(src,/className="button-open"/);
+ // FINAL-doctor.html (13 Dec): the drawn Open is the platform Open button on the 32px row scale.
+ assert.match(src,/className=\{"button-open "\+styles\.rowOpen\}/);
  assert.doesNotMatch(src,/localStorage|sessionStorage/);
  assert.doesNotMatch(src,/href=\{[^}]*(patient|encounter)Id/);
 });

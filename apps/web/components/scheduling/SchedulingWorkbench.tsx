@@ -8,13 +8,14 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {X,ArrowLeft,ArrowRight,Ban,Bell,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Activity,FolderOpen,History,Hourglass,LayoutGrid,Link2,List,ListChecks,Lock,LockOpen,PackagePlus,Printer,RefreshCw,Repeat,TimerOff,UserCheck,Stethoscope,UserX} from "lucide-react";
+import {X,Search,ArrowLeft,ArrowRight,Ban,Bell,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Activity,FolderOpen,History,Hourglass,LayoutGrid,Link2,List,ListChecks,Lock,LockOpen,PackagePlus,Printer,RefreshCw,Repeat,TimerOff,UserCheck,Stethoscope,UserX} from "lucide-react";
 import {appointmentSlipPrintPath} from "../../lib/print-bound/source-links";
 import {BLOCK_REASONS,CLOSURE_REASONS,reasonLabel} from "../../lib/scheduling/reason-codes";
 import {referralReasonLabel} from "../../lib/referrals/reason-codes";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
+import rd from "./reception-drawn.module.css";
 import act from "../shared-pickers/actions.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
@@ -45,6 +46,8 @@ function statusTone(status:string|null|undefined):"good"|"info"|"warning"|"urgen
  return undefined;
 }
 const SCREEN_ICONS={"M02-S01":CalendarDays,"M02-S02":CalendarPlus,"M02-S03":FileText,"M02-S04":Hourglass,"M02-S05":Boxes};
+/** The three tabs the reception drawing shows on Appointments, each one of the screens below. */
+const DRAWN_TABS:{id:Screen;en:string;fr:string}[]=[{id:"M02-S01",en:"Calendar",fr:"Calendrier"},{id:"M02-S04",en:"Waiting list",fr:"Liste d’attente"},{id:"M02-S05",en:"Clinic slots",fr:"Créneaux de consultation"}];
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S01",en:"Appointment calendar",fr:"Calendrier des rendez-vous"},
  {id:"M02-S02",en:"Appointment booking",fr:"Réservation d'un rendez-vous"},
@@ -254,6 +257,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const openHanded=useRef(false);
  // Appointment status filter, kept in the URL (?status=) so it survives a reload.
  const [apptFilter,setApptFilter]=useState("all");
+ const [listQuery,setListQuery]=useState("");
  const locked=busy||!online;
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
@@ -399,8 +403,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(next==="all")q.delete(APPOINTMENT_FILTER_PARAM);else q.set(APPOINTMENT_FILTER_PARAM,next);
   const rest=q.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));
  };
- const shownRows=isAppointments?rows.filter(row=>appointmentMatches(apptFilter,row,startOf(row),nowMs)):
+ // The drawn search box (FINAL-reception.html list()): filters the rows already read, by patient name, state, service or number. No new read.
+ const queryWords=listQuery.trim().toLowerCase();
+ const matchesQuery=(row:Row)=>!queryWords||[row.patient_ref?names(row.patient_ref):"",row.patient_ref,stateLabel(row.status,lang),row.status,row.resource_code,row.id].filter(x=>typeof x==="string").join(" ").toLowerCase().includes(queryWords);
+ const listedRows=isAppointments?rows.filter(row=>appointmentMatches(apptFilter,row,startOf(row),nowMs)):
   activeStatus==="ALL"?rows:rows.filter(row=>row.status===activeStatus);
+ const shownRows=listedRows.filter(matchesQuery);
  /** Opens a list row in the DetailPanel, at the top of the viewport, instead of below the list. */
  const openRow=(row:Row)=>{
   setSelected(row);setErrors({});setMessage("");if(table==="slots")pick("slotId",row.id);
@@ -608,15 +616,16 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  // Save results, booking alternatives and the changed-record banner: inside the panel while it is open, on the page otherwise.
  const feedback=<>
   {altNote&&<p className={styles.notice} role="status">{altNote}</p>}
-  {alternatives&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
+  {alternatives&&<div className={styles.panel+" "+rd.card} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
    <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
   <StaleBanner lang={lang} show={stale}/>
   {message&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
  </>;
- return <section className={styles.root+" "+styles.iconed} lang={lang} data-screen-id={screen}>
-  <div className={styles.head}><div>
-   <h1>{current[lang]}</h1></div>
-   {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions}>
+ return <section className={styles.root+" "+styles.iconed+" "+rd.page} lang={lang} data-screen-id={screen}>
+  {/* The drawn page head (FINAL-reception.html appts()): icon mark, title and what the page is for. */}
+  <div className={styles.head+" "+rd.head}><div className={rd.title}><span className={rd.mark}>{(()=>{const Mark=SCREEN_ICONS[screen];return <Mark aria-hidden="true"/>;})()}</span><div>
+   <h1>{current[lang]}</h1><p>{lang==="fr"?"Réserver, déplacer, annuler, rappeler et enregistrer l’arrivée":"Book, move, cancel, remind and check in"}</p></div></div>
+   {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions+" "+rd.acts}>
     <button type="button" onClick={()=>{setErrors({});setMessage("");setPanel("form");}}>
      {screen==="M02-S02"?<><CalendarPlus aria-hidden="true"/>{t.newAppointment}</>:<><Hourglass aria-hidden="true"/>{t.createWait}</>}</button></div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
@@ -626,6 +635,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   <OutsideShell><nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
    <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav></OutsideShell>
+  {/* The drawn tabs of Appointments: Calendar, Waiting list, Clinic slots (the calendar, waitlist and resource availability screens). */}
+  <nav className={rd.tabs} aria-label={lang==="fr"?"Rendez-vous":"Appointments"} data-drawn-tabs>{DRAWN_TABS.map(x=><Link key={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>{x[lang]}</Link>)}</nav>
   {handedPatient&&<div role="status" className={styles.notice+" "+styles.context}>
    <span><strong>{t.handedContext}:</strong> {names(handedPatient)}</span>
    <button type="button" className={act.secondary} onClick={()=>{setHandedPatient("");setForm(f=>f.proofId?f:{...f,patientRef:""});}}><X aria-hidden="true"/>{t.clearContext}</button>
@@ -635,7 +646,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<StateMessage kind="error" message={t.unavailable} action={<button className={act.secondary} type="button" onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
-  {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel}>
+  {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel+" "+rd.card}>
    <h2>{t.day}</h2>
    <div className={styles.dayToolbar}>
     <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
@@ -686,11 +697,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    })()}
    {day?.truncated&&<p role="note">{t.dayMore}</p>}
   </div>}
-  {state==="ready"&&<div className={styles.panel}>
+  {state==="ready"&&<div className={styles.panel+" "+rd.card}>
    <h2>{({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table]}</h2>
    <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
    {isAppointments?<AppointmentStatusTabs idPrefix="m02-appt" lang={lang} label={t.statusTabs} active={apptFilter} counts={apptCounts} onChange={chooseApptFilter}/>:
     statusTabs.length>2&&<TabList idPrefix="m02-status" label={t.statusTabs} tabs={statusTabs} active={activeStatus} onChange={setStatusTab}/>}
+   <div className={rd.bar}><label className={rd.search}><Search aria-hidden="true"/><input value={listQuery} onChange={e=>setListQuery(e.target.value)} placeholder={lang==="fr"?"Rechercher":"Search"} aria-label={lang==="fr"?"Rechercher dans cette liste":"Search this list"} autoComplete="off" data-drawn-search/></label>
+    <span className={rd.count}>{shownRows.length} {lang==="fr"?"sur":"of"} {listedRows.length}</span></div>
    {!shownRows.length?<div {...(isAppointments?{role:"tabpanel",id:"m02-appt-panel","aria-labelledby":"m02-appt-tab-"+apptFilter}:{})}><StateMessage kind="empty" message={t.empty}/></div>:
     <div className="list-rows-wrap" {...(isAppointments?{role:"tabpanel",id:"m02-appt-panel","aria-labelledby":"m02-appt-tab-"+apptFilter}:{})}><table className="list-rows">
      <thead><tr>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
@@ -915,7 +928,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    </>}
    {feedback}
   </DetailPanel>}
-  {state==="ready"&&(screen==="M02-S04"||screen==="M02-S05")&&<div className={styles.panel}>
+  {state==="ready"&&(screen==="M02-S04"||screen==="M02-S05")&&<div className={styles.panel+" "+rd.card}>
    {screen==="M02-S04"&&<>
     <h2>{t.move}</h2>
     <p>{lang==="fr"?"Les ressources associées restent réservées ensemble si elles sont toutes disponibles au nouvel horaire.":"All companion resources must be available at the new time to move the appointment."}</p>

@@ -4634,9 +4634,7 @@
        "en": "Arrivals",
        "fr": "Arrivées",
        "icon": "UserCheck",
-       "ids": [
-        "M04-S01"
-       ]
+       "href": "/workforce?desk=arrivals"
       },
       {
        "en": "Register patient",
@@ -4677,19 +4675,19 @@
        "en": "Check-in points",
        "fr": "Points d’enregistrement",
        "icon": "QrCode",
-       "href": "/workforce/hospital-areas"
+       "href": "/workforce?desk=points"
       },
       {
        "en": "Patient phone",
        "fr": "Téléphone du patient",
        "icon": "Smartphone",
-       "href": "/check-in"
+       "href": "/workforce?desk=points"
       },
       {
        "en": "Waiting room screen",
        "fr": "Écran de la salle d’attente",
        "icon": "Tv",
-       "href": "/queue-display"
+       "href": "/workforce?desk=points"
       }
      ]
     },
