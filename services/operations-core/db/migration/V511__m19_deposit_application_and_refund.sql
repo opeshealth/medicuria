@@ -25,8 +25,14 @@ DECLARE def text; vals text[];
 BEGIN
  SELECT pg_get_constraintdef(oid) INTO def FROM pg_constraint
   WHERE conrelid='medicuria_operations.m19_journals'::regclass AND conname='m19_journals_kind_check';
+ -- The kinds already allowed, read from either form the constraint has had: IN('A','B') (V120-V506) or = ANY('{A,B}'::text[]) (V507),
+ -- plus every kind the code posts, so nothing allowed before is ever lost.
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
-  SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m) UNION SELECT 'DEPOSIT_APPLICATION' UNION SELECT 'DEPOSIT_REFUND') s;
+  SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
+  UNION SELECT unnest(ARRAY['CHARGE_POST','CHARGE_REVERSAL','PAYMENT','REFUND','PAYER_ALLOCATION','PAYER_ALLOCATION_RELEASE','PAYER_SETTLEMENT',
+   'DEPOSIT','EXPENSE_PAYMENT','MANUAL_JOURNAL','DEPOSIT_APPLICATION','DEPOSIT_REFUND'])) s WHERE v IS NOT NULL AND v<>'';
+ IF NOT ('PAYMENT'=ANY(vals) AND 'MANUAL_JOURNAL'=ANY(vals) AND 'DEPOSIT_REFUND'=ANY(vals)) THEN RAISE EXCEPTION 'm19_journal_kinds_lost'; END IF;
  ALTER TABLE medicuria_operations.m19_journals DROP CONSTRAINT m19_journals_kind_check;
  EXECUTE format('ALTER TABLE medicuria_operations.m19_journals ADD CONSTRAINT m19_journals_kind_check CHECK(kind::text = ANY(%L::text[]))',vals);
 END $k$;

@@ -153,7 +153,7 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
 test("every proxy route is served by a billing controller (no screen can call a route without a handler)", () => {
  const dir = join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing");
  const mapped = [];
- for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""]]) {
+ for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""], ["DepositApi.java", ""]]) {
   const src = readFileSync(join(dir, file), "utf8");
   for (const m of src.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)) mapped.push([m[1].toUpperCase(), (base ? base : "") + m[2]]);
  }

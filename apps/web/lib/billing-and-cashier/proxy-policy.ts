@@ -1,6 +1,6 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
-// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi or InvoiceAdjustmentApi (checked both ways by tests/m19_billing_frontend.test.mjs),
+// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
 // so no screen can call a route the service does not serve. "settings" is the one exception: the proxy sends it to the M19 facility settings.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies|service-tariffs)";
@@ -9,7 +9,7 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
  "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", `folios/${uuid}`, "deposits",
- "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations"
+ "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds"
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
@@ -18,7 +18,8 @@ const POST_ROUTES = [
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
  "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
  `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:approve|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
- `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`
+ `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
+ `deposits/${uuid}/(?:applications|refunds)`, `deposit-refunds/${uuid}/(?:decision|settle)`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

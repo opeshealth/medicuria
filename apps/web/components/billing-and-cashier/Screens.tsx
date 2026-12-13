@@ -962,11 +962,14 @@ export function S05(){
 export function S06(){
  const {t,lang}=useBilling();const act=useAction();const rowAct=useAction();const printAct=useAction();const n=useNotes();
  const [pay,setPay]=useState("");const [amount,setAmount]=useState("");const [reason,setReason]=useState("");
- const [dlg,setDlg]=useState<{kind:"approve"|"reject"|"settle";id:string}|null>(null);const [note,setNote]=useState("");const [ref,setRef]=useState("");
+ // base: "refunds" (a payment given back) or "deposit-refunds" (an advance deposit given back, V511). Both follow request, decision by another person, settle.
+ const [dlg,setDlg]=useState<{kind:"approve"|"reject"|"settle";id:string;base:"refunds"|"deposit-refunds"}|null>(null);const [note,setNote]=useState("");const [ref,setRef]=useState("");
  const [printedRefund,setPrintedRefund]=useState<PrintedDoc|null>(null);
  const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[act.done,rowAct.done]);
  const refunds=useLoad<Row[]>(s=>call("GET","refunds",{signal:s}),[act.done,rowAct.done]);
+ const depositRefunds=useLoad<Row[]>(s=>call("GET","deposit-refunds",{signal:s}),[act.done,rowAct.done]);
  useAutoRefresh(refunds.reload,!act.busy&&!rowAct.busy&&!dlg);
+ useAutoRefresh(depositRefunds.reload,!act.busy&&!rowAct.busy&&!dlg);
  const p=(pays.data??[]).find(x=>x.paymentId===pay);const amt=useAmount(amount,p?.currency);const minor=amt.minor;
  const bad=!p||minor===null||minor<=0||minor>Number(p?.amountMinor)||reason.trim()==="";const paymentLabel=usePaymentLabel();
  return <>
@@ -987,18 +990,29 @@ export function S06(){
      <thead><tr><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(refunds.data??[]).map(r=><tr key={r.refundId}><td>{r.reason}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td>
       <td><div className={styles.row}>
-       {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
-        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
-       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
+       {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId,base:"refunds"});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId,base:"refunds"});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
+       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId,base:"refunds"});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
        {r.status==="SETTLED"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/credit-notes/"+r.refundId,{body:{locale:lang}}),doc=>setPrintedRefund(doc))}><Printer aria-hidden="true"/>{t("s06.printCredit")}</button>}
        {(r.status==="APPROVED"||r.status==="SETTLED")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={printAct.busy} onClick={()=>void printAct.run(()=>call<PrintedDoc>("POST","print/cash-authorizations/"+r.refundId,{body:{locale:lang}}),doc=>setPrintedRefund(doc))}><Printer aria-hidden="true"/>{t("print.cashAuthorization")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/><Status a={printAct}/></section>
+  <section className={styles.panel} aria-labelledby="s06-d"><h2 id="s06-d">{t("s06.depositList")}</h2>
+   <Listing load={depositRefunds} empty={(depositRefunds.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s06.depositList")}</caption>
+     <thead><tr><th scope="col">{t("s05.number")}</th><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(depositRefunds.data??[]).map(r=><tr key={r.refundId}><td>{String(r.depositReceiptNumber??"")}</td><td>{r.reason}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td>
+      <td><div className={styles.row}>
+       {r.status==="REQUESTED"&&!r.requestedByMe&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId,base:"deposit-refunds"});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId,base:"deposit-refunds"});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
+       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId,base:"deposit-refunds"});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
+      </div></td></tr>)}</tbody></table></div>
+   </Listing></section>
   <Confirm open={dlg?.kind==="approve"||dlg?.kind==="reject"} title={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} body={t("s06.note")} confirmLabel={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} danger={dlg?.kind==="reject"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(()=>call("POST","refunds/"+dlg!.id+"/decision",{body:{decision:dlg!.kind==="approve"?"APPROVE":"REJECT",note:note.trim()||undefined}}),()=>setDlg(null))}>
+   onConfirm={()=>void rowAct.run(()=>call("POST",dlg!.base+"/"+dlg!.id+"/decision",{body:{decision:dlg!.kind==="approve"?"APPROVE":"REJECT",note:note.trim()||undefined}}),()=>setDlg(null))}>
    <Field id="s06-n" label={t("s06.decisionNote")}><input id="s06-n" className={styles.input} value={note} onChange={e=>setNote(e.target.value)} maxLength={240}/></Field></Confirm>
-  <Confirm open={dlg?.kind==="settle"} title={t("s06.settle")} body={t("s06.settleBody")} confirmLabel={t("s06.settle")} busy={rowAct.busy} disabled={ref.trim()===""} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(()=>call("POST","refunds/"+dlg!.id+"/settle",{body:{settlementRef:ref.trim()}}),()=>setDlg(null))}>
+  <Confirm open={dlg?.kind==="settle"} title={t("s06.settle")} body={dlg?.base==="deposit-refunds"?t("s06.depositSettleBody"):t("s06.settleBody")} confirmLabel={t("s06.settle")} busy={rowAct.busy} disabled={ref.trim()===""} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(()=>call("POST",dlg!.base+"/"+dlg!.id+"/settle",{body:{settlementRef:ref.trim()}}),()=>setDlg(null))}>
    <Field id="s06-s" label={t("s06.settlementRef")} hint={n.need(ref)}><input id="s06-s" className={styles.input} value={ref} onChange={e=>setRef(e.target.value)} maxLength={160} required/></Field></Confirm>
  </>;
 }
