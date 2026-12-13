@@ -8,7 +8,7 @@ import type {Lang,PageText} from "../drawn-work/DrawnWork";
 /** The drawn pages, by their plain-word address under /workforce/radiology/. */
 export const IMAGING_PAGES=["request-queue","screening-review","arrival-queue","scanning-queue","reporting-queue","verification-queue","critical-findings",
  "results-to-release","schedule","new-order","patients","studies-and-images","radiation-dose-log","repeat-and-reject","registers","reports","help",
- "rooms-and-machines","maintenance-and-qc","staff-dose-badges","contrast-and-consumables","payment-and-cover","tariffs","approvals","audit-trail","settings"] as const;
+ "rooms-and-machines","maintenance-and-qc","staff-dose-badges","contrast-and-consumables","payment-and-cover","tariffs","approvals","audit-trail","settings","my-imaging-results"] as const;
 export type ImagingPage=(typeof IMAGING_PAGES)[number];
 export const IMAGING_BASE="/workforce/radiology/";
 export const imagingHref=(page:ImagingPage)=>IMAGING_BASE+page;
@@ -40,7 +40,8 @@ export const TITLES:Record<Lang,Record<ImagingPage,[string,string]>>={
   tariffs:["Tariffs","View only. Prices are set and approved by finance."],
   approvals:["Approvals","Protocols, templates and screening questions wait for a second person"],
   "audit-trail":["Audit trail","Who did what and when. Entries are only ever added."],
-  settings:["Settings","Hospital choices for imaging. Every change is audited."]},
+  settings:["Settings","Hospital choices for imaging. Every change is audited."],
+  "my-imaging-results":["My imaging results","The orders of the ordering doctor and their results"]},
  fr:{"request-queue":["Demandes à valider","Demandes des médecins en attente de validation et de protocole"],
   "screening-review":["Revue des questionnaires de sécurité","Questionnaires de sécurité signalant un risque, en attente de la décision du radiologue"],
   "arrival-queue":["File des arrivées","À programmer, attendus aujourd'hui et arrivés"],
@@ -66,7 +67,8 @@ export const TITLES:Record<Lang,Record<ImagingPage,[string,string]>>={
   tariffs:["Tarifs","Consultation seulement. Les prix sont fixés et approuvés par les finances."],
   approvals:["Approbations","Les protocoles, modèles et questionnaires de sécurité attendent une seconde personne"],
   "audit-trail":["Journal d'audit","Qui a fait quoi et quand. Les entrées sont uniquement ajoutées."],
-  settings:["Paramètres","Choix de l'hôpital pour l'imagerie. Chaque modification est tracée."]},
+  settings:["Paramètres","Choix de l'hôpital pour l'imagerie. Chaque modification est tracée."],
+  "my-imaging-results":["Mes résultats d'imagerie","Les demandes du médecin prescripteur et leurs résultats"]},
 };
 
 /** Drawn order statuses (TONE of the drawing) and priorities. */

@@ -13,8 +13,8 @@ export async function imagingPageTitle(page:ImagingPage){
  const lang=await requestLanguage();
  return {title:TITLES[lang==="fr"?"fr":"en"][page][0]+" · Medicuria"};
 }
-export async function ImagingPageRoute({page}:{page:ImagingPage}){
+export async function ImagingPageRoute({page,order=null}:{page:ImagingPage;order?:string|null}){
  const shell=await loadShellState();
  if(shell.statuses.M12==="role")redirect("/workforce?refused=1");
- return <ImagingDrawnPage page={page} profile={shell.roleProfile??null}/>;
+ return <ImagingDrawnPage page={page} profile={shell.roleProfile??null} user={shell.user??null} staffId={shell.staffId??null} order={order}/>;
 }

@@ -75,8 +75,8 @@ const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/Nu
 const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
 import roleNav,{dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
-import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
-const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));
+// M12 imaging: the owner's drawing (8-imaging.html) replaced the old imaging screens; each old address opens its drawn page.
+const IMAGING_DRAWN:Record<string,string>={"M12-S01":"request-queue","M12-S02":"screening-review","M12-S03":"arrival-queue","M12-S04":"scanning-queue","M12-S05":"settings","M12-S06":"reporting-queue","M12-S07":"verification-queue"};
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
 const AllergyWorkbench=nextDynamic(()=>import("../../../../components/allergies/AllergyWorkbench").then(m=>m.AllergyWorkbench));
 import type {MedicationScreen} from "../../../../components/medication/MedicationWorkbench";
@@ -425,7 +425,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
  // M12 imaging (GATED BUILD, Issue #71): dark by default; the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
- if(screen.module==="M12")return <ImagingWorkbench screen={screenId as ImagingScreen}/>;
+ if(screen.module==="M12")redirect("/workforce/radiology/"+(IMAGING_DRAWN[screenId]??"request-queue"));
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];

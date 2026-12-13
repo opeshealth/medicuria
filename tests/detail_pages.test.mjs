@@ -48,7 +48,8 @@ test("each address has a page file that checks the reference on the server befor
   const src=read(file);
   assert.match(src,new RegExp(`guardRecordPage\\("${kind}",`),kind);
   assert.ok(src.indexOf("guardRecordPage(")<src.indexOf("return <"),kind+": guard before render");
-  assert.match(src,new RegExp(`components/record-detail/${COMPONENTS[kind]}"`),kind);
+  // Imaging: the owner's drawing (8-imaging.html) replaced the old record screen; the drawn order record opens after the same guard.
+  assert.match(src,kind==="imagingRequest"?/components\/imaging-drawn\/ImagingPageRoute"/:new RegExp(`components/record-detail/${COMPONENTS[kind]}"`),kind);
  }
  const guard=read(join(KIT,"guard.ts"));
  assert.ok(guard.indexOf("validRecordId(id)")<guard.indexOf("loadShellState()"),"reference checked before the session is consulted");

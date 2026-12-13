@@ -86,7 +86,8 @@ test("M12 screens S01-S07 mount on their canonical routes only, bilingual and ac
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M12");
  assert.deepEqual(canon.map(s=>s.id),["M12-S01","M12-S02","M12-S03","M12-S04","M12-S05","M12-S06","M12-S07"]);
- assert.ok(page.includes('screen.module==="M12"')&&page.includes("<ImagingWorkbench"));
+ // 14 Dec, owner: the drawn imaging pages replace the old screens; each old M12 address redirects to its drawn page.
+ assert.ok(page.includes('screen.module==="M12"')&&page.includes('redirect("/workforce/radiology/"')&&!page.includes("<ImagingWorkbench"));
  for (const route of ["app/imaging","app/workforce/imaging","app/radiology"]) assert.throws(()=>read(root+route+"/page.tsx"),"no duplicate route "+route);
  for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","lang={lang}","module_not_authorized","cell_not_integrated","makes no claim of certified image interpretation","empty by default"]) assert.ok(ui.includes(marker), marker);
  for (const id of ["M12-S01","M12-S02","M12-S03","M12-S04","M12-S05","M12-S06","M12-S07"]) assert.ok(ui.includes(`"${id}"`), id);
