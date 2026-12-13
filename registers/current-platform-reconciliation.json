@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T01:37:34+00:00",
-  "mainShaInspected": "0cceaf118d3d5428d5a522d4a6f58b0e0b62a3d5",
+  "generatedAtUtc": "2026-12-13T02:09:07+00:00",
+  "mainShaInspected": "996d567942ad75aafdb5863a1b1f5eeb03666aee",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 642,
-      "title": "Remove 1,327 files nothing uses (about 36 MB)",
-      "head": "01f51ea5a6260b7a72d1a623479ecf18fd99973f",
-      "branch": "claude/remove-dead-files",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 643,
       "title": "Patient sex is male or female only",
