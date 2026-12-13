@@ -1,0 +1,107 @@
+"use client";
+/**
+ * The stock office request lists as drawn in 7-stock-office.html (13 December 2026): Request queue, Picking queue, My requests and Deliveries
+ * to confirm. Head (icon tile, title, line), one card with the search box, the Category, Department, From and To filters and "n of m", the
+ * drawn chips with their counts, the table (Request with "by · date", Department with the Urgent pill, Needed by, Lines or Waiting, Status
+ * with the Back-order pill, one worded action) and numbered pages. Rows come only from the stock request service (scope=queue for the
+ * office, scope=mine for a department). The row action names the next step; the record page does it and the server checks it.
+ */
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {ArrowRight,ClipboardList,Inbox,PackageCheck,ShoppingBasket,Zap} from "lucide-react";
+import {StateMessage} from "../dashboards/kit";
+import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
+import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,type OfficeChip} from "../../lib/stock-requests/labels";
+import {LoadProblem,Pill,StatusPill,useDates,useStockText,type Loaded} from "../stock-requests/shared";
+import {Chips,Empty,Head,NotBuilt,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+
+export type QueueView="request"|"picking"|"mine"|"deliveries";
+export const OFFICE_BASE="/workforce/stores/requests";
+export const DEPT_BASE="/workforce/stock-requests";
+const PER_PAGE=8;
+type PickChip="ALL"|"TO_PICK"|"TO_ISSUE"|"URGENT";
+const urgent=(r:StockRequestSummary)=>r.priority!=="ROUTINE";
+const inChip=(r:StockRequestSummary,c:OfficeChip)=>c==="ALL"||(c==="URGENT"?urgent(r):c==="BACK_ORDER"?r.backOrderQuantity>0:c==="ISSUED"?r.status==="ISSUED"||r.status==="PART_ISSUED":c==="PART_RECEIVED"?false:r.status===c);
+const inPick=(r:StockRequestSummary,c:PickChip)=>c==="ALL"||(c==="TO_PICK"?r.status==="APPROVED"||r.status==="PART_ISSUED":c==="TO_ISSUE"?r.status==="PICKED":urgent(r));
+
+const WORDS={
+ en:{request:["Request queue","Approved requests are picked first-expiry-first-out, then issued"],picking:["Picking queue","Approved requests to pick, then picked requests to issue"],
+  mine:["My requests",""],deliveries:["Deliveries to confirm","count what arrived, then confirm"],
+  cols:["Request","Department","Needed by","Lines","Status",""],pickCols:["Request","Department","Needed by","Waiting","Status",""],
+  category:"Category",department:"Department",from:"From",to:"To",all:"All",pickChips:{ALL:"All",TO_PICK:"To pick",TO_ISSUE:"To issue",URGENT:"Urgent"},
+  urgentIssue:"Urgent issue without a request",noRequests:"No requests",partReceived:"Not available yet: the request list does not say which receipts were short.",
+  categoryMissing:"Not available yet: requests carry no item category.",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not built yet: no service records this step."},
+ fr:{request:["File des demandes","Les demandes approuvées sont préparées premier périmé, premier sorti, puis servies"],picking:["File de préparation","Demandes approuvées à préparer, puis demandes préparées à servir"],
+  mine:["Mes demandes",""],deliveries:["Livraisons à confirmer","comptez ce qui est arrivé, puis confirmez"],
+  cols:["Demande","Service","Pour le","Lignes","Statut",""],pickCols:["Demande","Service","Pour le","Attente","Statut",""],
+  category:"Catégorie",department:"Service",from:"Du",to:"Au",all:"Tout",pickChips:{ALL:"Toutes",TO_PICK:"À préparer",TO_ISSUE:"À servir",URGENT:"Urgentes"},
+  urgentIssue:"Sortie urgente sans demande",noRequests:"Aucune demande",partReceived:"Pas encore disponible : la liste des demandes n’indique pas quelles réceptions étaient incomplètes.",
+  categoryMissing:"Pas encore disponible : les demandes ne portent pas de catégorie d’article.",newRequest:"Nouvelle demande",pick:"Préparer",issue:"Servir",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape."},
+};
+
+export function StockRequestQueue({view}:{view:QueueView}){
+ const {lang,t}=useStockText();const w=WORDS[lang];
+ const {day,when}=useDates();
+ const office=view==="request"||view==="picking";
+ const [rows,setRows]=useState<Loaded<StockRequestSummary[]>>({state:"loading"});
+ const [chip,setChip]=useState<string>("ALL");
+ const [q,setQ]=useState(""),[unit,setUnit]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState("");
+ const [page,setPage]=useState(1);
+ const load=useCallback(()=>{
+  setRows(r=>r.state==="ok"?r:{state:"loading"});
+  listRequests({scope:office?"queue":"mine"}).then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));
+ },[office]);
+ useEffect(load,[load]);
+ // Queues update: read again every 30 seconds while the page is visible.
+ useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
+
+ const read=rows.state==="ok"?rows.value:[];
+ const base=useMemo(()=>view==="picking"?read.filter(r=>r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):view==="deliveries"?read.filter(r=>r.status==="ISSUED"||r.status==="PART_ISSUED"):read,[read,view]);
+ const units=useMemo(()=>[...new Set(base.map(r=>r.unitCode))].sort(),[base]);
+ const test=(r:StockRequestSummary,c:string)=>view==="picking"?inPick(r,c as PickChip):inChip(r,c as OfficeChip);
+ const shown=useMemo(()=>{const n=q.trim().toLowerCase();
+  return base.filter(r=>test(r,chip)&&(!unit||r.unitCode===unit)&&(!from||(r.submittedAt??r.createdAt).slice(0,10)>=from)&&(!to||(r.submittedAt??r.createdAt).slice(0,10)<=to)
+   &&(!n||[r.requestNo,r.unitCode,r.requestedByName??""].join(" ").toLowerCase().includes(n)));
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[base,chip,q,unit,from,to,view]);
+ const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
+ const href=(r:StockRequestSummary)=>(office?OFFICE_BASE:DEPT_BASE)+"/"+r.requestNo;
+ const next=(r:StockRequestSummary):[string,boolean]=>!office?(view==="deliveries"?[w.confirm,true]:[t.open,false])
+  :r.status==="SUBMITTED"?[w.approve,true]:r.status==="APPROVED"||r.status==="PART_ISSUED"&&view==="picking"?[w.pick,true]:r.status==="PICKED"?[w.issue,true]:[t.open,false];
+ const [title,subLine]=w[view];
+ const icon=view==="request"?Inbox:view==="picking"?ShoppingBasket:view==="mine"?ClipboardList:PackageCheck;
+ const unitName=units.length===1?units[0]:"";
+ const sub=view==="request"||view==="picking"?subLine:view==="mine"?unitName:(unitName?unitName+": ":"")+subLine;
+ const chips=view==="picking"?(["ALL","TO_PICK","TO_ISSUE","URGENT"] as PickChip[]).map(c=>({key:c,label:w.pickChips[c],count:rows.state==="ok"?base.filter(r=>inPick(r,c)).length:undefined}))
+  :OFFICE_CHIPS.map(c=>({key:c,label:OFFICE_CHIP_LABEL[lang][c],count:rows.state==="ok"&&c!=="PART_RECEIVED"?base.filter(r=>inChip(r,c)).length:undefined}));
+ const cols=view==="picking"?w.pickCols:w.cols;
+
+ return <div className={css.page}>
+  <Head variant="stock" icon={icon} title={title} sub={sub||undefined}
+   actions={view==="mine"?<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><ArrowRight aria-hidden="true"/>{w.newRequest}</Link>:undefined}/>
+  {rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
+  <div className={cx(css.card,css.flush)}>
+   <div className={css.bar}>
+    <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
+    <label className={css.filter}>{w.category}<select className={css.select} disabled title={w.categoryMissing} value=""><option value="">{w.all}</option></select></label>
+    {office&&<label className={css.filter}>{w.department}<select className={css.select} value={unit} onChange={e=>{setUnit(e.target.value);setPage(1);}}><option value="">{w.all}</option>{units.map(u=><option key={u} value={u}>{u}</option>)}</select></label>}
+    <label className={css.filter}>{w.from}<input className={css.select} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
+    <label className={css.filter}>{w.to}<input className={css.select} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
+    <span className={css.count} aria-live="polite">{t.of(shown.length,base.length)}</span>
+   </div>
+   <Chips label={t.status} items={chips} active={chip} onChange={c=>{setChip(c);setPage(1);}}/>
+   {rows.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:
+    chip==="PART_RECEIVED"&&view!=="picking"?<Empty>{w.partReceived}</Empty>:
+    shown.length===0?<Empty>{w.noRequests}</Empty>:
+    <Table caption={title} cols={cols} numeric={view==="picking"?[]:[3]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>{const [label,primary]=next(r);return {key:r.requestNo,cells:[
+     <span key="r"><Link className={css.link} href={href(r)}>{r.requestNo}</Link><small className={css.sub}>{r.requestedByName??t.unknownPerson} · {when(r.submittedAt??r.createdAt)}</small></span>,
+     <span key="d" className={css.pills}>{r.unitCode}{urgent(r)&&<Pill office tone="urgent">{t.urgent}</Pill>}</span>,
+     day(r.neededBy),
+     view==="picking"?"—":r.lineCount,
+     <span key="s" className={css.pills}><StatusPill office status={r.status} lang={lang}/>{r.backOrderQuantity>0&&<Pill office tone="warning">{t.backOrderQty(r.backOrderQuantity)}</Pill>}</span>,
+     <Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={href(r)}>{label}</Link>]};})}/>}
+   {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
+  </div>}
+  {view==="request"&&<div><NotBuilt icon={Zap} label={w.urgentIssue} why={w.notBuilt}/></div>}
+ </div>;
+}

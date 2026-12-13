@@ -129,7 +129,7 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed role ge
  for(const [profile,marker] of [["JOB-NURSE",'data-nurse-home="ward"'],["R06",'data-nurse-home="ward"'],["R57",'data-nurse-home="ward"'],["JOB-WARDMANAGER",'data-nurse-home="charge"'],
   ["JOB-DOCTOR","data-doctor-dashboard"],["R03","data-doctor-dashboard"],["R04","data-doctor-dashboard"],["JOB-TRIAGENURSE","data-triage-home"],
   ["JOB-RECEPTIONIST",'data-office-dashboard="reception"'],["JOB-MEDICALRECORDSOFFICER",'data-office-dashboard="reception"'],["JOB-CASHIER",'data-office-dashboard="finance"'],
-  ["JOB-HROFFICER",'data-office-dashboard="hr"'],["JOB-STOREKEEPER",'data-office-dashboard="stores"'],["JOB-HOSPITALDIRECTOR",'data-office-dashboard="management"'],["JOB-ITADMINISTRATOR",'data-office-dashboard="sysadmin"'],
+  ["JOB-HROFFICER",'data-office-dashboard="hr"'],["JOB-STOREKEEPER",'data-stock-home="storekeeper"'],["JOB-RADIOGRAPHER",'data-imaging-home="radiographer"'],["JOB-RADIOLOGIST-2",'data-imaging-home="head"'],["JOB-HOSPITALDIRECTOR",'data-office-dashboard="management"'],["JOB-ITADMINISTRATOR",'data-office-dashboard="sysadmin"'],
   ["JOB-PHARMACIST",'data-diagnostics-home="pharmacy"']]){
   const html=render(everything,{roleProfile:profile});
   assert.equal(count(html,new RegExp(marker,"g")),1,profile);

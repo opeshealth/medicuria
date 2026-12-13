@@ -1,0 +1,214 @@
+/**
+ * Every visible word of the stock request pages, in English and French. Two status vocabularies, as drawn:
+ * the department pages (drawings 1 to 6, "Stock requests") and the stock office (7-stock-office.html). Both name the same server status;
+ * the server status is the only truth, a label never decides anything.
+ */
+import type {Priority,RefusalCode,RequestStatus} from "./api";
+
+export type Lang="en"|"fr";
+export type Tone="neutral"|"info"|"warning"|"good"|"urgent";
+
+/** Department vocabulary (drawing tabs: All, Draft, Submitted, Approved, Picking, Issued, Part issued, Received, Rejected, Cancelled). */
+export const DEPT_STATUS:Record<Lang,Record<RequestStatus,string>>={
+ en:{DRAFT:"Draft",HEAD_APPROVAL:"Head approval",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picking",ISSUED:"Issued",PART_ISSUED:"Part issued",
+  RECEIVED:"Received",REJECTED:"Rejected",CANCELLED:"Cancelled"},
+ fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Envoyée",APPROVED:"Approuvée",PICKED:"En préparation",ISSUED:"Servie",PART_ISSUED:"Servie en partie",
+  RECEIVED:"Reçue",REJECTED:"Refusée",CANCELLED:"Annulée"},
+};
+/** Department tones (drawing TONE: Draft m, Submitted i, Approved i, Picking w, Issued w, Part issued w, Received ok, Rejected d, Cancelled m). */
+export const DEPT_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"info",APPROVED:"info",PICKED:"warning",ISSUED:"warning",
+ PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"neutral"};
+/** Drawn order of the department status tabs. HEAD_APPROVAL only shows when a request of the list is in it (the setting is off by default). */
+export const DEPT_TABS:RequestStatus[]=["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED","REJECTED","CANCELLED"];
+
+/** Stock office vocabulary (drawing STC: Head approval, Draft, Submitted, Approved, Picked, Issued, Received, Rejected, Cancelled). A part issue is drawn as
+ * "Issued" with its "Back-order n" pill beside it, so PART_ISSUED reads "Issued" here. */
+export const OFFICE_STATUS:Record<Lang,Record<RequestStatus,string>>={
+ en:{DRAFT:"Draft",HEAD_APPROVAL:"Head approval",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picked",ISSUED:"Issued",PART_ISSUED:"Issued",
+  RECEIVED:"Received",REJECTED:"Rejected",CANCELLED:"Cancelled"},
+ fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Envoyée",APPROVED:"Approuvée",PICKED:"Préparée",ISSUED:"Servie",PART_ISSUED:"Servie",
+  RECEIVED:"Reçue",REJECTED:"Refusée",CANCELLED:"Annulée"},
+};
+export const OFFICE_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"warning",APPROVED:"good",PICKED:"neutral",ISSUED:"warning",
+ PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"urgent"};
+/** Drawn order of the stock office chips (Urgent and Back-order are views of the same rows, not statuses). */
+/** The drawn chips of the stock office request lists, in the drawn order: All, Urgent, Draft, Submitted, Approved, Picked, Issued, Part received,
+ * Received, Rejected, Back-order. "Issued" holds full and part issues (the drawing shows both as Issued). "Part received" has no server state
+ * (a receipt with a short reason is not in the list summary), so its chip has no count and shows the "not available yet" line. */
+export type OfficeChip="ALL"|"URGENT"|"DRAFT"|"SUBMITTED"|"APPROVED"|"PICKED"|"ISSUED"|"PART_RECEIVED"|"RECEIVED"|"REJECTED"|"BACK_ORDER";
+export const OFFICE_CHIPS:OfficeChip[]=["ALL","URGENT","DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_RECEIVED","RECEIVED","REJECTED","BACK_ORDER"];
+export const OFFICE_CHIP_LABEL:Record<Lang,Record<OfficeChip,string>>={
+ en:{ALL:"All",URGENT:"Urgent",DRAFT:"Draft",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picked",ISSUED:"Issued",PART_RECEIVED:"Part received",RECEIVED:"Received",REJECTED:"Rejected",BACK_ORDER:"Back-order"},
+ fr:{ALL:"Toutes",URGENT:"Urgentes",DRAFT:"Brouillon",SUBMITTED:"Envoyées",APPROVED:"Approuvées",PICKED:"Préparées",ISSUED:"Servies",PART_RECEIVED:"Reçues en partie",RECEIVED:"Reçues",REJECTED:"Refusées",BACK_ORDER:"Reliquat"},
+};
+
+export const PRIORITY:Record<Lang,Record<Priority,string>>={
+ en:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Emergency"},
+ fr:{ROUTINE:"Normale",URGENT:"Urgente",EMERGENCY:"Urgence vitale"},
+};
+export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"neutral",URGENT:"warning",EMERGENCY:"urgent"};
+
+/** The server's refusal codes, in words. A code not listed is shown as it came, never hidden. */
+export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csrf_denied"|"route_denied"|"unsupported_filter"|"invalid_limit",string>>={
+ en:{cancel_after_picking_denied:"This request can no longer be cancelled: picking has started.",
+  idempotency_collision:"This action was already sent with other details. Reload the request and try again.",
+  insufficient_available_stock:"The store does not have enough usable stock for this.",
+  internal_error:"The stock service could not complete this. Nothing was changed.",
+  invalid_reference:"This request number is not valid.",
+  invalid_stock_request:"Some details are missing or not valid. Check the items, quantities, date and reason.",
+  invalid_transition:"This step is not possible at the request's current status. Reload to see what changed.",
+  lot_expired:"A batch has expired. Undo the pick and pick again.",
+  m22_medication_item_refused:"Medicines are not requested here. Ask the pharmacy.",
+  mortuary_or_resource_integrity_conflict:"The stock record refused this change. Reload and check the request.",
+  not_found:"This request was not found, or you cannot see it.",
+  not_unit_member:"You are not a member of this department's requesting unit. Ask the stores manager to add you.",
+  operations_unavailable:"The stock service is not reachable. Your request was kept; try again.",
+  receipt_by_issuer_denied:"The person who issued the stock cannot also confirm its receipt.",
+  self_approval_denied:"A requester can never approve or reject their own request.",
+  short_reason_required:"Less arrived than was issued: say what is missing or damaged.",
+  stale_stock_balance:"The stock balance changed meanwhile. Reload and try again.",
+  stale_version:"Someone changed this request meanwhile. Reload it, then try again.",
+  stock_not_released:"This item is not released for use (for example quarantined).",
+  module_not_authorized:"Stores is not switched on for this hospital.",
+  csrf_denied:"Your session check failed. Reload the page and try again.",
+  route_denied:"Not available yet.",unsupported_filter:"Not available yet.",invalid_limit:"Not available yet."},
+ fr:{cancel_after_picking_denied:"Cette demande ne peut plus être annulée : la préparation a commencé.",
+  idempotency_collision:"Cette action a déjà été envoyée avec d’autres détails. Rechargez la demande et réessayez.",
+  insufficient_available_stock:"Le magasin n’a pas assez de stock utilisable pour cela.",
+  internal_error:"Le service des stocks n’a pas pu terminer. Rien n’a été modifié.",
+  invalid_reference:"Ce numéro de demande n’est pas valide.",
+  invalid_stock_request:"Des informations manquent ou ne sont pas valides. Vérifiez les articles, les quantités, la date et le motif.",
+  invalid_transition:"Cette étape n’est pas possible au statut actuel de la demande. Rechargez pour voir ce qui a changé.",
+  lot_expired:"Un lot a expiré. Annulez la préparation et préparez à nouveau.",
+  m22_medication_item_refused:"Les médicaments ne se demandent pas ici. Adressez-vous à la pharmacie.",
+  mortuary_or_resource_integrity_conflict:"Le registre des stocks a refusé cette modification. Rechargez et vérifiez la demande.",
+  not_found:"Cette demande est introuvable, ou vous ne pouvez pas la voir.",
+  not_unit_member:"Vous n’êtes pas membre de l’unité demandeuse de ce service. Demandez au responsable du magasin de vous ajouter.",
+  operations_unavailable:"Le service des stocks est injoignable. Votre saisie est conservée ; réessayez.",
+  receipt_by_issuer_denied:"La personne qui a servi le stock ne peut pas en confirmer la réception.",
+  self_approval_denied:"Un demandeur ne peut jamais approuver ni refuser sa propre demande.",
+  short_reason_required:"Il est arrivé moins que ce qui a été servi : indiquez ce qui manque ou est abîmé.",
+  stale_stock_balance:"Le solde du stock a changé entre-temps. Rechargez et réessayez.",
+  stale_version:"Quelqu’un a modifié cette demande entre-temps. Rechargez-la puis réessayez.",
+  stock_not_released:"Cet article n’est pas libéré pour l’usage (par exemple en quarantaine).",
+  module_not_authorized:"Le magasin n’est pas activé pour cet hôpital.",
+  csrf_denied:"La vérification de votre session a échoué. Rechargez la page et réessayez.",
+  route_denied:"Pas encore disponible.",unsupported_filter:"Pas encore disponible.",invalid_limit:"Pas encore disponible."},
+};
+export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code;
+
+export const TEXT={
+ en:{
+  // shared
+  stockRequests:"Stock requests",deptSub:(unit:string)=>`${unit} · requests sent to the stock office`,allUnits:"All my units",unit:"Department",
+  all:"All",search:"Search number, item or reason",searchList:"Search this list",of:(a:number,b:number)=>`${a} of ${b}`,
+  request:"Request",items:"Items",itemsCount:(n:number)=>n===1?"1 item":`${n} items`,neededBy:"Needed by",priority:"Priority",status:"Status",reason:"Reason",
+  open:"Open",previous:"Previous",next:"Next",page:(a:number,b:number)=>`Page ${a} of ${b}`,loading:"Loading…",reload:"Reload",tryAgain:"Try again",
+  notYet:"Not available yet",notYetList:"Not available yet: the stock request service is not connected.",
+  notYetAction:"Not available yet: this step is not connected.",
+  unavailable:"The stock service is not reachable.",denied:"You do not have access to stock requests.",login:"Sign in again to continue.",
+  noUnit:"You are not a member of any requesting unit. Ask the stores manager to add you.",
+  noRequests:"No stock requests yet. Use New request to ask the stock office for items.",noMatch:"No request matches this filter.",
+  newRequest:"New request",backToRequests:"Back to requests",raisedBy:(who:string,on:string)=>`raised by ${who} on ${on}`,unknownPerson:"—",
+  // form
+  newTitle:"New stock request",editTitle:(no:string)=>`Edit draft ${no}`,chooseItems:"Choose items",searchItems:"Search items",add:"Add",added:"Added",
+  remove:(name:string)=>`Remove ${name}`,inStock:(n:number)=>`${n} in stock`,noItem:"No item matches.",addFromList:"Add items from the list.",
+  requestCount:(n:number)=>`Request (${n})`,quantityOf:(name:string)=>`Quantity of ${name}`,
+  submitToOffice:"Submit to stock office",saveDraft:"Save draft",reorderOf:(no:string)=>`Copied from ${no}. Check the quantities and the date.`,
+  needUnit:"Choose the department.",needLine:"Add an item first.",onlyDraft:"Only a draft can be edited.",
+  // detail
+  editDraft:"Edit draft",submit:"Submit",confirmReceipt:"Confirm receipt",reorder:"Reorder",print:"Print",cancelRequest:"Cancel request",
+  cancelTitle:(no:string)=>`Cancel ${no}`,whyCancel:"Why is it cancelled?",confirmCancel:"Confirm cancellation",keep:"Keep the request",
+  receiptTitle:"Confirm receipt",receiptLead:"Count what arrived. If less than issued, give the reason.",
+  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} issued`,receivedOf:(name:string)=>`Received quantity of ${name}`,
+  shortReason:"Reason for short delivery",recordReceipt:"Record receipt",notYetBtn:"Not yet",
+  headTitle:"Head of department decision",headLead:"Approve to send it to the stock office, or reject it with a reason.",
+  headApprove:"Approve",headReject:"Reject",
+  facts:{neededBy:"Needed by",priority:"Priority",reason:"Reason"},
+  lineCols:["Item","Unit","Asked","Approved","Issued","Received"],timeline:"Timeline",noHistory:"Nothing recorded yet.",
+  // stock office
+  requestQueue:"Request queue",requestQueueSub:"Approved requests are picked first-expiry-first-out, then issued",
+  approvalQueue:"Approval queue",approvalQueueSub:"A requester can never approve their own request",
+  queueCols:["Request","Department","Needed by","Lines","Status",""],noQueue:"No requests",
+  urgent:"Urgent",backOrder:"Back-order",backOrderQty:(n:number)=>`Back-order ${n}`,
+  rowApprove:"Approve",rowPick:"Pick",rowIssue:"Issue",rowBackOrder:"Back-order",
+  approve:"Approve",reject:"Reject",pickFefo:"Pick (first expiry first)",issueToDept:"Issue to department",undoPick:"Undo pick",
+  createBackOrder:"Create back-order",requisition:"Requisition",pickList:"Pick list",issueNote:"Issue note",
+  steps:["Submitted","Approved","Picked","Issued","Receipt confirmed"],
+  officeLineCols:["Item","Asked","Approved","Available","Batches picked","Issued","Received"],linesTitle:"Lines",recordTitle:"Record",
+  kv:{reason:"Reason",head:"Head of department",approvedBy:"Approved by",approvalNote:"Note",issueNote:"Issue note",issuedBy:"Issued by",carriedBy:"Carried by",
+   receivedBy:"Received by",shortReason:"Short delivery",backOrder:"Back-order",rejection:"Rejection reason",cancelled:"Cancellation reason",
+   notRequired:"Not required by setting"},
+  approveTitle:(no:string)=>`Approve ${no}`,approveLead:"Change a quantity to approve less than asked.",
+  approveLine:(name:string,asked:number,avail:number|null)=>`${name} (asked ${asked}${avail===null?"":`, store has ${avail}`})`,
+  lineNote:"Note for this line (optional)",approveNote:"Reason (optional, give it when you reduce a quantity)",
+  rejectTitle:(no:string)=>`Reject ${no}`,rejectReason:"Reason (the department sees it)",
+  pickTitle:(no:string)=>`Pick ${no}`,pickLead:"Batches are chosen first-expiry-first-out. Expired, quarantined and recalled stock is never offered. A short line becomes a back-order.",
+  pickCols:["Item","Batch","Bin","Expires","Quantity"],noExpiry:"No expiry",nothingToPick:"Nothing usable to pick.",confirmPick:"Confirm pick",
+  backOrderLead:"The back-order stays on this record: pick what is still owed, then issue it.",
+  issueTitle:(no:string)=>`Issue ${no}`,issueLead:"Stock leaves the store now. The department then confirms what arrived.",carriedByField:"Carried by",issueBtn:"Issue",
+  undoTitle:"Undo the pick? The reserved batches go back to the shelf.",undoConfirm:"Undo pick",close:"Close",
+  done:{saved:"Draft saved",sent:"Request sent",cancelled:"Request cancelled",received:"Receipt confirmed",approved:"Approved",rejected:"Rejected",picked:"Picked",
+   undone:"Pick undone",issued:"Issued",head:"Decision recorded"},
+  // print
+  printTitle:"Stock request",pickTitlePrint:"Pick list",issueTitlePrint:"Issue note",printBack:"Back",printNow:"Print",
+  printFacts:{no:"Number",unit:"Department",by:"Requested by",date:"Date",needed:"Needed by",priority:"Priority",status:"Status",reason:"Reason",issueRef:"Issue note",carried:"Carried by"},
+  printCols:["Code","Item","Unit","Asked","Issued","Received"],pickPrintCols:["Code","Item","Batch","Bin","Expires","Quantity"],
+  signs:["Requester","Storekeeper","Received by"],
+ },
+ fr:{
+  stockRequests:"Demandes de stock",deptSub:(unit:string)=>`${unit} · demandes envoyées au magasin`,allUnits:"Toutes mes unités",unit:"Service",
+  all:"Toutes",search:"Rechercher un numéro, un article ou un motif",searchList:"Rechercher dans cette liste",of:(a:number,b:number)=>`${a} sur ${b}`,
+  request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,neededBy:"Pour le",priority:"Priorité",status:"Statut",reason:"Motif",
+  open:"Ouvrir",previous:"Précédent",next:"Suivant",page:(a:number,b:number)=>`Page ${a} sur ${b}`,loading:"Chargement…",reload:"Recharger",tryAgain:"Réessayer",
+  notYet:"Pas encore disponible",notYetList:"Pas encore disponible : le service des demandes de stock n’est pas connecté.",
+  notYetAction:"Pas encore disponible : cette étape n’est pas connectée.",
+  unavailable:"Le service des stocks est injoignable.",denied:"Vous n’avez pas accès aux demandes de stock.",login:"Reconnectez-vous pour continuer.",
+  noUnit:"Vous n’êtes membre d’aucune unité demandeuse. Demandez au responsable du magasin de vous ajouter.",
+  noRequests:"Aucune demande de stock. Utilisez Nouvelle demande pour demander des articles au magasin.",noMatch:"Aucune demande ne correspond à ce filtre.",
+  newRequest:"Nouvelle demande",backToRequests:"Retour aux demandes",raisedBy:(who:string,on:string)=>`faite par ${who} le ${on}`,unknownPerson:"—",
+  newTitle:"Nouvelle demande de stock",editTitle:(no:string)=>`Modifier le brouillon ${no}`,chooseItems:"Choisir les articles",searchItems:"Rechercher des articles",add:"Ajouter",added:"Ajouté",
+  remove:(name:string)=>`Retirer ${name}`,inStock:(n:number)=>`${n} en stock`,noItem:"Aucun article ne correspond.",addFromList:"Ajoutez des articles depuis la liste.",
+  requestCount:(n:number)=>`Demande (${n})`,quantityOf:(name:string)=>`Quantité de ${name}`,
+  submitToOffice:"Envoyer au magasin",saveDraft:"Enregistrer le brouillon",reorderOf:(no:string)=>`Copiée de ${no}. Vérifiez les quantités et la date.`,
+  needUnit:"Choisissez le service.",needLine:"Ajoutez d’abord un article.",onlyDraft:"Seul un brouillon peut être modifié.",
+  editDraft:"Modifier le brouillon",submit:"Envoyer",confirmReceipt:"Confirmer la réception",reorder:"Commander à nouveau",print:"Imprimer",cancelRequest:"Annuler la demande",
+  cancelTitle:(no:string)=>`Annuler ${no}`,whyCancel:"Pourquoi est-elle annulée ?",confirmCancel:"Confirmer l’annulation",keep:"Garder la demande",
+  receiptTitle:"Confirmer la réception",receiptLead:"Comptez ce qui est arrivé. S’il en manque, donnez le motif.",
+  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} servis`,receivedOf:(name:string)=>`Quantité reçue de ${name}`,
+  shortReason:"Motif de la livraison incomplète",recordReceipt:"Enregistrer la réception",notYetBtn:"Pas maintenant",
+  headTitle:"Décision du chef de service",headLead:"Approuvez pour l’envoyer au magasin, ou refusez-la avec un motif.",
+  headApprove:"Approuver",headReject:"Refuser",
+  facts:{neededBy:"Pour le",priority:"Priorité",reason:"Motif"},
+  lineCols:["Article","Unité","Demandé","Approuvé","Servi","Reçu"],timeline:"Historique",noHistory:"Rien d’enregistré pour l’instant.",
+  requestQueue:"File des demandes",requestQueueSub:"Les demandes approuvées sont préparées premier périmé, premier sorti, puis servies",
+  approvalQueue:"Demandes à approuver",approvalQueueSub:"Un demandeur ne peut jamais approuver sa propre demande",
+  queueCols:["Demande","Service","Pour le","Lignes","Statut",""],noQueue:"Aucune demande",
+  urgent:"Urgent",backOrder:"Reliquat",backOrderQty:(n:number)=>`Reliquat ${n}`,
+  rowApprove:"Approuver",rowPick:"Préparer",rowIssue:"Servir",rowBackOrder:"Reliquat",
+  approve:"Approuver",reject:"Refuser",pickFefo:"Préparer (premier périmé d’abord)",issueToDept:"Servir le service",undoPick:"Annuler la préparation",
+  createBackOrder:"Créer le reliquat",requisition:"Bon de demande",pickList:"Liste de préparation",issueNote:"Bon de sortie",
+  steps:["Envoyée","Approuvée","Préparée","Servie","Réception confirmée"],
+  officeLineCols:["Article","Demandé","Approuvé","Disponible","Lots préparés","Servi","Reçu"],linesTitle:"Lignes",recordTitle:"Dossier",
+  kv:{reason:"Motif",head:"Chef de service",approvedBy:"Approuvée par",approvalNote:"Note",issueNote:"Bon de sortie",issuedBy:"Servie par",carriedBy:"Transportée par",
+   receivedBy:"Reçue par",shortReason:"Livraison incomplète",backOrder:"Reliquat",rejection:"Motif du refus",cancelled:"Motif de l’annulation",
+   notRequired:"Non exigé par le paramètre"},
+  approveTitle:(no:string)=>`Approuver ${no}`,approveLead:"Modifiez une quantité pour approuver moins que demandé.",
+  approveLine:(name:string,asked:number,avail:number|null)=>`${name} (demandé ${asked}${avail===null?"":`, magasin ${avail}`})`,
+  lineNote:"Note pour cette ligne (facultatif)",approveNote:"Motif (facultatif, à donner si vous réduisez une quantité)",
+  rejectTitle:(no:string)=>`Refuser ${no}`,rejectReason:"Motif (le service le verra)",
+  pickTitle:(no:string)=>`Préparer ${no}`,pickLead:"Les lots sont choisis premier périmé, premier sorti. Le stock périmé, en quarantaine ou rappelé n’est jamais proposé. Une ligne incomplète devient un reliquat.",
+  pickCols:["Article","Lot","Emplacement","Péremption","Quantité"],noExpiry:"Sans péremption",nothingToPick:"Rien d’utilisable à préparer.",confirmPick:"Confirmer la préparation",
+  backOrderLead:"Le reliquat reste sur ce dossier : préparez ce qui est encore dû, puis servez-le.",
+  issueTitle:(no:string)=>`Servir ${no}`,issueLead:"Le stock quitte le magasin maintenant. Le service confirme ensuite ce qui est arrivé.",carriedByField:"Transporté par",issueBtn:"Servir",
+  undoTitle:"Annuler la préparation ? Les lots réservés retournent en rayon.",undoConfirm:"Annuler la préparation",close:"Fermer",
+  done:{saved:"Brouillon enregistré",sent:"Demande envoyée",cancelled:"Demande annulée",received:"Réception confirmée",approved:"Approuvée",rejected:"Refusée",picked:"Préparée",
+   undone:"Préparation annulée",issued:"Servie",head:"Décision enregistrée"},
+  printTitle:"Demande de stock",pickTitlePrint:"Liste de préparation",issueTitlePrint:"Bon de sortie",printBack:"Retour",printNow:"Imprimer",
+  printFacts:{no:"Numéro",unit:"Service",by:"Demandeur",date:"Date",needed:"Pour le",priority:"Priorité",status:"Statut",reason:"Motif",issueRef:"Bon de sortie",carried:"Transporté par"},
+  printCols:["Code","Article","Unité","Demandé","Servi","Reçu"],pickPrintCols:["Code","Article","Lot","Emplacement","Péremption","Quantité"],
+  signs:["Demandeur","Magasinier","Réceptionnaire"],
+ },
+};
+export type Text=(typeof TEXT)["en"];
+export const text=(lang:Lang):Text=>TEXT[lang];
