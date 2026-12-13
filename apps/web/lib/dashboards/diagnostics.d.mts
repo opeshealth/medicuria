@@ -7,7 +7,6 @@ export type Reads=Record<string,Read|{phase:"loading"}|undefined>;
 export type UrgentItem={id:string;tone:"urgent"|"warning";count:number;capped:boolean;target:string};
 export const DIAGNOSTICS_AREAS:Readonly<Record<string,DiagnosticsRole>>;
 export function diagnosticsRole(workArea:string|null|undefined,statuses:Record<string,string|undefined>|undefined):DiagnosticsRole|null;
-export function diagnosticsHomeArea(statuses:Record<string,string|undefined>|undefined,profileArea?:string|null):string|null;
 export const LAB_ORDER_STATUSES:readonly string[];
 export const BLOOD_STATES:readonly string[];
 export const SOURCES:Readonly<Record<DiagnosticsRole,Source[]>>;

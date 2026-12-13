@@ -4,6 +4,8 @@ import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+import roleNav from "../apps/web/lib/app-shell/role-nav.mjs";
+import {ownHomeArea,profileHome} from "../apps/web/lib/app-shell/role-profile.mjs";
 // The home of the shell under docs/ui/UI_RULES.md section 2: one role home ("My work") per role; the platform keeps a short list of starting tasks.
 const require=createRequire(import.meta.url),appRequire=createRequire(new URL("../apps/web/package.json",import.meta.url));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=require("typescript");
@@ -42,7 +44,8 @@ test("the workforce home is one role home, never a module directory or a list of
  for(const area of [undefined,"M27","M05","M10","M11","M01","M03","M19","M24"]){
   const html=render(everything,{},"workforce",area);
   assert.equal(count(html,/<h1[ >]/g),1,String(area)+" has one h1");
-  assert.match(html,/<h1 id="my-work">My work<\/h1>/);assert.equal(count(html,/data-role-home="true"/g),1,String(area)+" has one home");
+  // The laboratory home (the owner's approved drawing) keeps its one "My work" h1 visually hidden.
+  assert.match(html,/<h1 id="my-work"(?: class="visually-hidden")?>My work<\/h1>/);assert.equal(count(html,/data-role-home="true"/g),1,String(area)+" has one home");
   assert.match(html,/data-shell-home="workforce" data-my-work="true"/);
   assert.doesNotMatch(html,/class="task"|id="workspace-tasks"|id="workspace-overview"|Start a task|More starting tasks/,String(area));
   assert.doesNotMatch(html,/All screens|Module status summary|data-module=|>M\d{2}(?:-S\d{2})?<|[0-9]+ screens/,String(area));
@@ -104,12 +107,47 @@ test("each work area with a dedicated home opens that home, once, with links to 
   // A dedicated home is the whole home: the generic status rows are not shown under it.
   assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,area);
  }
- // Without a work area, or with one that has no home of its own, the same generic home is shown.
+ // A person whose role is unknown, without a work area or with one that has no home of its own, gets the same generic home.
  const generic=render(statuses);
  assert.match(generic,/data-role-dashboard/);assert.doesNotMatch(generic,/data-doctor-dashboard|data-nurse-home|data-diagnostics-home|data-triage-home|data-office-dashboard/);
  assert.equal(render(statuses,{},"workforce","unknown").replace(/ data-work-area="unknown"/,""),generic);
  // Signed out, a work area never opens its home.
  for(const area of ["M05","M10","M11","M03","M01"])assert.doesNotMatch(render(statuses,{signedIn:false},"workforce",area),/data-role-home|data-doctor-dashboard|data-nurse-home|data-diagnostics-home|data-triage-home|data-office-dashboard/);
+});
+test("without an area (where staff ID and PIN sign-in lands) a confirmed role gets its own area's home, exactly as the area page shows it",()=>{
+ const everything={...Object.fromEntries(allModules.map(m=>[m.id,"available"])),programmes:"available"};
+ const generic=render(everything);
+ // Every designed role and hospital job: My work equals /workforce?area=<its home area>.
+ for(const profile of Object.keys(roleNav.roles)){
+  const area=profileHome(profile);
+  assert.ok(allModules.some(m=>m.id===area)||area==="programmes"||area==="management",profile+" has a home area the server reports on, or the management board");
+  assert.equal(render(everything,{roleProfile:profile}),render(everything,{roleProfile:profile},"workforce",area),profile);
+ }
+ for(const [profile,marker] of [["JOB-NURSE",'data-nurse-home="ward"'],["R06",'data-nurse-home="ward"'],["R57",'data-nurse-home="ward"'],["JOB-WARDMANAGER",'data-nurse-home="charge"'],
+  ["JOB-DOCTOR","data-doctor-dashboard"],["R03","data-doctor-dashboard"],["R04","data-doctor-dashboard"],["JOB-TRIAGENURSE","data-triage-home"],
+  ["JOB-RECEPTIONIST",'data-office-dashboard="reception"'],["JOB-MEDICALRECORDSOFFICER",'data-office-dashboard="reception"'],["JOB-CASHIER",'data-office-dashboard="finance"'],
+  ["JOB-HROFFICER",'data-office-dashboard="hr"'],["JOB-STOREKEEPER",'data-office-dashboard="stores"'],["JOB-HOSPITALDIRECTOR",'data-office-dashboard="management"'],["JOB-ITADMINISTRATOR",'data-office-dashboard="sysadmin"'],
+  ["JOB-PHARMACIST",'data-diagnostics-home="pharmacy"']]){
+  const html=render(everything,{roleProfile:profile});
+  assert.equal(count(html,new RegExp(marker,"g")),1,profile);
+  assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,profile+": a dedicated home is the whole home");
+ }
+ // A role without a dedicated dashboard gets the generic home of its own area: its own worklist and page actions.
+ const mortuary=render(everything,{roleProfile:"JOB-MORTUARYATTENDANT"});
+ assert.match(mortuary,/data-work-area="M27"/);assert.match(mortuary,/<p class="homeRole">Mortuary<\/p>/);assert.match(pageActions(mortuary),/Record intake/);
+ // The role's own area must be open to this session; otherwise the general home stays, as for a role that is unknown.
+ for(const [profile,area] of [["JOB-NURSE","M10"],["JOB-DOCTOR","M05"],["JOB-RECEPTIONIST","M01"],["JOB-CASHIER","M19"],["JOB-MORTUARYATTENDANT","M27"],["R53","programmes"]])
+  for(const status of ["role","off","setup","unreachable","signin",undefined]){
+   const closed={...everything,[area]:status};
+   assert.equal(ownHomeArea(profile,closed),null,profile+" "+status);
+   assert.equal(render(closed,{roleProfile:profile}),render(closed),profile+" "+status);
+  }
+ assert.equal(render(everything,{roleProfile:null}),generic);assert.equal(render(everything,{roleProfile:"not-a-role"}),generic);
+ // An area that was asked for still wins; signed out, identity not set up and the platform home never take the role's area.
+ const asked=render(everything,{roleProfile:"JOB-NURSE"},"workforce","M27");
+ assert.match(asked,/data-work-area="M27"/);assert.doesNotMatch(asked,/data-nurse-home/);
+ for(const extra of [{signedIn:false},{identityReady:false}])assert.doesNotMatch(render(everything,{roleProfile:"JOB-NURSE",...extra}),/data-role-home|data-nurse-home|data-work-area/);
+ assert.equal(render(everything,{roleProfile:"JOB-ITADMINISTRATOR"},"platform"),render(everything,{},"platform"));
 });
 test("the generic home orders attention before the role's lists and claims nothing before they answer",()=>{
  const html=render({M11:"available",M13:"available"});
