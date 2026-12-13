@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T23:01:06+00:00",
-  "mainShaInspected": "bea127be2e264b757dc6763f99a9387293307ad2",
+  "generatedAtUtc": "2026-12-13T23:38:58+00:00",
+  "mainShaInspected": "6d67cdf5bd358a777adefb84da10e4d6052d3cc3",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -239,6 +239,14 @@
       "title": "feat(reception): reception workspace from the owner's drawing",
       "head": "8dbb005e1f66e3ffe0d780b357f79fa565f099cf",
       "branch": "claude/reception-from-drawing",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 659,
+      "title": "Drawn dashboards: doctor, nurse, reception, pharmacy, laboratory, cashier",
+      "head": "599e6d5854a941debec853b168dfc80a3f0f4fef",
+      "branch": "claude/drawn-dashboards",
       "base": "main",
       "draft": false
     }
