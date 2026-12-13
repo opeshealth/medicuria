@@ -79,7 +79,7 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
 function IncidentForm({lang,onBack}:{lang:Lang;onBack:()=>void}){
  const t=TEXT[lang];
  const part=(n:number,title:string,children:React.ReactNode)=><><div className={cx.gap10}/><Card icon={FileText} title={n+" · "+title} id={"inf-"+n}>{children}</Card></>;
- const f=(id:string,label:string,area?:boolean)=><Field id={id} label={label}>{area?<textarea id={id} className={cx.in} disabled aria-describedby="inf-why"/>:<input id={id} className={cx.in} disabled aria-describedby="inf-why"/>}</Field>;
+ const f=(id:string,label:string,area?:boolean)=><Field id={id} label={label}>{area?<textarea id={id} className={cx.in} aria-describedby="inf-why"/>:<input id={id} className={cx.in} aria-describedby="inf-why"/>}</Field>;
  return <>
   <header className={cx.head}><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn><span className={cx.headTile} aria-hidden="true"><Ic icon={OctagonAlert}/></span>
    <div className={cx.headText}><h1>{t.formTitle}</h1></div><span className={cx.headActs}><Btn icon={Save} why={t.noIncident}>{t.draft}</Btn></span></header>

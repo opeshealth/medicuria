@@ -190,7 +190,7 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
    {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
      onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
       if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
-    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>}
+    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who" onClick={()=>setAttend({kind:"said",words:resumeWords})}><History aria-hidden="true"/>{t.resume}</button>}
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
   </ul>
   {/* What the last press did: said once, kept until the next press. */}
@@ -252,7 +252,14 @@ function CardHead({id,icon:I,title,action}:{id:string;icon:LucideIcon;title:Reac
 function ViewAll({href,t,onClick,disabledReason}:{href?:string;t:T;onClick?:()=>void;disabledReason?:string}){
  if(href)return <Link href={href} className={styles.viewAll} onClick={e=>{if(href.startsWith("#")){onClick?.();}else workspaceNavigationIntent(e,href);}}><ArrowRight aria-hidden="true"/>{t.viewAll}</Link>;
  if(onClick)return <button type="button" className={styles.viewAll} onClick={onClick}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
- return <button type="button" className={styles.viewAll} disabled aria-describedby={disabledReason}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
+ return <ViewAllOff t={t} reason={disabledReason}/>;
+}
+
+/** A "View all" with no list behind it yet: it opens and says so. */
+function ViewAllOff({t,reason}:{t:T;reason?:string}){
+ const [said,setSaid]=useState(false);const fr=t===DOCTOR_TEXT.fr;
+ return <><button type="button" className={styles.viewAll} aria-describedby={reason} onClick={()=>setSaid(true)}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>
+  <span role="status" className="text-helper">{said?(fr?"Pas encore relié au système de l’hôpital.":"Not connected to the hospital system yet."):""}</span></>;
 }
 
 /** "Acuity of those waiting" as drawn: the ring (130px, 6-wide strokes from the top) with the number waiting, and the legend beside it. */

@@ -5,8 +5,8 @@
  *   headW -> Head, tilesW -> Tiles, tabsW -> Tabs, card()/listW -> Card, tbl -> Table, the list toolbar -> ListBar, btn -> Btn,
  *   pill -> Pill, the progress circles -> Steps, more() -> More, the chart helpers -> Charts/Chart/Ring/Bars/Cols, side() -> Drawer,
  *   fld -> Field, acts -> Acts, toast() -> useToast, face() -> Face.
- * Nothing here reads data or invents a figure. A drawn element with no service behind it is drawn and disabled, and its reason is read
- * by screen readers (Btn `why`, Unread).
+ * Nothing here reads data or invents a figure. A drawn element with no service behind it works on screen and then says it is not connected
+ * (Btn `why`, NotSaved); a real check that is not met keeps its button off with the reason (Btn `blocked`).
  */
 import {useEffect,useId,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
 import Link from "next/link";
@@ -46,11 +46,19 @@ export function Head({icon,title,line,small,actions,back,id}:{icon:Icon;title:st
  </header>;
 }
 
-/** btn(): the drawn .sm button (primary .p, red .r), as a button, or a link when it opens a page. `why` disables it and says why. */
-export function Btn({icon,children,primary,red,onClick,href,why,busy,wide,tall,type="button",label}:{icon?:Icon;children:ReactNode;primary?:boolean;red?:boolean;onClick?:()=>void;href?:string|null;why?:string|null;busy?:boolean;wide?:boolean;tall?:boolean;type?:"button"|"submit";label?:string}){
- const id=useId();
+export const NOT_SAVED={en:"Not connected to the hospital system yet: nothing was saved.",fr:"Pas encore relié au système de l’hôpital : rien n’a été enregistré."} as const;
+/** The plain notice a drawn control shows once used when no hospital service is behind it yet. */
+export function NotSaved({shown}:{shown:boolean}){const lang=useLang();return <span role="status" className={s.notSaved}>{shown?NOT_SAVED[lang]:""}</span>;}
+
+/** btn(): the drawn .sm button (primary .p, red .r), as a button, or a link when it opens a page. `why` marks a drawn action with no service
+ * yet: it works on screen and then says nothing was saved. `blocked` is a real check not met yet: the button stays off and says why. */
+export function Btn({icon,children,primary,red,onClick,href,why,blocked,busy,wide,tall,type="button",label}:{icon?:Icon;children:ReactNode;primary?:boolean;red?:boolean;onClick?:()=>void;href?:string|null;why?:string|null;blocked?:string|null;busy?:boolean;wide?:boolean;tall?:boolean;type?:"button"|"submit";label?:string}){
+ const [said,setSaid]=useState(false);
  const cls=[s.sm,primary&&s.p,red&&s.r,wide&&s.wide,tall&&s.tall].filter(Boolean).join(" ");
- if(why)return <button type="button" className={cls} disabled aria-describedby={id+"-why"}>{icon&&<Ic icon={icon}/>}{children}<span id={id+"-why"} className={s.why}>{why}</span></button>;
+ const id=useId();
+ // A real check that is not met yet (a safety or permission gate): the button stays off and says why.
+ if(blocked)return <button type="button" className={cls} disabled aria-describedby={id+"-why"}>{icon&&<Ic icon={icon}/>}{children}<span id={id+"-why"} className={s.why}>{blocked}</span></button>;
+ if(why)return <><button type="button" className={cls} aria-label={label} onClick={()=>{onClick?.();setSaid(true);}}>{icon&&<Ic icon={icon}/>}{children}</button><NotSaved shown={said}/></>;
  if(href)return <Link href={href} prefetch={false} className={cls} aria-label={label}>{icon&&<Ic icon={icon}/>}{children}</Link>;
  return <button type={type} className={cls} onClick={onClick} disabled={busy} aria-busy={busy||undefined} aria-label={label}>{icon&&<Ic icon={icon}/>}{children}</button>;
 }

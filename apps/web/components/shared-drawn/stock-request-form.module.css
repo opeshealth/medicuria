@@ -1,0 +1,25 @@
+/* The drawing's department "New stock request" form (<style id="ds-css">, #ds-root ... in 5-pharmacy.html and 2-doctor.html), copied:
+   #ds-root -> .root, .ds-x -> .x; colours through globals.css tokens only. */
+.root{background:var(--drawn-canvas);color:var(--drawn-ink);font:14px/1.45 var(--font-ui);text-align:left}
+.root *{box-sizing:border-box}
+.page{padding:20px;max-width:1280px;margin:0 auto}
+.root h1{font-size:22px;color:var(--navy);margin:0}.root h2{font-size:16px;color:var(--navy);margin:0 0 10px}.root p{margin:4px 0;color:var(--muted)}
+.root small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.i{width:18px;height:18px;flex:none}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.b.p{background:var(--navy);border-color:var(--navy);color:var(--surface)}.b.s{min-height:32px;padding:0 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.tab{min-height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--drawn-ink);font:13px var(--font-ui);cursor:pointer}
+.tab.on{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.in{display:block;width:100%;min-height:44px;margin:4px 0;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--drawn-ink);font:15px var(--font-ui)}
+.root label{display:block;font-weight:600;margin-top:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px}
+.empty{padding:18px;color:var(--muted);text-align:center}
+.alert{border:1px solid var(--danger-border);background:var(--danger-bg);color:var(--danger);border-radius:8px;padding:10px 12px;margin:8px 0}
+.note{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:8px;padding:10px 12px;margin:8px 0}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+.items{max-height:460px;overflow:auto}
+.root :is(button,input,select,textarea):focus-visible{outline:3px solid var(--link);outline-offset:1px}
+@media(max-width:767px){.page{padding:64px 12px 24px}.b,.tab{min-height:48px}.in{font-size:16px;min-height:48px}.two{grid-template-columns:minmax(0,1fr)}}

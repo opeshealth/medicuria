@@ -11,6 +11,7 @@
  * with the reason in this round; the page buttons open drawn screens not built yet and say so.
  */
 import {useEffect,useMemo,useState} from "react";
+import {DeathRecord,TheatreList} from "./DoctorMoreScreens";
 import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ChevronRight,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound} from "lucide-react";
 import {cachedGetJson} from "../../../../lib/request-cache.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -86,6 +87,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const visits=useMemo(()=>mine.data??[],[mine.data]);
  const [places,setPlaces]=useState<Record<string,Placement>>({});
  const [boards,setBoards]=useState<Record<string,BedRow[]|"unread">>({});
+ const [screen,setScreen]=useState<""|"theatre"|"death">("");
  useEffect(()=>{const c=new AbortController();
   for(const v of visits.slice(0,40))void cachedGetJson("/api/beds/proxy/placement/"+v.encounterId,{signal:c.signal,ttlMs:25000}).then(r=>{if(c.signal.aborted)return;
    const b=r.status===200&&r.body&&typeof r.body==="object"?r.body as Record<string,unknown>:null;
@@ -129,11 +131,13 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning} as const)[kind(x)]}</td>
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
+ if(screen==="theatre")return <TheatreList lang={lang} onBack={()=>setScreen("")}/>;
+ if(screen==="death")return <DeathRecord lang={lang} onBack={()=>setScreen("")}/>;
  if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}/><div className={cx.end}/></Page>;
  const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   <Links label={t.pageButtons}><Btn primary tall icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn></Links>
-  <Links label={t.pageButtons}><Btn icon={Scissors} why={t.notBuilt}>{t.theatre}</Btn><Btn icon={FileBadge} why={t.notBuilt}>{t.death}</Btn></Links>
+  <Links label={t.pageButtons}><Btn icon={Scissors} onClick={()=>setScreen("theatre")}>{t.theatre}</Btn><Btn icon={FileBadge} onClick={()=>setScreen("death")}>{t.death}</Btn></Links>
   <Links label={t.pageButtons}><Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn></Links>
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>}/>
   <Tiles label={t.tiles} items={[
@@ -184,7 +188,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
    <Detail lang={lang} rows={[[t.diagnosis,"—"],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,"—"],[t.nurse,"—"]]}/><span className={cx.why}>{t.noDetail}</span>
    <div className={cx.gap10}/>
-   <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} disabled aria-describedby="ip-why"/></Field>
+   <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} aria-describedby="ip-why"/></Field>
    <span id="ip-why" className={cx.why}>{t.notWired}</span>
    <Acts>
     <Btn primary icon={Check} why={t.notWired}>{t.saveRound}</Btn>
@@ -198,27 +202,27 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   {drawer?.kind==="bed"&&<Drawer title={drawer.ward+" · "+t.bedWord.replace("{b}",drawer.b.bed)} onClose={()=>setDrawer(null)} lang={lang}>
    <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
    {kind(drawer.b)==="occupied"&&drawer.b.patientId?<PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/>:<>
-    <Field id="ip-bp" label={t.patient}><select id="ip-bp" className={cx.in} disabled aria-describedby="ip-bwhy"><option>—</option></select></Field>
-    <Field id="ip-br" label={t.reason}><input id="ip-br" className={cx.in} disabled aria-describedby="ip-bwhy"/></Field><span id="ip-bwhy" className={cx.why}>{t.notWired}</span>
+    <Field id="ip-bp" label={t.patient}><select id="ip-bp" className={cx.in} aria-describedby="ip-bwhy"><option>—</option></select></Field>
+    <Field id="ip-br" label={t.reason}><input id="ip-br" className={cx.in} aria-describedby="ip-bwhy"/></Field><span id="ip-bwhy" className={cx.why}>{t.notWired}</span>
     <Acts><Btn primary icon={Bed} why={t.notWired}>{t.admitBed}</Btn>{kind(drawer.b)==="reserved"?<Btn icon={Bookmark} why={t.notWired}>{t.release}</Btn>:<Btn icon={Bookmark} why={t.notWired}>{t.reserve}</Btn>}<Btn icon={SprayCan} why={t.notWired}>{t.needsCleaning}</Btn></Acts></>}
   </Drawer>}
   {drawer?.kind==="admit"&&<Drawer title={t.admit} onClose={()=>setDrawer(null)} lang={lang}>
-   <Field id="ip-ap" label={t.patient}><select id="ip-ap" className={cx.in} disabled aria-describedby="ip-awhy"><option>—</option></select></Field>
+   <Field id="ip-ap" label={t.patient}><select id="ip-ap" className={cx.in} aria-describedby="ip-awhy"><option>—</option></select></Field>
    <Field id="ip-aw" label={t.ward}><select id="ip-aw" className={cx.in}>{(occupancy.data??[]).map(w=><option key={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
-   <Field id="ip-ar" label={t.reason}><input id="ip-ar" className={cx.in} disabled aria-describedby="ip-awhy"/></Field><span id="ip-awhy" className={cx.why}>{t.notWired}</span>
+   <Field id="ip-ar" label={t.reason}><input id="ip-ar" className={cx.in} aria-describedby="ip-awhy"/></Field><span id="ip-awhy" className={cx.why}>{t.notWired}</span>
    <Acts><Btn primary icon={Bed} why={t.notWired}>{t.request}</Btn></Acts>
   </Drawer>}
   {drawer?.kind==="transfer"&&<Drawer title={t.transfer+" "+name(drawer.v.patientId)} onClose={()=>setDrawer(null)} lang={lang}>
    <Field id="ip-tw" label={t.toWard}><select id="ip-tw" className={cx.in}>{(occupancy.data??[]).map(w=><option key={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
-   <Field id="ip-tb" label={t.bed}><select id="ip-tb" className={cx.in} disabled aria-describedby="ip-twhy"><option>—</option></select></Field>
-   <Field id="ip-tr" label={t.reason}><input id="ip-tr" className={cx.in} disabled aria-describedby="ip-twhy"/></Field><span id="ip-twhy" className={cx.why}>{t.notWired}</span>
+   <Field id="ip-tb" label={t.bed}><select id="ip-tb" className={cx.in} aria-describedby="ip-twhy"><option>—</option></select></Field>
+   <Field id="ip-tr" label={t.reason}><input id="ip-tr" className={cx.in} aria-describedby="ip-twhy"/></Field><span id="ip-twhy" className={cx.why}>{t.notWired}</span>
    <Acts><Btn primary icon={Check} why={t.notWired}>{t.doTransfer}</Btn></Acts>
   </Drawer>}
   {drawer?.kind==="discharge"&&<Drawer title={t.discharge+" "+name(drawer.v.patientId)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
    <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in}><option>{t.improved}</option><option>{t.unchanged}</option><option>{t.against}</option></select></Field>
-   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} disabled aria-describedby="ip-dwhy"/></Field>
-   <Field id="ip-dd" label={t.fuDate}><input id="ip-dd" type="date" className={cx.in} disabled aria-describedby="ip-dwhy"/></Field><span id="ip-dwhy" className={cx.why}>{t.notWired}</span>
+   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} aria-describedby="ip-dwhy"/></Field>
+   <Field id="ip-dd" label={t.fuDate}><input id="ip-dd" type="date" className={cx.in} aria-describedby="ip-dwhy"/></Field><span id="ip-dwhy" className={cx.why}>{t.notWired}</span>
    <Acts><Btn primary icon={Check} why={t.notWired}>{t.sign}</Btn></Acts>
   </Drawer>}
  </Page>;

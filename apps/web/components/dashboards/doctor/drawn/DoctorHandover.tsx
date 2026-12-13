@@ -163,7 +163,7 @@ function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lan
     <label className={cx.f}><input type="checkbox" checked={readIds.has(h.id)} onChange={e=>setRead(p=>{const n=new Set(p);if(e.target.checked)n.add(h.id);else n.delete(h.id);return n;})}/> {t.understood}</label>
    </Card></div>)}
   <div className={cx.gap10}/>
-  <Card icon={MessageCircleQuestion} title={t.questions} id="ho-q"><div className={cx.bar}><input className={cx.in} aria-label={t.questions} disabled/><Btn icon={Send} why={t.noAsk}>{t.ask}</Btn></div></Card>
+  <Card icon={MessageCircleQuestion} title={t.questions} id="ho-q"><div className={cx.bar}><input className={cx.in} aria-label={t.questions}/><Btn icon={Send} why={t.noAsk}>{t.ask}</Btn></div></Card>
   <div className={cx.gap10}/>
   <Card icon={NotebookText} title={t.history} id="ho-h"><ol className={cx.lines}>
    <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{fill(t.wrote,{n:name(group.by)})}</span></li>
@@ -215,11 +215,11 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    <span className={cx.headActs}><Btn icon={Save} onClick={()=>setNotice(t.draftKept)}>{t.saveDraft}</Btn></span></header>
   <Card icon={Users} title={t.shiftReceiver} id="hw-shift">
    <div className={cx.grid2}>
-    <Field id="hw-shift-s" label={t.shift}><select id="hw-shift-s" className={cx.in} disabled aria-describedby="hw-why"><option>{t.dayNight}</option><option>{t.nightDay}</option></select></Field>
-    <Field id="hw-ward" label={t.ward}><select id="hw-ward" className={cx.in} disabled aria-describedby="hw-why"><option>—</option></select></Field>
+    <Field id="hw-shift-s" label={t.shift}><select id="hw-shift-s" className={cx.in} aria-describedby="hw-why"><option>{t.dayNight}</option><option>{t.nightDay}</option></select></Field>
+    <Field id="hw-ward" label={t.ward}><select id="hw-ward" className={cx.in} aria-describedby="hw-why"><option>—</option></select></Field>
     <Field id="hw-to" label={t.handTo}><select id="hw-to" className={cx.in} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(p=><option key={p.userRef!} value={p.userRef!}>{p.displayName}</option>)}</select></Field>
    </div>
-   <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} disabled aria-describedby="hw-why"/></Field>
+   <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} aria-describedby="hw-why"/></Field>
    <span id="hw-why" className={cx.why}>{t.noShift}</span>
   </Card>
   <Unread phase={visits.phase} lang={lang} what={t.mineWhat}/>
@@ -228,14 +228,14 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     <div className={cx.bar}><PatientWho who={who[v.patientId]} lang={lang}/><span className={cx.showing}/>
      <label className={cx.f}><input type="checkbox" checked={x.include} onChange={e=>set(v.encounterId,"include",e.target.checked)}/> {t.include}</label>
      <span role="radiogroup" aria-label={t.unstableOne+" / "+t.watch+" / "+t.stable} aria-describedby={id+"-st"} className={cx.rowActs}>
-      {[t.unstableOne,t.watch,t.stable].map(w=><label key={w} className={cx.f}><input type="radio" name={id+"-st"} disabled/> {w}</label>)}</span>
+      {[t.unstableOne,t.watch,t.stable].map(w=><label key={w} className={cx.f}><input type="radio" name={id+"-st"}/> {w}</label>)}</span>
      <span id={id+"-st"} className={cx.why}>{t.noStability}</span></div>
     <Field id={id+"-s"} label={t.situationReq}><textarea id={id+"-s"} className={cx.in} value={x.s} onChange={e=>set(v.encounterId,"s",e.target.value)}/></Field>
     <Field id={id+"-b"} label={t.backgroundL}><textarea id={id+"-b"} className={cx.in} value={x.b} onChange={e=>set(v.encounterId,"b",e.target.value)}/></Field>
     <Field id={id+"-a"} label={t.assessmentL}><textarea id={id+"-a"} className={cx.in} value={x.a} onChange={e=>set(v.encounterId,"a",e.target.value)}/></Field>
     <Field id={id+"-r"} label={t.whatReq}><textarea id={id+"-r"} className={cx.in} value={x.r} onChange={e=>set(v.encounterId,"r",e.target.value)}/></Field>
-    <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
-    <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
+    <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} aria-describedby={id+"-td"}/></Field>
+    <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} aria-describedby={id+"-td"}/></Field>
     <span id={id+"-td"} className={cx.why}>{t.noTodo}</span>
    </Card></div>;})}
   {error&&<p className={cx.note} role="alert">{error}</p>}

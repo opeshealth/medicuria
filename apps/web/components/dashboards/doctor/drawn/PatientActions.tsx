@@ -164,7 +164,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
      <label><input type="checkbox" checked={v.cleared} onChange={e=>setV(s=>({...s,cleared:e.target.checked}))}/> {dup.length?t.cleared:t.clearedNone}</label></>}
    </fieldset>
    <div className={cx.full}><Err text={failure}/><Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn>
-    <Btn primary type="submit" icon={UserPlus} busy={busy} why={!Array.isArray(dup)||!v.cleared?t.dupNote:null}>{t.register}</Btn></Acts></div>
+    <Btn primary type="submit" icon={UserPlus} busy={busy} blocked={!Array.isArray(dup)||!v.cleared?t.dupNote:null}>{t.register}</Btn></Acts></div>
   </form>}
  </Drawer>;
 }
@@ -179,7 +179,7 @@ export function RecordDrawer({lang,patients,onClose}:{lang:Lang;patients:readonl
   <p>{t.recordNote}</p>
   <Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn>
    {patient?<Link href={href} className={cx.sm+" "+cx.p} onClick={e=>{workspaceNavigationIntent(e,href);handOffActivePatient({patient,target:"care-chart"});}}><FileHeart aria-hidden="true"/>{t.openRecord}</Link>
-    :<Btn primary icon={FileHeart} why={t.choose}>{t.openRecord}</Btn>}</Acts>
+    :<Btn primary icon={FileHeart} blocked={t.choose}>{t.openRecord}</Btn>}</Acts>
  </Drawer>;
 }
 
@@ -208,7 +208,7 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
    <label className={cx.full}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>
    <div className={cx.full}><Err text={error}/>
     {confirming?<><p role="alert">{t.confirm}</p><Acts><Btn icon={X} onClick={()=>setConfirming(false)}>{t.cancel}</Btn><Btn red icon={Check} busy={busy} onClick={()=>void activate()}>{t.confirmYes}</Btn></Acts></>
-     :<Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn><Btn red type="submit" icon={LockOpen} why={Array.isArray(perms)&&perms.length===0?t.noPerms:null}>{t.activate}</Btn></Acts>}
+     :<Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn><Btn red type="submit" icon={LockOpen} blocked={Array.isArray(perms)&&perms.length===0?t.noPerms:null}>{t.activate}</Btn></Acts>}
    </div>
   </form>
  </Drawer>;

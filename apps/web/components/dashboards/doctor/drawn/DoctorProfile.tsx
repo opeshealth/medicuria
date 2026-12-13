@@ -21,7 +21,8 @@ import type {Pay} from "../../../profile/MyPay";
 import {DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule} from "./ProfileTabs";
 import {COPY,day,label,LoadFailure,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import {useJsonRead} from "../DrawnMore";
-import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
+import {Btn,Drawer,Ic,NOT_SAVED,Page,Pill,cx,type Lang} from "./Kit";
+import {MobileProfile} from "./DoctorMoreScreens";
 import p from "./profile.module.css";
 
 type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
@@ -93,6 +94,7 @@ export function DoctorProfile(){
  const [editing,setEditing]=useState(false);
  const [asking,setAsking]=useState(false);
  const [notice,setNotice]=useState("");
+ const [mobile,setMobile]=useState(false);
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{const control=new AbortController();
   void call<Mine>("GET","me/profile",{signal:control.signal}).then(r=>{if(!control.signal.aborted)setState(r);});
@@ -110,7 +112,7 @@ export function DoctorProfile(){
  const has=(...v:(string|null|undefined)[])=>v.some(Boolean)?t.onFile:t.notRecorded;
  const creds=(data?.credentials??[]).filter(x=>x.status!=="WITHDRAWN");
  const contract=data?.pay?.contract??null;
- const choose=(on:boolean,label:string,onClick?:()=>void,why?:string)=><button type="button" aria-pressed={on} onClick={onClick} disabled={!onClick} aria-describedby={why?"dp-prefs-why":undefined}>{label}</button>;
+ const choose=(on:boolean,label:string,onClick?:()=>void,why?:string)=><button type="button" aria-pressed={on} onClick={onClick??(()=>setNotice(NOT_SAVED[L]))} aria-describedby={why?"dp-prefs-why":undefined}>{label}</button>;
 
  const head=<>
   <div className={p.links} role="group" aria-label={t.parts}>
@@ -161,6 +163,8 @@ export function DoctorProfile(){
    <Missing why={t.sessionsWhy}/>
   </Sheet>};
  const move=(i:number)=>{const k=TAB_ORDER[(i+TAB_ORDER.length)%TAB_ORDER.length];setTab(k);document.getElementById("dp-tab-"+k)?.focus();};
+ if(mobile&&emp)return <MobileProfile lang={L} onBack={()=>setMobile(false)} facts={{name:[emp.givenName,emp.familyName].filter(Boolean).join(" "),role:[emp.positionTitle,emp.departmentName].filter(Boolean).join(" · "),
+  staffId:staffId??null,onDuty,licenceActive:hasActiveLicence(data?.credentials??[],today),hospital:hospital.values.hospitalName??"",qr,validTo:null}}/>;
  return <Page data-drawn-doctor="profile">
   {head}
   {notice&&<p role="status">{notice}</p>}
@@ -175,7 +179,7 @@ export function DoctorProfile(){
    </div>
    <span className={p.spring}/>
    {qr&&<span className={p.verify}><img src={qr} alt={t.qr+" "+staffId}/><small>{t.verify}</small></span>}
-   <span className={p.links}><Btn icon={Smartphone} why={t.mobileWhy}>{t.mobile}</Btn><Btn icon={LogOut} onClick={()=>ask("medicuria:sign-out-request")}>{t.signOut}</Btn></span>
+   <span className={p.links}><Btn icon={Smartphone} onClick={()=>setMobile(true)}>{t.mobile}</Btn><Btn icon={LogOut} onClick={()=>ask("medicuria:sign-out-request")}>{t.signOut}</Btn></span>
   </section>
   <div className={p.tabs} role="tablist" aria-label={t.parts}>
    {TAB_ORDER.map((k,i)=><button key={k} type="button" role="tab" id={"dp-tab-"+k} className={p.tab} aria-selected={tab===k} aria-controls="dp-panel" tabIndex={tab===k?0:-1}

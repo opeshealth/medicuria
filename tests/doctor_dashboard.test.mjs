@@ -301,7 +301,7 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.ok(actions.indexOf("Attend next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
  assert.match(actions,/class="button-primary bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Attend next patient is the primary and is enabled");
  assert.match(actions,/Next: Name not available|Next: patient No\. 7/,"the next patient is said before pressing");
- assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
+ assert.match(actions,/<button type="button" class="button-secondary bigAction" data-doctor-resume="true"(?![^>]*disabled)[^>]*>[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here: the button stays on and says so");
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
  assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
  assert.match(tiles,/Awaiting investigations<\/h3><p class="tileNone" data-not-connected="">No count yet<\/p>/,"no API: one short line, never a zero and never a banner");

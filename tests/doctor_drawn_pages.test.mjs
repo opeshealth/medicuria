@@ -67,8 +67,13 @@ test("a figure is read or says it is not connected; a missing backend is drawn, 
   assert.doesNotMatch(src,/Math\.random|faker|MC-00\d{3}/,f+" invents no data");
  }
  const kit=read(DIR+"/Kit.tsx");
- assert.match(kit,/if\(why\)return <button type="button" className=\{cls\} disabled aria-describedby=\{id\+"-why"\}>/,"a button with a reason is disabled, and its reason is read by screen readers");
- for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx","DoctorStockRequests.tsx"])assert.match(read(DIR+"/"+f),/why=\{t\.no[A-Za-z]+\}/,f);
+ assert.match(kit,/if\(why\)return <><button type="button" className=\{cls\} aria-label=\{label\} onClick=\{\(\)=>\{onClick\?\.\(\);setSaid\(true\);\}\}>/,"a drawn action with no service is on, and says it is not connected once used");
+ assert.match(kit,/Not connected to the hospital system yet: nothing was saved\./);assert.match(kit,/Pas encore relié au système de l’hôpital : rien n’a été enregistré\./);
+ assert.match(kit,/if\(blocked\)return <button type="button" className=\{cls\} disabled aria-describedby=\{id\+"-why"\}>/,"a real check not met keeps the button off, with its reason read by screen readers");
+ for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx"])assert.match(read(DIR+"/"+f),/why=\{t\.no[A-Za-z]+\}/,f);
+ assert.match(read(DIR+"/DoctorStockRequests.tsx"),/onClick=\{\(\)=>setForm\(true\)\}/,"New request opens the drawn form");
+ assert.match(read(DIR+"/DoctorInpatients.tsx"),/setScreen\("theatre"\)[\s\S]*setScreen\("death"\)/,"Theatre list and Death record open their drawn screens");
+ assert.match(read(DIR+"/DoctorProfile.tsx"),/onClick=\{\(\)=>setMobile\(true\)\}/,"Mobile view opens the drawn phones");
 });
 
 test("commands reuse the existing services with one command id per action",()=>{

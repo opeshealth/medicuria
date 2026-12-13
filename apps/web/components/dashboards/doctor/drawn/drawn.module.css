@@ -234,3 +234,6 @@ form.card{padding:20px}
 /* AGENTS.md section 6: phone controls are 48px. */
 @media(max-width:767px){.sm.sm,.tab.tab,.in.in{min-height:48px}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.tab,.sm,.step{border-color:CanvasText}}
+
+/* enable-doctor-pages: the "not connected" notice */
+.notSaved{flex-basis:100%;font-size:12px;color:var(--muted)}.notSaved:empty{display:none}

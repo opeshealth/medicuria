@@ -78,7 +78,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    <span id="nt-prefs" className={cx.why}>{t.noPrefs}</span>
    <ul className={cx.lines}>
     <li className={cx.line}><input type="checkbox" checked disabled aria-label={t.always}/><span><b className={cx.n}>{t.always}</b><small>{t.alwaysLine}</small></span></li>
-    {[t.results,t.imaging,t.patients,t.appointments,t.stock].map(k=><li key={k} className={cx.line}><input type="checkbox" disabled aria-describedby="nt-prefs" aria-label={k}/><span><b className={cx.n}>{k}</b><small>{fill(t.ordinary,{k:k.toLocaleLowerCase()})}</small></span></li>)}
+    {[t.results,t.imaging,t.patients,t.appointments,t.stock].map(k=><li key={k} className={cx.line}><input type="checkbox" aria-describedby="nt-prefs" aria-label={k}/><span><b className={cx.n}>{k}</b><small>{fill(t.ordinary,{k:k.toLocaleLowerCase()})}</small></span></li>)}
    </ul>
   </Card><div className={cx.end}/></Page>;
  return <Page data-drawn-doctor="notifications">{head}
@@ -86,7 +86,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:Bell,count:ready?items.length:null},{key:"unread",label:t.unread,icon:Bell,count:ready?items.filter(i=>!i.read).length:null},
    {key:"action",label:t.action,icon:Bell},{key:"urgent",label:t.urgent,icon:Bell,count:ready?items.filter(urgent).length:null},{key:"read",label:t.read,icon:Bell,count:ready?items.filter(i=>i.read).length:null}]}/>
   <div className={cx.bar}>
-   <label className={cx.f}>{t.types} <select className={cx.in} disabled aria-describedby="nt-notype"><option>{t.allTypes}</option><option>{t.results}</option><option>{t.imaging}</option><option>{t.patients}</option><option>{t.appointments}</option></select></label>
+   <label className={cx.f}>{t.types} <select className={cx.in} aria-describedby="nt-notype"><option>{t.allTypes}</option><option>{t.results}</option><option>{t.imaging}</option><option>{t.patients}</option><option>{t.appointments}</option></select></label>
    <span id="nt-notype" className={cx.why}>{t.noType}</span>
    <label className={cx.f}>{t.dates} <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
   </div>

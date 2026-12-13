@@ -178,7 +178,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   {error&&<p className={cx.note} role="alert">{error}</p>}
   <div className={cx.gap10}/>
   <h3 className={cx.chartTitle}><Ic icon={MessageSquare}/>{t.comments}</h3><small>{t.noComments}</small>
-  <div className={cx.bar}><input className={cx.in} aria-label={t.comments} disabled/><Btn primary icon={Send} why={t.noComment}>{t.add}</Btn></div>
+  <div className={cx.bar}><input className={cx.in} aria-label={t.comments}/><Btn primary icon={Send} why={t.noComment}>{t.add}</Btn></div>
   <h3 className={cx.chartTitle}><Ic icon={History}/>{t.history}</h3>
   <ol className={cx.lines}>{events.slice().reverse().map(e=><li key={String(e.seq)} className={cx.line}><b>{s(e.at)?showTime(s(e.at),{part:"time"}):"—"}</b><span>{evWords(e)}</span></li>)}</ol>
   {open&&<><div className={cx.gap10}/>
@@ -206,9 +206,9 @@ function NewTask({lang,who,people,onClose}:{lang:Lang;who:ReturnType<typeof useP
   <Field id="nt-ins" label={t.instructions}><textarea id="nt-ins" className={cx.in}/></Field>
   <Field id="nt-pt" label={t.patientOpt}><select id="nt-pt" className={cx.in}><option>{t.noPatient}</option>{patients.map(([id,w])=><option key={id} value={id}>{patientLabel({...w,age:null},lang)}</option>)}</select></Field>
   <Field id="nt-to" label={t.giveTo}><select id="nt-to" className={cx.in}>{people.map(p=><option key={p}>{p}</option>)}</select></Field>
-  <Field id="nt-often" label={t.howOften}><select id="nt-often" className={cx.in} disabled aria-describedby="nt-why"><option>{t.once}</option></select></Field>
-  <Field id="nt-first" label={t.firstTime}><select id="nt-first" className={cx.in} disabled aria-describedby="nt-why"><option>—</option></select></Field>
-  <Field id="nt-times" label={t.times}><select id="nt-times" className={cx.in} disabled aria-describedby="nt-why"><option>1</option></select></Field>
+  <Field id="nt-often" label={t.howOften}><select id="nt-often" className={cx.in} aria-describedby="nt-why"><option>{t.once}</option></select></Field>
+  <Field id="nt-first" label={t.firstTime}><select id="nt-first" className={cx.in} aria-describedby="nt-why"><option>—</option></select></Field>
+  <Field id="nt-times" label={t.times}><select id="nt-times" className={cx.in} aria-describedby="nt-why"><option>1</option></select></Field>
   <Field id="nt-pri" label={t.priority}><select id="nt-pri" className={cx.in}><option>{t.routine}</option><option>{t.urgent}</option></select></Field>
   <span id="nt-why" className={cx.why}>{t.noRepeat}</span>
   <Acts><Btn primary icon={Check} why={t.noTaskService}>{t.assign}</Btn></Acts>
