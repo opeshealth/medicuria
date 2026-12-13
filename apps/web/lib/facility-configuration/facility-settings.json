@@ -666,6 +666,59 @@
   }
  },
  {
+  "key": "workflowRules.notes.signing_requires_second_review",
+  "module": "M05",
+  "labelEn": "A second clinician reviews a note before its author signs it",
+  "labelFr": "Un second clinicien relit une note avant que son auteur la signe",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/notes.signing_requires_second_review",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner drawing 2026-12-13 (\"Sign and finish\"; every check is a hospital setting): Off (default): the author signs their own note alone, straight from the draft; the note records that it was signed alone. On: a note is signed only after another clinician has reviewed it and marked it ready to sign. Industry-standard basis: single-author signing of one's own note is the norm in outpatient EMRs; a mandatory second review is an optional governance choice. The signing privilege (professional-authority registry) is needed in both cases.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off: the doctor signs their own note alone (Sign and finish). On: the note goes to a second clinician for review and is signed by its author only after that clinician marks it ready. The signing privilege is needed either way.",
+  "helpFr": "Désactivé : le médecin signe seul sa propre note (Signer et terminer). Activé : la note est relue par un second clinicien et n'est signée par son auteur qu'une fois marquée prête par ce clinicien. Le privilège de signature est exigé dans les deux cas.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "notes_signing_requires_second_review",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "notes.signing_requires_second_review"
+    }
+   }
+  }
+ },
+ {
   "key": "m06.observationPolicy",
   "module": "M06",
   "labelEn": "Observation plausibility policy",

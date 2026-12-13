@@ -28,13 +28,19 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 ## Main workflows
 
 - Life cycle: draft → signed → amended; entered-in-error branch; signed content preserved.
-- Draft and review before signing; signatures preserve original content; corrections use linked amendments, never silent overwrite.
+- By default the author signs their own note straight from the draft ("Sign and finish"). A hospital that wants a second review switches on `workflowRules.notes.signing_requires_second_review`; then another clinician reviews the note and marks it ready before the author signs. Signatures preserve original content; corrections use linked amendments, never silent overwrite.
 - A signed note is never overwritten; a correction is a linked amendment and the original stays.
 - Signing needs a signing privilege; the list of privilege codes that may sign is a setting.
 
 ## Settings
 
-No setting is registered for this module yet.
+Registered settings:
+
+| Setting | Default | Where | Effect |
+|---|---|---|---|
+| `workflowRules.notes.signing_requires_second_review` (rule `notes.signing_requires_second_review`) | Off | Hospital settings, workflow rules (facility configuration); clinical-core V509, `WorkflowRule` | Off: the author signs their own draft alone, and the note records that it was signed alone (`singleAuthorSigned`, part of the audited state digest). On: `note.sign` from a draft is refused (409 `state_conflict`); the note is signed only after `note.request_review` to another clinician and that clinician's `note.ready_to_sign`. The review path works in both modes. |
+
+Choice and basis (2026-12-13): the owner's drawing shows the doctor finishing a consultation with "Sign and finish", without a second person. Single-author signing of one's own note is the norm in outpatient EMRs; a mandatory second review is an optional governance choice of the hospital, so it is a setting with the default off. It does not replace the signing privilege: `note.sign` still needs a current grant in the professional-authority registry for one of the codes in `MEDICURIA_NOTE_SIGNING_CODES` in both modes. The rule is read in the transaction that writes the signature; if it cannot be read, a draft is not signed. Notes live inside the encrypted case snapshot, so the database has no note columns to put a CHECK on; the decision is stamped on the note inside the hash-chained audit state instead.
 
 Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
 

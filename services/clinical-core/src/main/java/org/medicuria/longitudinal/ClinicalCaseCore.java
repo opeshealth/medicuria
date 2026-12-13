@@ -56,13 +56,16 @@ public final class ClinicalCaseCore {
         public UUID reviewer, signer, cosigner;
         public Instant signedAt, cosignedAt;
         public boolean requiresCosign=false, confidential=false;
+        /** True when the author signed the note alone, straight from the draft, because the facility rule notes.signing_requires_second_review was off
+         *  at that moment (V509). False for a note signed after another clinician's review, and for every note signed before the rule existed. */
+        public boolean singleAuthorSigned=false;
         public Note(UUID id,UUID author,UUID parent){this.id=id;this.author=author;this.parent=parent;}
         public Note(Note n) {this(n.id,n.author,n.parent);status=n.status;title=n.title;body=n.body;
             reviewComment=n.reviewComment;errorReason=n.errorReason;sections.putAll(n.sections);
             diagnosisCodes.addAll(n.diagnosisCodes);problemLabels.putAll(n.problemLabels);
             references.addAll(n.references);reviewer=n.reviewer;signer=n.signer;cosigner=n.cosigner;
             signedAt=n.signedAt;cosignedAt=n.cosignedAt;requiresCosign=n.requiresCosign;
-            confidential=n.confidential;}
+            confidential=n.confidential;singleAuthorSigned=n.singleAuthorSigned;}
         public boolean isImmutable(){return status==Status.SIGNED||status==Status.AMENDED||status==Status.ENTERED_IN_ERROR;}
     }
     public static final class Observation {
@@ -204,6 +207,8 @@ public final class ClinicalCaseCore {
             n.diagnosisCodes.stream().sorted().forEach(x->encode(b,"diagnosis",x));
             new TreeMap<>(n.problemLabels).forEach((k,v)->encode(b,"problem",k,v));
             n.references.forEach(x->encode(b,"reference",x));
+            // Encoded only when set, so the digest of every state recorded before V509 (where it is always false) is unchanged.
+            if(n.singleAuthorSigned)encode(b,"single-author-signed");
         });
         s.observations.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e->{Observation o=e.getValue();
             encode(b,"observation",o.id,o.author,o.replaces,o.code,o.unit,o.value,o.kind,o.measuredAt,

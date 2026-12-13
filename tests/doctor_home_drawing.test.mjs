@@ -61,10 +61,11 @@ test("the home is the drawing and nothing else: the lists and notes to sign are 
  }
 });
 
-test("the doctor's lists live on the encounter worklist and notes to sign on clinical documents",()=>{
+test("the doctor's lists live on the encounter worklist; clinical documents show the drawn documents only",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/if\(screenId==="M04-S01"\)return physician\?<TabbedScreenStack tabs=\{\[\s*\{id:"mine"[^\n]*content:<DoctorWorklists state=\{shellState\}\/>\},\s*\{id:"worklist"[^\n]*content:<EncounterWorklist\/>\}/);
- assert.match(page,/\{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state=\{shellState\} only="notes"\/>\}/);
+ assert.doesNotMatch(page,/labelEn:"Notes to sign"/,"owner order 13 December 2026: no Notes to sign tab for the doctor");
+ assert.match(page,/if\(screenId==="M31-S04"\)return <ClinicalDocuments\/>;/);
  const lists=read("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
  assert.match(lists,/if\(only==="notes"\)return <div className=\{styles\.extras\}[^>]*>\{panels\.notes\}<\/div>;/);
  assert.match(lists,/get\("list"\);if\(list==="mine"\)/,"?list=mine and ?list=needs open their list");

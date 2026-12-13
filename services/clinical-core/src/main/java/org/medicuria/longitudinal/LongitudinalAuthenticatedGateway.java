@@ -1,5 +1,7 @@
 package org.medicuria.longitudinal;
 
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 import org.medicuria.security.ClinicalAccessPolicy;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.security.TrustedClinicalAccessEvidence;
@@ -146,6 +148,18 @@ public final class LongitudinalAuthenticatedGateway {
        !Set.of("observation.timeline","observation.correction_lineage").contains(op))return "observation.write";
     throw new IllegalArgumentException("unsupported clinical action");
   }
+  /**
+   * The facility's workflow rule notes.signing_requires_second_review (V509), read on the writing transaction's own scoped connection, so the value
+   * that decides a signature is the one in force when it commits. A store without a database (unit tests) uses the catalogue default. A rule that
+   * cannot be read counts as on: an outage never lets a note be signed without the review a hospital asked for.
+   */
+  private static boolean secondReviewRequired(Persistence.Tx tx,TrustedAccessContext identity){
+    WorkflowRule rule=WorkflowRule.NOTES_SIGNING_REQUIRES_SECOND_REVIEW;
+    java.sql.Connection writing=tx==null?null:tx.connection();
+    if(writing==null)return rule.defaultOn();
+    try{return WorkflowRules.on(writing,identity,rule);}
+    catch(java.sql.SQLException|RuntimeException unreadable){return true;}
+  }
   public Result command(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,Command command,
                         String operation,Map<String,String> inputs,Instant serverNow){
     Objects.requireNonNull(command);Objects.requireNonNull(inputs);
@@ -160,7 +174,7 @@ public final class LongitudinalAuthenticatedGateway {
       // Asked again where the revision is written, so a privilege withdrawn since the first check cannot sign.
       return NoteActions.run(core,scope,actor,command,operation,inputs,tx->{
         if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
-      });
+      },tx->secondReviewRequired(tx,identity));
     }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }

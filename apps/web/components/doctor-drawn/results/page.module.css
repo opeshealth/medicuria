@@ -1,0 +1,116 @@
+/*
+ * Copied from the drawing D:\Medicuria-drawings\2-doctor.html, values unchanged except the AGENTS.md section 6 control sizes (marked "AGENTS 6"):
+ *  - <GAP4> page header (.g4head, .g4tile, h1 23px), section header (.g4card with the 32px icon square), table headers (#F3F5F7, #073656);
+ *  - <DOCX> lists (search 260px × 38px, "Showing", 8 rows a page), flat charts (box, ring, bars, colours C) and the row of charts;
+ *  - <WRK>/<FLW> tiles (tilesW), progress steps (steps) and the side panels' step pills, header (hdr) and action rows (acts);
+ *  - <INB> the result panel (patient line, result title, critical line, "Earlier", "What did you do?", the full-width acknowledge button).
+ * Shared by the results inbox and the orders page (both drawn by the same sections).
+ */
+.page{display:flex;flex-direction:column;min-width:0}
+.head{background:#fff;border:1px solid #D9E0E7;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.headText{flex:1 1 200px;min-width:min(200px,100%)}
+.headText h1{font-size:23px;font-weight:700;margin:0;line-height:1.25}
+.headText p{font-size:16px;color:#526174}
+.tile{width:46px;height:46px;flex:none;border-radius:10px;background:#E8F0FE;color:#073656;display:grid;place-items:center}
+.tile svg{width:25px;height:25px}
+.headActs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topBar{display:flex;justify-content:flex-end;margin-bottom:8px}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+/* AGENTS 6: the drawn tab is 35px; controls are 44px on desktop, 48px on phones */
+.tab{min-height:44px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap;border:1px solid #CBD2D5!important;background:#fff;display:inline-flex;align-items:center;gap:7px}
+.tab svg{width:14px;height:14px}
+.tabOn{background:#073656!important;color:#fff!important;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;list-style:none}
+
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 10px}
+.tileCard{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:12px;min-width:0}
+.tileCard b{font-size:22px;display:block}
+
+.card{background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:16px;min-width:0}
+.cardHead{display:flex;align-items:center;gap:10px;border-bottom:1px solid #D9E0E7;padding-bottom:10px;margin-bottom:12px}
+.cardTitle{display:flex;align-items:center;gap:10px;flex:1;color:#073656;font-size:19px;font-weight:700}
+.cardIcon{width:32px;height:32px;flex:none;border-radius:8px;background:#E8F0FE;display:grid;place-items:center}
+.cardIcon svg{width:18px;height:18px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.search{width:260px!important;max-width:100%;height:38px!important}
+.showing{font-size:13px;flex:1;color:#526174}
+.pager{display:flex;gap:5px}
+.list th{background:#F3F5F7!important;color:#073656!important;white-space:nowrap}
+.list th svg{width:15px;height:15px;color:#073656;margin-right:6px;vertical-align:-2px}
+.list th button{display:inline-flex;align-items:center;font-weight:700;min-height:32px}
+.list td{font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:10px}
+.face{color:#073656;display:inline-flex}
+.face svg{width:24px;height:24px}
+.kindIcon{color:#073656;display:inline-flex}
+.kindIcon svg{width:22px;height:22px}
+.time{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.time svg{width:16px;height:16px}
+/* AGENTS 6: row controls 32px on desktop, 48px on phones */
+.rowBtn{min-height:32px!important;height:auto}
+.none{padding:20px;text-align:center;color:#526174}
+.failed{border:1px solid #C47B7B;background:#FDECEC;color:#8A1C13;border-radius:8px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;display:flex;gap:8px;align-items:flex-start}
+.failed svg{width:18px;height:18px;flex:none}
+.denied{border:1px solid #D9E0E7;background:#F3F5F7;color:#172B4D;border-radius:8px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;display:flex;gap:8px;align-items:flex-start}
+.denied svg{width:18px;height:18px;flex:none}
+.msg{background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:36px 20px;text-align:center;max-width:560px;margin:40px auto}
+.msg>svg{width:40px;height:40px;color:#073656}
+.msg b{display:block;font-size:20px;margin:8px 0}
+.skel{height:90px;background:#EDF1F5;border-radius:9px;margin-bottom:12px}
+.offline{background:#FFF4D6;color:#854D0E;border:1px solid #D9E0E7;border-radius:8px;padding:10px 14px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.offline svg{width:18px;height:18px}
+
+/* <DOCX> charts */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px;margin-bottom:36px}
+.chart{background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:14px 16px;min-width:0}
+.chartTitle{display:flex;gap:8px;align-items:center;font-size:16px;margin-bottom:10px;color:#073656;font-weight:700}
+.chartTitle svg{width:18px;height:18px}
+.ring{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.legend{flex:1;min-width:130px;list-style:none}
+.legend li{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
+.legend li span:nth-child(2){flex:1}
+.sw{width:10px;height:10px;flex:none}
+.bars{list-style:none}
+.bars li{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
+.track{background:#EDF1F5;border-radius:4px;height:10px}
+.fill{display:block;height:10px;border-radius:4px}
+
+/* <FLW> progress steps */
+.steps{display:flex;gap:3px;align-items:center;flex-wrap:wrap;list-style:none}
+.dot{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid #CBD2D5;background:#fff;color:#8A97A8}
+.dot svg{width:14px;height:14px}
+.dotOn{border-color:#073656;background:#073656;color:#fff}
+.link{width:10px;height:2px;background:#CBD2D5}
+.linkOn{background:#073656}
+.stepPills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.stepOff{background:#F3F5F7;color:#526174}
+
+/* side panels */
+.hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.hdr>span:nth-child(2){flex:1}
+.ptBig{font-size:30px;color:#073656;display:inline-flex}
+.ptBig svg{width:30px;height:30px}
+.ptName{font-size:19px;font-weight:700;display:block}
+.what{margin:12px 0 8px}
+.what b{font-size:16px;display:flex;align-items:center;gap:6px}
+.what b svg{width:18px;height:18px}
+.critLine{height:auto!important;white-space:normal!important;padding:9px 12px!important;width:100%;margin-bottom:10px}
+.earlier{margin:8px 0 12px!important}
+.sel{margin-bottom:10px}
+.ack{width:100%;min-height:44px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.actsTop{margin-top:12px}
+.done{height:auto!important;white-space:normal!important;padding:8px 12px!important}
+.bad{color:#B42318;font-weight:700}
+.high{color:#854D0E;font-weight:700}
+.field{margin-bottom:12px}
+.panelNote{font-size:13px;color:#526174;display:block;margin:6px 0}
+.printOnly{display:none}
+
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:859px){
+ .tab,.rowBtn,.list th button{min-height:48px!important}
+ .tiles{grid-template-columns:1fr}
+ .search{width:100%!important}
+}

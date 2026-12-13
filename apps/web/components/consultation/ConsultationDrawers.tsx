@@ -34,7 +34,7 @@ export type DrawerPatient={
  activeMeds:{medication:string;doseLine:string}[];
 };
 
-const ICD10_PRESETS=[
+export const ICD10_PRESETS=[
  {code:"B50.9",en:"Plasmodium falciparum malaria, unspecified",fr:"Paludisme à Plasmodium falciparum"},
  {code:"I10",en:"Essential (primary) hypertension",fr:"Hypertension artérielle essentielle"},
  {code:"E11.9",en:"Type 2 diabetes mellitus without complications",fr:"Diabète sucré de type 2 sans complication"},

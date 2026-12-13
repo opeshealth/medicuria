@@ -1,11 +1,16 @@
 package org.medicuria.longitudinal;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import org.medicuria.workflowrules.WorkflowRule;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 import static org.medicuria.longitudinal.ClinicalActionInput.*;
 
-/** M05 append-only clinical documentation: signed notes are never edited or deleted. */
+/**
+ * M05 append-only clinical documentation: signed notes are never edited or deleted. The author signs a note after a second clinician's review
+ * (request_review, ready_to_sign, sign) or, where the facility rule notes.signing_requires_second_review is off (the default), straight from the draft.
+ */
 public final class NoteActions {
  private NoteActions(){}
  public static final List<String> OPERATIONS=List.of(
@@ -16,13 +21,27 @@ public final class NoteActions {
   "note.ready_to_sign", "note.sign", "note.request_cosign", "note.cosign",
   "note.start_amendment", "note.update_amendment", "note.sign_amendment", "note.entered_in_error"
  );
+ /**
+  * Whether the facility requires a second clinician's review before a note is signed: the hospital workflow rule
+  * {@code notes.signing_requires_second_review} (V509), read in the writing transaction with the case row locked. Off (the default): the author may
+  * sign their own draft alone. On: a note is signed only after another clinician marked it ready to sign. The REVIEW/READY path works in both.
+  */
+ @FunctionalInterface public interface SigningRule { boolean secondReviewRequired(Persistence.Tx tx); }
+ /** The catalogue default, for stores that hold no database (unit tests). A composition root never relies on it: the gateway reads the facility's rule. */
+ public static final SigningRule CATALOGUE_DEFAULT=tx->WorkflowRule.NOTES_SIGNING_REQUIRES_SECOND_REVIEW.defaultOn();
+
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args){
   return run(core,scope,actor,command,action,args,tx->{});
  }
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args,Consumer<Persistence.Tx> admission){
+  return run(core,scope,actor,command,action,args,admission,CATALOGUE_DEFAULT);
+ }
+ static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
+     String action,Map<String,String> args,Consumer<Persistence.Tx> admission,SigningRule rule){
   if(!OPERATIONS.contains(action))throw new IllegalArgumentException("unknown note action");
+  Objects.requireNonNull(admission);Objects.requireNonNull(rule);
   Map<String,String> in=switch(action) {
             case "note.create_draft" -> validateExact(args,"noteId");
             case "note.title_draft" -> validateExact(args,"noteId","title");
@@ -50,11 +69,15 @@ public final class NoteActions {
             case "note.entered_in_error" -> validateExact(args,"noteId","reason");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in),admission);
+  // The rule is read only where it decides something (a signature from a draft), inside the same transaction that writes the signature, audit and outbox.
+  Persistence.Tx[] writing=new Persistence.Tx[1];
+  BooleanSupplier secondReviewRequired=()->rule.secondReviewRequired(writing[0]);
+  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in,secondReviewRequired),
+    tx->{admission.accept(tx);writing[0]=tx;});
  }
  private static Note draft(State s,UUID id){var n=note(s,id);require(n.status==Note.Status.DRAFT);return n;}
  private static Note editable(State s,UUID id){var n=note(s,id);require(!n.isImmutable()&&n.status!=Note.Status.READY);return n;}
- private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in){
+ private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in,BooleanSupplier secondReviewRequired){
   UUID id=requiredId(in,"noteId");
   switch(action){
    case "note.create_draft" -> { require(s.stage==Stage.ACTIVE && !s.notes.containsKey(id));
@@ -94,8 +117,14 @@ public final class NoteActions {
       n.reviewComment="";}
    case "note.ready_to_sign" -> {var n=note(s,id);require(n.status==Note.Status.REVIEW&&n.reviewer.equals(actor.id())&&!n.body.isBlank());
       n.status=Note.Status.READY;}
-   case "note.sign" -> {var n=note(s,id);require(n.status==Note.Status.READY&&n.author.equals(actor.id()));
-      actor.require("note.sign");n.status=Note.Status.SIGNED;n.signer=actor.id();n.signedAt=cmd.at();}
+   case "note.sign" -> {var n=note(s,id);require(n.author.equals(actor.id()));
+      // READY: another clinician reviewed it; allowed whatever the facility rule says. DRAFT: the author signs alone, only where the facility does not
+      // require a second review, and the choice is stamped on the note (hashed into the audited state). A draft amendment is signed by note.sign_amendment.
+      boolean alone=n.status==Note.Status.DRAFT;
+      require(n.status==Note.Status.READY||(alone&&n.parent==null&&!n.body.isBlank()));
+      actor.require("note.sign");
+      if(alone)require(!secondReviewRequired.getAsBoolean());
+      n.status=Note.Status.SIGNED;n.signer=actor.id();n.signedAt=cmd.at();n.singleAuthorSigned=alone;}
    case "note.request_cosign" -> {var n=note(s,id);require(n.status==Note.Status.SIGNED&&n.signer.equals(actor.id())&&!n.requiresCosign);
       n.reviewer=requiredId(in,"reviewerId");require(!n.reviewer.equals(n.signer));n.requiresCosign=true;}
    case "note.cosign" -> {var n=note(s,id);require(n.status==Note.Status.SIGNED&&n.requiresCosign&&

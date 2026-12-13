@@ -115,6 +115,49 @@ final class NoteSigningAuthorityPgIntegrationTest {
   assertEquals("SIGNED",status(note),"parent not amended without authority");
  }
 
+ /** The hospital administrator switches notes.signing_requires_second_review on or off (V509), as the settings screen does, on a scoped connection. */
+ private void secondReview(boolean on)throws SQLException{
+  var admin=id(CREDENTIALER,Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE));
+  try(Connection c=ds.getConnection()){
+   c.setAutoCommit(false);ScopedDbTransaction.bind(c,admin);
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.NOTES_SIGNING_REQUIRES_SECOND_REVIEW.key(),null,on,"HOSPITAL_POLICY",now);
+   c.commit();
+  }
+ }
+ private State load(){State[] out=new State[1];new LongitudinalJdbcPersistence(ds,KEYS).transaction(scope,tx->{out[0]=tx.loadLocked();return null;});return out[0];}
+
+ @Test void theAuthorSignsADraftAloneUntilTheFacilityRequiresASecondReview()throws Exception{
+  ready();activate();grant(AUTHOR,CODE,now.minusSeconds(60),null);
+  // Default (no saved rule): the author signs their own draft alone, and the note records it.
+  UUID alone=UUID.randomUUID();
+  run(AUTHOR,"note.create_draft",n(alone));run(AUTHOR,"note.write_draft",n(alone,"body","Synthetic narrative."));
+  run(AUTHOR,"note.sign",n(alone));
+  assertEquals("SIGNED",status(alone));
+  State s=load();assertTrue(s.notes.get(alone).singleAuthorSigned,"stamped as signed alone");assertTrue(auditValid(s));
+  // The registry gate still applies to a signature made alone: without a live grant nothing is signed.
+  UUID noGrant=UUID.randomUUID();
+  run(REVIEWER,"note.create_draft",n(noGrant));run(REVIEWER,"note.write_draft",n(noGrant,"body","Synthetic narrative."));
+  assertThrows(SecurityException.class,()->run(REVIEWER,"note.sign",n(noGrant)));
+  assertEquals("DRAFT",status(noGrant,REVIEWER));
+  // Rule on: the same command from a draft is refused and commits nothing; the review path signs.
+  secondReview(true);
+  UUID reviewed=UUID.randomUUID();
+  run(AUTHOR,"note.create_draft",n(reviewed));run(AUTHOR,"note.write_draft",n(reviewed,"body","Synthetic narrative."));
+  long rev=revision();
+  assertThrows(IllegalStateException.class,()->run(AUTHOR,"note.sign",n(reviewed)),"a second review is required");
+  assertEquals(rev,revision(),"a refused signature commits nothing");
+  run(AUTHOR,"note.request_review",n(reviewed,"reviewerId",REVIEWER.toString()));run(REVIEWER,"note.ready_to_sign",n(reviewed));
+  run(AUTHOR,"note.sign",n(reviewed));
+  assertEquals("SIGNED",status(reviewed));assertFalse(load().notes.get(reviewed).singleAuthorSigned);
+  // Rule off again: a draft is signed alone at once (the next action reads the new value).
+  secondReview(false);
+  UUID again=UUID.randomUUID();
+  run(AUTHOR,"note.create_draft",n(again));run(AUTHOR,"note.write_draft",n(again,"body","Synthetic narrative."));
+  run(AUTHOR,"note.sign",n(again));
+  assertEquals("SIGNED",status(again));
+ }
+ private String status(UUID note,UUID reader){return gateway.note(id(reader,CAPS),proof(reader),scope,note,now).status().name();}
+
  // ---- a privilege withdrawn while a signature is being made ----
  @FunctionalInterface private interface Step { void run()throws Exception; }
  private static void step(Step s){try{s.run();}catch(RuntimeException e){throw e;}catch(Exception e){throw new IllegalStateException(e);}}

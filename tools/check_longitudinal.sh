@@ -29,6 +29,8 @@ echo "PASS 8 LongitudinalHttpHandler loopback boundary batches (synthetic OIDC/s
 # M05: note lifecycle / amendment / role / forged-scope / IDOR / replay-race at the HTTP boundary (synthetic OIDC, in-memory store)
 java -ea -cp "$classes" org.medicuria.longitudinal.LongitudinalNoteHttpTest all
 java -ea -cp "$classes" org.medicuria.longitudinal.LongitudinalDurabilityTest all
+# M05: facility rule notes.signing_requires_second_review (V509): the author signs a draft alone when it is off (default), never when on.
+java -ea -cp "$classes" org.medicuria.longitudinal.NoteSingleAuthorSigningTest
 python3 tests/test_baseline.py
 python3 tests/test_navigation_contract.py
 python3 tests/test_v240_checkpoint.py

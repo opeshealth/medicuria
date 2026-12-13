@@ -13,7 +13,7 @@ const pages=readdirSync(path.join(root,DIR)).filter(f=>f.endsWith("Page.tsx"));
 const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
 
 const ROUTES={"M03-S01":"PatientQueuePage","M02-S01":"AppointmentsPage","M02-S04":"FollowUpsPage","M04-S02":"InpatientsPage","M04-S04":"InpatientsPage",
- "M01-S01":"PatientsPage","M16-S01":"ReferralsPage","G-S04":"WorkdayPage","M10-S03":"TasksPage","M24-S03":"TeamPage","M28-S04":"ReportsPage",
+ "M01-S01":"PatientsPage","G-S04":"WorkdayPage","M10-S03":"TasksPage","M24-S03":"TeamPage","M28-S04":"ReportsPage",
  "M10-S04":"HandoverPage","M40-S02":"IncidentsPage","G-S11":"HelpPage","M37-S01":"NotificationsPage"};
 
 test("each drawn doctor page is routed for physicians only, drawn first and the existing screen second",()=>{
@@ -24,8 +24,22 @@ test("each drawn doctor page is routed for physicians only, drawn first and the 
  assert.match(page,/const doctorPage=physician\?doctorPages\[screenId\]:undefined;/,"only a doctor's menu (R01, R03, R04) gets the drawn pages");
  assert.match(page,/if\(doctorPage\)return <DrawnFirst drawn=\{doctorPage\.drawn\} existing=\{doctorPage\.existing\}/);
  // The block sits after the access check and before the first module branch, so a refused role never sees it and M02/M16/M04 do not skip it.
- const access=page.indexOf('if(access==="role"||access==="off")redirect("/workforce?refused=1");\n // A doctor'),block=page.indexOf("const doctorPages"),m02=page.indexOf('if(screen.module==="M02")');
+ const access=page.indexOf('\n if(access==="role"||access==="off")redirect("/workforce?refused=1");\n'),block=page.indexOf("const doctorPages"),m02=page.indexOf('if(screen.module==="M02")');
  assert.ok(access>0&&access<block&&block<m02,"after the access check, before the module branches");
+});
+
+// Owner order 13 December 2026 (total replacement): the doctor's clinical workflow routes render the drawn screen alone, no DrawnFirst tab.
+test("the doctor's clinical routes show the drawn screen only, on every screen id the drawn menu item lights",()=>{
+ const map=page.slice(page.indexOf("const DOCTOR_DRAWN"),page.indexOf("};",page.indexOf("const DOCTOR_DRAWN")));
+ for(const [id,kind] of [["M05-S01","consultation"],["M05-S04","consultation"],["M11-S08","results"],["M11-S09","results"],["M12-S07","results"],
+  ["M08-S01","orders"],["M11-S02","orders"],["M16-S01","referrals"],["M16-S05","referrals"],["M31-S04","documents"],["M31-S05","documents"]])
+  assert.match(map,new RegExp('\\[[^\\]]*"'+id+'"[^\\]]*\\]\\.map\\(id=>\\[id,"'+kind+'" as const\\]\\)'),id+" opens the drawn "+kind);
+ assert.match(page,/const doctorDrawn=physician\?DOCTOR_DRAWN\[screenId\]:undefined;/);
+ for(const [k,c] of [["consultation","DrawnConsultationScreen"],["results","DrawnResultsInbox"],["orders","DrawnOrders"],["referrals","DrawnReferrals"],["documents","DrawnClinicalDocuments"]])
+  assert.match(page,new RegExp('if\\(doctorDrawn==="'+k+'"\\)return <'+c+'[ />]'));
+ assert.doesNotMatch(page,/components\/dashboards\/doctor\/(ResultsInbox|OrdersPage|pages\/ReferralsPage)"/,"the old doctor pages are gone");
+ const access=page.indexOf('\n if(access==="role"||access==="off")redirect("/workforce?refused=1");\n');
+ assert.ok(access>0&&access<page.indexOf("const doctorDrawn=physician"),"after the access check");
 });
 
 test("every drawn page carries its words in English and French, with the same keys",()=>{
@@ -80,13 +94,6 @@ test("the doctor's My workday opens the drawn workday; the bell's Notifications 
  assert.match(items,/"en":"My workday","fr":"Ma journée","icon":"Calendar","ids":\["G-S04","M37-S01","M37-S02"\]/);
 });
 
-test("the Results inbox draws the Blood chip and the department under each result",()=>{
- const inbox=read("apps/web/components/dashboards/doctor/ResultsInbox.tsx");
- assert.match(inbox,/\["all","lab","blood","xray","us","heart"\]/,"All, Laboratory, Blood, X-ray & CT, Ultrasound, Heart");
- assert.match(inbox,/deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology"/);
- assert.match(inbox,/deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie"/);
- assert.match(inbox,/<CountRing label=\{t\.byKind\+" \("\+all\.length\+" "\+t\.toReview\+"\)"\}/,"the drawn ring, '7 to review'");
-});
 
 // Review on #650: a task link to the same address (Results inbox "Open" on a critical result) must open the existing screen on the
 // hand-over, and one failed laboratory status read must never leave the orders list looking complete.
@@ -97,9 +104,4 @@ test("a same-address task link on a drawn page opens the existing screen on its 
   assert.match(more, /const taken=takeActivePatient\(\);\n  if\(!taken\)return;\n  handOffActivePatient\(/);
   assert.match(more, /setMode\("task"\);/);
   assert.match(more, /content:<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
-});
-test("a failed, refused or signed-out laboratory status read is reported, never shown as a complete list", () => {
-  const orders = read("apps/web/components/dashboards/doctor/OrdersPage.tsx");
-  assert.match(orders, /labPhases\.includes\("failed"\)\?"failed":labPhases\.includes\("login"\)\?"login":labPhases\.includes\("denied"\)\?"denied":labPhases\.includes\("reading"\)\?"reading":labPhases\.includes\("ready"\)\?"ready":"off"/);
-  assert.doesNotMatch(orders, /labReads\.some\(r=>r\.phase==="ready"\)\?"ready"/);
 });
