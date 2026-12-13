@@ -40,6 +40,7 @@
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import {INTERACTION_ACK} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 // ---------------------------------------------------------------------------------------------------------------- fixed values
 /** Fixed namespace of every seed id. Never change it: a new namespace would create every record again. */
@@ -50,7 +51,7 @@ export const ROLES = Object.freeze({
   registrar: "registrar", identityAdmin: "identityadmin", scheduler: "scheduler", arrivals: "triagenurse", pointReader: "orgeditor", triageNurse: "triagenurse",
   doctor: "clinician", allergyRecorder: "allergyrecorder", authorizer: "medauthorizer", labTech: "labtech", labReceiver: "labreceiver",
   labVerifier: "labverifier", wardClerk: "wardclerk", admissionApprover: "admissionapprover", wardManager: "wardmanager", wardNurse: "wardnurse",
-  handoverNurse: "jobnurse", cashier: "cashier", billingOfficer: "billing", billingSupervisor: "billingsupervisor",
+  handoverNurse: "jobnurse", carePlanPublisher: "nurseplanner", cashier: "cashier", billingOfficer: "billing", billingSupervisor: "billingsupervisor",
   billingConfigMaker: "billingconfigmaker", billingConfigChecker: "billingconfigchecker",
 });
 /** Parts of the seed, in the order they run. */
@@ -521,7 +522,7 @@ const STEPS = {
     for (const a of ctx.d.admissions) {
       const id = patientOf(ctx, a.patient), enc = ctx.encounter.get(a.patient);
       if (!id || !enc) { ctx.count("admissions", "no visit"); ctx.log(`${a.id}: no patient or open visit`); continue; }
-      const ward = wards.find(w => w.ward === a.wardCode) ?? wards.find(w => new RegExp("^" + a.wardName + "$", "i").test(w.name ?? w.wardName ?? ""));
+      const ward = pickWard(wards, a);
       if (!ward) { ctx.count("admissions", "no ward"); ctx.log(`${a.id}: no ward ${a.wardCode}`); continue; }
       const beds = rowsOf((await ctx.get("wardManager", P.beds + "board/" + ward.wardId)).data?.beds);
       if (beds.some(b => b.patientId === id)) { ctx.count("admissions", "already in bed"); continue; }
@@ -578,13 +579,13 @@ const STEPS = {
       if (at >= 1 && (await read()).status === "REQUESTED") await step("labTech", "ACCEPTED", `orders/${orderId}/accept`, {});
       const specimens = at >= 2 ? (await read()).specimens ?? [] : [];
       if (at >= 2) for (const s of specimens) if (!["COLLECTED", "RECEIVED"].includes(s.status))
-        await step("labTech", "COLLECTED", `specimens/${s.specimenId}/collect`, {identifiersVerified: ["NAME", "BIRTH_DATE"], labelReadback: s.accessionNo, containerCode: "SYNTH-TUBE", collectedAt: ctx.past(o.orderedAt)}, s.specimenId);
+        await step("labTech", "COLLECTED", `specimens/${s.specimenId}/collect`, {identifiersVerified: ["NAME", "BIRTH_DATE"], labelReadback: s.accessionNo, containerCode: "SYNTH-TUBE", collectedAt: ctx.nowFn().toISOString()}, s.specimenId);
       if (at >= 3) for (const s of specimens) if (s.status !== "RECEIVED") await step("labReceiver", "RECEIVED", `specimens/${s.specimenId}/receive`, {labelReadback: s.accessionNo, conditionAcceptable: true}, s.specimenId);
       if (at >= 4 && !why) for (const res of o.results ?? []) {
         const s = specimens[0];
         if (!s) break;
         const key = ctx.k.day("lab", o.id, "ENTERED", res.test, res.analyte);
-        const r = await ctx.post("labTech", L + `specimens/${s.specimenId}/results`, {commandId: key, testCode: res.test, analyteCode: res.analyte, valueKind: res.unit ? "QUANTITY" : "TEXT", value: res.value, ...(res.unit ? {unit: res.unit} : {}), observedAt: ctx.past(o.orderedAt)}, key);
+        const r = await ctx.post("labTech", L + `specimens/${s.specimenId}/results`, {commandId: key, testCode: res.test, analyteCode: res.analyte, valueKind: res.unit ? "QUANTITY" : "TEXT", value: res.value, ...(res.unit ? {unit: res.unit} : {}), observedAt: ctx.nowFn().toISOString()}, key);
         if (!r.ok && !replayed(r)) ctx.log(`${o.id}: result ${res.analyte} ${ctx.refusal(r)}`);   // one analyte refused does not stop the others
       }
       if (at >= 5 && !why) for (const r of (await ctx.get("labTech", L + `orders/${orderId}/results`)).data?.results ?? [])
@@ -596,13 +597,22 @@ const STEPS = {
   },
 
   async imaging(ctx) {
+    // The order form asks every question of the hospital's active screening protocol for the modality. The sample answers are "No" for
+    // every question (SYNTHETIC-DEMO, as prove-order-flows.mjs answers them); a protocol that cannot be read stops the request.
+    const protocols = rowsOf((await ctx.get("doctor", P.imaging + "config/screening-protocols")).data);
+    const answersFor = modality => {
+      const p = protocols.find(x => x.configKey === modality && x.status === "ACTIVE");
+      if (!p) return null;
+      const codes = Array.isArray(p.content?.questions) ? p.content.questions.map((q, i) => typeof q === "string" ? q : q?.code ?? "Q" + (i + 1)) : Object.keys(p.content ?? {});
+      return Object.fromEntries(codes.map(c => [c, "No"]));
+    };
     for (const q of ctx.d.imagingRequests) {
       const id = patientOf(ctx, q.patient), enc = ctx.encounter.get(q.patient);
       if (!id || !enc) { ctx.count("imaging", "no visit"); continue; }
       const key = ctx.k.day("imaging", q.id);
       const r = await ctx.post("doctor", P.imaging + "requests", {commandId: key, patientId: id, encounterId: enc, procedureSystem: "LOCAL", procedureCode: q.procedureCode,
         procedureDisplay: `${q.procedureDisplay} (${ctx.mark})`, modalityCode: q.modality, priority: q.priority, indication: `${ctx.mark} sample request from the drawings`,
-        contrastRequired: false, screeningOutcome: "CLEARED", screeningAnswers: {}}, key);
+        contrastRequired: false, screeningOutcome: "CLEARED", screeningAnswers: answersFor(q.modality) ?? {}}, key);
       ctx.count("imaging", r.ok || replayed(r) ? "requested" : "refused");
       if (!r.ok && !replayed(r)) ctx.log(`${q.id}: ${ctx.refusal(r)}`);
     }
@@ -610,7 +620,13 @@ const STEPS = {
 
   async prescriptions(ctx) {
     const M = P.medication;
-    const formulary = rowsOf((await ctx.get("doctor", P.content + "formulary?status=APPROVED&size=100")).data);
+    const formulary = [];
+    for (let page = 0; page < 50; page++) {   // the approved formulary is paged (at most 100 a page)
+      const r = (await ctx.get("doctor", P.content + `formulary?status=APPROVED&size=100&page=${page}`)).data;
+      const rows = rowsOf(r);
+      formulary.push(...rows);
+      if (rows.length < 100 || (Number.isInteger(r?.total) && formulary.length >= r.total)) break;
+    }
     const entryFor = name => {
       const m = ctx.d.medicines[name], all = formulary.map(e => [e, JSON.stringify(e).toUpperCase()]);
       return (m.formularyCode && all.find(([, t]) => t.includes(m.formularyCode))?.[0]) || all.find(([, t]) => m.match.every(w => t.includes(w.toUpperCase())))?.[0] || null;
@@ -622,11 +638,33 @@ const STEPS = {
       if (!id || !enc) { ctx.count("prescriptions", "no visit"); continue; }
       const e = entryFor(it.medicine);
       if (!e) { ctx.count("prescriptions", "not on formulary"); ctx.log(`${label}: not on the approved formulary, skipped (no substitute strength is used)`); continue; }
-      const key = ctx.k.day("rx", rx.id, i, "draft");
-      const draft = await ctx.post("doctor", M + "draft", {commandId: key, patientId: id, encounterId: enc, formularyEntryId: e.id, formularyVersion: e.versionNo ?? e.version ?? 1, priority: rx.priority,
-        dose: {value: it.dose, unitSystem: SYSTEMS.units, unitCode: "UNIT"}, route: {system: SYSTEMS.routes, code: "ORAL"}, frequency: {system: SYSTEMS.frequencies, code: it.frequency}, asNeeded: false,
+      // The route is the formulary entry's own (an injection is never ordered by mouth); a route the hospital's route list lacks stops the item.
+      const route = {ORAL: "ORAL", PARENTERAL: "IV", INTRAVENOUS: "IV", IV: "IV", INTRAMUSCULAR: "IM", IM: "IM"}[String(e.route ?? "ORAL").toUpperCase()];
+      if (!route) { ctx.count("prescriptions", "route not listed"); ctx.log(`${label}: route ${e.route} is not in the route list, skipped`); continue; }
+      const orderBody = {patientId: id, encounterId: enc, formularyEntryId: e.id, formularyVersion: e.versionNo ?? e.version ?? 1, priority: rx.priority,
+        dose: {value: it.dose, unitSystem: SYSTEMS.units, unitCode: "UNIT"}, route: {system: SYSTEMS.routes, code: route}, frequency: {system: SYSTEMS.frequencies, code: it.frequency}, asNeeded: false,
         duration: {value: String(it.days), unitSystem: SYSTEMS.units, unitCode: "DAY"}, dispenseQuantity: {value: String(it.quantity), unitSystem: SYSTEMS.units, unitCode: "UNIT"},
-        indicationText: `${ctx.mark} sample prescription from the drawings - not a clinical indication`}, key);
+        indicationText: `${ctx.mark} sample prescription from the drawings - not a clinical indication`};
+      // Earlier runs ordered every item by mouth. An injection drafted that way is still a DRAFT (refused by the rule check): revise that draft
+      // to the right route instead of leaving a wrong one and adding another.
+      let draft = null;
+      if (route !== "ORAL") {
+        for (const o of rowsOf((await ctx.get("doctor", M + "patientOrders/" + id)).data)) {
+          const d = (await ctx.get("doctor", M + "detail/" + o.orderId)).data ?? {};
+          const was = d.fhir?.dosageInstruction?.[0]?.route?.coding?.[0]?.code;
+          if (!String(d.fhir?.medicationReference?.reference ?? "").includes(e.id) || d.encounterId !== enc) continue;
+          if (was === route) { draft = {data: {orderId: o.orderId}}; break; }   // revised in an earlier run
+          if (was !== "ORAL" || o.status !== "DRAFT") continue;
+          const rk = ctx.k.day("rx", rx.id, i, "revise-route");
+          draft = await ctx.post("doctor", M + "revise/" + o.orderId, {commandId: rk, ifVersion: d.version, ...orderBody}, rk);
+          if (draft.ok || replayed(draft)) draft = {data: {orderId: o.orderId}};
+          break;
+        }
+      }
+      if (!draft) {
+        const key = route === "ORAL" ? ctx.k.day("rx", rx.id, i, "draft") : ctx.k.day("rx", rx.id, i, "draft", route);
+        draft = await ctx.post("doctor", M + "draft", {commandId: key, ...orderBody}, key);
+      }
       const orderId = draft.data?.orderId ?? draft.data?.id;
       if (!orderId) { ctx.count("prescriptions", "refused"); ctx.log(`${label}: draft ${ctx.refusal(draft)}`); continue; }
       let why = null;
@@ -635,8 +673,21 @@ const STEPS = {
         const status = String(d.status ?? "");
         if (/AUTHORI[SZ]ED|ACTIVE|DISPENS|COMPLETED/.test(status)) break;
         if ((verb === "assess" && /ASSESSED|CHECKED/.test(status)) || (verb === "check" && /CHECKED/.test(status))) continue;
-        const k2 = ctx.k.day("rx", rx.id, i, verb);
-        const r = await ctx.post(role, M + `${verb}/${orderId}`, {commandId: k2, ifVersion: d.version, ...(verb === "authorize" ? {basisRevision: d.assessedRevision ?? d.currentRevision} : {})}, k2);
+        const k2 = ctx.k.day("rx", rx.id, i, verb, d.version);   // per order version: a revised draft is assessed again
+        let screening = {};
+        if (verb === "authorize") {
+          // The same interaction screening read the prescribing form does (apps/web/lib/medication/send-to-pharmacy.mjs). A listed interaction
+          // that blocks or needs an override reason stops the item: the seed never gives a clinical override.
+          const scr = await ctx.get(role, M + "interactionScreen/" + orderId);
+          if (!scr.ok) { why = `interaction screening: ${ctx.refusal(scr)}`; break; }
+          if (scr.data?.blocked || scr.data?.overrideRequired) { why = `interaction flagged (${scr.data?.blocked ? "blocked" : "override reason required"}), item left unauthorized`; break; }
+          if (scr.data?.acknowledgementRequired) screening = {interactionAcknowledgement: INTERACTION_ACK};
+        }
+        const r = await ctx.post(role, M + `${verb}/${orderId}`, {commandId: k2, ifVersion: d.version, ...(verb === "authorize" ? {basisRevision: d.assessedRevision ?? d.currentRevision, ...screening} : {})}, k2);
+        if (!r.ok && r.status === 409 && /review_required/.test(JSON.stringify(r.data))) {
+          const rules = JSON.stringify(d.assessment ?? d.safety ?? d.review ?? d.findings ?? d.rules ?? "").slice(0, 240);
+          why = `a safety rule needs a prescriber's reason (review_required); the seed gives none, item left unauthorized ${rules}`; break;
+        }
         if (!r.ok && !replayed(r)) { why = `${verb}: ${ctx.refusal(r)}`; break; }
       }
       ctx.count("prescriptions", why ? "stopped" : "authorized");
@@ -683,9 +734,9 @@ const STEPS = {
       const planId = made.data?.planId ?? made.data?.id;
       if (!planId) { ctx.count("nursing", "refused"); ctx.log(`${c.id}: ${ctx.refusal(made)}`); continue; }
       if (c.publish) {
-        const cur = (await ctx.get("wardNurse", N + "care-plans/" + planId)).data ?? {};
+        const cur = (await ctx.get("carePlanPublisher", N + "care-plans/" + planId)).data ?? {};   // the author never publishes their own plan
         if (!/PUBLISHED|ACTIVE/.test(String(cur.status ?? cur.plan?.status ?? ""))) {
-          const r = await ctx.post("wardNurse", N + `care-plans/${planId}/publish`, {commandId: ctx.k.day("care-plan-publish", c.id), expectedVersion: cur.version ?? cur.plan?.version ?? 0}, ctx.k.day("care-plan-publish", c.id));
+          const r = await ctx.post("carePlanPublisher", N + `care-plans/${planId}/publish`, {commandId: ctx.k.day("care-plan-publish", c.id), expectedVersion: cur.version ?? cur.plan?.version ?? 0}, ctx.k.day("care-plan-publish", c.id));
           if (!r.ok && !replayed(r)) ctx.log(`${c.id}: publish ${ctx.refusal(r)}`);
         }
       }
@@ -766,6 +817,19 @@ const STEPS = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------- shared steps
+/**
+ * The ward for a drawn admission: the drawn code if the hospital has it, else the hospital's own ward of the same kind and letter
+ * ("Medical A" -> "Medical Ward 01", "Surgical A" -> "Surgical Ward 01"), else the first ward of that kind with a free bed.
+ */
+export function pickWard(wards, a) {
+  const name = w => String(w.name ?? w.wardName ?? "");
+  const exact = wards.find(w => w.ward === a.wardCode) ?? wards.find(w => name(w).toLowerCase() === String(a.wardName).toLowerCase());
+  if (exact) return exact;
+  const [kind, letter] = String(a.wardName).split(/\s+/);
+  const n = letter && /^[A-Z]$/i.test(letter) ? String(letter.toUpperCase().charCodeAt(0) - 64).padStart(2, "0") : null;
+  const same = wards.filter(w => name(w).toLowerCase().startsWith(String(kind).toLowerCase()));
+  return (n && same.find(w => new RegExp(`\\b0*${Number(n)}$`).test(name(w)))) ?? same.find(w => (w.free ?? 1) > 0) ?? null;
+}
 /** The open billing account that matches (the service keeps one open account per patient and visit). */
 async function openAccount(ctx, match) {
   const r = await ctx.get("cashier", P.billing + "accounts?status=OPEN&limit=200");

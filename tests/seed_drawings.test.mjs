@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {uuidv5, localToUtc, localDay, addDays, validateData, buildPlan, run, cookieSession, ROLES} from "../deploy/synthetic/init/seed-drawings.mjs";
+import {uuidv5, localToUtc, localDay, addDays, validateData, buildPlan, run, cookieSession, ROLES, pickWard} from "../deploy/synthetic/init/seed-drawings.mjs";
 
 const DATA_PATH = fileURLToPath(new URL("../deploy/synthetic/demo-data/drawings-sample.json", import.meta.url));
 const data = () => JSON.parse(readFileSync(DATA_PATH, "utf8"));
@@ -132,4 +132,13 @@ test("a real run against a fake server calls only the web origin, sends idempote
   assert.ok(posts.length > 0);
   for (const c of posts) assert.match(c.headers["idempotency-key"], UUID, c.url);
   assert.deepEqual(second.filter(c => c.method === "POST").map(c => c.headers["idempotency-key"]), posts.map(c => c.headers["idempotency-key"]));
+});
+
+test("a drawn ward maps to the hospital's ward of the same kind and letter when its code does not exist", () => {
+  const wards = [{ward: "SYN-W1", name: "SYNTHETIC ward", free: 1}, {ward: "W-01", name: "Medical Ward 01", free: 4}, {ward: "W-02", name: "Medical Ward 02", free: 4}, {ward: "W-05", name: "Surgical Ward 01", free: 4}];
+  assert.equal(pickWard(wards, {wardCode: "MED-A", wardName: "Medical A"}).ward, "W-01");
+  assert.equal(pickWard(wards, {wardCode: "MED-B", wardName: "Medical B"}).ward, "W-02");
+  assert.equal(pickWard(wards, {wardCode: "SURG-A", wardName: "Surgical A"}).ward, "W-05");
+  assert.equal(pickWard([{ward: "MED-A", name: "Anything"}], {wardCode: "MED-A", wardName: "Medical A"}).ward, "MED-A");
+  assert.equal(pickWard(wards, {wardCode: "MAT-A", wardName: "Maternity A"}), null);
 });
