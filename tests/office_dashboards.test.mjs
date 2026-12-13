@@ -252,6 +252,16 @@ test("the role home hook is one small switch in ModuleHome",()=>{
 });
 
 
+test("without an area (where staff ID and PIN sign-in lands) a confirmed office job or role opens its own office home",()=>{
+ const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+ const open=Object.fromEntries([...modules].map(id=>[id,"available"]));
+ const signIn=(roleProfile,statuses=open)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:true,identityReady:true,user:"u",facility:"f",statuses,roleProfile}}));
+ for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["JOB-MEDICALRECORDSOFFICER","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
+  ["JOB-HROFFICER","hr"],["JOB-PAYROLLOFFICER","hr"],["JOB-STOREKEEPER","stores"],["JOB-PROCUREMENTOFFICER","stores"],["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
+  assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
+ // Unknown role or the role's own area closed: the general home stays.
+ for(const html of [signIn(undefined),signIn("JOB-RECEPTIONIST",{...open,M01:"role"}),signIn("JOB-CASHIER",{...open,M19:"unreachable"})])assert.doesNotMatch(html,/data-office-dashboard/);
+});
 test("office homes read in one order: page actions, needs attention, the work lists; figures once",async()=>{
  for(const role of ["reception","finance","hr","stores","management","sysadmin"]){
   const board=office.OFFICE_DASHBOARDS[role];

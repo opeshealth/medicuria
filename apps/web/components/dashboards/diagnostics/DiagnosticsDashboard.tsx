@@ -22,7 +22,7 @@ import {IconAlertTriangle,IconBarcode,IconCalendar,IconChartLine,IconCheckbox,Ic
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import {PatientBanner} from "../kit";
-import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
+import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 type Lang="en"|"fr";
 type T=typeof DIAGNOSTICS_TEXT.en;
@@ -524,8 +524,9 @@ function LabHome({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const notConnected=(what:string)=><p className={lab.lhEmpty}>{what}</p>;
  let offset=0;
 
- return <div className={lab.lhHome} lang={lang} data-diagnostics-home="laboratory">
-  <h1 className="visually-hidden">{l.title}</h1>
+ // The approved drawing has no visible page title; the one h1 still names the page "My work" like its tab and menu label (UI rules 1.5, 2.1).
+ return <div className={lab.lhHome} lang={lang} data-role-home data-diagnostics-home="laboratory">
+  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   {v.critical.length>0&&<section id="diag-lab-critical" className={lab.lhCritical}><h2><IconAlertTriangle aria-hidden="true"/>{l.critical}</h2><ul>
    {v.critical.map(r=><li key={String(r.notificationId)}><strong>{plainCode(r.interpretation,lang)}</strong><span>{w("due","échéance")} {when(lang,r.dueAt)}{r.overdue?" · "+l.overdue:""}</span>
     <RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{w("Acknowledge","Acquitter")}</RowChip></li>)}

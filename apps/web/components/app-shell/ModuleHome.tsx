@@ -18,8 +18,8 @@ import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
 import {TriageDashboard,isTriageArea} from "../dashboards/triage/TriageDashboard";
 import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
-import {diagnosticsHomeArea,diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
-import {profileHome} from "../../lib/app-shell/role-profile.mjs";
+import {diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
+import {ownHomeArea} from "../../lib/app-shell/role-profile.mjs";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
@@ -59,9 +59,12 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  * what needs attention, the main worklist, then secondary lists. Platform: a short list of starting tasks.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request.
  */
-export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean}){
+export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope:"workforce"|"platform";state:ShellState;workArea?:string;refused?:boolean}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
+ // Without ?area= (where staff ID and PIN sign-in lands) My work is the home of the person's confirmed role's own area, exactly as
+ // /workforce?area=<that area> shows it, when that area is open to this session. A person whose role is unknown keeps the general home.
+ const workArea=askedArea??(scope==="workforce"&&allowed?ownHomeArea(state.roleProfile,state.statuses)??undefined:undefined);
  // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions)
  // decides first. Only when it is unknown do the granted work areas and the job title decide.
  const profile=dashboardProfile(state.roleProfile);
@@ -79,8 +82,7 @@ export function ModuleHome({scope,state,workArea,refused=false}:{scope:"workforc
  const doctor=home&&!triage&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)&&(profile?PHYSICIAN_PROFILES.has(profile):true)||isPhysicianUser&&(workArea==="M03"||workArea==="M06"||!!profile&&workArea==="M04"));
  const effectiveOfficeArea=clerkOffice?"M01":workArea;
  const office=home&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
- // Without ?area= (straight after sign-in) a department person's own diagnostics home is shown: their role's home area, or the one open diagnostics area.
- const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea??diagnosticsHomeArea(state.statuses,state.roleProfile?profileHome(state.roleProfile):undefined),state.statuses):null;
+ const diagnostics=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;

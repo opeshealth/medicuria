@@ -213,6 +213,10 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  const lab=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M28",state:STATE}));
  // M28 now has its own main worklist on the generic role home (FallbackRoleWidgets), so the generic home marker is checked.
  assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-home/);
+ // Without an area (where staff ID and PIN sign-in lands) a confirmed doctor's job or role opens the doctor home of its own area, when open.
+ const signIn=(roleProfile,statuses=STATE.statuses)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...STATE,statuses,roleProfile}}));
+ for(const profile of ["JOB-DOCTOR","JOB-DOCTOR-2","R01","R03","R04"])assert.match(signIn(profile,{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/,profile);
+ for(const html of [signIn(undefined),signIn("JOB-DOCTOR",{...STATE.statuses,M05:"role"}),signIn("JOB-SURGEON")])assert.doesNotMatch(html,/data-doctor-dashboard/);
 });
 
 test("doctor styles use tokens only: no hex colours, shadows, gradients or text under 20px",()=>{
