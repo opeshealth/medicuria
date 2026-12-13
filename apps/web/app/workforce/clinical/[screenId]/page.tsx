@@ -128,6 +128,9 @@ const NurseVitalsRecordRoute=nextDynamic(()=>import("../../../../components/nurs
 const NurseDoctorOrders=nextDynamic(()=>import("../../../../components/nursing/NurseDoctorOrders").then(m=>m.NurseDoctorOrders));
 const NurseSamples=nextDynamic(()=>import("../../../../components/nursing/NurseSamples").then(m=>m.NurseSamples));
 // <total-nurse-3> end
+// <total-nurse-med> the nurse's Medication round as drawn (3-nurse.html, <DOSE>): it replaces M09-S01..S05 for a nurse.
+const NurseMedicationRound=nextDynamic(()=>import("../../../../components/nursing/NurseMedicationRound").then(m=>m.NurseMedicationRound));
+// </total-nurse-med>
 const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
 const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
 // doctor-total-replacement (13 Dec 2026, owner: "a total swap ... delete all the old UI"): the doctor's drawn pages (2-doctor.html, components/dashboards/doctor/drawn).
@@ -354,6 +357,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(nurse&&screenId==="M11-S03")return <NurseSamples/>;
  // Triage queue > Triage again (M03-S04): the drawn repeat triage card on the drawn queue; the old reassessment tabs stay for other roles.
  if(nurse&&screenId==="M03-S04")return <NurseTriage again/>;
+ // <total-nurse-med> Medication round (M09-S01..S05): the drawn round alone; DoseAdministrationWorkbench stays for other roles.
+ if(nurse&&screen.module==="M09")return <NurseMedicationRound/>;
+ // </total-nurse-med>
  // <total-nurse-3> end
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
