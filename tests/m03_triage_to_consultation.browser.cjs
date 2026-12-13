@@ -548,12 +548,23 @@ const fitsWidth = page => page.evaluate(() => document.documentElement.scrollWid
 /** The control is shown inside the window once scrolled to: not clipped at either side, not covered. */
 async function reachable(locator, what) {
   await locator.waitFor({ state: "visible", timeout: 20000 });
-  await locator.scrollIntoViewIfNeeded();
-  const okay = await locator.evaluate(e => {
-    const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5 && !!hit && (hit === e || e.contains(hit));
-  });
-  must(okay, `${what}: the control is outside the window or covered`);
+  // Panels above the control can still be loading and push it down after the scroll, so scroll and look again for up to 10 s.
+  // The control passes once it is fully inside the window and is what a tap at its centre would reach.
+  let seen = null;
+  for (const until = Date.now() + 10000; ;) {
+    await locator.scrollIntoViewIfNeeded();
+    seen = await locator.evaluate(e => {
+      const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const inside = r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5;
+      const reached = !!hit && (hit === e || e.contains(hit));
+      const box = `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} in ${window.innerWidth}x${window.innerHeight}`;
+      const cover = hit ? `${hit.tagName.toLowerCase()}${hit.id ? "#" + hit.id : ""}${typeof hit.className === "string" && hit.className ? "." + hit.className.split(/\s+/)[0] : ""}` : "nothing";
+      return { okay: inside && reached, why: !inside ? `outside the window (${box})` : `covered by ${cover} (${box})` };
+    });
+    if (seen.okay || Date.now() > until) break;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  must(seen.okay, `${what}: the control is ${seen.why}`);
 }
 
 // --- Triage through the web app's own routes, as the nurse ------------------------------------------------------------------------
