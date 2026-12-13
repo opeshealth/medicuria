@@ -37,8 +37,10 @@ public final class SignInServer {
    * basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge.
    * unlockSecret: the web server's own back-channel secret for the screen lock (/internal/unlock, /internal/screen-lock-settings);
    * empty turns those two addresses off (404). It is a different secret from redeemSecret, so the web server cannot redeem sign-in codes.
+   * witnessSecret: the clinical service's own back-channel secret for the bedside witness PIN check (/internal/verify-witness); empty turns that
+   * address off (404). It differs from both other secrets, so the clinical service can neither redeem sign-in codes nor unlock screens.
    */
-  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath, String unlockSecret) {
+  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath, String unlockSecret, String witnessSecret) {
     /** https, a host of letters, digits, dots and hyphens, an optional port, then a path. The origin is written into a response header, so nothing else is accepted. */
     private static final Pattern RETURN_URL = Pattern.compile("https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]*)?");
     /** Scheme, host and port of the return address. */
@@ -52,6 +54,9 @@ public final class SignInServer {
     public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath) {
       this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, basePath, "");
     }
+    public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath, String unlockSecret) {
+      this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, basePath, unlockSecret, "");
+    }
     public Config {
       if (cell == null || returnUrl == null || !RETURN_URL.matcher(returnUrl).matches()) throw new IllegalArgumentException("returnUrl must be https with a plain host name, an optional port and a path");
       if (redeemSecret == null || redeemSecret.length() < 32) throw new IllegalArgumentException("redeem secret must be at least 32 characters");
@@ -59,6 +64,9 @@ public final class SignInServer {
       if (basePath == null || !basePath.matches("(/[a-z0-9-]+)*")) throw new IllegalArgumentException("basePath must be empty or like /staff-signin");
       if (unlockSecret == null) unlockSecret = "";
       if (!unlockSecret.isEmpty() && (unlockSecret.length() < 32 || unlockSecret.equals(redeemSecret))) throw new IllegalArgumentException("unlock secret must be at least 32 characters and differ from the redeem secret");
+      if (witnessSecret == null) witnessSecret = "";
+      if (!witnessSecret.isEmpty() && (witnessSecret.length() < 32 || witnessSecret.equals(redeemSecret) || witnessSecret.equals(unlockSecret)))
+        throw new IllegalArgumentException("witness secret must be at least 32 characters and differ from the redeem and unlock secrets");
     }
   }
 
@@ -81,6 +89,8 @@ public final class SignInServer {
   private static final Duration FLOW_TTL = Duration.ofMinutes(10), CODE_TTL = Duration.ofSeconds(60);
   /** Unlock attempts per person per minute: a software ceiling under the hospital's own PIN tries, not a hospital choice. */
   static final int UNLOCKS_PER_MINUTE = 5;
+  /** Witness PIN checks per staff ID per minute: a software ceiling under the hospital's own lockout, not a hospital choice. */
+  static final int WITNESS_CHECKS_PER_MINUTE = 5;
   private static final Pattern USER_REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
   private final CredentialStore store;
   private final Config config;
@@ -92,6 +102,8 @@ public final class SignInServer {
   private final AddressLimiter attempts;
   /** Screen unlocks all arrive from the web server's one address, so they are limited per person (user_ref) instead. */
   private final AddressLimiter unlockAttempts;
+  /** Witness checks all arrive from the clinical service's one address, so they are limited per typed staff ID instead. */
+  private final AddressLimiter witnessAttempts;
   private ConfigurableApplicationContext http;
 
   public SignInServer(CredentialStore store, Config config, Clock clock) {
@@ -101,6 +113,7 @@ public final class SignInServer {
     this.policy = contentSecurityPolicy(config);
     this.attempts = new AddressLimiter(config.attemptsPerMinute(), AddressLimiter.DEFAULT_CAPACITY);
     this.unlockAttempts = new AddressLimiter(UNLOCKS_PER_MINUTE, AddressLimiter.DEFAULT_CAPACITY);
+    this.witnessAttempts = new AddressLimiter(WITNESS_CHECKS_PER_MINUTE, AddressLimiter.DEFAULT_CAPACITY);
   }
 
   /** Starts the Spring Boot web server on this address; returns the port (useful when 0 was asked for). */
@@ -283,6 +296,31 @@ public final class SignInServer {
       case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":true}");
       default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
     }
+  }
+
+  /**
+   * Bedside witness PIN check over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml). Only the clinical service calls it, with its
+   * witness secret, for the staff ID and PIN the witness typed. Same verifier, same failure counter and same lockout as sign-in (CredentialStore.verifyWitnessPin).
+   * The answer is verified with the witness's user_ref, or refused: never why, so it does not tell whether the staff ID exists. The PIN is never logged or echoed.
+   */
+  void verifyWitness(Exchange x) throws Exception {
+    if (config.witnessSecret().isEmpty()) { notFound(x); return; }
+    if (!secretCaller(x, config.witnessSecret())) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    Map<String, String> p = body(x);
+    String typed = p.getOrDefault("staff_id", "");
+    String pin = p.getOrDefault("pin", "");
+    var id = StaffId.normalise(typed);
+    String key = "witness:" + id.orElse(typed.strip().toUpperCase(java.util.Locale.ROOT));
+    if (!witnessAttempts.allow(key, clock.instant())) { send(x, 403, "application/json", "{\"result\":\"refused\"}"); return; }
+    var r = store.verifyWitnessPin(config.cell(), typed, pin.toCharArray(), clock.instant());
+    if (r.verified()) send(x, 200, "application/json", "{\"result\":\"verified\",\"user_ref\":\"" + r.userRef() + "\"}");
+    else send(x, 403, "application/json", "{\"result\":\"refused\"}");
+  }
+
+  private boolean secretCaller(Exchange x, String secret) {
+    String auth = x.header("Authorization");
+    return auth != null && auth.startsWith("Bearer ")
+        && MessageDigest.isEqual(auth.substring(7).getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8));
   }
 
   /** The two hospital settings the lock screen needs: wrong PINs before sign-out, and idle minutes before the screen locks itself. */

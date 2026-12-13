@@ -24,6 +24,9 @@ export const VERBS=Object.freeze({
  fhir:{method:"GET",subject:"dose",cap:"medication:read",path:id=>A+"/"+id+"/fhir"},
  check:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:check",bindDose:true,path:()=>P+"/medication-dose-checks"},
  witness:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:witness",bindDose:true,path:()=>P+"/medication-dose-witnesses"},
+ // Controlled medicine co-signed on the nurse's own screen: the witness types their staff ID and PIN (nurse drawing, Medication round). Under the NURSE's session;
+ // the clinical service checks the PIN with staff sign-in (same lockout as sign-in) and refuses a witness who is the nurse, the checker, or holds no witness grant.
+ witnessBedside:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:administer",bindDose:true,path:()=>P+"/medication-dose-witnesses/bedside"},
  administer:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:administer",bindDose:true,path:()=>A},
  outcome:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:dose:outcome",bindDose:true,path:()=>P+"/medication-dose-outcomes"},
  correct:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:correct",ifMatch:true,path:id=>A+"/"+id+"/corrections"},
@@ -41,6 +44,8 @@ export const VERBS=Object.freeze({
 
 const OUTCOMES=["OMITTED","REFUSED","HELD"],ENTRY_MODES=["REALTIME","LATE","DOWNTIME"],PURPOSES=["ADMINISTRATION","CORRECTION"],KINDS=["AMEND","ENTERED_IN_ERROR"];
 export const VOCABULARY=Object.freeze({OUTCOMES,ENTRY_MODES,PURPOSES,KINDS});
+/** A staff ID as a person types it (PREFIX-NNNNNN-C, any case, spaces or no dashes; the sign-in service normalises it) and a PIN of digits. Shape only. */
+const STAFF_ID=/^[A-Za-z0-9 -]{3,40}$/,PIN=/^[0-9]{4,12}$/;
 const SYSTEM=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{0,199}$/,CODE=/^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}$/,REASON=/^[A-Z][A-Z0-9_]{2,63}$/,TOKEN=/^[A-Z][A-Z0-9_]{1,63}$/,DOSE=/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/,INSTANT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 
 function closed(v,required,optional=[]){
@@ -67,6 +72,12 @@ export function parseBody(verb,v){
   case "check":{
    const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef","scanUnavailableReason"]);
    if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>SCAN_UNAVAILABLE.includes(x))||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
+   return Object.freeze({...b});
+  }
+  case "witnessBedside":{
+   // Closed body. The PIN is a short string that only passes through: it is never logged, kept or echoed here, and the reply never contains it.
+   const b=closed(v,["commandId","doseId","patientId","checkId","witnessStaffId","witnessPin"]);
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!id(b.checkId)||typeof b.witnessStaffId!=="string"||!STAFF_ID.test(b.witnessStaffId)||typeof b.witnessPin!=="string"||!PIN.test(b.witnessPin))return null;
    return Object.freeze({...b});
   }
   case "witness":{

@@ -339,7 +339,11 @@ public final class ProductionCompositionRoot {
   var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationContent.map(M30MedicationContent::new).map(m->MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->MedicationHttpHandler.refusing(medicationGate)),medicationGate,clock);
 
   // M09 reads doses from M08 through the adapter, so it needs both gates. M30 content and M36 bedside verification (MEDICURIA_M09_DEVICES_*) are used only when both are configured; otherwise check and administer refuse, DOWNTIME entry included (downtime_entry_unavailable).
-  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock));
+  // <total-nurse-med> The bedside witness PIN of a controlled medicine is checked by staff sign-in over its back channel (MEDICURIA_STAFF_SIGNIN_INTERNAL_URL,
+  // MEDICURIA_M09_WITNESS_SECRET_FILE); without them the bedside co-signature answers witness_pin_unavailable and the own-queue witness path is unchanged.
+  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock),
+   org.medicuria.doseadministration.WitnessPinVerifier.configured(env));
+  // </total-nurse-med>
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));

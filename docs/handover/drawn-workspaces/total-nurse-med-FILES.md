@@ -1,0 +1,6 @@
+# Nurse Medication round (3-nurse.html DOSE block): draft — PROGRESS LOG
+Base d1d320cb2. Draft only. Status: STARTED (exploring).
+Coordinator conditions for bedside witness PIN (must be met + tested): same staff sign-in PIN verifier with same attempt limit and lockout (failures count); PIN never stored/logged/cached/echoed, autocomplete off, field cleared after each attempt, not in offline queue; witness must hold controlled-drug witness permission at the facility. Tests: lockout, self-witness, ineligible, wrong PIN without revealing ID existence, retry no duplicate.
+- Progress 1: drawing states captured in _inv/ (01..15, desk+phone, text, html; drawing-metrics-med.json). Server on 4628 (pid in scratchpad/http4628.pid).
+- Plan: staff-signin verifyWitnessPin + /internal/verify-witness; clinical-core POST /medication-dose-witnesses/bedside (V509/R509); BFF verb witnessBedside; NurseMedicationRound.tsx + css; page.tsx <total-nurse-med> block.
+- Progress 2: backend written (staff-signin V005 + CredentialStore.verifyWitnessPin + /internal/verify-witness + WitnessPinPgTest; clinical-core WitnessPinVerifier, Jdbc.witnessAtBedside, handler route, V509/R509, BedsideWitnessPgIntegrationTest; contracts). i18n codes added. NEXT: web BFF verb, NurseMedicationRound.tsx, page.tsx block, tests, registers.

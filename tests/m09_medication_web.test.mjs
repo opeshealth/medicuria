@@ -49,7 +49,7 @@ test("T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies e
  // Governed policy routes have their own allow-list (administrationPolicyRoute), asserted in tests/ops_gated_wiring.test.mjs.
  const governed=["POST /api/v1/clinical/medication-administration-policies","GET /api/v1/clinical/medication-administration-policies/{id}","POST /api/v1/clinical/medication-administration-policies/{id}/approve"];
  for(const g of governed)assert.ok(spec.delete(g),"governed route not in contract: "+g);
- assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,13);
+ assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,14);   // <total-nurse-med> +1: POST medication-dose-witnesses/bedside
  for(const seg of ["medication-administration-record","medication-dose-checks","medication-dose-witnesses","medication-administrations","medication-dose-outcomes","/corrections","/fhir"])assert.ok(HANDLER.includes(seg),seg);
  const props=p=>SPEC.paths[p].post.requestBody.content["application/json"].schema.properties;
  const P="/api/v1/clinical",A=P+"/medication-administrations";
@@ -57,7 +57,7 @@ test("T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies e
  assert.deepEqual([...VOCABULARY.OUTCOMES].sort(),[...props(P+"/medication-dose-outcomes").outcome.enum].sort());
  assert.deepEqual([...VOCABULARY.KINDS].sort(),[...props(A+"/{doseId}/corrections").kind.enum].sort());
  // closed bodies: the contract's field list is what the handler allows
- for(const [path,token] of [[P+"/medication-dose-checks","medication-dose-checks"],[A,"medication-administrations"],[P+"/medication-dose-outcomes","medication-dose-outcomes"],[P+"/medication-dose-witnesses","medication-dose-witnesses"]]){
+ for(const [path,token] of [[P+"/medication-dose-checks","medication-dose-checks"],[A,"medication-administrations"],[P+"/medication-dose-outcomes","medication-dose-outcomes"],[P+"/medication-dose-witnesses","medication-dose-witnesses"],[P+"/medication-dose-witnesses/bedside","witness-bedside"]]){
   const at=HANDLER.indexOf('case "'+token+'"');const end=HANDLER.indexOf(");",HANDLER.indexOf("allow(b,",at));
   const fields=new Set([...HANDLER.slice(HANDLER.indexOf("allow(b,",at),end).matchAll(/"([A-Za-z]+)"/g)].map(m=>m[1]));
   assert.deepEqual([...fields].sort(),Object.keys(props(path)).sort(),path);

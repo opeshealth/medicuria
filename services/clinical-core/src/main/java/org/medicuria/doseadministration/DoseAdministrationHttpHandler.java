@@ -21,6 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/medication-administration-worklist[?page=&size=]  staff role home: due and overdue doses in the caller's care scope (medication:read)
  *   POST /api/v1/clinical/medication-dose-checks                           M09-S02 bedside verification
  *   POST /api/v1/clinical/medication-dose-witnesses                        independent double-check, under the witness's own session
+ *   POST /api/v1/clinical/medication-dose-witnesses/bedside                controlled-medicine co-signature on the nurse's screen: the witness's staff ID and PIN, checked by staff sign-in (medication:administer)
  *   POST /api/v1/clinical/medication-administrations                       M09-S03 (architecture 26.2)
  *   POST /api/v1/clinical/medication-dose-outcomes                         M09-S04 omitted, refused or held
  *   GET  /api/v1/clinical/medication-administrations/{doseId}              M09-S05 original record and correction history
@@ -41,14 +42,16 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
  /** Staff worklist (dashboard): doses due or overdue in the caller's care scope. The only M09 route that takes a query: page and size, each at most once. */
  static final String WORKLIST="/api/v1/clinical/medication-administration-worklist";
  private static final Pattern WORKLIST_QUERY=Pattern.compile("^(?:page=(0|[1-9][0-9]{0,3})(?:&size=([1-9][0-9]?|100))?|size=([1-9][0-9]?|100))$");
- static final String WITNESS_REQUESTS="/api/v1/clinical/medication-witness-requests",PICK_LISTS="/api/v1/clinical/medication-administration-pick-lists";
+ static final String WITNESS_REQUESTS="/api/v1/clinical/medication-witness-requests",PICK_LISTS="/api/v1/clinical/medication-administration-pick-lists",WITNESS_BEDSIDE="/api/v1/clinical/medication-dose-witnesses/bedside";
  private static final Pattern CHECK_WITNESS=Pattern.compile("^/api/v1/clinical/medication-dose-checks/("+U+")/witness$"),CORRECTION_WITNESSES=Pattern.compile("^/api/v1/clinical/medication-administrations/("+U+")/correction-witnesses$");
- private static boolean extra(String p){return WITNESS_REQUESTS.equals(p)||PICK_LISTS.equals(p)||CHECK_WITNESS.matcher(p).matches()||CORRECTION_WITNESSES.matcher(p).matches();}
+ private static boolean extra(String p){return WITNESS_REQUESTS.equals(p)||PICK_LISTS.equals(p)||WITNESS_BEDSIDE.equals(p)||CHECK_WITNESS.matcher(p).matches()||CORRECTION_WITNESSES.matcher(p).matches();}
  public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||WORKLIST.equals(rawPath)||extra(rawPath));}
  private static final int MAX_BODY=8192;
- private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;
- public DoseAdministrationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,DoseAdministrationPorts ports){
-  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gate=Objects.requireNonNull(gate);this.ports=Objects.requireNonNull(ports);
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;private final WitnessPinVerifier witnessPins;
+ public DoseAdministrationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,DoseAdministrationPorts ports){this(bearer,connections,clock,gate,ports,WitnessPinVerifier.UNCONFIGURED);}
+ /** witnessPins: the staff sign-in back channel for the bedside co-signature; UNCONFIGURED answers witness_pin_unavailable (503) and leaves the own-queue witness path as it is. */
+ public DoseAdministrationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,DoseAdministrationPorts ports,WitnessPinVerifier witnessPins){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gate=Objects.requireNonNull(gate);this.ports=Objects.requireNonNull(ports);this.witnessPins=Objects.requireNonNull(witnessPins);
  }
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
@@ -71,7 +74,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
 
  private static int statusFor(String code){
   return switch(code){
-   case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own"->403;
+   case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own","witness_not_verified","witness_not_eligible","bedside_witness_disabled"->403;
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
    case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","scan_reason_required","late_entry_required"->409;
@@ -106,7 +109,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
     var cw=CHECK_WITNESS.matcher(path);var cr=CORRECTION_WITNESSES.matcher(path);
     String k=WITNESS_REQUESTS.equals(path)?"witness-requests":PICK_LISTS.equals(path)?"pick-lists":cw.matches()?"check-witness":"correction-witnesses";
     if(cw.matches())id=UUID.fromString(cw.group(1));else if(cr.matches())id=UUID.fromString(cr.group(1));
-    kind=method.equals("GET")?k:"";
+    kind=WITNESS_BEDSIDE.equals(path)?(method.equals("POST")?"witness-bedside":""):method.equals("GET")?k:"";
    }
    else if(worklist)kind=method.equals("GET")?"worklist":"";
    else if(m.group(5)!=null){kind=m.group(6)!=null&&m.group(7)==null?(method.equals("GET")?"policy-draft":""):!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
@@ -135,8 +138,9 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
     byte[] raw=x.getRequestBody().readNBytes(MAX_BODY+1);
     if(raw.length>MAX_BODY||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,problem(400,"invalid_request"),rid);return;}
     try{b=SafetyJson.parseObject(raw);}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}
+    finally{if(kind.equals("witness-bedside"))Arrays.fill(raw,(byte)0);}   // the request body holds a witness PIN
    }
-   var svc=new DoseAdministrationJdbc(connections.forActor(a),gate,ports);
+   var svc=new DoseAdministrationJdbc(connections.forActor(a),gate,ports,witnessPins);
    try{
     switch(kind){
      case "worklist"->send(x,200,SafetyJson.render(svc.worklist(a,page,size,now)),rid);
@@ -169,6 +173,14 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
      case "medication-dose-witnesses"->{
       allow(b,Set.of("commandId","doseId","patientId","purpose"),Set.of("checkId"));
       var r=svc.witness(a,uuid(b.get("commandId")),new WitnessInput(uuid(b.get("doseId")),uuid(b.get("patientId")),req(b,"purpose"),optUuid(b,"checkId")),now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("attestationId",r.attestationId().toString());o.put("replay",r.replayed());
+      send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
+     case "witness-bedside"->{
+      allow(b,Set.of("commandId","doseId","patientId","checkId","witnessStaffId","witnessPin"),Set.of());
+      String typed=req(b,"witnessStaffId");String pinText=req(b,"witnessPin");
+      if(typed.isBlank()||typed.length()>40||pinText.isEmpty()||pinText.length()>32)throw new IllegalArgumentException("witness");
+      char[] pin=pinText.toCharArray();b.remove("witnessPin");   // the PIN goes to the sign-in verifier only, as a char array wiped after use; it is in no record, hash, log or answer
+      var r=svc.witnessAtBedside(a,uuid(b.get("commandId")),new BedsideWitnessInput(uuid(b.get("doseId")),uuid(b.get("patientId")),uuid(b.get("checkId")),typed),pin,now);
       Map<String,Object> o=new LinkedHashMap<>();o.put("attestationId",r.attestationId().toString());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "medication-administrations"->{

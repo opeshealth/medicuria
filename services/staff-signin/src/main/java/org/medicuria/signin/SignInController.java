@@ -42,6 +42,9 @@ class SignInController {
   @PostMapping("/internal/unlock")
   void unlock(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::unlock); }
 
+  @PostMapping("/internal/verify-witness")
+  void verifyWitness(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::verifyWitness); }
+
   @GetMapping("/internal/screen-lock-settings")
   void screenLockSettings(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::screenLockSettings); }
 

@@ -29,9 +29,12 @@ public final class DoseAdministrationJdbc {
  /** Test seam for the crash-position matrix (T03). Production uses NONE. */
  @FunctionalInterface interface Fault{void at(String point);}
  static final Fault NONE=p->{};
- private final BedOccupancyJdbc.Connections connections;private final ModuleGate gate;private final DoseAdministrationPorts ports;private final Fault fault;
- public DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports){this(connections,gate,ports,NONE);}
- DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports,Fault fault){this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);this.ports=Objects.requireNonNull(ports);this.fault=Objects.requireNonNull(fault);}
+ private final BedOccupancyJdbc.Connections connections;private final ModuleGate gate;private final DoseAdministrationPorts ports;private final Fault fault;private final WitnessPinVerifier witnessPins;
+ public DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports){this(connections,gate,ports,NONE,WitnessPinVerifier.UNCONFIGURED);}
+ /** witnessPins: the staff sign-in back channel for the bedside co-signature (UNCONFIGURED refuses it as unavailable). */
+ public DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports,WitnessPinVerifier witnessPins){this(connections,gate,ports,NONE,witnessPins);}
+ DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports,Fault fault){this(connections,gate,ports,fault,WitnessPinVerifier.UNCONFIGURED);}
+ DoseAdministrationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DoseAdministrationPorts ports,Fault fault,WitnessPinVerifier witnessPins){this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);this.ports=Objects.requireNonNull(ports);this.fault=Objects.requireNonNull(fault);this.witnessPins=Objects.requireNonNull(witnessPins);}
 
  public record CheckResult(UUID checkId,long orderVersion,long safetyRevision,Instant validUntil,boolean witnessRequired,boolean replayed){}
  public record WitnessResult(UUID attestationId,boolean replayed){}
@@ -74,7 +77,8 @@ public final class DoseAdministrationJdbc {
  private static boolean ownCommand(Connection c,TrustedAccessContext a,UUID command) throws SQLException {
   for(var t:Map.of("medication_dose_records","actor_id","medication_dose_checks","checked_by","medication_dose_witness_attestations","witness_id","medication_dose_corrections","actor_id").entrySet())
    if(SafetySql.one(c,"SELECT 1 FROM "+t.getKey()+" WHERE tenant_id=? AND facility_id=? AND command_id=? AND "+t.getValue()+"=?",r->1,a.tenantId(),a.facilityId(),command,a.actorId()).isPresent())return true;
-  return false;
+  // A bedside co-signature belongs to the nurse who entered it (recorded_by), not to the witness.
+  return SafetySql.one(c,"SELECT 1 FROM medication_dose_witness_attestations WHERE tenant_id=? AND facility_id=? AND command_id=? AND recorded_by=?",r->1,a.tenantId(),a.facilityId(),command,a.actorId()).isPresent();
  }
  private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new SafetyRefused("permission_denied");}
  private static String hash(Object input){
@@ -305,6 +309,69 @@ public final class DoseAdministrationJdbc {
    return new WitnessResult(id,false);
   });
  }
+ // ------------------------------------------------------------------------------------------------ bedside co-signature (nurse drawing, Medication round)
+ /**
+  * A second staff member witnesses a controlled medicine on the administering nurse's screen by typing their own staff ID and PIN.
+  * Called under the NURSE's session (medication:administer). In order, each refusal audited:
+  *  1. the nurse's capability and scope, and the facility setting m09.bedsideWitnessPin.enabled (bedside_witness_disabled), BEFORE the PIN is sent, so a
+  *     switched-off facility never spends a witness's PIN attempt;
+  *  2. the PIN, by the staff sign-in service's own verifier (same failure counter and lockout as sign-in): witness_not_verified for a wrong PIN, an
+  *     unknown ID or a locked account alike; the PIN array is wiped by the verifier and again here;
+  *  3. in ONE transaction with the attestation and its audit record: replay of the same commandId (same nurse, dose, check and witness) answers the first
+  *     attestation and inserts nothing; the witness is neither the nurse nor the checker (witness_same_as_actor); the check is the nurse's own, of this dose,
+  *     still valid; the witness holds an active authority grant here for the active policy's privilege codes (witness_not_eligible).
+  * The database repeats the rules (V509 guard, R509 policy). The attestation is then used by administer() exactly like one from the witness's own queue.
+  */
+ public WitnessResult witnessAtBedside(TrustedAccessContext a,UUID command,BedsideWitnessInput in,char[] pin,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);
+  UUID patient=in==null?null:in.patientId();
+  UUID witness;
+  try{
+   try{
+    if(in==null||in.doseId()==null||in.patientId()==null||in.checkId()==null||in.witnessStaffId()==null||in.witnessStaffId().isBlank()||in.witnessStaffId().length()>40)throw new SafetyRefused("invalid_witness");
+    need(a,DoseAdministrationModel.CAP_ADMINISTER);
+    scope(a,patient,command);
+    if(!tx(c->bedsideAllowed(c,a),NONE))throw new SafetyRefused("bedside_witness_disabled");
+    witness=witnessPins.verify(in.witnessStaffId(),pin).orElseThrow(()->new SafetyRefused("witness_not_verified"));
+    if(a.actorId().equals(witness))throw new SafetyRefused("witness_same_as_actor");
+   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,patient,DoseAdministrationModel.MODULE,"medication.witness.bedside",command,auth,r.code());throw r;}
+  }finally{if(pin!=null)Arrays.fill(pin,'\0');}
+  final UUID w=witness;
+  String h=hash(a.actorId()+"|"+w+"|"+in.doseId()+"|"+in.patientId()+"|"+in.checkId()+"|BEDSIDE_PIN");
+  return guarded(a,patient,"medication.witness.bedside",command,auth,DoseAdministrationModel.CAP_ADMINISTER,c->{
+   Policy p=policy(c,a);
+   PatientSafetyState.lock(c,a,in.patientId());
+   String prior=priorTable(c,a,command);
+   if(prior!=null){
+    var row=SafetySql.one(c,"SELECT attestation_id,request_hash FROM medication_dose_witness_attestations WHERE tenant_id=? AND facility_id=? AND command_id=?",r->new Object[]{r.getObject(1,UUID.class),r.getString(2)},a.tenantId(),a.facilityId(),command);
+    if(row.isEmpty()||!h.equals(row.get()[1]))throw new SafetyRefused("command_id_reused");
+    return new WitnessResult((UUID)row.get()[0],true);
+   }
+   if(!bedsideAllowed(c,a))throw new SafetyRefused("bedside_witness_disabled");
+   var ck=SafetySql.one(c,"SELECT dose_id,patient_id,checked_by,valid_until FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND check_id=?",r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getTimestamp(4).toInstant()},a.tenantId(),a.facilityId(),in.checkId()).orElseThrow(()->new SafetyRefused("not_found"));
+   if(!MedicationModel.inScope(a,(UUID)ck[1]))throw new SafetyRefused("not_found");
+   if(!in.doseId().equals(ck[0])||!in.patientId().equals(ck[1]))throw new SafetyRefused("witness_invalid");
+   if(!a.actorId().equals(ck[2]))throw new SafetyRefused("check_not_own");
+   if(w.equals(ck[2]))throw new SafetyRefused("witness_same_as_actor");
+   if(!now.isBefore((Instant)ck[3]))throw new SafetyRefused("check_expired");
+   if(!holdsPrivilege(c,a,w,p,now))throw new SafetyRefused("witness_not_eligible");
+   UUID id=UUID.randomUUID();
+   SafetySql.exec(c,"INSERT INTO medication_dose_witness_attestations (tenant_id,facility_id,attestation_id,command_id,request_hash,dose_id,patient_id,purpose,check_id,witness_id,attested_at,authorization_ref,witness_method,recorded_by,bedside_pin_allowed) VALUES (?,?,?,?,?,?,?,'ADMINISTRATION',?,?,?,?,'BEDSIDE_PIN',?,true)",
+    a.tenantId(),a.facilityId(),id,command,h,in.doseId(),in.patientId(),in.checkId(),w,now,auth,a.actorId());
+   SafetyAudit.record(c,a,in.patientId(),DoseAdministrationModel.MODULE,"medication.witness.bedside",command,auth,"OK","bedside_pin");
+   return new WitnessResult(id,false);
+  });
+ }
+ /** The facility setting m09.bedsideWitnessPin.enabled, read through the same database function the V509 guard uses. */
+ private static boolean bedsideAllowed(Connection c,TrustedAccessContext a) throws SQLException {
+  return SafetySql.one(c,"SELECT medication_bedside_witness_allowed(?,?)",r->r.getBoolean(1),a.tenantId(),a.facilityId()).orElse(false);
+ }
+ /** The existing witness grant (as privilege() checks for an own-session witness), for a witness who is not the session's actor. */
+ private static boolean holdsPrivilege(Connection c,TrustedAccessContext a,UUID practitioner,Policy p,Instant now) throws SQLException {
+  for(String code:p.requiredPrivilegeCodes())
+   if(SafetySql.one(c,"SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) LIMIT 1",r->1,a.tenantId(),a.facilityId(),practitioner,code,now,now).isPresent())return true;
+  return false;
+ }
  private static UUID witnessOf(Connection c,TrustedAccessContext a,UUID attestation,UUID dose,String purpose) throws SQLException {
   var w=SafetySql.one(c,"SELECT witness_id,dose_id,purpose FROM medication_dose_witness_attestations WHERE tenant_id=? AND facility_id=? AND attestation_id=?",r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3)},a.tenantId(),a.facilityId(),attestation).orElseThrow(()->new SafetyRefused("witness_invalid"));
   if(!dose.equals(w[1])||!purpose.equals(w[2]))throw new SafetyRefused("witness_invalid");
@@ -502,6 +569,7 @@ public final class DoseAdministrationJdbc {
     m.put("doseValue",o.doseValue()==null?null:plain(o.doseValue()).toPlainString());m.put("unit",o.unit()==null?null:coded(o.unit().system(),o.unit().code()));m.put("route",o.route()==null?null:coded(o.route().system(),o.route().code()));m.put("scheduledAt",o.scheduledAt()==null?null:o.scheduledAt().toString());
     m.put("status",rec!=null?rec.get("outcome"):checked?"CHECKED":"DUE");
     m.put("late",rec==null&&o.scheduledAt()!=null&&now.isAfter(o.scheduledAt().plusSeconds(p.lateToleranceSeconds())));
+    m.put("witnessRequired",o.alertFlags()==null?null:o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains));
     m.put("record",rec);
     out.add(m);
    }
@@ -535,6 +603,8 @@ public final class DoseAdministrationJdbc {
      m.put("doseId",o.doseId().toString());m.put("patientId",o.patientId().toString());m.put("orderId",o.orderId().toString());m.put("medicationDisplay",o.medicationDisplay());
      m.put("scheduledAt",o.scheduledAt()==null?null:o.scheduledAt().toString());
      m.put("overdue",o.scheduledAt()!=null&&now.isAfter(o.scheduledAt().plusSeconds(p.lateToleranceSeconds())));
+     m.put("doseValue",o.doseValue()==null?null:plain(o.doseValue()).toPlainString());m.put("unit",o.unit()==null?null:coded(o.unit().system(),o.unit().code()));m.put("route",o.route()==null?null:coded(o.route().system(),o.route().code()));
+     m.put("witnessRequired",o.alertFlags()==null?null:o.alertFlags().stream().anyMatch(p.witnessRequiredFlags()::contains));
      due.add(m);
     }
    }

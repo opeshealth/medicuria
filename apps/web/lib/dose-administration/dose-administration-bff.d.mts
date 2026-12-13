@@ -1,4 +1,4 @@
-export type MedicationVerb="mar"|"history"|"fhir"|"check"|"witness"|"administer"|"outcome"|"correct"|"worklist"|"witnessRequests"|"checkWitness"|"correctionWitnesses"|"pickLists";
+export type MedicationVerb="mar"|"history"|"fhir"|"check"|"witness"|"witnessBedside"|"administer"|"outcome"|"correct"|"worklist"|"witnessRequests"|"checkWitness"|"correctionWitnesses"|"pickLists";
 export interface VerbSpec{method:"GET"|"POST";upstreamMethod?:"POST";subject:"patient"|"dose"|"check"|"none";paged?:boolean;cap:string;ifMatch?:boolean;bindDose?:boolean;path:(id:string)=>string}
 export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;
 export const VOCABULARY:Readonly<Record<string,readonly string[]>>;

@@ -76,6 +76,9 @@ import type {MedicationScreen} from "../../../../components/medication/Medicatio
 const MedicationWorkbench=nextDynamic(()=>import("../../../../components/medication/MedicationWorkbench").then(m=>m.MedicationWorkbench));
 import type {DoseAdministrationScreen} from "../../../../components/dose-administration/DoseAdministrationWorkbench";
 const DoseAdministrationWorkbench=nextDynamic(()=>import("../../../../components/dose-administration/DoseAdministrationWorkbench").then(m=>m.DoseAdministrationWorkbench));
+// <total-nurse-med> the nurse's Medication round as drawn (3-nurse.html, <DOSE>): it replaces M09-S01..S05 for a nurse.
+const NurseMedicationRound=nextDynamic(()=>import("../../../../components/nursing/NurseMedicationRound").then(m=>m.NurseMedicationRound));
+// </total-nurse-med>
 const EmergencyIntakeWorkbench=nextDynamic(()=>import("../../../../components/triage/EmergencyIntakeWorkbench").then(m=>m.EmergencyIntakeWorkbench));
 const TriageCommandPanel=nextDynamic(()=>import("../../../../components/triage/TriageCommandPanel").then(m=>m.TriageCommandPanel));
 const TriageAssessmentWorkspace=nextDynamic(()=>import("../../../../components/triage/TriageAssessmentWorkspace").then(m=>m.TriageAssessmentWorkspace));
@@ -335,6 +338,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   drawnLabel={{en:"Orders & prescriptions",fr:"Ordonnances et prescriptions"}} existingLabel={{en:screenLabel("M08-S01","en"),fr:screenLabel("M08-S01","fr")}}/>;
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ // <total-nurse-med> A nurse sees the drawn Medication round on every M09 screen (owner 13 Dec: total replacement). Other roles keep the workbench.
+ if(screen.module==="M09"&&nurse)return <NurseMedicationRound/>;
+ // </total-nurse-med>
  if(screen.module==="M09")return screenId==="M09-S05"?<TabbedScreenStack tabs={[
   {id:"mar",labelEn:"Medication administration",labelFr:"Administration des médicaments",content:<DoseAdministrationWorkbench screen="M09-S05"/>},
   {id:"policy",labelEn:"Administration rules",labelFr:"Règles d’administration",content:<GovernedConfigPanel mode="policy"/>},

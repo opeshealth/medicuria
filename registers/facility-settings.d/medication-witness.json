@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m09.bedsideWitnessPin.enabled",
+  "module": "M09",
+  "labelEn": "The witness of a controlled medicine may sign on the nurse's screen with their staff ID and PIN",
+  "labelFr": "Le témoin d'un médicament contrôlé peut signer sur l'écran de l'infirmière avec son matricule et son code PIN",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "medication_bedside_witness_allowed(tenant, facility) in the database; read by POST /api/v1/clinical/medication-dose-witnesses/bedside",
+  "writeApi": "",
+  "screenId": "M09-S03",
+  "permission": "medication:administer",
+  "effect": "immediate",
+  "basis": "Nurse drawing, 13 December 2026 (Medication round): a second staff member watches and signs with their staff ID and PIN at the bedside, the usual controlled-drug co-signature. Default on. When off, the witness confirms from their own list, which always stays available. The witness itself is never optional (AGENTS.md section 5); the PIN is checked by staff sign-in with the same lockout as sign-in; the witness must hold the witness grant and differ from the nurse and the checker. The value is stamped on each attestation and the database refuses a bedside attestation when it is off.",
+  "table": "medication_witness_settings.bedside_pin_enabled (V509)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Stored as versioned rows in the clinical service (default on). No settings screen or write API yet; an administrator adds a new version with a reason.",
+  "gapFr": "Enregistré en versions dans le service clinique (activé par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur ajoute une nouvelle version avec un motif.",
+  "web": {
+   "read": ""
+  }
+ }
+]

@@ -10,7 +10,8 @@ import java.util.UUID;
  * MEDICURIA_SIGNIN_JDBC_URL, _DB_USER, _DB_PASSWORD, _CELL (the hospital's cell id), _RETURN_URL (the issuer's https return
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse
  * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095), _BASE_PATH (where the browser reaches the pages, for example
- * /staff-signin behind the edge; default the root).
+ * /staff-signin behind the edge; default the root), _UNLOCK_SECRET (the web server's screen-lock back channel) and _WITNESS_SECRET (the clinical
+ * service's bedside witness PIN check); each of the last two is 32+ characters, differs from the others, and leaves its addresses off when unset.
  * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
@@ -35,7 +36,9 @@ public final class SignInMain {
         Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", "20")),
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""),
         // The web server's back-channel secret for the screen lock; unset leaves the lock-screen addresses off.
-        System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
+        System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""),
+        // The clinical service's back-channel secret for the bedside witness PIN check; unset leaves /internal/verify-witness off.
+        System.getenv().getOrDefault("MEDICURIA_SIGNIN_WITNESS_SECRET", ""));
     int port = new SignInServer(store, config, Clock.systemUTC()).start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
   }
