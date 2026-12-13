@@ -14,6 +14,7 @@
  * buttons stay in their drawn place, disabled, with the reason for screen readers; needed-by and priority travel in the request's details.
  * Medicines and clinical consumables are refused by the service (StockClassGuard); its refusal is shown in words.
  */
+import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,FolderOpen,Plus,Save,Send,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -32,7 +33,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const PAGE=10;
 const STATUS=["All","Draft","Submitted","Approved","Picking","Issued","Part issued","Received","Rejected","Cancelled"] as const;
 type Status=typeof STATUS[number];
-/** The drawn statuses the service has; the others are shown, disabled. */
+/** The drawn statuses the service has; the others are on and, chosen, say their list is not connected (owner order 14 Dec 2026). */
 const FROM_SERVICE:Partial<Record<Status,string>>={Submitted:"STOCK_REQUESTED",Approved:"STOCK_APPROVED",Issued:"STOCK_FULFILLED",Cancelled:"STOCK_CANCELLED"};
 
 export const STOCK_TEXT={
@@ -199,7 +200,7 @@ export function NurseStockRequests(){
      {bad&&<p className={s.alert} role="alert">{bad}</p>}
      <div className={s.bar}>
       <button type="button" className={s.b+" "+s.b+" "+s.p} disabled={busy} aria-busy={busy||undefined} onClick={()=>void submit()}><Send className={s.i} aria-hidden="true"/><span>{busy?t.submitting:t.submit}</span></button>
-      <button type="button" className={s.b+" "+s.b} disabled aria-describedby="sr-draft-why"><Save className={s.i} aria-hidden="true"/><span>{t.draft}</span></button>
+      <button type="button" className={s.b+" "+s.b} aria-describedby="sr-draft-why" onClick={()=>setNote({kind:"err",text:NOT_CONNECTED[L]+" "+t.draftWhy})} data-stock-draft=""><Save className={s.i} aria-hidden="true"/><span>{t.draft}</span></button>
       <span id="sr-draft-why" className={s.sr}>{t.draftWhy}</span>
      </div>
     </section>
@@ -227,10 +228,11 @@ export function NurseStockRequests(){
     <div className={s.actions}><button type="button" className={s.b+" "+s.b+" "+s.p} onClick={()=>void openNew()}><Plus className={s.i} aria-hidden="true"/><span>{t.newRequest}</span></button></div></div>
    {msg}
    <div className={s.tabs} role="group" aria-label={t.status}>{STATUS.map(k=>{const real=k==="All"||!!FROM_SERVICE[k];
-    return <button key={k} type="button" className={s.tab+" "+s.tab} aria-pressed={tab===k} disabled={!real} aria-describedby={real?undefined:"sr-state-why"} onClick={()=>{setTab(k);setPg(1);}}>{t.st[k]} <b>{real&&reqs.phase==="ready"?count(k):"—"}</b></button>;})}</div>
+    return <button key={k} type="button" className={s.tab+" "+s.tab} aria-pressed={tab===k} aria-describedby={real?undefined:"sr-state-why"} onClick={()=>{setTab(k);setPg(1);}}>{t.st[k]} <b>{real&&reqs.phase==="ready"?count(k):"—"}</b></button>;})}</div>
    <span id="sr-state-why" className={s.sr}>{t.noState}</span>
    <input className={s.in+" "+s.search} type="search" value={q} onChange={e=>{setQ(e.target.value);setPg(1);}} placeholder={t.search} aria-label={t.searchLabel}/>
-   <div id="sr-rows">{reqs.phase!=="ready"?<div className={s.card+" "+s.empty} role="status">{words(reqs.phase)}{reqs.phase==="failed"&&<> <button type="button" className={s.b+" "+s.b+" "+s.s} onClick={()=>void reload()}>{t.retry}</button></>}</div>
+   <div id="sr-rows">{tab!=="All"&&!FROM_SERVICE[tab]?<div className={s.card+" "+s.empty} role="status" data-stock-state-not-connected="">{NOT_CONNECTED[L]} {t.noState}</div>/* enable-nurse-2 */
+    :reqs.phase!=="ready"?<div className={s.card+" "+s.empty} role="status">{words(reqs.phase)}{reqs.phase==="failed"&&<> <button type="button" className={s.b+" "+s.b+" "+s.s} onClick={()=>void reload()}>{t.retry}</button></>}</div>
     :shown.length?<><div className={s.scroll}><table className={"list-rows "+s.t+" "+s.t} aria-labelledby="sr-title"><thead><tr><th scope="col">{t.request}</th><th scope="col">{t.items}</th><th scope="col">{t.neededBy}</th><th scope="col">{t.priority}</th><th scope="col">{t.status}</th><th scope="col"><span className={s.sr}>{t.open}</span></th></tr></thead>
      <tbody>{shown.slice((at-1)*PAGE,at*PAGE).map(r=>{const d=details(r);return <tr key={r.id}>
       <td><b>{reqNo(r)}</b><small>{t.created}</small></td>

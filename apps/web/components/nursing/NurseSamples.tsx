@@ -15,6 +15,7 @@
  * from the expected number, and the service refuses a mismatch (label_mismatch); the container is named by the nurse. The drawing has no
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
+import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,ScanBarcode,Send,TestTube,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -151,7 +152,7 @@ export function NurseSamples(){
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
     setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
-   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(t.sentOk);
+   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(f.com.trim()?t.sentOk+" "+t.comment+": "+NOT_CONNECTED[L]:t.sentOk); // enable-nurse-2: the comment has no field in the laboratory service yet
   }finally{setBusy(false);}
  }
  const toastEl=<p className={s.toast} role="status" aria-live="polite" data-nurse-samples-toast="">{toast}</p>;
@@ -181,7 +182,7 @@ export function NurseSamples(){
     <div className={s.row}>
      {fld("at","ct",t.time,Clock,{type:"time"})}
      <div className={s.field}><label className={s.label} htmlFor="ns-sc"><NotebookText aria-hidden="true"/>{t.comment}</label>
-      <input className={s.in} id="ns-sc" autoComplete="off" disabled aria-describedby="ns-sc-why" value=""/><span id="ns-sc-why" className={c.sr}>{t.commentNot}</span></div>
+      <input className={s.in} id="ns-sc" autoComplete="off" maxLength={500} aria-describedby="ns-sc-why" value={f.com} onChange={e=>setF(x=>({...x,com:e.target.value}))}/><span id="ns-sc-why" className={c.sr}>{t.commentNot}</span></div>
     </div>
     <div className={s.end}>
      <button type="button" className={"button-secondary "+s.btn} onClick={back} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
@@ -225,7 +226,7 @@ export function NurseSamples(){
       <td data-label={t.state}><span className={s.pill} data-tone="rou">{t.pending}</span></td>
      </tr>;})}</tbody></table>
    </section></>:null}
-  <PrintRow><button type="button" className={printButton} disabled aria-describedby="ns-dispatch-why"><Printer aria-hidden="true"/>{t.printDispatch}</button><span id="ns-dispatch-why" className={c.sr}>{t.dispatchNot}</span></PrintRow>
+  <PrintRow>{/* enable-nurse-2: on; pressed, it says no dispatch sheet is connected */}<button type="button" className={printButton} aria-describedby="ns-dispatch-why" onClick={()=>setToast(NOT_CONNECTED[L]+" "+t.dispatchNot)} data-nurse-samples-dispatch=""><Printer aria-hidden="true"/>{t.printDispatch}</button><span id="ns-dispatch-why" className={c.sr}>{t.dispatchNot}</span></PrintRow>
   <ChartGrid data-nurse-samples-charts="">
    <ChartCard title={t.chartSamples} sub={t.today}><Ring label={t.samplesWord} empty={t.none} rows={[[t.toCollect,waiting.length],[t.sent,sentRows.length]]}/></ChartCard>
    <ChartCard title={t.tubesNeeded}><Bars rows={tubes} empty={t.none}/></ChartCard>

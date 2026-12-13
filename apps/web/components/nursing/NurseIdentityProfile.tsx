@@ -10,6 +10,7 @@
  * The patient comes from Patient search's "Open record" (memory hand-over, never the address) or from the card's own search.
  * Phone numbers are never shown in full: "On file" as drawn.
  */
+import {NotConnectedButton} from "./NurseNotConnected";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,Clock,FolderOpen,History,IdCard,MoreVertical,MousePointerClick,Phone,User,Users} from "lucide-react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
@@ -137,9 +138,8 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
       <td data-label={t.source}>{r.source}</td>
       <td data-label={t.state}>{r.stateWord==="—"?"—":<Pill tone={r.tone}>{r.stateWord}</Pill>}</td>
       <td data-action=""><button type="button" className={(i===0?"button-primary ":"button-secondary ")+drawn.rowAction} aria-expanded={showHistory} aria-controls="pi-history" onClick={()=>setShowHistory(v=>!v)}><History aria-hidden="true"/>{t.viewHistory}</button>
-       <button type="button" className={"button-secondary "+drawn.rowAction} disabled aria-label={t.more} aria-describedby="pi-more-why"><MoreVertical aria-hidden="true"/></button></td>
+       {/* enable-nurse-2: on; pressed, it says nothing was saved */}<NotConnectedButton lang={lang} icon={MoreVertical} ariaLabel={t.more} className={"button-secondary "+drawn.rowAction} data={"pi-more-"+r.key}/></td>
      </tr>;})}</tbody></table></div>}
-    <span id="pi-more-why" className="visually-hidden">{t.moreWhy}</span>
     <p className={drawn.count}>{fill(t.showing,{a:shown.length?1:0,b:shown.length,n:rows.length})}</p>
     {showHistory&&<section id="pi-history" aria-label={t.historyTitle} data-identity-history="">
      {!sel.history.length?<p className={drawnMore.none}>{t.noHistory}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {stateLabel(h.reasonCode,lang)} · {h.supersededAt.slice(0,10)}</li>)}</ul>}

@@ -1,0 +1,3 @@
+/* Owner order 14 Dec 2026: the sentence a pressed drawn control shows when no hospital service stands behind it yet. Tokens only. */
+.status{display:block;flex-basis:100%;margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--ds-text)}
+.status:empty{display:none}

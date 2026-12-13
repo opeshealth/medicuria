@@ -14,6 +14,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,MessageSquare,NotebookText,Scale,Send,Smile,Stethoscope,TriangleAlert} from "lucide-react";
+import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -63,6 +64,12 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
  const who=usePatientIdentities([patientId])[patientId];
  const allergy=usePatientAllergyStatus(patientId,L);
  const [revision,setRevision]=useState<number|null|"unreadable">(null);
+ // >>> enable-nurse-2: the drawn "Send to" list, read from the triage service's consultation points.
+ const [sendTo,setSendTo]=useState(""),[points,setPoints]=useState<{pointId:string;nameEn:string;nameFr:string;active:boolean}[]>([]);
+ useEffect(()=>{let live=true;void fetch("/api/clinical/triage/consultation/points",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
+  .then(async r=>{if(live&&r.status===200){const v=await r.json() as {points?:{pointId:string;nameEn:string;nameFr:string;active:boolean}[]};
+   if(live)setPoints((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string"));}}).catch(()=>{});return()=>{live=false;};},[]);
+ // <<< enable-nurse-2
  const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
  const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null);
  useEffect(()=>{let live=true;void readRecordedAssessment(patientId,caseId).then(r=>{if(!live)return;
@@ -116,7 +123,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    rev.current=result.revision;
    const p=await sendTriageSteps({ledger:ledger.current,caseId,revision:result.revision,screen:"M03-S04",steps:[{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
    ledger.current.forget(caseId);done.current.clear();
-   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept));
+   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+(sendTo?" "+t.narrative.sendTo+": "+NOT_CONNECTED[L]:""));
   }finally{setBusy(false);}
  }
  const name=who?.name??(who?.loading?"…":t.notRead);
@@ -153,7 +160,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    <div className={s.row}>
     {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
     <div className={s.field}><label className={s.label} htmlFor="na-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label>
-     <select className={s.in} id="na-to" disabled aria-describedby="na-to-why"><option>—</option></select><span id="na-to-why" className={s.sr}>{a.noSendTo}</span></div>
+     {/* enable-nurse-2: on; the consultation points come from the triage service; a repeat triage cannot move the patient yet, so a choice here is said not saved */}
+     <select className={s.in} id="na-to" value={sendTo} aria-describedby="na-to-why" onChange={e=>setSendTo(e.target.value)}><option value="">—</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{L==="fr"?p.nameFr:p.nameEn}</option>)}</select><span id="na-to-why" className={s.sr}>{a.noSendTo}</span></div>
    </div>
    <div className={s.end}>
     <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>

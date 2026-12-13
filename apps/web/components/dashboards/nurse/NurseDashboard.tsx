@@ -52,6 +52,7 @@ import tri from "../../nursing/nurse-triage.module.css";
 // <total-nurse-3> end
 // <total-nurse-2> begin: parts of the nurse's drawn My work (R06 only)
 import {LatestActivity,useArrivalReasons} from "../../nursing/NurseMyWorkParts";
+import {NotConnectedButton,notConnectedClass} from "../../nursing/NurseNotConnected"; // enable-nurse-2
 // <total-nurse-2> end
 import {wardPath} from "../../../lib/beds/ward-slug.mjs";
 
@@ -354,6 +355,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const [teamTab,setTeamTab]=useState<"on"|"week"|"all"|"swaps">("on");
  const [reportTab,setReportTab]=useState<"triage"|"meds"|"ward"|"orders">("triage");
  const [missedQuery,setMissedQuery]=useState("");
+ const [homeSaid,setHomeSaid]=useState(""); // enable-nurse-2
  useEffect(()=>{
   const choose=(v:string|null)=>{const known=!!v&&Object.hasOwn(VIEW_TABS,v),own=VIEW_PAGES.find(p=>p===v);setPage(own??(known?"ward":firstOf(firstPage)));if(known)setTab(VIEW_TABS[v as string]);};
   choose(new URLSearchParams(window.location.search).get("view"));
@@ -637,11 +639,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const resume=rows<TriageWaiting>("triageQueue").filter(q=>["CALLED","ASSESSING"].includes(q.stage)).sort((a,b)=>(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity))[0];
  const bigActions=<nav aria-label={h.pageActions} data-home-actions className={styles.three}>
   {next&&on("M03")?<PatientTaskLink screen="M03-S03" patient={next.patientId} triageCase={next.caseId} className={`button-primary ${styles.threeBtn}`}><Play aria-hidden="true"/><span>{h.triageNext}</span></PatientTaskLink>
-   :<button type="button" className={`button-primary ${styles.threeBtn}`} disabled title={triageRead&&hasRows(triageRead)?h.triageEmpty:undefined}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>}
+   :/* >>> enable-nurse-2 */<button type="button" className={`button-primary ${styles.threeBtn}`} onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
   {on("M01")?<Link className={`button-secondary ${styles.threeBtn}`} href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
    :<button type="button" className={`button-secondary ${styles.threeBtn}`} disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
   {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className={`button-secondary ${styles.threeBtn}`} title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
-   :<button type="button" className={`button-secondary ${styles.threeBtn}`} disabled title={h.resumeNone}><History aria-hidden="true"/><span>{h.resume}</span></button>}
+   :/* >>> enable-nurse-2 */<button type="button" className={`button-secondary ${styles.threeBtn}`} onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
+  {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
  </nav>;
  // The alert bar: what is waiting or could not be loaded. A zero is one quiet bar of the same size, not a row of tiles.
  const attention=view.shown.filter(f=>f.count===undefined?["unavailable","login"].includes(f.phase??"loading"):f.count>0);
@@ -819,7 +822,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const vitalsChips=[{id:"all",label:NEED_TEXT[lang].all,count:vitalsRows.length},{id:"late",label:h.overdue,count:vitalsRows.filter(x=>x.late).length},{id:"due",label:h.dueNow,count:vitalsRows.filter(x=>!x.late).length}];
  const vitalsShown=vitalsRows.filter(x=>(vitalsChip==="all"||(vitalsChip==="late")===x.late)&&matches(vitalsQuery,nameOf(x.r.patientId),patientRef(x.r.patientId),x.r.bed));
  const emptyTable=(cols:string[],label:string,words:string)=><><table className={listClass+" "+styles.tb} aria-label={label}><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody/></table><p className={styles.quietEmpty} role="status">{words}</p></>;
- const notBuiltButton=(label:string,Icon:typeof Pill,id:string)=><><button type="button" className="button-secondary" disabled aria-describedby={id}><Icon aria-hidden="true"/><span>{label}</span></button><span id={id} className={styles.srOnly}>{h.notBuilt}</span></>;
+ // >>> enable-nurse-2: drawn buttons with no hospital service yet are on (owner order 14 Dec 2026); pressing one says nothing was saved.
+ const notBuiltButton=(label:string,Icon:typeof Pill,id:string)=><NotConnectedButton lang={lang} label={label} icon={Icon} className="button-secondary" data={id}/>;
+ // <<< enable-nurse-2
  const viewHead=(Icon:typeof Pill,title:string,sub:string,id:string)=><DrawnHead icon={Icon} title={<span id={id}>{title}</span>} sub={sub}/>;
  // Drawn My workday, Incidents, Team & roster and Reports (?view=workday|incidents|team|reports). Each figure comes from a list this home
  // already reads; a figure with no list behind it keeps its drawn place with a quiet dash, and its button is disabled with the reason.
