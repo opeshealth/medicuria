@@ -7015,6 +7015,376 @@
     },
     "x-required-permission": "m19:payer"
    }
+  },
+  "/api/v1/operations/M19/billing/deposits/{id}/applications": {
+   "post": {
+    "operationId": "DepositApi_post_deposits_id_applications",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.apply",
+    "x-required-permission": "m19:cashier",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amountMinor": {},
+         "invoiceId": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Applies part or all of what a deposit still holds to an ISSUED invoice of the same folio: Dr PATIENT_DEPOSITS, Cr PATIENT_RECEIVABLE; the invoice paid amount grows and payment clearance counts it. 409 deposit_amount_exceeds_held, deposit_amount_exceeds_due, deposit_invoice_other_folio, invoice_not_issued, currency_mismatch."
+   }
+  },
+  "/api/v1/operations/M19/billing/deposits/{id}/refunds": {
+   "post": {
+    "operationId": "DepositApi_post_deposits_id_refunds",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.requestRefund",
+    "x-required-permission": "m19:refund_request",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amountMinor": {},
+         "reason": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Asks for part or all of what a deposit still holds to be given back. One open request per deposit (409 deposit_refund_already_open)."
+   }
+  },
+  "/api/v1/operations/M19/billing/deposit-refunds": {
+   "get": {
+    "operationId": "DepositApi_get_deposit_refunds",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.refunds",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Deposit refund requests, newest first, at most 200. status: REQUESTED, APPROVED, REJECTED or SETTLED."
+   }
+  },
+  "/api/v1/operations/M19/billing/deposit-refunds/{id}/decision": {
+   "post": {
+    "operationId": "DepositApi_post_deposit_refunds_id_decision",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.decideRefund",
+    "x-required-permission": "m19:refund_approve",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "decision": {},
+         "expectedVersion": {},
+         "note": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "APPROVE or REJECT (a reason is required to reject) a deposit refund. Never by the person who asked: 403 maker_checker_violation, also a database CHECK."
+   }
+  },
+  "/api/v1/operations/M19/billing/deposit-refunds/{id}/settle": {
+   "post": {
+    "operationId": "DepositApi_post_deposit_refunds_id_settle",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.settleRefund",
+    "x-required-permission": "m19:cashier",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedVersion": {},
+         "settlementRef": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Pays out an APPROVED deposit refund through the deposit's own payment method: Dr PATIENT_DEPOSITS, Cr the tender account. Cash leaves the cashier's own open drawer (409 open_shift_required)."
+   }
   }
  }
 }

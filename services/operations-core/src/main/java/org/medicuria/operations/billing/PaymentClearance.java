@@ -42,6 +42,8 @@ public class PaymentClearance {
   try{m=core.jdbc.queryForMap("SELECT a.currency,"+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED')) AS obligation,"+
    "f.confirmed,f.unverified,"+
+   // a deposit applied to an invoice (V511) is money already in the hospital's hands
+   "(SELECT COALESCE(sum(x.amount_minor),0) FROM "+T+"m19_deposit_applications x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS applied,"+
    // an insurer share counts once per claim, and only when it belongs to a claim or is already settled
    "(SELECT COALESCE(sum(x.amt),0) FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l JOIN "+T+"m19_invoices i ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.invoice_id=l.invoice_id "+
    "WHERE l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND i.account_id=a.account_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) x) AS insured,"+
@@ -57,7 +59,7 @@ public class PaymentClearance {
    "WHERE a.cell_id=? AND a.facility_id=? AND a.account_id=?",a.cell(),a.facility(),account);
   }catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
   Policy p=policy(a);
-  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed"),unverified=n(m,"unverified"),insured=p.insurance()?n(m,"insured"):0;
+  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed")+n(m,"applied"),unverified=n(m,"unverified"),insured=p.insurance()?n(m,"insured"):0;
   String kind=(String)m.get("kind");
   if("CREDIT".equals(kind)?!p.credit():!p.exemption())kind=null;
   return new Decision(state(obligation,confirmed,unverified,insured,(Boolean)m.get("disputed"),"EXEMPTION".equals(kind),"CREDIT".equals(kind)?n(m,"limit_minor"):0),

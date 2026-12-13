@@ -391,7 +391,7 @@ public class BillingPrintService {
   List<Map<String,Object>> refunds=core.jdbc.queryForList("SELECT r.amount_minor,r.settled_at,i.invoice_number FROM medicuria_operations.m19_refunds r "+
    "JOIN medicuria_operations.m19_invoices i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id "+
    "WHERE r.cell_id=? AND r.facility_id=? AND i.account_id=? AND r.status='SETTLED' ORDER BY r.settled_at",a.cell(),a.facility(),accountId);
-  List<Map<String,Object>> deposits=core.jdbc.queryForList("SELECT receipt_number,tender_code,amount_minor,applied_minor,issued_at FROM medicuria_operations.m19_folio_deposits "+
+  List<Map<String,Object>> deposits=core.jdbc.queryForList("SELECT receipt_number,tender_code,amount_minor,applied_minor,refunded_minor,issued_at FROM medicuria_operations.m19_folio_deposits "+
    "WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY receipt_number",a.cell(),a.facility(),accountId);
   long wip=0,due=0,held=0,invoiced=0,paid=0,refunded=0;
   for(Map<String,Object> ch:charges)if(!"INVOICED".equals(ch.get("status")))wip+=((Number)ch.get("net_minor")).longValue()+((Number)ch.get("tax_minor")).longValue();
@@ -401,7 +401,7 @@ public class BillingPrintService {
   }
   for(Map<String,Object> p:pays)paid+=((Number)p.get("amount_minor")).longValue();
   for(Map<String,Object> r:refunds)refunded+=((Number)r.get("amount_minor")).longValue();
-  for(Map<String,Object> d:deposits)held+=((Number)d.get("amount_minor")).longValue()-((Number)d.get("applied_minor")).longValue();
+  for(Map<String,Object> d:deposits)held+=((Number)d.get("amount_minor")).longValue()-((Number)d.get("applied_minor")).longValue()-((Number)d.get("refunded_minor")).longValue();
   Map<String,Object> s=new LinkedHashMap<>();
   s.put("accountId",accountId.toString());s.put("patientRef",String.valueOf(acct.get("patient_ref")));s.put("encounterRef",acct.get("encounter_ref")==null?null:acct.get("encounter_ref").toString());
   s.put("currency",cur);s.put("minorDigits",dg);

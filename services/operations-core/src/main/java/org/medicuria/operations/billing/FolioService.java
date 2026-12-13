@@ -154,7 +154,7 @@ public class FolioService {
   "(SELECT COALESCE(sum(total_minor-paid_minor-payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='ISSUED') AS due,"+
   "(SELECT COALESCE(sum(payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED')) AS insured,"+
   "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status<>'CANCELLED') AS invoiced,"+
-  "(SELECT COALESCE(sum(amount_minor-applied_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held";
+  "(SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held";
  /** GET folios/{id}: the account, its charges and invoices, with the running debt, deposits and the patient's bed. */
  public Map<String,Object> folio(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
@@ -174,7 +174,7 @@ public class FolioService {
     "expected_discharge AS \"expectedDischarge\",encounter_ref AS \"encounterRef\" FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND patient_ref=? AND released_at IS NULL "+
     "AND (?::uuid IS NULL OR encounter_ref=?::uuid) ORDER BY admitted_at DESC LIMIT 1",a.cell(),a.facility(),patient,enc,enc);
    out.put("bedInfo",bed.isEmpty()?null:bed.getFirst());
-   out.put("deposits",core.jdbc.queryForList(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.account_id=? ORDER BY d.issued_at DESC",a.cell(),a.facility(),accountId));
+   out.put("deposits",core.jdbc.queryForList(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.account_id=? ORDER BY d.issued_at DESC",a.actor(),a.cell(),a.facility(),accountId));
    List<String> name=core.jdbc.queryForList("SELECT display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=?",String.class,a.cell(),a.facility(),patient);
    if(!name.isEmpty()){
     out.put("patientName",name.getFirst());
@@ -189,7 +189,7 @@ public class FolioService {
  private static final String DEBT_FROM="FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
   "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status IN('CALCULATED','POSTED')) AS wip,"+
   "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
-  "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held) d "+
+  "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor-x.refunded_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held) d "+
   "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
   "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
   "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
@@ -234,7 +234,10 @@ public class FolioService {
 
  // ------------------------------------------------------------------ deposits
  private static final String DEPOSIT_SQL="SELECT d.deposit_id AS \"depositId\",d.account_id AS \"accountId\",d.receipt_number AS \"receiptNumber\",d.tender_code AS \"tenderCode\","+
-  "d.amount_minor AS \"amountMinor\",d.applied_minor AS \"appliedMinor\",d.currency,d.external_ref AS \"externalRef\",d.note,d.issued_at AS \"issuedAt\",(d.received_by=?) AS \"receivedByMe\" "+
+  "d.amount_minor AS \"amountMinor\",d.applied_minor AS \"appliedMinor\",d.refunded_minor AS \"refundedMinor\","+
+  // what can still be applied or refunded: an open refund request already promises its amount (V511)
+  "d.amount_minor-d.applied_minor-d.refunded_minor-COALESCE((SELECT sum(r.amount_minor) FROM medicuria_operations.m19_deposit_refunds r WHERE r.cell_id=d.cell_id AND r.facility_id=d.facility_id "+
+  "AND r.deposit_id=d.deposit_id AND r.status IN('REQUESTED','APPROVED')),0) AS \"availableMinor\",d.currency,d.external_ref AS \"externalRef\",d.note,d.issued_at AS \"issuedAt\",(d.received_by=?) AS \"receivedByMe\" "+
   "FROM medicuria_operations.m19_folio_deposits d ";
  /** POST folios/{id}/deposits: an advance deposit on an open folio. */
  public Map<String,Object> collectDeposit(Cmd c,UUID accountId,Map<String,Object> raw){

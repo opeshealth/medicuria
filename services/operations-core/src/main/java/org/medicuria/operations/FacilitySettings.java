@@ -45,6 +45,9 @@ public final class FacilitySettings {
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
     "Heure de la journée (heure de l'établissement, 0 = minuit) à laquelle les patients hospitalisés sont comptés pour la journée d'hospitalisation",0,0,23),
+   // Deposits (DepositService, V511): a folio is closed only once what the patient left on deposit is applied to a bill or given back.
+   SettingSpec.number("account_close_requires_deposits_settled","Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
+    "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
