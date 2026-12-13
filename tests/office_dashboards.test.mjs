@@ -308,8 +308,9 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  const html=render(board,all,loaded),t=text(html);
  for(const w of ["Take next arrival","Find patient","Resume","Alert emergency nurse","To confirm","At cashier","In the queue","Appointments left","Arrivals today",
   "Waiting at the desk","Next appointments","Self check-in","Arrivals by hour","How they came","Queue by service","Arrivals, last 7 days","Latest activity"])assert.ok(t.includes(w),w);
- // Drawn actions with no service yet stay in place, switched off, and say so; the 7-day history has no read yet.
- assert.equal((html.match(/data-not-available/g)||[]).length,3,"Alert emergency nurse, last 7 days, handover notes");
+ // Owner order 14 Dec: drawn actions with no service yet are ON; pressing one says "Not connected to the hospital system yet: nothing was saved."
+ assert.ok((html.match(/data-not-connected/g)||[]).length>=1,"Alert emergency nurse is on");
+ assert.doesNotMatch(html,/<button[^>]*data-reception-action="alert-nurse"[^>]*disabled/);
  assert.match(t,/Not available yet/);assert.match(t,/Handover notes: not available yet\./);
  // Before the arrivals read answers, no count is printed as zero.
  assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/li>).)*<b>0<\/b>/s);

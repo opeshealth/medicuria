@@ -8,6 +8,7 @@ import {useCallback} from "react";
 import {useBilling} from "../ui";
 
 export const FR:Record<string,string>={
+ "Not connected to the hospital system yet: nothing was saved.":"Pas encore relié au système de l'hôpital : rien n'a été enregistré.",
  "A different person counts and closes the shift.":"Une autre personne compte et clôture la caisse.",
  "Add a picture or a code":"Ajoutez une image ou un code",
  "Advance acknowledgment":"Accusé d'avance",

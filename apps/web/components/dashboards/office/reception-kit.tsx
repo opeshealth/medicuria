@@ -91,6 +91,13 @@ export function Empty({icon:I,title,sub}:{icon:LucideIcon;title:string;sub?:stri
  return <div className={styles.rxEmpty}><I aria-hidden="true"/><b>{title}</b>{sub&&<span>{sub}</span>}</div>;
 }
 /** The drawing's note(): an icon and a sentence, in the plain, warning, urgent or done tone. */
+/** owner order 14 Dec: the drawn control is on. Where no hospital service is behind it, pressing it says so in words; nothing is saved. */
+export const NOT_CONNECTED={en:"Not connected to the hospital system yet: nothing was saved.",fr:"Pas encore relié au système de l’hôpital : rien n’a été enregistré."} as const;
+export function TellButton({icon:I,label,message,primary,data}:{icon:LucideIcon;label:string;message:string;primary?:boolean;data?:string}){
+ const [said,setSaid]=useState(false);
+ return <span className={styles.rxTell}><button type="button" className={primary?"button-primary":"button-secondary"} onClick={()=>setSaid(true)} data-reception-action={data} data-not-connected>
+  <I aria-hidden="true"/><span>{label}</span></button>{said&&<span role="status" className={styles.rxSmall}>{message}</span>}</span>;
+}
 export function Note({icon:I=Info,tone,children,role="note"}:{icon?:LucideIcon;tone?:"warn"|"urg"|"ok";children:ReactNode;role?:"note"|"status"|"alert"}){
  return <div className={styles.rxNote+(tone==="warn"?" "+styles.rxWarn:tone==="urg"?" "+styles.rxUrg:tone==="ok"?" "+styles.rxOk:"")} role={role}><I aria-hidden="true"/><span>{children}</span></div>;
 }

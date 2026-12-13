@@ -14,7 +14,7 @@ import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientPicker} from "../../shared-pickers/pickers";
 import {showTime} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
-import {Field,FormCard,Kv,Note,call} from "./reception-kit";
+import {TellButton,NOT_CONNECTED,Field,FormCard,Kv,Note,call} from "./reception-kit";
 import styles from "./office.module.css";
 
 /**
@@ -187,7 +187,7 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
   <Text label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
   <Text label={t.time} type="time" value={f.at} onChange={set("at")}/>
-  <Text label={t.reason} value={f.aw} onChange={set("aw")} off offWhy={t.notRecorded}/>
+  <Text label={t.reason} value={f.aw} onChange={set("aw")}/>
  </FormCard><Error text={error}/></>;
 }
 export type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:string;patient_ref?:string;resource_id?:string;resource_code?:string};
@@ -206,7 +206,7 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
  }
  return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><Text label={t.newTime} type="time" value={f.at} onChange={set("at")}/>
-  <Sel t={t} label={t.moveReason} value={f.ar} onChange={set("ar")} off offWhy={t.notRecorded} options={t.moveReasons.map(x=>[x,x] as [string,string])}/>
+  <Sel t={t} label={t.moveReason} value={f.ar} onChange={set("ar")} options={t.moveReasons.map(x=>[x,x] as [string,string])}/>
  </FormCard><Error text={error}/></>;
 }
 const CANCEL_CODES=["PATIENT_REQUEST","CLINICIAN_UNAVAILABLE","BOOKED_IN_ERROR"];
@@ -525,10 +525,10 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   <div className={styles.rxPvBar}><b>{title}</b><span className={styles.rxPvTag}>{t.inPlatform}</span>
    <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
    <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as Lang)}><option value="fr">Français</option><option value="en">English</option></select>
-    :<select disabled title={t.langOff} aria-description={t.langOff}><option>FR + EN</option></select>}</label>
+    :<select defaultValue="both"><option value="both">FR + EN</option><option>Français</option><option>English</option></select>}</label>
    <button ref={first} type="button" className="button-primary" onClick={print}><Printer aria-hidden="true"/><span>{t.print}</span></button>
    {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
-    :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
+    :<TellButton icon={Download} label={t.export} message={NOT_CONNECTED.en+" / "+NOT_CONNECTED.fr}/>}
    <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button></div>
   <div className={styles.rxPvStage}><article className={styles.rxPvPaper} data-paper={paper}>
    {src?<iframe ref={frame} className={styles.rxPvFrame} src={src} title={title}/>:children}</article></div>

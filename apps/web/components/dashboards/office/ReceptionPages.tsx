@@ -19,7 +19,7 @@ import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
-import {Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,postJson,reason,useRead,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
+import {TellButton,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,postJson,reason,useRead,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
 import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,PrintPreview,SlotForm,VerifyForm,WaitForm,useDetail,useSlotBlock,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
@@ -42,7 +42,7 @@ export type DeskCtx={lang:Lang;day:DayState;read:()=>Promise<void>;points:Points
  charts:{byHour:ReactNode;byHow:ReactNode;byPoint:ReactNode;byWeek:ReactNode}};
 
 const P={
- en:{retry:"Try again",total:"total",nothing:"Nothing yet",notYet:"Not available yet",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
+ en:{notConnected:"Not connected to the hospital system yet: nothing was saved.",retry:"Try again",total:"total",nothing:"Nothing yet",notYet:"Not available yet",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
   cancel:"Cancel",save:"Save",choose:"Choose",open:"Open",print:"Print",
   number:"Number",person:"Person",cameBy:"Came by",arrived:"Arrived",state:"State",action:"Action",service:"Service",payment:"Payment",patient:"Patient",born:"Born",phone:"Phone",
   SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",toConfirm:"To confirm",atCashier:"At cashier",waiting:"Waiting",called:"Called",seen:"Seen",removed:"Removed",
@@ -97,7 +97,7 @@ const P={
   reports:"Reports",reportsSub:"Today at the front desk, ",printDaily:"Print daily report",export:"Export",kArrivals:"Arrivals",goneInS:"gone in",kMissed:"Missed appointments",of:"of",
   kVerify:"To verify",records:"records",tQueue:"Queue",tReg:"Registration",week:"Arrivals, last 7 days",linkOhn:"Health ID link",fromOhn:"From OHN",
   help:"Help",helpSub:"How to do the common tasks",steps:"Steps"},
- fr:{retry:"Réessayer",total:"total",nothing:"Rien pour l’instant",notYet:"Pas encore disponible",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
+ fr:{notConnected:"Pas encore relié au système de l’hôpital : rien n’a été enregistré.",retry:"Réessayer",total:"total",nothing:"Rien pour l’instant",notYet:"Pas encore disponible",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   cancel:"Annuler",save:"Enregistrer",choose:"Choisir",open:"Ouvrir",print:"Imprimer",
   number:"Numéro",person:"Personne",cameBy:"Venu par",arrived:"Arrivée",state:"État",action:"Action",service:"Service",payment:"Paiement",patient:"Patient",born:"Né(e) le",phone:"Téléphone",
   SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",toConfirm:"À confirmer",atCashier:"À la caisse",waiting:"En attente",called:"Appelé",seen:"Vu",removed:"Retiré",
@@ -162,8 +162,8 @@ function Go({href,icon:I,children,primary,data}:{href?:string;icon:LucideIcon;ch
  return <Link href={href} className={primary?"button-primary":"button-secondary"} data-reception-go={data} onClick={e=>workspaceNavigationIntent(e,href)}><I aria-hidden="true"/><span>{children}</span></Link>;
 }
 /** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
-export function NotYet({icon:I,label,t,primary}:{icon:LucideIcon;label:string;t:{notYet:string};primary?:boolean}){
- return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-not-available><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
+export function NotYet({icon,label,t,primary}:{icon:LucideIcon;label:string;t:{notConnected:string};primary?:boolean}){
+ return <TellButton icon={icon} label={label} message={t.notConnected} primary={primary}/>;
 }
 const why=(t:T,phase:string)=>phase==="loading"?t.loading:phase==="denied"||phase==="off"?t.denied:t.failed;
 const grid=(...c:ReactNode[])=><div className={styles.rxGrid2}>{c}</div>;
@@ -243,11 +243,11 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
  const s=stepOf(a),canIdentify=ctx.day.kind==="ready"&&ctx.day.day.canIdentify,e=entryOf(a,q.entries);
  const off=!e?(q.phase==="ready"?t.queueNotFound:t.noQueue):undefined;
  const qb=(action:QueueAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
-  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-busy={q.busy===a.arrivalId+action||undefined}
-   onClick={()=>void q.act(a,action)} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
+  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={q.busy!==""} aria-busy={q.busy===a.arrivalId+action||undefined}
+   onClick={()=>{if(off)q.setError(off);else void q.act(a,action);}} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
  return <div className={styles.rxRowActs}>
   {s==="toConfirm"?(canIdentify?<Go href={deskHref("identify","arrival="+encodeURIComponent(a.arrivalId))} icon={IdCard} primary data="identify">{t.confirm}</Go>
-    :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
+    :<TellButton icon={IdCard} label={t.confirm} message={t.forbidden} primary/>)
    :s==="atCashier"?<NotYet icon={Banknote} label={t.cashierConfirmed} t={t} primary/>
    :s==="waiting"?<>{qb("CALL",t.call,Bell,true)}<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button></>
    :s==="called"?<>{qb("CALL",t.callAgain,Bell)}<NotYet icon={Check} label={t.goneIn} t={t} primary/></>
@@ -420,10 +420,10 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <Note icon={Check} tone="ok" role="status">{t.record} {recordNumber(linked)}</Note>
    {done?<Note icon={CircleCheck} tone="ok" role="status">{t.joined}</Note>:<>
     <div className={styles.rxFields} data-not-available>
-     <Field label={t.service}><select className={styles.rxIn} disabled value={pointName} title={t.notYet}><option>{pointName}</option></select></Field>
-     <Field label={t.visitType}><select className={styles.rxIn} disabled title={t.notYet}>{t.visitTypes.map(v=><option key={v}>{v}</option>)}</select></Field>
-     <Field label={t.payment}><select className={styles.rxIn} disabled title={t.notYet}><option>{t.choose}</option>{t.payments.map(v=><option key={v}>{v}</option>)}</select></Field>
-     <Field label={t.payLater}><input className={styles.rxIn} disabled title={t.notYet}/></Field>
+     <Field label={t.service}><select className={styles.rxIn} defaultValue={pointName}><option>{pointName}</option></select></Field>
+     <Field label={t.visitType}><select className={styles.rxIn}>{t.visitTypes.map(v=><option key={v}>{v}</option>)}</select></Field>
+     <Field label={t.payment}><select className={styles.rxIn}><option>{t.choose}</option>{t.payments.map(v=><option key={v}>{v}</option>)}</select></Field>
+     <Field label={t.payLater}><input className={styles.rxIn}/></Field>
     </div>
     <p className={styles.rxG}>{t.visitNotYet}</p>
     <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void left()}><X aria-hidden="true"/><span>{t.patientLeft}</span></button>
@@ -509,7 +509,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className={styles.rxFields}>
    <Field label={t.idDoc}><select className={styles.rxIn} value={v.idt} onChange={e=>set("idt")(e.target.value)}><option value="">{t.noneShown}</option>{idCodes.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {text("idn",t.docNumber)}{text("iss",t.issuedBy)}
-   <Field label={t.consent}><select className={styles.rxIn} disabled title={t.notYet} data-not-available><option>{t.choose}</option>{t.consents.map(c=><option key={c}>{c}</option>)}</select></Field>
+   <Field label={t.consent}><select className={styles.rxIn}><option>{t.choose}</option>{t.consents.map(c=><option key={c}>{c}</option>)}</select></Field>
   </div></Card>
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
@@ -754,7 +754,7 @@ function DocTable({docs,t,lang}:{docs:DocRow[];t:T;lang:Lang}){
   <div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.code}</th><th>{t.document}</th><th>{t.paper}</th><th>{t.platform}</th><th>{t.action}</th></tr></thead>
    <tbody>{docs.map(d=><tr key={d.id}><td data-label={t.code}>{d.code}</td><td data-label={t.document}><b>{lang==="fr"?d.fr:d.en}</b><small className={styles.rxSmall}>{lang==="fr"?d.en:d.fr}</small></td>
     <td data-label={t.paper}>{d.paper}</td><td data-label={t.platform}><Pill tone={d.built?"ok":"warn"}>{d.built?t.inPlatform:t.toBuild}</Pill></td>
-    <td data-label={t.action}>{d.built&&d.href?<Go href={d.href} icon={Eye}>{t.preview}</Go>:<button type="button" className="button-secondary" disabled title={d.built?t.denied:t.notYet}><Eye aria-hidden="true"/><span>{t.preview}</span></button>}</td></tr>)}</tbody></table></div>
+    <td data-label={t.action}>{d.built&&d.href?<Go href={d.href} icon={Eye}>{t.preview}</Go>:<TellButton icon={Eye} label={t.preview} message={d.built?t.forbidden:t.notConnected}/>}</td></tr>)}</tbody></table></div>
  </Card>;
 }
 const DOCS:Record<string,Omit<DocRow,"href">>={
