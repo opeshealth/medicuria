@@ -250,7 +250,8 @@ test("the workforce home switches to the doctor dashboard only for clinician are
 test("doctor styles use tokens for colours, are flat, and use no text smaller than the drawing's",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/doctor.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/box-shadow|text-shadow|gradient\(/);
- for(const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g))assert.ok(Number(m[1])>=12.5,m[0]);
+ // The drawing's smallest text is 12px (the hour under each column of "Patients by hour today").
+ for(const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g))assert.ok(Number(m[1])>=12,m[0]);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/mock|fake|lorem/i);
 });
@@ -305,7 +306,8 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
  assert.match(tiles,/Awaiting investigations<\/h3><p class="tileNone" data-not-connected="">No count yet<\/p>/,"no API: one short line, never a zero and never a banner");
  assert.match(tiles,/Results to review<\/h3><p class="tileValue">1<\/p>[\s\S]*href="\/workforce\//,"the tile opens the results list");
- assert.match(html,/id="doctor-queue"/);assert.match(html,/data-doctor-followups="true" data-phase="not-connected"[\s\S]*No follow-up list is connected yet\./);
+ assert.match(html,/id="doctor-queue"/);// Follow-ups (Today) reads the scheduling waitlist (total-doctor-pages): on the server render it is still reading, never "not connected".
+ assert.match(html,/data-doctor-followups="true" data-phase="loading"/);
  const failed=render("en",withQueue({queuePhase:{queue:"unavailable"}}));
  assert.match(failed.slice(failed.indexOf("data-doctor-counts")),/^[^]*?Waiting<\/h3><div class="state" data-kind="unavailable"/,"a failed queue read is never a zero");
  assert.match(failed,/data-doctor-attend="true" disabled=""/);
@@ -329,7 +331,7 @@ test("FINAL drawing: top line, day button in the queue head, View all, charts an
   assert.equal((html.match(new RegExp(">"+t.viewAll+"<","g"))||[]).length,3,"View all on the three cards");
   assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?href="\/workforce\/appointments\/waitlist-and-rescheduling"/,"Follow-ups View all opens the drawn menu's follow-ups page");
   assert.match(html.slice(html.indexOf('id="doctor-attention"')),/^[^]*?href="\/workforce\/admissions\/encounter-worklist\?list=needs"/,"Needs attention View all opens Patients to attend");
-  assert.match(html,/data-chart="hours" data-phase="not-connected"[\s\S]*?data-not-connected=""/);assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-not-connected=""/);
+  assert.match(html,/data-chart="hours" data-phase="(?:ready|empty|loading|off|denied|unavailable|login)"/,"Patients by hour today follows the clinic read");assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-not-connected=""/);
   assert.doesNotMatch(html,/data-kind="unavailable"/,"no yellow banner on the drawn home");
   const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));
   assert.match(ring,/<text[^>]*>3<\/text>/,"three waiting (the one in consultation is not)");

@@ -1,0 +1,247 @@
+"use client";
+/**
+ * Handover, exactly as drawn (2-doctor.html, menu "Handover", 13 Dec 2026): the list (Write handover, the four tiles, For me / Sent by me /
+ * History, the Handovers table with its progress circles), the handover page (All handovers, Print, the head with the stability pills and
+ * the circles, each patient's S · B · A · R, Record, "I have read and understood this patient", Accept handover) and "Write handover"
+ * (Hand over to, each of the doctor's admitted patients with Include and S · B · A · R, Send handover, Save draft, Cancel).
+ *
+ * Service: the nursing handover (M10). A handover there is one patient's; one drawn handover is the patients one person sent at one time.
+ * Accept handover acknowledges each of them; Send handover submits one per included patient to the receiver, one command id per patient.
+ * Drawn parts with no service are drawn and disabled with the reason: the shift, the ward, the general message, each patient's stability,
+ * "To do" and "Waiting for", Make a task, questions, the handovers the doctor sent and the history.
+ */
+import {useEffect,useMemo,useRef,useState} from "react";
+import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,LayoutDashboard,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X} from "lucide-react";
+import {nursingCall} from "../../../../lib/nursing/client";
+import {refusal} from "../../../../lib/nursing/task-direction";
+import {serverMessage} from "../../../../lib/clinical/server-message";
+import {uuidV4} from "../../../../lib/uuid";
+import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
+import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
+import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {useJsonRead} from "../DrawnMore";
+import {Acts,Btn,Card,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
+
+type Json=Record<string,unknown>;
+const s=(v:unknown)=>typeof v==="string"?v:"";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type Tab="mine"|"sent"|"history";
+const TEXT={
+ en:{title:"Handover",line:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",write:"Write handover",tiles:"Handovers",waitingMe:"Waiting for me",
+  unstable:"Unstable patients",sentNot:"Sent, not accepted",accepted:"Accepted",tabs:"Handover lists",forMe:"For me",sentByMe:"Sent by me",history:"History",list:"Handovers",number:"Number",
+  shift:"Shift",from:"From",to:"To",patients:"Patients",progress:"Progress",action:"Action",open:"Open",me:"Me",written:"Written",sent:"Sent",read:"Read",acceptedStep:"Accepted",
+  what:"the handovers waiting for you",patientsN:"{n} patients",back:"All handovers",print:"Print",fromTo:"from {a} to {b}",general:"General message",record:"Record",
+  situation:"S · Situation",background:"B · Background",assessment:"A · Assessment",todo:"R · What to do",todoShift:"To do this shift",understood:"I have read and understood this patient",
+  questions:"Questions",ask:"Ask",accept:"Accept handover",askFirst:"Ask before accepting",readN:"{a} of {b} patients read",tickAll:"Tick every patient as read first",acceptedDone:"Handover accepted",
+  refused:"Not recorded: ",saveDraft:"Save draft",draftKept:"Draft kept on this screen. Send it when ready.",shiftReceiver:"Shift and receiver",ward:"Ward",handTo:"Hand over to *",choose:"Choose…",
+  include:"Include",stable:"Stable",watch:"Watch",unstableOne:"Unstable",situationReq:"Situation *",backgroundL:"Background",assessmentL:"Assessment",whatReq:"What to do *",todoLines:"To do (one per line)",
+  waitingFor:"Waiting for",sendHo:"Send handover",cancel:"Cancel",chooseReceiver:"Choose who receives it",includeOne:"Include at least one patient",fillSit:"Write the situation and what to do for {n}",
+  sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"Not connected yet: the handovers you sent are kept per stay, with no list for the doctor.",
+  noHistory:"Not connected yet: past handovers have no list.",noShift:"Not connected yet: the handover service keeps no shift, ward or general message.",
+  noStability:"Not connected yet: the handover service keeps no stability for a patient.",noTodo:"Not connected yet: the handover service keeps no list of things to do or results awaited.",
+  noTask:"Not connected yet: a doctor's task to a colleague has no service.",noAsk:"Not connected yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
+  nothing:"No handover is waiting for you.",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
+ fr:{title:"Transmissions",line:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",write:"Rédiger une transmission",tiles:"Transmissions",waitingMe:"En attente pour moi",
+  unstable:"Patients instables",sentNot:"Envoyées, non acceptées",accepted:"Acceptées",tabs:"Listes de transmissions",forMe:"Pour moi",sentByMe:"Envoyées par moi",history:"Historique",list:"Transmissions",number:"Numéro",
+  shift:"Garde",from:"De",to:"À",patients:"Patients",progress:"Avancement",action:"Action",open:"Ouvrir",me:"Moi",written:"Rédigée",sent:"Envoyée",read:"Lue",acceptedStep:"Acceptée",
+  what:"les transmissions qui vous attendent",patientsN:"{n} patients",back:"Toutes les transmissions",print:"Imprimer",fromTo:"de {a} à {b}",general:"Message général",record:"Dossier",
+  situation:"S · Situation",background:"B · Contexte",assessment:"A · Évaluation",todo:"R · À faire",todoShift:"À faire pendant cette garde",understood:"J’ai lu et compris pour ce patient",
+  questions:"Questions",ask:"Demander",accept:"Accepter la transmission",askFirst:"Demander avant d’accepter",readN:"{a} patients lus sur {b}",tickAll:"Cochez d’abord chaque patient comme lu",acceptedDone:"Transmission acceptée",
+  refused:"Non enregistré : ",saveDraft:"Garder le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftReceiver:"Garde et destinataire",ward:"Service",handTo:"Transmettre à *",choose:"Choisir…",
+  include:"Inclure",stable:"Stable",watch:"À surveiller",unstableOne:"Instable",situationReq:"Situation *",backgroundL:"Contexte",assessmentL:"Évaluation",whatReq:"À faire *",todoLines:"À faire (une ligne chacun)",
+  waitingFor:"En attente de",sendHo:"Envoyer la transmission",cancel:"Annuler",chooseReceiver:"Choisissez le destinataire",includeOne:"Incluez au moins un patient",fillSit:"Écrivez la situation et ce qu’il faut faire pour {n}",
+  sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"Pas encore relié : les transmissions que vous avez envoyées sont gardées par séjour, sans liste pour le médecin.",
+  noHistory:"Pas encore relié : les transmissions passées n’ont pas de liste.",noShift:"Pas encore relié : le service des transmissions ne garde ni garde, ni service, ni message général.",
+  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",noTodo:"Pas encore relié : le service des transmissions ne garde ni liste de choses à faire ni résultats attendus.",
+  noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore relié : les questions sur une transmission n’ont pas de service.",sheet:"Transmission",printed:"Imprimer {n}",
+  nothing:"Aucune transmission ne vous attend.",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
+} as const;
+
+type Handover={id:string;patientId:string;encounterId:string;by:string;at:string;status:string;version:number;s:string;b:string;a:string;r:string};
+type Group={key:string;by:string;at:string;items:Handover[]};
+function parseHandovers(body:unknown):Handover[]|null{
+ const l=body&&typeof body==="object"&&Array.isArray((body as Json).handovers)?(body as {handovers:unknown[]}).handovers:null;
+ if(!l)return null;
+ return l.filter((x):x is Json=>!!x&&typeof x==="object"&&UUID.test(s((x as Json).handoverId))).map(x=>({id:s(x.handoverId).toLowerCase(),patientId:s(x.patientId).toLowerCase(),encounterId:s(x.encounterId).toLowerCase(),
+  by:s(x.submittedBy)||s(x.authorId),at:s(x.submittedAt),status:s(x.status).toUpperCase(),version:Number(x.version)||0,s:s(x.situation),b:s(x.background),a:s(x.assessment),r:s(x.recommendation)}));
+}
+/** One drawn handover: what one person sent at one time (the same minute). */
+const groups=(rows:Handover[]):Group[]=>{const m=new Map<string,Group>();for(const h of rows){const k=h.by+"|"+h.at.slice(0,16);const g=m.get(k)??{key:k,by:h.by,at:h.at,items:[]};g.items.push(h);m.set(k,g);}return [...m.values()];};
+type Visit={patientId:string;encounterId:string};
+function parseVisits(body:unknown):Visit[]|null{
+ const items=body&&typeof body==="object"&&Array.isArray((body as Json).items)?(body as {items:unknown[]}).items:null;
+ if(!items)return null;
+ return items.filter((r):r is Json=>!!r&&typeof r==="object"&&UUID.test(s((r as Json).patientId))&&UUID.test(s((r as Json).encounterId))&&((r as Json).stage==="ACTIVE"||(r as Json).stage==="DISCHARGE_PLANNED"))
+  .map(r=>({patientId:s(r.patientId).toLowerCase(),encounterId:s(r.encounterId).toLowerCase()}));
+}
+
+export function DoctorHandover({lang:asked}:{lang?:Lang}){
+ useFacilityProfile();
+ const lang=useLang(asked),t=TEXT[lang];
+ const [tick,setTick]=useState(0);
+ const read=useJsonRead<Handover[]>("/api/nursing/proxy/my-handovers",parseHandovers,tick);
+ const rows=read.data??[];
+ const who=usePatientIdentities(rows.map(h=>h.patientId));
+ const staff=useStaffDirectory();
+ const name=(ref:string)=>staff.find(ref)?.displayName??t.someone;
+ const [tab,setTab]=useState<Tab>("mine"),[view,setView]=useState<"list"|"write"|string>("list");
+ const [toast,say]=useToast();
+ const list=groups(rows.filter(h=>h.status==="SUBMITTED"||h.status==="OPEN"||h.status===""));
+ const ready=read.phase==="ready";
+ const steps=[{icon:Pencil,label:t.written},{icon:Send,label:t.sent},{icon:Eye,label:t.read},{icon:CircleCheck,label:t.acceptedStep}];
+ const open=list.find(g=>g.key===view);
+ if(view==="write")return <Page data-drawn-doctor="handover-write"><WriteHandover lang={lang} onBack={()=>setView("list")} onSent={m=>{setView("list");say(m);setTick(n=>n+1);}}/>{toast}</Page>;
+ if(open)return <Page data-drawn-doctor="handover-open"><HandoverOpen group={open} lang={lang} who={who} name={name} steps={steps} onBack={()=>setView("list")} onDone={m=>{setView("list");say(m);setTick(n=>n+1);}}/>{toast}</Page>;
+ return <Page data-drawn-doctor="handover">
+  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
+  <Tiles label={t.tiles} items={[
+   {key:"me",icon:Inbox,label:t.waitingMe,value:ready?list.length:null,why:t.what},
+   {key:"unstable",icon:TriangleAlert,label:t.unstable,value:null,why:t.noStability},
+   {key:"sent",icon:Send,label:t.sentNot,value:null,why:t.notSent},
+   {key:"accepted",icon:CircleCheck,label:t.accepted,value:null,why:t.noHistory}]}/>
+  <Tabs idPrefix="ho" label={t.tabs} active={tab} onChange={setTab} tabs={[
+   {key:"mine",label:t.forMe,icon:LayoutDashboard,count:ready?list.length:null},{key:"sent",label:t.sentByMe,icon:Send},{key:"history",label:t.history,icon:NotebookText}]}/>
+  <Panel idPrefix="ho" active={tab}>
+   <Card icon={LayoutDashboard} title={t.list} id="ho-list-h">
+    {tab==="sent"&&<p className={cx.empty}>{t.notSent}</p>}
+    {tab==="history"&&<p className={cx.empty}>{t.noHistory}</p>}
+    {tab==="mine"&&<><Unread phase={read.phase} lang={lang} what={t.what}/>
+     {ready&&<Table lang={lang} caption={t.list} empty={list.length===0} cols={[{icon:IdCard,label:t.number},{icon:Clock,label:t.shift},{icon:Building2,label:t.from},{icon:Building2,label:t.to},{icon:User,label:t.patients},{icon:ListChecks,label:t.progress},{icon:MousePointerClick,label:t.action}]}>
+      {list.map(g=><tr key={g.key}>
+       <td><b>—</b></td>
+       <td><b className={cx.n}>—</b><small>{g.at?showTime(g.at):"—"}</small></td>
+       <td>{name(g.by)}</td><td>{t.me}</td>
+       <td>{fill(t.patientsN,{n:g.items.length})}</td>
+       <td><Steps steps={steps} reached={1} word={t.sent}/></td>
+       <td><span data-row-actions=""><Btn primary icon={Eye} onClick={()=>setView(g.key)}>{t.open}</Btn></span></td>
+      </tr>)}
+     </Table>}
+     {ready&&list.length===0&&<span className={cx.why}>{t.nothing}</span>}</>}
+   </Card>
+  </Panel>
+  <div className={cx.end}/>
+  {toast}
+ </Page>;
+}
+
+function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lang:Lang;who:ReturnType<typeof usePatientIdentities>;name:(r:string)=>string;steps:{icon:typeof Pencil;label:string}[];onBack:()=>void;onDone:(m:string)=>void}){
+ const t=TEXT[lang];
+ const [readIds,setRead]=useState<Set<string>>(new Set()),[error,setError]=useState(""),[busy,setBusy]=useState(false),[printing,setPrinting]=useState(false);
+ const cmds=useRef(new Map<string,string>()).current;
+ const accept=async()=>{
+  if(readIds.size<group.items.length){setError(t.tickAll);return;}
+  setBusy(true);setError("");
+  for(const h of group.items){
+   const key="ack"+h.id;if(!cmds.has(key))cmds.set(key,uuidV4());
+   const r=await nursingCall("POST","handovers/"+h.id+"/acknowledge",{commandId:cmds.get(key)});
+   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   cmds.delete(key);
+  }
+  setBusy(false);onDone(t.acceptedDone);
+ };
+ const head=<>{name(group.by)} · {group.at?showTime(group.at):"—"}</>;
+ return <>
+  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn><span className={cx.showing}/><Btn icon={Printer} onClick={()=>setPrinting(true)}>{t.print}</Btn></div>
+  <div className={cx.card}>
+   <header className={cx.head}><span className={cx.headTile} aria-hidden="true"><Ic icon={CalendarDays}/></span>
+    <div className={cx.headText}><h1>{t.sheet}</h1><small>{head} · {fill(t.fromTo,{a:name(group.by),b:t.me})}</small></div>
+    <span className={cx.headActs}><Pill tone="grey">{fill(t.patientsN,{n:group.items.length})}</Pill></span></header>
+   <Steps steps={steps} reached={1} word={t.sent}/>
+  </div>
+  <div className={cx.gap10}/>
+  <Card icon={CalendarDays} title={t.general} id="ho-gen"><p className={cx.g}><span aria-hidden="true">—</span><span className={cx.why}>{t.noShift}</span></p></Card>
+  {group.items.map(h=><div key={h.id}><div className={cx.gap10}/>
+   <Card icon={CalendarDays} title={patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang)} id={"ho-p-"+h.id}>
+    <div className={cx.bar}><PatientWho who={who[h.patientId]} lang={lang}/><span className={cx.showing}/>
+     <Pill tone="grey"><span aria-hidden="true">—</span><span className={cx.why}>{t.noStability}</span></Pill>
+     {UUID.test(h.patientId)&&<PatientTaskLink screen="M05-S01" patient={h.patientId} encounter={h.encounterId||null} className={cx.sm}><Ic icon={Eye}/>{t.record}</PatientTaskLink>}</div>
+    <table className={cx.dl}><tbody>{([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r]] as const).map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v||"—"}</td></tr>)}</tbody></table>
+    <h3 className={cx.groupTitle}>{t.todoShift}</h3>
+    <div className={cx.bar}><small>—</small><span className={cx.showing}/><Btn icon={Plus} why={t.noTask}>{lang==="fr"?"Créer une tâche":"Make a task"}</Btn></div>
+    <small>{t.waitingFor}: —<span className={cx.why}>{t.noTodo}</span></small>
+    <label className={cx.f}><input type="checkbox" checked={readIds.has(h.id)} onChange={e=>setRead(p=>{const n=new Set(p);if(e.target.checked)n.add(h.id);else n.delete(h.id);return n;})}/> {t.understood}</label>
+   </Card></div>)}
+  <div className={cx.gap10}/>
+  <Card icon={MessageCircleQuestion} title={t.questions} id="ho-q"><div className={cx.bar}><input className={cx.in} aria-label={t.questions} disabled/><Btn icon={Send} why={t.noAsk}>{t.ask}</Btn></div></Card>
+  <div className={cx.gap10}/>
+  <Card icon={NotebookText} title={t.history} id="ho-h"><ol className={cx.lines}>
+   <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{fill(t.wrote,{n:name(group.by)})}</span></li>
+   <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{t.sentYou}</span></li></ol></Card>
+  <div className={cx.bar}><small aria-live="polite">{fill(t.readN,{a:readIds.size,b:group.items.length})}</small><span className={cx.showing}/>
+   <Btn primary icon={Check} busy={busy} onClick={()=>void accept()}>{t.accept}</Btn><Btn icon={MessageCircleQuestion} why={t.noAsk}>{t.askFirst}</Btn></div>
+  {error&&<p className={cx.note} role="alert">{error}</p>}
+  {printing&&<Drawer title={fill(t.printed,{n:t.sheet})} onClose={()=>setPrinting(false)} lang={lang} width={860}>
+   <Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn><div className={cx.gap10}/>
+   <div className={cx.sheet}><b className={cx.sheetTitle}>{t.sheet}</b><small>{head}</small>
+    {group.items.map(h=><table key={h.id} className={cx.dl}><caption>{patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang)}</caption><tbody>
+     {([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r]] as const).map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v||"—"}</td></tr>)}</tbody></table>)}</div>
+  </Drawer>}
+  <div className={cx.end}/>
+ </>;
+}
+
+type Draft={include:boolean;s:string;b:string;a:string;r:string};
+function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m:string)=>void}){
+ const t=TEXT[lang];
+ const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const stays=useMemo(()=>visits.data??[],[visits.data]);
+ const who=usePatientIdentities(stays.map(v=>v.patientId));
+ const staff=useStaffDirectory();
+ const people=staff.entries.filter(e=>e.userRef);
+ const [to,setTo]=useState(""),[d,setD]=useState<Record<string,Draft>>({}),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const cmds=useRef(new Map<string,string>()).current;
+ useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:""};return n;});},[stays]);
+ const set=(enc:string,k:keyof Draft,v:string|boolean)=>setD(p=>({...p,[enc]:{...p[enc],[k]:v}}));
+ const send=async()=>{
+  if(!to){setError(t.chooseReceiver);return;}
+  const chosen=stays.filter(v=>d[v.encounterId]?.include);
+  if(!chosen.length){setError(t.includeOne);return;}
+  const bad=chosen.find(v=>!d[v.encounterId].s.trim()||!d[v.encounterId].r.trim());
+  if(bad){setError(fill(t.fillSit,{n:patientLabel(who[bad.patientId]?{...who[bad.patientId],age:null}:undefined,lang)}));return;}
+  setBusy(true);setError("");
+  for(const v of chosen){
+   const x=d[v.encounterId],body={patientId:v.patientId,receiverId:to.toLowerCase(),situation:x.s.trim(),background:x.b.trim(),assessment:x.a.trim(),recommendation:x.r.trim(),outstandingTaskIds:[],dueDoseIds:[]};
+   const key=v.encounterId+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
+   const r=await nursingCall("POST","encounters/"+v.encounterId+"/handovers",{commandId:cmds.get(key),...body});
+   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   cmds.delete(key);set(v.encounterId,"include",false);
+  }
+  setBusy(false);onSent(fill(t.sentDone,{n:people.find(p=>p.userRef===to)?.displayName??""}));
+ };
+ return <>
+  <header className={cx.head}><Btn icon={ArrowLeft} onClick={onBack}>{lang==="fr"?"Retour":"Back"}</Btn>
+   <span className={cx.headTile} aria-hidden="true"><Ic icon={Pencil}/></span><div className={cx.headText}><h1>{t.write}</h1></div>
+   <span className={cx.headActs}><Btn icon={Save} onClick={()=>setNotice(t.draftKept)}>{t.saveDraft}</Btn></span></header>
+  <Card icon={Users} title={t.shiftReceiver} id="hw-shift">
+   <div className={cx.grid2}>
+    <Field id="hw-shift-s" label={t.shift}><select id="hw-shift-s" className={cx.in} disabled aria-describedby="hw-why"><option>{t.dayNight}</option><option>{t.nightDay}</option></select></Field>
+    <Field id="hw-ward" label={t.ward}><select id="hw-ward" className={cx.in} disabled aria-describedby="hw-why"><option>—</option></select></Field>
+    <Field id="hw-to" label={t.handTo}><select id="hw-to" className={cx.in} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(p=><option key={p.userRef!} value={p.userRef!}>{p.displayName}</option>)}</select></Field>
+   </div>
+   <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} disabled aria-describedby="hw-why"/></Field>
+   <span id="hw-why" className={cx.why}>{t.noShift}</span>
+  </Card>
+  <Unread phase={visits.phase} lang={lang} what={t.mineWhat}/>
+  {stays.map(v=>{const x=d[v.encounterId];if(!x)return null;const id="hw-"+v.encounterId;return <div key={v.encounterId}><div className={cx.gap10}/>
+   <Card icon={FileText} title={patientLabel(who[v.patientId]?{...who[v.patientId],age:null}:undefined,lang)} id={id}>
+    <div className={cx.bar}><PatientWho who={who[v.patientId]} lang={lang}/><span className={cx.showing}/>
+     <label className={cx.f}><input type="checkbox" checked={x.include} onChange={e=>set(v.encounterId,"include",e.target.checked)}/> {t.include}</label>
+     <span role="radiogroup" aria-label={t.unstableOne+" / "+t.watch+" / "+t.stable} aria-describedby={id+"-st"} className={cx.rowActs}>
+      {[t.unstableOne,t.watch,t.stable].map(w=><label key={w} className={cx.f}><input type="radio" name={id+"-st"} disabled/> {w}</label>)}</span>
+     <span id={id+"-st"} className={cx.why}>{t.noStability}</span></div>
+    <Field id={id+"-s"} label={t.situationReq}><textarea id={id+"-s"} className={cx.in} value={x.s} onChange={e=>set(v.encounterId,"s",e.target.value)}/></Field>
+    <Field id={id+"-b"} label={t.backgroundL}><textarea id={id+"-b"} className={cx.in} value={x.b} onChange={e=>set(v.encounterId,"b",e.target.value)}/></Field>
+    <Field id={id+"-a"} label={t.assessmentL}><textarea id={id+"-a"} className={cx.in} value={x.a} onChange={e=>set(v.encounterId,"a",e.target.value)}/></Field>
+    <Field id={id+"-r"} label={t.whatReq}><textarea id={id+"-r"} className={cx.in} value={x.r} onChange={e=>set(v.encounterId,"r",e.target.value)}/></Field>
+    <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
+    <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
+    <span id={id+"-td"} className={cx.why}>{t.noTodo}</span>
+   </Card></div>;})}
+  {error&&<p className={cx.note} role="alert">{error}</p>}
+  <p className={cx.note} role="status">{notice}</p>
+  <Acts><Btn primary icon={Send} busy={busy} onClick={()=>void send()}>{t.sendHo}</Btn><Btn icon={X} onClick={onBack}>{t.cancel}</Btn></Acts>
+  <div className={cx.end}/>
+ </>;
+}
+export default DoctorHandover;

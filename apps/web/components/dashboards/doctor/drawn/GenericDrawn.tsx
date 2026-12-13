@@ -1,0 +1,61 @@
+"use client";
+/**
+ * The drawing's generic page (2-doctor.html page(), with the g4 head): a menu item's other screens, opened by its "Other … screens" buttons
+ * or its tabs. The head (tile, the item's name, "<screen> · <line>", the day chip), the tabs of every screen of the item, then the drawn
+ * form (labelled fields, two to a row, Save draft and the submit) or the drawn list (title, search, the columns).
+ *
+ * A list is wired when its page passes `wired[sub]`: the read's phase and the rows for the typed search (the same reads the drawn pages use).
+ * A form whose command is not wired has its buttons disabled with the reason; a list with no read says it is not connected. No sample value
+ * of the drawing is shown.
+ */
+import {useState,type ReactNode} from "react";
+import {CalendarDays,Check,ChevronDown,Save,type LucideIcon} from "lucide-react";
+import {facilityToday} from "../../../../lib/facility-profile";
+import {Btn,Ic,Unread,cx,fill,type Lang} from "./Kit";
+
+/** A wired list: the read's phase, what it reads (for the reading/failed line) and the rows matching the search. */
+export type WiredList=(q:string)=>{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";what:string;rows:ReactNode[]};
+
+export type GenericScreen={en:string;fr:string;lineEn:string;lineFr:string;icon:LucideIcon;
+ form?:{fields:readonly {en:string;fr:string;options?:readonly string[];area?:boolean}[];submitEn:string;submitFr:string};
+ list?:{cols:readonly {en:string;fr:string}[];actionEn:string;actionFr:string}};
+const MONTHS={en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],fr:["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]};
+const today=(lang:Lang)=>{const [y,m,d]=facilityToday().split("-").map(Number);return (lang==="fr"?"Aujourd’hui, ":"Today, ")+d+" "+MONTHS[lang][(m||1)-1]+" "+y;};
+const WHY={en:"Not connected yet: this drawn screen is not wired to its service in this round.",fr:"Pas encore relié : cet écran dessiné n’est pas encore branché sur son service."};
+
+/** children: the first screen's own content (a list wired to its service), shown when the chosen screen has no drawn form or list here. */
+export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>}){
+ const [q,setQ]=useState("");
+ const v=screens[sub]??screens[0];
+ const w=wired?.[sub]?.(q.trim().toLocaleLowerCase());
+ const fr=lang==="fr";
+ return <>
+  <header className={cx.head} aria-labelledby="gd-title">
+   <span className={cx.headTile} aria-hidden="true"><Ic icon={icon}/></span>
+   <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
+   <Btn icon={CalendarDays} why={WHY[lang]}>{today(lang)} <Ic icon={ChevronDown}/></Btn>
+  </header>
+  <div className={cx.tabs} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
+   className={cx.tab} onClick={()=>onSub(i)}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>
+  <div role="tabpanel" aria-label={fr?v.fr:v.en}>
+   {!v.form&&!v.list&&children}
+   {v.form&&<form className={cx.card} onSubmit={e=>e.preventDefault()}>
+    <div className={cx.formGrid}>{v.form.fields.map((f,i)=>{const id="gd-"+sub+"-"+i,l=fr?f.fr:f.en;return <div key={f.en} className={f.area?cx.full:undefined}>
+     <label htmlFor={id}>{l}</label>
+     {f.area?<textarea id={id} className={cx.in}/>:f.options?<select id={id} className={cx.in}>{f.options.map(o=><option key={o}>{o}</option>)}</select>:<input id={id} className={cx.in}/>}
+    </div>;})}</div>
+    <div className={cx.formActs}><Btn icon={Save} why={WHY[lang]}>{fr?"Garder le brouillon":"Save draft"}</Btn><Btn primary icon={Check} why={WHY[lang]}>{fr?v.form.submitFr:v.form.submitEn}</Btn></div>
+   </form>}
+   {v.list&&<section className={cx.card} aria-labelledby="gd-list">
+    <div className={cx.cardHead}><h2 className={cx.h2} id="gd-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={v.icon}/></span>{fr?v.fr:v.en}{w?.phase==="ready"?" ("+w.rows.length+")":""}</h2>
+     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
+    {w&&<p className={cx.showing} aria-live="polite">{fill(fr?"Affichage de {a} à {b} sur {n}":"Showing {a}–{b} of {n}",{a:w.rows.length?1:0,b:w.rows.length,n:w.rows.length})}</p>}
+    {w&&<Unread phase={w.phase} lang={lang} what={w.what}/>}
+    <table className={cx.tb+" list-rows"}><caption className={cx.why}>{fr?v.fr:v.en}</caption>
+     <thead><tr>{v.list.cols.map(c=><th key={c.en} scope="col">{fr?c.fr:c.en}</th>)}<th scope="col">{fr?"Action":"Action"}</th></tr></thead>
+     <tbody>{w?(w.phase==="ready"?(w.rows.length?w.rows:<tr><td colSpan={v.list.cols.length+1}><p className={cx.empty}>{fr?"Rien ici.":"Nothing here."}</p></td></tr>):null)
+      :<tr><td colSpan={v.list.cols.length+1}><p className={cx.empty}>{WHY[lang]}</p></td></tr>}</tbody></table>
+   </section>}
+  </div>
+ </>;
+}

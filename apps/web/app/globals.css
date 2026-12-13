@@ -23,6 +23,8 @@
  --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
  --border:#D9E0E7;--border-strong:#CBD2D5;--control-border:#64748B;--focus:#1664D4;
+ /* total-doctor-pages: the doctor drawing's staff record rule and staff ID card colours (2-doctor.html). */
+ --record-rule:#C9C2B2;--card-teal:#0F8B9D;--card-deep:#104766;--card-gold:#B8923B;--card-tint:#E6F4F6;--card-chip:#EEF7F8;
  /* Selected row, option or toggle inside the page. */
  --selected-bg:#E8F0FE;--selected-fg:#0B4AA2;
  /* Sidebar and other navy panels. Text is --sidebar-fg on all three backgrounds; the selected item uses --nav-selected-fg. */
@@ -383,6 +385,8 @@ html[data-medicuria-theme="dark"]{
  --canvas:#0B1220;--surface:#131E30;--surface-subtle:#1A273D;--surface-hover:#1E2E48;--surface-pressed:#273A58;--overlay:rgba(2,6,14,.66);
  --text:#E6EDF6;--muted:#9FB1C8;--navy:#D7E5F5;--link:#7AB4FF;
  --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;
+ /* total-doctor-pages: dark values of the record rule and staff ID card colours. */
+ --record-rule:#5C6B80;--card-teal:#2BA8B9;--card-deep:#6FA8CC;--card-gold:#D4AF5F;--card-tint:#1C3440;--card-chip:#1A2D38;
  --selected-bg:#1B365D;--selected-fg:#DBEAFE;
  --sidebar-bg:#081426;--sidebar-fg:#F8FAFC;--sidebar-muted:#C3D2E0;--nav-hover:#142847;--nav-selected:#1D4ED8;--nav-selected-fg:#FFFFFF;
  --action:#2563EB;--action-hover:#1D4ED8;--action-pressed:#1E40AF;--on-action:#FFFFFF;--action-disabled:#1A2436;--on-action-disabled:#8FA1BA;

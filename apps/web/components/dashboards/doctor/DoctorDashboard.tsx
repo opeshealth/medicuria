@@ -27,6 +27,10 @@ import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
+// total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
+import {useJsonRead} from "./DrawnMore";
+import {parseWaitlist,type Wait} from "./drawn/DoctorFollowUps";
+import {usePatientIdentities,patientLabel} from "../../shared-pickers/pickers";
 
 export type Lang="en"|"fr";
 export type T=Record<string,string>;
@@ -392,16 +396,17 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     </section>}
     <section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
      <CardHead id="doctor-followups-title" icon={Calendar} title={<>{t.followUpsTitle} <span className={styles.titleWhen}>{t.followUpsWhen}</span></>} action={<ViewAll t={t} href={followUpsHref}/>}/>
-     <div className={styles.items} data-doctor-followups data-phase="not-connected"><NotConnected>{w.followUpsNone}</NotConnected></div>
+     <FollowUpsToday lang={lang} t={t} timeZone={timeZone} now={now}/>
     </section>
    </div>
   </div>
 
   {/* The three drawn charts under the queue. Only the acuity of those waiting has a read behind it (the queue); the other two say so in one line. */}
   <div className={styles.charts} data-doctor-charts>
-   <section className={styles.chartCard} aria-labelledby="doctor-chart-hours" data-chart="hours" data-phase="not-connected">
+   <section className={styles.chartCard} aria-labelledby="doctor-chart-hours" data-chart="hours" data-phase={ph("clinic")}>
     <CardHead id="doctor-chart-hours" icon={ChartColumn} title={t.chartHours}/>
-    <NotConnected>{w.hoursNone}</NotConnected>
+    {ph("clinic")==="ready"||ph("clinic")==="empty"?<HourColumns lang={lang} starts={(d.clinic??[]).filter(a=>a.status!=="CANCELLED").map(a=>a.startsAt)} timeZone={timeZone}/>
+     :ph("clinic")==="loading"?<HomeSkeleton lang={lang} rows={1}/>:<NotConnected>{w.hoursNone}</NotConnected>}
    </section>
    {queuePhase!=="off"&&queuePhase!=="denied"&&<section className={styles.chartCard} aria-labelledby="doctor-chart-acuity" data-chart="acuity" data-phase={queuePhase}>
     <CardHead id="doctor-chart-acuity" icon={TriangleAlert} title={t.chartAcuity}/>
@@ -409,6 +414,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    </section>}
    <section className={styles.chartCard} aria-labelledby="doctor-chart-orders" data-chart="orders" data-phase="not-connected">
     <CardHead id="doctor-chart-orders" icon={Pill} title={t.chartOrders}/>
+    {/* The drawn rows (Prescriptions, Laboratory, Imaging, Blood) with an empty bar and "—": no service counts today's orders by kind yet. */}
+    {ORDER_KINDS[lang].map(k=><div key={k} className={styles.hbar}><span>{k}</span><span className={styles.hbarTrack}/><b aria-hidden="true">—</b></div>)}
     <NotConnected>{w.ordersNone}</NotConnected>
    </section>
   </div>
@@ -423,5 +430,42 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    </table></div>
    <NotConnected>{w.activityNone}</NotConnected>
   </section>
+  {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
+  <p className={styles.footer}>MEDICURIA · {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
  </section>;
+}
+
+const ORDER_KINDS={en:["Prescriptions","Laboratory","Imaging","Blood"],fr:["Prescriptions","Laboratoire","Imagerie","Sang"]} as const;
+
+/** "Patients by hour today" as drawn: one column per hour with patients booked (today's clinic appointments, the home's own M02 read),
+ * the figure over a bar up to 110px, the hour under it; the tallest bar navy, the others chart blue. Heights are SVG sizes, not styles. */
+function HourColumns({lang,starts,timeZone}:{lang:Lang;starts:readonly string[];timeZone?:string|null}){
+ const hourOf=(iso:string)=>Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:timeZone??undefined}).format(new Date(iso)));
+ const counts=new Map<number,number>();
+ for(const s of starts){const h=hourOf(s);if(Number.isInteger(h))counts.set(h,(counts.get(h)??0)+1);}
+ const hours=[...counts.keys()].sort((a,b)=>a-b);
+ if(!hours.length)return <p className={styles.chartNone}>{lang==="fr"?"Aucun patient prévu aujourd’hui.":"No patient booked today."}</p>;
+ const max=Math.max(...counts.values());
+ const label=(lang==="fr"?"Patients par heure : ":"Patients by hour: ")+hours.map(h=>String(h).padStart(2,"0")+"h "+counts.get(h)).join(", ");
+ return <div className={styles.hours} role="img" aria-label={label}>{hours.map(h=>{const n=counts.get(h)??0;return <div key={h} className={styles.hourCol} aria-hidden="true">
+  <b>{n}</b><span className={styles.hourBar} data-top={n===max||undefined}><svg width="100%" height={Math.max(2,Math.round(n/max*110))} focusable="false"/></span>
+  <span className={styles.hourWord}>{String(h).padStart(2,"0")}h</span></div>;})}</div>;
+}
+
+/** "Follow-ups (Today)" as drawn: today's follow-ups from the scheduling waitlist (window starting today, still waiting or offered), each a
+ * line with the patient, the reason ("—": the waitlist keeps none) and the time, opening the drawn Follow-ups page. */
+function FollowUpsToday({lang,t,timeZone,now}:{lang:Lang;t:T;timeZone?:string|null;now:Date}){
+ const read=useJsonRead<Wait[]>("/api/scheduling/proxy/waitlist/page?limit=100",parseWaitlist);
+ const today=facilityDay(now,timeZone);
+ const rows=(read.data??[]).filter(x=>(x.status==="WAITING"||x.status==="OFFERED")&&!!x.from&&facilityDay(x.from,timeZone)===today).slice(0,2);
+ const who=usePatientIdentities(rows.map(r=>r.patientId).filter((x):x is string=>!!x));
+ const href=routes.get("M02-S04");
+ const noWhy=lang==="fr"?"Motif non envoyé par la liste d’attente.":"Reason not sent by the waitlist.";
+ if(read.phase==="reading")return <div className={styles.items} data-doctor-followups data-phase="loading"><HomeSkeleton lang={lang} rows={1}/></div>;
+ if(read.phase!=="ready")return <div className={styles.items} data-doctor-followups data-phase={read.phase}><NotConnected>{lang==="fr"?"Les suivis n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun.":"Follow-ups could not be read. This does not mean there are none."}</NotConnected></div>;
+ return <div className={styles.items} data-doctor-followups data-phase="ready">{rows.length?<ul>{rows.map(r=><li key={r.id}>
+  {href?<Link href={href} className={styles.item} onClick={e=>workspaceNavigationIntent(e,href)}>
+   <SideItem patient main={r.patientId?patientLabel(who[r.patientId]?{...who[r.patientId],age:null}:undefined,lang):"—"} sub={r.patientId?t.ref+" "+shortRef(r.patientId):undefined}
+    side={<><span aria-hidden="true">—</span><span className="visually-hidden">{noWhy}</span></>} sideSub={r.from?clock(r.from):undefined}/></Link>:null}</li>)}</ul>
+  :<StateMessage kind="empty" message={lang==="fr"?"Aucun suivi aujourd’hui.":"No follow-up today."}/>}</div>;
 }

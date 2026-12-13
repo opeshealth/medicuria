@@ -54,16 +54,19 @@ test("the home is the drawing and nothing else: the lists and notes to sign are 
   for(const gone of ['data-doctor-panel="patients"','data-doctor-panel="notes"','data-doctor-queue','data-doctor-more-actions','id="doctor-lists"'])assert.ok(!html.includes(gone),gone+" is not on the home");
   // No yellow "Not available yet" banners: a card with no API says so in one short line, inside the card.
   assert.doesNotMatch(html,/data-kind="unavailable"/,lang);
-  assert.equal((html.match(/data-not-connected=""/g)||[]).length,5,"investigations tile, follow-ups, two charts, latest activity");
+  {const hours=html.slice(html.indexOf('data-chart="hours"'),html.indexOf('data-chart="acuity"')>0?html.indexOf('data-chart="acuity"'):html.indexOf('data-chart="orders"'));
+   assert.equal((html.match(/data-not-connected=""/g)||[]).length,3+(hours.includes('data-not-connected=""')?1:0),"investigations tile, Today's orders, latest activity (and the hours chart only without its clinic read); follow-ups are read");}
   // View all: Needs attention opens Patients to attend; Follow-ups opens the follow-ups page of the menu.
   assert.match(html,/href="\/workforce\/admissions\/encounter-worklist\?list=needs"/);
   assert.match(html,/href="\/workforce\/appointments\/waitlist-and-rescheduling"/);
  }
 });
 
-test("the doctor's lists live on the encounter worklist and notes to sign on clinical documents",()=>{
+test("the doctor's encounter worklist is the drawn one and notes to sign stay on clinical documents",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.match(page,/if\(screenId==="M04-S01"\)return physician\?<TabbedScreenStack tabs=\{\[\s*\{id:"mine"[^\n]*content:<DoctorWorklists state=\{shellState\}\/>\},\s*\{id:"worklist"[^\n]*content:<EncounterWorklist\/>\}/);
+ // Owner, 13 Dec 2026 ("a total swap"): a doctor's encounter worklist is the drawn screen (doctorDrawn), the others keep the worklist alone.
+ assert.match(page,/"M04-S01":<DoctorPatientQueue initialSub=\{2\}\/>/);
+ assert.match(page,/if\(screenId==="M04-S01"\)return <EncounterWorklist\/>;/);
  assert.match(page,/\{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state=\{shellState\} only="notes"\/>\}/);
  const lists=read("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
  assert.match(lists,/if\(only==="notes"\)return <div className=\{styles\.extras\}[^>]*>\{panels\.notes\}<\/div>;/);
