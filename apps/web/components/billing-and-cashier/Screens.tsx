@@ -21,14 +21,13 @@ import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
 import drawn from "./drawn.module.css";
 import {useFacilityProfile} from "../../lib/facility-profile";
-import {AccountsInsight,ChargesInsight,InvoicesInsight,PriceInsight,ReceiptsInsight,ShiftInsight} from "./DrawnInsights";
+import {AccountsInsight,ChargesInsight,InvoicesInsight,ReceiptsInsight,ShiftInsight} from "./DrawnInsights";
 import {DBars,DCard,DFilter,DGrid,DLines,DNote,DPager,DShortcuts,DTabs,HeadActions,LoadMore,StatePill,Who,useMinor,type Point} from "./DrawnKit";
 /** Accounts and invoices are read a page at a time (newest first); "Load more" asks for the next larger page, up to the service's largest page (BillingService.limit). */
 const LIST_PAGE=50,MAX_LIST_PAGE=200;
 /** Words of the drawn page bodies: the "dw." keys of the billing dictionary (lib/billing-and-cashier/i18n.ts), English and French. */
 const useDrawnWords=()=>{const {t}=useBilling();return useMemo(()=>new Proxy({} as Record<string,string>,{get:(_o,k)=>t("dw."+String(k))}),[t]);};
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
-import {PriceListPrint} from "./PriceListPrint";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -1321,55 +1320,4 @@ function ConfigConfirm({dlg,setDlg,act}:{dlg:Ask|null;setDlg:(d:Ask|null)=>void;
   onConfirm={()=>void act.run(()=>call("POST",`${configPath(dlg!.kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`),()=>setDlg(null))}/>;
 }
 
-/* ------------------------------------------------------------------ Price list (the hospital tariff, as drawn) */
-const PRICE_PAGE=12;
-/** Escapes a value for the printed list (its own window): text only, never markup. */
-const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-/**
- * Price list, as drawn: New item (proposes a tariff price; m19:config) and Print list in the head; the list card with search, "n of m" and the
- * chips; Code, Item, Unit, Price, Insurance, State; Previous / Page n of m / Next; the drawn charts after. Prices are the service's tariff prices,
- * named by their charge code's description. The tariff keeps no unit, insurance cover or category yet (backend): those say "—" and only "All" has a chip.
- */
-export function PriceList(){
- const {t,lang}=useBilling();const rowAct=useAction();const {can}=useBillingFlow();const dw=useDrawnWords();
- const [q,setQ]=useState("");const [page,setPage]=useState(1);const [form,setForm]=useState(false);const [dlg,setDlg]=useState<Ask|null>(null);const [tick,setTick]=useState(0);
- const prices=useLoad<Row[]>(s=>call("GET","config/tariff-prices",{signal:s}),[rowAct.done,tick]);
- const codes=useLoad<Row[]>(s=>call("GET","config/charge-codes",{signal:s}),[tick]);
- const name=useMemo(()=>new Map((codes.data??[]).map(c=>[String(c.code),String(c.description??"")])),[codes.data]);
- const money=useMinor();const profile=useFacilityProfile();
- const rows=prices.data??[];const term=q.trim().toLowerCase();
- const shown=rows.filter(r=>!term||`${r.charge_code} ${name.get(String(r.charge_code))??""}`.toLowerCase().includes(term));
- const pages=Math.max(1,Math.ceil(shown.length/PRICE_PAGE));const at=Math.min(page,pages);
- useEffect(()=>setPage(1),[q]);
- const priceOf=(r:Row)=>{const m=Number(r.unit_price_minor??r.unitPriceMinor);return m===0?dw.free:Number.isFinite(m)?money(m,String(r.currency??"")):"—";};
- const tone=(st:string)=>st==="ACTIVE"?"ok" as const:st==="DRAFT"?"warn" as const:"urg" as const;
- // Print list: the whole list as read (every page), on the letterhead through the browser print (PriceListPrint).
- const printLines=rows.map(r=>({key:String(r.price_id),cells:[String(r.charge_code??"—"),name.get(String(r.charge_code))||"—","—",priceOf(r),"—",t("status."+String(r.status))]}));
- return <>
-  <HeadActions>
-   {can("m19:config")&&<button type="button" className="button-primary" aria-expanded={form} onClick={()=>setForm(v=>!v)}><Plus aria-hidden="true"/>{form?dw.closeForm:dw.newItem}</button>}
-   <PriceListPrint lang={lang} label={dw.printList} title={dw.price+" · "+(profile.values.hospitalName??"")} head={[dw.code,dw.item,dw.unit,dw.price,dw.insurance,dw.state]} lines={printLines}/>
-  </HeadActions>
-  {form&&can("m19:config")&&<ProposeForm kind="tariff-prices" onDone={()=>setTick(n=>n+1)}/>}
-  <section className={drawn.card+" "+drawn.list} aria-label={t("kind.tariff-prices")}>
-   <DFilter label={t("kind.tariff-prices")} query={q} onQuery={setQ} shown={shown.length} total={rows.length} chip="" chips={[{key:"",label:dw.all,count:rows.length}]}/>
-   <Listing load={prices} empty={shown.length===0}>
-    <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t("kind.tariff-prices")}</caption>
-     <thead><tr><th scope="col">{dw.code}</th><th scope="col">{dw.item}</th><th scope="col">{dw.unit}</th><th scope="col" className={styles.num}>{dw.price}</th><th scope="col">{dw.insurance}</th><th scope="col">{dw.state}</th>{(can("m19:config")||can("m19:config_approve"))&&<th scope="col">{t("common.actions")}</th>}</tr></thead>
-     <tbody>{shown.slice((at-1)*PRICE_PAGE,at*PRICE_PAGE).map(r=><tr key={String(r.price_id)}>
-      <td data-label={dw.code}><span className={drawn.code}>{String(r.charge_code??"—")}</span></td>
-      <td data-label={dw.item} data-primary=""><div className={drawn.who}><span className={drawn.sq} aria-hidden="true"><Tags/></span><span><b>{name.get(String(r.charge_code))||String(r.charge_code??"—")}</b></span></div></td>
-      <td data-label={dw.unit}>—</td>
-      <td className={styles.num} data-label={dw.price}><b>{priceOf(r)}</b></td>
-      <td data-label={dw.insurance}>—</td>
-      <td data-label={dw.state}><StatePill text={t("status."+String(r.status))} tone={tone(String(r.status))}/></td>
-      {(can("m19:config")||can("m19:config_approve"))&&<td data-label={t("common.actions")} data-action=""><RowSteps kind="tariff-prices" r={r} onAsk={setDlg}/></td>}
-     </tr>)}</tbody></table></div>
-   </Listing>
-   <DPager page={at} pages={pages} onPage={setPage}/>
-  </section>
-  <Status a={rowAct}/>
-  <ConfigConfirm dlg={dlg} setDlg={setDlg} act={rowAct}/>
-  {/* The drawn charts of this page (DrawnInsights.tsx). */}<PriceInsight/>
- </>;
-}
+/* total-cashier (13 Dec 2026, owner order): the old Price list screen was deleted; the drawn one is cx/PriceListPage.tsx. */

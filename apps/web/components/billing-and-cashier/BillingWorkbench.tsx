@@ -9,8 +9,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/billing-and-cashier/client";
 import {BillingFlow,Frame,styles,useBilling} from "./ui";
 import type {Carry} from "./ui";
-import {PriceList,S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
-import {HelpScreen,ReportsScreen,StockRequestsScreen,reportJob} from "./DrawnPages";
+import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
+import {reportJob} from "./DrawnPages";
 import {HeadSlot} from "./DrawnKit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {dayWords} from "../dashboards/cashier/finance-home";
@@ -22,6 +22,29 @@ import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 import {ConsultationFeeQueue} from "./ConsultationFeeQueue";
 import {drawnHead} from "./drawn-heads";
 import drawn from "./drawn.module.css";
+/* total-cashier (13 Dec 2026): the drawn pages, styled with the drawing's own CSS (cx/cx.module.css). */
+import {CashierDesk} from "./cx/CashierDesk";
+import {ReceiptsRefunds} from "./cx/ReceiptsRefunds";
+import {MyShift} from "./cx/MyShift";
+import {CheckDocument} from "./cx/CheckDocument";
+import {PriceListPage} from "./cx/PriceListPage";
+import {Reports as DrawnReports} from "./cx/Reports";
+import {Help as DrawnHelp} from "./cx/Help";
+import {Approvals as DrawnApprovals} from "./cx/Approvals";
+import {Charges as DrawnCharges,Invoices as DrawnInvoices,PatientAccounts} from "./cx/Accounts";
+import {BankReconciliation,Expenses as DrawnExpenses,Ledger as DrawnLedger} from "./cx/Books";
+import {BillingSetup} from "./cx/Setup";
+import {StockRequests as DrawnStock} from "./cx/Stock";
+/** Expenses and Bank reconciliation share the old ?tab=expenses route; the drawn menu opens reconciliation with &view=reconciliation. */
+function ExpensesOrReconciliation(){
+ const rec=typeof window!=="undefined"&&new URL(window.location.href).searchParams.get("view")==="reconciliation";
+ return rec?<BankReconciliation/>:<DrawnExpenses/>;
+}
+/** With the drawn sidebar (cashier, billing officer, finance manager), these tabs show only the drawn page: no old header, tab strip, alert banner or
+ * old screen. Without the drawn sidebar the workbench is unchanged. */
+const CX:Partial<Record<string,()=>React.JSX.Element>>={S04:CashierDesk,S05:ReceiptsRefunds,S06:ReceiptsRefunds,S07:MyShift,verify:CheckDocument,prices:PriceListPage,reports:DrawnReports,help:DrawnHelp,approvals:DrawnApprovals,
+ S01:PatientAccounts,folios:PatientAccounts,S02:DrawnCharges,S03:DrawnInvoices,ledger:DrawnLedger,expenses:ExpensesOrReconciliation,setup:BillingSetup,stock:DrawnStock};
+/* end total-cashier */
 
 // Expenses and bank reconciliation (the owner's design) are offered; billing has no expense or reconciliation routes yet, so the page
 // shows the service's refusal until those routes exist (see AWAITING_SERVER_ROUTES in lib/billing-and-cashier/proxy-policy.ts).
@@ -216,6 +239,11 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
  const title=head.title||(isVirtualTab?t("tab."+tab):screenLabel("M19-"+tab,lang));
  const [acts,setActs]=useState<HTMLDivElement|null>(null);
  const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
+ /* total-cashier: the drawn page is the only UI on its route for the drawn jobs. */
+ // Price list, Reports and Help exist only as drawn pages (the old screens were deleted by owner order); the other drawn pages replace the old ones for the drawn jobs.
+ const DrawnPage=drawnMenu||tab==="prices"||tab==="reports"||tab==="help"||tab==="stock"?CX[tab]:undefined;
+ if(DrawnPage)return <BillingFlow.Provider value={flow}><DrawnPage/></BillingFlow.Provider>;
+ /* end total-cashier */
  return <BillingFlow.Provider value={flow}><HeadSlot.Provider value={acts}>
   <header className={styles.header}>
    <div className={drawn.headRow}>
@@ -253,7 +281,6 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
    {tab==="S01"&&<S01/>}{tab==="folios"&&<PatientFoliosScreen/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<><ConsultationFeeQueue/><S04/></>}
    {/* Receipts & refunds is one drawn page: with the drawn menu, the refund work (S06) follows the receipts on it. */}
    {tab==="S05"&&<><S05/>{drawnMenu&&tabAllowed("S06",perms)&&<S06/>}</>}{tab==="S06"&&<S06/>}{tab==="S07"&&<S07/>}{tab==="approvals"&&<ApprovalsScreen/>}{tab==="ledger"&&<LedgerScreen/>}{tab==="expenses"&&<ExpensesReconciliationScreen/>}{tab==="verify"&&<VerifyPanel/>}{tab==="setup"&&<Setup/>}
-   {tab==="prices"&&<PriceList/>}{tab==="reports"&&<ReportsScreen/>}{tab==="help"&&<HelpScreen/>}{tab==="stock"&&<StockRequestsScreen/>}
   </div>
  </HeadSlot.Provider></BillingFlow.Provider>;
 }

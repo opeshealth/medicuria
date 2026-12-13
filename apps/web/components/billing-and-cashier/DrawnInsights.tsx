@@ -101,13 +101,4 @@ export function ShiftInsight(){
   <DCard id="di-diff" title={w.differences} sub={cur}><DBars list={diffs} show={v=>money(v,cur)}/></DCard>
  </DGrid>;
 }
-/** Price list: prices by state; the item category is not kept on price-list items yet. */
-export function PriceInsight(){
- const {w,label}=useWords();
- const prices=useLoad<Row[]>(s=>call("GET","config/tariff-prices",{signal:s}),[]);
- if(prices.loading||prices.failure)return null;
- return <DGrid>
-  <DCard id="di-pcat" title={w.itemsByCategory}><NotBuilt text={w.noItemCategory}/></DCard>
-  <DCard id="di-pstate" title={w.priceState} sub={w.number}><DBars list={group(items(prices.data),r=>label(String(r.status)),()=>1)} show={v=>String(v)}/></DCard>
- </DGrid>;
-}
+/* total-cashier (13 Dec 2026, owner order): the old Price list charts were deleted; the drawn ones are in cx/PriceListPage.tsx. */
