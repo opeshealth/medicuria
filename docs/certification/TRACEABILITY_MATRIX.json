@@ -1089,7 +1089,7 @@
     "migrations": 9,
     "source": 68,
     "tests": 77,
-    "web": 11,
+    "web": 10,
     "workflows": 1
    },
    "engineeringAccepted": false,
@@ -18512,7 +18512,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -18955,7 +18954,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -19139,7 +19137,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -19293,7 +19290,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -19366,7 +19362,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -19572,7 +19567,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -19832,7 +19826,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -20026,7 +20019,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -20220,7 +20212,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -20912,7 +20903,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -21106,7 +21096,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -21300,7 +21289,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -21494,7 +21482,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -21688,7 +21675,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -21882,7 +21868,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -22076,7 +22061,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -22270,7 +22254,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -22464,7 +22447,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -22658,7 +22640,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -22852,7 +22833,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -23046,7 +23026,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -23240,7 +23219,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -23434,7 +23412,6 @@
    "screenId": null,
    "source_paths": [
     "apps/web/app/api/beds/proxy/[...segments]/route.ts",
-    "apps/web/components/beds/AdmissionStatus.tsx",
     "apps/web/components/beds/AdtPanel.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/NurseAssignmentsPanel.tsx",
@@ -24607,6 +24584,7 @@
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/WardRoundsPanel.tsx",
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
     "apps/web/components/dashboards/triage/TriageDashboard.tsx",
@@ -25436,6 +25414,7 @@
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/WardRoundsPanel.tsx",
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
     "apps/web/components/dashboards/triage/TriageDashboard.tsx",
@@ -25518,6 +25497,7 @@
     "apps/web/components/beds/BedBoard.tsx",
     "apps/web/components/beds/WardRoundsPanel.tsx",
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
     "apps/web/components/dashboards/triage/TriageDashboard.tsx",
@@ -37527,6 +37507,7 @@
    "screenId": "M11-S01",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
     "apps/web/components/lab/lab-kit.tsx",
     "apps/web/components/lab/lab-text.ts",
@@ -37605,6 +37586,7 @@
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
     "apps/web/lib/dashboards/diagnostics-lab.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs",
     "tests/shared_navigation_usability.browser.mjs"
@@ -37733,6 +37715,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs"
    ],
@@ -37787,6 +37770,7 @@
    "screenId": "M11-S09",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/lab/LabResultSteps.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
@@ -37800,6 +37784,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/doctor_dashboard.test.mjs",
     "tests/doctor_single_patient_workflow.test.mjs",
     "tests/m11_lab_web.test.mjs",
@@ -38104,6 +38089,7 @@
    "screenId": "M11-S01",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
     "apps/web/components/lab/lab-kit.tsx",
     "apps/web/components/lab/lab-text.ts",
@@ -38140,6 +38126,7 @@
    "screenId": "M11-S01",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
     "apps/web/components/lab/lab-kit.tsx",
     "apps/web/components/lab/lab-text.ts",
@@ -38250,6 +38237,7 @@
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
     "apps/web/lib/dashboards/diagnostics-lab.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs",
     "tests/shared_navigation_usability.browser.mjs"
@@ -38283,6 +38271,7 @@
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
     "apps/web/lib/dashboards/diagnostics-lab.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs",
     "tests/shared_navigation_usability.browser.mjs"
@@ -38504,6 +38493,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs"
    ],
@@ -38538,6 +38528,7 @@
    "status": "unverified",
    "test_paths": [
     "apps/web/components/lab/lab-flow.test.mjs",
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/m11_lab_web.test.mjs",
     "tests/m11_lab_workspace_navigation.test.mjs"
    ],
@@ -38624,6 +38615,7 @@
    "screenId": "M11-S09",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/lab/LabResultSteps.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
@@ -38637,6 +38629,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/doctor_dashboard.test.mjs",
     "tests/doctor_single_patient_workflow.test.mjs",
     "tests/m11_lab_web.test.mjs",
@@ -38661,6 +38654,7 @@
    "screenId": "M11-S09",
    "source_paths": [
     "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx",
     "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
     "apps/web/components/lab/LabResultSteps.tsx",
     "apps/web/components/lab/LabWorkbench.tsx",
@@ -38674,6 +38668,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/dashboards_diagnostics.test.mjs",
     "tests/doctor_dashboard.test.mjs",
     "tests/doctor_single_patient_workflow.test.mjs",
     "tests/m11_lab_web.test.mjs",
