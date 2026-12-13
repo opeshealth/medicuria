@@ -259,7 +259,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
  if(screenId==="M04-S07")return <DischargeAuthorityWorkbench/>;
  // Ward round (drawings ward.js and ward2.js): one screen for the nurse and the doctor; a doctor's menu gets the doctor's review. Every read re-authorises.
- if(screenId==="M04-S08")return <><ScreenHeading screenId={screenId}/><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
+ if(screenId==="M04-S08")return <><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;

@@ -26,5 +26,5 @@ test("the home opens the patient on the collection step, carrying the patient an
  assert.match(home,/<PatientTaskLink screen="M11-S03" patient=\{patient\} order=\{order\}/);
  // Owner's laboratory drawing (12 December): the "Pending" figure opens the orders list, and every queue row names the patient.
  assert.match(home,/title:w\("Pending","En attente"\)[^\n]*to:g\.orders\}/,"the pending figure opens the laboratory orders");
- assert.match(home,/name=UUID_RE\.test\(id\)\?patientName\(id\)/,"queue rows name the patient");
+ assert.match(home,/UUID_RE\.test\(id\)\?patientName\(id\)/,"queue rows name the patient");
 });

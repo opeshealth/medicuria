@@ -1,7 +1,7 @@
 /* The one shell for workforce and platform pages (docs/ui/UI_RULES.md section 1). Colours, type, spacing, radii and icon sizes come
    from the tokens in app/globals.css. Layout widths and layers that have no token are named once on .shell. Flat: borders and spacing only. */
 .shell{
- --side-width:248px;--rail-width:72px;--frame-inset:var(--space-5);
+ --side-width:254px;--rail-width:72px;--frame-inset:var(--space-5);
  --side-bg:var(--sidebar-bg,var(--navy));--side-fg:var(--sidebar-fg,var(--surface));
  --layer-menu:30;--layer-bar:40;--layer-drawer:50;--layer-skip:90;
  --side-line:color-mix(in srgb,var(--side-fg) 22%,transparent);
@@ -10,54 +10,76 @@
 .skip:focus{top:var(--space-2)}
 .shell a:focus-visible,.shell button:focus-visible,.shell summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-/* Top bar: frosted clinical glass header with hospital context, search, status, language, notifications, profile. */
-.top{min-height:64px;position:sticky;top:0;z-index:var(--layer-bar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4);background:var(--glass-surface,var(--surface));backdrop-filter:var(--glass-blur,blur(16px));border-bottom:1px solid var(--border)}
+/* Top bar exactly as the owner's doctor, nurse and reception drawings (13 December 2026), values copied from the drawings' CSS (a token only where its
+   value is identical): a 68px white bar; the MEDICURIA wordmark, a divider, the hospital seal with the hospital over the department; search; the server
+   state; language, lock, divider, notifications, divider, the person. The drawn gaps are margins, so the bar lines up with the drawing at 1672px. */
+.top{min-height:68px;position:sticky;top:0;z-index:var(--layer-bar);display:flex;flex-wrap:wrap;align-items:center;padding:0 11px 0 28px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text)}
 .menu{display:none;gap:var(--space-2);min-height:var(--control-height);min-width:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--side-bg);color:var(--side-fg);border:0;border-radius:var(--radius-control);font:inherit}
-.brand{min-height:var(--control-height);display:inline-flex;align-items:center;text-decoration:none}
-.place{display:flex;align-items:center;gap:var(--space-3);margin:0;min-width:0;color:var(--navy)}
-.place svg{flex:none;fill:none}
-/* Drawings: a divider after the wordmark, then the hospital seal, name and work area. */
-.placeSeal{flex:none;width:var(--space-7);height:var(--space-7)}
-@media(min-width:768px){.place{padding-inline-start:var(--space-4);border-inline-start:1px solid var(--border)}}
-.place>span{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-.place strong{font-size:var(--type-body);font-weight:700;overflow-wrap:anywhere}
-.place span span{font-size:var(--type-small);color:var(--muted);overflow-wrap:anywhere}
-.search{flex:1 1 220px;max-width:480px;min-width:0;display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--muted);font:inherit;text-align:start;cursor:pointer}
-.search:hover{background:var(--surface-hover);border-color:var(--control-border)}
-.search svg{flex:none;fill:none;color:var(--navy)}
-.search span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
-.search kbd{flex:none;padding:2px var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-tag);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper);font-weight:600;white-space:nowrap}
+.brand{display:inline-flex;align-items:center;min-height:var(--control-height);text-decoration:none}
+.wordmark{font-size:29px;font-weight:700;letter-spacing:-.5px;line-height:35px;color:var(--navy);white-space:nowrap}
+.barRule{flex:none;width:1px;height:36px;background:var(--border-strong)}
+.brand+.barRule{margin-left:45px}
+.place{display:flex;align-items:center;gap:8px;margin:0 0 0 20px;min-width:0;color:var(--text)}
+.place svg{flex:none;fill:none;color:var(--navy)}
+.placeSeal{flex:none;width:48px;height:48px}
+.place>span{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+/* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. */
+.place>span>*{line-height:21.6px}
+.place strong{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
+.place span span{font-size:14px;color:var(--text);overflow-wrap:anywhere}
+.search{flex:0 1 472px;min-width:0;min-height:0;margin-left:53px;display:flex;align-items:center;gap:16px;height:43px;padding:0 9px 0 13px;background:transparent;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font:inherit;text-align:start;cursor:pointer}
+.search svg{flex:none;width:22px;height:22px;fill:none}
+.search>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:14.5px;color:var(--kbd-text)}
+.search kbd{flex:none;padding:2px 8px;border:1px solid var(--border);border-radius:5px;background:var(--neutral-bg);color:var(--text);font:inherit;font-size:13px;line-height:normal;white-space:nowrap}
 .searchShort{display:none}
-.online{display:inline-flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border:1px solid transparent;border-radius:var(--radius-control);background:var(--success-bg);color:var(--success);font-size:var(--type-small);font-weight:600;white-space:nowrap}
-.online{min-height:var(--control-height)}
-.online>span:first-child{width:var(--space-2);height:var(--space-2);border-radius:50%;background:currentColor}
+.online{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;width:175px;height:33px;margin:0 0 0 47px;padding:0;border-radius:7px;background:var(--success-bg);color:var(--text);font-size:13.5px;white-space:nowrap}
+.online>span:first-child{flex:none;width:10px;height:10px;border-radius:50%;background:var(--status-online)}
 .online:is(a){text-decoration:none}
-.online[data-online="false"]{background:var(--warning-bg);color:var(--warning);border-color:var(--warning)}
-.controls{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
-.tools{margin-inline-start:auto;flex-wrap:nowrap}
+.online[data-online="false"]{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning)}
+.online[data-online="false"]>span:first-child{background:currentColor}
+.controls{display:flex;align-items:center}
+.tools{flex:none;margin-left:auto;padding-left:32px}
+/* Language (drawn "EN" and a chevron): a menu of the two languages. The 20px row keeps a 44px pointer target through its padding. */
+.langMenu{position:relative}
+.langMenu>summary{display:flex;align-items:center;gap:9px;padding:12px 0;margin:-12px 0;font-size:16px;line-height:20px;color:var(--text);cursor:pointer;list-style:none}
+.langMenu>summary::-webkit-details-marker{display:none}
+.langMenu>summary svg{flex:none;width:16px;height:16px;fill:none}
+.langMenu>.lang{position:absolute;top:calc(100% + var(--space-2));inset-inline-end:0;z-index:var(--layer-menu);flex-direction:column;min-width:160px;padding:var(--space-2);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
 .lang{display:inline-flex;gap:var(--space-1)}
-.lang button{min-width:var(--control-height);min-height:var(--control-height);padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit}
+.lang button{min-width:var(--control-height);min-height:var(--control-height);padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit;text-align:start}
 .lang button[aria-pressed="true"]{background:var(--action);color:var(--on-action);border-color:var(--action)}
-.signin{min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);font:inherit;background:var(--action);color:var(--on-action);border:1px solid var(--action);text-decoration:none}
+.barIcon{flex:none;display:inline-flex;align-items:center;margin:-12px 0 -12px 4px;padding:12px 0;border:0;background:transparent;color:var(--navy);font:inherit;cursor:pointer}
+.barIcon svg{width:24px;height:24px;fill:none}
+.barIcon+.bellWrap{margin-left:12px}
+.afterBell{margin-left:22px}
+.top .bellWrap .iconButton{width:auto;height:auto;padding:0;border:0;background:transparent;color:var(--text)}
+/* Where the drawing places the wordmark, the language and the lock a few pixels above the bar's centre line. */
+@media(min-width:768px){.wordmark{margin-top:-6px}.langMenu{top:-4px}.barIcon{position:relative;top:-2px}}
+.top .bellWrap .iconButton svg{width:27px;height:27px}
+.top .bellWrap .iconButton:hover{background:transparent}
+.signin{min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2);margin-left:var(--space-4);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);font:inherit;background:var(--action);color:var(--on-action);border:1px solid var(--action);text-decoration:none}
 .signin svg,.menu svg{flex:none;fill:none;color:inherit}
 .signoutError{flex-basis:100%;margin:0;color:var(--danger);font-size:var(--type-body)}
 .iconButton{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--control-height);height:var(--control-height);padding:0;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit;text-decoration:none;cursor:pointer}
 .iconButton:hover{background:var(--surface-hover)}
 .iconButton svg{flex:none;fill:none}
 
-/* Account menu: profile, preferences, help, shortcuts, theme, and the workforce / platform switch. */
+/* The person (drawn): a 40px round avatar, the name over the job title, a chevron. The menu holds profile, preferences, help, all work areas,
+   shortcuts, theme, sign-out and the workforce / platform switch. */
 .profile{position:relative;min-width:0}
-.profile>summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);max-width:100%;padding:var(--space-2) var(--space-3);background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:var(--type-small);font-weight:600;line-height:1.3;cursor:pointer;list-style:none}
+.barRule+.profile{margin-left:22px}
+.profile>summary{display:flex;align-items:center;min-height:52px;padding:0;background:transparent;color:var(--text);border:0;line-height:1.4;cursor:pointer;list-style:none}
 .profile>summary::-webkit-details-marker{display:none}
-.profile>summary:hover,.profile[open]>summary{background:var(--surface-hover)}
-.profile>summary svg{flex:none;fill:none}
-/* L-14: a long role name wraps onto a second line instead of being cut; the account menu repeats it in full. */
-.profileName{max-width:32ch;overflow-wrap:break-word;text-align:start}
-/* Drawings: a round avatar, then the person's name over the job title. */
-.avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--space-7);height:var(--space-7);border-radius:50%;background:var(--surface-subtle);color:var(--navy)}
-.profileText{display:flex;flex-direction:column;min-width:0;text-align:start}
-.profileTitle{max-width:32ch;overflow-wrap:break-word;font-weight:400;color:var(--muted)}
-.profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:max-content;min-width:240px;max-width:min(320px,calc(100vw - var(--space-4)));padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
+.profile>summary>svg:last-child{flex:none;width:21px;height:21px;margin-left:8px;fill:none}
+/* L-14: a long name wraps onto a second line instead of being cut; the account menu repeats it in full. */
+.profileName{max-width:32ch;font-size:14px;font-weight:700;overflow-wrap:break-word;text-align:start}
+.avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--neutral-bg);color:var(--text)}
+.avatar svg{width:31px;height:31px}
+.profileText{display:flex;flex-direction:column;min-width:132px;margin-left:12px;text-align:start}
+/* The drawing sets the name and title in a 16px block at line-height 1.4: 22.4px lines. */
+.profileText>*{line-height:22.4px}
+.profileTitle{max-width:32ch;font-size:13.5px;font-weight:400;overflow-wrap:break-word;color:var(--text)}
+.profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:max-content;min-width:240px;max-width:min(320px,calc(100vw - var(--space-4)));padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card);line-height:var(--lh-body)}
 .profileWho{display:flex;flex-direction:column;margin:0;padding:var(--space-2) var(--space-3) var(--space-3);border-bottom:1px solid var(--border);font-size:var(--type-small);line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .profileWho strong{color:var(--navy)}
 .profileMenu ul{list-style:none;margin:0;padding:var(--space-2) 0}
@@ -67,30 +89,33 @@
 .profileMenu a[aria-current="page"]{background:var(--subtle);font-weight:700}
 .profileMenu a svg,.profileMenuAction svg{flex:none;fill:none}
 
-/* Sidebar: one flat navy column. Rows are one control height with one icon size; the label colour is the icon colour. */
+/* Sidebar exactly as the drawings: a 254px navy column; 232px rows 36px high, 1px apart, radius 6, 14px in, 21px icons 13px from 15.5px labels;
+   the current row and hover on #14667F, the current row bold; section titles 11.5px bold capitals in #9FC3D8. Gaps the drawing leaves above a section
+   or a row come from the drawn menu (--section-gap, --item-gap). */
 .body{display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);align-items:start}
-.sidebar{position:sticky;top:var(--nav-top,64px);height:calc(100dvh - var(--nav-top,64px));display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:var(--space-3) var(--space-2);min-width:0}
+.sidebar{position:sticky;top:var(--nav-top,68px);height:calc(100dvh - var(--nav-top,68px));display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:10px 9px 10px 13px;min-width:0}
 .sideBrand{display:none}
-.sidebar ul{list-style:none;margin:0;padding:0}
-.sidebar a{position:relative;display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-3);border-inline-start:3px solid transparent;border-radius:var(--radius-control);color:var(--side-fg);font-size:var(--type-small);line-height:var(--lh-small);text-decoration:none;overflow-wrap:anywhere}
-.sidebar a span{min-width:0;overflow-wrap:anywhere}
-.sidebar svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;stroke-width:2;color:inherit}
-/* Hover and the current page: white label on the two darker navigation fills (9.9:1 and 7.5:1; 14:1 and 6.7:1 in the dark theme).
-   The current page also carries a bar and bold text, so colour is not the only signal. */
-.sidebar a:hover,.allAreasToggle:hover,.railToggle:hover{background:var(--nav-hover)}
-.sidebar a[aria-current="page"]{background:var(--nav-selected);color:var(--nav-selected-fg,var(--side-fg));border-inline-start-color:var(--nav-selected-fg,var(--side-fg));font-weight:700}
+.sidebar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.sidebar li{margin-top:var(--item-gap,0px)}
+.sidebar [data-menu-section]{margin-top:var(--section-gap,6px)}
+.sidebar a{position:relative;display:flex;align-items:center;gap:13px;height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:19px;white-space:nowrap;text-decoration:none}
+.sidebar a span{min-width:0;overflow:hidden}
+.sidebar svg{width:21px;height:21px;flex:none;fill:none;stroke-width:2;color:inherit}
+.sidebar a:hover,.allAreasToggle:hover,.railToggle:hover{background:var(--nav-selected-bg)}
+.sidebar a[aria-current="page"]{background:var(--nav-selected-bg);font-weight:700}
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid var(--side-fg);outline-offset:2px}
-.homeLink{font-weight:700}
-.sideLabel{margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--side-line);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sidebar-muted,var(--side-fg))}
-.allAreasToggle,.railToggle{align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--side-line);border-radius:var(--radius-control);background:transparent;color:var(--side-fg);font:inherit;font-size:var(--type-small);font-weight:600;text-align:start;cursor:pointer}
+.sideLabel{width:215px;margin:0 0 3px 15px;padding:0 0 2px;border-bottom:1px solid var(--nav-section-rule);font-size:11.5px;font-weight:700;line-height:14px;letter-spacing:.8px;text-transform:uppercase;color:var(--nav-section-text)}
+.allAreasToggle,.railToggle{align-items:center;gap:13px;width:100%;min-height:var(--control-height);padding:0 0 0 14px;border:1px solid var(--side-line);border-radius:6px;background:transparent;color:var(--side-fg);font:inherit;font-size:15.5px;font-weight:500;text-align:start;cursor:pointer}
 .allAreasToggle{display:flex;margin-top:var(--space-2)}
 .railToggle{display:none;margin-bottom:var(--space-2)}
-/* The sidebar's own column: menu sections first, Help at the foot (doctor and nurse drawings). */
+.sidebar [data-work-area]{margin-top:6px}
+/* The sidebar's own column: menu sections first, Help at the foot. In a drawn menu Help follows the last row, as drawn. */
 .sidebar>nav{display:flex;flex-direction:column;flex:1 0 auto}
 .sideFoot{margin-top:auto;padding-top:var(--space-3);border-top:1px solid var(--side-line)}
-/* A count beside a menu item (critical results waiting): number and word for screen readers, number on screen. */
-.navBadge{flex:none;margin-inline-start:auto;min-width:var(--space-5);height:var(--space-5);padding:0 var(--space-1);border-radius:var(--space-3);background:var(--danger);color:var(--on-danger);font-size:var(--type-helper);line-height:var(--space-5);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
-.navHint{margin:var(--space-4) var(--space-3);font-size:var(--type-small);line-height:var(--lh-small);color:var(--side-fg)}
+.sideFoot[data-drawn-foot]{margin-top:calc(1px + var(--item-gap,0px));padding-top:0;border-top:0}
+/* A count beside a menu item (critical results waiting): number and word for screen readers, a 21px red disc on screen, where the drawing puts it. */
+.navBadge{position:absolute;left:197px;top:0;bottom:0;margin:auto 0;min-width:21px;height:21px;border-radius:50%;background:var(--danger);color:var(--side-fg);font-size:12px;font-weight:700;line-height:21px;text-align:center;font-variant-numeric:tabular-nums}
+.navHint{margin:var(--space-4) var(--space-3);font-size:var(--type-small);line-height:var(--lh-small);color:var(--side-fg);white-space:normal}
 .backdrop{display:none}
 
 /* Page frame (UI rules 1.4): the same breadcrumb row and the same padding around the role home and every other page. */
@@ -139,8 +164,8 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .body{display:contents}
  /* The left column stays navy for the full page height, even where the sticky sidebar ends. */
  .shell::before{content:"";grid-column:1;grid-row:2;background:var(--side-bg)}
- .top{grid-column:1/-1;grid-row:1;padding-inline:var(--space-5)}
- .sidebar{grid-column:1;grid-row:2;padding:var(--space-3) var(--space-3) var(--space-4)}
+ .top{grid-column:1/-1;grid-row:1}
+ .sidebar{grid-column:1;grid-row:2}
  .content{grid-column:2;grid-row:2}
 }
 /* Below 1440 the bar keeps one row: short search hint, no shortcut key, and the connection chip shows its icon (Wifi or WifiOff, so the state is
@@ -148,12 +173,13 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 @media(min-width:768px) and (max-width:1439px){
  .searchLong,.search kbd{display:none}
  .searchShort{display:block}
- .search{flex-basis:200px}
- .online{font-size:0;gap:0;padding:var(--space-3)}
+ .search{flex-basis:200px;margin-left:var(--space-5)}
+ .online{width:33px;margin-left:var(--space-4);font-size:0;gap:0}
+ .tools{padding-left:var(--space-4)}
  /* Offline is the state that changes what staff may do, so it always shows its words, not only a colour. */
- .online[data-online="false"]{font-size:var(--type-small);gap:var(--space-2);padding:var(--space-2) var(--space-3)}
+ .online[data-online="false"]{font-size:var(--type-small);gap:var(--space-2);width:auto;padding:0 var(--space-3)}
 }
-@media(min-width:768px) and (max-width:1199px){.profileName,.profile>summary>svg:last-child{display:none}}
+@media(min-width:768px) and (max-width:1199px){.profileName,.profile>summary>svg:last-child{display:none}.profileText{min-width:0}}
 /* 1024 to 1279: an icon rail the user can expand. Labels stay for screen readers and as tooltips. */
 @media(min-width:1024px) and (max-width:1279px){
  .shell{display:grid;grid-template-columns:var(--rail-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -163,7 +189,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .content{grid-column:2;grid-row:2}
  .navHint{display:none}
  /* On the rail the count sits on the icon's corner. */
- .shell:not([data-rail-expanded]) .navBadge{position:absolute;top:0;inset-inline-end:0;margin:0}
+ .shell:not([data-rail-expanded]) .navBadge{position:absolute;top:0;bottom:auto;left:auto;inset-inline-end:0;margin:0}
  .railToggle{display:inline-flex;justify-content:center;padding:var(--space-2)}
  .sidebar{grid-column:1;grid-row:2;width:var(--rail-width);padding:var(--space-2)}
  .sidebar a{justify-content:center;padding-inline:0;border-inline-start-width:0}
@@ -171,11 +197,11 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .sidebar a span,.sideLabel,.railToggle span,.allAreasToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
  .shell[data-rail-expanded]{grid-template-columns:var(--side-width) minmax(0,1fr)}
  .shell[data-rail-expanded] .sidebar{width:var(--side-width);padding:var(--space-3)}
- .shell[data-rail-expanded] .sidebar a{justify-content:flex-start;padding-inline:var(--space-3);border-inline-start-width:3px}
- .shell[data-rail-expanded] .allAreasToggle{justify-content:flex-start;padding-inline:var(--space-3)}
+ .shell[data-rail-expanded] .sidebar a{justify-content:flex-start;padding-inline:14px 0}
+ .shell[data-rail-expanded] .allAreasToggle{justify-content:flex-start;padding-inline:14px 0}
  .shell[data-rail-expanded] .railToggle{justify-content:flex-start;padding:var(--space-2) var(--space-3)}
  .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .railToggle span,.shell[data-rail-expanded] .allAreasToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;white-space:normal}
- .shell[data-rail-expanded] .sideLabel{position:static;width:auto;height:auto;margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);overflow:visible;clip-path:none;white-space:normal;border-top:1px solid var(--side-line)}
+ .shell[data-rail-expanded] .sideLabel{position:static;width:215px;height:auto;margin:0 0 3px 15px;padding:0 0 2px;overflow:visible;clip-path:none;white-space:normal}
 }
 /* Below 1024: the sidebar is a drawer opened from the Menu button; the frame inset narrows. */
 @media(max-width:1023px){
@@ -185,11 +211,19 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .sidebar{display:none;position:fixed;inset:var(--nav-top,64px) auto 0 0;width:min(320px,calc(100vw - var(--space-6)));height:auto;padding-bottom:max(var(--space-4),env(safe-area-inset-bottom));z-index:var(--layer-drawer)}
  .sidebar[data-open]{display:flex;border-inline-end:1px solid var(--side-line)}
  .backdrop{display:block;position:fixed;inset:var(--nav-top,64px) 0 0 0;background:var(--overlay);z-index:var(--layer-drawer-backdrop,45)}
+ /* The drawer keeps the drawn rows, at the 48px touch height of phones and bedside screens. */
+ .sidebar a,.allAreasToggle{height:auto;min-height:var(--space-8)}
+ .navBadge{left:auto;inset-inline-end:var(--space-2)}
 }
 /* Phone: touch-height controls, search on its own row, the account menu spans the screen, tables scroll inside their own block. */
 @media(max-width:767px){
- .top{min-height:56px}
- .place,.online:not([data-online="false"]),.search kbd,.profileName,.profile>summary>svg:last-child{display:none}
+ .top{min-height:56px;gap:var(--space-2);padding:var(--space-2) var(--space-4)}
+ .place,.barRule,.online:not([data-online="false"]),.search kbd,.profileName,.profileTitle,.profile>summary>svg:last-child{display:none}
+ .wordmark{font-size:22px;line-height:28px}
+ .search,.online,.place,.barIcon,.barIcon+.bellWrap,.barRule+.profile{margin:0}
+ .tools{gap:var(--space-2);padding-left:0}
+ .profileText{margin-left:0;min-width:0}
+ .barIcon,.top .bellWrap .iconButton,.langMenu>summary{justify-content:center;min-width:var(--space-8);min-height:var(--space-8);margin:0;padding:0}
  /* Offline stays visible on phones, on its own row under search. */
  .online[data-online="false"]{order:7;flex-basis:100%;justify-content:center}
  .search{order:6;flex-basis:100%;max-width:none}
@@ -266,14 +300,14 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .shell::before,.sidebar,.crumbs,.workspaceTabs,.skip,.backdrop{display:none}
  .main{padding:0}
 }
-/* Phones (L-01): below 480 px sign-out moves into the account menu, below 360 px language too, so the top bar keeps one row.
+/* Phones (L-01): sign-out is always in the account menu; below 480 px the lock moves there too, below 360 px language too, so the top bar keeps one row.
    Below 768 px the account menu also says the connection state in words. */
 .menuOnlySmall{display:none}
 .menuConnection{display:none;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border-top:1px solid var(--border);font-size:var(--type-small);font-weight:600;color:var(--text)}
 .menuConnection svg{flex:none;fill:none;color:var(--success)}
 .menuConnection[data-online="false"] svg{color:var(--warning)}
 @media(max-width:767px){.menuConnection{display:flex}}
-@media(max-width:479px){.tools>[data-shell-signout]{display:none}.menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}.menuOnlySmall>[data-menu-lang]{display:none}}
+@media(max-width:479px){.menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}.menuOnlySmall>[data-menu-lang]{display:none}}
 /* Phones: the lock-screen button moves into the account menu with sign-out. */
 @media(max-width:479px){.tools>[data-shell-lock]{display:none}}
 @media(max-width:359px){.tools>[data-bar-lang]{display:none}.menuOnlySmall>[data-menu-lang]{display:inline-flex}}

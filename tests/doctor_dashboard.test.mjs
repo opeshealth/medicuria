@@ -169,10 +169,11 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/data-doctor-dashboard/);
  assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
  assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
- assert.match(html,/Critical value/);
+ // The drawn "Results ready" card shows one line; with only a critical result it is that one, said as drawn.
+ assert.match(html,/data-doctor-panel="results"[\s\S]*?Laboratory result \(critical\)/);
  // One critical alert for critical results, naming the first patient, with "Review result".
  assert.equal((html.match(/data-critical-alert=/g)||[]).length,1);
- assert.match(html,/1 critical result awaiting review/);assert.match(html,/Synthetic Patient One: laboratory result \(critical\) requires your review\./);
+ assert.match(html,/1 critical result awaiting review/);assert.match(html,/Synthetic Patient One – Laboratory result \(critical\) requires your review\./);
  assert.match(html,/class="criticalAction" href="\/workforce\/laboratory\/critical-result-acknowledgement">Review result/);
  // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
@@ -194,7 +195,7 @@ test("renders real rows with names, location, stay, flags and canonical links; f
 
 test("French render and persona ordering",()=>{
  const fr=render("fr");
- assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique en attente d’examen/);assert.match(fr,/Examiner le résultat/);
+ assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique à lire/);assert.match(fr,/Lire le résultat/);
  // The patient lists are tabs of one card: the clinic list is a labelled tab with its count, its rows open with the tab.
  assert.match(fr,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
  assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting|Welcome back|Follow-ups/);
@@ -238,21 +239,23 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  for(const html of [signIn(undefined),signIn("JOB-DOCTOR",{...STATE.statuses,M05:"role"}),signIn("JOB-SURGEON")])assert.doesNotMatch(html,/data-doctor-dashboard/);
 });
 
-test("doctor styles use tokens only: no hex colours, shadows, gradients or text under 20px",()=>{
+// Owner, 2026-12-13: the home copies the drawing's CSS as written (doctor-dashboard.html), so its text sizes are the drawn ones (12.5px to 31px).
+test("doctor styles use tokens for colours, are flat, and use no text smaller than the drawing's",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/doctor.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/box-shadow|text-shadow|gradient\(/);
- for(const m of css.matchAll(/font-size:\s*(\d+)px/g))assert.ok(Number(m[1])>=20,m[0]);
+ for(const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g))assert.ok(Number(m[1])>=12.5,m[0]);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/mock|fake|lorem/i);
 });
 
 
 // Owner, 2026-12-13: "My work" follows the approved drawing (doctor-dashboard.html): welcome card, three large actions, one critical alert,
-// count tiles, then the consultation queue and the patient lists, with needs attention, results ready, follow-ups and notes beside them.
+// count tiles, then the patient queue with needs attention, results ready and follow-ups beside it. The patient lists and notes to sign,
+// which the drawing has no place for, follow under it.
 test("doctor home reading order follows the drawing; each list once",()=>{
  for(const lang of ["en","fr"]){
   const html=render(lang,withQueue());
-  const order=['<h1 id="my-work"','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-panel="patients"','data-doctor-attention','data-doctor-panel="results"','data-doctor-followups','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
+  const order=['<h1 id="my-work"','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-panel="results"','data-doctor-followups','data-doctor-panel="patients"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);assert.match(html,/<h1 id="my-work" class="visually-hidden">/);
   for(const panel of ["patients","results","notes"])assert.equal(html.split('data-doctor-panel="'+panel+'"').length,2,panel+" appears once");
@@ -293,7 +296,7 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
  assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
  assert.match(tiles,/Awaiting investigations<\/h3><div class="state" data-kind="unavailable"[\s\S]*Not available yet/,"no API: said, never a zero");
- assert.match(tiles,/Results to review<\/h3><p class="tileValue">1<\/p>[\s\S]*href="#doctor-results"/);
+ assert.match(tiles,/Results to review<\/h3><p class="tileValue">1<\/p>[\s\S]*href="\/workforce\//,"the tile opens the results list");
  assert.match(html,/id="doctor-queue"/);assert.match(html,/data-doctor-followups="true" data-phase="not-connected"[\s\S]*no follow-up list is connected/);
  const failed=render("en",withQueue({queuePhase:{queue:"unavailable"}}));
  assert.match(failed.slice(failed.indexOf("data-doctor-counts")),/^[^]*?Waiting<\/h3><div class="state" data-kind="unavailable"/,"a failed queue read is never a zero");

@@ -21,11 +21,12 @@ import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
-import {ReceptionDesk} from "./ReceptionDesk";
+import {ReceptionDesk,type ReceptionWho} from "./ReceptionDesk";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
-import {HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
+import {HOME_TEXT,HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
@@ -351,8 +352,11 @@ function tabCount(panel:OfficePanel,loaded:Loaded,ctx:OfficeCtx):string|null{
 export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea?:string;lang:Lang}){
  const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
  const {sources,loaded,at,refresh}=useOfficeSources(board,state);
+ // The reception welcome card names who is signed in: the staff directory's name, job and department, else the session's user.
+ const directory=useStaffDirectory(),entry=directory.find(state.staffId);
+ const who:ReceptionWho={name:entry?.displayName?.trim()||state.user||null,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
  if(!board)return null;
- return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh}/>;
+ return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh} who={who}/>;
 }
 
 /** One overview visual: a ring or a stacked bar built from the figures the board already read. Unknown figures show as unavailable, never zero. */
@@ -597,7 +601,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
 }
 
 /** Presentation only: everything shown comes from the loaded source states. */
-export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
+export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh,who}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void;who?:ReceptionWho}){
  useFacilityProfile();
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
@@ -669,6 +673,35 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  // Management and system administration lead with their figures; the other roles keep them beside the work lists.
  const figures=(place:"lead"|"side")=>tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures} data-place={place}><h2 id="office-figures" className={place==="lead"?styles.sub:styles.sideTitle}>{t.figures}</h2>
   {tilesLoading?<HomeSkeleton lang={lang} rows={2}/>:<TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList>}</section>;
+ const lists=<>
+  {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
+    {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
+     {main.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{main.map((p,i)=>{const n=tabCount(p,loaded,ctx);const selected=p.id===tab;
+      const move=(idx:number)=>{const next=main[idx];if(!next)return;setPicked(next.id);tabRefs.current[idx]?.focus();};
+      return <button key={p.id} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`office-tab-${p.id}`} aria-selected={selected} aria-controls={`office-panel-tab-${p.id}`} tabIndex={selected?0:-1} onClick={()=>setPicked(p.id)} onKeyDown={e=>{
+       if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%main.length);}
+       else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+main.length)%main.length);}
+       else if(e.key==="Home"){e.preventDefault();move(0);}
+       else if(e.key==="End"){e.preventDefault();move(main.length-1);}
+      }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}{board.id==="finance"&&p.id==="paymentQueue"&&newPayIds.length>0&&<span className={styles.tabAlertBadge}>+{newPayIds.length}</span>}</button>;})}</div>}
+     {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/></div>)}
+    </div>}
+    {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>
+     {aside.map(p=><OfficePanelView key={p.id} boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/>)}
+     {!lead&&figures("side")}
+    </div>}
+   </DashboardGrid></div>}
+ </>;
+ // Reception: the owner's drawing ("My work") first; the day's work lists (check-in queue, arrivals, waiting list, provisional identities)
+ // and their alerts stay below it, so nothing the reception home showed is lost.
+ if(board.id==="reception")return <section className={styles.rxPage} aria-labelledby="my-work" lang={lang} data-role-home data-office-dashboard={board.id}>
+  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
+  <ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)} statuses={statuses} loaded={loaded} now={ctx.now} who={who} resolvePatientName={resolvePatientName}/>
+  {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
+   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
+   {lists}
+  </>}
+ </section>;
  return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
   attributes={{"data-office-dashboard":board.id}}>
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
@@ -686,31 +719,13 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
     </div>
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
-   {/* Reception drawing: emergency rule, people waiting at the desk (QR self check-in, identity confirmation) and the check-in points; M03 only. */}
-   {board.id==="reception"&&<ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)}/>}
    {lead&&figures("lead")}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
    {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
     <BillingWorkbench initial="S04" embed/>
    </section>}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
-   {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
-    {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
-     {main.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{main.map((p,i)=>{const n=tabCount(p,loaded,ctx);const selected=p.id===tab;
-      const move=(idx:number)=>{const next=main[idx];if(!next)return;setPicked(next.id);tabRefs.current[idx]?.focus();};
-      return <button key={p.id} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`office-tab-${p.id}`} aria-selected={selected} aria-controls={`office-panel-tab-${p.id}`} tabIndex={selected?0:-1} onClick={()=>setPicked(p.id)} onKeyDown={e=>{
-       if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%main.length);}
-       else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+main.length)%main.length);}
-       else if(e.key==="Home"){e.preventDefault();move(0);}
-       else if(e.key==="End"){e.preventDefault();move(main.length-1);}
-      }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}{board.id==="finance"&&p.id==="paymentQueue"&&newPayIds.length>0&&<span className={styles.tabAlertBadge}>+{newPayIds.length}</span>}</button>;})}</div>}
-     {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/></div>)}
-    </div>}
-    {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>
-     {aside.map(p=><OfficePanelView key={p.id} boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/>)}
-     {!lead&&figures("side")}
-    </div>}
-   </DashboardGrid></div>}
+   {lists}
   </>}
  </RoleHome>;
 }

@@ -1,28 +1,34 @@
 "use client";
 /**
- * Ward round (drawings ward.js and ward2.js): one screen shared by the nurse and the doctor. Bed list first; "See patient" opens the bedside view
- * with the allergy banner, the checks that fit the admission, and a form per check. Readings are recorded through the existing M06 observation
- * commands; the record service applies the hospital's reviewed limits and raises the alert. Nothing here holds a clinical limit.
- * Wound, drip line, falls and bedsores, incident notes, the per-patient check list and "Add a check" wait for their API (ward-round.mjs MISSING_API):
- * they are drawn, disabled, and say so.
+ * Ward round (owner's drawings ward.js and ward2.js, inside nurse-dashboard.html and doctor-dashboard.html): one screen shared by the nurse
+ * and the doctor. The markup and ward-round.module.css copy the drawing (owner instruction 2026-12-13): head card, the bed-by-bed table,
+ * then per patient the summary card (nurse), the "What are you checking?" card, the form of the chosen check and "Chart today and before".
+ *
+ * Where each part comes from (no clinical limit or rule is held here):
+ *  - the checks of each patient, the admission reason, due times, doctor's orders and "Add a check": the stay's ward-check list
+ *    (M10, GET/POST /api/v1/clinical/nursing/encounters/{id}/ward-checks through /api/nursing/proxy);
+ *  - wound, drip line, falls and bedsores, "Something else": ward-check entries (POST .../ward-check-entries); the server says if worrying;
+ *  - vital signs, pain, oxygen, blood sugar, fluids: the existing M06 observation commands; the hospital's reviewed alert limits and the
+ *    platform NEWS2 response say whether a reading is worrying.
+ * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
-import {useEffect,useMemo,useRef,useState} from "react";
-import {Activity,ArrowLeft,ArrowRight,BedDouble,ClipboardPlus,Droplet,Droplets,FileText,FolderOpen,HeartPulse,LineChart,PhoneCall,Pill,Plus,Save,ShieldAlert,Stethoscope,Syringe,TriangleAlert,Wind,X,Bandage,Footprints,NotebookPen} from "lucide-react";
-import {Badge,CheckField,CriticalAlert,CriticalAlerts,Field,FormError,PatientBanner,StateMessage,type AllergyState} from "../dashboards/kit/index";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {Activity,ArrowLeft,ArrowRight,Bandage,Bed,Calendar,Check,CircleHelp,ClipboardPlus,Dot,Droplet,Droplets,Footprints,HeartPulse,LineChart,MousePointerClick,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,User,Wind,X} from "lucide-react";
+import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {showTime} from "../../lib/facility-profile";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {NEWS_RESPONSE} from "../../lib/triage-news.mjs";
 import {MAX_ALLERGY_READS,SOURCES,allergyUrl,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
- ADDABLE,checkOf,checksFor,buildCaptureDraft,fluidTotals,newsFor,nextBed,observationEntries,readWardChecks,reasonError,requestDoctorCall,roundBeds,validateCheck,worryOf,WARD_ROUND_TEXT,
- type AlertRead,type CaptureDraft,type CheckId,type Plan,type Role,type Values,type Worry,
+ ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
+ readWardChecks,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
+ type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type Values,type Worry,
 } from "./ward-round.mjs";
 import styles from "./ward-round.module.css";
 
@@ -31,12 +37,19 @@ type T=Readonly<Record<string,string>>;
 export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;lastRoundAt?:string|null;allergy:AllergyState};
 type Saved={at:string;kind:CheckId;line:string};
 type Told="idle"|"busy"|"done"|"refused"|"failed"|"unavailable";
+type Shown={lines:string[];alerts:Worry|null};
+type Heading="h1"|"h2";
 
-const ICON:Record<CheckId,typeof HeartPulse>={vitals:HeartPulse,pain:Activity,oxygen:Wind,glucose:Droplet,fluids:Droplets,wound:Bandage,drip:Syringe,falls:Footprints,incident:NotebookPen,review:Stethoscope};
+/** The M10 ward-check calls go through the same-origin nursing proxy (CSRF header on POST, no scope sent). */
+const call:NursingCall=(method,route,body)=>nursingCall(method,route,body);
+/** Icons of the drawing (tabler) as their Lucide equivalents, one stroke width. */
+const ICON:Record<CheckId,typeof HeartPulse>={vitals:HeartPulse,pain:Activity,oxygen:Wind,glucose:Droplets,fluids:Droplet,wound:Bandage,drip:Syringe,falls:Footprints,incident:NotebookText,review:Stethoscope};
 const REFUSED=[400,401,403,404,409,422];
 const read=async(url:string)=>{try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});return r.status===200?await r.json():null;}catch{return null;}};
+const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
+const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 
-/** The allergy line of the banner, from the board's own allergy read. A read that failed or was not made is "unverified", never "none". */
+/** The allergy line, from the board's own allergy read. A read that failed or was not made is "unverified", never "none". */
 export function allergyStateOf(a:Read<Allergy>|undefined):AllergyState{
  if(!a||a.phase!=="ready"||!a.rows?.[0])return {status:"unknown"};
  const x=a.rows[0];
@@ -44,136 +57,210 @@ export function allergyStateOf(a:Read<Allergy>|undefined):AllergyState{
  return x.state==="NO_KNOWN_ALLERGIES"?{status:"none"}:{status:"unknown"};
 }
 
-/** The round for one ward. beds come from the ward board the caller already reads (nurse home) or from WardRoundScreen. */
-export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,initialPatient,onRecorded}:{
- lang:Lang;role?:Role;wardLabel?:string;beds:WardRoundBed[];nameOf?:(id:string|null|undefined)=>string;initialPatient?:string|null;onRecorded?:()=>void;
+/** The drawing's head card: icon tile, title and the line under it, actions on the right. */
+function Head({as:H,id,title,sub,children,focus}:{as:Heading;id:string;title:string;sub:string;children?:ReactNode;focus?:boolean}){
+ const ref=useRef<HTMLHeadingElement|null>(null);
+ useEffect(()=>{if(focus)ref.current?.focus();},[focus]);
+ return <div className={styles.head}>
+  <span className={styles.tile} aria-hidden="true"><Bed/></span>
+  <div className={styles.titleBox}><H id={id} ref={ref} tabIndex={focus?-1:undefined} className={styles.title}>{title}</H><div className={styles.sub}>{sub}</div></div>
+  {children?<div className={styles.headActions}>{children}</div>:null}
+ </div>;
+}
+
+/** The stay's check lists, read once per occupied bed (four at a time). */
+function usePlans(list:{encounterId:string}[]){
+ const [plans,setPlans]=useState<Map<string,Plan>>(new Map());
+ const ids=list.map(b=>b.encounterId).join(",");
+ useEffect(()=>{
+  let live=true;const queue=ids?ids.split(","):[];
+  const worker=async()=>{for(let e=queue.shift();e;e=queue.shift()){const p=await readWardChecks(call,e);if(!live)return;const id=e;setPlans(m=>new Map(m).set(id,p));}};
+  void Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+  return()=>{live=false;};
+ },[ids]);
+ const set=useCallback((encounterId:string,p:Plan)=>setPlans(m=>new Map(m).set(encounterId,p)),[]);
+ return [plans,set] as const;
+}
+
+/** The round for one ward. beds come from the ward board the caller already reads (nurse home) or from WardRoundScreen. head: the list's head card (screen only). */
+export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,initialPatient,onRecorded,head,heading="h2"}:{
+ lang:Lang;role?:Role;wardLabel?:string;beds:WardRoundBed[];nameOf?:(id:string|null|undefined)=>string;initialPatient?:string|null;onRecorded?:()=>void;head?:ReactNode;heading?:Heading;
 }){
  const t=WARD_ROUND_TEXT[lang] as T;
  const list=useMemo(()=>roundBeds(beds),[beds]);
  const ownNames=usePatientNames(givenNameOf?[]:list.map(b=>b.patientId));
  const nameOf=givenNameOf??ownNames;
+ const [plans,setPlan]=usePlans(list);
  const [open,setOpen]=useState<string|null>(null);
  const opened=useRef(false);
  useEffect(()=>{if(!opened.current&&initialPatient&&list.some(b=>b.patientId===initialPatient)){opened.current=true;setOpen(initialPatient);}},[initialPatient,list]);
  const bed=list.find(b=>b.patientId===open)??null;
- if(bed)return <Bedside key={bed.patientId+":"+bed.encounterId} lang={lang} role={role} t={t} bed={bed} wardLabel={wardLabel} nameOf={nameOf}
-  next={nextBed(list,bed.patientId)} onBack={()=>setOpen(null)} onNext={id=>setOpen(id)} onRecorded={onRecorded}/>;
- return <section className={styles.root} aria-labelledby="ward-round-title" data-ward-round="list">
-  <div className={styles.head}><div>
-   <h2 id="ward-round-title"><BedDouble aria-hidden="true"/>{t.title}{wardLabel?" · "+wardLabel:""}</h2>
-   <p className={styles.muted}>{t.intro}</p>
-  </div></div>
-  {!list.length?<StateMessage kind="empty" message={t.noBeds} lang={lang}/>
-  :<div className="list-rows-wrap"><table className="list-rows" aria-label={t.title}>
-   <thead><tr><th scope="col">{t.bed}</th><th scope="col">{t.patient}</th><th scope="col">{t.allergies}</th><th scope="col">{t.inFor}</th><th scope="col">{t.toCheck}</th><th scope="col">{t.lastRound}</th><th scope="col">{t.action}</th></tr></thead>
-   <tbody>{list.map(b=><tr key={b.bedId} data-ward-round-bed={b.bed}>
-    <td data-label={t.bed}><strong>{b.bed}</strong>{b.room?<span className={styles.muted}> · {b.room}</span>:null}</td>
-    <td data-primary="" data-label={t.patient}>{nameOf(b.patientId)}</td>
-    <td data-label={t.allergies}>{b.allergy.status==="present"?<Badge tone="urgent" icon={ShieldAlert}>{t.allergyHas}: {b.allergy.summary}</Badge>
-     :b.allergy.status==="none"?<Badge tone="info">{t.allergyNone}</Badge>:<Badge tone="warning">{t.allergyUnknown}</Badge>}</td>
-    <td data-label={t.inFor}><span className={styles.muted}>{t.notAvailable}</span></td>
-    <td data-label={t.toCheck}><span className={styles.muted}>{t.notAvailable}</span></td>
-    <td data-label={t.lastRound} data-time="">{b.lastRoundAt?showTime(b.lastRoundAt):<span className={styles.muted}>{t.nothingYet}</span>}</td>
-    <td data-label={t.action}><button type="button" className="button-open" onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+t.bed+" "+b.bed}><FolderOpen aria-hidden="true"/>{t.seePatient}</button></td>
-   </tr>)}</tbody>
-  </table></div>}
+ const where=(b:{bed:string})=>(wardLabel?wardLabel+" · ":"")+t.bed+" "+b.bed;
+ if(bed)return <Bedside key={bed.patientId+":"+bed.encounterId} lang={lang} role={role} t={t} bed={bed} where={where(bed)} nameOf={nameOf} heading={heading}
+  plan={plans.get(bed.encounterId)??null} setPlan={p=>setPlan(bed.encounterId,p)}
+  next={nextBed(list,bed.patientId)} onBack={()=>setOpen(null)} onNext={id=>{setOpen(id);if(typeof window!=="undefined")window.scrollTo(0,0);}} onRecorded={onRecorded}/>;
+ return <section className={styles.root} aria-labelledby={head?"ward-round-title":undefined} aria-label={head?undefined:t.title} data-ward-round="list">
+  {head}
+  <div className={styles.card}>
+   {!list.length?<p className={styles.empty}>{t.noBeds}</p>
+   :<table className={styles.tb} aria-label={t.title}>
+    <thead><tr>
+     <th scope="col"><Bed aria-hidden="true"/>{t.wardAndBed}</th><th scope="col"><User aria-hidden="true"/>{t.patient}</th><th scope="col"><Dot aria-hidden="true"/>{t.inFor}</th>
+     <th scope="col"><Calendar aria-hidden="true"/>{t.toCheck}</th><th scope="col"><Dot aria-hidden="true"/>{t.lastEntry}</th><th scope="col"><MousePointerClick aria-hidden="true"/>{t.action}</th>
+    </tr></thead>
+    <tbody>{list.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
+     <td><b className={styles.n}>{where(b)}</b></td>
+     <td><b className={styles.n}>{nameOf(b.patientId)}</b></td>
+     <td>{!p?"…":p.phase==="ready"?(p.admissionReason??<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
+     <td>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
+      :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,late?styles.urg:styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
+       :<span className={cx(styles.pill,styles.ok)}>{t.nothingListed}</span>;})()}</td>
+     <td>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td>
+     <td><button type="button" className={cx(styles.sm,styles.p)} onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+where(b)}><Bed aria-hidden="true"/>{t.seePatient}</button></td>
+    </tr>;})}</tbody>
+   </table>}
+  </div>
  </section>;
 }
 
-function Bedside({lang,role,t,bed,wardLabel,nameOf,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};wardLabel?:string;
- nameOf:(id:string|null|undefined)=>string;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
+function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};where:string;
+ nameOf:(id:string|null|undefined)=>string;heading:Heading;plan:Plan|null;setPlan:(p:Plan)=>void;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
  const pid=bed.patientId,enc=bed.encounterId;
- const [plan,setPlan]=useState<Plan|null>(null);
  const [kind,setKind]=useState<CheckId|null>(null);
  const [values,setValues]=useState<Values>({});
  const [errors,setErrors]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);
- const [message,setMessage]=useState<{kind:"ok"|"err";text:string}|null>(null);
- const [worry,setWorry]=useState<Worry|null>(null);
+ const [formMsg,setFormMsg]=useState<string|null>(null);
+ const [status,setStatus]=useState("");
+ const [worry,setWorry]=useState<Shown|null>(null);
  const [unread,setUnread]=useState(false);
- const [noAlert,setNoAlert]=useState(false);
  const [told,setTold]=useState<Told>("idle");
  const [saved,setSaved]=useState<Saved[]>([]);
  const [adding,setAdding]=useState(false);
  const [addKind,setAddKind]=useState("");
  const [addReason,setAddReason]=useState("");
- const draft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ const [addBusy,setAddBusy]=useState(false);
+ const [addMsg,setAddMsg]=useState<string|null>(null);
+ const obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
+ const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
  const mounted=useRef(false);
- const headRef=useRef<HTMLHeadingElement|null>(null);
- useEffect(()=>{mounted.current=true;headRef.current?.focus();return()=>{mounted.current=false;};},[]);
- useEffect(()=>{let live=true;void readWardChecks(enc).then(p=>{if(live)setPlan(p);});return()=>{live=false;};},[enc]);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ useEffect(()=>{if(plan)return;let live=true;void readWardChecks(call,enc).then(p=>{if(live)setPlan(p);});return()=>{live=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[enc]);
+ const ready:ReadyPlan|null=plan?.phase==="ready"?plan:null;
  const shown=checksFor(role,plan);
+ const done=new Set(saved.map(s=>s.kind));
+ const isDue=(k:CheckId)=>shown.due[k]!==undefined&&!done.has(k);
  const check=kind?checkOf(kind):null;
- const missing=check?.record==="missing";
- const news=kind==="vitals"?newsFor(values):null;
  const label=(k:string)=>t[k]??k;
+ const name=nameOf(pid);
 
- const choose=(k:CheckId)=>{setKind(k);setValues({});setErrors({});setMessage(null);draft.current=null;};
+ const choose=(k:CheckId)=>{setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
  const set=(id:string,v:string|boolean)=>{setValues(p=>({...p,[id]:v}));setErrors(e=>{const n={...e};delete n[id];return n;});};
- const errorText=(code?:string)=>code?({required:t.required,number:t.errNumber,range:t.errRange,dbpBelowSbp:t.errDbp,oneAmount:t.errOneAmount,flowNeeded:t.errFlow} as Record<string,string>)[code]??t.required:null;
-
  const summary=(k:CheckId,v:Values)=>{
-  if(k==="fluids"){const f=fluidTotals(v);return t.fluidsLine.replace("{i}",String(f.inMl)).replace("{o}",String(f.outMl)).replace("{b}",String(f.balance));}
+  if(k==="fluids"){const f=fluidTotals(v);return fill(t.fluidsLine,{i:f.inMl,o:f.outMl});}
   return (checkOf(k)?.fields??[]).filter(f=>f.type==="check"?v[f.id]===true:String(v[f.id]??"").trim()!=="")
-   .map(f=>label(k+"_"+f.id).replace(/ \(.*\)$/,"")+": "+(f.type==="check"?t.opt_YES:f.type==="select"?label("opt_"+v[f.id]):String(v[f.id]).trim()+(f.unit&&!/\(/.test(label(k+"_"+f.id))?" "+f.unit:""))).join(" · ");
+   .map(f=>label(k+"_"+f.id).replace(/ \(.*\)$/,"")+": "+(f.type==="check"?t.opt_YES:f.type==="select"?label("opt_"+v[f.id]):String(v[f.id]).trim())).join(" · ");
+ };
+ const recorded=(k:CheckId,v:Values,at:string)=>{
+  setSaved(s=>[{at,kind:k,line:summary(k,v)},...s]);
+  setKind(null);setValues({});setErrors({});setFormMsg(null);setStatus(t.saved);
+  onRecorded?.();
+  if(typeof window!=="undefined")window.scrollTo(0,0);
+ };
+ const firstError=(e:Record<string,string>)=>{
+  const f=check?.fields.find(x=>e[x.id]);if(!f||!kind)return t.required;
+  const l=label(kind+"_"+f.id);
+  return e[f.id]==="required"||e[f.id]==="oneAmount"?fill(t.fillIn,{f:l}):e[f.id]==="dbpBelowSbp"?t.errDbp:fill(t.looksWrong,{f:l});
  };
 
- const save=async()=>{
-  if(!kind||!check||check.record!=="observation"||busy)return;
-  const v=validateCheck(kind,values);
-  if(!v.ok){setErrors(v.errors);setMessage({kind:"err",text:t.required});return;}
-  const obs=observationEntries(kind,values);
+ const saveObservation=async(k:CheckId)=>{
+  const obs=observationEntries(k,values);
   if(!obs||!obs.entries.length)return;
-  if(typeof navigator!=="undefined"&&!navigator.onLine){setMessage({kind:"err",text:t.offline});return;}
+  if(typeof navigator!=="undefined"&&!navigator.onLine){setFormMsg(t.offline);return;}
   const base=`/api/clinical/longitudinal/${encodeURIComponent(pid)}/${encodeURIComponent(enc)}`;
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;
-  const key=JSON.stringify([pid,enc,kind,values]);
-  setBusy(true);setMessage(null);
-  try{
-   if(!draft.current||draft.current.key!==key||draft.current.draft.boundary!==boundary){
-    const s=await read(base+"/summary");
-    if(!current())return;
-    if(s?.patientId!==pid||s?.encounterId!==enc||!Number.isSafeInteger(s?.data?.revision)){setMessage({kind:"err",text:t.verifyFailed});return;}
-    draft.current={key,draft:buildCaptureDraft({entries:obs.entries,context:obs.context,revision:s.data.revision,source:"MANUAL_ENTRY:WARD_ROUND",boundary,measuredAt:new Date().toISOString(),newId:()=>uuidV4()})};
-   }
-   const d=draft.current.draft;
-   const result=await sendBedsideCapture(d as BedsideCapture,cmd=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
+  const key=JSON.stringify([pid,enc,k,values]);
+  if(!obsDraft.current||obsDraft.current.key!==key||obsDraft.current.draft.boundary!==boundary){
+   const s=await read(base+"/summary");
    if(!current())return;
-   if(result!=="complete"){
-    const refused=typeof result==="number"&&REFUSED.includes(result);
-    if(refused)draft.current=null;
-    setMessage({kind:"err",text:refused?t.refused:t.uncertain});return;
-   }
-   // Whether the hospital's reviewed limits raised an alert for each saved value. A failed read is never "no alert".
-   const alerts:AlertRead[]=await Promise.all(d.observations.map(async o=>{
-    const r=await read("/api/clinical/observation-governance/alerts?observationId="+o.observationId);
-    if(!r||!Array.isArray(r.items))return {observationId:o.observationId,read:"failed" as const,alert:null};
-    return {observationId:o.observationId,read:"ok" as const,alert:r.items[0]??null};
-   }));
-   if(!mounted.current)return;
-   const w=worryOf({alerts,news:kind==="vitals"?newsFor(values):null});
-   setWorry(w.worrying?w:null);setTold("idle");setUnread(w.unread);setNoAlert(!w.worrying&&!w.unread);
-   setSaved(s=>[{at:new Date().toISOString(),kind,line:summary(kind,values)},...s]);
-   draft.current=null;setKind(null);setValues({});setErrors({});
-   setMessage({kind:"ok",text:t.saved});
-   onRecorded?.();
-  }catch{if(mounted.current)setMessage({kind:"err",text:t.uncertain});}
+   if(s?.patientId!==pid||s?.encounterId!==enc||!Number.isSafeInteger(s?.data?.revision)){setFormMsg(t.verifyFailed);return;}
+   obsDraft.current={key,draft:buildCaptureDraft({entries:obs.entries,context:obs.context,revision:s.data.revision,source:"MANUAL_ENTRY:WARD_ROUND",boundary,measuredAt:new Date().toISOString(),newId:()=>uuidV4()})};
+  }
+  const d=obsDraft.current.draft;
+  const result=await sendBedsideCapture(d as BedsideCapture,cmd=>fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
+  if(!current())return;
+  if(result!=="complete"){
+   const refused=typeof result==="number"&&REFUSED.includes(result);
+   if(refused)obsDraft.current=null;
+   setFormMsg(refused?t.refused:t.uncertain);return;
+  }
+  // Whether the hospital's reviewed limits raised an alert for each saved value. A failed read is never "no alert".
+  const alerts:AlertRead[]=await Promise.all(d.observations.map(async o=>{
+   const r=await read("/api/clinical/observation-governance/alerts?observationId="+o.observationId);
+   if(!r||!Array.isArray(r.items))return {observationId:o.observationId,read:"failed" as const,alert:null};
+   return {observationId:o.observationId,read:"ok" as const,alert:r.items[0]??null};
+  }));
+  if(!mounted.current)return;
+  const w=worryOf({alerts,news:k==="vitals"?newsFor(values):null});
+  const lines=[...(w.critical.length?[t.worryCritical]:[]),...(w.newsResponse==="emergency"||w.newsResponse==="urgent"?[fill(t.worryNews,{n:String(w.newsTotal)})]:[])];
+  setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
+  obsDraft.current=null;
+  recorded(k,values,new Date().toISOString());
+ };
+
+ const saveEntry=async(k:CheckId)=>{
+  const key=JSON.stringify([enc,k,values]);
+  if(!entryDraft.current||entryDraft.current.key!==key)entryDraft.current={key,commandId:uuidV4(),recordedAt:new Date().toISOString()};
+  const d=entryDraft.current;
+  const r=await recordWardCheckEntry(call,enc,{commandId:d.commandId,kind:k,recordedAt:d.recordedAt,values});
+  if(!mounted.current)return;
+  if(!r.ok){if(r.definite)entryDraft.current=null;setFormMsg(t["fail_"+r.failure]??t.fail_unavailable);return;}
+  entryDraft.current=null;
+  setWorry(r.entry.worrying?{lines:r.entry.reasons.map(c=>reasonWords(c,lang)),alerts:null}:null);setTold("idle");setUnread(false);
+  recorded(k,values,r.entry.recordedAt);
+ };
+
+ const save=async()=>{
+  if(!kind||!check||busy||check.record==="notes")return;
+  const v=validateCheck(kind,values);
+  if(!v.ok){setErrors(v.errors);setFormMsg(firstError(v.errors));return;}
+  setBusy(true);setFormMsg(null);setStatus("");
+  try{if(check.record==="entry")await saveEntry(kind);else await saveObservation(kind);}
+  catch{if(mounted.current)setFormMsg(t.uncertain);}
   finally{if(mounted.current)setBusy(false);}
+ };
+
+ const add=async()=>{
+  if(addBusy)return;
+  if(!ready){setAddMsg(t.addNeedsPlan);return;}
+  const k=addKind as CheckId;
+  if(!ADDABLE.includes(k)||reasonError(addReason)){setAddMsg(t.addChoose);return;}
+  const key=JSON.stringify([enc,k,addReason.trim(),ready.version]);
+  if(!addDraft.current||addDraft.current.key!==key)addDraft.current={key,commandId:uuidV4()};
+  setAddBusy(true);setAddMsg(null);
+  try{
+   const r=await addWardCheck(call,enc,{commandId:addDraft.current.commandId,expectedVersion:ready.version,kind:k,reason:addReason});
+   if(!mounted.current)return;
+   if(r.ok){addDraft.current=null;setPlan(r.plan);setAdding(false);setAddKind("");setAddReason("");setStatus(t.added);choose(k);return;}
+   if(r.definite)addDraft.current=null;
+   setAddMsg(t["fail_"+r.failure]??t.fail_unavailable);
+   if(r.failure==="conflict"||r.failure==="already"){const p=await readWardChecks(call,enc);if(mounted.current)setPlan(p);}
+  }finally{if(mounted.current)setAddBusy(false);}
  };
 
  const tell=async()=>{
   if(!worry||told==="busy")return;
-  if(!worry.notEscalated.length){
-   if(worry.critical.length){setTold("done");return;}
-   await requestDoctorCall(enc,{reason:worry.newsResponse==="emergency"?"NEWS2_EMERGENCY":"NEWS2_URGENT",observationIds:[],commandId:uuidV4()});
-   setTold("unavailable");return;
-  }
+  const pending=worry.alerts?.notEscalated??[];
+  if(!pending.length){setTold(worry.alerts?.critical.length?"done":"unavailable");return;}
   setTold("busy");
   let outcome:Told="done";
-  for(const a of worry.notEscalated){
+  for(const a of pending){
    const commandId=(escalateKeys.current[a.alertId]??=uuidV4());
    try{
     const r=await fetch(`/api/clinical/observation-governance/alerts/${encodeURIComponent(a.alertId)}/escalate`,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
@@ -185,102 +272,87 @@ function Bedside({lang,role,t,bed,wardLabel,nameOf,next,onBack,onNext,onRecorded
   if(mounted.current)setTold(outcome);
  };
 
- const worryLines=worry?[...(worry.critical.length?[t.worryCritical]:[]),...(worry.newsResponse==="emergency"||worry.newsResponse==="urgent"?[t.worryNews.replace("{n}",String(worry.newsTotal))+": "+NEWS_RESPONSE[worry.newsResponse][lang]]:[])]:[];
- const onlyNews=!!worry&&!worry.critical.length;
+ const H=heading;
+ const listed=listedChecks(plan);
+ const orders=ordersOf(plan);
+ const dueNow=[...listed.values()].filter(c=>c.kind!=="incident"&&c.kind!=="review"&&!done.has(c.kind));
+ const allergy=bed.allergy;
+ const addOptions=ADDABLE.filter(k=>!listed.has(k));
  const addError=addReason?reasonError(addReason):null;
 
  return <section className={styles.root} aria-labelledby="ward-round-patient" data-ward-round="bedside" data-patient={pid}>
-  <div className={styles.head}>
-   <div>
-    <h2 id="ward-round-patient" ref={headRef} tabIndex={-1}><BedDouble aria-hidden="true"/>{nameOf(pid)}</h2>
-    <p className={styles.muted}>{t.bed} {bed.bed}{bed.room?" · "+bed.room:""}{wardLabel?" · "+wardLabel:""}</p>
+  <Head as={H} id="ward-round-patient" title={name} sub={where+(ready?.admissionReason?" · "+ready.admissionReason:"")} focus>
+   <button type="button" className={styles.sm} onClick={onBack}><ArrowLeft aria-hidden="true"/>{t.back}</button>
+   {next&&<button type="button" className={cx(styles.sm,styles.p)} onClick={()=>onNext(next.patientId)}><ArrowRight aria-hidden="true"/>{t.nextBed}</button>}
+  </Head>
+
+  {role==="nurse"&&ready&&(dueNow.length>0||orders.length>0)&&<div className={styles.card} data-ward-round-summary>
+   <div className={styles.pillRow}>{dueNow.map(c=>{const late=overdue(c.dueAt);return <span key={c.kind} className={cx(styles.pill,late?styles.urg:styles.warn)}>
+    {c.dueAt?fill(t.dueAt,{k:label("check_"+c.kind),t:showTime(c.dueAt)}):label("check_"+c.kind)+" · "+t.due}</span>;})}</div>
+   {orders.length>0&&<div className={styles.orders}><b>{t.orders}</b>{orders.map((o,i)=><div key={i} className={styles.orderRow}>{o.reason??label("check_"+o.kind)}<small className={styles.small}>{label("check_"+o.kind)}{o.dueAt?" · "+showTime(o.dueAt):""}</small></div>)}</div>}
+  </div>}
+
+  <div className={styles.card}>
+   <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:t.allergyUnknown}</div>
+   {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
+    <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="unavailable"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
+    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="unavailable"?t.tellUnavailable:""}</small></>}
+   {unread&&<small className={styles.small} role="status">{t.alertUnread}</small>}
+   <b className={styles.question} id="ward-round-checking">{t.checking}</b>
+   <div className={styles.hint}>{!plan?t.loading:ready?(ready.admissionReason?fill(t.planFor,{r:ready.admissionReason}):t.planForStay):t["plan_"+plan.phase]??t.plan_unavailable}</div>
+   <div className={styles.kinds} role="group" aria-labelledby="ward-round-checking">
+    {shown.ids.map(k=>{const I=ICON[k];const c=checkOf(k)!;const text=label("check_"+k)+(isDue(k)?" · "+t.due:"");
+     if(c.record==="notes")return <PatientTaskLink key={k} screen="M05-S02" patient={pid} encounter={enc} className={styles.sm}><I aria-hidden="true"/>{text}</PatientTaskLink>;
+     return <button key={k} type="button" className={cx(styles.sm,kind===k&&styles.p)} aria-pressed={kind===k} onClick={()=>choose(k)}><I aria-hidden="true"/>{text}</button>;})}
+    <button type="button" className={styles.sm} aria-expanded={adding} onClick={()=>{setAdding(a=>!a);setKind(null);setAddMsg(null);}}><Plus aria-hidden="true"/>{t.addCheck}</button>
+    {role==="nurse"&&<PatientTaskLink screen="M09-S01" patient={pid} encounter={enc} className={styles.sm}><Pill aria-hidden="true"/>{t.medicines}</PatientTaskLink>}
    </div>
-   <div className={styles.headActions}>
-    <button type="button" className="button-secondary" onClick={onBack}><ArrowLeft aria-hidden="true"/>{t.back}</button>
-    {next&&<button type="button" className="button-secondary" onClick={()=>onNext(next.patientId)}><ArrowRight aria-hidden="true"/>{t.nextBed}</button>}
-   </div>
+   {adding&&<form className={styles.addRow} onSubmit={e=>{e.preventDefault();void add();}} noValidate>
+    <div className={styles.addKind}><label htmlFor="w_new" className={styles.label}><ClipboardPlus aria-hidden="true"/>{t.addKind}</label>
+     <select id="w_new" className={styles.in} value={addKind} onChange={e=>{setAddKind(e.target.value);setAddMsg(null);}}><option value="">{t.choose}</option>{addOptions.map(k=><option key={k} value={k}>{label("check_"+k)}</option>)}</select></div>
+    <div className={styles.addWhy}><label htmlFor="w_why" className={styles.label}><CircleHelp aria-hidden="true"/>{t.addReason} *</label>
+     <input id="w_why" className={styles.in} autoComplete="off" maxLength={300} value={addReason} aria-invalid={!!addError||undefined} aria-describedby={addMsg||addError?"w_why_msg":undefined} onChange={e=>{setAddReason(e.target.value);setAddMsg(null);}}/></div>
+    <button type="submit" className={cx(styles.sm,styles.p)} disabled={addBusy} aria-busy={addBusy||undefined}><Check aria-hidden="true"/>{t.addSave}</button>
+    {(addMsg||addError)&&<small id="w_why_msg" className={cx(styles.small,styles.msg)} role="alert">{addMsg??t[addError!]}</small>}
+   </form>}
+   <span className={styles.sr} role="status">{status}</span>
   </div>
 
-  <PatientBanner name={nameOf(pid)} location={`${t.bed} ${bed.bed}${bed.room?" · "+bed.room:""}`} allergy={bed.allergy} lang={lang}/>
-
-  {worry&&<div className={styles.worry} data-ward-round-worry>
-   <CriticalAlerts label={t.worrying}>
-    <CriticalAlert id="ward-round-worry" title={t.worrying} detail={worryLines.join(" · ")} href={screenPath("M06-S02")} actionLabel={t.seeReadings}/>
-   </CriticalAlerts>
-   <div className={styles.tellRow}>
-    <button type="button" className="button-danger" onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="unavailable"} aria-describedby="ward-round-tell"><PhoneCall aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
-    <p id="ward-round-tell" role="status" className={styles.muted}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="unavailable"||onlyNews?t.tellUnavailable:""}</p>
-   </div>
-  </div>}
-  {unread&&<p className={styles.note} role="status"><TriangleAlert aria-hidden="true"/>{t.alertUnread}</p>}
-  {noAlert&&!worry&&<p className={styles.note} role="status"><ShieldAlert aria-hidden="true"/>{t.noLimit}</p>}
-  {message&&<p className={styles.note} role={message.kind==="err"?"alert":"status"} data-kind={message.kind}>{message.text}</p>}
-
-  <section className={styles.panel} aria-labelledby="ward-round-checking">
-   <h3 id="ward-round-checking">{t.checking}</h3>
-   <p className={styles.muted}>{shown.planKnown?t.planFor:t.planUnknown}</p>
-   <div className={styles.kinds} role="group" aria-label={t.checking}>
-    {shown.ids.map(k=>{const I=ICON[k];const c=checkOf(k)!;
-     if(c.record==="notes")return <PatientTaskLink key={k} screen="M05-S02" patient={pid} encounter={enc} className="button-secondary"><I aria-hidden="true"/>{t.reviewOpen}</PatientTaskLink>;
-     return <button key={k} type="button" className={styles.kind} aria-pressed={kind===k} data-missing={c.record==="missing"||undefined} onClick={()=>choose(k)}>
-      <I aria-hidden="true"/>{label("check_"+k)}{shown.due[k]!==undefined?" · "+t.due:""}{c.record==="missing"&&<span className={styles.tag}>{t.notAvailable}</span>}
-     </button>;})}
-    <button type="button" className={styles.kind} aria-pressed={adding} aria-expanded={adding} onClick={()=>setAdding(a=>!a)}><Plus aria-hidden="true"/>{t.addCheck}</button>
-    {role==="nurse"&&<PatientTaskLink screen="M09-S01" patient={pid} encounter={enc} className="button-secondary"><Pill aria-hidden="true"/>{t.medicines}</PatientTaskLink>}
-   </div>
-   {adding&&<form className={styles.add} onSubmit={e=>e.preventDefault()} aria-labelledby="ward-round-add">
-    <h4 id="ward-round-add"><ClipboardPlus aria-hidden="true"/>{t.addTitle}</h4>
-    <p className={styles.note} role="status">{t.addUnavailable}</p>
-    <fieldset disabled className={styles.fields}>
-     <Field label={t.addKind} lang={lang} required><select value={addKind} onChange={e=>setAddKind(e.target.value)}><option value="">{t.choose}</option>{ADDABLE.map(k=><option key={k} value={k}>{label("check_"+k)}</option>)}</select></Field>
-     <Field label={t.addReason} lang={lang} required wide error={addError?t[addError]:null}><input value={addReason} maxLength={300} onChange={e=>setAddReason(e.target.value)}/></Field>
-    </fieldset>
-    <div className="form-actions"><button type="submit" className="button-primary" disabled><Plus aria-hidden="true"/>{t.addSave}</button></div>
-   </form>}
-  </section>
-
-  {check&&kind&&<form className={styles.panel} aria-labelledby="ward-round-form" noValidate onSubmit={e=>{e.preventDefault();void save();}} data-check={kind}>
-   <h3 id="ward-round-form">{(()=>{const I=ICON[kind];return <I aria-hidden="true"/>;})()}{label("check_"+kind)}</h3>
-   {missing&&<p className={styles.note} role="status">{t.missingForm}</p>}
-   <fieldset className={styles.fields} disabled={missing||busy}>
+  {check&&kind&&check.record!=="notes"&&<form className={styles.card} aria-labelledby="ward-round-form" noValidate onSubmit={e=>{e.preventDefault();void save();}} data-check={kind}>
+   <b id="ward-round-form" className={styles.cardTitle}>{label("check_"+kind)}</b>
+   <div className={styles.fields}>
     {check.fields.map(f=>{
-     const l=label(kind+"_"+f.id),err=errorText(errors[f.id]);
-     if(f.type==="check")return <CheckField key={f.id} label={l} lang={lang} checked={values[f.id]===true} onChange={v=>set(f.id,v)}/>;
+     const id="w_"+f.id,l=label(kind+"_"+f.id),bad=!!errors[f.id];
+     if(f.type==="check")return <div key={f.id} className={styles.field}><label className={styles.tick}><input type="checkbox" id={id} checked={values[f.id]===true} onChange={e=>set(f.id,e.target.checked)}/>{l}</label></div>;
      const value=String(values[f.id]??"");
-     const control=f.type==="select"?<select value={value} onChange={e=>set(f.id,e.target.value)}><option value="">{t.choose}</option>{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
-      :f.type==="area"?<textarea value={value} maxLength={f.maxLength} rows={4} onChange={e=>set(f.id,e.target.value)}/>
-      :f.type==="number"?<input type="text" inputMode="decimal" autoComplete="off" value={value} onChange={e=>set(f.id,e.target.value)}/>
-      :<input type="text" autoComplete="off" maxLength={f.maxLength} value={value} onChange={e=>set(f.id,e.target.value)}/>;
-     return <Field key={f.id} label={l} lang={lang} required={!!f.required} optional={!f.required} error={err} wide={f.type==="area"}>{control}</Field>;
+     const control=f.type==="select"?<select id={id} className={styles.in} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}>{f.initial===undefined&&<option value="">{t.choose}</option>}{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
+      :f.type==="area"?<textarea id={id} className={cx(styles.in,styles.area)} value={value} maxLength={f.maxLength} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>
+      :<input id={id} className={styles.in} autoComplete="off" inputMode={f.type==="number"?"decimal":undefined} maxLength={f.maxLength} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>;
+     return <div key={f.id} className={f.type==="area"?styles.fieldWide:styles.field}><label htmlFor={id} className={styles.label}><Pencil aria-hidden="true"/>{l}{f.required?" *":""}</label>{control}</div>;
     })}
-   </fieldset>
-   {kind==="vitals"&&<p className={styles.news} role="status" data-news={news?.response??"incomplete"}>
-    {news?<><Badge tone={news.response==="emergency"||news.response==="urgent"?"urgent":news.response==="ward"?"warning":"good"}>{t.news} {news.total}</Badge> {NEWS_RESPONSE[news.response][lang]}</>:<Badge tone="info">{t.newsIncomplete}</Badge>}
-   </p>}
-   <FormError message={message?.kind==="err"?message.text:null}/>
-   <div className="form-actions">
-    <button type="submit" className="button-primary" disabled={missing||busy} aria-busy={busy||undefined}><Save aria-hidden="true"/>{busy?t.saving:t.save}</button>
-    <button type="button" className="button-secondary" onClick={()=>{setKind(null);setErrors({});draft.current=null;}} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
+   </div>
+   {formMsg&&<small className={cx(styles.small,styles.msg)} role="alert">{formMsg}</small>}
+   <div className={styles.formEnd}>
+    <button type="button" className={styles.sm} onClick={()=>{setKind(null);setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;}} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
+    <button type="submit" className={cx(styles.sm,styles.p)} disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>
    </div>
   </form>}
 
-  <section className={styles.panel} aria-labelledby="ward-round-saved">
-   <div className={styles.head}>
-    <h3 id="ward-round-saved"><FileText aria-hidden="true"/>{t.thisVisit}</h3>
-    <PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className="button-secondary"><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink>
-   </div>
-   {!saved.length?<p className={styles.muted}>{t.nothingSaved}</p>
-   :<ul className={styles.saved}>{saved.map((s,i)=><li key={i}><span className={styles.muted}>{showTime(s.at)} · {label("check_"+s.kind)}</span><span>{s.line}</span></li>)}</ul>}
-  </section>
+  <div className={styles.card}>
+   <b className={styles.cardTitle} id="ward-round-chart">{t.chart}</b>
+   {saved.length?saved.map((s,i)=><div key={i} className={styles.logRow}><div className={styles.logText}><small className={styles.small}>{showTime(s.at)} · {t.you} · {label("check_"+s.kind)}</small><div>{s.line}</div></div></div>)
+    :<p className={styles.empty}>{t.nothingSaved}</p>}
+   <div className={styles.logRow}><PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className={styles.sm}><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink></div>
+  </div>
  </section>;
 }
 
 /**
- * The ward round as its own page (nurse menu "Ward round"; the doctor opens it from Inpatients): the ward choice, then WardRound.
+ * The ward round as its own page (nurse menu "Ward round"; the doctor's inpatient menu): the head card with the ward choice, then WardRound.
  * Reads the same lists as the nursing home: ward occupancy, the chosen ward's board and one allergy summary per occupied bed.
  * Each read is authorised by its service; a refused read says so and a failed one offers "Try again", never an empty ward.
  */
-export function WardRoundScreen({lang,role="nurse",initialWard}:{lang:Lang;role?:Role;initialWard?:string|null}){
+export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{lang:Lang;role?:Role;initialWard?:string|null;heading?:Heading}){
  const t=WARD_ROUND_TEXT[lang] as T;
  const [tick,setTick]=useState(0);
  const [wards,setWards]=useState<Read<any>|null>(null);
@@ -311,19 +383,22 @@ export function WardRoundScreen({lang,role="nurse",initialWard}:{lang:Lang;role?
   return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[ward,tick]);
- const state=(phase:string|undefined)=>phase==="denied"?{kind:"denied" as const,message:t.denied}:phase==="login"?{kind:"login" as const,message:t.login}
-  :phase==="loading"||phase===undefined?{kind:"loading" as const,message:t.loading}:{kind:"unavailable" as const,message:t.unavailable,onRetry:()=>setTick(n=>n+1),lang};
+ const stateText=(phase:string|undefined)=>phase==="denied"?t.denied:phase==="login"?t.login:phase==="loading"||phase===undefined?t.loading:t.unavailable;
+ const failed=(phase:string|undefined)=>phase!==undefined&&phase!=="loading"&&phase!=="denied"&&phase!=="login"&&phase!=="empty";
  const wardRows=(wards&&hasRows(wards)?wards.rows??[]:[]) as {wardId:string;ward:string;name:string}[];
  const current=wardRows.find(w=>w.wardId===ward);
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;lastRoundAt:string|null}[])
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,lastRoundAt:b.lastRoundAt,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
+ const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
+  <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
+ const head=<Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head>;
+ const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
+  <p className={styles.empty} role="status">{message??stateText(phase)}</p>
+  {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;
  return <div className={styles.screen} data-ward-round-screen>
-  {!wards?<StateMessage {...state(undefined)}/>:!hasRows(wards)?<StateMessage {...state(wards.phase)}/>:!wardRows.length?<StateMessage kind="empty" message={t.noWards}/>:<>
-   <div className={styles.wardPick}><label htmlFor="ward-round-ward">{t.ward}</label>
-    <select id="ward-round-ward" value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>
-   {!board?<StateMessage {...state(undefined)}/>:!hasRows(board)?<StateMessage {...state(board.phase)}/>
-    :<WardRound lang={lang} role={role} wardLabel={current?(current.name||current.ward):undefined} beds={beds}/>}
-  </>}
+  {!wards?state(undefined):!hasRows(wards)?state(wards.phase):!wardRows.length?state("empty",t.noWards)
+   :!board?state(undefined):!hasRows(board)?state(board.phase)
+   :<WardRound lang={lang} role={role} heading={heading} wardLabel={current?(current.name||current.ward):undefined} beds={beds} head={head}/>}
  </div>;
 }
 

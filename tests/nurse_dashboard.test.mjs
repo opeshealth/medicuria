@@ -146,7 +146,10 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  assert.match(tsx,/view\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-locked>/);
  // UI rules 2.4: the strip lists what is waiting or could not be loaded (with "Try again"); a list that was read and is empty adds no tile.
  assert.match(tsx,/const attention=view\.shown\.filter\(f=>f\.count===undefined\?\["unavailable","login"\]\.includes\(f\.phase\?\?"loading"\):f\.count>0\);/);
- assert.match(tsx,/f\.count===undefined\s*\?<StatTile [^\n]*state=\{\{\.\.\.stateOf\(f\.phase,t\),action:<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/>\}\}\/>/,"a failed list is a tile that says so, never a zero");
+ // Drawn alert bar (nurse-dashboard.html): one bar. The most pressing waiting figure fills it; with nothing waiting, the lists that could not be read
+ // are named in it with "Try again", never a zero.
+ assert.match(tsx,/:<p className=\{styles\.calmBar\} role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
+ assert.match(tsx,/const ORDER=\["observations","doses","myTasks","duty","handovers"\];/,"a patient getting worse comes first");
  assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<HomeSkeleton /,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
 });
@@ -209,7 +212,8 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed nursing
 });
 test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type sizes, 48px touch targets",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
- assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,"no hex colours");
+ // The drawn home copies the drawing's colours; the two with no token of identical value are written as drawn (patient icon, primary hover).
+ assert.deepEqual([...new Set((css.match(/#[0-9a-f]{3,8}\b/gi)??[]).map(c=>c.toUpperCase()))].sort(),["#0A4A72","#14507E"],"no other hex colours");
  assert.doesNotMatch(css,/shadow|gradient/i);
  for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
  assert.match(css,/\.wardPick select\{min-height:var\(--control-height-bedside\)/);/* Refresh is RoleHome's button (one shell): 44px, 48px on touch. */const home=readFileSync(path.join(root,"apps/web/components/app-shell/workspace-home.module.css"),"utf8");assert.match(home,/\.homeButton,\.homeRetry,\.signin\{min-height:var\(--control-height-touch\)\}/);/* CSS-03: a bedside screen uses the bedside height (48px) at every width, not 44px with a touch-only override. */for(const sel of ["rowLink","filterBtn","viewBtn","quickChip","boardSearch","expandBtn","news2Select"])assert.match(css,new RegExp("\\."+sel+"\\{[^}]*min-height:var\\(--control-height-bedside\\)"),sel);assert.match(css,/\.tabs button\{min-height:var\(--control-height-bedside\)/);assert.doesNotMatch(css,/min-height:(?:4[0-7]|3\d)px/);
@@ -219,16 +223,23 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
 });
 
 
-test("v2.2 nurse shortcuts are bilingual, follow attention states and omit unconfirmed work areas",()=>{
+test("drawn large actions: Triage next patient, Find patient, Start medication round, each gated on its module, in EN and FR",()=>{
+ const words={en:["Triage next patient","Find patient","Start medication round"],fr:["Trier le patient suivant","Rechercher un patient","Commencer le tour des médicaments"]};
  for(const lang of ["en","fr"]){
   const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
   const shortcuts=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/data-primary="true"/g)||[]).length,1);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S03")+'"'),"v2.4 R06 Record task");assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
-  for(const id of ["M06-S01","M09-S01"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
-  // UI rules 2: page actions sit in the page header, then what needs attention, then the main worklist.
-  const order=['<h1 id="my-work"','data-home-actions','data-nurse-urgent','id="nurse-board"'].map(marker=>html.indexOf(marker));
+  assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/bigPrimary/g)||[]).length,1,"one primary action");
+  for(const w of words[lang])assert.ok(shortcuts.includes(w),w);
+  // Nobody waiting yet, M01 not given and M09 only "check": the drawn buttons stay in place, disabled, and open nothing.
+  for(const id of ["M01-S01","M09-S01","M03-S03"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
+  assert.equal((shortcuts.match(/disabled=""/g)||[]).length,3);
+  // Drawing order: welcome card, page actions, the alert bar, the count tiles, the triage list, then the ward lists.
+  const order=['<h1 id="my-work"','data-nurse-welcome','data-home-actions','data-nurse-urgent','data-nurse-today','id="nurse-triage"','id="nurse-meds-next"','id="nurse-samples"','id="nurse-handover-next"','id="nurse-board"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
  }
+ const open=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M01:"available",M04:"available",M09:"available",M10:"available"}),lang:"en",workArea:"M10"}));
+ const nav=open.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)[1];
+ for(const id of ["M01-S01","M09-S01"])assert.ok(nav.includes('href="'+screenPath(id)+'"'),id);
 });
 
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
@@ -239,10 +250,7 @@ test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an exi
  for(const id of ["M04-S04","M06-S01","M09-S01","M10-S01","M10-S03","M10-S04","M10-S05"])assert.ok(catalog.includes('"'+id+'"'),id);
  for(const k of [...nurse.quickActionKeys(false),...nurse.quickActionKeys(true)].filter(k=>k!=="board"))for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
  assert.equal(nurse.NURSE_TEXT.en.qVitals,"Record vitals");assert.equal(nurse.NURSE_TEXT.fr.qVitals,"Saisir les constantes");
- const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
- assert.match(tsx,/quickActionKeys\(charge\)\.map\([^\n]*\)\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"\)/,"the existing module gate stays");
- // RoleHome drops what the role menu already offers and keeps three; the dashboard hands it only gated actions.
- assert.match(tsx,/<RoleHome [^\n]*actions=\{quickTasks\}/);
+ // The home's page actions are now the drawing's three large actions (test above); these shortcut words stay for the menus that use them.
 });
 
 test("tabs and side lists the role may not read are left out; failed reads stay; one line when all are refused",()=>{

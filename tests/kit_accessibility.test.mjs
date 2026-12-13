@@ -85,7 +85,8 @@ test('L-13: the visually hidden statistics header row is clipped (overflow:clip,
 });
 test('L-01: below 480 px sign-out moves into the account menu so the bar stays one row with a scrollbar',()=>{
  const shell=read('components/app-shell/app-shell.module.css'),app=read('components/app-shell/AppShell.tsx');
- assert.match(shell,/@media\(max-width:479px\)\{\.tools>\[data-shell-signout\]\{display:none\}\.menuOnlySmall\{display:flex/);
+ // Updated 2026-12-13 (drawn top bar): sign-out is always an item of the account menu, so the bar has no sign-out button to hide on phones.
+ assert.match(shell,/@media\(max-width:479px\)\{\.menuOnlySmall\{display:flex/);assert.doesNotMatch(app,/data-shell-signout[ >]/);
  assert.match(shell,/@media\(max-width:359px\)\{\.tools>\[data-bar-lang\]\{display:none\}\.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}\}/);
  assert.match(app,/data-shell-signout-menu/);assert.match(app,/className=\{styles\.lang\} data-menu-lang/);
 });
@@ -98,7 +99,8 @@ test('CSS-05: the connection chip is never colour alone: offline shows its word 
  assert.doesNotMatch(shell,/\.online\[data-online="false"\]\{[^}]*font-size:0/,'offline is never reduced to a dot');
  assert.match(app,/online\?<Wifi size=\{20\} aria-hidden="true"\/>:<WifiOff size=\{20\} aria-hidden="true"\/>/);
  assert.match(app,/className=\{styles\.onlineWord\}/);
- assert.match(app,/<span className="visually-hidden">\{t\.connection\}: <\/span><span className=\{styles\.onlineWord\}>\{online\?t\.online:t\.offline\}/,'the word stays in the accessible name');
+ // Updated 2026-12-13: the drawn chip reads "Server: Online"; the visible words are its accessible name.
+ assert.match(app,/<span className=\{styles\.onlineWord\}>\{t\.server\}\{online\?t\.online:t\.offline\}/,'the word stays in the accessible name');
  assert.match(app,/className=\{styles\.menuConnection\}/);assert.match(shell,/@media\(max-width:767px\)\{\.menuConnection\{display:flex\}\}/,'phones read the state in the account menu');
 });
 test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{

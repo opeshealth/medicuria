@@ -134,13 +134,153 @@
 .breakdown{display:block;color:var(--muted);font-size:var(--type-helper)}
 /* Long French labels wrap instead of pushing the page sideways at 320-375 px: every flex child may shrink, wide tables scroll in their card. */
 .queue,.side,.board>*{min-width:0;max-width:100%}
-/* Reception: waiting at the desk beside the check-in points (ReceptionDesk). */
-.deskRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--card-gap);align-items:start;min-width:0}
-.deskMain,.deskSide{min-width:0}
-.pointList{list-style:none;margin:0;padding:0;display:grid}
-.pointRow{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control-height);padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
-.pointRow:last-child{border-bottom:0}
-.pointRow>svg{width:var(--icon-md);height:var(--icon-md);flex:none;color:var(--navy)}
-.pointName{display:grid;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.pointName .quiet{margin:0}
-@media(max-width:1023px){.deskRow{grid-template-columns:minmax(0,1fr)}}
+/* Reception home ("My work", ReceptionDesk): the owner's drawing reception-dashboard.html, first screen, copied rule for rule.
+   Values are the drawing's own (sizes, weights, radii); every drawn colour is a token of the same value (--text, --navy, --selected-bg,
+   --border, --border-strong, --muted, --danger, --danger-bg, --danger-border, --surface, --surface-subtle, --on-action). Font sizes
+   under 20px are written in rem (16px = 1rem), the same size.
+   Drawing class -> here: .greet -> rxGreet, .btn -> rxBtn, .p -> rxP, .card (tile, stat()) -> rxTile, .ico -> rxIco, .h2 -> rxH2,
+   .sm -> rxSm, b.n -> rxN, small -> rxSmall, item() -> rxItem. At the drawn width (content area 1382 px) every block sits at the drawn
+   position; narrower, the same blocks stack in the drawn order. */
+.rxHome{container-type:inline-size;min-width:0;font-family:var(--font-ui);font-size:1rem;font-weight:400;color:var(--text)}
+.rxCanvas{display:grid;gap:14px;min-width:0}
+.rxHome :is(h2,p,ul){margin:0}
+.rxHome ul{list-style:none;padding:0}
+
+/* .greet */
+.rxHome .rxGreet{background:var(--selected-bg);border:1px solid var(--border);border-radius:8px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:6px 20px;line-height:1.3;white-space:nowrap;height:86px;min-width:0}
+.rxGreetHello{font-size:.875rem}
+.rxGreetName{font-size:26px;font-weight:700;color:var(--navy)}
+.rxGreetLine{font-size:.84375rem;color:var(--muted)}
+
+/* .btn, .btn i, .p */
+.rxActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
+.rxHome .rxBtn{box-sizing:border-box;height:53px;min-height:0;margin:0;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:1.0625rem;font-weight:600;line-height:normal;
+ display:flex;align-items:center;justify-content:center;gap:18px;padding:0;text-decoration:none;white-space:nowrap;cursor:pointer}
+.rxHome .rxBtn svg{width:27px;height:27px;flex:none}
+.rxHome .rxP{background:var(--navy);border-color:var(--navy);color:var(--on-action)}
+
+/* The emergency rule: div 1382 x 56 + b.a.f (gap 10, danger, bold), ti-alert-triangle at 16px. */
+.rxHome .rxEmergency{position:relative;box-sizing:border-box;height:56px;background:var(--danger-bg);border:1px solid var(--danger-border);border-radius:8px}
+.rxEmergencyText{position:absolute;left:21px;top:15px;display:flex;align-items:center;gap:10px;color:var(--danger);font-size:1rem;font-weight:700;line-height:normal;white-space:nowrap}
+.rxEmergencyText svg{width:16px;height:16px;flex:none}
+
+/* stat(): .card f, height 87, padding-left 18, gap 18; .ico 55 x 53; label 16px over the number 31px; chevron 21px at right 19. */
+.rxTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;min-width:0}
+.rxTileSlot{min-width:0}
+.rxHome .rxTile{position:relative;box-sizing:border-box;display:flex;align-items:center;width:100%;height:87px;min-height:0;margin:0;padding:0 0 0 18px;gap:18px;background:var(--surface);border:1px solid var(--border);border-radius:9px;
+ color:var(--text);font-size:1rem;font-weight:400;line-height:normal;text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
+.rxHome div.rxTile{cursor:default}
+.rxIco{width:55px;height:53px;border-radius:9px;background:var(--selected-bg);display:flex;align-items:center;justify-content:center;color:var(--navy);flex:none}
+.rxHome .rxIco svg{width:30px;height:30px}
+.rxTileText{margin-top:-4px;min-width:0}
+.rxTileLabel{display:block;font-size:1rem}
+.rxTileValue{font-size:31px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.rxChev{position:absolute;right:17px;display:flex}
+.rxHome .rxChev svg{width:21px;height:21px}
+
+/* Icons take the colour of their words, as the drawing's icon font does. */
+.rxHome :is(.rxBtn,.rxEmergencyText,.rxChev,.rxH2,.rxItemChev,.rxSm,.rxIco,.rxItemIcon) svg{color:inherit}
+/* .h2 with its icon (19px) and a space before the words. */
+.rxHome .rxH2{font-size:1.1875rem;font-weight:700;line-height:normal;white-space:nowrap;color:var(--text)}
+.rxHome .rxH2 svg{width:19px;height:19px;vertical-align:-1px}
+
+/* Waiting at the desk: .card 903 x 453, title at 24/16, rows from 15/63 (874 wide), each row 57 high. */
+.rxHome .rxDesk{position:relative;box-sizing:border-box;min-height:453px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.rxDeskTitle{position:absolute;left:23px;top:15px}
+.rxRows{position:absolute;left:14px;top:62px;width:874px}
+.rxRow{position:relative;height:57px;border-bottom:1px solid var(--border)}
+.rxRowNo{position:absolute;left:10px;top:18px;font-weight:700;line-height:normal;font-variant-numeric:tabular-nums}
+.rxRowWho{position:absolute;left:100px;top:10px;max-width:350px;min-width:0}
+.rxRowHow{position:absolute;left:460px;top:18px;line-height:normal;white-space:nowrap}
+.rxHome .rxRowBtn{position:absolute;left:690px;top:11px;width:170px}
+.rxHome .rxSm{box-sizing:border-box;height:33px;min-height:0;margin:0;font-size:.84375rem;border-radius:5px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:normal;white-space:nowrap;cursor:pointer}
+.rxHome .rxSm.rxP{background:var(--navy);border-color:var(--navy);color:var(--on-action)}
+.rxHome .rxSm svg{width:13.5px;height:13.5px;flex:none}
+/* b.n and small */
+.rxN{display:block;font-size:.90625rem;line-height:1.3;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxSmall{display:block;font-size:.78125rem;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxNote{color:var(--muted);line-height:normal}
+.rxHome .rxRetry{display:inline;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--navy);font:inherit;text-decoration:underline;cursor:pointer}
+
+/* Next appointments (465 x 214) and Self check-in (465 x 225): .card, title at 21/13, item() rows from 52 (66 or 56 apart). */
+.rxHome .rxCard{position:relative;box-sizing:border-box;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.rxHome .rxAppts{min-height:214px}
+.rxHome .rxPoints{min-height:225px}
+.rxCardTitle{position:absolute;left:21px;top:13px}
+.rxCardNote{position:absolute;left:12px;top:52px;right:12px}
+.rxHome .rxItem{position:absolute;left:12px;top:var(--rx-top);box-sizing:border-box;width:441px;min-height:0;margin:0;padding:0;display:block;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+ color:var(--text);font-size:1rem;font-weight:400;line-height:normal;text-align:left;text-decoration:none;white-space:normal;cursor:pointer}
+.rxHome .rxItemTall{height:56px}
+.rxHome .rxItemShort{height:50px}
+.rxItemIcon{position:absolute;left:15px;top:17px;display:flex;color:var(--navy)}
+.rxItemShort .rxItemIcon{top:14px}
+.rxHome .rxItemIcon svg{width:24px;height:24px}
+.rxItemMain{position:absolute;left:58px;top:9px;max-width:150px}
+.rxItemSide{position:absolute;left:220px;top:9px;white-space:nowrap;max-width:190px}
+.rxItemShort .rxItemMain{top:6px}
+.rxItemShort .rxItemSide{left:212px;top:6px}
+.rxItemRight{display:block;font-size:.875rem;line-height:1.35}
+.rxItemSide .rxSmall{overflow:visible}
+.rxItemChev{position:absolute;right:8px;top:19px;display:flex}
+.rxItemShort .rxItemChev{top:16px}
+.rxHome .rxItemChev svg{width:20px;height:20px}
+
+/* button:hover of the drawing (--surface-subtle; the navy buttons darken to --nav-hover); focus keeps the application's visible ring (WCAG 2.2). */
+.rxHome :is(.rxBtn,.rxTile,.rxSm,.rxItem):is(a,button):not(:disabled):hover{background-color:var(--surface-subtle)}
+.rxHome :is(.rxBtn,.rxSm).rxP:not(:disabled):hover{background-color:var(--nav-hover)}
+.rxHome :is(.rxBtn,.rxSm,.rxItem):disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
+.rxHome :is(.rxBtn,.rxTile,.rxSm,.rxItem,.rxRetry):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* The drawn width: the content area is 1382 px wide and 794 px high (y 76 to 870 of the drawing); each block at its drawn place. */
+@container (min-width:1382px){
+ .rxHome .rxCanvas{display:block;position:relative;width:1382px;height:794px}
+ .rxHome .rxActions,.rxHome .rxTiles{display:block}
+ .rxHome .rxGreet{position:absolute;left:0;top:0;width:1382px}
+ .rxHome .rxA1{position:absolute;left:0;top:98px;width:454px}
+ .rxHome .rxA2{position:absolute;left:468px;top:97px;width:439px}
+ .rxHome .rxA3{position:absolute;left:922px;top:97px;width:459px}
+ .rxHome .rxEmergency{position:absolute;left:0;top:168px;width:1382px}
+ .rxHome .rxTile{position:absolute;top:239px}
+ .rxHome .rxT1{left:0;width:334px}
+ .rxHome .rxT2{left:349px;width:326px}
+ .rxHome .rxT3{left:691px;width:337px}
+ .rxHome .rxT4{left:1043px;width:339px}
+ .rxHome .rxDesk{position:absolute;left:0;top:341px;width:903px;height:453px}
+ .rxHome .rxAppts{position:absolute;left:917px;top:341px;width:465px;height:214px}
+ .rxHome .rxPoints{position:absolute;left:917px;top:569px;width:465px;height:225px;overflow-y:auto}
+}
+/* Narrower than the drawing: the same blocks in the drawn order, full width; the lists flow. */
+@container (max-width:1381.98px){
+ .rxHome .rxGreet{white-space:normal;height:auto;min-height:86px}
+ .rxHome .rxEmergency{height:auto;min-height:56px;padding:15px 21px}
+ .rxEmergencyText{position:static;white-space:normal;align-items:flex-start}
+ .rxHome .rxDesk{min-height:0;padding:15px 14px 14px}
+ .rxDeskTitle,.rxRows,.rxCardTitle,.rxCardNote{position:static;width:auto}
+ .rxRows{margin-top:24px}
+ .rxHome .rxCard{min-height:0;padding:13px 12px 12px 21px}
+ .rxHome .rxCardNote{margin-top:16px}
+ .rxHome .rxItems{margin-top:16px;display:grid;gap:10px}
+ .rxHome .rxItem{position:relative;left:auto;top:auto;width:100%}
+ .rxItemSide{left:auto;right:40px}
+ .rxItemShort .rxItemSide{left:auto}
+}
+@container (max-width:900px){
+ .rxTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rxRow{height:auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:10px 10px}
+ .rxRowNo,.rxRowWho,.rxRowHow{position:static;max-width:none}
+ .rxRowHow{grid-column:2;white-space:normal}
+ .rxHome .rxRowBtn{position:static;grid-column:2;justify-self:start;width:auto}
+}
+@container (max-width:600px){
+ .rxActions,.rxTiles{grid-template-columns:minmax(0,1fr)}
+ .rxHome .rxItem{height:auto;min-height:56px;display:grid;grid-template-columns:24px minmax(0,1fr) auto 20px;align-items:center;gap:6px 12px;padding:8px 10px 8px 15px}
+ .rxItemIcon,.rxItemMain,.rxItemSide,.rxItemChev{position:static;max-width:none}
+ .rxItemSide{white-space:normal}
+}
+@media(max-width:767px){.rxHome .rxSm{height:48px}.rxHome .rxBtn{height:53px;min-height:48px}}
+@media(forced-colors:active){.rxHome :is(.rxGreet,.rxBtn,.rxEmergency,.rxTile,.rxDesk,.rxCard,.rxItem,.rxSm){border-color:CanvasText}}
+.rxFacts{display:grid;gap:10px;margin:0}
+.rxFacts div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.rxFacts dt{color:var(--muted);font-weight:600}
+.rxFacts dd{margin:0}
+.rxPage{display:grid;gap:var(--space-5);min-width:0}

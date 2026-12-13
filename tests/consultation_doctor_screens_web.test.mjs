@@ -34,7 +34,7 @@ test("the queue words its actions in full: Start consultation and Resume consult
  assert.match(queue,/resume:"Resume consultation"/);assert.match(queue,/resume:"Reprendre la consultation"/);
  assert.doesNotMatch(queue,/t\.consult\b|consult:"/,"the short label is gone");
  // Drawing 2026-12-13: the row's main action is "Attend", which sends the queue's START, while waiting and once called; the rest is under "More".
- assert.match(queue,/attend:"Attend"/);assert.match(queue,/attend:"Prendre en charge"/);
+ assert.match(queue,/attend:"Attend"/);assert.match(queue,/attend:"Recevoir"/,"the drawing's French word");
  assert.equal(queue.match(/onPress=\{event=>press\(event,e,"START"\)\}>\{t\.attend\}<\/RowButton>/g)?.length,2,"Attend shows its words while waiting and once called, and sends START");
  assert.match(queue,/START:"attend"/,"a sentence about START names the button's word");
  assert.match(queue,/data-more=\{more\?"":undefined\} aria-expanded=\{expanded\}/,"More is a disclosure button");
@@ -45,7 +45,7 @@ test("the queue words its actions in full: Start consultation and Resume consult
 test("one filled action per row, chosen by the ticket's state and by who started the consultation",()=>{
  assert.match(queue,/main=e\.gone\?null:rowAction\(e,me\)/);
  // The row's main action is the platform's row button (button-open), as in every patient list; the second action is outlined.
- const filled=[...queue.matchAll(/\{main==="([a-z-]+)"&&<(?:RowButton|Link)[^>]*className="button-open"/g)].map(m=>m[1]);
+ const filled=[...queue.matchAll(/\{main==="([a-z-]+)"&&<(?:RowButton|Link)[^>]*className=\{"button-open "\+q\.attend\}/g)].map(m=>m[1]);
  assert.deepEqual(filled,["call","start","resume"]);
  assert.match(queue,/\{main==="with-other"&&<span className=\{q\.sub\} data-with-colleague="">\{colleague\(e\.startedBy\)\}<\/span>\}/,"a colleague's consultation is a plain state");
  assert.doesNotMatch(queue,/e\.state==="IN_CONSULTATION"&&</,"no action is offered on the state alone");
@@ -84,17 +84,23 @@ test("the list of own consultations uses the platform list with one worded, icon
  assert.match(own,/className="button-open" aria-label=\{t\.resume\+": "\+name\}[^\n]*?><Stethoscope aria-hidden="true"\/>\{t\.resume\}<\/button>/);
 });
 
-test("the doctor's queue is the platform's patient list: plain name, kit badges, a status column, the shared buttons, an icon and words on every action",()=>{
+// Drawing 2026-12-13: no status column (a called, gone or colleague's patient is said under the waiting time), the acuity as the drawn pill,
+// Attend with its word only and More as the three dots (its word kept for assistive technology).
+test("the doctor's queue is the platform's patient list: plain name, drawn acuity pills, the state under the waiting time, the shared buttons",()=>{
  assert.match(queue,/<table className=\{"list-rows "\+q\.table\}>/);
- assert.match(queue,/<th scope="col">\{t\.colState\}<\/th>/);
+ assert.doesNotMatch(queue,/colState/,"no status column in the drawing");
+ assert.match(queue,/e\.state==="CALLED"&&<small className=\{q\.sub\}><PhoneCall aria-hidden="true"\/>\{t\.CALLED\}<\/small>/,"a called patient is said under the waiting time");
  assert.match(queue,/<td data-label=\{t\.colPatient\} data-primary="">/);
  assert.doesNotMatch(queue,/patientLink|<Link[^>]*>\{patientLabel/,"the name is plain text, as in the other patient lists");
- assert.ok(queue.match(/<Badge /g).length>=5,"priority, payment and status use the kit's badge");
- assert.doesNotMatch(queue,/TriageAssessmentWorkspace\.module\.css|q\.chip|iconBtn|styles\./,"no borrowed nurse-screen classes, no local chips, no icon-only button");
- // Every row action: a shared button class, an icon and its words.
- const actions=[...queue.matchAll(/<RowButton className="([a-z-]+)" icon=\{[A-Za-z]+\}[^\n]*?>\{[^}]+\}<\/RowButton>/g)].map(m=>m[1]);
+ assert.ok(queue.match(/className=\{q\.pill\} data-tone=/g).length>=3,"emergency, acuity and payment are the drawn pills");
+ assert.doesNotMatch(queue,/TriageAssessmentWorkspace\.module\.css|q\.chip|iconBtn|styles\./,"no borrowed nurse-screen classes, no local chips");
+ // Every row action: a shared button class and its words; the menu items also carry an icon. Drawn: Attend shows its word only, More is
+ // the three dots with its word kept for assistive technology.
+ const actions=[...queue.matchAll(/<RowButton className=(?:"([a-z-]+)"|\{"([a-z-]+) "\+q\.[a-z]+\})([^\n]*?)>(\{[^}]+\}|<span className="visually-hidden">\{t\.more\}<\/span>)<\/RowButton>/g)];
  assert.equal(actions.length,queue.match(/<RowButton /g).length);
- for(const name of actions)assert.ok(["button-open","button-secondary","button-quiet"].includes(name),name);
+ for(const m of actions)assert.ok(["button-open","button-secondary","button-quiet"].includes(m[1]??m[2]),m[0]);
+ for(const m of actions.filter(m=>(m[1]??m[2])==="button-quiet"))assert.match(m[3],/icon=\{[A-Za-z]+\}/,"a menu item has its icon");
+ assert.match(queue,/icon=\{EllipsisVertical\} more [^\n]*?><span className="visually-hidden">\{t\.more\}<\/span><\/RowButton>/,"More is the drawn three dots, named");
  assert.match(queue,/<RowButton className="button-quiet" icon=\{UserX\} remove [^\n]*?>\{t\.remove\}<\/RowButton>/,"Remove shows its word");
  assert.match(queue,/<button type="submit" className="button-danger"[^>]*><UserX aria-hidden="true"\/>\{t\.confirm\}<\/button>/,"confirming a removal is the danger button");
  assert.doesNotMatch(queue,/button-primary/,"the page's filled primary is not spent on a row");
@@ -103,10 +109,10 @@ test("the doctor's queue is the platform's patient list: plain name, kit badges,
 });
 
 test("the queue's sheet wins over the list pattern, never cuts a word, and lays out by the room it has",()=>{
- assert.match(sheet,/table\.table tbody td\{vertical-align:middle;overflow-wrap:break-word\}/);
+ assert.match(sheet,/table\.table tbody td\{vertical-align:top;overflow-wrap:break-word\}/,"the drawn lines place each cell from the top");
  assert.match(sheet,/table\.table tbody td\[data-action\]\{inline-size:auto;white-space:normal\}/);
  assert.match(sheet,/\.zone\{[^}]*container-type:inline-size\}/);
- assert.match(sheet,/@container \(max-width:48rem\)/);
+ assert.match(sheet,/@media\(max-width:859px\)\{/,"below 860px the drawing stacks the patients as cards");assert.match(sheet,/@container \(max-width:37\.5rem\)/,"and so does a list narrower than 600px");
  assert.doesNotMatch(sheet,/min-width:1200px|text-overflow:ellipsis|overflow-wrap:(?:normal|anywhere)/);
  assert.doesNotMatch(sheet,/box-shadow|gradient/,"flat");
  // The only hover rules keep or remove the list pattern's row tint; a touch screen gets none.
@@ -189,13 +195,17 @@ test("French follows the hospital's typography: a no-break space before : ; ? ! 
  }
 });
 
-// Drawing 2026-12-13: the doctor's Patient queue: Waiting and In consultation tabs, a # column, record number and reason when sent, pages, and one read shared with the home.
+// Drawing 2026-12-13: the doctor's Patient queue: the five drawn stage tabs (the three the queue does not send say "Not available yet"), a # column,
+// MRN and reason for visit, four patients a page with the page numbers, and one read shared with the home.
 test("the queue follows the drawing's Patient queue and hands its one read to the page around it",()=>{
- assert.match(queue,/type QueueStage="waiting"\|"in_consultation"/,"only the stages the queue API can fill");
- assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":e\.state==="IN_CONSULTATION"/);
+ assert.match(queue,/type QueueStage="waiting"\|"in_consultation"\|"investigations"\|"results"\|"completed"/,"the five drawn stages");
+ assert.match(queue,/const READ_STAGES:readonly QueueStage\[\]=\["waiting","in_consultation"\]/,"only two are filled by the queue API");
+ assert.match(queue,/\{!readStage&&<StateMessage kind="unavailable" message=\{t\.stageNotYet\}\/>\}/,"the others say so, never an empty list");
+ assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":stage==="in_consultation"&&e\.state==="IN_CONSULTATION"/);
  assert.match(queue,/<th scope="col" data-number="">\{t\.colNumber\}<\/th>/);assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
- assert.match(queue,/\{hasRecord&&<th scope="col">\{t\.colRecord\}<\/th>\}\{hasReason&&<th scope="col">\{t\.colReason\}<\/th>\}/,"columns only when the server sends them");
- assert.match(queue,/\{e\.triagedAt&&<span className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/span>\}/);
+ assert.match(queue,/<th scope="col">\{t\.colRecord\}<\/th><th scope="col">\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns (clinical-core sends both since V508)");
+ assert.match(queue,/\{e\.triagedAt&&<small className=\{q\.sub\}>\{t\.triaged\} \{moment\(e\.triagedAt\)\}<\/small>\}/);
+ assert.match(queue,/const PAGE_SIZE=4;/,"four patients a page, as drawn");
  assert.match(queue,/pageRows=shown\.rows\.slice\(first,first\+PAGE_SIZE\)/);assert.match(queue,/data-queue-pager=""/);
  assert.match(queue,/told\.current\?\.\(\{state,entries:data\?\.entries\?\?\[\]/,"each read goes to onRead");
  assert.match(queue,/if\(reload!==reloadSeen\.current\)\{reloadSeen\.current=reload;void load\(\);\}/);

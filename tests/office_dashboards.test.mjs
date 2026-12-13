@@ -138,7 +138,8 @@ test("reception shows today's queue, arrivals, waiting list and provisional iden
  assert.match(t,/Appointments today 7/);assert.match(t,/Still expected 3/);assert.match(t,/Arrived 3/);assert.match(t,/Did not attend 1/);
  assert.match(t,/On the waiting list 2/);
  assert.match(t,/Check-in queue/);assert.match(t,/SYN-CLINIC-B/);assert.match(t,/Late/);
- assert.match(html,/href="\/workforce\/patients\/new-patient-registration"/,"quick register");assert.match(html,/href="\/workforce\/appointments\/appointment-booking"/,"quick book");
+ assert.match(html,/href="\/workforce\/patients\/new-patient-registration"/,"quick register");// The reception home follows the owner's drawing: its large actions are Register patient and Appointments (the calendar, where booking starts).
+ assert.match(html,/data-reception-action="appointments" href="\/workforce\/appointments\/appointment-calendar"|href="\/workforce\/appointments\/appointment-calendar"[^>]*data-reception-action="appointments"/,"appointments");
  assert.doesNotMatch(html,/00000000-0000-4000-8000-0000000000(2[123])/,"patient identifiers are not printed");
  const fr=text(render(board,all,loaded,"fr"));
  assert.match(fr,/File d’accueil/);assert.match(fr,/Rendez-vous du jour 7/);assert.match(fr,/Confirmé/);

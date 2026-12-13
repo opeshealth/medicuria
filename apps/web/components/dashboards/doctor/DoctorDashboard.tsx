@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarCheck,CalendarClock,CalendarDays,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X,Microscope,Bell} from "lucide-react";
+import {Activity,BedDouble,Calendar,CalendarClock,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FileText,FlaskConical,HeartPulse,History,Pill,Play,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -9,7 +9,7 @@ import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,NEEDS,assignedPatients,parseQueue,attentionItems,codeLabel,consultationToResume,criticalResults,myPatients,navigable,nextToAttend,panelOrder,patientNeeds,queueCounts,quickActions,resultsToReview,shortRef,
  type MyPatient,type Need,type NeedRow,type PanelId,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
-import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,PriorityList,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {TabList,TabPanel,type TabItem} from "../kit/Controls";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
@@ -179,43 +179,63 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
  const resumeWords=!read?nextWords:resume?ticketName(resume,data,t):t.noneInProgress;
  return <nav aria-label={t.pageActions} data-home-actions data-doctor-actions>
   {go&&<Link ref={goRef} href={go} hidden tabIndex={-1} aria-hidden="true"/>}
+  {/* Drawn: three 53px buttons, the play sign, the magnifier and the history clock. Who is next, and whose consultation resumes, is said to
+      assistive technology through aria-describedby; the drawing shows no line under the buttons. */}
   <ul className={styles.bigActions}>
-   {queueOn&&<li><button type="button" className={"button-primary "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
-    aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Stethoscope aria-hidden="true"/>{t.attendNext}</button>
-    <span id="doctor-attend-next" className={styles.bigHint}>{nextWords}</span></li>}
-   {findHref&&<li><Link href={findHref} className={"button-secondary "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
-   {queueOn&&<li>{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
+   {queueOn&&<li data-slot="attend"><button type="button" className={"button-primary "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+    aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Play aria-hidden="true" fill="currentColor"/>{t.attendNext}</button>
+    <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
+   {findHref&&<li data-slot="find"><Link href={findHref} className={"button-secondary "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
+   {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
      onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
-      if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><RefreshCw aria-hidden="true"/>{t.resume}</Link>
-    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><RefreshCw aria-hidden="true"/>{t.resume}</button>}
-    <span id="doctor-resume-who" className={styles.bigHint}>{resumeWords}</span></li>}
+      if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
+    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>}
+    <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
   </ul>
   {/* What the last press did: said once, kept until the next press. */}
   <p className={styles.attendStatus} role="status" data-doctor-attend-status>{attend.kind==="busy"?t.attending:attend.kind==="said"?attend.words:""}</p>
  </nav>;
 }
 
-/** The welcome card: the doctor's name, job · department · the day at the hospital, and the day the day lists show. */
-function Welcome({who,t,lang,now,timeZone,day,onDay,role,note,onRefresh,busy}:{who?:DoctorWho;t:T;lang:Lang;now:Date;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;
- role?:string;note?:string;onRefresh:()=>void;busy:boolean}){
+/** The welcome card as drawn: "Welcome back,", the doctor's name, job | department · the day at the hospital, and at its right the day the day lists
+ * show ("Today, 4 Dec 2026", the calendar and the chevron). The day button is the native date input laid over the drawn face: the browser's own picker. */
+function Welcome({who,t,lang,now,timeZone,day,onDay,role,note}:{who?:DoctorWho;t:T;lang:Lang;now:Date;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;
+ role?:string;note?:string}){
  const today=facilityDay(now,timeZone);
- const words=today?new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(today+"T00:00:00Z")):"";
+ const locale=lang==="fr"?"fr-FR":"en-GB";
+ const words=today?new Intl.DateTimeFormat(locale,{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(today+"T00:00:00Z")):"";
+ const shown=day??today;
+ const short=shown?new Intl.DateTimeFormat(locale,{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(shown+"T00:00:00Z")):"";
  const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):role;
  const line=[[job,who?.department].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
  return <header className={styles.welcome} data-doctor-welcome>
-  <div className={styles.welcomeText}>
-   <span>{t.welcome}</span>
-   <strong>{who?.name??"—"}</strong>
-   <span className={styles.welcomeLine} suppressHydrationWarning>{line}</span>
-   {note&&<span className={styles.welcomeNote} aria-live="polite">{note}</span>}
-  </div>
-  <div className={styles.welcomeTools}>
-   {onDay&&today&&<label className={styles.dayControl}><CalendarDays aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
-    {(day??today)===today&&<span aria-hidden="true">{t.today}</span>}
-    <input type="date" value={day??today} onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>}
-   <button type="button" className="button-secondary" onClick={onRefresh} aria-busy={busy||undefined} data-home-refresh><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-  </div>
+  <span>{t.welcome}</span><strong>{who?.name??"—"}</strong><span className={styles.welcomeLine} suppressHydrationWarning>{line}</span>
+  {note&&<span className="visually-hidden" aria-live="polite">{note}</span>}
+  {onDay&&today&&<label className={styles.dayControl}><Calendar aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
+   <span aria-hidden="true" suppressHydrationWarning>{shown===today?t.today+", "+short:short}</span><ChevronDown className={styles.dayChevron} aria-hidden="true"/>
+   <input type="date" value={shown??""} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own picker */}}}
+    onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>}
  </header>;
+}
+
+/** One drawn count tile: the icon on its pale square, the label above the figure, the chevron at the right. The figure is shown only when the
+ * read succeeded; otherwise the tile keeps its size and says why there is no figure. The whole tile opens its list (a stretched link). */
+function CountTile({icon:I,label,value,state,href,linkLabel}:{icon:LucideIcon;label:string;value?:number;state?:StateProps;href?:string;linkLabel:string}){
+ return <li className={styles.tile}>
+  <span className={styles.tileIcon}><I aria-hidden="true"/></span>
+  <span className={styles.tileText}><h3 className={styles.tileLabel}>{label}</h3>{state?<StateMessage {...state}/>:<p className={styles.tileValue}>{value}</p>}</span>
+  {href&&<Link className={styles.tileGo} href={href} onClick={e=>{if(!href.startsWith("#"))workspaceNavigationIntent(e,href);}}><span className="visually-hidden">{label}: {linkLabel}</span><ChevronRight aria-hidden="true"/></Link>}
+ </li>;
+}
+
+/** A drawn line of the right-hand cards: an icon, the patient (or the item) and what it is, the chevron. Red when it needs attention now. */
+function SideItem({icon:I,main,sub,side,sideSub,tone,patient}:{icon:LucideIcon;main:ReactNode;sub?:ReactNode;side?:ReactNode;sideSub?:ReactNode;tone?:"urgent";patient?:boolean}){
+ return <>
+  <I className={styles.itemIcon} aria-hidden="true"/>
+  <span className={styles.itemMain} data-wide={side===undefined||undefined}><b>{patient&&<User className={styles.itemWho} aria-hidden="true"/>}{main}</b>{sub&&<small>{sub}</small>}</span>
+  {side!==undefined&&<span className={styles.itemSide}><span>{side}</span>{sideSub&&<small>{sideSub}</small>}</span>}
+  <ChevronRight className={styles.itemGo} aria-hidden="true" data-tone={tone}/>
+ </>;
 }
 
 /**
@@ -410,76 +430,99 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
 
  const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
  const firstCritical=critical[0];
- const criticalName=firstCritical?(()=>{const n=data.names[firstCritical.patientId];return typeof n==="object"&&n.name?n.name:t.ref+" "+shortRef(firstCritical.patientId);})():"";
+ const nameOf=(id:string)=>{const n=data.names[id];return typeof n==="object"&&n.name?n.name:t.ref+" "+shortRef(id);};
+ const criticalName=firstCritical?nameOf(firstCritical.patientId):"";
  const tileState=(phase:Loaded)=>phase==="loading"?{kind:"loading" as const,message:t.loading}:stateOf(phase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>);
  const queueHref="#doctor-queue";
+ const resultsScreen=results[0]?.source==="imaging"?"M12-S01":"M11-S08";
+ const resultsHref=routes.get(resultsScreen),ordersHref=routes.get("M08-S01");
+ // The drawn "Results ready" card shows one line: the oldest result that is not already the critical alert above.
+ const readyResult=results.find(r=>!r.critical)??results[0];
+ const resultWhat=(r:Result)=>r.critical?(r.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)
+  :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
   {/* The drawing has no visible page title: the one h1 still names the page "My work", like its tab and menu entry (UI rules 1.5, 2.1). */}
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <Welcome who={who??{name:state.user,job:null,department:null}} t={t} lang={lang} now={now} timeZone={timeZone} day={day} onDay={onDay} role={workArea?moduleLabel(workArea,lang):undefined}
-   note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined} onRefresh={data.refresh} busy={anyLoading}/>
+   note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}/>
 
   <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
-  {moreActions.length>0&&<ul className={styles.moreActions} aria-label={t.pageActions} data-doctor-more-actions>{moreActions.map(a=>{const I=a.icon;
-   return <li key={a.key}><Link href={a.href} className="button-quiet" onClick={e=>workspaceNavigationIntent(e,a.href)}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul>}
 
-  {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
-  {(critical.length>0||criticalDown)&&<div id="doctor-urgent" data-doctor-urgent>
+  {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical".
+      On a phone the drawing shows it as one line, "1 critical result awaiting review: Grace N.", the whole line opening the result. */}
+  {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
-   {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
+   {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={<>{critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}<span className={styles.alertWho}>{lang==="fr"?"\u00a0: ":": "}{criticalName}</span></>}
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
     href={routes.get(firstCritical.source==="imaging"?"M12-S07":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
-  <div id="doctor-counts" data-doctor-counts><TileList label={t.counts}>
-   {queuePhase!=="off"&&queuePhase!=="denied"&&<StatTile icon={Users} label={t.countWaiting} value={counts_.waiting} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
-   {queuePhase!=="off"&&queuePhase!=="denied"&&<StatTile icon={Stethoscope} label={t.countConsulting} value={counts_.inConsultation} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
-   <StatTile icon={Microscope} label={t.countInvestigations} state={{kind:"unavailable",message:t.investigationsNotYet}}/>
-   {resultsPhase!=="off"&&<StatTile icon={FlaskConical} label={t.countResults} value={results.length}
-    state={resultsPhase==="ready"||resultsPhase==="empty"?undefined:tileState(resultsPhase)} href="#doctor-results" linkLabel={t.openCount}/>}
-  </TileList></div>
+  {/* The four drawn count tiles, in one row. */}
+  <div id="doctor-counts" data-doctor-counts><ul className={styles.tiles} aria-label={t.counts}>
+   {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Users} label={t.countWaiting} value={counts_.waiting} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
+   {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Stethoscope} label={t.countConsulting} value={counts_.inConsultation} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
+   <CountTile icon={FlaskConical} label={t.countInvestigations} state={{kind:"unavailable",message:t.notYet}} href={ordersHref} linkLabel={t.openCount}/>
+   {resultsPhase!=="off"&&<CountTile icon={FileText} label={t.countResults} value={results.length}
+    state={resultsPhase==="ready"||resultsPhase==="empty"?undefined:tileState(resultsPhase)} href={resultsHref} linkLabel={t.openCount}/>}
+  </ul><p className="visually-hidden">{t.investigationsNotYet}</p></div>
 
+  {/* The queue (two thirds) and, beside it, Needs attention, Results ready and Follow-ups (today), as drawn. */}
   <div className={styles.board} data-lead={lead??"patients"}>
-   <div className={styles.main}>
-    <div id="doctor-queue" className={styles.queueSlot}><ConsultationQueue lang={lang} onRead={onQueueRead} reload={queueReload}/></div>
-    {tabs.length>0&&<div className={styles.queue} data-doctor-queue>
-     {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
-     <div className={styles.panelToolbar}>
-      <div className={styles.searchBox}>
-       <Search aria-hidden="true"/>
-       <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
-        placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
-        aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
-       {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
-      </div>
-      {tab==="patients"&&assignedOn&&<label className={styles.searchBox} data-doctor-scope={scope}>{t.scope}
-       <select value={scope} onChange={e=>setScope(e.target.value==="all"?"all":"mine")}><option value="mine">{t.scopeMine}</option><option value="all">{t.scopeAll}</option></select></label>}
-      {tab==="needs"&&<label className={styles.searchBox} data-doctor-need={needFilter}>{t.needFilter}
-       <select value={needFilter} onChange={e=>{const v=e.target.value;setNeedFilter((NEEDS as readonly string[]).includes(v)?v as Need:"all");}}>
-        <option value="all">{t.allNeeds}{" ("+needs.length+")"}</option>{NEEDS.map(n=><option key={n} value={n}>{t["need_"+n]+" ("+needs.filter(r=>r.need===n).length+")"}</option>)}</select></label>}
-      <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
-       <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
-      </button>
-     </div>
-     {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
-    </div>}
-   </div>
+   <div id="doctor-queue" className={styles.queueSlot}><ConsultationQueue lang={lang} onRead={onQueueRead} reload={queueReload}/></div>
    <div className={styles.side}>
-    {attentionOn&&<Panel id="doctor-attention" title={t.attention} icon={Bell} span={4}>
-     <div data-doctor-attention>
+    {attentionOn&&<section id="doctor-attention" className={styles.sideCard} data-card="attention" aria-labelledby="doctor-attention-title">
+     <h2 id="doctor-attention-title"><Bell aria-hidden="true"/>{t.attention}</h2>
+     <div className={styles.items} data-doctor-attention>
       {attentionDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
-      {attention.length>0?<PriorityList label={t.attention} items={attention.map(u=>({key:u.id,title:t[u.id],badge:String(u.count),tone:"urgent" as Tone,icon:URGENT_ICON[u.id],href:routes.get(u.target),actionLabel:t.open}))}/>
+      {attention.length>0?<ul>{attention.map(u=>{const href=routes.get(u.target);const body=<SideItem icon={URGENT_ICON[u.id]??TriangleAlert} tone="urgent" main={t[u.id]} sub={t.attentionCount.replace("{n}",String(u.count))}/>;
+        return <li key={u.id}>{href?<Link href={href} className={styles.item} data-tone="urgent" onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<span className={styles.item} data-tone="urgent">{body}</span>}</li>;})}</ul>
        :anyLoading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&<StateMessage kind="empty" message={t.attentionNone}/>}
      </div>
-    </Panel>}
-    {panels.results}
-    <Panel id="doctor-followups" title={t.followUps} icon={CalendarCheck} span={4}>
-     <div data-doctor-followups data-phase="not-connected"><StateMessage kind="unavailable" message={t.followUpsNotYet}/></div>
-    </Panel>
-    {SIDE.filter(p=>p!=="results").map(p=>panels[p])}
+    </section>}
+    {resultsPhase!=="off"&&<section id="doctor-results" className={styles.sideCard} data-card="results" aria-labelledby="doctor-results-title">
+     <h2 id="doctor-results-title"><FlaskConical aria-hidden="true"/>{t.resultsReady}</h2>
+     <div className={styles.items} data-doctor-panel="results" data-phase={resultsPhase}>
+      {resultsPhase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:readyResult?<ul><li>
+        <ScreenLink screen={readyResult.source==="imaging"?"M12-S01":readyResult.critical?"M11-S08":"M11-S09"} className={styles.item} patientId={readyResult.patientId} orderId={readyResult.source==="lab"&&!readyResult.critical?readyResult.id:undefined}>
+         <SideItem icon={readyResult.critical?TriangleAlert:FileText} patient main={nameOf(readyResult.patientId)} sub={t.ref+" "+shortRef(readyResult.patientId)} side={resultWhat(readyResult)} sideSub={t.waitingFor.replace("{t}",waited(t,readyResult.at,now))}/>
+        </ScreenLink></li></ul>
+       :<StateMessage {...(stateOf(resultsPhase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>)??{kind:"empty" as const,message:t.empty})}/>}
+     </div>
+    </section>}
+    <section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
+     <h2 id="doctor-followups-title"><Calendar aria-hidden="true"/><span>{t.followUpsTitle} <span className={styles.when}>{t.followUpsWhen}</span></span></h2>
+     <div className={styles.items} data-doctor-followups data-phase="not-connected"><StateMessage kind="unavailable" message={t.followUpsNotYet}/></div>
+    </section>
    </div>
   </div>
 
-  {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
+  {/* Below the drawn screen: what this home already offered and the drawing has no place for (further page actions, the patient lists, notes to sign). */}
+  <div className={styles.extras}>
+   {moreActions.length>0&&<ul className={styles.moreActions} aria-label={t.pageActions} data-doctor-more-actions>{moreActions.map(a=>{const I=a.icon;
+    return <li key={a.key}><Link href={a.href} className="button-quiet" onClick={e=>workspaceNavigationIntent(e,a.href)}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul>}
+   {tabs.length>0&&<div className={styles.queue} data-doctor-queue>
+    {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
+    <div className={styles.panelToolbar}>
+     <div className={styles.searchBox}>
+      <Search aria-hidden="true"/>
+      <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+       placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
+       aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
+      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
+     </div>
+     {tab==="patients"&&assignedOn&&<label className={styles.searchBox} data-doctor-scope={scope}>{t.scope}
+      <select value={scope} onChange={e=>setScope(e.target.value==="all"?"all":"mine")}><option value="mine">{t.scopeMine}</option><option value="all">{t.scopeAll}</option></select></label>}
+     {tab==="needs"&&<label className={styles.searchBox} data-doctor-need={needFilter}>{t.needFilter}
+      <select value={needFilter} onChange={e=>{const v=e.target.value;setNeedFilter((NEEDS as readonly string[]).includes(v)?v as Need:"all");}}>
+       <option value="all">{t.allNeeds}{" ("+needs.length+")"}</option>{NEEDS.map(n=><option key={n} value={n}>{t["need_"+n]+" ("+needs.filter(r=>r.need===n).length+")"}</option>)}</select></label>}
+     <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
+      <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
+     </button>
+    </div>
+    {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
+   </div>}
+   {SIDE.filter(p=>p!=="results").map(p=>panels[p])}
+   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
+  </div>
  </section>;
 }
