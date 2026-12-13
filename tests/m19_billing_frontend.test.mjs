@@ -420,3 +420,23 @@ test("auto-refresh never starts a read while the previous one is still running",
  const src = readFileSync(join(web, "lib/app-shell/auto-refresh.ts"), "utf8");
  assert.ok(src.includes("if(inFlightSince&&Date.now()-inFlightSince<everyMs*2)return;") && src.includes(".then(done,done)"));
 });
+
+test("journal lines: the reconciliation table never calls .filter on a text string (fault 1) and reads either key name", async () => {
+ const j = await imp("lib/billing-and-cashier/journal.ts");
+ const id = "0b0c2f9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+ // What the service used to send: one JSON text with "account" keys.
+ const old = j.toJournalEntry({journalId: id, kind: "EXPENSE_PAYMENT", lines: '[{"account":"5211","debitMinor":0,"creditMinor":1193},{"account":"6011","debitMinor":1193,"creditMinor":0}]'});
+ assert.equal(old.entryId, id);
+ assert.equal(old.lines.length, 2);
+ assert.equal(j.netOnAccount(old, "5211"), -1193);
+ // What it sends now: a JSON array with "accountCode".
+ const now = j.toJournalEntry({journalId: id, entryId: id, kind: "MANUAL_JOURNAL", lines: [{lineNo: 1, accountCode: "5211", debitMinor: 500, creditMinor: 0}, {lineNo: 2, accountCode: "5711", debitMinor: 0, creditMinor: 500}]});
+ assert.equal(j.netOnAccount(now, "5211"), 500);
+ assert.equal(now.journalCode, "MANUAL_JOURNAL");
+ // Broken or missing lines are an empty list, never an exception.
+ assert.deepEqual(j.toJournalEntry({journalId: id, lines: "not json"}).lines, []);
+ assert.deepEqual(j.toJournalEntry({journalId: id}).lines, []);
+ assert.equal(j.journalItems([{journalId: id}]).length, 1);
+ assert.equal(j.journalItems({items: [{journalId: id}]}).length, 1);
+ assert.deepEqual(j.journalItems(null), []);
+});

@@ -8,6 +8,7 @@ import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {Badge,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad,When} from "./ui";
+import {journalItems,toJournalEntry} from "../../lib/billing-and-cashier/journal";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -201,17 +202,9 @@ function fromServiceTrialRow(r: Row): Row {
     closeDebitMinor: Number(r.debitMinor ?? 0), closeCreditMinor: Number(r.creditMinor ?? 0),
   } as Row;
 }
-/** One journal written by a billing step (charge, payment, refund, payer allocation) in the shape the journal cards show. */
+/** One journal written by a billing step (charge, payment, refund, payer allocation) or a manual entry, in the shape the journal cards show. */
 function fromServiceJournal(j: Row): Row {
-  let lines: Row[] = [];
-  if (Array.isArray(j.lines)) lines = j.lines;
-  else if (typeof j.lines === "string") { try { const v = JSON.parse(j.lines); lines = Array.isArray(v) ? v : []; } catch { lines = []; } }
-  return {
-    entryId: j.journalId ?? j.entryId, entryNumber: j.entryNumber ?? String(j.journalId ?? "").slice(0, 8),
-    journalCode: j.journalCode ?? j.kind, reference: j.reference ?? j.sourceType ?? "", label: j.label ?? j.kind ?? "",
-    postedAt: j.postedAt, currency: j.currency,
-    lines: lines.map((l) => ({accountCode: l.accountCode ?? l.account, label: l.label ?? "", debitMinor: Number(l.debitMinor ?? 0), creditMinor: Number(l.creditMinor ?? 0)})),
-  } as Row;
+  return toJournalEntry(j) as unknown as Row;
 }
 
 type DraftLine = {accountCode: string; label: string; debit: string; credit: string};
@@ -245,7 +238,7 @@ export function LedgerScreen() {
   const journalsRaw = useLoad<Row | Row[]>((s) => call("GET", "ledger/journals", {signal: s}), [savedMsg]);
   const journals = useMemo(() => {
     const raw = journalsRaw.data;
-    const list: Row[] = Array.isArray(raw) ? raw.map(fromServiceJournal) : ((raw?.items as Row[]) ?? []);
+    const list: Row[] = journalItems(raw).map((x) => fromServiceJournal(x as Row));
     const term = q.trim().toLowerCase();
     const items = list.filter((je) =>
       (!journalFilter || String(je.journalCode) === journalFilter) &&
