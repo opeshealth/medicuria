@@ -176,7 +176,8 @@ try{
   assert.ok(await status.evaluate(line=>document.activeElement===line),"the focus is on the status line");
   assert.equal(await rowOf(C).getAttribute("data-emergency"),"true");
   assert.match(await rowOf(C).locator("td").nth(5).innerText(),phone?/Urgence\s+Immédiat\s+Paiement non validé/:/Emergency\s+Immediate\s+Payment not cleared/);
-  assert.equal(await rowOf(B).locator("td").nth(5).innerText().then(text=>text.trim()),word("Priority not set","Priorité non définie"));
+  // Drawn cell: "Not set" on screen, the full "Priority not set" for screen readers (visually hidden, so innerText has both).
+  assert.match(await rowOf(B).locator("td").nth(5).innerText().then(text=>text.trim()),phone?/^Priorité non définie\s+Non définie$/:/^Priority not set\s+Not set$/);
   assert.match(await rowOf(B).locator("td").nth(4).innerText().then(text=>text.trim()),/^\d+\s*min$/,"a waiting patient shows the waiting time only");
   assert.deepEqual(await page.locator("tr[data-entry] td[data-number]").allInnerTexts().then(all=>all.map(x=>x.trim())),["1","2","3"]);
 
