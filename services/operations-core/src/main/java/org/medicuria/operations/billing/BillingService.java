@@ -51,6 +51,12 @@ public class BillingService implements BillingLedgerPort {
     "+(SELECT count(*) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('DRAFT','ISSUED'))",Long.class,
     a.cell(),a.facility(),accountId,a.cell(),a.facility(),accountId);
    if(open!=null&&open>0)throw BillingException.conflict("account_has_open_items");
+   // Money the patient left on deposit is applied or given back first, unless the hospital chose otherwise (V511 setting).
+   if(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","account_close_requires_deposits_settled")==1){
+    Long held=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?",
+     Long.class,a.cell(),a.facility(),accountId);
+    if(held!=null&&held>0)throw BillingException.conflict("account_has_held_deposits");
+   }
    core.jdbc.update("UPDATE medicuria_operations.m19_accounts SET status='CLOSED',closed_by=?,closed_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND account_id=?",
     a.actor(),a.cell(),a.facility(),accountId);
    core.event(c,"ACCOUNT",accountId,"CLOSED","OPEN","CLOSED",null,Map.of());

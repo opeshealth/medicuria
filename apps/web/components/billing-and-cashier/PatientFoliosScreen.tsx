@@ -12,11 +12,13 @@ import {
   Plus,
   Printer,
   ShieldCheck,
+  Undo2,
   Wallet,
 } from "lucide-react";
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/billing-and-cashier/client";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {announceQueueChanged,onQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
@@ -45,7 +47,7 @@ type Row={
   [key:string]:unknown;
   accountId:string;bedCode:string;chargeCode:string;chargeId:string;code:string;createdBy:string;currency:string;depositId:string;
   description:string;latestCareLabel:string;patientName:string;receiptNumber:string;sourceRef:string;status:string;wardCode:string;
-  amountMinor:number;appliedMinor:number;billedDueMinor:number;depositsHeldMinor:number;grossCareMinor:number;insuredMinor:number;netMinor:number;netPayableMinor:number;
+  amountMinor:number;appliedMinor:number;availableMinor:number;refundedMinor:number;billedDueMinor:number;depositsHeldMinor:number;grossCareMinor:number;insuredMinor:number;netMinor:number;netPayableMinor:number;
   quantity:number;taxMinor:number;totalBilledDueMinor:number;totalDepositsHeldMinor:number;totalNetOutstandingMinor:number;totalWipMinor:number;unbilledCount:number;unbilledWipMinor:number;
   cleared:boolean;dischargeProposed:boolean;
   bedInfo:Row;metrics:Row;
@@ -53,7 +55,7 @@ type Row={
 type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
 
 export function PatientFoliosScreen() {
-  const {t, lang} = useBilling();
+  const {t, lang, digits} = useBilling();
   const flow = useBillingFlow();
   const opt = useOptionLabel();
 
@@ -71,6 +73,12 @@ export function PatientFoliosScreen() {
   const [actionFailure, setActionFailure] = useState<Failure | null>(null);
   const [actionBanner, setActionBanner] = useState("");
   const [confirmInterim, setConfirmInterim] = useState(false);
+  // Apply a deposit to an issued bill, or ask for what it still holds to be given back (V511). A refund is approved by someone else and paid
+  // out by the cashier on the refunds screen, so this screen only asks.
+  const [depDlg, setDepDlg] = useState<{kind: "apply" | "refund"; dep: Row} | null>(null);
+  const [dlgAmount, setDlgAmount] = useState("");
+  const [dlgInvoice, setDlgInvoice] = useState("");
+  const [dlgReason, setDlgReason] = useState("");
   const [printedDoc, setPrintedDoc] = useState<PrintedDoc | null>(null);
   const [printedTitle, setPrintedTitle] = useState("");
 
@@ -214,6 +222,29 @@ export function PatientFoliosScreen() {
     );
   };
 
+  const openDepDlg = (kind: "apply" | "refund", dep: Row) => {
+    setDlgAmount("");
+    setDlgReason("");
+    setDlgInvoice(kind === "apply" ? String(dueInvoices[0]?.invoiceId ?? "") : "");
+    setDepDlg({kind, dep});
+  };
+
+  const handleDepDlg = () => {
+    if (!depDlg || dlgInvalid || dlgMinor === null) return;
+    const id = String(depDlg.dep.depositId);
+    if (depDlg.kind === "apply") {
+      void runPost<Row>(`deposits/${id}/applications`, {invoiceId: dlgInvoice, amountMinor: dlgMinor}, () => {
+        setDepDlg(null);
+        setActionBanner(t("folios.applyDone"));
+      });
+    } else {
+      void runPost<Row>(`deposits/${id}/refunds`, {amountMinor: dlgMinor, reason: dlgReason.trim()}, () => {
+        setDepDlg(null);
+        setActionBanner(t("folios.refundRequested"));
+      });
+    }
+  };
+
   const handleInterimBill = () => {
     if (!selectedId) return;
     void runPost<{invoice: Row}>(`folios/${selectedId}/interim-bill`, {}, (data) => {
@@ -271,6 +302,25 @@ export function PatientFoliosScreen() {
   const invoices: Row[] = Array.isArray(d.invoices) ? d.invoices : [];
   const selected = items.find((i) => String(i.accountId) === selectedId);
   const latestUnpaidInv = invoices.find((i) => i.status === "ISSUED" && Number(i.patientDueMinor || 0) > 0);
+  const dueInvoices = invoices.filter((i) => i.status === "ISSUED" && Number(i.patientDueMinor || 0) > 0);
+  const dlgCurrency = depDlg ? String(depDlg.dep.currency || "") : "";
+  const dlgAmt = useAmount(dlgAmount, dlgCurrency || d.currency || cur);
+  const dlgMinor = dlgAmt.minor;
+  const dlgAvailable = depDlg ? Number(depDlg.dep.availableMinor ?? 0) : 0;
+  const dlgDue = Number(dueInvoices.find((i) => String(i.invoiceId) === dlgInvoice)?.patientDueMinor ?? 0);
+  const dlgError =
+    dlgMinor !== null && dlgMinor <= 0
+      ? t("amount.positive")
+      : dlgMinor !== null && dlgMinor > dlgAvailable
+        ? t("folios.overAvailable")
+        : depDlg?.kind === "apply" && dlgMinor !== null && dlgMinor > dlgDue
+          ? t("folios.overDue")
+          : null;
+  const dlgInvalid =
+    !depDlg ||
+    dlgMinor === null ||
+    dlgError !== null ||
+    (depDlg.kind === "apply" ? dlgInvoice === "" : dlgReason.trim() === "");
 
   return (
     <>
@@ -736,11 +786,44 @@ export function PatientFoliosScreen() {
                                 <Money minor={dep.amountMinor} currency={dep.currency} />
                                 {Number(dep.appliedMinor || 0) > 0 && (
                                   <span className={styles.refSub}>
-                                    −<Money minor={dep.appliedMinor} currency={dep.currency} />
+                                    {t("folios.applied")} <Money minor={dep.appliedMinor} currency={dep.currency} />
+                                  </span>
+                                )}
+                                {Number(dep.refundedMinor || 0) > 0 && (
+                                  <span className={styles.refSub}>
+                                    {t("folios.refunded")} <Money minor={dep.refundedMinor} currency={dep.currency} />
+                                  </span>
+                                )}
+                                {dep.availableMinor !== undefined && (
+                                  <span className={styles.refSub}>
+                                    {t("folios.available")} <Money minor={dep.availableMinor} currency={dep.currency} />
                                   </span>
                                 )}
                               </td>
                               <td>
+                                <div className={styles.row}>
+                                {Number(dep.availableMinor || 0) > 0 && dueInvoices.length > 0 && (
+                                  <button
+                                    type="button"
+                                    className={styles.btn}
+                                    disabled={busyAction}
+                                    onClick={() => openDepDlg("apply", dep)}
+                                  >
+                                    <FileCheck size={14} aria-hidden="true" />
+                                    {t("folios.applyDeposit")}
+                                  </button>
+                                )}
+                                {Number(dep.availableMinor || 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    className={`${styles.btn} ${styles.btnSecondary}`}
+                                    disabled={busyAction}
+                                    onClick={() => openDepDlg("refund", dep)}
+                                  >
+                                    <Undo2 size={14} aria-hidden="true" />
+                                    {t("folios.refundDeposit")}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className={`${styles.btn} ${styles.btnSecondary}`}
@@ -750,6 +833,7 @@ export function PatientFoliosScreen() {
                                   <Printer size={14} aria-hidden="true" />
                                   {t("folios.printDeposit")}
                                 </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -830,6 +914,45 @@ export function PatientFoliosScreen() {
         onCancel={() => setConfirmInterim(false)}
         onConfirm={handleInterimBill}
       />
+
+      <Confirm
+        open={depDlg !== null}
+        title={depDlg?.kind === "apply" ? t("folios.applyTitle") : t("folios.refundTitle")}
+        body={depDlg?.kind === "apply" ? t("folios.applyBody") : t("folios.refundBody")}
+        confirmLabel={depDlg?.kind === "apply" ? t("folios.applyDeposit") : t("folios.refundDeposit")}
+        busy={busyAction}
+        disabled={dlgInvalid}
+        onCancel={() => setDepDlg(null)}
+        onConfirm={handleDepDlg}
+      >
+        {depDlg?.kind === "apply" && (
+          <Field id="dep-dlg-inv" label={t("folios.applyInvoice")}>
+            <select id="dep-dlg-inv" className={styles.input} value={dlgInvoice} onChange={(e) => setDlgInvoice(e.target.value)} required>
+              {dueInvoices.map((i) => (
+                <option key={String(i.invoiceId)} value={String(i.invoiceId)}>
+                  {t("folios.applyOption", {
+                    number: String(i.invoiceNumber || i.invoiceId),
+                    due: formatMinor(String(i.patientDueMinor ?? 0), digits[String(i.currency)] ?? 0, String(i.currency ?? ""), lang),
+                  })}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <AmountField
+          id="dep-dlg-amt"
+          label={`${t("common.amount")} ${dlgAmt.currency}`.trim()}
+          value={dlgAmount}
+          onChange={setDlgAmount}
+          amount={dlgAmt}
+          error={dlgError}
+        />
+        {depDlg?.kind === "refund" && (
+          <Field id="dep-dlg-reason" label={t("common.reason")}>
+            <input id="dep-dlg-reason" className={styles.input} value={dlgReason} onChange={(e) => setDlgReason(e.target.value)} maxLength={240} required />
+          </Field>
+        )}
+      </Confirm>
     </>
   );
 }

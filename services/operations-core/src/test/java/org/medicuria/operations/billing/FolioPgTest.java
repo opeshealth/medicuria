@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.*;
 final class FolioPgTest {
  private final BillingPgTest host=new BillingPgTest();
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
- private static void code(String expected,org.junit.jupiter.api.function.Executable e){assertEquals(expected,assertThrows(BillingException.class,e).getMessage());}
+ /** The refusal code, whichever layer refuses (a missing permission is a WorkflowViolation since the shared Actor.require). */
+ private static void code(String expected,org.junit.jupiter.api.function.Executable e){assertEquals(expected,assertThrows(RuntimeException.class,e).getMessage());}
  private static final ZoneId ZONE=ZoneId.of("UTC");
 
  private final class Ward {

@@ -1,0 +1,171 @@
+package org.medicuria.operations.billing;
+
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.billing.BillingCore.Line;
+import org.medicuria.operations.domain.OperationWorkflow;
+
+/**
+ * What a patient's advance deposit (V500) becomes (V511). Held = amount - applied - refunded - any refund still open.
+ * <ul>
+ *  <li>Apply: part or all of what is held settles an ISSUED invoice of the same folio, like a payment. Dr PATIENT_DEPOSITS (4191), Cr PATIENT_RECEIVABLE
+ *      (4111); the invoice's paid amount grows and payment clearance counts it (m19:cashier).</li>
+ *  <li>Refund what is left: requested (m19:refund_request), decided by a different person (m19:refund_approve, also a database CHECK), paid out by the
+ *      cashier (m19:cashier): Dr PATIENT_DEPOSITS, Cr the deposit's tender account; cash leaves the cashier's own open drawer.</li>
+ * </ul>
+ * Nothing is ever edited: each application and refund is its own row with its journal, audit and outbox entry in the same transaction.
+ */
+@Service
+public class DepositService {
+ private static final String S="medicuria_operations.";
+ private final BillingCore core;
+ private final BillingService billing;
+ public DepositService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;}
+
+ static final String REFUND_SQL="SELECT r.refund_id AS \"refundId\",r.deposit_id AS \"depositId\",r.account_id AS \"accountId\",d.receipt_number AS \"depositReceiptNumber\","+
+  "r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\","+
+  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
+  "FROM "+S+"m19_deposit_refunds r JOIN "+S+"m19_folio_deposits d ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.deposit_id=r.deposit_id ";
+
+ private Map<String,Object> lockDeposit(OperationWorkflow.Actor a,UUID id){
+  List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM "+S+"m19_folio_deposits WHERE cell_id=? AND facility_id=? AND deposit_id=? FOR UPDATE",a.cell(),a.facility(),id);
+  if(r.isEmpty())throw BillingException.notFound("not_found");
+  return r.getFirst();
+ }
+ private Map<String,Object> lockRefund(OperationWorkflow.Actor a,UUID id){
+  List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM "+S+"m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND refund_id=? FOR UPDATE",a.cell(),a.facility(),id);
+  if(r.isEmpty())throw BillingException.notFound("not_found");
+  return r.getFirst();
+ }
+ private static long n(Object o){return o==null?0:((Number)o).longValue();}
+ /** What is still held on a locked deposit row: never counts money already applied, refunded, or promised by an open refund. */
+ private long held(OperationWorkflow.Actor a,Map<String,Object> d){
+  long open=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM "+S+"m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND deposit_id=? AND status IN('REQUESTED','APPROVED')",
+   Long.class,a.cell(),a.facility(),d.get("deposit_id"));
+  return n(d.get("amount_minor"))-n(d.get("applied_minor"))-n(d.get("refunded_minor"))-open;
+ }
+ private static void expected(Body b,Map<String,Object> r){
+  Long v=b.optMinor("expectedVersion");
+  if(v!=null&&v!=n(r.get("version")))throw BillingException.conflict("stale_version");
+ }
+
+ // ------------------------------------------------------------------ apply to an invoice
+ /** POST deposits/{id}/applications {invoiceId, amountMinor}: settles part of an ISSUED invoice of the same folio from what the deposit still holds. */
+ public Map<String,Object> apply(Cmd c,UUID depositId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"invoiceId","amountMinor");
+  UUID invoiceId=b.uuid("invoiceId");long amount=b.minor("amountMinor");
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  return core.command(c,BillingCore.fingerprint("deposit.apply","id",depositId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> d=lockDeposit(a,depositId);
+   Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
+   if(!d.get("account_id").equals(inv.get("account_id")))throw BillingException.conflict("deposit_invoice_other_folio");
+   if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
+   String cur=d.get("currency").toString().trim();
+   if(!cur.equals(inv.get("currency").toString().trim()))throw BillingException.conflict("currency_mismatch");
+   if(amount>held(a,d))throw BillingException.conflict("deposit_amount_exceeds_held");
+   long due=n(inv.get("total_minor"))-n(inv.get("paid_minor"))-n(inv.get("payer_allocated_minor"))-billing.pending(a,invoiceId);
+   if(amount>due)throw BillingException.conflict("deposit_amount_exceeds_due");
+   UUID id=UUID.randomUUID();
+   // One journal per application (a deposit may settle several invoices): its source is the application itself.
+   UUID journal=core.post(a,"DEPOSIT_APPLICATION","DEPOSIT_APPLICATION",id,cur,null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),amount,0),new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),0,amount)));
+   core.jdbc.update("INSERT INTO "+S+"m19_deposit_applications(cell_id,facility_id,application_id,deposit_id,account_id,invoice_id,amount_minor,currency,journal_id,applied_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,depositId,d.get("account_id"),invoiceId,amount,cur,journal,a.actor());
+   core.jdbc.update("UPDATE "+S+"m19_folio_deposits SET applied_minor=applied_minor+? WHERE cell_id=? AND facility_id=? AND deposit_id=?",amount,a.cell(),a.facility(),depositId);
+   core.jdbc.update("UPDATE "+S+"m19_invoices SET paid_minor=paid_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amount,a.cell(),a.facility(),invoiceId);
+   core.event(c,"DEPOSIT",depositId,"APPLIED","HELD","HELD","m19.deposit.applied",
+    Map.of("applicationId",id.toString(),"invoiceId",invoiceId.toString(),"accountId",d.get("account_id").toString(),"amountMinor",amount,"currency",cur,"journalId",journal.toString()));
+   billing.reconcile(c,invoiceId);
+   billing.clearance.recalculateInvoice(c,invoiceId);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("applicationId",id.toString());out.put("depositId",depositId.toString());out.put("invoiceId",invoiceId.toString());
+   out.put("amountMinor",amount);out.put("currency",cur);out.put("journalId",journal.toString());
+   return out;
+  });
+ }
+
+ // ------------------------------------------------------------------ refund what is left
+ /** POST deposits/{id}/refunds {amountMinor, reason}: asks for part or all of what is still held to be given back. */
+ public Map<String,Object> requestRefund(Cmd c,UUID depositId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:refund_request");
+  Body b=Body.of(raw,"amountMinor","reason");
+  long amount=b.minor("amountMinor");String reason=b.text("reason",240);
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  return core.command(c,BillingCore.fingerprint("deposit.refund.request","id",depositId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> d=lockDeposit(a,depositId);
+   if(amount>held(a,d))throw BillingException.conflict("deposit_amount_exceeds_held");
+   UUID id=UUID.randomUUID();String cur=d.get("currency").toString().trim();
+   try{
+    core.jdbc.update("INSERT INTO "+S+"m19_deposit_refunds(cell_id,facility_id,refund_id,deposit_id,account_id,amount_minor,currency,reason,requested_by) VALUES(?,?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,depositId,d.get("account_id"),amount,cur,reason,a.actor());
+   }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("deposit_refund_already_open");}
+   core.event(c,"DEPOSIT_REFUND",id,"REQUESTED",null,"REQUESTED","m19.deposit_refund.requested",
+    Map.of("depositId",depositId.toString(),"accountId",d.get("account_id").toString(),"amountMinor",amount,"currency",cur));
+   return Map.of("refundId",id.toString(),"status","REQUESTED","version",1);
+  });
+ }
+ /** POST deposit-refunds/{id}/decision {decision: APPROVE|REJECT, note?, expectedVersion?}: never by the person who asked. */
+ public Map<String,Object> decideRefund(Cmd c,UUID refundId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
+  Body b=Body.of(raw,"decision","note","expectedVersion");
+  String d=b.text("decision",8);
+  if(!d.equals("APPROVE")&&!d.equals("REJECT"))throw BillingException.bad("invalid_decision");
+  String note=b.optText("note",240);
+  if(d.equals("REJECT")&&note==null)throw BillingException.bad("reason_required");
+  return core.command(c,BillingCore.fingerprint("deposit.refund.decide","id",refundId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> r=lockRefund(a,refundId);expected(b,r);
+   if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
+   if(a.actor().equals(r.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   String next=d.equals("APPROVE")?"APPROVED":"REJECTED";
+   core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
+    next,a.actor(),note,a.cell(),a.facility(),refundId);
+   core.event(c,"DEPOSIT_REFUND",refundId,d,"REQUESTED",next,"m19.deposit_refund."+next.toLowerCase(Locale.ROOT),Map.of("depositId",r.get("deposit_id").toString()));
+   return Map.of("refundId",refundId.toString(),"status",next,"version",n(r.get("version"))+1);
+  });
+ }
+ /** POST deposit-refunds/{id}/settle {settlementRef}: the cashier pays out an APPROVED refund through the deposit's own payment method. */
+ public Map<String,Object> settleRefund(Cmd c,UUID refundId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"settlementRef","expectedVersion");
+  String ref=b.text("settlementRef",160);
+  return core.command(c,BillingCore.fingerprint("deposit.refund.settle","id",refundId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> r=lockRefund(a,refundId);expected(b,r);
+   if(!"APPROVED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
+   UUID depositId=(UUID)r.get("deposit_id");
+   Map<String,Object> d=lockDeposit(a,depositId);
+   long amount=n(r.get("amount_minor"));
+   if(n(d.get("amount_minor"))-n(d.get("applied_minor"))-n(d.get("refunded_minor"))<amount)throw BillingException.conflict("deposit_amount_exceeds_held");
+   List<Map<String,Object>> tt=core.jdbc.queryForList("SELECT * FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a.cell(),a.facility(),d.get("tender_code"));
+   if(tt.isEmpty())throw BillingException.notConfigured("tender_not_configured");
+   Map<String,Object> t=tt.getFirst();
+   if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.notConfigured("gateway_refund_not_configured");
+   String cur=r.get("currency").toString().trim();
+   UUID shift=null;
+   if("CASH".equals(t.get("kind"))){
+    List<Map<String,Object>> s=core.jdbc.queryForList("SELECT shift_id,currency FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),a.actor());
+    if(s.isEmpty())throw BillingException.conflict("open_shift_required");
+    if(!cur.equals(s.getFirst().get("currency").toString().trim()))throw BillingException.conflict("shift_currency_mismatch");
+    shift=(UUID)s.getFirst().get("shift_id");
+   }
+   UUID journal=core.post(a,"DEPOSIT_REFUND","DEPOSIT_REFUND",refundId,cur,null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),amount,0),new Line((String)t.get("ledger_account_code"),0,amount)));
+   core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status='SETTLED',settled_by=?,settled_at=clock_timestamp(),settlement_ref=?,shift_id=?,journal_id=?,version=version+1 "+
+    "WHERE cell_id=? AND facility_id=? AND refund_id=?",a.actor(),ref,shift,journal,a.cell(),a.facility(),refundId);
+   core.jdbc.update("UPDATE "+S+"m19_folio_deposits SET refunded_minor=refunded_minor+? WHERE cell_id=? AND facility_id=? AND deposit_id=?",amount,a.cell(),a.facility(),depositId);
+   core.event(c,"DEPOSIT_REFUND",refundId,"SETTLED","APPROVED","SETTLED","m19.deposit_refund.settled",
+    Map.of("depositId",depositId.toString(),"accountId",r.get("account_id").toString(),"amountMinor",amount,"currency",cur,"journalId",journal.toString()));
+   return Map.of("refundId",refundId.toString(),"status","SETTLED","journalId",journal.toString());
+  });
+ }
+ /** GET deposit-refunds?status=: newest first, at most 200. */
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
+  a.require("m19:read");
+  if(status!=null&&status.isBlank())status=null;
+  if(status!=null&&!Set.of("REQUESTED","APPROVED","REJECTED","SETTLED").contains(status))throw BillingException.bad("invalid_status");
+  String st=status;
+  return core.scoped(a,()->core.jdbc.queryForList(REFUND_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.refund_id LIMIT 200",
+   a.actor(),a.cell(),a.facility(),st,st));
+ }
+}

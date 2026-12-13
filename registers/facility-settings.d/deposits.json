@@ -1,0 +1,27 @@
+[
+ {
+  "key": "account_close_requires_deposits_settled",
+  "module": "M19",
+  "labelEn": "Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
+  "labelFr": "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Usual cash-office practice (SYSCOHADA 4191 customer advances): money a patient left on deposit is applied to the bill or refunded before the account is closed, so it never stays forgotten in 4191. A hospital that settles deposits in a later batch can turn it off. Billing review fault 2, 13 December 2026.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=account_close_requires_deposits_settled.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ }
+]
