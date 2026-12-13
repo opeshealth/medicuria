@@ -19,7 +19,7 @@ import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
 import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,type Arrival,type Day,type DayState} from "./reception-kit";
+import {TellButton,NOT_CONNECTED,Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
 import styles from "./office.module.css";
 
@@ -40,7 +40,7 @@ const identifyHref=(a:{arrivalId:string})=>"/workforce?desk=identify&arrival="+e
 /* Wording of the drawing (4-reception.html, 13 December 2026: "My work", Arrivals, Check-in points, Patient phone, Waiting room screen), with the French. */
 const TEXT={
  en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not available yet",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not available yet",notConnected:"Not connected to the hospital system yet: nothing was saved.",
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
@@ -65,7 +65,7 @@ const TEXT={
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Pas encore disponible",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Pas encore disponible",notConnected:"Pas encore relié au système de l’hôpital : rien n’a été enregistré.",
   toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
   desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
@@ -266,7 +266,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
        <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {showTime(a.recordedAt,{part:"time"})}</td>
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
-         :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
+         :<TellButton icon={IdCard} label={t.confirm} message={t.denied} primary/>)
         :<NotYet icon={Banknote} label={t.cashierConfirmed} t={t} data="cashier-confirmed" primary/>}</td>
       </tr>)}</tbody></table>}
    </Box>
@@ -308,9 +308,8 @@ function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:Rea
  </section>;
 }
 /** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
-function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
- return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-reception-action={data} data-not-available>
-  <I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
+function NotYet({icon,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
+ return <TellButton icon={icon} label={label} message={t.notConnected} primary={primary} data={data}/>;
 }
 function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:ReactNode;href?:string;onOpen?:()=>void}){
  const body=<><span>{title}<small>{sub}</small></span><b>{right}</b></>;
@@ -319,7 +318,7 @@ function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:React
  return <div className={styles.rxLine}>{body}</div>;
 }
 function ActionLink({href,icon:I,data,children}:{href?:string;icon:LucideIcon;data:string;children:ReactNode}){
- if(!href)return <button type="button" className="button-secondary" disabled data-reception-action={data}><I aria-hidden="true"/><span>{children}</span></button>;
+ if(!href)return <TellButton icon={I} label={String(children)} message={NOT_CONNECTED.en+" / "+NOT_CONNECTED.fr} data={data}/>;
  return <Link href={href} className="button-secondary" data-reception-action={data} onClick={e=>workspaceNavigationIntent(e,href)}><I aria-hidden="true"/><span>{children}</span></Link>;
 }
 /** One count tile as drawn (kpis()): round icon, label over the number over a note. An unknown count shows "—" and why, never 0. */
@@ -358,7 +357,7 @@ function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promi
   if(!r.ok)setError(r.status===409?w.stale:r.status===403?w.forbidden:w.unknown);
   await load();
  }
- const off=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return <button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.denied})</span></button>;};
+ const off=(icon:LucideIcon,label:string,data:string)=><TellButton icon={icon} label={label} message={t.denied} data={data}/>;
  if(mode&&manage)return <div className={styles.rxHome} data-reception-home data-reception-view="points">
   <Head icon={QrCode} title={mode.edit?w.editPoint:w.newPoint} sub={mode.edit?(lang==="fr"?mode.edit.nameFr:mode.edit.nameEn):w.fiveSteps}
    acts={<button type="button" className="button-secondary" onClick={()=>setMode(null)}><X aria-hidden="true"/><span>{w.cancel}</span></button>}/>
@@ -370,7 +369,7 @@ function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promi
  const shown=chip==="all"?found:found.filter(p=>p.active===(chip==="open"));
  return <div className={styles.rxHome} data-reception-home data-reception-view="points">
   <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={manage?<button type="button" className="button-primary" onClick={()=>{setSaved("");setMode({});}} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>
-   :<button type="button" className="button-primary" disabled title={t.denied} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span><span className="visually-hidden"> ({t.denied})</span></button>}/>
+   :<TellButton icon={Plus} label={t.newPoint} message={t.denied} primary data="point-new"/>}/>
   {saved&&<Note icon={Check} tone="ok" role="status">{saved}</Note>}
   {error&&<p className={styles.rxError} role="alert">{error}</p>}
   {points.kind!=="ready"?<section className={styles.rxCard}><Problem text={points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied} retry={points.kind==="failed"?()=>void load():undefined} t={t}/></section>
@@ -427,7 +426,7 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
  const printable=p.active&&!!p.qrToken;
  const adminAct=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return admin
   ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
-  :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
+  :<TellButton icon={I} label={label} message={t.denied} data={data}/>;};
  return <tr data-point={p.pointId}>
   <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small className={styles.rxSmall}>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
   <td data-label={t.place}>{where||t.notSet}</td>
@@ -510,5 +509,5 @@ function ResumeButton({label}:{label:string}){
  useEffect(()=>{try{setPage(sessionStorage.getItem("medicuria.reception.resume"));}catch{/* storage refused */}},[]);
  const href=page?receptionViewHref(page as Parameters<typeof receptionViewHref>[0]):"";
  return href?<Link href={href} className="button-secondary" data-reception-action="resume" onClick={e=>workspaceNavigationIntent(e,href)}><History aria-hidden="true"/><span>{label}</span></Link>
-  :<button type="button" className="button-secondary" disabled data-reception-action="resume"><History aria-hidden="true"/><span>{label}</span></button>;
+  :<TellButton icon={History} label={label} data="resume" message="Nothing opened yet in this session. / Rien d’ouvert dans cette session."/>;
 }

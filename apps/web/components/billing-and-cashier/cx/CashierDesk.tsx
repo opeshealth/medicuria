@@ -14,7 +14,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
-import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,c,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,c,useToast,NOT_CONNECTED} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,isToday,listOf,numv,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row} from "./data";
@@ -154,7 +154,7 @@ function DeskExtras({rows,allRead,done}:{rows:Row[];allRead:boolean;done:(m:stri
    fields:[{k:"p",label:w("Patient"),type:"text"},{k:"pre",label:w("Common charge"),type:"select",options:[],optional:true},{k:"cat",label:w("Category"),type:"select",options:CATS.map(k=>({v:k,l:w(k)}))},
     {k:"d",label:w("Description"),type:"text"},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:curs.length===1?str(curs[0].code):undefined},{k:"amt",label:w("Amount"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
-   run:()=>w("Not available yet: the server part is not built")}};
+   run:()=>w(NOT_CONNECTED)}};
  const cats=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=w(catOf(r.orderCategory));m[k]=(m[k]??0)+numv(r.patientDueMinor);return m;},{})).sort((a,b)=>b[1]-a[1]);
  const cur=str(rows[0]?.currency);
  return <>

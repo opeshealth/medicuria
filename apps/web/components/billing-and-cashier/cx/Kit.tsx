@@ -11,11 +11,25 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Search
 import c from "./cx.module.css";
 import {useW} from "./words";
 
+/** owner order 14 Dec: every drawn control is on. A reason that says no service keeps it yet ("missing") lets the form run on screen and its
+ *  final step says it is not connected; a field that is read from the service stays read-only. Any other reason (the job's permission,
+ *  "nobody approves their own request") is shown in words when pressed: nothing is called, so the money rules stay. */
+export const NOT_CONNECTED="Not connected to the hospital system yet: nothing was saved.";
+const MISSING=/^(Not available yet|Not recorded yet|Not kept yet|Pas encore)/;
+const READ_ONLY=/^(Taken from|Read from|Repris de|Lu depuis)/;
+export const missing=(r?:string)=>!!r&&MISSING.test(r);
 export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).map(n=>c[n as string]??n).join(" ");
 export {c};
 
 /** A drawn button: button-primary for the main step ("p"), button-secondary otherwise. A disabled one says why to screen readers. */
-export function Btn({label,icon,kind,onClick,disabled,reason,pressed,cls,type="button"}:{label:string;icon?:ReactNode;kind?:"p"|"";onClick?:()=>void;disabled?:boolean;reason?:string;pressed?:boolean;cls?:string;type?:"button"|"submit"}){
+/** A drawn button that is off for a reason is still on (owner order 14 Dec): pressing it says the reason, or "not connected" when no service
+ *  keeps it yet. Nothing is called, so permissions and "nobody approves their own request" stay. Busy and paging stops stay real stops. */
+export function Btn(p:{label:string;icon?:ReactNode;kind?:"p"|"";onClick?:()=>void;disabled?:boolean;reason?:string;pressed?:boolean;cls?:string;type?:"button"|"submit"}){
+ const w=useW();const [said,setSaid]=useState(false);
+ if(!(p.disabled&&p.reason&&p.type!=="submit"&&!/page$/.test(p.reason)&&!/^(This is the|C'est la)/.test(p.reason)))return <BtnBase {...p}/>;
+ return <><BtnBase {...p} disabled={false} reason={undefined} onClick={()=>setSaid(true)}/>{said&&<span role="status" ><Note>{missing(p.reason)?w(NOT_CONNECTED):p.reason}</Note></span>}</>;
+}
+function BtnBase({label,icon,kind,onClick,disabled,reason,pressed,cls,type="button"}:{label:string;icon?:ReactNode;kind?:"p"|"";onClick?:()=>void;disabled?:boolean;reason?:string;pressed?:boolean;cls?:string;type?:"button"|"submit"}){
  const id=useRef("cxr"+Math.random().toString(36).slice(2,9)).current;
  return <button type={type} className={(kind==="p"?"button-primary":"button-secondary")+(cls?" "+cls:"")} onClick={onClick} disabled={disabled} aria-pressed={pressed} aria-describedby={disabled&&reason?id:undefined} title={disabled&&reason?reason:undefined}>
   {icon}<span>{label}</span>{disabled&&reason&&<span id={id} className={c.sr}>{reason}</span>}</button>;
@@ -77,14 +91,14 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  const defs=d.fields.map(f=>f.k+"="+(f.def??"")).join("|");
  useEffect(()=>{setV(o=>{const n={...o};for(const f of d.fields)if(f.def!==undefined&&(o[f.k]===""||o[f.k]===undefined))n[f.k]=f.def;return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
  const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n);return n;});};
- const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;}return "";};
- const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
+ const required=()=>{for(const f of d.fields){if(f.optional||(f.disabled&&READ_ONLY.test(f.disabled)))continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;}return "";};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}if(d.disabled){setErr(missing(d.disabled)?w(NOT_CONNECTED):d.disabled);return;}setBusy(true);
   try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
  const id=(k:string)=>"f_"+k;
  return <form className={c["cx-form"]} onSubmit={submit} noValidate>
   <h3>{d.title}</h3>{d.info&&<Note>{d.info}</Note>}
   <div className={c["cx-fields"]}>{d.fields.map(f=>{
-   const dis=!!f.disabled||!!d.disabled;const reason=f.disabled||d.disabled;
+   const reason=f.disabled&&READ_ONLY.test(f.disabled)?f.disabled:undefined;const dis=!!reason;
    const desc=dis&&reason?id(f.k)+"-why":undefined;
    const why=desc?<span id={desc} className={c.sr}>{reason}</span>:null;
    if(f.type==="select")return <label key={f.k} className={f.wide?c.w:undefined}>{f.label}<select id={id(f.k)} className={c.in} value={v[f.k]??""} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{why}</label>;
@@ -96,17 +110,19 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
     value={v[f.k]??""} onChange={e=>set(f.k,e.target.value)}/>{why}</label>;})}</div>
   {d.live?.(v)}
   {err&&<Note tone="urg">{err}</Note>}
-  <div className={cx("cx-row","end")}><Btn label={w("Cancel")} icon={<X aria-hidden="true"/>} onClick={onCancel}/><Btn type="submit" kind="p" label={busy?w("Working…"):d.ok} icon={d.icon} disabled={busy||!!d.disabled} reason={d.disabled}/></div>
+  <div className={cx("cx-row","end")}><Btn label={w("Cancel")} icon={<X aria-hidden="true"/>} onClick={onCancel}/><Btn type="submit" kind="p" label={busy?w("Working…"):d.ok} icon={d.icon} disabled={busy}/></div>
  </form>;
 }
 
 /** The drawn row of action buttons; the chosen one opens its form below (same engine for every workflow). */
 export type Act={id:string;label:string;icon:ReactNode;kind?:"p";form?:FormDef;onClick?:()=>void;disabled?:string};
 export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undefined)[];open:string|null;setOpen:(id:string|null)=>void;onDone:(msg:string)=>void}){
- const list=items.filter(Boolean) as Act[];const cur=list.find(a=>a.id===open&&a.form);
+ const w=useW();const [said,setSaid]=useState<{id:string;text:string}|null>(null);
+ const list=(items.filter(Boolean) as Act[]).map(a=>a.disabled&&a.form?{...a,form:{...a.form,disabled:a.form.disabled??a.disabled}}:a);const cur=list.find(a=>a.id===open&&a.form);
  if(!list.length)return null;
  return <><div className={c["cx-row"]}>{list.map(a=><Btn key={a.id} label={a.label} icon={a.icon} kind={open===a.id||a.kind==="p"?"p":""} pressed={a.form?open===a.id:undefined}
-  disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id?null:a.id);}}/>)}</div>
+  onClick={()=>{setSaid(null);if(a.disabled&&!a.form){setSaid({id:a.id,text:missing(a.disabled)?w(NOT_CONNECTED):a.disabled});return;}if(a.onClick)a.onClick();else setOpen(open===a.id?null:a.id);}}/>)}</div>
+  {said&&<div role="status"><Note>{said.text}</Note></div>}
   {cur?.form&&<Form key={cur.id} d={cur.form} onCancel={()=>setOpen(null)} onDone={m=>{setOpen(null);onDone(m);}}/>}</>;
 }
 

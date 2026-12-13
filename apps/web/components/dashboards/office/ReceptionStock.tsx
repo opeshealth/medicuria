@@ -2,7 +2,7 @@
 import {useRef,useState} from "react";
 import {Eye,Package,Plus,Printer,Redo2,Save,Send,X} from "lucide-react";
 import {uuidV4} from "../../../lib/uuid";
-import {Card,Field,Head,Kv,List,Pill,Problem,Row,postJson,useRead,type Col} from "./reception-kit";
+import {TellButton,NOT_CONNECTED,Card,Field,Head,Kv,List,Pill,Problem,Row,postJson,useRead,type Col} from "./reception-kit";
 import {SheetButton,type Sheet} from "./ReceptionOutputs";
 import styles from "./office.module.css";
 
@@ -59,7 +59,7 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
  }
  const sheet=(i:Item)=>(l:Lang):Sheet=>({title:W[l].title,file:"stock-request-"+i.id.slice(0,8),head:[W[l].item,W[l].code,W[l].quantity,W[l].unit,W[l].state,W[l].reason],
   rows:[[title(i),f(i,"sku"),f(i,"quantity"),f(i,"unit"),W[l].st[KEYS.indexOf(i.status)]??i.status,f(i,"description")]]});
- const off=(icon:typeof Save,label:string,why:string)=>{const I=icon;return <button type="button" className="button-secondary" disabled title={why} data-not-available><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({why})</span></button>;};
+ const off=(icon:typeof Save,label:string,_why:string)=><TellButton icon={icon} label={label} message={NOT_CONNECTED[lang]}/>;
  const head=<Head icon={Package} title={t.title} sub={t.sub} acts={form?<button type="button" className="button-secondary" onClick={()=>{setForm(null);setError("");}}><X aria-hidden="true"/><span>{t.back}</span></button>
   :<button type="button" className="button-primary" disabled={!stock.length} title={stock.length?undefined:t.noCatalogue} onClick={()=>{setError("");setForm({code:"",qty:"1",needed:"",priority:0,reason:""});}} data-stock-new><Plus aria-hidden="true"/><span>{t.newRequest}</span></button>}/>;
  const alert=error?<p className={styles.rxError} role="alert">{error}</p>:null;

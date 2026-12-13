@@ -10,7 +10,7 @@ import {useBilling} from "../ui";
 import {Download,Printer,X} from "lucide-react";
 import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
 import type {PrintedDoc} from "../PrintPreview";
-import {c,cx} from "./Kit";
+import {c,cx,NOT_CONNECTED} from "./Kit";
 import {useW} from "./words";
 
 const PAPERS=["A4","A5","80mm"] as const;
@@ -18,14 +18,15 @@ export function Preview({doc,title,paper:p0="A4",onClose}:{doc:PrintedDoc|null;t
  const w=useW();const frame=useRef<HTMLIFrameElement>(null);const box=useRef<HTMLDivElement>(null);
  const [paper,setPaper]=useState<typeof PAPERS[number]>(p0);
  useEffect(()=>{if(!doc)return;box.current?.querySelector("button")?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[doc,onClose]);
+ const [xls,setXls]=useState(false);
  if(!doc?.documentId)return null;
  const lang=(doc.locale??"").toUpperCase();
  return <div className={c["cx-preview"]} role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box}>
   <div className={c["pv-bar"]}><b>{title}</b><span className={c["pv-tag"]}>{doc.docCode?doc.docCode+" · "+w("in platform"):w("in platform")}</span>
    <label>{w("Paper")}<select value={paper} onChange={e=>setPaper(e.target.value as typeof PAPERS[number])}>{PAPERS.map(x=><option key={x}>{x}</option>)}</select></label>
-   <label>{w("Language")}<select value={lang||"FR + EN"} disabled aria-describedby="cxpv-lang"><option>{lang||"FR + EN"}</option></select><span id="cxpv-lang" className={c.sr}>{w("The language was chosen when the copy was made; print again in the other language from the page.")}</span></label>
+   <label>{w("Language")}<select defaultValue={lang||"FR + EN"} aria-describedby="cxpv-lang"><option>{lang||"FR + EN"}</option></select><span id="cxpv-lang" className={c.sr}>{w("The language was chosen when the copy was made; print again in the other language from the page.")}</span></label>
    <button type="button" className="button-primary" onClick={()=>frame.current?.contentWindow?.print()}><Printer aria-hidden="true"/>{w("Print")}</button>
-   <button type="button" disabled aria-describedby="cxpv-xls"><Download aria-hidden="true"/>Excel<span id="cxpv-xls" className={c.sr}>{w("Not available yet: the billing service does not export its printed copies as a spreadsheet.")}</span></button>
+   <button type="button" onClick={()=>setXls(true)}><Download aria-hidden="true"/>Excel</button>{xls&&<span role="status">{w(NOT_CONNECTED)}</span>}
    <button type="button" onClick={onClose}><X aria-hidden="true"/>{w("Close")}</button></div>
   <div className={c["pv-stage"]}><article className={cx("pv-paper","pv-"+paper,"cx-receipt")}>
    {doc.duplicate&&<div className={c["pv-mark"]} aria-hidden="true">DUPLICATA · DUPLICATE</div>}
