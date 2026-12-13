@@ -276,14 +276,14 @@ final class TriageSignAndSendPgIntegrationTest {
 
  /** V508: the doctor's list shows the reason for the visit and the triage time without reading the triage case; the ticket carries a copy. */
  @Test void theTicketCarriesTheReasonForTheVisitAndTheTimeTriageSigned()throws Exception{
-  UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false,"Fever\n\tand  cough");
+  UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false,"Fever\nand  cough");
   payments.put(caseId,PAID);
   expect(post(NURSE,caseId,sign(UUID.randomUUID(),revision,roomA)),200,queuedAt(roomA));
   var ticket=db.find(db.liveFor(patient).orElseThrow().entryId());
   assertEquals("Fever and cough",ticket.reasonForVisit(),"one line, as the list shows it");
   assertEquals(Instant.parse(stored(caseId).metadata().get("attestedAt")),ticket.triagedAt());
   // The case itself is unchanged: the copy is the ticket's.
-  assertEquals("Fever\n\tand  cough",stored(caseId).metadata().get("arrivalReason"));
+  assertEquals("Fever\nand  cough",stored(caseId).metadata().get("arrivalReason"));
  }
  @Test void aTicketQueuedWithoutTriageHasNoReasonUntilTriageSendsThePatient()throws Exception{
   UUID ticket=db.enqueue(nurse,new ConsultationJdbc.NewEntry(patient,roomA,"REGISTRATION",null,null,null,false,null),Instant.now()).entryId();

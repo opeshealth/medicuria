@@ -52,7 +52,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 
 /* Not enough room for five columns with their full words (about 850px in French): every patient becomes a labelled card
    (the list pattern's phone layout, applied by the room available). */
-@container (max-width:40rem){
+@container (max-width:48rem){
  .zone table.table,.zone table.table tbody,.zone table.table tbody tr,.zone table.table tbody td{display:block}
  .zone table.table{margin-block:0}
  .zone table.table thead{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:clip;white-space:nowrap}
@@ -67,7 +67,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 }
 /* Between a phone and a full table (a tablet, or a laptop beside the sidebar): the card keeps the name on top, sets waiting time,
    priority and status side by side with their labels above, and the actions on one line under them. */
-@container (min-width:30.01rem) and (max-width:40rem){
+@container (min-width:30.01rem) and (max-width:48rem){
  .zone table.table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--space-1);align-items:start}
  .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{grid-template-columns:minmax(0,1fr);gap:var(--space-1);align-content:start;align-items:start}
  .zone table.table tbody tr td[data-primary],.zone table.table tbody tr td[data-action]{grid-column:1/-1}
@@ -84,11 +84,13 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 /* Drawing 2026-12-13: a row number, the "More" menu of a row and the pages of the list. */
 table.table thead th[data-number],table.table tbody td[data-number]{inline-size:1%;white-space:nowrap}
 .number{font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
-.moreBox{display:grid;justify-items:end;gap:var(--space-1)}
+/* The menu floats beside its More button, over this row's main action: opening or closing it moves no row, and it never covers
+   another row's More button, so a press on the next row's More lands where it was aimed. */
+.moreBox{position:relative;display:grid;justify-items:end;gap:var(--space-1)}
 /* The menu opens in the row, under its button (the list scrolls sideways on narrow screens, so a floating menu would be cut off there).
    Flat, with the card border; its buttons stack, each with its icon and words. */
-.menu{display:grid;gap:var(--space-1);min-inline-size:max-content;padding:var(--space-2);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
+.menu{position:absolute;inset-block-start:0;inset-inline-end:calc(100% + var(--space-1));z-index:var(--layer-menu);display:grid;gap:var(--space-1);min-inline-size:max-content;padding:var(--space-2);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
 .menu.menu>button{justify-content:flex-start;white-space:nowrap;padding-inline:var(--space-3)}
 .pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-width:0}
-@container (max-width:30rem){.zone .moreBox{flex:1 1 auto;justify-items:stretch}.zone .menu{min-inline-size:0}}
+@container (max-width:30rem){.zone .moreBox{flex:1 1 auto;justify-items:stretch}.zone .menu{position:static;min-inline-size:0}}
 @media(forced-colors:active){.menu{border-color:CanvasText}}
