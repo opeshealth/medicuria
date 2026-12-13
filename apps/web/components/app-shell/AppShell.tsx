@@ -74,7 +74,8 @@ type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?
  * bar: a drawing's own top bar (pharmacy drawing): the white logo on a full-height sidebar, a wide search with a barcode button, the bell, a hospital
  * button and the person; language, lock and server state are in the account menu. Words and switches only: they grant nothing. */
 type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospitalPicker?:boolean;sideLogo?:boolean};
-type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[]};
+// <total-pharmacy-lab> allAreas:false hides "All work areas" (a drawing with no such link: pharmacy, laboratory); role names the drawn sidebar for its copied CSS.
+type DrawnMenu={allAreas?:boolean;role?:string;home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[]};
 const DRAWN=(roleNav as unknown as {drawn?:Record<string,DrawnMenu|string>}).drawn??{};
 const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;const own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];return own&&typeof own==="object"?own:null;};
 /** The drawings' Tabler icons drawn with their Lucide counterparts (Lucide only, one stroke width). */
@@ -562,7 +563,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  </nav>;
  const showAreas=drawn?allAreasOpen:!useRoleMenu||allAreasOpen;
  // Pages the drawn sidebar does not list stay reachable: All work areas (account menu) opens the work areas under the drawn menu; search finds them too.
- const canListAreas=workAreas.length>0||programmes&&roleArea!=="programmes";
+ // <total-pharmacy-lab> a drawn menu without "All work areas" lists no other work area (owner, 13 Dec 2026: nothing the drawing lacks).
+ const canListAreas=(workAreas.length>0||programmes&&roleArea!=="programmes")&&drawn?.allAreas!==false;
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
@@ -570,7 +572,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const offlineHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M38)?SCREEN_INDEX.get("M38-S01")?.route??null:null;
  // Icon rail (1024 to 1279 px): the focused or hovered row's label shows as a tooltip beside the rail; this records where the row is.
  const placeRailTip=(event:{target:EventTarget})=>{const row=(event.target as HTMLElement).closest?.("a,button");if(row instanceof HTMLElement){const box=row.getBoundingClientRect();row.style.setProperty("--tip-top",(box.top+box.height/2)+"px");}};
- return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} data-drawn-bar={drawnBar?"":undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
+ return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} data-drawn-bar={drawnBar?"":undefined} data-drawn-role={drawn?.role} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} idleMinutes={lockSettings?.idleMinutes??null}
    onUnlocked={()=>{setLocked(false);try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
    onSignedOut={()=>{forgetSession();try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}

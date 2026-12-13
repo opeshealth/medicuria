@@ -30,8 +30,6 @@ import {LAB_TEXT,asCode,plainCode,type Lang} from "./lab-text";
 import {LabContext,LabFlow,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrderTask,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
 import {BenchWorklist,Collection,Entry,Receipt} from "./LabSpecimenSteps";
 import {Critical,ReportScreen,Verification} from "./LabResultSteps";
-import {LabDrawnPage} from "./LabDrawnPages";
-import {LAB_PAGE_TEXT,type LabPage} from "./lab-pages-text";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
@@ -48,10 +46,9 @@ const DRAWN:Record<Screen,{sub:"samples"|"bench"|"results";step:number}>={
  "M11-S05":{sub:"bench",step:3},"M11-S06":{sub:"bench",step:3},"M11-S07":{sub:"results",step:4},"M11-S08":{sub:"results",step:4},"M11-S09":{sub:"results",step:5},
 };
 
-/** `view="settings"` mounts the laboratory settings on their own, for an administrator page.
- * `page` mounts one of the drawing's other laboratory pages (test catalog, quality control, equipment, reagents, reports, team, settings,
- * stock requests) in the same frame: same connection, refusal states and messages; no flow steps, as drawn. */
-export function LabWorkbench({screen="M11-S01",view:given,page}:{screen?:Screen;view?:"settings";page?:LabPage}){
+/** `view="settings"` mounts the laboratory settings on their own, for an administrator page. The drawn laboratory pages have their own
+ * frame (components/lab/drawn/LabDrawnFrame.tsx); this workbench serves the roles without a drawing. */
+export function LabWorkbench({screen="M11-S01",view:given}:{screen?:Screen;view?:"settings"}){
  // The menu opens the settings at ?view=settings (audit W5-10); the page itself has no Settings button, so it never repeats the sidebar.
  const address=useSearchParams();
  const view:"settings"|undefined=given??(address?.get("view")==="settings"?"settings":undefined);
@@ -98,25 +95,25 @@ export function LabWorkbench({screen="M11-S01",view:given,page}:{screen?:Screen;
  },[]);
  const openSettings=useCallback(()=>{setNotice(null);setSettings(true);},[]);
  const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm:ask,openSettings}),[lang,t,busy,get,post,ask,openSettings]);
- const onOrders=!page&&screen==="M11-S01";
+ const onOrders=screen==="M11-S01";
  // The drawn Results page stands on the "Validate" step of the six-step flow, like the verification screen; the other drawn pages show no flow.
  // On Samples (M11-S01) and Worklist (M11-S05) the drawing puts the flow under the chip row, so those lists show it there.
- const flowStep=settings?null:page==="results"?DRAWN["M11-S07"].step:page||screen==="M11-S01"||screen==="M11-S05"?null:DRAWN[screen].step;
+ const flowStep=settings||screen==="M11-S01"||screen==="M11-S05"?null:DRAWN[screen].step;
  return <LabContext.Provider value={lab}>
-  <section className={css.root} lang={lang} data-testid={"lab-"+(page??screen)} data-real-screen-id={page?undefined:screen} data-lab-page={page}>
-   <header className={css.head}><div className={css.drawnHead}><h1>{page?LAB_PAGE_TEXT[lang].title[page]:settings?t.settingsTitle:t.names[screen]}</h1><p className={css.drawnSub}>{page?LAB_PAGE_TEXT[lang].sub[page]:t.drawnSub[settings?"settings":DRAWN[screen].sub]}</p></div>
+  <section className={css.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
+   <header className={css.head}><div className={css.drawnHead}><h1>{settings?t.settingsTitle:t.names[screen]}</h1><p className={css.drawnSub}>{t.drawnSub[settings?"settings":DRAWN[screen].sub]}</p></div>
     <div className={css.headActions}>
      <OutsideShell><label className={css.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
     </div>
    </header>
-   {!page&&!settings&&screen==="M11-S08"&&<p className={css.drawnWarn} role="note"><Phone aria-hidden="true"/><span>{t.criticalTell}</span></p>}
+   {!settings&&screen==="M11-S08"&&<p className={css.drawnWarn} role="note"><Phone aria-hidden="true"/><span>{t.criticalTell}</span></p>}
    {flowStep!==null&&<ol className={css.drawnSteps} aria-label={t.flowLabel}>{t.flowSteps.map((name,i)=>{const step=flowStep;
     return <li key={name} data-state={i<step?"done":i===step?"now":undefined} aria-current={i===step?"step":undefined}>{name}{i<step&&<span className="visually-hidden"> ({t.flowDone})</span>}</li>;})}</ol>}
    <div className={css.messages} aria-live="polite">{notice&&<p className={css.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
    {blocked&&<div role="alert"><StateMessage kind={blocked==="signin"?"login":blocked==="denied"?"denied":"unavailable"} title={t.blocked[blocked][0]} message={t.blocked[blocked][1]}
     action={<button type="button" className={css.secondary} onClick={()=>{setBlocked("");setNotice(null);}}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
    {!blocked&&<fieldset className={css.work} disabled={busy} aria-busy={busy}>
-    {page?<LabDrawnPage page={page}/>:settings?<LabSettings lang={lang} get={get} post={post} busy={busy} confirm={ask}/>:<>
+    {settings?<LabSettings lang={lang} get={get} post={post} busy={busy} confirm={ask}/>:<>
      {onOrders&&<><Orders/><ExpectedResultWorklist lang={lang}/></>}
      {screen==="M11-S02"&&<Request/>}
      {screen==="M11-S03"&&<Collection/>}

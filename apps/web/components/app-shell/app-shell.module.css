@@ -391,3 +391,24 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .barScan{min-width:var(--space-8);min-height:var(--space-8)}
  .shell[data-drawn-bar] .tools{margin-left:auto;padding-left:0}
 }
+/* <total-pharmacy-lab> The pharmacist's and the laboratory's sidebars, copied from their drawings (owner, 13 Dec 2026: "copy the styling from the HTML").
+   5-pharmacy.html: side 258px #073656; .nav left 17px, 241px x 43px, radius 7px, 15px/500, icon 26px at 14px, label at 61px; .nav.on #1F6F94;
+   section titles 12.5px, letter-spacing 1px, #C3D2E0. 6-laboratory.html: .side 185px; .nav 177px x 56px, margin 0 0 6px, gap 16px, padding 0 10px 0 24px,
+   14px/500, line-height 1.25, radius 0 8px 8px 0, icon 25px; .nav.on #1F6F94. Desktop only (from 1280px, where the drawn sidebar is shown in full). */
+@media(min-width:1280px){
+ .shell[data-drawn-role="pharmacy"]{--side-width:258px}
+ .shell[data-drawn-role="pharmacy"] .sidebar{padding:10px 0 10px 17px;background:var(--sidebar-bg)}
+ .shell[data-drawn-role="pharmacy"] .sidebar ul{gap:2px}
+ .shell[data-drawn-role="pharmacy"] .sidebar a{height:43px;padding:0 0 0 14px;gap:21px;border-radius:7px;font-size:15px;font-weight:500;color:var(--sidebar-fg)}
+ .shell[data-drawn-role="pharmacy"] .sidebar a[aria-current="page"]{background:var(--nav-selected);font-weight:500}
+ .shell[data-drawn-role="pharmacy"] .sidebar a:hover{background:var(--nav-selected)}
+ .shell[data-drawn-role="pharmacy"] .sidebar svg{width:26px;height:26px}
+ .shell[data-drawn-role="pharmacy"] .sideLabel{margin:0 0 3px 12px;border-bottom:0;font-size:12.5px;font-weight:400;letter-spacing:1px;color:var(--sidebar-muted)}
+ .shell[data-drawn-role="laboratory"]{--side-width:185px}
+ .shell[data-drawn-role="laboratory"] .sidebar{padding:0;background:var(--sidebar-bg)}
+ .shell[data-drawn-role="laboratory"] .sidebar ul{gap:6px}
+ .shell[data-drawn-role="laboratory"] .sidebar a{width:177px;height:56px;padding:0 10px 0 24px;gap:16px;border-radius:0 8px 8px 0;font-size:14px;font-weight:500;line-height:1.25;white-space:normal;color:var(--sidebar-fg)}
+ .shell[data-drawn-role="laboratory"] .sidebar a[aria-current="page"],.shell[data-drawn-role="laboratory"] .sidebar a:hover{background:var(--nav-selected);font-weight:500}
+ .shell[data-drawn-role="laboratory"] .sidebar svg{width:25px;height:25px}
+}
+/* </total-pharmacy-lab> */
