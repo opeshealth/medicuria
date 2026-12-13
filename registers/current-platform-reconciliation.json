@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T02:09:07+00:00",
-  "mainShaInspected": "996d567942ad75aafdb5863a1b1f5eeb03666aee",
+  "generatedAtUtc": "2026-12-13T02:49:58+00:00",
+  "mainShaInspected": "9f1ce23875b5627d4f110d545afa61d213d3f6c8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,20 +225,11 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 643,
-      "title": "Patient sex is male or female only",
-      "head": "505ca61aaa96a217a8bf26f780cf3164ead37ea4",
-      "branch": "claude/sex-male-female-only",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 19,
+      "codeSignals": 20,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
@@ -250,8 +241,8 @@
         "services/clinical-core/db/migration/V207__m01_identity_proof_revocation.sql",
         "services/clinical-core/db/migration/V211__m01_administrative_sex.sql",
         "services/clinical-core/db/migration/V489__m01_occupation_attribute.sql",
-        "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql"
+        "services/clinical-core/db/migration/V505__m01_administrative_sex_two_values.sql",
+        "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -807,7 +798,7 @@
     },
     {
       "id": "M29",
-      "codeSignals": 7,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
@@ -815,7 +806,8 @@
         "services/operations-core/db/migration/V219__m29_facility_profile_city_seal.sql",
         "services/operations-core/db/migration/V498__m29_hospital_areas_setting.sql",
         "services/operations-core/db/migration/V503__m29_emergency_status_setting.sql",
-        "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql"
+        "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql",
+        "services/operations-core/db/migration/V510__m29_casualty_sex_two_values.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
