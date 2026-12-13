@@ -5,8 +5,8 @@ import {resolveScreenId,isNavigableStatus} from "../apps/web/lib/app-shell/navig
 const read=p=>readFileSync(p,"utf8");
 const catalog=JSON.parse(read("apps/web/lib/app-shell/catalog.json"));
 const screens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
-// 261 canonical screens plus the later registered ones (M19-S08, M20-S07 and the screens the registers added since): 272 in all.
-const TOTAL=272;
+// 261 canonical screens plus the later registered ones (M19-S08, M20-S07, the ward round M04-S08 and the screens the registers added since): 273 in all.
+const TOTAL=273;
 test("every screen ID has its own stable and distinct navigation destination",()=>{
  assert.equal(screens.length,TOTAL);
  assert.equal(new Set(screens.map(s=>s.id)).size,TOTAL);

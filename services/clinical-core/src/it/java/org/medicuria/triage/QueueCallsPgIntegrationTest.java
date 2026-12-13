@@ -35,6 +35,22 @@ final class QueueCallsPgIntegrationTest {
   }
  }
 
+ @Test void blockAndFloorAreSetWithTheDoorAndKeptWhenNotSent() throws Exception {
+  int revision=db.point(point).orElseThrow().revision();
+  assertEquals(revision+1,calls.setPlace(staff,point,revision,"3B",Optional.of("B"),Optional.of("2"),start));
+  var p=calls.points().stream().filter(x->x.pointId().equals(point)).findFirst().orElseThrow();
+  assertEquals("3B",p.door());assertEquals("B",p.block());assertEquals("2",p.floor());
+  // The door alone keeps block and floor; an empty value clears one; the display carries them, with no patient detail.
+  assertEquals(revision+2,calls.setDoor(staff,point,revision+1,"4",start));
+  p=calls.points().stream().filter(x->x.pointId().equals(point)).findFirst().orElseThrow();
+  assertEquals("4",p.door());assertEquals("B",p.block());assertEquals("2",p.floor());
+  assertEquals(revision+3,calls.setPlace(staff,point,revision+2,"4",null,Optional.empty(),start));
+  assertNull(calls.display(point,start).point().floor());assertEquals("B",calls.display(point,start).point().block());
+  assertThrows(IllegalArgumentException.class,()->calls.setPlace(staff,point,revision+3,"4",Optional.of("<b>"),null,start));
+  assertThrows(ConsultationJdbc.Refused.class,()->calls.setPlace(staff,point,revision,"4",Optional.of("C"),null,start));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='point.place_set' AND reason='door=3B; block=B; floor=2'",point));
+ }
+
  @Test void doctorsCallsRecordTheDoorAndOnlyRealCallsTellThePatient() throws Exception {
   int revision=db.point(point).orElseThrow().revision();
   assertEquals(revision+1,calls.setDoor(staff,point,revision,"3B",start));

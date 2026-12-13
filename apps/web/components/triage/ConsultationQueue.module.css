@@ -1,82 +1,175 @@
-/* Doctor consultation queue: the platform list pattern (globals.css list-rows). One separate strip per patient with labelled columns;
-   every action shows an icon and its words. Flat; tokens only. The layout follows the room the list really has (a container query),
-   not the window: beside the sidebar a 1024px window leaves the list about 700px. Global class names are never written here:
-   in a module sheet they would be renamed. */
-.card{display:grid;gap:var(--space-3);min-width:0;padding:var(--space-4);background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card)}
-.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-width:0}
-.head h2{display:flex;align-items:center;gap:var(--space-2);min-width:0;margin:0;text-wrap:balance}
-.head h2 svg{width:var(--icon-md);height:var(--icon-md);flex:none;color:var(--brand)}
-/* What the last action did. The line is always there, so nothing below moves when it speaks. */
-.status{margin:0;min-block-size:var(--lh-body);font-weight:600;overflow-wrap:break-word}
+/* "Patient queue" of the doctor's home, copied from the owner's approved drawing FINAL-doctor.html (13 Dec 2026): the drawn rules are used as
+   written, renamed only. Colours are tokens of the same value (#073656 --navy, #D9E0E7 --border, #CBD2D5 --border-strong, #F3F5F7 --surface-subtle,
+   #FDECEC --danger-bg, #B42318 --danger, #0B3A7E --link-strong, #0A4A72 --navy-hover-drawn, #526174 --muted, #172B4D --text, #E8F0FE --selected-bg).
+   The table is the platform's patient list (globals.css table.list-rows) as the drawing uses it. Global class names are never written here. */
+/* Drawn card: white, 1px border, radius 9, padding 14. */
+.card{position:relative;display:block;min-width:0;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:9px;font-size:16px;line-height:normal;color:var(--text)}
+/* Drawn head: the title (18px bold navy, the people icon 10px before it) and, at the right, the day button; 10px under them. */
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin-bottom:10px}
+.head h2{display:flex;align-items:center;gap:10px;min-width:0;margin:0;font-size:18px;font-weight:700;line-height:normal;color:var(--navy);white-space:nowrap}
+.head h2 svg{width:18px;height:18px;flex:none}
+/* What the last action did. Between the title and the day button, so nothing below moves when it speaks. */
+.status{flex:1 1 auto;min-width:0;margin:0;font-size:13.5px;font-weight:600;text-align:end;overflow-wrap:break-word}
+.status:empty{flex-basis:0}
 .status:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.panel{display:grid;gap:var(--space-3);min-width:0}
-.note{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;padding:var(--space-3);background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);border-radius:var(--radius-card)}
+.states,.card>[data-kind]{display:grid;gap:8px;margin:0 0 10px}
+.card>[data-kind]{display:flex}
+.panel>[data-kind]{margin-bottom:8px}
+/* Drawn tabs: 6px apart, 8px above the list; each 35px, 0 16px, radius 6, 14px medium, a 1px border; the selected one navy, white, bold.
+   The stethoscope and the report icons are 1.15em, 6px before the words. */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-width:0}
+.tab{display:inline-flex;align-items:center;gap:0;height:35px;min-height:0;padding:0 16px;border:1px solid var(--border);border-radius:6px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:500;line-height:normal;white-space:nowrap;cursor:pointer}
+.tab:hover{background:var(--surface-subtle)}
+.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
+.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabIcon{width:1.15em;height:1.15em;flex:none;margin-right:6px}
+.panel{display:grid;gap:0;min-width:0}
+.panel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.note{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px;padding:12px;background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);border-radius:var(--radius-card)}
 .note svg{width:var(--icon-md);height:var(--icon-md);flex:none;margin-block-start:2px}
-.hint{margin:0;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
+.hint{margin:0 0 8px;color:var(--muted);font-size:12.5px;line-height:1.3;font-weight:400}
 .nowrap{white-space:nowrap}
-.zone{display:grid;gap:var(--space-2);min-width:0;container-type:inline-size}
+.zone{display:grid;gap:8px;min-width:0;container-type:inline-size}
+.zone>div:has(>table){overflow-x:auto}
 /* "The queue has changed": it comes after the list and stays at the bottom of the window, so no row moves when it appears. */
-.listBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-width:0}
-.listBar p{display:flex;align-items:flex-start;gap:var(--space-2);min-width:0;margin:0;font-weight:600;overflow-wrap:break-word}
+.listBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0}
+.listBar:not([data-queue-held]){display:none}
+.listBar p{display:flex;align-items:flex-start;gap:8px;min-width:0;margin:0;font-weight:600;overflow-wrap:break-word}
 .listBar svg{width:var(--icon-md);height:var(--icon-md);flex:none}
 .listBar p>svg{margin-block-start:2px}
-.listBar[data-queue-held]{position:sticky;inset-block-end:var(--space-2);padding:var(--space-2) var(--space-3);background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);border-radius:var(--radius-card)}
+.listBar[data-queue-held]{position:sticky;inset-block-end:8px;padding:8px 12px;background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);border-radius:var(--radius-card)}
 .listBar[data-queue-held][data-tone="urgent"]{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
 
-/* The table. These selectors carry the element name so that they win over the list pattern's own rules: words are never cut in the
-   middle (a long name moves to the next line whole), and the action column takes the room it needs. */
-table.table thead th,table.table tbody td{padding-inline:var(--space-2)}
-table.table tbody td{vertical-align:middle;overflow-wrap:break-word}
+/* The drawn list (873px): the platform rows with no outer margin; columns 54 / 129 / 104 / 178 / 97 / 122 / 189px as drawn. */
+table.table{table-layout:fixed;margin-block:0}
+.colNumber{width:54px}.colPatient{width:129px}.colRecord{width:104px}.colReason{width:178px}.colWait{width:97px}.colAcuity{width:122px}.colAction{width:189px}
+/* Drawn on one line; a longer French word wraps inside its column rather than run into the next. */
+table.table th{height:40px;overflow-wrap:break-word}
+/* Header icons: navy 15px, 6px before the word, 2px under the line; Patient, Reason and Acuity carry theirs at 1.2em in the header colour. */
+.thIcon,.thIconBig{display:inline-block;margin-right:6px;vertical-align:-2px}
+.thIcon{width:15px;height:15px;color:var(--navy)}
+.thIconBig{width:1.2em;height:1.2em;color:inherit}
 table.table tbody td :is(span,a,button,label){overflow-wrap:break-word}
-table.table tbody td[data-primary]{min-inline-size:9rem}
-table.table tbody td[data-action]{inline-size:auto;white-space:normal}
-table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{background:var(--danger-bg);border-color:var(--danger-border)}
+table.table tbody td[data-action]{white-space:nowrap}
+table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{background:var(--danger-bg)}
 /* A finger leaves its "hover" on the row it touched: only a mouse gets the hover tint. */
 @media(hover:none),(pointer:coarse){table.table tbody tr:not(.emergencyRow):hover td{background:var(--surface)}}
-.cell{display:grid;justify-items:start;gap:var(--space-1);min-width:0}
-.badges{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);min-width:0}
-.sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
-.wait{display:inline-flex;align-items:flex-start;gap:var(--space-2);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wait svg{width:var(--icon-md);height:var(--icon-md);flex:none;margin-block-start:2px;color:var(--muted)}
-/* Row actions: the shared buttons at the row size (32px with a mouse, 48px on a phone, set by the list pattern). They wrap inside the cell;
-   the list never scrolls sideways. The class is repeated only to outweigh the buttons' own side padding. */
-.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}
-.rowActions.rowActions.rowActions>:is(a,button){padding-inline:var(--space-2);white-space:nowrap;text-decoration:none}
-.remove{display:grid;gap:var(--space-2);min-inline-size:min(16rem,100%);white-space:normal;text-align:start}
+.number{font-variant-numeric:tabular-nums}
+.who{display:block;min-width:0}
+/* Drawn b.n: 14.5px bold, line 1.3, the person 1.15em in the text colour, 0.2em under the line. */
+.person{display:inline-block;width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;color:currentColor;fill:currentColor}
+.cell{display:grid;justify-items:start;min-width:0}
+.name{display:block;font-size:14.5px;font-weight:700;line-height:1.3}
+.sub,.subWarn{display:block;color:var(--muted);font-size:12.5px;line-height:1.3;font-weight:400}
+.subWarn{color:var(--warning);font-weight:600}
+.sub svg,.subWarn svg{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px}
+/* Drawn waiting: the clock (16px), a space, the minutes in bold, a space, "min". */
+.wait{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wait svg{width:16px;height:16px;flex:none;color:var(--text)}
+.wait b{font-weight:700}
+.badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+/* Drawn .pill: 32px, 0 10px, radius 6, 13.5px bold, icon 19px. Routine is #0B3A7E on #E8F0FE. */
+.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;white-space:nowrap}
+.pill svg{width:19px;height:19px;flex:none}
+.pill[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
+.pill[data-tone="routine"]{background:var(--selected-bg);color:var(--link-strong)}
+.pill[data-tone="warning"]{background:var(--warning-bg);color:var(--warning)}
+/* Row actions: drawn .sm buttons 12px apart (6px gap and the 6px margin of each) (Attend filled navy with the play sign, then the three dots), 0 16px, radius 5, 13.5px semibold,
+   the icons 13.5px 7px from the word. The drawing has them 33px high; row controls are 32px on a desktop (AGENTS.md 6). */
+.rowActions{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;min-width:0}
+.remove .rowActions{flex-wrap:wrap}
+.rowActions.rowActions.rowActions>:is(a,button){white-space:nowrap;text-decoration:none}
+.rowActions.rowActions.rowActions>:is(a,button).attend{min-block-size:0;min-inline-size:0;block-size:var(--control-height-row);padding:0 16px;gap:7px;border:1px solid var(--navy);border-radius:5px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:600;line-height:normal}
+.rowActions.rowActions.rowActions>:is(a,button).attend svg{width:13.5px;height:13.5px}
+.rowActions.rowActions.rowActions>:is(a,button).attend:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
+.rowActions.rowActions.rowActions>button.attend:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+.moreBox{position:relative;display:grid;justify-items:end;gap:4px}
+.moreBox>button.dots.dots{min-block-size:0;min-inline-size:0;block-size:var(--control-height-row);inline-size:auto;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text)}
+.moreBox>button.dots.dots:hover{background:var(--surface-subtle)}
+.moreBox>button.dots.dots svg{width:13.5px;height:13.5px}
+.remove{display:grid;gap:8px;min-inline-size:min(16rem,100%);white-space:normal;text-align:start}
 .remove label{font-size:var(--type-label);font-weight:600}
-.remove input{inline-size:100%;min-block-size:var(--control-height);padding:0 var(--space-3);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:1rem}
+.remove input{inline-size:100%;min-block-size:var(--control-height);padding:0 12px;background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:1rem}
 .remove input[aria-invalid="true"]{border-color:var(--danger);border-width:2px}
 .remove input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.fieldError{display:flex;align-items:flex-start;gap:var(--space-1);color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600}
+.fieldError{display:flex;align-items:flex-start;gap:4px;color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600}
 .fieldError svg{width:var(--icon-sm);height:var(--icon-sm);flex:none;margin-block-start:2px}
+/* The menu opens beside its button, over this row's main action: opening or closing it moves no row. Flat, with the card border. */
+.menu{position:absolute;inset-block-start:0;inset-inline-end:calc(100% + 4px);z-index:var(--layer-menu);display:grid;gap:4px;min-inline-size:max-content;padding:8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
+.menu.menu>button{justify-content:flex-start;white-space:nowrap;padding-inline:12px}
+/* The drawn foot, 8px under the list: "Showing 1–4 of 8 waiting patients" 13.5px; the pages as .sm buttons 5px apart (33px, 0 16px, radius 5,
+   13.5px semibold, the current page navy). */
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-top:8px}
+.showing{margin:0;font-size:13.5px}
+.pages{display:flex;align-items:center;gap:5px}
+.pageBtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:33px;min-width:0;min-height:0;min-block-size:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.pageBtn svg{width:13.5px;height:13.5px}
+.pageBtn:hover:not(:disabled){background:var(--surface-subtle)}
+button.pageBtn:disabled{background:var(--surface);color:var(--text);border-color:var(--border-strong);cursor:default}
+.pageBtn[aria-current="page"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.pageBtn[aria-current="page"]:hover{background:var(--navy-hover-drawn)}
+.pageBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-/* Not enough room for five columns with their full words (about 850px in French): every patient becomes a labelled card
-   (the list pattern's phone layout, applied by the room available). */
-@container (max-width:54rem){
+/* Below 860px the drawing keeps the card and shows one card per patient (name, the facts and the reason, Attend on the right); so does a list
+   narrower than 600px (a laptop beside the menu). */
+@media(max-width:859px){
+ .head h2{white-space:normal}
+ .tab{height:auto;min-height:0;padding:8px 16px;white-space:normal}
  .zone table.table,.zone table.table tbody,.zone table.table tbody tr,.zone table.table tbody td{display:block}
  .zone table.table{margin-block:0}
+ .zone table.table colgroup{display:none}
  .zone table.table thead{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:clip;white-space:nowrap}
- .zone table.table tbody{display:grid;gap:var(--space-2)}
- .zone table.table tbody tr{padding:var(--space-2) 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+ .zone table.table tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+ .zone table.table tbody tr[data-next]{background:var(--surface)}
  .zone table.table tbody tr.emergencyRow{background:var(--danger-bg);border-color:var(--danger-border)}
- .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:var(--space-3);align-items:center;inline-size:auto;min-inline-size:0;padding:var(--space-1) var(--space-3);background:none;border:0;border-radius:0}
+ .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{display:block;block-size:auto;padding:0;border:0;border-radius:0;background:none;min-inline-size:0;inline-size:auto}
+ .zone table.table tbody td::before{content:none}
  .zone table.table tbody tr:hover td,.zone table.table tbody tr.emergencyRow td{background:none}
- .zone table.table tbody td::before{content:attr(data-label);color:var(--muted);font-size:var(--type-label);font-weight:600}
- /* The actions take the full width of the card under their label. */
- .zone table.table tbody tr td[data-action]{grid-template-columns:minmax(0,1fr)}
+ .zone table.table tbody tr td[data-number]{display:none}
+ .zone table.table tbody td[data-primary]{flex:1 1 0;min-inline-size:7rem;order:1}
+ .zone table.table tbody td[data-action]{order:2;margin-inline-start:auto}
+ .zone table.table tbody tr td:nth-child(3){display:none}
+ .zone table.table tbody td:nth-child(4){order:3;flex:1 1 100%;color:var(--muted);font-size:12.5px;line-height:1.3}
+ .zone table.table tbody td:nth-child(4) .cell{display:flex;flex-wrap:wrap;gap:0 6px}
+ .zone table.table tbody td:nth-child(5),.zone table.table tbody td:nth-child(6){order:4}
+ .zone .person{display:none}
+ .zone .who{display:block}
 }
-/* Between a phone and a full table (a tablet, or a laptop beside the sidebar): the card keeps the name on top, sets waiting time,
-   priority and status side by side with their labels above, and the actions on one line under them. */
-@container (min-width:30.01rem) and (max-width:54rem){
- .zone table.table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--space-1);align-items:start}
- .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{grid-template-columns:minmax(0,1fr);gap:var(--space-1);align-content:start;align-items:start}
- .zone table.table tbody tr td[data-primary],.zone table.table tbody tr td[data-action]{grid-column:1/-1}
+@container (max-width:37.5rem){
+
+ .zone table.table,.zone table.table tbody,.zone table.table tbody tr,.zone table.table tbody td{display:block}
+ .zone table.table{margin-block:0}
+ .zone table.table colgroup{display:none}
+ .zone table.table thead{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:clip;white-space:nowrap}
+ .zone table.table tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+ .zone table.table tbody tr[data-next]{background:var(--surface)}
+ .zone table.table tbody tr.emergencyRow{background:var(--danger-bg);border-color:var(--danger-border)}
+ .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{display:block;block-size:auto;padding:0;border:0;border-radius:0;background:none;min-inline-size:0;inline-size:auto}
+ .zone table.table tbody td::before{content:none}
+ .zone table.table tbody tr:hover td,.zone table.table tbody tr.emergencyRow td{background:none}
+ .zone table.table tbody tr td[data-number]{display:none}
+ .zone table.table tbody td[data-primary]{flex:1 1 0;min-inline-size:7rem;order:1}
+ .zone table.table tbody td[data-action]{order:2;margin-inline-start:auto}
+ .zone table.table tbody tr td:nth-child(3){display:none}
+ .zone table.table tbody td:nth-child(4){order:3;flex:1 1 100%;color:var(--muted);font-size:12.5px;line-height:1.3}
+ .zone table.table tbody td:nth-child(4) .cell{display:flex;flex-wrap:wrap;gap:0 6px}
+ .zone table.table tbody td:nth-child(5),.zone table.table tbody td:nth-child(6){order:4}
+ .zone .person{display:none}
+ .zone .who{display:block}
 }
-/* A phone: the main action spans the card, the others share the next line. A long label ("Commencer la consultation" at 320px)
-   goes on two balanced lines inside its button instead of pushing the card wider. */
+/* A phone: the drawn card keeps Attend at the right of the name; a long label goes on two balanced lines inside its button. */
 @container (max-width:30rem){
- .zone .rowActions.rowActions.rowActions>:is(a,button){flex:1 1 auto;white-space:normal;text-wrap:balance;text-align:center}
- .zone .rowActions.rowActions.rowActions>[data-main]{flex-basis:100%}
+ .zone .rowActions.rowActions.rowActions>:is(a,button){white-space:normal;text-wrap:balance;text-align:center}
+ .zone .moreBox{flex:0 0 auto}
  .listBar>button{flex:1 1 auto}
 }
-@media(forced-colors:active){.listBar[data-queue-held],.note{border-color:CanvasText}}
+/* Phones keep the 48px touch size of the platform for the row buttons. */
+/* Phones keep the 48px touch size of the platform for the row buttons. */
+@media(max-width:767px){
+ .tab{min-height:48px}
+ .rowActions.rowActions.rowActions>:is(a,button).attend,.moreBox>button.dots.dots{block-size:auto;min-block-size:48px}
+ .moreBox>button.dots.dots{min-inline-size:48px}
+ .pageBtn{min-width:48px;height:48px}
+}
+@media(forced-colors:active){.listBar[data-queue-held],.note,.menu,.card,.tab{border-color:CanvasText}}

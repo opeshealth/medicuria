@@ -1,17 +1,145 @@
-/* Doctor / clinician home. Layout of the lists only: the frame comes from the shared role home (app-shell/RoleDashboard),
-   panels, tables, tabs, tiles and states from ../kit. Tokens only; flat. */
-/* Consultation queue and results side by side from tablet landscape up. */
-.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-.pair>*{min-width:0}
-@media(min-width:1600px){.pair:has(>[data-consultation-queue]){grid-template-columns:minmax(0,1fr) minmax(280px,320px)}}
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
-@media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
+/* Doctor / clinician home ("My work"), copied from the owner's approved drawing FINAL-doctor.html (13 Dec 2026). The drawn rules are used as
+   written, renamed only. Every drawn colour is a token of the same value (navy, border, border-strong, selected-bg, surface-subtle,
+   danger-bg, danger-border, danger, muted, text, surface, navy-hover-drawn, chart-blue, chart-green). The drawn blocks are 12px apart.
+   Below 860px the drawing stacks everything in one column (its phone layout); below 1100px the queue and the cards beside it stack. */
+.home{display:block;min-width:0;font-size:16px;line-height:normal;color:var(--text)}
+
+/* Drawn [data-doc_top]: flex, wrap, 12px, centred; the welcome card 380px, the three buttons in the rest (at least 520px). */
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
+.top>nav{flex:1;min-width:min(100%,520px)}
+/* Drawn .greet: 380px, selected-bg, 1px border, radius 8, padding 10px 20px, line 1.3; 14px / 26px bold navy / 12.5px muted on one line. */
+.welcome{display:block;width:380px;max-width:100%;padding:10px 20px;background:var(--selected-bg);border:1px solid var(--border);border-radius:8px;font-size:16px;line-height:1.3;min-width:0}
+.welcome>span:first-child{font-size:14px}
+.welcome strong{display:block;font-size:26px;font-weight:700;color:var(--navy)}
+.welcomeLine{font-size:12.5px;color:var(--muted);white-space:nowrap}
+/* The three large actions (drawn .btn): a grid of columns at least 170px, 12px apart; each 60px high, 1px border-strong, radius 8,
+   17px semibold, centred, the icon 27px 10px from the words; the first navy. */
+.bigActions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.bigActions li{min-width:0;display:flex}
+.bigActions .bigAction{width:100%;height:auto;min-height:60px;padding:0;gap:10px;justify-content:center;text-align:center;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:17px;font-weight:600;line-height:normal;white-space:nowrap}
+.bigActions .bigAction:hover:not(:disabled){background:var(--surface-subtle);border-color:var(--border-strong)}
+.bigActions .bigAction[data-primary]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.bigActions .bigAction[data-primary]:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
+.bigActions .bigAction svg{width:27px;height:27px;flex:none}
+.bigActions .bigAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+.attendStatus{margin:8px 0 0;font-size:14px;color:var(--text)}
+.attendStatus:empty{display:none}
+
+/* The critical alert (the platform's one CriticalAlert), drawn: flex, wrap, 14px apart, 12px above; danger-bg, 1px danger-border, radius 7,
+   padding 10px 16px; the sign 26px red; the headline 16px bold red; the detail 15px taking the rest (at least 240px); "Review result" a .sm.r
+   button (33px, 0 16px, radius 5, 13.5px semibold, outlined red, on white, the chevron 7px after the words). */
+.urgent{margin-top:12px}
+.urgent li[data-critical-alert]{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 16px;background:var(--danger-bg);border:1px solid var(--danger-border);border-radius:7px;line-height:normal}
+.urgent li[data-critical-alert]>strong{display:flex;align-items:center;gap:14px;flex:none;min-width:0;font-size:16px;font-weight:700;color:var(--danger)}
+.urgent li[data-critical-alert]>strong>svg{width:26px;height:26px;flex:none}
+.urgent li[data-critical-alert]>span{flex:1;min-width:240px;padding:0;border:0;font-size:15px;color:var(--text)}
+.urgent li[data-critical-alert]>a{flex:none;margin-left:0;min-height:0;height:33px;padding:0 16px;gap:7px;border:1px solid var(--danger);border-radius:5px;background:var(--surface);color:var(--danger);font-size:13.5px;font-weight:600;white-space:nowrap}
+.urgent li[data-critical-alert]>a:hover{background:var(--surface-subtle)}
+.urgent li[data-critical-alert]>a svg{width:13.5px;height:13.5px}
+
+/* Count tiles (drawn buttons): a grid of columns at least 200px, 12px apart, 12px above; each white, 1px border, radius 9, padding 12px 16px,
+   14px between the icon square (55 x 53, radius 9, selected-bg, the 30px navy icon), the words (15px label over the 28px bold figure) and the
+   16px chevron. */
+.tiles{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.tile{position:relative;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
+.tile:has(.tileGo:hover){background:var(--surface-subtle)}
+.tileIcon{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:55px;height:53px;border-radius:9px;background:var(--selected-bg);color:var(--navy)}
+.tileIcon svg{width:30px;height:30px}
+.tileText{display:block;flex:1;min-width:0}
+.tileLabel{display:block;margin:0;font-size:15px;font-weight:400;line-height:normal;color:var(--text);overflow-wrap:break-word}
+.tileValue{margin:0;font-size:28px;font-weight:700;line-height:1.15;color:var(--text);font-variant-numeric:tabular-nums}
+.tileChevron{width:16px;height:16px;flex:none;color:var(--text)}
+/* Where there is no figure the tile keeps its size and says why, in the figure's place. */
+.tileText>[data-kind]{padding:4px 0 0;border:0;background:none;font-size:13.5px;line-height:1.3}
+.tileText>[data-kind] svg{width:16px;height:16px}
+.tileText>[data-kind] p{margin:0}
+.tileGo{position:absolute;inset:0;border-radius:9px}
+.tileGo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tileText [data-home-retry]{position:relative;z-index:var(--layer-sticky)}
+
+/* Drawn [data-doc_main]: the queue (2 parts) and the cards (1 part, at least 320px), 12px apart, 12px above, each at its own height. */
+.main{display:grid;grid-template-columns:minmax(0,2fr) minmax(min(320px,100%),1fr);gap:12px;margin-top:12px;align-items:start;min-width:0}
+.queueSlot{min-width:0;scroll-margin-top:24px}
+.queueSlot:empty{display:none}
+.side{display:grid;gap:12px;min-width:0}
+/* The queue head's day button (drawn .sm): 33px, 0 16px, radius 5, 1px border-strong, 13.5px semibold, the calendar and the chevron 7px from
+   the words. The date input lies over it, so the browser's picker opens. */
+.dayControl{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:33px;padding:0 16px;white-space:nowrap;background:var(--surface);border:1px solid var(--border-strong);border-radius:5px;font-size:13.5px;font-weight:600;line-height:normal;color:var(--text);cursor:pointer}
+.dayControl:hover{background:var(--surface-subtle)}
+.dayControl:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.dayControl>svg{width:13.5px;height:13.5px;flex:none}
+.dayControl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
+/* Drawn right-hand cards: white, 1px border, radius 9, padding 14. */
+.sideCard{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px;min-width:0}
+.sideCard[data-card="followups"]{min-height:195px}
+/* Drawn card head: the title (16px bold navy, the icon 8px before it) and "View all" at the right, 8px apart, 8px above the lines. */
+.cardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;min-width:0}
+.cardHead h2{display:flex;align-items:center;gap:8px;min-width:0;margin:0;font-size:16px;font-weight:700;line-height:normal;color:var(--navy)}
+.cardHead h2 svg{width:16px;height:16px;flex:none}
+/* "View all" (drawn .sm): 33px, 0 16px, radius 5, 1px border-strong, 13.5px semibold, the arrow 7px before the words. */
+.viewAll{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;height:33px;min-height:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;line-height:normal;white-space:nowrap;text-decoration:none;cursor:pointer}
+.viewAll svg{width:13.5px;height:13.5px;flex:none}
+.viewAll:hover:not(:disabled){background:var(--surface-subtle)}
+.viewAll:disabled{color:var(--muted);cursor:default}
+.viewAll:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.items ul{list-style:none;margin:0;padding:0}
+/* Drawn lines: flex, 10px apart, full width, 1px border, radius 7, padding 8px 10px, 6px under each; the patient (b.n 14.5px bold, the person
+   1.15em; the reference 12.5px muted) then what it is (13.5px, its state under it) taking 1.3 parts, then the 16px chevron. Red when urgent. */
+.item{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--text);text-decoration:none;text-align:left;line-height:normal}
+.item:hover{background:var(--surface-subtle)}
+.item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.itemUrgent{background:var(--danger-bg);border-color:var(--danger-border)}
+.itemUrgent:hover{background:var(--danger-bg)}
+.itemMain{flex:1;min-width:0}
+.itemMain b{display:block;font-size:14.5px;font-weight:700;line-height:1.3}
+/* Drawn inside a button, the person sign takes the platform icon size (20px), 0.2em under the line. */
+.itemWho{width:var(--icon-md);height:var(--icon-md);vertical-align:-.2em;fill:currentColor}
+.itemMain small,.itemSide small{display:block;font-size:12.5px;line-height:1.3;color:var(--muted)}
+.itemSide{flex:1.3;min-width:0;font-size:13.5px}
+.itemGo{width:16px;height:16px;flex:none;color:var(--text)}
+.items>[data-kind],.items>[data-home-failed]{margin:0 0 6px}
+
+/* Drawn [data-doc_charts]: columns at least 300px, 12px apart, 12px above; each white, 1px border, radius 9, padding 14px 16px; the title as the
+   card heads but 10px above the chart. The drawn charts are 210px high. */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px;min-width:0}
+.chartCard{min-width:0;min-height:210px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.chartCard .cardHead{margin-bottom:10px}
+.chartBody{min-height:150px}
+.chartNone{margin:0;color:var(--muted)}
+/* Drawn ring: 130px, the strokes navy then chart blue (green for "priority not set"), the number 8 bold, "waiting" muted; the legend beside it
+   (at least 130px), lines 13.5px 5px apart, the 10px colour square 8px before the words, the figure bold at the right. */
+.ring{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.ring>svg{flex:none}
+.ringPart{stroke:var(--navy)}
+.ringPart[data-acuity="routine"]{stroke:var(--chart-blue)}
+.ringPart[data-acuity="unset"]{stroke:var(--chart-green)}
+.ringTotal{fill:var(--text)}
+.ringWord{fill:var(--muted)}
+.legend{flex:1;min-width:130px}
+.legendRow{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13.5px}
+.legendRow>span:nth-child(2){flex:1}
+.swatch{width:10px;height:10px;flex:none;background:var(--navy)}
+.swatch[data-acuity="routine"]{background:var(--chart-blue)}
+.swatch[data-acuity="unset"]{background:var(--chart-green)}
+
+/* Drawn "Latest activity": 12px above, the chart card's frame, the platform list with the drawn header icons. Drawn 500px high. */
+.activity{margin-top:12px;min-height:500px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
+.activity .cardHead{margin-bottom:10px}
+.activityTable{overflow-x:auto}
+.activityTable table{margin-block:0}
+.activityTable th{height:40px}
+.thIcon,.thIconBig{display:inline-block;margin-right:6px;vertical-align:-2px}
+.thIcon{width:15px;height:15px;color:var(--navy)}
+.thIconBig{width:1.2em;height:1.2em;color:inherit}
+
+/* Under the drawn screen: the further page actions, the patient lists and notes to sign, kept from before (nothing that exists disappears). */
+.extras{display:grid;gap:15px;margin-top:15px;min-width:0}
+.extras:empty{display:none}
+.moreActions{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 /* One card holds the patient lists as tabs: the lists inside it carry no border of their own, and the selected tab already names the list. */
-.queue{background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding);min-width:0}
+.queue{background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding);min-width:0;line-height:var(--lh-body)}
 .queue section{border:0;padding:var(--space-4) 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.side{display:grid;gap:var(--space-5);align-content:start;min-width:0}
-
 .patient{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);min-width:0}
 .patientName{font-weight:600;color:var(--link)}
 .ref{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-variant-numeric:tabular-nums}
@@ -21,7 +149,6 @@
 .more a,.rowActionLink{display:inline-flex;align-items:center;min-height:var(--control-height);color:var(--link);font-size:var(--type-label);font-weight:600;text-underline-offset:3px}
 .rowActions{display:inline-flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
 .note{margin:0;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
-
 .panelToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);margin-top:var(--space-3)}
 .searchBox{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--muted);flex:1 1 220px;max-width:360px;min-width:0}
 .searchBox:focus-within{outline:2px solid var(--focus);outline-offset:2px}
@@ -35,5 +162,19 @@
 .expandBtn[aria-pressed="true"]{background:var(--selected-bg);border-color:var(--selected-fg);color:var(--selected-fg)}
 .more a:focus-visible,.rowActionLink:focus-visible,.searchClear:focus-visible,.expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-@media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn{min-height:var(--control-height-touch)}}
-@media(forced-colors:active){.expandBtn,.searchBox{border-color:CanvasText}.expandBtn[aria-pressed="true"]{border-color:Highlight}}
+/* Drawn: below 1100px the queue and the cards beside it are one column. */
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}}
+/* The drawing's phone layout (below 860px): one column; the welcome card full width and its line may wrap; the large buttons 50px. */
+@media(max-width:859px){
+ .welcome{width:100%}
+ .welcomeLine{white-space:normal}
+ .bigActions,.tiles,.main,.charts{grid-template-columns:minmax(0,1fr)}
+ .bigActions .bigAction{min-height:50px;white-space:normal}
+ .urgent li[data-critical-alert]>span{min-width:0;flex-basis:100%}
+ .urgent li[data-critical-alert]>a{height:auto;min-height:33px;white-space:normal}
+ .sideCard[data-card],.chartCard,.activity{min-height:0}
+ /* The drawing hides the header line of its lists on a phone. */
+ .activityTable{display:none}
+}
+@media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
+@media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn[aria-pressed="true"]{border-color:Highlight}}

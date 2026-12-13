@@ -20,6 +20,8 @@ function load(relative){
  const from=createRequire(file);
  new Function("require","module","exports",out)(name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
+  if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("role-dashboard.mjs"))return dash;

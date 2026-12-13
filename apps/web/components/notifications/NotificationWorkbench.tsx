@@ -10,7 +10,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
-import {AlarmClock,BellRing,CalendarClock,Check,CheckCheck,ChevronDown,Eye,FilePlus,RefreshCw,RotateCcw,Save,Send} from "lucide-react";
+import {AlarmClock,BellRing,MessagesSquare,CalendarClock,Check,CheckCheck,ChevronDown,Eye,FilePlus,RefreshCw,RotateCcw,Save,Send} from "lucide-react";
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
@@ -184,7 +184,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const label=(s:string)=>stateWord(lang,s);
  const shown=rows;
  return <section className={styles.root} lang={lang}>
-  <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{screenLabel(screen,lang)}</h1></div>
+  <div className={styles.head+" "+v24.rdHead}><div className={v24.rdTitle}><span className={v24.rdMark}><MessagesSquare aria-hidden="true"/></span><h1 data-module-id="M37" data-screen-id={screen}>{screenLabel(screen,lang)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>

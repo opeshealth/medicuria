@@ -19,6 +19,7 @@ import {buildConfigBody,CONFIG_FIELDS} from "../../lib/billing-and-cashier/i18n"
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
+import drawn from "./drawn.module.css";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,useOptionLabel,When} from "./ui";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
@@ -742,7 +743,7 @@ export function S04(){
     <span>{t("folios.inpatientBanner",{wip:formatMinor(patientDebt.data?.summary?.totalWipMinor??0,decimalsFor(digits,patientDebt.data.currency)??0,currencyName(patientDebt.data.currency),lang)})}</span>
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>flow.go("folios")}>{t("folios.openFolios")} ({Number(patientDebt.data?.summary?.admittedCount??0)})</button>
    </div>}
-   <div className={styles.queueTabs} role="group" aria-label={t("s04.origin")}>
+   <div className={`${styles.queueTabs} ${drawn.chips}`} role="group" aria-label={t("s04.origin")}>
     {([
      ["ALL",t("s04.catAll"),catCounts.ALL],
      ["MEDICATION",t("s04.catMed"),catCounts.MEDICATION],

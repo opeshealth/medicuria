@@ -114,6 +114,12 @@
           "201": {
             "description": "Provisional patient created"
           },
+          "200": {
+            "description": "Replay: this command id already registered a patient with the same details (for example a retry after a lost reply). Nothing new is written; the body names the patient first created, with replay true."
+          },
+          "409": {
+            "description": "command_id_reused: this command id already registered a patient with different details. Nothing was written."
+          },
           "422": {
             "description": "administrative_sex_required: no sex was given while the facility rule workflowRules.registration.sex_required is on (default). Nothing was written; the same command id may be retried with a sex."
           },

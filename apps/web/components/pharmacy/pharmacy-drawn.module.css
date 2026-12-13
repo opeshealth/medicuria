@@ -1,0 +1,64 @@
+/* The pharmacy task screens (queue, workbench, release review, handover, exceptions, stock, movements, settings, print previews)
+   drawn as the owner's FINAL-pharmacy-v2.html pages (13 December 2026): the drawing's .page, .bar, .b/.b.p, table, .ph-q, .ph-f,
+   .ph-check, .ph-sec, .w and .new rules copied verbatim, classes renamed only (owner: "simply copy their styling and use").
+   Colours are tokens with the drawn value (--navy #073656, --border #D9E0E7, --border-strong #CBD2D5, --surface-subtle #F3F5F7,
+   --muted #526174, --link #0B4AA2, --text #172B4D, --danger/-bg, --warning/-bg, --success/-bg, --selected-bg). The classes are
+   repeated (.b.b.b.b) only to win over the shared button and list rules they restyle. Phones keep the app's own touch sizes and
+   stacked rows (the drawing has no phone layout). Flat. */
+/* .page */
+.page.page{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px;font-size:14px;line-height:normal;color:var(--text)}
+.page.page h1{font-size:22px;line-height:normal;font-weight:700;color:var(--text);margin:0 0 14px}
+.page.page h2,.page.page h3{font-size:17px;line-height:normal;font-weight:700;color:var(--text);margin:0 0 10px}
+.page.page p{line-height:normal}
+/* .ph-sec: a section of the page, no frame of its own */
+.sec.sec{background:none;border:0;border-radius:0;padding:0;margin:18px 0 0}
+.page.page :global(.form-section)>legend{font-size:17px;font-weight:700;color:var(--text);margin:0 0 10px;padding:0}
+.page.page :global(.form-note){font-size:13px;color:var(--muted)}
+/* .bar */
+.bar.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;align-items:center}
+.page.page [role="tablist"]{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;border:0;padding:0;background:none}
+/* .b and .b.p */
+.b.b.b.b,.page.page.page [role="tab"]{height:36px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;font-size:13px;font-weight:600;line-height:normal;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap;width:auto;max-width:100%}
+.b.b.b.b.p,.page.page.page [role="tab"][aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.b.b.b.b:hover:not(:disabled){filter:brightness(.95)}
+.b.b.b.b:disabled{opacity:.5;cursor:not-allowed}
+.b.b.b.b svg,.page.page.page [role="tab"] svg{width:1em;height:1em;flex:none}
+.page.page.page [role="tab"]::after{display:none}
+/* A control inside a table row is a row control: 32px (UI rules); the drawing draws it at 36px. */
+.page.page td .b.b.b.b{height:32px}
+/* .new: the drawing's "to be built" tag, saying the part is not available yet */
+.new{font-size:10.5px;border:1px dashed var(--warning);color:var(--warning);border-radius:4px;padding:0 5px;margin-left:4px;font-weight:600;white-space:nowrap;align-self:center}
+/* .w notes */
+.w.w{border:0;border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;gap:9px;font-size:13px}
+.w.w.r{background:var(--danger-bg);color:var(--danger)}.w.w.k{background:var(--success-bg);color:var(--success)}.w.w.n{background:var(--selected-bg);color:var(--link)}
+/* .ph-f fields, .ph-q search, .ph-check */
+.page.page :global(.field){display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.page.page :global(.field)>label{font-size:14px;font-weight:400;color:var(--text)}
+.page.page :global(.field) :is(select,input:not([type="checkbox"]):not([type="radio"])){height:38px;min-height:0;border:1px solid var(--border-strong);border-radius:7px;padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
+.page.page :global(.field) textarea{min-height:0;border:1px solid var(--border-strong);border-radius:7px;padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
+.page.page :global(.field) input[type="search"]{height:36px;padding:0 12px;font-size:13px;width:240px;max-width:100%}
+.page.page :global(.field-check)>label{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px}
+/* table: the platform list (table.list-rows) drawn as the drawing's table from tablet width */
+@media(min-width:768px){
+ .page.page table:global(.list-rows){border-collapse:collapse;border-spacing:0;margin:0;font-size:14px;line-height:normal;width:100%}
+ .page.page table:global(.list-rows) th{text-align:left;background:var(--surface-subtle);padding:10px;font-size:12.5px;font-weight:700;color:var(--text);vertical-align:middle}
+ .page.page table:global(.list-rows) td,.page.page table:global(.list-rows) td:first-child,.page.page table:global(.list-rows) td:last-child{padding:11px 10px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none}
+ .page.page table:global(.list-rows) tbody tr:hover td{background:var(--selected-bg)}
+ .page.page table:global(.list-rows) tr[data-handed="true"] td{background:var(--selected-bg);border-color:var(--border)}
+}
+@media(max-width:767px){
+ .page.page{padding:16px}
+ .b.b.b.b,.page.page.page [role="tab"],.page.page td .b.b.b.b{height:auto;min-height:48px;white-space:normal}
+ .page.page :global(.field) :is(select,input:not([type="checkbox"]):not([type="radio"])){height:48px}
+ .page.page :global(.field) input[type="search"]{width:100%}
+}
+@media(pointer:coarse){.b.b.b.b,.page.page.page [role="tab"]{min-height:48px}}
+@media(forced-colors:active){.b.b.b.b,.w.w{border:1px solid CanvasText}}
+/* The shared "open" row action (button-open) drawn as the drawing's navy .b.p */
+.page.page.page :is(a,button):global(.button-open){height:36px;min-height:0;padding:0 14px;border:1px solid var(--navy);border-radius:7px;font-size:13px;font-weight:600;line-height:normal;background:var(--navy);color:var(--surface);gap:7px;white-space:nowrap}
+.page.page.page td :is(a,button):global(.button-open){height:32px}
+.page.page.page :is(a,button):global(.button-open) svg{width:1em;height:1em}
+@media(max-width:767px){.page.page.page :is(a,button):global(.button-open),.page.page.page td :is(a,button):global(.button-open){height:auto;min-height:48px;white-space:normal}}
+/* A drawn action with no service yet: the disabled button and its tag side by side in the bar. */
+.item{display:inline-flex;align-items:center}
+.barDrawn{min-width:0}

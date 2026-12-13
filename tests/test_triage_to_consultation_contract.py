@@ -308,9 +308,9 @@ class Shape(unittest.TestCase):
         self.assertIn(RAW.count(b"\r\n"), (0, RAW.count(b"\n")), "mixed line endings")
         self.assertTrue(text.endswith(b"}\n"))
 
-    def test_it_is_openapi_3_1_0_version_1_1_0_under_api_v1(self):
+    def test_it_is_openapi_3_1_0_version_1_2_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.1.0")
+        self.assertEqual(SPEC["info"]["version"], "1.2.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -318,11 +318,12 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
-        changes = " ".join(log[0]["Behaviour changes"])
+        self.assertIn("no member and no problem code was removed", log[1]["summary"])
+        changes = " ".join(log[1]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 

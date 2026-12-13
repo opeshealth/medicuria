@@ -9,10 +9,10 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const screenRegister=JSON.parse(read("registers/canonical-screens.json")).screen_register;
 const moduleRegister=JSON.parse(read("registers/canonical-modules.json")).module_register;
 const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2})\b/i;
-test("all 272 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
- assert.equal(screenRegister.length,272);assert.equal(moduleRegister.length,40);
- assert.equal(new Set(screenRegister.map(s=>s.slug)).size,272);
- assert.equal(new Set(screens.map(s=>s.route)).size,screens.length);assert.equal(screens.length,272);for(const s of screens)assert.match(s.route,new RegExp("^/(workforce|portal)/[a-z0-9-]+/[a-z0-9-]+$"));
+test("all 273 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
+ assert.equal(screenRegister.length,273);assert.equal(moduleRegister.length,40);
+ assert.equal(new Set(screenRegister.map(s=>s.slug)).size,273);
+ assert.equal(new Set(screens.map(s=>s.route)).size,screens.length);assert.equal(screens.length,273);for(const s of screens)assert.match(s.route,new RegExp("^/(workforce|portal)/[a-z0-9-]+/[a-z0-9-]+$"));
  for(const s of screenRegister){
   const path=screenPath(s.id);
   assert.match(path,/^\/(workforce|portal)\/[a-z0-9-]+\/[a-z0-9-]+$/);

@@ -34,7 +34,8 @@ test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
  // UI rules 4.2: shell sizes come from tokens; the token values are the baseline.
  assert.match(shell,/\.body\{[^}]*grid-template-columns:var\(--side-width\) minmax\(0,1fr\)/);
  assert.match(shell,/\.shell\{[^}]*--side-width:\d+px/);
- assert.match(shell,/\.sidebar a\{[^}]*min-height:var\(--control-height\)[^}]*font-size:var\(--type-small\)/);
+ // Updated 2026-12-13: sidebar rows copy the owner's drawings (36px rows, 15.5px labels); the phone drawer keeps the 48px touch height.
+ assert.match(shell,/\.sidebar a\{[^}]*height:36px[^}]*font-size:15\.5px/);assert.match(shell,/@media\(max-width:1023px\)\{[^@]*\.sidebar a,\.allAreasToggle\{height:auto;min-height:var\(--space-8\)\}/);
  assert.equal(cssToken("control-height"),"44px");assert.equal(cssToken("type-small"),"var(--type-helper)");assert.equal(cssToken("type-helper"),".875rem");
  assert.doesNotMatch(shell,/font-size:\s*20px\s*!important/);
  // Kit sizes come from the tokens; the token values are the baseline.

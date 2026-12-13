@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.1.0, OpenAPI 3.1.0, 16 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.2.0, OpenAPI 3.1.0, 16 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -44,12 +44,13 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-63 other contract files are in `contracts/openapi`: 63 written as OpenAPI 3.1.0.
+65 other contract files are in `contracts/openapi`: 65 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
 | [`medicuria-appointments-quarantine.yaml`](../../contracts/openapi/medicuria-appointments-quarantine.yaml) | 3.1.0 | 0.30.0-quarantine |
 | [`medicuria-clinical-workflow-rules-v1.json`](../../contracts/openapi/medicuria-clinical-workflow-rules-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-consultation-point-places-v1.json`](../../contracts/openapi/medicuria-consultation-point-places-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-foundation.yaml`](../../contracts/openapi/medicuria-foundation.yaml) | 3.1.0 | 0.2.0-draft |
 | [`medicuria-loopback-read-boundary.yaml`](../../contracts/openapi/medicuria-loopback-read-boundary.yaml) | 3.1.0 | 0.8.0-preintegration |
 | [`medicuria-m01-identity-extensions-fail-closed-v1.json`](../../contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json) | 3.1.0 | 0.2.0 |
@@ -110,6 +111,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-programmes-v1.yaml`](../../contracts/openapi/medicuria-programmes-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-registration-draft.yaml`](../../contracts/openapi/medicuria-registration-draft.yaml) | 3.1.0 | 0.13.0-draft |
 | [`medicuria-registration-release-gate.yaml`](../../contracts/openapi/medicuria-registration-release-gate.yaml) | 3.1.0 | 0.14.0-draft |
+| [`medicuria-staff-signin-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-statistics-v1.yaml`](../../contracts/openapi/medicuria-statistics-v1.yaml) | 3.1.0 | 1.0.0 |
 <!-- END GENERATED: contracts -->
 

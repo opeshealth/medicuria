@@ -11,7 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Short-lived service tokens from the hospital's own issuer (OAuth 2.0 client credentials, RFC 6749 section 4.4, with HTTP Basic client authentication).
- * Held in memory only and renewed before they expire. The client secret is read again for each renewal, so a rotated secret needs no restart.
+ * Held in memory only and renewed before they expire: before the token itself or its permission grant (medicuria_grant_expires) lapses, whichever is first,
+ * because the caller rejects a token whose grant has lapsed. The client secret is read again for each renewal, so a rotated secret needs no restart.
  * The caller still checks every claim of the token it gets.
  */
 public final class IssuedServiceToken {
@@ -53,9 +54,20 @@ public final class IssuedServiceToken {
    String token=(String)body.get("access_token");
    long life=((Number)body.get("expires_in")).longValue();
    if(token==null||token.isBlank()||life<=RESERVE_SECONDS||life>MAX_SECONDS)throw new IOException("the issuer returned an unusable service token");
-   held.put(facility,new Held(token,clock.instant().plusSeconds(life-RESERVE_SECONDS)));
+   Instant now=clock.instant(),renewAt=now.plusSeconds(life-RESERVE_SECONDS);
+   Instant byGrant=grantExpiry(token).minusSeconds(RESERVE_SECONDS);
+   if(byGrant.isBefore(renewAt))renewAt=byGrant;
+   if(!renewAt.isAfter(now))throw new IOException("the issuer returned an unusable service token");
+   held.put(facility,new Held(token,renewAt));
    return token;
   }catch(RuntimeException e){throw new IOException("the issuer returned an unusable service token");}
+ }
+ /** When the token's permission grant lapses. A token without a readable grant expiry is unusable: the caller requires one. */
+ private static Instant grantExpiry(String token){
+  var parts=org.medicuria.security.OidcCompactEnvelope.parse(token).orElseThrow(()->new IllegalArgumentException("token"));
+  Object grant=ContentJson.object(ContentJson.parse(parts.payload())).get("medicuria_grant_expires");
+  if(!(grant instanceof java.math.BigDecimal n))throw new IllegalArgumentException("grant expiry");
+  return Instant.ofEpochSecond(n.longValueExact());
  }
  /** The peer no longer accepts this token: the next call asks the issuer again. */
  public void discard(UUID facility){held.remove(facility);}

@@ -134,6 +134,481 @@
       "format": "date"
      }
     }
+   },
+   "WardChecks": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "encounterId",
+     "version",
+     "admissionReason",
+     "checks"
+    ],
+    "properties": {
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Version of the stay's added checks; send it back as expectedVersion"
+     },
+     "admissionReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Display of the stay's active primary diagnosis (M05), or null"
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "source",
+        "dueAt",
+        "reason",
+        "addedBy",
+        "addedAt"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "VITALS",
+          "PAIN",
+          "OXYGEN",
+          "BLOOD_SUGAR",
+          "FLUIDS",
+          "WOUND",
+          "DRIP_LINE",
+          "FALLS_SKIN",
+          "INCIDENT",
+          "DOCTOR_REVIEW"
+         ]
+        },
+        "source": {
+         "type": "string",
+         "enum": [
+          "CARE_PLAN",
+          "ORDER",
+          "DIAGNOSIS_DEFAULT",
+          "ADDED"
+         ]
+        },
+        "dueAt": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time"
+        },
+        "reason": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "addedBy": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "addedAt": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time"
+        }
+       }
+      }
+     }
+    }
+   },
+   "WardCheckAnswers": {
+    "description": "Fixed answer form of the kind (closed keys; the server refuses anything else with 422 invalid_answers).",
+    "oneOf": [
+     {
+      "title": "WOUND",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "site",
+       "kind",
+       "length",
+       "width",
+       "look",
+       "exudate",
+       "smell",
+       "pain",
+       "dressing",
+       "nextChange"
+      ],
+      "properties": {
+       "site": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "SURGICAL",
+         "CUT_OR_INJURY",
+         "BURN",
+         "PRESSURE_SORE",
+         "ULCER"
+        ]
+       },
+       "length": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "depth": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "look": {
+        "type": "string",
+        "enum": [
+         "CLEAN_HEALING",
+         "RED_SWOLLEN",
+         "YELLOW_GREEN",
+         "BLACK_TISSUE",
+         "OPENED_UP"
+        ]
+       },
+       "exudate": {
+        "type": "string",
+        "enum": [
+         "NONE",
+         "CLEAR",
+         "BLOODY",
+         "PUS"
+        ]
+       },
+       "smell": {
+        "type": "string",
+        "enum": [
+         "NO",
+         "YES"
+        ]
+       },
+       "pain": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10
+       },
+       "dressing": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       },
+       "nextChange": {
+        "type": "string",
+        "enum": [
+         "IN_12_HOURS",
+         "TOMORROW",
+         "IN_2_DAYS",
+         "IN_3_DAYS"
+        ]
+       }
+      }
+     },
+     {
+      "title": "DRIP_LINE",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "site",
+       "look",
+       "running",
+       "action"
+      ],
+      "properties": {
+       "site": {
+        "type": "string",
+        "enum": [
+         "LEFT_HAND",
+         "RIGHT_HAND",
+         "LEFT_ARM",
+         "RIGHT_ARM"
+        ]
+       },
+       "look": {
+        "type": "string",
+        "enum": [
+         "HEALTHY",
+         "RED",
+         "SWOLLEN",
+         "PAINFUL",
+         "LEAKING"
+        ]
+       },
+       "running": {
+        "type": "string",
+        "enum": [
+         "YES",
+         "NO"
+        ]
+       },
+       "action": {
+        "type": "string",
+        "enum": [
+         "NONE",
+         "FLUSHED",
+         "REPLACED",
+         "REMOVED"
+        ]
+       }
+      }
+     },
+     {
+      "title": "FALLS_SKIN",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "fallRisk",
+       "skin",
+       "mobility",
+       "protection"
+      ],
+      "properties": {
+       "fallRisk": {
+        "type": "string",
+        "enum": [
+         "LOW",
+         "MEDIUM",
+         "HIGH"
+        ]
+       },
+       "skin": {
+        "type": "string",
+        "enum": [
+         "HEALTHY",
+         "RED",
+         "BROKEN"
+        ]
+       },
+       "mobility": {
+        "type": "string",
+        "enum": [
+         "WALKS_ALONE",
+         "WALKS_WITH_HELP",
+         "STAYS_IN_BED"
+        ]
+       },
+       "protection": {
+        "type": "string",
+        "enum": [
+         "BED_RAILS_UP",
+         "TURNED_REGULARLY",
+         "CALL_BELL_IN_REACH",
+         "NONE_NEEDED"
+        ]
+       }
+      }
+     },
+     {
+      "title": "INCIDENT",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "what",
+       "note"
+      ],
+      "properties": {
+       "what": {
+        "type": "string",
+        "enum": [
+         "FALL",
+         "BLEEDING",
+         "CONVULSION",
+         "BREATHING_DIFFICULTY",
+         "LINE_PULLED_OUT",
+         "FAMILY_CONCERN",
+         "OTHER"
+        ]
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+       }
+      }
+     }
+    ]
+   },
+   "WardCheckEntryResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "entryId",
+     "recordedAt",
+     "recordedBy",
+     "worrying",
+     "reasons",
+     "alertId"
+    ],
+    "properties": {
+     "entryId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "recordedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "worrying": {
+      "type": "boolean"
+     },
+     "reasons": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+      },
+      "description": "Reason codes of the hospital's worrying-answer rules that matched, in rule order"
+     },
+     "alertId": {
+      "type": "null",
+      "description": "Always null: no observation-alert path exists for a ward-check entry"
+     }
+    }
+   },
+   "WardRoundDiagnosisChecks": {
+    "type": "object",
+    "description": "Per-diagnosis checks. Key '*' = every patient on the round; 'SYSTEM:CODE' (ICD-10, ICD-11, SNOMED-CT, LOCAL) applies when an active diagnosis code of the stay starts with CODE. Install default: {\"*\":[\"VITALS\"]}.",
+    "maxProperties": 100,
+    "propertyNames": {
+     "pattern": "^(\\*|(ICD-10|ICD-11|SNOMED-CT|LOCAL):[A-Za-z0-9][A-Za-z0-9.\\-]{0,31})$"
+    },
+    "additionalProperties": {
+     "type": "array",
+     "maxItems": 10,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "enum": [
+       "VITALS",
+       "PAIN",
+       "OXYGEN",
+       "BLOOD_SUGAR",
+       "FLUIDS",
+       "WOUND",
+       "DRIP_LINE",
+       "FALLS_SKIN",
+       "INCIDENT",
+       "DOCTOR_REVIEW"
+      ]
+     }
+    }
+   },
+   "WardRoundWorryingRules": {
+    "type": "array",
+    "maxItems": 60,
+    "description": "Worrying-answer rules; an entry is worrying when any rule of its kind matches. Install defaults: see V507 nursing_ward_round_default_worrying_rules().",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "reason"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "WOUND",
+        "DRIP_LINE",
+        "FALLS_SKIN",
+        "INCIDENT"
+       ]
+      },
+      "reason": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+      },
+      "field": {
+       "type": "string"
+      },
+      "anyOf": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 20,
+       "items": {
+        "type": "string"
+       }
+      },
+      "atLeast": {
+       "type": "number"
+      },
+      "always": {
+       "const": true
+      }
+     }
+    }
+   },
+   "WardRoundSettings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "version",
+     "diagnosisChecks",
+     "worryingRules",
+     "changedBy",
+     "changedAt",
+     "reasonCode"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "diagnosisChecks": {
+      "$ref": "#/components/schemas/WardRoundDiagnosisChecks"
+     },
+     "worryingRules": {
+      "$ref": "#/components/schemas/WardRoundWorryingRules"
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "changedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "reasonCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
    }
   }
  },
@@ -2677,6 +3152,416 @@
      },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/encounters/{encounterId}/ward-checks": {
+   "get": {
+    "operationId": "readWardChecks",
+    "summary": "V507 shared ward round: the checks this stay needs today (care plan, open ward-check tasks, the hospital's per-diagnosis defaults, checks added by staff) and the admission reason. Needs nursing_task:read and bed:read; the stay must hold a bed.",
+    "x-kind": "ward.checks",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardChecks"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addWardCheck",
+    "summary": "V507: add a check to this stay with its reason (append-only, audited). Needs nursing_task:write. Replaying the command id returns the list; a stale expectedVersion is 409 version_conflict; a kind already added is 409 already_listed.",
+    "x-kind": "ward.addCheck",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "kind",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The version of the stay's check list the caller read (0 when nothing was added yet)"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "VITALS",
+           "PAIN",
+           "OXYGEN",
+           "BLOOD_SUGAR",
+           "FLUIDS",
+           "WOUND",
+           "DRIP_LINE",
+           "FALLS_SKIN",
+           "INCIDENT",
+           "DOCTOR_REVIEW"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardChecks"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Created or applied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardChecks"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/encounters/{encounterId}/ward-check-entries": {
+   "post": {
+    "operationId": "recordWardCheckEntry",
+    "summary": "V507: record a wound, drip line, falls/skin or incident entry (append-only: never updated or deleted). Needs nursing_task:write. Whether it is worrying comes from the hospital's ward-round settings in force (stamped on the row, recomputed by the database). No observation alert exists for these entries, so alertId is always null and nothing is invented.",
+    "x-kind": "ward.entry",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "kind",
+         "recordedAt",
+         "answers"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "WOUND",
+           "DRIP_LINE",
+           "FALLS_SKIN",
+           "INCIDENT"
+          ]
+         },
+         "recordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the check was done: not before the stay took its bed, not after the server time (plus 120 s device clock drift)"
+         },
+         "answers": {
+          "$ref": "#/components/schemas/WardCheckAnswers"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardCheckEntryResult"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Created or applied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardCheckEntryResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/ward-round-settings": {
+   "get": {
+    "operationId": "readWardRoundSettings",
+    "summary": "V507: the hospital's ward-round settings in force (version 0 = install defaults). Needs nursing_task:read or clinical:workflow_rules.",
+    "x-kind": "ward.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardRoundSettings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeWardRoundSettings",
+    "summary": "V507: a hospital administrator (clinical:workflow_rules) replaces the ward-round settings; a new append-only version with author, time and reason.",
+    "x-kind": "ward.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "diagnosisChecks",
+         "worryingRules",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "diagnosisChecks": {
+          "$ref": "#/components/schemas/WardRoundDiagnosisChecks"
+         },
+         "worryingRules": {
+          "$ref": "#/components/schemas/WardRoundWorryingRules"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardRoundSettings"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Created or applied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardRoundSettings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
      }
     }
    }

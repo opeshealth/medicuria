@@ -9,6 +9,8 @@ import {minorToMajorInput} from "../../lib/billing-and-cashier/format";
 import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
+import {journalItems, netOnAccount, toJournalEntry} from "../../lib/billing-and-cashier/journal";
+import drawn from "./drawn.module.css";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -27,6 +29,8 @@ const L = {
     subAging: "A/R & A/P Aging",
     subExpenses: "Vendor Bills & Expenses",
     subReconcile: "Bank & MoMo Reconciliation",
+    headExpenses: "Supplier bills: record, approve, pay",
+    headReconcile: "Check the books against bank and mobile money statements",
     patientAr: "Patient Receivables (4111)",
     insurerAr: "Insurer / Payer Receivables (4118)",
     vendorAp: "Vendor Payables (4011)",
@@ -95,6 +99,8 @@ const L = {
     subAging: "Balance âgée Clients & Fournisseurs",
     subExpenses: "Factures fournisseurs & Dépenses",
     subReconcile: "Rapprochement Bancaire & MoMo",
+    headExpenses: "Factures fournisseurs : enregistrer, approuver, payer",
+    headReconcile: "Comparer les livres aux relevés de banque et de mobile money",
     patientAr: "Créances Patients (4111)",
     insurerAr: "Créances Assureurs & Tiers-payant (4118)",
     vendorAp: "Dettes Fournisseurs (4011)",
@@ -198,7 +204,8 @@ export function ExpensesReconciliationScreen() {
   const [payRef, setPayRef] = useState("VIR-" + new Date().toISOString().slice(0, 10));
 
   // Reconciliation form
-  const [recAccount, setRecAccount] = useState("5211");
+  // No account is assumed: the first treasury account the hospital set up is chosen once the list arrives.
+  const [recAccount, setRecAccount] = useState("");
   const [recPeriod, setRecPeriod] = useState("2026-04");
   const [stmtStr, setStmtStr] = useState("");
   const [clearedIds, setClearedIds] = useState<string[]>([]);
@@ -212,7 +219,7 @@ export function ExpensesReconciliationScreen() {
   );
   const reconciliations = useLoad<Row>((s) => call("GET", "reconciliations", {signal: s}), [savedMsg]);
   const recJournals = useLoad<Row>(
-    (s) => call("GET", "ledger/journals", {signal: s, query: {accountCode: recAccount}}),
+    (s) => (recAccount ? call<Row>("GET", "ledger/journals", {signal: s, query: {accountCode: recAccount}}) : Promise.resolve({ok: true as const, status: 200, data: [] as unknown as Row})),
     [recAccount, savedMsg],
   );
 
@@ -249,15 +256,15 @@ export function ExpensesReconciliationScreen() {
     );
   }, [expenses.data, billQuery]);
   const recAccounts = useMemo(() => (reconciliations.data?.ledgerAccounts as Row[]) ?? [], [reconciliations.data]);
+  useEffect(() => {
+    if (recAccounts.length > 0 && !recAccounts.some((x) => x.code === recAccount)) setRecAccount(String(recAccounts[0].code));
+  }, [recAccounts, recAccount]);
 
   const recEntries = useMemo<Row[]>(() => {
-    // GET ledger/journals answers a plain list; an {items} wrapper is accepted too.
-    const raw = recJournals.data as unknown;
-    const items = (Array.isArray(raw) ? raw : ((raw as Row | null)?.items as Row[] | undefined)) ?? [];
-    return items.map((je): Row => {
-      const accountLines = (je.lines as Row[] | undefined)?.filter((l) => l.accountCode === recAccount) ?? [];
-      const netMinor = accountLines.reduce((s, l) => s + Number(l.debitMinor || 0) - Number(l.creditMinor || 0), 0);
-      return {...je, netMinor};
+    // GET ledger/journals answers a plain list (an {items} wrapper is accepted too); each journal's lines are normalised first.
+    return journalItems(recJournals.data).map((raw): Row => {
+      const je = toJournalEntry(raw);
+      return {...je, netMinor: netOnAccount(je, recAccount)} as unknown as Row;
     });
   }, [recJournals.data, recAccount]);
 
@@ -302,21 +309,22 @@ export function ExpensesReconciliationScreen() {
 
   return (
     <div className={styles.stack}>
-      <div className={styles.row} role="tablist" aria-label={tx.subAging}>
-        <button type="button" role="tab" aria-selected={view === "aging"} className={`${styles.btn} ${view === "aging" ? "" : styles.btnSecondary}`} onClick={() => setView("aging")}>
+      <div className={styles.cxTabs} role="tablist" aria-label={tx.subAging}>
+        <button type="button" role="tab" aria-selected={view === "aging"} onClick={() => setView("aging")}>
           <Clock aria-hidden="true" />
           {tx.subAging}
         </button>
-        <button type="button" role="tab" aria-selected={view === "expenses"} className={`${styles.btn} ${view === "expenses" ? "" : styles.btnSecondary}`} onClick={() => setView("expenses")}>
+        <button type="button" role="tab" aria-selected={view === "expenses"} onClick={() => setView("expenses")}>
           <Receipt aria-hidden="true" />
           {tx.subExpenses}
         </button>
-        <button type="button" role="tab" aria-selected={view === "reconciliation"} className={`${styles.btn} ${view === "reconciliation" ? "" : styles.btnSecondary}`} onClick={() => setView("reconciliation")}>
+        <button type="button" role="tab" aria-selected={view === "reconciliation"} onClick={() => setView("reconciliation")}>
           <Landmark aria-hidden="true" />
           {tx.subReconcile}
         </button>
       </div>
 
+      {view !== "aging" && <p className={styles.cxHead}>{view === "expenses" ? tx.headExpenses : tx.headReconcile}</p>}
       {savedMsg && <p role="status" className={styles.notice}>{savedMsg}</p>}
       {failure && <FailureView failure={failure} />}
       <PrintPreview doc={printedDoc} title={tx.printBill} onClose={() => setPrintedDoc(null)} />
@@ -329,27 +337,36 @@ export function ExpensesReconciliationScreen() {
             <FailureView failure={aging.failure} onRetry={aging.reload} />
           ) : (
             <>
-              <div className={styles.kpiRow}>
-                <div className={styles.kpiCard}>
+              <div className={`${styles.kpiRow} ${drawn.kpis}`}>
+                <div className={`${styles.kpiCard} ${drawn.kpi}`}>
+                  <span className={drawn.kpiIcon}><Receipt aria-hidden="true" /></span>
+                  <div>
                   <span className={styles.kpiLabel}>{tx.patientAr}</span>
                   <span className={styles.kpiValue}><Money minor={patSum.total ?? 0} currency={currency} /></span>
                   <span className={styles.kpiHint}>
                     {tx.b0_30}: <Money minor={patSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={patSum.d31_60 ?? 0} currency={currency} /> · {tx.b61_90}: <Money minor={patSum.d61_90 ?? 0} currency={currency} />
                   </span>
+                  </div>
                 </div>
-                <div className={styles.kpiCard}>
+                <div className={`${styles.kpiCard} ${drawn.kpi}`}>
+                  <span className={drawn.kpiIcon}><Landmark aria-hidden="true" /></span>
+                  <div>
                   <span className={styles.kpiLabel}>{tx.insurerAr}</span>
                   <span className={styles.kpiValue}><Money minor={insSum.total ?? 0} currency={currency} /></span>
                   <span className={styles.kpiHint}>
                     {tx.b0_30}: <Money minor={insSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={insSum.d31_60 ?? 0} currency={currency} /> · {tx.b61_90}: <Money minor={insSum.d61_90 ?? 0} currency={currency} />
                   </span>
+                  </div>
                 </div>
-                <div className={styles.kpiCard}>
+                <div className={`${styles.kpiCard} ${drawn.kpi} ${drawn.warn}`}>
+                  <span className={drawn.kpiIcon}><Clock aria-hidden="true" /></span>
+                  <div>
                   <span className={styles.kpiLabel}>{tx.vendorAp}</span>
                   <span className={styles.kpiValue}><Money minor={apSum.total ?? 0} currency={currency} /></span>
                   <span className={styles.kpiHint}>
                     {tx.b0_30}: <Money minor={apSum.d0_30 ?? 0} currency={currency} /> · {tx.b31_60}: <Money minor={apSum.d31_60 ?? 0} currency={currency} /> · {tx.b90p}: <Money minor={apSum.d90p ?? 0} currency={currency} />
                   </span>
+                  </div>
                 </div>
               </div>
 

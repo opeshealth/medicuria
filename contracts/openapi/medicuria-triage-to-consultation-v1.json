@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -11,6 +11,13 @@
     "planned-first-delivery": "Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0."
   },
   "x-changelog": [
+    {
+      "version": "1.2.0",
+      "summary": "Each ticket in the doctor's queue can carry the reason for the visit and the time triage signed the assessment. The change is additive: no member and no problem code was removed.",
+      "Added": [
+        "Every ConsultationQueueEntry carries `reasonForVisit` (the triage case's arrival reason as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them."
+      ]
+    },
     {
       "version": "1.1.0",
       "summary": "The elements that 1.0.0 marked as planned are implemented and are now described as the service behaves. The change is additive: no member and no problem code was removed.",
@@ -1445,7 +1452,9 @@
                           "waitedMinutes": 6,
                           "ageYears": 34,
                           "ageEstimated": false,
-                          "administrativeSex": "female"
+                          "administrativeSex": "female",
+                          "reasonForVisit": "Fever and cough for three days",
+                          "triagedAt": "2026-12-12T08:52:10.004211Z"
                         }
                       ],
                       "assignedPoints": 1,
@@ -1483,7 +1492,9 @@
                           "waitedMinutes": 12,
                           "ageYears": 34,
                           "ageEstimated": false,
-                          "administrativeSex": "female"
+                          "administrativeSex": "female",
+                          "reasonForVisit": "Fever and cough for three days",
+                          "triagedAt": "2026-12-12T08:52:10.004211Z"
                         }
                       ],
                       "assignedPoints": 1,
@@ -4305,7 +4316,9 @@
           "startedAt",
           "startedBy",
           "queueNumber",
-          "waitedMinutes"
+          "waitedMinutes",
+          "reasonForVisit",
+          "triagedAt"
         ],
         "properties": {
           "entryId": {
@@ -4473,6 +4486,23 @@
               null
             ],
             "description": "male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value."
+          },
+          "reasonForVisit": {
+            "description": "The reason for the visit given at triage (the case's arrival reason as one line, at most 200 characters), copied onto the ticket when triage sends the patient. Null for a ticket queued without triage, and for tickets queued before 1.3.0.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "triagedAt": {
+            "description": "When triage signed the assessment, copied onto the ticket with the reason. Null without a signed triage assessment, and for tickets queued before 1.3.0.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },

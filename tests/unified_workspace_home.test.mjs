@@ -18,6 +18,8 @@ function load(relative){
  const from=createRequire(file);
  const localRequire=name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
+  if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
   if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,[target+".ts",target+".tsx",path.join(target,"index.ts"),path.join(target,"index.tsx")].find(existsSync)??target+".tsx"));}

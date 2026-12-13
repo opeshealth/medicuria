@@ -408,6 +408,12 @@
        "en": "Discharge authorization",
        "fr": "Autorisation de sortie",
        "route": "/workforce/admissions/discharge-authorization"
+      },
+      {
+       "id": "M04-S08",
+       "en": "Ward round",
+       "fr": "Tournée du service",
+       "route": "/workforce/admissions/ward-round"
       }
      ],
      "home": "/workforce/ward-manager"

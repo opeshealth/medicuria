@@ -37,7 +37,7 @@
     {
       "id": "M04",
       "verifiedRequirements": 0,
-      "trackedRequirements": 50,
+      "trackedRequirements": 53,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -381,6 +381,6 @@
     "verifiedPercent": 0.0,
     "accepted": false
   },
-  "totalTrackedAcceptanceItems": 1936,
+  "totalTrackedAcceptanceItems": 1939,
   "evidenceScope": "source-traceability-only, not exact deployed runtime evidence"
 }

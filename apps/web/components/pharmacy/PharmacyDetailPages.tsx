@@ -1,0 +1,302 @@
+"use client";
+/**
+ * The prescription detail and drug detail pages of the owner's pharmacy drawing (FINAL-pharmacy-v2.html, 13 December 2026, approved),
+ * copied block for block: the page card, back button and state tags, the steps, the action bar, two-column fact cards, the medicines
+ * table, safety and payment cards, the timeline; and for one medicine its facts, stock, batches, movements, interactions, substitutes,
+ * recent dispensing and documents.
+ * Every figure comes from the pharmacy service (queue, the order's dispenses, exceptions, substitutions, stock, movements, dispenses)
+ * and the approved formulary, read under the pharmacist's own sign-in. What no service gives the pharmacy today (dose, route,
+ * frequency, duration, indication, prescriber, weight, payment and cover, price, reorder level, substitute list, dose limit, drug
+ * reference text) keeps its drawn place and says "Not available yet"; the drawing's sample text is never shown. Actions open the task
+ * screens that already do the work under the service's checks; an action with no service is shown disabled with the same words.
+ */
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {AlertTriangle,ArrowLeft,Circle,CircleCheck,CircleDashed,FileText,FolderOpen,Hand,Info,MessageCircleQuestion,PauseCircle,Pill,Plus,Printer,Replace,ShieldAlert,ShoppingCart,SlidersHorizontal,Truck,Undo2,Users,type LucideIcon} from "lucide-react";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
+import {StateMessage} from "../dashboards/kit";
+import {stashDispense,stashOrder} from "./task-context";
+import {batchHref,interactionListHref,medicineHref} from "./detail-links";
+import css from "./pharmacy-detail.module.css";
+
+type Lang="en"|"fr";
+type Row=Record<string,unknown>;
+export type PharmacyGet=<X,>(route:string)=>Promise<X|null>;
+const s=(v:unknown)=>v===null||v===undefined?"":String(v);
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const PHARMACY_DETAIL_TEXT={
+ en:{rxTitle:"Prescription detail",drugTitle:"Drug detail",back:"Back to the queue",backDrug:"Back to Drug Information",notYet:"Not available yet",loading:"Loading…",
+  failed:"Part of this page could not be read. This does not mean it is empty.",retry:"Try again",notFound:"This prescription is not in the pharmacy’s list of active orders.",
+  steps:{prescribed:"Prescribed",checked:"Checked",reserved:"Reserved",second:"Second check",handed:"Handed over"},
+  act:{dispense:"Dispense",check:"Check",handover:"Hand over",label:"Print label",stop:"Stop request",exception:"Review exception",part:"Give part only",subst:"Substitute",hold:"Put on hold",release:"Release reserved stock",
+   ask:"Ask the doctor",labelPreview:"Label preview",slip:"Patient instructions",sheet:"Print prescription"},
+  stopNote:"The doctor asked to stop this prescription. It cannot be handed over.",
+  patient:"Patient",name:"Name",number:"Patient number",ageSex:"Age and sex",weight:"Weight",allergies:"Allergies",noAllergy:"None recorded",allergyUnknown:"Not recorded",
+  rx:"Prescription",rxNumber:"Number",version:"version",prescriber:"Prescriber",typePriority:"Type and priority",prescribed:"Prescribed",authorized:"Authorized",validUntil:"Valid until",indication:"Indication",
+  medicines:"Medicines",cols:["Medicine","Dose","Route","Frequency","Duration","Ordered","Given","Remaining","In stock","Batch"],exp:"exp",
+  sigGap:"Dose, route, frequency and duration do not reach the pharmacy queue today.",
+  safety:"Safety checks",allergyFound:"Allergy:",allergyNone:"Allergy: nothing found.",allergyNotRecorded:"Allergy: not recorded for this patient.",
+  interaction:"Interaction: checked when you dispense, against the pairs your hospital has approved. Where none is set up, the dispensing step says so.",
+  dose:"Dose: checked by the hospital’s prescribing rules when the doctor authorizes. No dose limit is stored for the pharmacy.",
+  independent:"Independent check: a second person must check this medicine before hand over.",
+  pay:"Payment and cover",insurance:"Insurance",payment:"Payment",amount:"Amount",payGap:"The pharmacy receives no payment or cover state today.",
+  timeline:"Timeline and history",noEvents:"Nothing recorded yet.",doctorOnly:"Only the doctor authorizes, discontinues or cancels a prescription.",
+  dispensed:"Dispense",exception:"Exception",substitution:"Substitution",
+  priority:{STAT:"Urgent",ASAP:"Urgent",URGENT:"Urgent",ROUTINE:"Normal"} as Record<string,string>,
+  status:{verify:"Pending",release:"Verifying",handover:"Ready",given:"Given",denied:"Denied",stop:"Stop"},
+  exKind:{STOP_REQUESTED:"Stop requested",UNCONFIRMED_HANDOVER:"Unconfirmed handover",OUTCOME_UNKNOWN:"Outcome unknown",STOCK_DISCREPANCY:"Stock discrepancy"} as Record<string,string>,
+  receive:"Receive delivery",adjust:"Adjust stock",register:"Register batch",request:"Request from stores",drugSheet:"Print medicine sheet",
+  generic:"Generic name",brand:"Brand",form:"Form",strength:"Strength",code:"Code",group:"Group",formulary:"Formulary",controlled:"Controlled",price:"Price",
+  stock:"Stock",available:"Available",reserved:"Reserved",reorder:"Reorder level",state:"State",dosing:"Dosing information",usual:"Usual adult dose",caution:"Caution",
+  dosingGap:"Dosing text comes from the hospital’s approved drug reference, which the pharmacy cannot read yet.",
+  batches:"Batches and expiry",batchCols:["Batch","Expires","Location","Available","State",""],openBatch:"Open batch",
+  movements:"Movements",moveCols:["Date","Movement","Batch","Quantity","Source or person"],
+  interactions:"Interactions",interactionsGap:"Only pairs your hospital approves are checked, at dispensing. No list of pairs per medicine can be read yet.",openIx:"Open the interaction list",
+  substitutes:"Substitutes",substitutesGap:"No substitute list is stored. Each substitution is proposed at dispensing and needs approval.",
+  recent:"Recent dispensing",recentCols:["Time","Patient","Quantity","By","State"],documents:"Documents",
+  docs:["Restock list","Expiry and recall list","Stock movement report","Controlled register"],none:"None.",
+  approved:"Approved",outOfStock:"Out of stock",inStock:"In stock",notInFormulary:"This medicine could not be read from the formulary.",
+  batchState:{ACTIVE:"Active",QUARANTINED:"Quarantined",RECALLED:"Recalled",expired:"Expired"} as Record<string,string>,
+  moveType:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,
+  moveState:{PROPOSED:"waiting",APPROVED:"approved",REJECTED:"rejected"} as Record<string,string>},
+ fr:{rxTitle:"Détail de l’ordonnance",drugTitle:"Fiche du médicament",back:"Retour à la file",backDrug:"Retour aux informations médicaments",notYet:"Pas encore disponible",loading:"Chargement…",
+  failed:"Une partie de cette page n’a pas pu être lue. Cela ne veut pas dire qu’elle est vide.",retry:"Réessayer",notFound:"Cette ordonnance ne figure pas dans la liste des ordonnances actives de la pharmacie.",
+  steps:{prescribed:"Prescrite",checked:"Vérifiée",reserved:"Réservée",second:"Double contrôle",handed:"Remise"},
+  act:{dispense:"Dispenser",check:"Contrôler",handover:"Remettre",label:"Imprimer l’étiquette",stop:"Demande d’arrêt",exception:"Revoir l’exception",part:"Donner une partie",subst:"Substituer",hold:"Suspendre",release:"Libérer le stock réservé",
+   ask:"Demander au médecin",labelPreview:"Aperçu de l’étiquette",slip:"Consignes au patient",sheet:"Imprimer l’ordonnance"},
+  stopNote:"Le médecin a demandé l’arrêt de cette ordonnance. Elle ne peut pas être remise.",
+  patient:"Patient",name:"Nom",number:"Numéro du patient",ageSex:"Âge et sexe",weight:"Poids",allergies:"Allergies",noAllergy:"Aucune enregistrée",allergyUnknown:"Non renseignées",
+  rx:"Ordonnance",rxNumber:"Numéro",version:"version",prescriber:"Prescripteur",typePriority:"Type et priorité",prescribed:"Prescrite",authorized:"Autorisée",validUntil:"Valable jusqu’au",indication:"Indication",
+  medicines:"Médicaments",cols:["Médicament","Dose","Voie","Fréquence","Durée","Prescrit","Donné","Restant","En stock","Lot"],exp:"pér.",
+  sigGap:"La dose, la voie, la fréquence et la durée n’arrivent pas encore dans la file de la pharmacie.",
+  safety:"Contrôles de sécurité",allergyFound:"Allergie :",allergyNone:"Allergie : rien trouvé.",allergyNotRecorded:"Allergie : non renseignée pour ce patient.",
+  interaction:"Interaction : contrôlée à la dispensation, d’après les paires approuvées par votre hôpital. Si aucune n’est configurée, l’étape de dispensation l’indique.",
+  dose:"Dose : contrôlée par les règles de prescription de l’hôpital quand le médecin autorise. Aucune dose limite n’est enregistrée pour la pharmacie.",
+  independent:"Double contrôle : une deuxième personne doit contrôler ce médicament avant la remise.",
+  pay:"Paiement et prise en charge",insurance:"Assurance",payment:"Paiement",amount:"Montant",payGap:"La pharmacie ne reçoit encore aucun état de paiement ou de prise en charge.",
+  timeline:"Chronologie et historique",noEvents:"Rien d’enregistré pour l’instant.",doctorOnly:"Seul le médecin autorise, arrête ou annule une ordonnance.",
+  dispensed:"Dispensation",exception:"Exception",substitution:"Substitution",
+  priority:{STAT:"Urgente",ASAP:"Urgente",URGENT:"Urgente",ROUTINE:"Normale"} as Record<string,string>,
+  status:{verify:"En attente",release:"En vérification",handover:"Prête",given:"Remise",denied:"Refusée",stop:"Arrêt"},
+  exKind:{STOP_REQUESTED:"Arrêt demandé",UNCONFIRMED_HANDOVER:"Remise non confirmée",OUTCOME_UNKNOWN:"Résultat inconnu",STOCK_DISCREPANCY:"Écart de stock"} as Record<string,string>,
+  receive:"Réceptionner une livraison",adjust:"Ajuster le stock",register:"Enregistrer un lot",request:"Demander au magasin",drugSheet:"Imprimer la fiche",
+  generic:"Nom générique",brand:"Marque",form:"Forme",strength:"Dosage",code:"Code",group:"Groupe",formulary:"Formulaire",controlled:"Contrôlé",price:"Prix",
+  stock:"Stock",available:"Disponible",reserved:"Réservé",reorder:"Seuil de réapprovisionnement",state:"État",dosing:"Posologie",usual:"Dose adulte usuelle",caution:"Précaution",
+  dosingGap:"La posologie vient de la référence médicamenteuse approuvée de l’hôpital, que la pharmacie ne peut pas encore lire.",
+  batches:"Lots et péremption",batchCols:["Lot","Péremption","Emplacement","Disponible","État",""],openBatch:"Ouvrir le lot",
+  movements:"Mouvements",moveCols:["Date","Mouvement","Lot","Quantité","Source ou personne"],
+  interactions:"Interactions",interactionsGap:"Seules les paires approuvées par votre hôpital sont contrôlées, à la dispensation. Aucune liste de paires par médicament ne peut encore être lue.",openIx:"Ouvrir la liste des interactions",
+  substitutes:"Substituts",substitutesGap:"Aucune liste de substituts n’est enregistrée. Chaque substitution est proposée à la dispensation et doit être approuvée.",
+  recent:"Dispensations récentes",recentCols:["Heure","Patient","Quantité","Par","État"],documents:"Documents",
+  docs:["Liste de réapprovisionnement","Liste des péremptions et rappels","Rapport des mouvements de stock","Registre des produits contrôlés"],none:"Aucun.",
+  approved:"Approuvé",outOfStock:"Rupture",inStock:"En stock",notInFormulary:"Ce médicament n’a pas pu être lu dans le formulaire.",
+  batchState:{ACTIVE:"Actif",QUARANTINED:"En quarantaine",RECALLED:"Rappelé",expired:"Périmé"} as Record<string,string>,
+  moveType:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement entrant",ADJUST_OUT:"Ajustement sortant"} as Record<string,string>,
+  moveState:{PROPOSED:"en attente",APPROVED:"approuvé",REJECTED:"refusé"} as Record<string,string>},
+};
+export type X=typeof PHARMACY_DETAIL_TEXT.en;
+
+/** The drawing's "to be built" tag, here saying the part has no service yet. */
+export const NotYet=({x}:{x:X})=><span className={css.new}>{x.notYet}</span>;
+export type Tone="Urgent"|"Normal"|"Pending"|"Given"|"Counselling";
+export const Tag=({tone,children}:{tone:Tone;children:ReactNode})=><span className={css.pill+" "+css[tone]}>{children}</span>;
+export const Note=({tone,icon:I,children}:{tone:"r"|"k"|"n";icon:LucideIcon;children:ReactNode})=><div className={css.w+" "+css[tone]}><I aria-hidden="true"/><span>{children}</span></div>;
+export const Card=({title,children}:{title:ReactNode;children:ReactNode})=><section className={css.sec}><h2><span>{title}</span></h2>{children}</section>;
+export const Kv=({items}:{items:[string,ReactNode][]})=><>{items.map(([k,v])=><div key={k} className={css.line}><span className={css.g}>{k}</span><b>{v}</b></div>)}</>;
+export const Two=({a,b}:{a:ReactNode;b:ReactNode})=><div className={css.two}><div>{a}</div><div>{b}</div></div>;
+export function Table({head,rows,none,caption}:{head:string[];rows:ReactNode[][];none:ReactNode;caption:string}){
+ return <div className={css.tWrap}><table className={css.t} aria-label={caption}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{none}</td></tr>}</tbody></table></div>;
+}
+/**
+ * A drawn button: a link to the task screen that does the work; disabled with "Not available yet" when no service does it (`href`
+ * missing); or disabled without that note when the step does not apply to the prescription's state (`off`).
+ */
+export function Btn({icon:I,label,href,onGo,primary,off,x}:{icon:LucideIcon;label:string;href?:string;onGo?:()=>void;primary?:boolean;off?:boolean;x:X}){
+ const cls=css.b+(primary?" "+css.p:"");
+ if(href&&!off)return <Link className={cls} href={href} onClick={onGo}><I aria-hidden="true"/><span>{label}</span></Link>;
+ return <button type="button" className={cls} disabled title={off?undefined:x.notYet}><I aria-hidden="true"/><span>{label}</span>{!off&&<span className="visually-hidden"> · {x.notYet}</span>}</button>;
+}
+/** One read of the pharmacy service: null while reading, false when it failed. */
+export function useRead<T>(get:PharmacyGet,route:string|null,tick:number):T|null|false{
+ const [v,setV]=useState<T|null|false>(null);
+ useEffect(()=>{let live=true;setV(null);if(!route)return;void get<T>(route).then(r=>{if(live)setV(r===null?false:r);});return()=>{live=false;};},[get,route,tick]);
+ return v;
+}
+const list=(v:unknown):Row[]=>Array.isArray(v)?v.filter(r=>r&&typeof r==="object") as Row[]:[];
+const isUrgent=(p:unknown)=>["STAT","ASAP","URGENT"].includes(s(p).toUpperCase());
+const at=(v:unknown,part?:"date"|"time")=>{const t=s(v);if(!t)return "—";try{return showTime(t,part?{part}:{});}catch{return t;}};
+export const Retry=({x,lang,onRetry}:{x:X;lang:Lang;onRetry:()=>void})=><StateMessage kind="error" message={x.failed} lang={lang} action={<button type="button" className={css.b} onClick={onRetry}>{x.retry}</button>}/>;
+
+// ---------------- Prescription detail ----------------
+export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{orderRef:string;lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string;stateWord:(status:unknown)=>string}){
+ const x=PHARMACY_DETAIL_TEXT[lang];useFacilityProfile();
+ const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
+ const queue=useRead<Row[]>(get,"queue",tick);
+ const dispenses=useRead<Row[]>(get,"orders/"+orderRef+"/dispenses",tick);
+ const exceptions=useRead<Row[]>(get,"exceptions",tick);
+ const stock=useRead<Row[]>(get,"stock",tick);
+ const substitutions=useRead<Row[]>(get,"orders/"+orderRef+"/substitutions",tick);
+ const order=queue?list(queue).find(r=>s(r.orderRef).toLowerCase()===orderRef):undefined;
+ const mine=list(dispenses||[]),ids=new Set(mine.map(d=>s(d.dispenseId).toLowerCase()));
+ const ex=list(exceptions||[]).filter(e=>ids.has(s(e.dispenseId).toLowerCase()));
+ const latest=mine[0];
+ const patientRef=s(order?.patientRef)||null;
+ const names=usePatientNames([patientRef]);
+ const allergy=usePatientAllergyStatus(patientRef,lang);
+ // A doctor's stop reaches the pharmacy on the dispense (stopRequested) and as a STOP_REQUESTED exception.
+ const stopped=mine.some(d=>d.stopRequested===true)||ex.some(e=>e.kind==="STOP_REQUESTED"&&e.status!=="RESOLVED");
+ const status=s(order?.latestDispenseStatus??latest?.status);
+ const day=facilityToday();
+ const product=s(order?.productCode??latest?.productCode);
+ const held=useMemo(()=>stock?stockForProduct(stock,product,day):{batches:[],totals:[]},[stock,product,day]);
+ const fefo=held.batches.find(b=>usableBatch(b,day)&&Number(b.available)>0);
+ const given=addDecimals(mine.filter(d=>["HANDED_OVER","RECONCILED"].includes(s(d.status))).map(d=>d.quantity));
+ const ordered=s(order?.quantity),unit=s(order?.unit??latest?.unit);
+ const remaining=ordered?addDecimals([ordered,"-"+given]):"—";
+ const witness=mine.some(d=>d.witnessRequired===true);
+ // The drawing's steps, from the state of the latest dispense the pharmacy service reports.
+ const second=witness||["PREPARED","RELEASE_REQUESTED"].includes(status);
+ const steps=[x.steps.prescribed,x.steps.checked,x.steps.reserved,...(second?[x.steps.second]:[]),x.steps.handed];
+ const done=status==="HANDED_OVER"||status==="RECONCILED";
+ const reached=!status||status==="RESERVATION_RELEASED"?1:status==="DENIED"?2:status==="AUTHORIZED"?steps.length-1:done?steps.length:3;
+ const stage:keyof X["status"]=stopped&&!done?"stop":!status||status==="RESERVATION_RELEASED"?"verify":status==="AUTHORIZED"?"handover":done?"given":status==="DENIED"?"denied":"release";
+ const stageTone:Tone=stage==="stop"||stage==="denied"?"Urgent":stage==="handover"||stage==="given"?"Given":stage==="release"?"Normal":"Pending";
+ const dispenseId=s(latest?.dispenseId),hasDispense=UUID.test(dispenseId);
+ const open=(id:string)=>()=>stashDispense(id);
+ const toWorkbench=order?()=>stashOrder(order):undefined,workbench=order?screenPath("M13-S02"):undefined;
+ const primary:{icon:LucideIcon;label:string;href?:string;go?:()=>void}=stage==="stop"&&hasDispense?{icon:Hand,label:x.act.stop,href:screenPath("M13-S05"),go:open(dispenseId)}
+  :stage==="handover"&&hasDispense?{icon:Hand,label:x.act.handover,href:screenPath("M13-S04"),go:open(dispenseId)}
+  :stage==="release"&&hasDispense?{icon:Users,label:x.act.check,href:screenPath("M13-S03"),go:open(dispenseId)}
+  :stage==="given"&&hasDispense?{icon:Printer,label:x.act.label,href:screenPath("M13-S04"),go:open(dispenseId)}
+  :stage==="denied"&&hasDispense?{icon:AlertTriangle,label:x.act.exception,href:screenPath("M13-S03"),go:open(dispenseId)}
+  :{icon:Pill,label:x.act.dispense,href:workbench,go:toWorkbench};
+ const back=<Link className={css.b} href={screenPath("M13-S01")}><ArrowLeft aria-hidden="true"/><span>{x.back}</span></Link>;
+ if(queue===null||dispenses===null)return <div className={css.page} data-pharmacy-page="prescription" lang={lang}><h1>{x.rxTitle}</h1><div className={css.bar}>{back}</div><StateMessage kind="loading" message={x.loading} lang={lang}/></div>;
+ if(queue===false&&dispenses===false)return <div className={css.page} data-pharmacy-page="prescription" lang={lang}><h1>{x.rxTitle}</h1><div className={css.bar}>{back}</div><Retry x={x} lang={lang} onRetry={retry}/></div>;
+ const label=s(order?.patientLabel);
+ const patientName=label&&!UUID.test(label)?label:patientRef?names(patientRef):"—";
+ const medName=product?medicine(product):"—",medTo=medicineHref(product);
+ const events:[string,string,ReactNode][]=[
+  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
+  ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
+  ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.proposedAt??v.createdAt),at(v.proposedAt??v.createdAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
+ ];
+ events.sort((a,b)=>a[0].localeCompare(b[0]));
+ const priorityWord=x.priority[s(order?.priority).toUpperCase()]??s(order?.priority);
+ const notYet=(k:string)=><NotYet key={k} x={x}/>;
+ return <div className={css.page} data-pharmacy-page="prescription" lang={lang}>
+  <h1>{x.rxTitle}</h1>
+  <div className={css.bar}>{back}{order&&<span><Tag tone={isUrgent(order.priority)?"Urgent":"Normal"}>{priorityWord||"—"}</Tag><Tag tone={stageTone}>{x.status[stage]}</Tag></span>}</div>
+  {[queue,dispenses,exceptions,stock,substitutions].some(r=>r===false)&&<Retry x={x} lang={lang} onRetry={retry}/>}
+  {!order&&queue!==false&&<Note tone="n" icon={Info}>{x.notFound}</Note>}
+  {stopped&&!done&&<Note tone="r" icon={Hand}><b>{x.stopNote}</b></Note>}
+  <ol className={css.steps} aria-label={x.rxTitle}>{steps.map((step,i)=><li key={step} className={i<reached?css.on:undefined}>{i<reached?<CircleCheck aria-hidden="true"/>:<Circle aria-hidden="true"/>} {step}</li>)}</ol>
+  <div className={css.bar}>
+   <Btn x={x} primary icon={primary.icon} label={primary.label} href={primary.href} onGo={primary.go}/>
+   {!done&&<>
+    <Btn x={x} icon={CircleDashed} label={x.act.part} href={workbench} onGo={toWorkbench} off={!!status&&status!=="RESERVED"&&status!=="RESERVATION_RELEASED"}/>
+    <Btn x={x} icon={Replace} label={x.act.subst} href={workbench} onGo={toWorkbench}/>
+    <Btn x={x} icon={PauseCircle} label={x.act.hold}/>
+    {(status==="AUTHORIZED"||status==="RESERVED"||second)&&<Btn x={x} icon={Undo2} label={x.act.release} href={workbench} onGo={toWorkbench}/>}
+    {stopped&&hasDispense&&stage!=="stop"&&<Btn x={x} icon={Hand} label={x.act.stop} href={screenPath("M13-S05")} onGo={open(dispenseId)}/>}
+   </>}
+   <Btn x={x} icon={MessageCircleQuestion} label={x.act.ask}/>
+   {!done&&<Btn x={x} icon={Printer} label={x.act.labelPreview}/>}
+   <Btn x={x} icon={FileText} label={x.act.slip}/>
+   <Btn x={x} icon={Printer} label={x.act.sheet}/>
+  </div>
+  <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,notYet("n")],[x.ageSex,notYet("a")],[x.weight,notYet("w")],
+    [x.allergies,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown]]}/></Card>}
+   b={<Card title={x.rx}><Kv items={[[x.rxNumber,order?.orderVersion!=null?x.version+" "+s(order.orderVersion):"—"],[x.prescriber,notYet("p")],[x.typePriority,<>{priorityWord||"—"} <NotYet x={x}/></>],
+    [x.prescribed,notYet("d")],[x.authorized,notYet("u")],[x.validUntil,notYet("v")],[x.indication,notYet("i")]]}/></Card>}/>
+  <Card title={x.medicines}>
+   <Table caption={x.medicines} head={x.cols} none={x.none} rows={product?[[
+    medTo?<Link key="m" className={css.med} href={medTo}>{medName}</Link>:<b key="m">{medName}</b>,notYet("1"),notYet("2"),notYet("3"),notYet("4"),
+    ordered?ordered+" "+unit:"—",given,remaining,stock===false?"—":held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0",
+    fefo?<>{s(fefo.batchNo)}<span className={css.small}>{x.exp} {showDay(fefo.expiryDate)}</span></>:"—"]]:[]}/>
+   <p className={css.g+" "+css.note}>{x.sigGap} <NotYet x={x}/></p>
+  </Card>
+  <Two a={<Card title={x.safety}>
+    {allergy.status==="present"?<Note tone="r" icon={AlertTriangle}><b>{x.allergyFound}</b> {allergy.summary}</Note>
+     :allergy.status==="none"?<Note tone="k" icon={CircleCheck}><b>{x.allergyNone}</b></Note>:<Note tone="r" icon={AlertTriangle}><b>{x.allergyNotRecorded}</b></Note>}
+    <Note tone="n" icon={Info}>{x.interaction}</Note>
+    <Note tone="n" icon={Info}>{x.dose} <NotYet x={x}/></Note>
+    {witness&&<Note tone="r" icon={Users}>{x.independent}</Note>}
+   </Card>}
+   b={<Card title={x.pay}><Kv items={[[x.insurance,notYet("i")],[x.payment,notYet("p")],[x.amount,notYet("a")]]}/>
+    <p className={css.g+" "+css.note}>{x.payGap} <NotYet x={x}/></p></Card>}/>
+  <Card title={x.timeline}>{events.length?events.map(([k,when,what],i)=><div key={k+i} className={css.line}><span>{what}</span><span className={css.g}>{when}</span></div>)
+   :<p className={css.g}>{x.noEvents}</p>}</Card>
+  <p className={css.g+" "+css.foot}>{x.doctorOnly}</p>
+ </div>;
+}
+
+// ---------------- Drug detail ----------------
+type Entry=Row&{id?:string;productCode?:string;productDisplayEn?:string;productDisplayFr?:string;formulation?:string;status?:string;versionNo?:number};
+export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:string;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
+ const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();
+ const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
+ const [entry,setEntry]=useState<Entry|null|false>(null);
+ // The formulary entry under the reader's own sign-in, as the medicine record page reads it.
+ const readEntry=useCallback(async(signal:AbortSignal):Promise<Entry|false>=>{
+  if(!UUID.test(ref))return false;
+  try{const r=await fetch("/api/content/proxy/formulary/"+ref.toLowerCase(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal});
+   if(!r.ok)return false;const v=await r.json() as Entry;return v&&typeof v==="object"?v:false;}catch{return false;}
+ },[ref]);
+ useEffect(()=>{const c=new AbortController();setEntry(null);void readEntry(c.signal).then(v=>{if(!c.signal.aborted)setEntry(v);});return()=>c.abort();},[readEntry,tick]);
+ const stock=useRead<Row[]>(get,"stock",tick),moves=useRead<Row[]>(get,"movements",tick),given=useRead<Row[]>(get,"dispenses",tick);
+ const day=facilityToday();
+ const held=useMemo(()=>stock?stockForProduct(stock,ref,day):{batches:[],totals:[]},[stock,ref,day]);
+ const batchIds=new Set(held.batches.map(b=>s(b.batchId)));
+ const same=(v:unknown)=>s(v).toUpperCase()===ref.toUpperCase();
+ const mv=list(moves||[]).filter(m=>same(m.productCode)||batchIds.has(s(m.batchId)));
+ const out=list(given||[]).filter(d=>same(d.productCode)).slice(0,8);
+ const names=usePatientNames(out.map(d=>s(d.patientRef)));
+ const e=entry||null;
+ const name=(lang==="fr"?s(e?.productDisplayFr)||s(e?.productDisplayEn):s(e?.productDisplayEn)||s(e?.productDisplayFr))||s(e?.productCode)||(UUID.test(ref)?"—":ref);
+ const reservedTotal=addDecimals(held.batches.filter(b=>usableBatch(b,day)).map(b=>b.reserved));
+ const available=held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0";
+ const any=held.totals.some(t=>Number(t.available)>0);
+ const stockKnown=stock!==null&&stock!==false;
+ const batchWord=(b:Row)=>s(b.status)==="ACTIVE"&&!usableBatch(b,day)?x.batchState.expired:x.batchState[s(b.status)]??s(b.status);
+ const batchTone=(b:Row):Tone=>s(b.status)==="ACTIVE"&&usableBatch(b,day)?(Number(b.available)>0?"Given":"Urgent"):s(b.status)==="QUARANTINED"?"Pending":"Urgent";
+ const stockScreen=screenPath("M13-S06"),moveScreen=screenPath("M13-S07");
+ const notYet=(k:string)=><NotYet key={k} x={x}/>;
+ return <div className={css.page} data-pharmacy-page="medicine" lang={lang}>
+  <h1>{x.drugTitle}</h1>
+  <div className={css.bar}><Link className={css.b} href={screenPath("M30-S02")}><ArrowLeft aria-hidden="true"/><span>{x.backDrug}</span></Link>
+   {stockKnown&&<span><Tag tone={any?"Given":"Urgent"}>{any?x.inStock:x.outOfStock}</Tag></span>}</div>
+  {[stock,moves,given].some(r=>r===false)&&<Retry x={x} lang={lang} onRetry={retry}/>}
+  {entry===false&&UUID.test(ref)&&<Note tone="n" icon={Info}>{x.notInFormulary}</Note>}
+  <div className={css.bar}>
+   <Btn x={x} primary icon={Truck} label={x.receive} href={moveScreen}/>
+   <Btn x={x} icon={SlidersHorizontal} label={x.adjust} href={moveScreen}/>
+   <Btn x={x} icon={Plus} label={x.register} href={stockScreen}/>
+   <Btn x={x} icon={ShoppingCart} label={x.request}/>
+   <Btn x={x} icon={Printer} label={x.drugSheet}/>
+  </div>
+  <Two a={<Card title={entry===null?x.loading:name}><Kv items={[
+    [x.generic,entry===null?"…":name],[x.brand,notYet("b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,notYet("s")],
+    [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,notYet("g")],
+    [x.formulary,e?(s(e.status)==="APPROVED"?x.approved:stateWord(e.status))+(e.versionNo!=null?", "+x.version+" "+s(e.versionNo):""):"—"],
+    [x.controlled,notYet("c")],[x.price,notYet("p")]]}/></Card>}
+   b={<><Card title={x.stock}><Kv items={[[x.available,stockKnown?available:"—"],[x.reserved,stockKnown?reservedTotal:"—"],[x.reorder,notYet("r")],[x.state,stockKnown?(any?x.inStock:x.outOfStock):"—"]]}/></Card>
+    <Card title={x.dosing}><Kv items={[[x.usual,notYet("u")],[x.caution,notYet("c")]]}/><p className={css.g+" "+css.note}>{x.dosingGap}</p></Card></>}/>
+  <Card title={x.batches}><Table caption={x.batches} head={x.batchCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.batchNo)||"—",showDay(b.expiryDate,profile.values.dateFormat)||"—",s(b.locationCode)||"—",
+   b.available==null?"—":s(b.available)+" "+s(b.unit),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
+  <Card title={x.movements}><Table caption={x.movements} head={x.moveCols} none={moves===null?x.loading:x.none} rows={mv.map(m=>[at(m.proposedAt,"date"),
+   <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||s(m.reasonCode)||"—"])}/></Card>
+  <Two a={<Card title={x.interactions}><p className={css.g}>{x.interactionsGap} <NotYet x={x}/></p><div className={css.bar+" "+css.note}><Link className={css.b} href={interactionListHref()}><ShieldAlert aria-hidden="true"/><span>{x.openIx}</span></Link></div></Card>}
+   b={<Card title={x.substitutes}><p className={css.g}>{x.substitutesGap} <NotYet x={x}/></p></Card>}/>
+  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),s(d.quantity)+" "+s(d.unit),notYet("b"),
+   <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
+  <Card title={x.documents}><div className={css.bar}>{x.docs.map(doc=><Btn key={doc} x={x} icon={FileText} label={doc}/>)}</div></Card>
+ </div>;
+}

@@ -1,6 +1,8 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
-import {ClipboardList,FileText,Languages,Pill,Save} from "lucide-react";
+import {ClipboardList,FileText,HeartPulse,Languages,Pill,Save} from "lucide-react";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,NotYet,drawnStyles,listIn,matches} from "../nursing/NursePage";
+import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {PatientContextBar} from "../encounters/PatientContext";
@@ -41,7 +43,7 @@ const t={
   uncertain:"The last step has not been confirmed. Retry to check whether it was received.",retry:"Retry this submission",
   partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
   meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team on the “Observation review” screen.",
-  listTitle:"Recorded observations",listCode:"Measurement to show",listEmpty:"No value recorded for this measurement.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
+  listTitle:"Recorded observations",drawnSub:"Readings outside the normal range are flagged and sent to the doctor",readingsChart:"Readings",readingsSub:"By meaning, this measurement",scoreChart:"Warning score",scoreSub:"5 or more: tell the doctor now",listCode:"Measurement to show",listEmpty:"No value recorded for this measurement.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
   note:"Each value is checked against the hospital's reviewed rules. Nothing here is clinical approval.",lang:"Français",preset:"Common measurement",presetNone:"Other (type the code)",missing:"Still required:",listFailed:"The recorded values could not be loaded.",listPick:"Choose a measurement",measure:"Measurement",openFor:"Open for this patient",chart:"Patient chart",mar:"Medication chart",tasks:"Care tasks",confirmTitle:"Record measurements",confirmFor:"Record these measurements for",confirmYes:"Record",modeLabel:"What to record",modeVitals:"Set of vital signs",modeSingle:"One observation",scale:"Score",adult:"adult",child:"child",scoreParts:"What adds to the score",band_low:"Low","band_low-medium":"Low to medium",band_medium:"Medium",band_high:"High",secBreathing:"Breathing",secCirculation:"Circulation",secNeuro:"Temperature and consciousness",secPews:"Paediatric score",secTime:"Time of measurement",timeNote:"Leave empty to use the current time.",secMeasure:"Measurement",secSource:"Source",rr:"Respiratory rate (/min)",spo2:"SpO₂ (%)",onO2:"On supplemental oxygen",scale2:"SpO₂ scale 2 (target 88–92 %, hypercapnic respiratory failure)",sbp:"Systolic blood pressure (mmHg)",dbp:"Diastolic blood pressure (mmHg)",hr:"Heart rate (/min)",temp:"Temperature (°C)",avpu:"Consciousness (AVPU)",avpuA:"Alert",avpuC:"New confusion",avpuV:"Responds to voice",avpuP:"Responds to pain",avpuU:"Unresponsive",pewsBehavior:"Behaviour (0–3)",pewsCardio:"Cardiovascular (0–3)",pewsResp:"Respiratory (0–3)",pewsPersistent:"Nebulisers every 15 minutes, or persistent vomiting (+2)",recordSet:"Record vital signs",o2flow:"Oxygen flow rate (L/min)",o2flowNeedsO2:"Oxygen flow needs “On supplemental oxygen” ticked.",secOther:"Pain, glucose and body measurements",pain:"Pain score (0–10)",glucose:"Blood glucose (mmol/L)",weight:"Weight (kg)",height:"Height (cm)"},
  fr:{title:"Signes vitaux et observations",clear:"Effacer le patient",code:"Code de la mesure",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode ou contexte",
@@ -53,7 +55,7 @@ const t={
   uncertain:"La dernière étape n’a pas été confirmée. Réessayez pour vérifier si elle a été reçue.",retry:"Réessayez cet envoi",
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
   meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde sur l’écran « Revue des observations ».",
-  listTitle:"Observations enregistrées",listCode:"Mesure à afficher",listEmpty:"Aucune valeur enregistrée pour cette mesure.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
+  listTitle:"Observations enregistrées",drawnSub:"Les valeurs hors des limites normales sont signalées et envoyées au médecin",readingsChart:"Mesures",readingsSub:"Par signification, pour cette mesure",scoreChart:"Score d’alerte",scoreSub:"5 ou plus : prévenir le médecin tout de suite",listCode:"Mesure à afficher",listEmpty:"Aucune valeur enregistrée pour cette mesure.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
   note:"Chaque valeur est comparée aux règles validées de l’hôpital. Aucune approbation clinique ici.",lang:"English",preset:"Mesure courante",presetNone:"Autre (saisir le code)",missing:"Encore obligatoire :",listFailed:"Les valeurs enregistrées n’ont pas pu être chargées.",listPick:"Choisir une mesure",measure:"Mesure",openFor:"Ouvrir pour ce patient",chart:"Dossier patient",mar:"Feuille d’administration",tasks:"Tâches de soins",confirmTitle:"Enregistrer les mesures",confirmFor:"Enregistrer ces mesures pour",confirmYes:"Enregistrer",modeLabel:"Ce qu’il faut enregistrer",modeVitals:"Série de signes vitaux",modeSingle:"Une observation",scale:"Score",adult:"adulte",child:"enfant",scoreParts:"Ce qui augmente le score",band_low:"Faible","band_low-medium":"Faible à moyen",band_medium:"Moyen",band_high:"Élevé",secBreathing:"Respiration",secCirculation:"Circulation",secNeuro:"Température et conscience",secPews:"Score pédiatrique",secTime:"Heure de la mesure",timeNote:"Laissez vide pour utiliser l’heure actuelle.",secMeasure:"Mesure",secSource:"Source",rr:"Fréquence respiratoire (/min)",spo2:"SpO₂ (%)",onO2:"Sous oxygène",scale2:"Échelle 2 de SpO₂ (cible 88–92 %, insuffisance respiratoire hypercapnique)",sbp:"Pression artérielle systolique (mmHg)",dbp:"Pression artérielle diastolique (mmHg)",hr:"Fréquence cardiaque (/min)",temp:"Température (°C)",avpu:"Conscience (AVPU)",avpuA:"Alerte",avpuC:"Confusion nouvelle",avpuV:"Réagit à la voix",avpuP:"Réagit à la douleur",avpuU:"Aucune réaction",pewsBehavior:"Comportement (0–3)",pewsCardio:"Cardiovasculaire (0–3)",pewsResp:"Respiratoire (0–3)",pewsPersistent:"Aérosols toutes les 15 minutes, ou vomissements persistants (+2)",recordSet:"Enregistrer les signes vitaux",o2flow:"Débit d’oxygène (L/min)",o2flowNeedsO2:"Le débit d’oxygène demande de cocher « Sous oxygène ».",secOther:"Douleur, glycémie et mensurations",pain:"Score de douleur (0–10)",glucose:"Glycémie (mmol/L)",weight:"Poids (kg)",height:"Taille (cm)"}
 };
 type Step={operation:string;inputs:Record<string,string>};
@@ -309,10 +311,13 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  /** Recording is a clinical commit: the nurse confirms the patient by name first. */
  const confirmed=async(run:()=>Promise<void>)=>{if(await (inFrontAsk??ask)({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
  const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
+ const [listQuery,setListQuery]=useState("");
+ const shownList=listed.filter(o=>matches(listQuery,measureName(o.code),o.value,o.unit,stateLabel(o.status,lang),interpretationText(o.interpretation,lang)));
+ const readingRows=[...listed.reduce((m,o)=>{const k=interpretationText(o.interpretation,lang);m.set(k,(m.get(k)??0)+1);return m;},new Map<string,number>())] as ChartRow[];
  const bedsideLink=(target:string,label:ReactNode)=><PatientTaskLink key={target} screen={target} patient={patient} encounter={encounter} className="button button-secondary">{label}</PatientTaskLink>;
  return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01" data-embedded={embedded?"":undefined}>
-  {!embedded&&<header><h1 className="page-title">{x.title}</h1>
-   <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>}
+  {!embedded&&<DrawnHead icon={HeartPulse} title={x.title} sub={x.drawnSub}>
+   <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></DrawnHead>}
   <p role="note" className="text-helper">{x.note}</p>
   {seeded&&!embedded&&<PatientContextBar idPrefix="obs" lang={lang} patient={patient} encounter={encounter} disabled={busy} lockVisit={false} onChange={next=>{void changeContext(next.patient,next.encounter);}}/>}
   {uuid.test(patient)&&!embedded&&<>
@@ -400,16 +405,22 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    {missing.length>0&&attempt.current===null&&<p className="text-helper">{x.missing} {missing.join(", ")}</p>}
    <FormActions primary={attempt.current?x.retry:x.submit} icon={<Save aria-hidden="true"/>} busy={phase==="saving"} busyLabel={x.saving} disabled={busy||!complete}/>
   </form></TabPanel>}
-  {loaded&&!embedded&&<section aria-labelledby="obs-list-title"><h2 id="obs-list-title">{x.listTitle}</h2>
+  {loaded&&!embedded&&<><section className={drawnStyles.listCard} aria-labelledby="obs-list-title" data-drawn-list=""><h2 id="obs-list-title">{x.listTitle}</h2>
    <Field label={x.listCode} lang={lang}><select id="ob-list-code" value={listCode} onChange={e=>setListCode(e.target.value)}>
     <option value="">{x.listPick}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]}</option>)}{listCode&&!PRESETS.some(p=>p[0]===listCode)&&<option value={listCode}>{listCode}</option>}</select></Field>
    {listPhase==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
    {listPhase==="unavailable"&&<StateMessage kind="error" message={x.listFailed} onRetry={()=>void list()} lang={lang}/>}
    {listPhase==="ready"&&listed.length===0&&<StateMessage kind="empty" message={x.listEmpty} lang={lang}/>}
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="ready"&&listed.length>0&&listMore?x.listMore:""}</div>
-   {listed.length>0&&<div className="syn-m06-scroll"><table><thead><tr><th scope="col">{x.measure}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.meaning}</th></tr></thead>
-    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{measureName(o.code)}</td><td>{o.value}</td><td>{o.unit}</td><td>{showTime(o.measuredAt)}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
-  </section>}
+   {listed.length>0&&<ListTools lang={lang} query={listQuery} onQuery={setListQuery} shown={shownList.length} total={listed.length}/>}
+   {listed.length>0&&<div className={"syn-m06-scroll "+listIn}><table><thead><tr><th scope="col">{x.measure}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.meaning}</th></tr></thead>
+    <tbody>{shownList.map(o=><tr key={o.id} data-observation-id={o.id}><td>{measureName(o.code)}</td><td>{o.value}</td><td>{o.unit}</td><td>{showTime(o.measuredAt)}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
+   <ListFoot/>
+  </section>
+  <ChartGrid data-observation-charts="">
+   <ChartCard title={x.readingsChart} sub={x.readingsSub}><Ring rows={readingRows} label={x.readingsChart} empty={x.listEmpty}/></ChartCard>
+   <ChartCard title={x.scoreChart} sub={x.scoreSub}><NotYet lang={lang}/></ChartCard>
+  </ChartGrid></>}
   </fieldset>
   {dialog}
  </section>;

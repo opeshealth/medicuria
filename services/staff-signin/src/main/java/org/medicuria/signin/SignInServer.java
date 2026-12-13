@@ -33,8 +33,12 @@ import org.springframework.context.ConfigurableApplicationContext;
  * used to start was removed on 2026-12-12.
  */
 public final class SignInServer {
-  /** basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge. */
-  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath) {
+  /**
+   * basePath: where the pages are served for the browser, "" at the root or for example "/staff-signin" behind the edge.
+   * unlockSecret: the web server's own back-channel secret for the screen lock (/internal/unlock, /internal/screen-lock-settings);
+   * empty turns those two addresses off (404). It is a different secret from redeemSecret, so the web server cannot redeem sign-in codes.
+   */
+  public record Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath, String unlockSecret) {
     /** https, a host of letters, digits, dots and hyphens, an optional port, then a path. The origin is written into a response header, so nothing else is accepted. */
     private static final Pattern RETURN_URL = Pattern.compile("https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]*)?");
     /** Scheme, host and port of the return address. */
@@ -45,11 +49,16 @@ public final class SignInServer {
     public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute) {
       this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, "");
     }
+    public Config(UUID cell, String returnUrl, String redeemSecret, boolean trustForwarded, int attemptsPerMinute, String basePath) {
+      this(cell, returnUrl, redeemSecret, trustForwarded, attemptsPerMinute, basePath, "");
+    }
     public Config {
       if (cell == null || returnUrl == null || !RETURN_URL.matcher(returnUrl).matches()) throw new IllegalArgumentException("returnUrl must be https with a plain host name, an optional port and a path");
       if (redeemSecret == null || redeemSecret.length() < 32) throw new IllegalArgumentException("redeem secret must be at least 32 characters");
       if (attemptsPerMinute < 1) throw new IllegalArgumentException("attemptsPerMinute");
       if (basePath == null || !basePath.matches("(/[a-z0-9-]+)*")) throw new IllegalArgumentException("basePath must be empty or like /staff-signin");
+      if (unlockSecret == null) unlockSecret = "";
+      if (!unlockSecret.isEmpty() && (unlockSecret.length() < 32 || unlockSecret.equals(redeemSecret))) throw new IllegalArgumentException("unlock secret must be at least 32 characters and differ from the redeem secret");
     }
   }
 
@@ -70,6 +79,9 @@ public final class SignInServer {
   private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}");
   private static final String COOKIE = "medicuria_signin";
   private static final Duration FLOW_TTL = Duration.ofMinutes(10), CODE_TTL = Duration.ofSeconds(60);
+  /** Unlock attempts per person per minute: a software ceiling under the hospital's own PIN tries, not a hospital choice. */
+  static final int UNLOCKS_PER_MINUTE = 5;
+  private static final Pattern USER_REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
   private final CredentialStore store;
   private final Config config;
   private final Clock clock;
@@ -78,6 +90,8 @@ public final class SignInServer {
   private final Map<String, Flow> flows = new ConcurrentHashMap<>();
   private final Map<String, Code> codes = new ConcurrentHashMap<>();
   private final AddressLimiter attempts;
+  /** Screen unlocks all arrive from the web server's one address, so they are limited per person (user_ref) instead. */
+  private final AddressLimiter unlockAttempts;
   private ConfigurableApplicationContext http;
 
   public SignInServer(CredentialStore store, Config config, Clock clock) {
@@ -86,6 +100,7 @@ public final class SignInServer {
     this.clock = clock;
     this.policy = contentSecurityPolicy(config);
     this.attempts = new AddressLimiter(config.attemptsPerMinute(), AddressLimiter.DEFAULT_CAPACITY);
+    this.unlockAttempts = new AddressLimiter(UNLOCKS_PER_MINUTE, AddressLimiter.DEFAULT_CAPACITY);
   }
 
   /** Starts the Spring Boot web server on this address; returns the port (useful when 0 was asked for). */
@@ -248,6 +263,40 @@ public final class SignInServer {
       return;
     }
     send(x, 200, "application/json", "{\"staff_id\":\"" + c.staffId() + "\",\"user_ref\":\"" + c.userRef() + "\"}");
+  }
+
+  /**
+   * Screen unlock over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml). Only the web server calls it, with its
+   * unlock secret, for the user_ref of the session it has verified. The answer is ok, refused, or refused with signOut: never why.
+   */
+  void unlock(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    Map<String, String> p = body(x);
+    String ref = p.getOrDefault("user_ref", "");
+    String pin = p.getOrDefault("pin", "");
+    if (!USER_REF.matcher(ref).matches()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+    if (!unlockAttempts.allow("unlock:" + ref.toLowerCase(), clock.instant())) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}"); return; }
+    var outcome = store.unlockScreen(config.cell(), UUID.fromString(ref), pin.toCharArray(), clock.instant());
+    switch (outcome) {
+      case OK -> send(x, 200, "application/json", "{\"result\":\"ok\"}");
+      case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":true}");
+      default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
+    }
+  }
+
+  /** The two hospital settings the lock screen needs: wrong PINs before sign-out, and idle minutes before the screen locks itself. */
+  void screenLockSettings(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    var s = store.settings(config.cell());
+    send(x, 200, "application/json", "{\"unlockTries\":" + s.screenUnlockTries() + ",\"idleMinutes\":" + s.idleLockMinutes() + "}");
+  }
+
+  private boolean unlockCaller(Exchange x) {
+    String auth = x.header("Authorization");
+    return auth != null && auth.startsWith("Bearer ")
+        && MessageDigest.isEqual(auth.substring(7).getBytes(StandardCharsets.UTF_8), config.unlockSecret().getBytes(StandardCharsets.UTF_8));
   }
 
   // ---- helpers ---------------------------------------------------------------------------------------------------------------

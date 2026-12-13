@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T02:49:58+00:00",
-  "mainShaInspected": "9f1ce23875b5627d4f110d545afa61d213d3f6c8",
+  "generatedAtUtc": "2026-12-13T10:55:42+00:00",
+  "mainShaInspected": "a838bd34e952a1466b0986b9d83f6e48c91c7b08",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -275,7 +275,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 25,
+      "codeSignals": 27,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",

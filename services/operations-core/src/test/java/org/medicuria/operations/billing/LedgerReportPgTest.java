@@ -84,6 +84,12 @@ final class LedgerReportPgTest {
   assertEquals(d,c);assertEquals(500L,d);
   var touching=f.billing.journals(b.reader,null,null,null,"A_CASH");
   assertEquals(1,touching.size());assertEquals(r.get("journalId"),touching.getFirst().get("journalId").toString());
+  assertEquals(r.get("journalId"),touching.getFirst().get("entryId").toString());
+  // The lines are a JSON array the screens can filter (fault 1: they used to be one text string, and the Expenses screen crashed on it).
+  @SuppressWarnings("unchecked") var lines=(List<Map<String,Object>>)touching.getFirst().get("lines");
+  assertEquals(2,lines.size());
+  assertEquals("A_CASH",lines.get(0).get("accountCode"));assertEquals(500L,n(lines.get(0).get("debitMinor")));assertEquals(0L,n(lines.get(0).get("creditMinor")));
+  assertEquals("A_BANK",lines.get(1).get("accountCode"));assertEquals(500L,n(lines.get(1).get("creditMinor")));
   assertTrue(f.billing.journals(b.reader,null,null,null,"A_REV").isEmpty());
  }
 

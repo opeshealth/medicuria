@@ -948,6 +948,167 @@
   }
  },
  {
+  "key": "nursingWardRound.diagnosisChecks",
+  "module": "M10",
+  "labelEn": "Checks each diagnosis brings to the ward round",
+  "labelFr": "Contrôles apportés par chaque diagnostic à la tournée",
+  "type": "object",
+  "default": {
+   "*": [
+    "VITALS"
+   ]
+  },
+  "allowed": "Map of '*' (every patient on the round) or 'SYSTEM:CODE' (ICD-10, ICD-11, SNOMED-CT, LOCAL; a stay's active diagnosis code starting with CODE) to up to 10 checks among VITALS, PAIN, OXYGEN, BLOOD_SUGAR, FLUIDS, WOUND, DRIP_LINE, FALLS_SKIN, INCIDENT, DOCTOR_REVIEW; at most 100 keys",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/ward-round-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/ward-round-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner instruction 2026-12-13 (shared ward round): the checks of a patient come from the care plan, the orders, the hospital's per-diagnosis defaults and checks added by staff. Install default: vital signs for every patient on the round (routine inpatient observation, NICE CG50 / NEWS2 practice); a hospital adds checks per diagnosis. Defaults live in V507 nursing_ward_round_default_diagnosis_checks().",
+  "table": "nursing_ward_round_settings (V507)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
+  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
+  "helpEn": "Which checks the ward round lists for a patient because of a diagnosis. '*' applies to every patient.",
+  "helpFr": "Les contrôles que la tournée affiche pour un patient en raison d'un diagnostic. '*' s'applique à tous les patients.",
+  "web": {
+   "read": "/api/nursing/proxy/ward-round-settings"
+  }
+ },
+ {
+  "key": "nursingWardRound.worryingAnswers",
+  "module": "M10",
+  "labelEn": "Ward round answers that are worrying",
+  "labelFr": "Réponses de la tournée jugées inquiétantes",
+  "type": "object",
+  "default": [
+   {
+    "kind": "WOUND",
+    "field": "look",
+    "anyOf": [
+     "RED_SWOLLEN",
+     "YELLOW_GREEN"
+    ],
+    "reason": "WOUND_SIGNS_OF_INFECTION"
+   },
+   {
+    "kind": "WOUND",
+    "field": "look",
+    "anyOf": [
+     "BLACK_TISSUE"
+    ],
+    "reason": "WOUND_NECROTIC_TISSUE"
+   },
+   {
+    "kind": "WOUND",
+    "field": "look",
+    "anyOf": [
+     "OPENED_UP"
+    ],
+    "reason": "WOUND_DEHISCENCE"
+   },
+   {
+    "kind": "WOUND",
+    "field": "exudate",
+    "anyOf": [
+     "PUS"
+    ],
+    "reason": "WOUND_PURULENT_EXUDATE"
+   },
+   {
+    "kind": "WOUND",
+    "field": "smell",
+    "anyOf": [
+     "YES"
+    ],
+    "reason": "WOUND_MALODOUR"
+   },
+   {
+    "kind": "WOUND",
+    "field": "pain",
+    "atLeast": 7,
+    "reason": "WOUND_SEVERE_PAIN"
+   },
+   {
+    "kind": "DRIP_LINE",
+    "field": "look",
+    "anyOf": [
+     "RED",
+     "SWOLLEN",
+     "PAINFUL"
+    ],
+    "reason": "DRIP_SITE_PHLEBITIS_SIGNS"
+   },
+   {
+    "kind": "DRIP_LINE",
+    "field": "look",
+    "anyOf": [
+     "LEAKING"
+    ],
+    "reason": "DRIP_SITE_INFILTRATION"
+   },
+   {
+    "kind": "DRIP_LINE",
+    "field": "running",
+    "anyOf": [
+     "NO"
+    ],
+    "reason": "DRIP_NOT_RUNNING"
+   },
+   {
+    "kind": "FALLS_SKIN",
+    "field": "fallRisk",
+    "anyOf": [
+     "HIGH"
+    ],
+    "reason": "HIGH_FALL_RISK"
+   },
+   {
+    "kind": "FALLS_SKIN",
+    "field": "skin",
+    "anyOf": [
+     "RED"
+    ],
+    "reason": "PRESSURE_INJURY_RED_SKIN"
+   },
+   {
+    "kind": "FALLS_SKIN",
+    "field": "skin",
+    "anyOf": [
+     "BROKEN"
+    ],
+    "reason": "PRESSURE_INJURY_BROKEN_SKIN"
+   },
+   {
+    "kind": "INCIDENT",
+    "always": true,
+    "reason": "INCIDENT_REPORTED"
+   }
+  ],
+  "allowed": "Up to 60 rules, each for WOUND, DRIP_LINE, FALLS_SKIN or INCIDENT, with a reason code and exactly one of: anyOf (choice values of one field), atLeast (a number for a numeric field) or always",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/ward-round-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/ward-round-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Industry-standard defaults (V507 nursing_ward_round_default_worrying_rules()): wound signs of infection, necrotic tissue, dehiscence, pus, malodour or pain >= 7/10 (NRS); drip site with any Visual Infusion Phlebitis sign (red, swollen, painful), leakage or infusion not running; high fall risk; red skin (NPIAP/EPUAP category 1) or broken skin (category 2+); every incident. A worrying entry is shown to the nurse with its reasons; the database recomputes it from the settings version stamped on the entry.",
+  "table": "nursing_ward_round_settings (V507)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
+  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
+  "helpEn": "Which answers of a wound, drip line, falls and skin or incident check are shown as worrying, with the reason.",
+  "helpFr": "Les réponses d'un contrôle de plaie, de perfusion, de chutes et peau ou d'incident affichées comme inquiétantes, avec le motif.",
+  "web": {
+   "read": "/api/nursing/proxy/ward-round-settings"
+  }
+ },
+ {
   "key": "m11.config.ESCALATION_TIMER",
   "module": "M11",
   "labelEn": "Critical result escalation time",
@@ -4980,6 +5141,58 @@
   "table": "medicuria_identity.role_profiles",
   "state": "working",
   "clinical": false,
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.screenLock.unlockTries",
+  "module": "M33",
+  "labelEn": "Wrong PINs at the lock screen before signing in again",
+  "labelFr": "Codes PIN erronés à l'écran verrouillé avant une nouvelle connexion",
+  "type": "integer",
+  "default": 3,
+  "min": 1,
+  "max": 10,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count in the sign-in lockout (lock_after), which is never weakened.",
+  "table": "medicuria_signin.settings.screen_unlock_tries",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 3). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (3 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.screenLock.idleMinutes",
+  "module": "M33",
+  "labelEn": "Minutes without use before the screen locks itself",
+  "labelFr": "Minutes sans utilisation avant le verrouillage automatique de l'écran",
+  "type": "integer",
+  "default": 5,
+  "min": 1,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the screen locks by itself after 5 minutes without use (hospital setting). Industry default 5 minutes for shared clinical workstations.",
+  "table": "medicuria_signin.settings.idle_lock_minutes",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 5). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (5 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
   "web": {
    "read": ""
   }

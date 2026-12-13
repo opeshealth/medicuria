@@ -398,12 +398,34 @@ public class BillingService implements BillingLedgerPort {
   a.require("m19:read");
   if(kind!=null&&!kind.matches("[A-Z_]{1,40}"))throw BillingException.bad("invalid_kind");
   if(accountCode!=null&&!accountCode.matches("[A-Za-z0-9_.:-]{1,40}"))throw BillingException.bad("invalid_accountCode");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_at AS \"postedAt\","+
-   "(SELECT json_agg(json_build_object('account',l.account_code,'debitMinor',l.debit_minor,'creditMinor',l.credit_minor) ORDER BY l.line_no)::text FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id) AS lines "+
-   "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
-   "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
-   "ORDER BY j.posted_at DESC,j.journal_id LIMIT 200",
-   a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode));
+  return core.scoped(a,()->{
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.journal_id AS \"entryId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_at AS \"postedAt\" "+
+    "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
+    "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
+    "ORDER BY j.posted_at DESC,j.journal_id LIMIT 200",
+    a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode);
+   return withLines(a,rows);
+  });
+ }
+ /** Adds each journal's lines as a JSON array [{lineNo,accountCode,debitMinor,creditMinor}], in line order (one query for the whole page). */
+ List<Map<String,Object>> withLines(OperationWorkflow.Actor a,List<Map<String,Object>> journals){
+  if(journals.isEmpty())return journals;
+  Map<UUID,List<Map<String,Object>>> byJournal=new LinkedHashMap<>();
+  List<Map<String,Object>> out=new ArrayList<>(journals.size());
+  for(Map<String,Object> j:journals){
+   Map<String,Object> m=new LinkedHashMap<>(j);List<Map<String,Object>> lines=new ArrayList<>();
+   m.put("lines",lines);byJournal.put((UUID)j.get("journalId"),lines);out.add(m);
+  }
+  StringBuilder ids=new StringBuilder("{");
+  for(UUID id:byJournal.keySet()){if(ids.length()>1)ids.append(',');ids.append(id);}
+  ids.append('}');
+  core.jdbc.query("SELECT journal_id,line_no,account_code,debit_minor,credit_minor FROM medicuria_operations.m19_journal_lines WHERE cell_id=? AND facility_id=? AND journal_id=ANY(?::uuid[]) ORDER BY journal_id,line_no",
+   rs->{
+    Map<String,Object> l=new LinkedHashMap<>();
+    l.put("lineNo",rs.getInt(2));l.put("accountCode",rs.getString(3));l.put("debitMinor",rs.getLong(4));l.put("creditMinor",rs.getLong(5));
+    byJournal.get(rs.getObject(1,UUID.class)).add(l);
+   },a.cell(),a.facility(),ids.toString());
+  return out;
  }
 
  // ------------------------------------------------------------------ BillingLedgerPort (M20)

@@ -4,11 +4,11 @@ import Link from "next/link";
 import {moduleLabel,formReference} from "../../../lib/app-shell/workforce-routes.mjs";
 import type {PrintTemplate} from "./registry";
 import {useFacilityProfile} from "../../../lib/facility-profile";
-import {useLetterhead} from "../../../components/print-bound/useLetterhead";
+import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../components/print/Letterhead";
+import {paperOf} from "../../../components/print/letterhead-model";
 import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
-import {Seal} from "../../../components/brand/Brand";
 import "./printable.css";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
@@ -45,13 +45,11 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const t=ui[locale],p=profileFor(template);
  // Blank specimen only. An issued document prints the currency of its own record.
  const currency=useFacilityProfile().values.defaultCurrency;
- const hospital=useLetterhead(locale);
+ const hospital=usePrintLetterhead(locale),paper=paperOf(p.media);
  // Hospital name, address and telephone come only from the facility settings (letterhead). Nothing is invented when they are missing.
- const notConfigured=locale==="fr"?"Coordonnées de l’hôpital non configurées":"Hospital details not configured";
- const facilityName=hospital.name?.trim()||null;
- const place=hospital.lines.join(" · ")||null;
+ const facilityName=hospital.name;
+ const place=[hospital.address,[hospital.phone,hospital.email].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")||null;
  const known:Record<string,string>={...(facilityName?{[t.facility]:facilityName}:{}),...(place?{[t.location]:place}:{})};
- const missing=(value:string|null)=>value??<span className="syn-doc-not-configured" data-hospital-details="not-configured">{notConfigured}</span>;
  const financial=["invoice","receipt","estimate","payslip","financial-statement","reconciliation","claim","purchase-order","goods-receipt"].includes(template.kind);
  const consent=template.kind==="consent";
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
@@ -59,9 +57,12 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  return <div className="syn-doc-view" data-print-code={template.id}>
   <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables"><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><fieldset><legend>{t.choose}</legend><Languages className="icon-md" aria-hidden="true"/><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}><Printer aria-hidden="true"/>{t.print}</button></nav>
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
-  <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
+  <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet mc-lh-paper print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>
-   <header className="syn-doc-letterhead"><div className="syn-doc-brand" data-official-document-seal="true"><div className="syn-doc-brand-row"><Seal size={52} id="printable-header-seal"/><div><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small></div></div>{hospital.logo&&<img src={hospital.logo} alt="" className="syn-doc-logo"/>}<span>{t.facility}: {missing(facilityName)}</span><span>{t.location}: {missing(place)}</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong>{formReference(template.id)&&<span>{t.template}: {formReference(template.id)}</span>}<span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
+   <PrintWatermark model={hospital}/>
+   {/* Universal letterhead (owner's drawing); hospital identity from the settings only. The proof's own markings follow it unchanged. */}
+   <PrintLetterhead model={hospital} paper={paper} lang={locale}/>
+   <div className="syn-doc-head-meta"><strong>{t.sample}</strong>{formReference(template.id)&&<span>{t.template}: {formReference(template.id)}</span>}<span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div>
    <section className="syn-doc-heading"><span className="syn-doc-category">{locale==="fr"?template.domainFr:template.domainEn} · {moduleLabel(template.module,locale)}</span><h1>{locale==="fr"?template.fr:template.en}</h1><p>{locale==="fr"?template.en:template.fr}</p><span className="syn-doc-status-badge">{t.sample}</span></section>
    <section className="syn-doc-context" aria-label={t.context}><h2>{t.context}</h2><dl>{contextFields(template.context,t).map(([label],i)=><div key={i}><dt>{label}</dt>{known[label]?<dd>{known[label]}</dd>:<dd aria-label={locale==="fr"?"Vide":"Blank"}></dd>}</div>)}</dl><p className="syn-doc-proof-hint">{t.patientWarning}</p></section>
    {template.sections.map(section=><section className="syn-doc-content-section" id={section.id} key={section.id}>
@@ -73,8 +74,8 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
    {p.media==="label-proof"&&<div className="syn-doc-notice-strong" role="note">{t.labelText}</div>}
    <section className="syn-doc-content-section syn-doc-signatures"><h2>{t.signatures}</h2><div className="syn-doc-footer-verify"><div className="syn-doc-signature-grid">{p.signers.map((role,i)=><div className="syn-doc-signer" key={i}><strong><PrintText text={role} locale={locale}/></strong><span className="syn-doc-signature-line" aria-hidden="true"/><small>{t.signed}</small><span className="syn-doc-date-line">Date/time / Date/heure: ______________</span></div>)}</div><DocumentQrCode templateId={template.id} title={locale==="fr"?template.fr:template.en} mode="sample" locale={locale} compact={p.media==="label-proof"||p.media==="receipt-proof"}/></div><p>{t.signerNote}</p></section>
    <section className="syn-doc-release-notice"><strong>{t.notSuitable}</strong><p><PrintText text={p.safetyText} locale={locale}/></p><p>{t.fieldWarning} {t.sourceNote}</p></section>
-   {hospital.footer&&<p className="syn-doc-hospital-footer">{hospital.footer}</p>}
    <footer className="syn-doc-footer"><span>{formReference(template.id)&&formReference(template.id)+" · "}Medicuria · TEMPLATE 0.1</span><span>{t.sample}</span><span>{t.generated}</span></footer>
+   <PrintFooter model={hospital} paper={paper} lang={locale}/>
   </article></div>
   <p className="syn-doc-after-note">Document {formReference(template.id)&&<code>{formReference(template.id)}</code>} {t.afterNote}</p>
  </div>;

@@ -219,7 +219,7 @@ export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,
  const needle=query.trim().toLowerCase(),here=inTab(tab);
  const shown=here.filter(row=>!needle||haystack(row).toLowerCase().includes(needle)).sort(urgentFirst(timeKey));
  return <div className={css.stack}>
-  <TabList tabs={tabs.map(x=>{const mine=inTab(x.key);return {key:x.key,label:x.label,count:mine.length,urgent:mine.some(row=>row.priority==="STAT")};})} active={tab} onChange={setTab} label={label} idPrefix={id}/>
+  <TabList tabs={tabs.map(x=>{const mine=inTab(x.key);return {key:x.key,label:x.label,count:mine.length,urgent:mine.some(row=>row.priority==="STAT")};})} active={tab} onChange={setTab} label={label} idPrefix={id} className={css.drawnBar}/>
   <SearchFilterBar query={query} onQueryChange={setQuery} placeholder={searchLabel} totalCount={here.length} filteredCount={shown.length} lang={lang}/>
   {list.failed&&<StateMessage kind="unavailable" message={t.refreshFailed} action={<Retry onClick={()=>void list.load()}/>}/>}
   <TabPanel idPrefix={id} tabKey={tab} active>

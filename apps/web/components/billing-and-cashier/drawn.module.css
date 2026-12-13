@@ -1,0 +1,41 @@
+/* Billing screens, drawn: rules copied from the owner's drawing (1-cashier-billing-finance.html, cx-* classes), tokens only.
+   These classes sit alongside the existing billing classes; they change the look, never the behaviour. */
+.kpis.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.kpi.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 16px;display:flex;gap:12px;align-items:center;min-width:0}
+.kpi>div{display:grid;gap:2px;min-width:0}
+.kpiIcon{width:42px;height:42px;border-radius:50%;background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center;flex:none}
+.kpiIcon svg{width:21px;height:21px}
+.kpi .kpiValue{font-size:21px;line-height:normal}
+.ok .kpiIcon{background:var(--success-bg);color:var(--success)}
+.warn .kpiIcon{background:var(--warning-bg);color:var(--warning)}
+.urg .kpiIcon{background:var(--danger-bg);color:var(--danger)}
+.head{display:flex;gap:12px;align-items:center;margin:0}
+.mark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.mark svg{width:24px;height:24px}
+.head p{margin:0;color:var(--muted)}
+.note{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius-card);padding:10px 12px;margin:0;background:var(--surface-subtle);font-size:13.5px}
+.note svg{width:18px;height:18px;flex:none}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:end;font-weight:600;font-variant-numeric:tabular-nums}
+.list{padding:0;overflow:hidden}
+.listHead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px 0}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--navy);color:var(--on-brand);padding:7px 10px;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc span{font-size:11px;text-align:end}
+.dupMark{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border:2px solid var(--danger);border-radius:var(--radius-control);color:var(--danger);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.chips.chips{gap:6px}
+.chips.chips button{border-radius:999px;font-weight:500;font-size:13.5px;color:var(--text);background:var(--surface);border-color:var(--control-border)}
+.chips.chips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--on-brand)}
+/* Print preview, as drawn: the paper sits on a grey stage at its own width; a copy after the first carries the diagonal DUPLICATE mark. */
+.pvTag{font-size:12px;border:1px solid var(--border);border-radius:4px;padding:2px 8px}
+.pvPaper{display:flex;gap:6px;align-items:center;font-size:13px;margin:0}
+.pvStage{overflow:auto;padding:20px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-card)}
+.pvSheet{margin:0 auto;position:relative;background:var(--paper);max-width:794px}
+.pvSheet[data-paper=A5]{max-width:559px}
+.pvSheet[data-paper="80mm"]{max-width:302px}
+.pvFrame.pvFrame{display:block;border:0;border-radius:0;block-size:1123px;max-block-size:80vh}
+.pvSheet[data-paper=A5] .pvFrame{block-size:794px}
+.pvMark{position:absolute;top:42%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:34px;font-weight:800;color:var(--danger);opacity:.16;pointer-events:none}
+/* State words as drawn: a soft tag, amber while waiting, green when done. */
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:var(--radius-control);font-size:13.5px;font-weight:700;background:var(--warning-bg);color:var(--warning);white-space:nowrap}
+.pill.ok{background:var(--success-bg);color:var(--success)}

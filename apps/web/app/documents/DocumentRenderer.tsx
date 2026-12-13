@@ -5,11 +5,10 @@ import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs
 import Link from "next/link";
 import {moduleLabel,formReference} from "../../lib/app-shell/workforce-routes.mjs";
 import type {ReactNode} from "react";
-import {Seal} from "../../components/brand/Brand";
-import {BRAND} from "../../lib/brand/marks.mjs";
 import {PrintMark,PrintText,frenchText} from "../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../components/print-marks/DocumentQrCode";
-import {useLetterhead} from "../../components/print-bound/useLetterhead";
+import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../components/print/Letterhead";
+import {paperOf} from "../../components/print/letterhead-model";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {InFrontDialog} from "../../components/dashboards/kit";
 import "./document-print.css";
@@ -117,15 +116,10 @@ function SafetyNotice({template,lang,sampleFilled}:{template:DocumentTemplate;la
 export function DocumentRenderer({template}:{template:DocumentTemplate}){
  const [expanded,setExpanded]=useState(false);
  const [sampleFilled,setSampleFilled]=useState(true);
- const [lang,setLang]=useShellLanguage(),L=pick(lang),hospital=useLetterhead(lang);
+ const [lang,setLang]=useShellLanguage(),L=pick(lang),hospital=usePrintLetterhead(lang),paper=paperOf(template.media);
  const title=lang==="fr"?(template.titleFr?.trim()||frenchText(template.title)||template.title):template.title;
  const titleFr=template.titleFr?.trim()||undefined;
  const titleNode=lang==="fr"&&titleFr?titleFr:<PrintText text={template.title} locale={lang}/>;
- const facilityName=hospital.name??L("Saint-Raphaël University Hospital","Centre Hospitalier Universitaire Saint-Raphaël");
- const facilityLines=hospital.lines.length?hospital.lines:[
-  L("Boulevard de la République, Akwa, Douala","Boulevard de la République, Akwa, Douala"),
-  "+237 233 42 18 90 · records@saint-raphael.cm",
- ];
  return <div className="syn-doc-app" lang={lang}>
   <a href="#syn-doc-paper" className="syn-doc-skip">{L("Skip to document","Aller au document")}</a>
   <div className="syn-doc-toolbar" aria-label={L("Template preview controls","Commandes de l'aperçu")}>
@@ -153,24 +147,11 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <p>{L("Every sheet carries a code that identifies the template. Signatures are added only when the document is issued from a patient record.","Chaque feuille porte un code qui identifie le modèle. Les signatures ne sont ajoutées que lorsque le document est délivré depuis un dossier patient.")}</p>
   </section>
   </InFrontDialog>
-  <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" printable sample"," : modèle imprimable")}>
+  <main id="syn-doc-paper" className="syn-doc-paper mc-lh-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" printable sample"," : modèle imprimable")}>
    <PrintMark id={template.id} title={template.title} titleFr={titleFr} locale={lang}/>
-   <header className="syn-doc-letterhead">
-    <div className="syn-doc-brand-row">
-     <div className="syn-doc-seal-wrap" data-doc-official-seal="true">
-      <Seal size={58} color={BRAND.blue} id="doc-official-seal"/>
-     </div>
-     <div className="syn-doc-brand">
-      {hospital.logo&&<img src={hospital.logo} alt="" className="syn-doc-logo"/>}
-      <strong>Medicuria</strong>
-      <small>Africa medical intelligence synchronized.</small>
-     </div>
-    </div>
-    <div className="syn-doc-facility">
-     <strong>{facilityName}</strong>
-     {facilityLines.map((line,i)=><span key={i}>{line}</span>)}
-    </div>
-   </header>
+   <PrintWatermark model={hospital}/>
+   {/* Universal letterhead (owner's drawing): hospital identity from the M29 profile and M31 branding only, never a sample hospital. */}
+   <PrintLetterhead model={hospital} paper={paper} lang={lang}/>
    <div className="syn-doc-sample-ribbon">{L("SAMPLE · UNISSUED · NO REAL PATIENT DATA · NOT VALID FOR CLINICAL OR FINANCIAL USE","MODÈLE · NON DÉLIVRÉ · AUCUNE DONNÉE PATIENT RÉELLE · NON VALABLE POUR UN USAGE CLINIQUE OU FINANCIER")}</div>
    <div className="syn-doc-heading">
     <div><h1>{titleNode}</h1><p>{L("Structured institutional clinical template with official Medicuria seal for hospital review and printing.","Modèle clinique institutionnel avec sceau officiel Medicuria pour relecture hospitalière et impression.")}</p></div>
@@ -190,7 +171,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     </div>
     <div className="syn-doc-footer-row"><span>Medicuria{formReference(template.id)&&" · "+formReference(template.id)} · {L("SAMPLE ONLY","MODÈLE UNIQUEMENT")}</span><span>{L("Retention: to be set by the hospital","Conservation : à fixer par l'hôpital")}</span><span>{L("Printable sample, not an issued document","Modèle imprimable, non délivré")}</span></div>
    </footer>
-   {hospital.footer&&<p className="syn-doc-hospital-footer">{hospital.footer}</p>}
+   <PrintFooter model={hospital} paper={paper} lang={lang}/>
   </main>
   <nav className="syn-doc-outside-nav" aria-label={L("Document navigation","Navigation des documents")}><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link>{PROTOTYPE_CATALOG_LINKS&&<Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Hospital workflow maps","Parcours hospitaliers")}</Link>}</nav>
  </div>;

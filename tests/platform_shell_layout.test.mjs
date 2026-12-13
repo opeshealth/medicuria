@@ -110,8 +110,8 @@ test("unavailable modules remain non-navigable after visual cleanup",()=>{
 test("navigation styles preserve spacing, selected marker, outline icons and wrapping",()=>{
  // Widths are named once on .shell (--side-width); the grid uses the name, not a literal.
  assert.match(css,/--side-width:\d+px/);assert.match(css,/grid-template-columns:var\(--side-width\) minmax\(0,1fr\)/);
- assert.match(css,/border-inline-start:3px solid transparent/);
- assert.match(css,/aria-current="page"\]\{[^}]*border-inline-start-color:var\(--nav-selected-fg/);
+ // Updated 2026-12-13 (owner's drawings, copied exactly): the current row is the drawn #14667F fill with bold text (not colour alone), no side bar.
+ assert.match(css,/\.sidebar a\[aria-current="page"\]\{background:var\(--nav-selected-bg\);font-weight:700\}/);
  assert.match(css,/@media\(min-width:768px\) and \(max-width:1199px\)/);
  assert.doesNotMatch(workspaceCss,/grid-template-columns:(260|214)px/);
  for(const styles of [css,workspaceCss]){

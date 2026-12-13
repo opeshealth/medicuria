@@ -17,3 +17,26 @@
 .door svg{width:1.25em;height:1.25em;flex:none}
 .door a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height)}
 .door input{width:100%;min-width:0}
+/* Check-in point printouts previewed on screen (PointPosters): white sheet, tokens only. Printed from their own frame by point-posters sheetCss. */
+.sheets{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start;justify-content:center}
+.sheets>p{flex:1 1 100%;margin:0}
+.sheetFigure{flex:0 1 26rem;min-width:0;margin:0;display:grid;gap:var(--space-3)}
+.sheetFigure figcaption{font-weight:var(--weight-title)}
+.sheet{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);background:var(--paper);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card);text-align:center;overflow-wrap:anywhere}
+.sheet p{margin:0}
+.sheet[data-small]{max-width:21rem}
+.sheetHead{display:flex;align-items:center;justify-content:center;gap:var(--space-3);border-bottom:1px solid var(--border);padding-bottom:var(--space-3)}
+.sheetHospital{font-weight:700;color:var(--navy)}
+.sheetMuted{color:var(--muted);font-size:var(--type-helper)}
+.sheetName{font-size:var(--type-page-title);font-weight:700;color:var(--navy);line-height:1.2}
+.sheetPlace{display:flex;border:1px solid var(--border);border-radius:var(--radius-card)}
+.sheetPlace>div{flex:1 1 0;min-width:0;padding:var(--space-3) var(--space-2)}
+.sheetPlace>div+div{border-left:1px solid var(--border)}
+.sheetValue{display:block;font-size:var(--type-kpi);font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1.1}
+.sheetQrRow{display:flex;flex-direction:column;align-items:center;gap:var(--space-3)}
+.sheetQrRow[data-row]{flex-direction:row;text-align:left}
+.sheetScan{font-weight:700;color:var(--navy);font-size:var(--type-section-title)}
+.sheetFoot{border-top:1px solid var(--border);padding-top:var(--space-3);font-weight:var(--weight-title)}
+.sheetTeam{border-top:1px solid var(--border);padding-top:var(--space-2);text-align:left}
+.qrSmall{width:min(100%,120px);height:auto;image-rendering:pixelated;flex:none}
+@media(max-width:600px){.sheetFigure{flex-basis:100%}.sheetFigure>button{width:100%}}

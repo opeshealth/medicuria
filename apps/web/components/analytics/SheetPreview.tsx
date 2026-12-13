@@ -7,6 +7,7 @@ import {Button} from "../dashboards/kit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {outputRecord,sheetCsv,sheetFilename} from "../../lib/analytics/sheet.mjs";
 import {call} from "../../lib/analytics/client";
+import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {fmtTime,styles,useAn} from "./ui";
 
 /**
@@ -87,20 +88,13 @@ export function SheetActions({build,disabled,label}:{build:()=>Built|Promise<Bui
 function SheetPage({sheet,generated,titleId}:{sheet:Sheet;generated:string;titleId?:string}){
  const {lang,t}=useAn();
  const w=W[lang];
- const v=useFacilityProfile().values;
- const logo=v.logoBase64&&v.logoMediaType&&/^image\/(png|jpeg|webp)$/.test(v.logoMediaType)?`data:${v.logoMediaType};base64,${v.logoBase64}`:null;
+ const head=usePrintLetterhead(lang);
  const numeric=new Set(sheet.numeric??[]);
- return <article className={styles.sheet} lang={lang}>
-  <header className={styles.sheetHead}>
-   {/* eslint-disable-next-line @next/next/no-img-element */}
-   {logo&&<img src={logo} alt="" className={styles.sheetLogo}/>}
-   <div>
-    <strong>{v.hospitalName??"—"}</strong>
-    {(v.address||v.city)&&<span>{[v.address,v.city].filter(Boolean).join(", ")}</span>}
-   </div>
-   <span>{generated}</span>
-  </header>
-  <h3 id={titleId} className={styles.sheetTitle}>{sheet.title}</h3>
+ return <article className={styles.sheet+" mc-lh-paper"} lang={lang}>
+  {/* Universal letterhead (owner's drawing): hospital identity from the settings only. */}
+  <PrintWatermark model={head}/>
+  <PrintLetterhead model={head} lang={lang}/>
+  <PrintTitle title={sheet.title} lang={lang} date={generated} id={titleId} level="h3"/>
   <p className={styles.sheetPeriod}>{sheet.period} · {sheet.rows.length} {sheet.rows.length===1?w.row:w.rows}</p>
   {sheet.rows.length===0?<p>{w.empty}</p>:
   <table className={styles.sheetTable} aria-label={sheet.title}>
@@ -111,6 +105,7 @@ function SheetPage({sheet,generated,titleId}:{sheet:Sheet;generated:string;title
    {sheet.notes.map(n=><p key={n}>{n}</p>)}
    <p>{w.source} {t("an.suppressedNote")}</p>
   </footer>
+  <PrintFooter model={head} lang={lang} printedAt={generated}/>
  </article>;
 }
 

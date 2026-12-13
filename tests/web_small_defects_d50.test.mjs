@@ -22,7 +22,7 @@ test("every print frame built in the browser is sandboxed the same way and can n
   "components/consultation/print-document.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
   "components/lab/specimen-label.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
   "components/blood-bank/BloodBankWorkbenchPrint.tsx":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
-  "components/consultation/ConsultationPoints.tsx":/f\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);[^\n]*\s*document\.body\.appendChild\(f\)/
+  "components/consultation/PointPosters.tsx":/f\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);[^\n]*\s*document\.body\.appendChild\(f\)/
  };
  for(const [file,sandboxedBeforeContent] of Object.entries(frames)){
   const source=read(file);

@@ -45,10 +45,25 @@ public final class CredentialStore {
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
-  public record Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
+  /** What a screen unlock answers (spec: the lock screen of the doctor and nurse drawings). Never why it was refused. */
+  public enum UnlockOutcome { OK, REFUSED, SIGN_OUT }
+
+  /** Install defaults of the two screen-lock hospital settings (registers/facility-settings.d/screen-lock.json, V004 column defaults): three PIN tries, then sign-out; the screen locks after five idle minutes. */
+  public static final int DEFAULT_SCREEN_UNLOCK_TRIES = 3, DEFAULT_IDLE_LOCK = 5;
+
+  /**
+   * @param screenUnlockTries wrong PINs at the lock screen before the person must sign in again (1 to 10)
+   * @param idleLockMinutes minutes without use before the screen locks itself (1 to 120)
+   */
+  public record Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled, int screenUnlockTries, int idleLockMinutes) {
     public Settings {
       new PinPolicy(pinLength);
       limiter(lockAfter, lockMinutes, adminLockAfter);
+      if (screenUnlockTries < 1 || screenUnlockTries > 10) throw new IllegalArgumentException("screenUnlockTries must be 1 to 10");
+      if (idleLockMinutes < 1 || idleLockMinutes > 120) throw new IllegalArgumentException("idleLockMinutes must be 1 to 120");
+    }
+    public Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
+      this(pinLength, lockAfter, lockMinutes, adminLockAfter, pinSignInEnabled, DEFAULT_SCREEN_UNLOCK_TRIES, DEFAULT_IDLE_LOCK);
     }
     SignInLimiter limiter() { return limiter(lockAfter, lockMinutes, adminLockAfter); }
     private static SignInLimiter limiter(int a, int m, int b) { return new SignInLimiter(a, Duration.ofMinutes(m), b); }
@@ -76,13 +91,14 @@ public final class CredentialStore {
         try (var r = q.executeQuery()) { if (r.next()) version = r.getLong(1) + 1; }
       }
       update(c, """
-          INSERT INTO medicuria_signin.settings(cell_id,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,version,updated_by)
-          VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(cell_id) DO UPDATE SET pin_length=EXCLUDED.pin_length,
+          INSERT INTO medicuria_signin.settings(cell_id,pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,screen_unlock_tries,idle_lock_minutes,version,updated_by)
+          VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id) DO UPDATE SET pin_length=EXCLUDED.pin_length,
           lock_after=EXCLUDED.lock_after,lock_minutes=EXCLUDED.lock_minutes,admin_lock_after=EXCLUDED.admin_lock_after,
-          pin_signin_enabled=EXCLUDED.pin_signin_enabled,version=EXCLUDED.version,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()""",
-          cell, s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), version, actor);
-      String json = String.format("{\"pin_length\":%d,\"lock_after\":%d,\"lock_minutes\":%d,\"admin_lock_after\":%d,\"pin_signin_enabled\":%b}",
-          s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled());
+          pin_signin_enabled=EXCLUDED.pin_signin_enabled,screen_unlock_tries=EXCLUDED.screen_unlock_tries,idle_lock_minutes=EXCLUDED.idle_lock_minutes,
+          version=EXCLUDED.version,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()""",
+          cell, s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), s.screenUnlockTries(), s.idleLockMinutes(), version, actor);
+      String json = String.format("{\"pin_length\":%d,\"lock_after\":%d,\"lock_minutes\":%d,\"admin_lock_after\":%d,\"pin_signin_enabled\":%b,\"screen_unlock_tries\":%d,\"idle_lock_minutes\":%d}",
+          s.pinLength(), s.lockAfter(), s.lockMinutes(), s.adminLockAfter(), s.pinSignInEnabled(), s.screenUnlockTries(), s.idleLockMinutes());
       update(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
           UUID.randomUUID(), cell, version, json, reason.strip(), actor);
       audit(c, cell, null, "SETTINGS_CHANGED", null, actor, reason.strip(), Instant.now());
@@ -244,6 +260,59 @@ public final class CredentialStore {
     }
   }
 
+  // ---- screen lock ----------------------------------------------------------------------------------------------------------
+
+  /**
+   * Unlocks the locked screen of a person who is still signed in, with that person's own PIN. The caller (the web server, over the
+   * back channel) names the person by the user_ref of their verified session, never by what the browser typed.
+   *
+   * <p>Nothing is weaker than sign-in: wrong PINs count in the same failure counter, so they lock the account exactly as wrong
+   * sign-ins do, and a success resets it as a sign-in does. On top of that, once the person has {@code screenUnlockTries} failures in
+   * a row (or the account is locked, password-only, PIN sign-in is off, or the PIN still has to be set) the answer is
+   * {@link UnlockOutcome#SIGN_OUT}: the screen cannot be unlocked and the person signs in again. Every attempt is audited without the PIN.
+   */
+  public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, Instant now) throws Exception {
+    try {
+      if (userRef == null || pin == null || pin.length == 0 || pin.length > 256) {
+        hasher.verifyAgainstNothing(pin == null ? new char[0] : pin);
+        return UnlockOutcome.REFUSED;
+      }
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        Row row = lockRowByUserRef(c, cell, userRef);
+        if (row == null) {
+          hasher.verifyAgainstNothing(pin);
+          return UnlockOutcome.SIGN_OUT;
+        }
+        var limiter = s.limiter();
+        var state = row.state();
+        if (!s.pinSignInEnabled() || row.passwordOnly || row.mustSetPassword || row.mustSetPin || row.pinHash == null
+            || limiter.status(state, now) != SignInLimiter.Status.OPEN || state.failures() >= s.screenUnlockTries()) {
+          hasher.verifyAgainstNothing(pin);
+          audit(c, cell, row.staffId, "SCREEN_UNLOCK_DENIED", Method.PIN.name(), null, null, now);
+          c.commit();
+          return UnlockOutcome.SIGN_OUT;
+        }
+        if (!hasher.verify(pin, row.pinHash)) {
+          var after = limiter.afterFailure(state, now);
+          saveState(c, cell, row.staffId, after);
+          audit(c, cell, row.staffId, "SCREEN_UNLOCK_DENIED", Method.PIN.name(), null, null, now);
+          var status = limiter.status(after, now);
+          if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
+          else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
+          c.commit();
+          return status != SignInLimiter.Status.OPEN || after.failures() >= s.screenUnlockTries() ? UnlockOutcome.SIGN_OUT : UnlockOutcome.REFUSED;
+        }
+        saveState(c, cell, row.staffId, limiter.afterSuccess());
+        audit(c, cell, row.staffId, "SCREEN_UNLOCKED", Method.PIN.name(), null, null, now);
+        c.commit();
+        return UnlockOutcome.OK;
+      }
+    } finally {
+      wipe(pin);
+    }
+  }
+
   // ---- administrator actions ------------------------------------------------------------------------------------------------
 
   public void adminUnlock(UUID cell, String staffId, UUID actor, String reason) throws Exception {
@@ -331,25 +400,39 @@ public final class CredentialStore {
   }
 
   private static Settings settings(Connection c, UUID cell) throws SQLException {
-    try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled FROM medicuria_signin.settings WHERE cell_id=?")) {
+    try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,screen_unlock_tries,idle_lock_minutes FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
         if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
-        return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5));
+        return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5), r.getInt(6), r.getInt(7));
       }
     }
   }
 
+  private static final String ROW_COLUMNS = "SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only FROM medicuria_signin.credentials ";
+
   private static Row lockRow(Connection c, UUID cell, String staffId) throws SQLException {
-    try (var q = c.prepareStatement("SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
+    try (var q = c.prepareStatement(ROW_COLUMNS + "WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
       q.setObject(1, cell);
       q.setString(2, staffId);
-      try (ResultSet r = q.executeQuery()) {
-        if (!r.next()) return null;
-        Timestamp until = r.getTimestamp(8);
-        return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
-            until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10));
-      }
+      return row(q);
+    }
+  }
+
+  private static Row lockRowByUserRef(Connection c, UUID cell, UUID userRef) throws SQLException {
+    try (var q = c.prepareStatement(ROW_COLUMNS + "WHERE cell_id=? AND user_ref=? FOR UPDATE")) {
+      q.setObject(1, cell);
+      q.setObject(2, userRef);
+      return row(q);
+    }
+  }
+
+  private static Row row(PreparedStatement q) throws SQLException {
+    try (ResultSet r = q.executeQuery()) {
+      if (!r.next()) return null;
+      Timestamp until = r.getTimestamp(8);
+      return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
+          until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10));
     }
   }
 

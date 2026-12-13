@@ -6,8 +6,9 @@
  * The patient travels in memory, never in an address.
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CalendarDays,FileSignature,FileText,FlaskConical,LogOut,Lock,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,type LucideIcon} from "lucide-react";
-import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,ListTree,LogOut,Lock,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,type LucideIcon} from "lucide-react";
+import Link from "next/link";
+import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -16,13 +17,15 @@ import {labPrintPath} from "../../lib/lab/events";
 import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {combineSources,dischargeDoc,documentDetail,documentRows,failureState,filterByType,labOrders,labReportDoc,mergeVisitReads,prescriptionDocs,referralDocs,
  sectionLabel,typeCounts,visitsToRead,MAX_LAB_ORDERS,MAX_REFERRAL_PAGES,MAX_VISITS,REFERRAL_PAGE,TYPES} from "../../lib/clinical-documents/clinical-documents.mjs";
-import {Badge,StateMessage,TabList,type StateProps,type Tone} from "../dashboards/kit";
+import {Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {DetailPanel} from "../ui/DetailPanel";
 import type {EncounterRow} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import styles from "./clinical-documents.module.css";
+import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 
 type Lang="en"|"fr";
 type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
@@ -55,7 +58,10 @@ const TEXT={
   requested:"Requested on",orderedBy:"Ordered by",priority:"Priority",indication:"Indication",tests:"Tests",results:"Results",
   test:"Test",value:"Result",range:"Reference range",interpretation:"Interpretation",verified:"Verified on",verifiedBy:"Verified by",
   recipient:"Receiving facility",urgency:"Urgency",created:"Created on",updated:"Last change",deadline:"Reply expected by",
-  medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes"},
+  medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes",
+  newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",
+  newNotYet:"Not available yet: sick certificates and medical reports have no service to write them to.",search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  charts:"Document charts",chartState:"Signed and draft",chartKind:"By kind",signed:"Signed",draft:"Draft",other:"Other",chartEmpty:"No document read yet."},
  fr:{intro:"Notes, comptes rendus de laboratoire et d'imagerie, lettres d'orientation, sorties et ordonnances d'un patient, du plus récent au plus ancien.",
   list:"Documents",types:"Type de document",all:"Tous",note:"Notes",lab:"Comptes rendus de laboratoire",imaging:"Comptes rendus d'imagerie",referral:"Lettres d'orientation",discharge:"Résumés de sortie",prescription:"Ordonnances",
   one_note:"Note clinique",one_lab:"Compte rendu de laboratoire",one_imaging:"Compte rendu d'imagerie",one_referral:"Lettre d'orientation",one_discharge:"Résumé de sortie",one_prescription:"Ordonnance",
@@ -73,10 +79,28 @@ const TEXT={
   requested:"Demandé le",orderedBy:"Prescrit par",priority:"Priorité",indication:"Indication",tests:"Examens",results:"Résultats",
   test:"Examen",value:"Résultat",range:"Valeurs de référence",interpretation:"Interprétation",verified:"Validé le",verifiedBy:"Validé par",
   recipient:"Établissement destinataire",urgency:"Urgence",created:"Créée le",updated:"Dernière modification",deadline:"Réponse attendue le",
-  medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui"}
+  medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui",
+  newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",
+  newNotYet:"Pas encore disponible : aucun service n'enregistre encore les certificats d'arrêt de travail et les rapports médicaux.",search:"Rechercher dans cette liste",showing:"Affichage {a}–{b} sur {n}",
+  charts:"Graphiques des documents",chartState:"Signés et brouillons",chartKind:"Par type",signed:"Signés",draft:"Brouillons",other:"Autres",chartEmpty:"Aucun document lu pour l'instant."}
 } as const;
+/** Which stored states the "Signed and draft" chart counts as signed or as draft; every other state is counted as other. */
+const SIGNED_STATES=new Set(["SIGNED","AMENDED","VERIFIED"]),DRAFT_STATES=new Set(["DRAFT","REVIEW","READY"]);
+/** Drawn bar colours of the "By kind" chart, one per document type. */
+const KIND_COLOUR:Record<DocType,string>={note:"var(--navy)",lab:"var(--chart-blue)",imaging:"var(--chart-green)",referral:"var(--chart-amber)",discharge:"var(--link-strong)",prescription:"var(--muted)"};
+const TAB_ICON:Record<Filter,LucideIcon>={all:FileText,note:FileText,lab:FlaskConical,imaging:ScanLine,referral:Send,discharge:LogOut,prescription:Pill};
 const TONE:Record<string,Tone|undefined>={SIGNED:"good",AMENDED:"info",VERIFIED:"good",ENTERED_IN_ERROR:"urgent",READY:"warning",REVIEW:"warning",DISCHARGED:"good",
  AUTHORIZED:"good",HELD:"warning",SENT:"info",ACCEPTED:"good",ATTENDED:"good",CLOSED:undefined};
+
+/** Drawn ring of the "Signed and draft" chart: draft navy, signed blue, the rest grey (r 15.9, so the circumference is 100). */
+function StateRing({signed,draft,total}:{signed:number;draft:number;total:number}){
+ const pct=(n:number)=>total?100*n/total:0,d=pct(draft),s=pct(signed);
+ return <svg className={styles.ring} viewBox="0 0 42 42" aria-hidden="true">
+  <circle className={styles.ringTrack} cx="21" cy="21" r="15.9" fill="none" strokeWidth="6"/>
+  {d>0&&<circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--navy)" strokeWidth="6" strokeDasharray={d+" "+(100-d)} strokeDashoffset="25"/>}
+  {s>0&&<circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--chart-blue)" strokeWidth="6" strokeDasharray={s+" "+(100-s)} strokeDashoffset={String(25-d)}/>}
+ </svg>;
+}
 
 async function getJson(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
  const limit=new AbortController(),timer=setTimeout(()=>limit.abort(),READ_TIMEOUT_MS),stop=()=>limit.abort();
@@ -162,10 +186,11 @@ export default function ClinicalDocuments(){
  useFacilityProfile();
  const [lang]=useShellLanguage();
  const t=TEXT[lang as Lang];
+ const head=usePrintLetterhead(lang as Lang);
  const staff=useStaffNames();
  const [patient,setPatient]=useState(""),[seeded,setSeeded]=useState(false);
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
- const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0);
+ const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
  const printable=useRef<HTMLDivElement>(null);
 
@@ -203,12 +228,16 @@ export default function ClinicalDocuments(){
  const merged=useMemo(()=>sources?combineSources(sources) as {docs:Doc[];problems:{type:DocType;state:SourceState}[]}:null,[sources]);
  const docs=merged?.docs??[];
  const counts=useMemo(()=>typeCounts(docs) as Record<Filter,number>,[docs]);
- const shown=useMemo(()=>filterByType(docs,filter) as Doc[],[docs,filter]);
+ const typed=useMemo(()=>filterByType(docs,filter) as Doc[],[docs,filter]);
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"—";
  const who=(v:unknown)=>staffName(staff,typeof v==="string"&&v?v:null,lang as Lang);
  const word=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):"—";
  const kind=(type:DocType)=>t[("one_"+type) as `one_${DocType}`];
- const titleOf=(d:Doc,note?:Note|null)=>d.type==="note"?((note?.title??d.title).trim()||t.untitled):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
+ const titleOf=(d:Doc,note?:Note|null):string=>d.type==="note"?((note?.title??d.title).trim()||t.untitled):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
+ // "Search this list" narrows what is on screen by the words shown; it changes no read.
+ const needle=query.trim().toLocaleLowerCase(lang);
+ const shown=needle?typed.filter(r=>(titleOf(r)+" "+kind(r.type)+" "+word(r.status)+" "+(r.at?when(r.at):"")).toLocaleLowerCase(lang).includes(needle)):typed;
+ const stateCounts={signed:docs.filter(r=>SIGNED_STATES.has(r.status)).length,draft:docs.filter(r=>DRAFT_STATES.has(r.status)).length};
  const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):"";
  const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>;
  const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
@@ -223,12 +252,18 @@ export default function ClinicalDocuments(){
  const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
  return <section className={styles.root} lang={lang} data-clinical-documents="">
-  <header className={styles.head}><h1>{screenLabel("M31-S04",lang)}</h1><p className="text-helper">{t.intro}</p></header>
+  <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={t.intro}/>
+  <div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
+   <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}<small>{t.notYet}</small></span></button>
+   <Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
+   <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link>
+   <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}<small>{t.notYet}</small></span></button>
+   <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
+  </div>
   {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setPatient(next.patient);}}/>}
-  {uuid.test(patient)&&<section className={styles.list} aria-labelledby="cd-list-h">
-   <h2 id="cd-list-h" className={styles.h2}><FileText className="icon-md" aria-hidden="true"/>{t.list}</h2>
-   {merged&&<TabList idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
-    tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],count:key==="imaging"?undefined:counts[key]}))}/>}
+  {uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
+   tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],icon:TAB_ICON[key],count:key==="imaging"?undefined:counts[key]}))}/>}
+  {uuid.test(patient)&&<DrawnCard icon={FileText} title={t.list} titleId="cd-list-h" className={styles.list}>
    <div aria-live="polite" className={styles.notices}>
     {state&&<StateMessage {...state} lang={lang as Lang}/>}
     {!state&&problems.length>0&&<ul className={styles.warn} role="status">{problems.map(p=>{const I=ICON[p.type];return <li key={p.type}>
@@ -236,20 +271,35 @@ export default function ClinicalDocuments(){
      {problems.some(p=>p.state!=="limited"&&p.type!=="imaging")&&<li>{retry}</li>}</ul>}
     {!state&&capped&&(filter==="all"||filter==="note"||filter==="discharge")&&<p className="text-helper">{t.older.replace("{n}",String(MAX_VISITS))}</p>}
    </div>
-   {!state&&(!shown.length?(filter==="imaging"?null:<StateMessage kind="empty" message={t.emptyType} lang={lang as Lang}/>):
-    <div className="list-rows-wrap"><table className="list-rows">
+   {!state&&typed.length>0&&<DrawnTools query={query} onQuery={setQuery} searchLabel={t.search}
+    showing={t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(typed.length))}/>}
+   {!state&&(!shown.length?(filter==="imaging"||typed.length>0?null:<StateMessage kind="empty" message={t.emptyType} lang={lang as Lang}/>):
+    <div className="list-rows-wrap" id={"cd-panel-"+filter} role="tabpanel" aria-labelledby={"cd-tab-"+filter}><table className={"list-rows "+drawn.list}>
      <caption className="visually-hidden">{t.list}</caption>
-     <thead><tr><th scope="col">{t.title}</th><th scope="col">{t.date}</th><th scope="col">{t.status}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
+     <thead><tr><th scope="col"><ThIcon icon={FileText}/>{t.title}</th><th scope="col"><ThIcon icon={CalendarDays}/>{t.date}</th><th scope="col"><ThIcon icon={ListTree}/>{t.status}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.open}</th></tr></thead>
      <tbody>{shown.map(r=>{const I=r.confidential?Lock:ICON[r.type];return <tr key={r.key}>
       <td data-primary="" data-label={t.title}><span className={styles.docTitle}>
        <I className="icon-md" aria-label={r.confidential?t.confidential:undefined} aria-hidden={r.confidential?undefined:true}/>
        <span className={styles.docText}><span>{titleOf(r)}</span><span className="text-helper">{kind(r.type)}</span></span>
-       {r.parent&&<Badge tone="info">{t.amendment}</Badge>}</span></td>
+       {r.parent&&<span className={drawn.pill} data-tone="info">{t.amendment}</span>}</span></td>
       <td data-time="" data-label={t.date}><span className={styles.visit}><CalendarDays className="icon-md" aria-hidden="true"/>{r.at?when(r.at):t.notStarted}</span></td>
-      <td data-label={t.status}><Badge tone={TONE[r.status]}>{word(r.status)}</Badge></td>
-      <td data-action=""><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+titleOf(r)} onClick={()=>void openDoc(r)}><FileText aria-hidden="true"/>{t.open}</button></td>
+      <td data-label={t.status}><span className={drawn.pill} data-tone={TONE[r.status]??"neutral"}>{word(r.status)}</span></td>
+      <td data-action=""><button type="button" className={"button-open "+styles.rowOpen} aria-haspopup="dialog" aria-label={t.open+": "+titleOf(r)} onClick={()=>void openDoc(r)}><FileText aria-hidden="true"/>{t.open}</button></td>
      </tr>;})}</tbody>
     </table></div>)}
+  </DrawnCard>}
+  {uuid.test(patient)&&merged&&<section className={styles.charts} aria-label={t.charts} data-documents-charts="">
+   <div className={styles.chart}><h3 className={styles.chartTitle}><FileText aria-hidden="true"/>{t.chartState}</h3>
+    {docs.length?<div className={styles.ringRow}><StateRing signed={stateCounts.signed} draft={stateCounts.draft} total={docs.length}/>
+     <dl className={styles.legend}>
+      <div><dt><span className={styles.swatch} data-swatch="draft"/>{t.draft}</dt><dd>{stateCounts.draft}</dd></div>
+      <div><dt><span className={styles.swatch} data-swatch="signed"/>{t.signed}</dt><dd>{stateCounts.signed}</dd></div>
+      {docs.length-stateCounts.signed-stateCounts.draft>0&&<div><dt><span className={styles.swatch} data-swatch="other"/>{t.other}</dt><dd>{docs.length-stateCounts.signed-stateCounts.draft}</dd></div>}
+     </dl></div>:<p className={styles.chartEmpty}>{t.chartEmpty}</p>}</div>
+   <div className={styles.chart}><h3 className={styles.chartTitle}><Files aria-hidden="true"/>{t.chartKind}</h3>
+    {docs.length?<dl className={styles.bars}>{TYPES.filter(k=>k!=="imaging"&&counts[k as Filter]>0).map(k=><div key={k} className={styles.bar}><dt>{kind(k as DocType)}</dt>
+     <dd className={styles.barTrack}><span className={styles.barFill} style={{width:Math.round(100*counts[k as Filter]/Math.max(1,...TYPES.map(x=>counts[x as Filter]??0)))+"%",background:KIND_COLOUR[k as DocType]}}/></dd>
+     <dd className={styles.barValue}>{counts[k as Filter]}</dd></div>)}</dl>:<p className={styles.chartEmpty}>{t.chartEmpty}</p>}</div>
   </section>}
   <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={t.close} wide
    title={d?titleOf(d,note):""}
@@ -262,8 +312,9 @@ export default function ClinicalDocuments(){
    {opened?.phase==="loading"&&<StateMessage kind="loading" message={t.readLoading} lang={lang as Lang}/>}
    {opened?.phase==="denied"&&<StateMessage kind="denied" message={t.readDenied} lang={lang as Lang}/>}
    {opened?.phase==="failed"&&d&&<StateMessage kind="unavailable" message={t.readFailed} lang={lang as Lang} action={<button type="button" className="button-secondary" onClick={()=>void openDoc(d)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
-   {d&&opened?.phase==="ready"&&<div ref={printable} className={styles.doc} data-clinical-document={d.type}>
-    <h2 className={styles.printOnlyTitle}>{titleOf(d,note)}</h2>
+   {d&&opened?.phase==="ready"&&<div ref={printable} className={styles.doc+" mc-lh-paper"} data-clinical-document={d.type}>
+    {/* Universal letterhead (owner's drawing), shown only in the print window. */}
+    <div className={styles.printOnlyTitle}><PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang as Lang}/><PrintTitle title={titleOf(d,note)} lang={lang as Lang}/></div>
     {d.type==="note"&&note&&<>
      <dl className={styles.facts}>
       {fact(t.status,<><Badge tone={TONE[note.status]}>{word(note.status)}</Badge>{note.confidential&&<Badge tone="warning" icon={Lock}>{t.confidential}</Badge>}</>)}
@@ -323,6 +374,7 @@ export default function ClinicalDocuments(){
      {fact(t.review,t.yes,data.reviewRequired===true)}
      {fact(t.stop,t.yes,data.openStop===true)}
     </dl>}
+    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
    </div>}
   </DetailPanel>
  </section>;

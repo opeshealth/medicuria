@@ -14,7 +14,8 @@
     "M04-S04",
     "M04-S05",
     "M04-S06",
-    "M04-S07"
+    "M04-S07",
+    "M04-S08"
   ],
   "requirements": [
     {
@@ -236,6 +237,34 @@
       "screenId": "M04-S07"
     },
     {
+      "id": "M04-S08-FIELDS",
+      "kind": "screen_fields",
+      "description": "Ward round: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its fields have not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M04-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
+      "id": "M04-S08-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Ward round: NOT YET EXTRACTED. This screen was added to registers/canonical-screens.json after the authority documents were written and they do not describe it; its primary action has not been extracted from an approved source or reviewed.",
+      "source": {
+        "path": "registers/canonical-screens.json",
+        "line": null,
+        "verbatim": null
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M04-S08",
+      "extraction": "pending_not_in_authority_documents"
+    },
+    {
       "id": "M04-FLOW-W01",
       "kind": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
@@ -418,7 +447,7 @@
       "uxGate": "UX10"
     }
   ],
-  "requirementsCount": 31,
+  "requirementsCount": 33,
   "sourceAttribution": {
     "classification": "implemented_requiring_integration",
     "confidence": "medium",
@@ -440,5 +469,8 @@
   "humanWholeSpecReview": "pending",
   "gapAudit": "pending",
   "releaseAcceptance": "not_accepted",
-  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff.",
+  "screensPendingExtraction": [
+    "M04-S08"
+  ]
 }

@@ -1,0 +1,206 @@
+/* Pharmacist home: the owner's drawing pharmacy-dashboard.html (v5, 13 December 2026), first screen ("Dashboard"), copied rule for rule
+   (owner, 13 December: "copy the drawing's CSS verbatim"). Sizes, paddings, radii, font sizes and colours are the drawing's own; a token
+   is used only where its value is identical (--border #D9E0E7, --border-strong #CBD2D5, --muted #526174, --link #0B4AA2, --navy #073656,
+   --selected-bg #E8F0FE, --surface-subtle #F3F5F7, --danger/-bg, --warning/-bg, --success/-bg, --neutral-bg, --neutral-fg, --text,
+   --sidebar-muted #C3D2E0). The drawing places its cards on a 1378 px wide page; from 1200 px that page is drawn at its size and zoomed to the
+   width available. Below 1200 px the same cards stack in the drawn order. */
+.phHome{display:flex;flex-direction:column;gap:13px;color:var(--text);font-family:var(--font-ui);min-width:0}
+.phHome button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:0;padding:0;border-radius:0}
+.phHome button:hover,.phHome a:hover{filter:brightness(.95)}
+.phHome a:focus-visible,.phHome button:focus-visible,.phHome input:focus-visible,.phScroll:focus-visible{outline:3px solid var(--link);outline-offset:1px}
+.phHome ul{list-style:none;margin:0;padding:0}
+.phHome svg{color:inherit}
+.phHome h2{margin:0}
+.phCanvas{display:flex;flex-direction:column;gap:13px;min-width:0}
+.phKpis,.pharmacyWork{display:contents}
+/* .card */
+.phCard{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;min-width:0;padding:13px}
+/* .h */
+.phH{font-size:19px;font-weight:700;white-space:nowrap;line-height:normal}
+.phH span{font-weight:500}
+.g{color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
+
+/* Welcome card */
+.phWelcome{box-sizing:border-box;background:var(--selected-bg);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;justify-content:center;padding:6px 16px;line-height:1.3;min-height:114px}
+.phWelcome>span{font-size:14px}
+.phWelcome>b{font-size:23px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phWelcome>small{font-size:13px;color:var(--muted)}
+
+/* Count cards (stat) */
+.phStat{display:block;position:relative;height:114px;padding:0;color:inherit;text-decoration:none;text-align:left}
+.phStatIcon{position:absolute;left:12px;top:11px;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.phStatIcon svg{width:36px;height:36px}
+.phStat>b,.phStat>strong,.phStat>small{position:absolute;white-space:nowrap}
+.phStat>b{left:97px;right:8px;overflow:hidden;text-overflow:ellipsis;top:18px;font-size:14.5px;font-weight:600;line-height:normal}
+.phStat>strong{left:97px;top:39px;font-size:30px;font-weight:800;line-height:normal;font-variant-numeric:tabular-nums}
+.phStat>small{left:97px;top:81px;font-size:12.5px;line-height:normal;color:var(--muted);display:flex;align-items:center;gap:4px}
+.phStat[data-k="0"]>small{left:92px;top:82px;font-size:11px}
+.phStat small svg{width:12.5px;height:12.5px;color:var(--danger)}
+.phRed{color:var(--danger);font-weight:600}
+.phBlueBg{background:var(--selected-bg);color:var(--link)}.phGreenBg{background:var(--success-bg);color:var(--success)}.phRedBg{background:var(--danger-bg);color:var(--warning)}
+
+/* .tbtn: the queue filters and the detail tabs */
+.phHome .tbtn{height:37px;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-size:13px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;padding:0 14px}
+.phHome .tbtn[aria-pressed="true"]{background:var(--navy);color:var(--surface);border-color:var(--navy)}
+.phHome .tbtn b{background:var(--danger);color:var(--surface);border-radius:11px;font-size:11px;padding:2px 7px}
+
+/* Prescription Queue */
+.phQueueHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.phQueueHead .phH{flex:1}
+.phAuto{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.phAuto .dot{color:var(--success)}
+.phHome .phRefresh{width:37px;height:33px;border:1px solid var(--border);border-radius:7px;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
+.phRefresh svg{width:22px;height:22px}
+.phFilters{display:flex;gap:11px;flex-wrap:wrap;margin-top:8px}
+.phFilters [data-tone="urgent"] .dot{color:var(--danger)}.phFilters [data-tone="normal"] .dot{color:var(--link)}
+.phSearch{display:flex;align-items:center;gap:14px;height:36px;border:1px solid var(--border);border-radius:7px;padding:0 15px;margin-top:13px;background:var(--surface)}
+.phSearch svg{width:16px;height:16px;flex:none}
+.phSearch input{flex:1;border:0;outline:0;font-size:13px;min-height:0;padding:0;background:none;min-width:0}
+.phScroll{overflow:auto;min-width:0;margin-top:12px}
+/* The queue table: the platform patient list (table.list-rows) drawn as the drawing's rows. */
+.phHome table.phTable{width:100%;border-collapse:collapse;border-spacing:0;margin:0;font-size:12px;line-height:normal;table-layout:fixed;min-width:640px}
+.phHome table.phTable th{background:var(--surface-subtle);height:32px;padding:0 0 0 8px;font-size:12px;font-weight:600;color:var(--text);text-align:left;vertical-align:middle;position:sticky;top:0}
+.phHome table.phTable td{font-variant-numeric:normal;height:43px;padding:0 0 0 4px;background:var(--surface);border:0;border-bottom:1px solid var(--border);border-radius:0;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.phHome table.phTable tr[data-handed="true"] td{background:var(--selected-bg);border-color:var(--border)}
+.phHome table.phTable tbody tr:hover td{background:var(--selected-bg)}
+.phHome table.phTable :is(th,td):first-child{padding-left:51px}
+.phHome table.phTable :is(th,td):nth-child(2){padding-left:12px}
+.phHome table.phTable th:nth-child(3){padding-left:15px}
+.phHome table.phTable td:nth-child(3){padding-left:12px}
+.phHome table.phTable td:nth-child(4){padding-left:12px}
+.phHome table.phTable td:last-child{padding-left:6px}
+.phPick{display:flex;align-items:center;gap:16px;max-width:100%;font-size:12.5px;font-weight:500;text-align:left}
+.phPick>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phAv{width:35px;height:35px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;background:var(--selected-bg)}
+.phAv[data-c="1"]{background:var(--warning-bg)}.phAv[data-c="2"]{background:var(--neutral-bg)}.phAv[data-c="3"]{background:var(--success-bg)}
+.phPresc{display:block;font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.phPresc+small{display:block;font-size:11.5px;color:var(--muted)}
+/* .pill */
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:26px;border-radius:13px;font-size:11.5px;font-weight:600;padding:0 10px;white-space:nowrap}
+.pill[data-w="p"]{min-width:88px}.pill[data-w="s"]{min-width:81px}
+.Urgent{background:var(--danger-bg);color:var(--danger)}.Normal{background:var(--selected-bg);color:var(--link)}
+.Pending{background:var(--warning-bg);color:var(--warning)}.Verifying{background:var(--selected-bg);color:var(--link)}.Given{background:var(--success-bg);color:var(--success)}
+.Denied{background:var(--danger-bg);color:var(--danger)}
+/* .dark: the row action */
+.phHome .dark{background:var(--navy);color:var(--surface);border-radius:6px;display:inline-block;text-align:center;line-height:30px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;min-width:82px;height:30px;padding:0 10px;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+/* v2 (FINAL-pharmacy-v2): the queue pages beside the title ("Page 1 of 2", 12px) and the names that open the prescription and drug detail pages. */
+.phPager{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.phHome .phPager button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+.phHome .phPager button:disabled{opacity:.5;cursor:not-allowed}
+.phPager svg{width:16px;height:16px}
+.phName{color:inherit;text-decoration:none}
+.phName:hover{text-decoration:underline}
+.phEmpty{font-size:14px;color:var(--muted);padding:13px 21px}
+
+/* Patient & Prescription Details */
+.phBox{border:1px solid var(--border);border-radius:8px;position:relative;height:131px;margin-top:13px}
+.phBox .phBigAv{position:absolute;left:8px;top:7px;width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;background:var(--selected-bg)}
+.phBox>b{position:absolute;left:95px;top:10px;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;right:8px;line-height:normal}
+.phBox>span{position:absolute;left:95px;top:38px;font-size:13px;color:var(--muted);white-space:nowrap;right:8px;overflow:hidden;text-overflow:ellipsis;line-height:normal}
+.phBox>p{position:absolute;left:97px;top:68px;right:8px;margin:0;font-size:14px;display:flex;align-items:center;gap:6px;line-height:normal}
+.phBox>p svg{width:14px;height:14px;flex:none}
+.phBox>p[data-allergy="present"]{color:var(--danger);font-weight:600}
+.phTabs{display:flex;gap:6px;margin-top:10px}
+.phTabs .tbtn:nth-child(1){width:131px}.phTabs .tbtn:nth-child(2){width:127px}.phTabs .tbtn:nth-child(3){width:120px}.phTabs .tbtn:nth-child(4){width:103px}
+.phTabBody{margin-top:11px;font-size:13px;min-height:214px}
+.phHome table.phMeds{width:100%;border-collapse:collapse;font-size:12px;line-height:normal;table-layout:fixed}
+.phMeds th{background:var(--surface-subtle);height:32px;padding:0 0 0 13px;font-size:12px;font-weight:600;text-align:left}
+.phMeds td{height:52px;padding:0 0 0 13px;border-bottom:1px solid var(--border);vertical-align:middle}
+.phMeds td b{display:block;font-size:12.5px;font-weight:700}
+.phMeds td small{display:block;font-size:11.5px;color:var(--muted)}
+.phNote{margin:10px 0 0;color:var(--muted);font-size:13px}
+.phFoot{display:flex;align-items:center;gap:14px;margin-top:12px}
+.phFoot>span{width:54px;height:54px;border-radius:50%;background:var(--navy);color:var(--surface);display:flex;align-items:center;justify-content:center;flex:none}
+.phFoot>span svg{width:30px;height:30px}
+.phFoot>p{margin:0;font-size:12px;line-height:18px;min-width:0}
+.phFoot>p b{font-size:13.5px}
+.phFoot>i{width:1px;height:60px;background:var(--border);flex:none;margin:0 4px}
+
+/* Quick Actions: four navy tiles */
+.phQuick .phH,.phCommon .phH{font-size:16px}
+.phStock .phH{font-size:15px}
+.phQuick>div{display:flex;gap:7px;margin-top:8px}
+.phHome .phQTile{background:var(--navy);color:var(--surface);border-radius:6px;height:103px;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;line-height:14px;text-align:center;text-decoration:none}
+.phQTile svg{width:32px;height:32px;display:block;margin-bottom:4px}
+.phHome .phQTile:disabled{cursor:default}
+.phHome .phQTile:nth-child(1){width:90px}.phHome .phQTile:nth-child(3){width:97px}.phHome .phQTile:nth-child(4){width:99px}
+
+.phMsg{margin:10px 0 0;font-size:12px;color:var(--muted)}
+
+/* Stock Alerts */
+.phStockHead{display:flex;justify-content:space-between;align-items:center}
+.phLink{font-size:12px;font-weight:600;color:var(--link);text-decoration:none}
+.phStock ul{margin-top:4px}
+.phStock li a{display:grid;grid-template-columns:35px 156px 61px auto;align-items:center;height:21.5px;font-size:12px;color:var(--text);text-decoration:none}
+.phStock li svg{width:15px;height:15px;color:var(--danger);margin-left:5px}
+.phStock li a>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phStock li a>strong{font-weight:600;color:var(--danger);white-space:nowrap}
+.phStock .pill{justify-self:start;height:18px;font-size:11px;padding:0 8px;min-width:48px}
+.phStock .pill.Pending{min-width:61px}
+
+.phMore{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9) * 6)),1fr));gap:var(--card-gap);align-items:start;min-width:0}
+.phMore>*{min-width:0}
+
+/* Interventions and the register checks below the drawn home: drawn as the drawing's pages (FINAL-pharmacy-v2 Dispensing > Exceptions and
+   Stock & Expiry > Controlled register): white card, 17px section title, the drawing's table (12.5px head on #F3F5F7, 11px 10px cells). */
+.phHome .phMore>section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px}
+.phHome .phMore>section h2{font-size:17px;font-weight:700;line-height:normal;color:var(--text)}
+@media(min-width:768px){
+ .phHome .phMore table{border-collapse:collapse;border-spacing:0;font-size:14px;line-height:normal;width:100%}
+ .phHome .phMore table th{text-align:left;background:var(--surface-subtle);padding:10px;font-size:12.5px;font-weight:700;color:var(--text)}
+ .phHome .phMore table td{padding:11px 10px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none}
+}
+@media(min-width:768px){
+ .phCanvas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+ .phCanvas>*:not(.phKpis,.pharmacyWork),.pharmacyWork>*{grid-column:1/-1}
+ .phKpis>*{grid-column:span 1}
+ .phCanvas .phQueue,.phCanvas .phDetail{grid-column:1/-1}
+}
+
+/* Desktop: the drawing's page, each card at its drawn place in drawing pixels on its 1378 px page; the page is zoomed to the width available, as the drawing scales its own page. */
+@media(min-width:1200px){
+ .phCanvas{display:block;position:relative;width:1378px;height:824px}
+ .phCanvas .phCard,.phCanvas .phWelcome{position:absolute;padding:0}
+ .phCanvas .phWelcome{left:0;top:0;width:250px;height:114px;padding:6px 16px}
+ .phCanvas .phStat{top:0;height:114px}
+ .phCanvas .phStat[data-k="0"]{left:264px;width:255px}
+ .phCanvas .phStat[data-k="1"]{left:531px;width:252px}
+ .phCanvas .phStat[data-k="2"]{left:794px;width:252px}
+ .phCanvas .phStat[data-k="3"]{left:1056px;width:322px}
+ .phCanvas .phQueue{left:0;top:129px;width:838px;height:536px}
+ .phCanvas .phDetail{left:852px;top:129px;width:525px;height:536px}
+ .phCanvas .phQuick{left:0;top:678px;width:426px;height:146px}
+ .phCanvas .phCommon{left:439px;top:678px;width:587px;height:146px}
+ .phCanvas .phStock{left:1039px;top:678px;width:338px;height:146px}
+ /* Inside the queue card */
+ .phQueueHead{display:block}
+ .phQueue .phH{position:absolute;left:13px;top:13px}
+ .phAuto{position:absolute;right:59px;top:19px}
+ .phPager{position:absolute;left:476px;top:5px}
+ .phHome .phRefresh{position:absolute;right:12px;top:10px}
+ .phFilters{position:absolute;left:13px;top:50px;margin:0}
+ .phFilters{gap:0}
+ .phFilters .tbtn:nth-child(1){width:85px;margin-right:12px}.phFilters .tbtn:nth-child(2){width:120px;margin-right:11px}.phFilters .tbtn:nth-child(3){width:124px}
+ .phSearch{position:absolute;left:13px;top:100px;width:695px;margin:0}
+ .phScroll{position:absolute;left:12px;right:12px;top:148px;bottom:0;margin:0}
+ .phHome table.phTable{min-width:0}
+ /* Inside the detail card */
+ .phDetail .phH{position:absolute;left:13px;top:14px}
+ .phBox{position:absolute;left:13px;top:48px;width:501px;margin:0}
+ .phTabs{position:absolute;left:13px;top:189px;margin:0}
+ .phTabBody{position:absolute;left:13px;top:237px;right:12px;height:214px;min-height:0;margin:0;overflow:auto}
+ .phFoot{position:absolute;left:21px;right:12px;top:463px;margin:0}
+ /* Bottom row */
+ .phQuick .phH{position:absolute;left:13px;top:5px}
+ .phQuick>div{position:absolute;left:11px;top:32px;margin:0}
+ .phCommon .phH{position:absolute;left:11px;top:7px}
+ .phCommon .phMsg{position:absolute;left:11px;right:11px;top:37px;margin:0}
+ .phStockHead{display:block}
+ .phStock .phH{position:absolute;left:15px;top:7px}
+ .phStock .phLink{position:absolute;right:16px;top:9px}
+ .phStock ul{position:absolute;left:11px;right:12px;top:30px;margin:0}
+ .phStock .phMsg{position:absolute;left:15px;right:12px;top:34px;margin:0}
+}
+@media(max-width:767px),(pointer:coarse){.phHome .tbtn,.phHome .dark,.phPick,.phLink,.phHome .phRefresh,.phHome .phPager button{min-height:48px}.phHome table.phTable td{height:auto}}
+@media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile{border:1px solid CanvasText}}

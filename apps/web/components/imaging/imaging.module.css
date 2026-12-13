@@ -22,3 +22,5 @@
 .version dd{white-space:pre-wrap}
 .wide{grid-column:1/-1}
 @media print{.actions,.search{display:none}}
+/* FINAL-doctor.html (13 Dec): the drawn list tools: the 260 x 38 search, the "Showing" count and the modality filter on one line, 8px apart. */
+.drawnTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;min-width:0}

@@ -26,6 +26,7 @@ export function localDay(now=new Date()){
 }
 const dayQuery=(now,limit)=>{const d=localDay(now);return "?from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to)+(limit?"&limit="+limit:"");};
 
+const QUEUE_STATES=["WAITING","CALLED","IN_CONSULTATION"];
 // ---- parsers: body -> rows, or null when the body is not the documented contract (shown as unavailable)
 const P={
  encounters(body){
@@ -69,6 +70,14 @@ const P={
   const items=arr(body,"items");if(!items)return null;
   return items.filter(r=>r&&isId(r.caseId)&&isId(r.patientId)).map(r=>({id:r.caseId,patientId:r.patientId.toLowerCase(),stage:str(r.stage)??"",arrivedAt:time(r.arrivedAt),emergency:r.emergency===true,safetyHold:r.safetyHold===true,escalated:r.manualEscalation===true,paused:r.paused===true,assigned:!!r.assignee}));
  },
+ // The doctor's consultation queue (the same read as the queue panel). Server order is kept: emergency, acuity, longest wait.
+ // The entry id and revision travel unchanged: they are what the existing queue command (START) sends back.
+ queue(body){
+  const items=arr(body,"entries");if(!items)return null;
+  return items.filter(r=>r&&isId(r.entryId)&&isId(r.patientId)&&QUEUE_STATES.includes(r.state)&&Number.isInteger(r.revision)).map(r=>({entryId:r.entryId,patientId:r.patientId.toLowerCase(),
+   encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,triageCaseId:isId(r.triageCaseId)?r.triageCaseId.toLowerCase():null,state:r.state,revision:r.revision,emergency:r.emergency===true,
+   startedBy:str(r.startedBy),startedAt:time(r.startedAt),queuedAt:time(r.queuedAt),queueNumber:typeof r.queueNumber==="number"||typeof r.queueNumber==="string"?r.queueNumber:null}));
+ },
  alerts(body){
   const items=arr(body,"items");if(!items)return null;
   return items.filter(r=>r&&isId(r.alertId)&&isId(r.patientId)&&r.resolved!==true).map(r=>({id:r.alertId,patientId:r.patientId.toLowerCase(),kind:r.kind==="CRITICAL"?"CRITICAL":"INTERPRETATION_UNAVAILABLE",direction:r.direction==="LOW"||r.direction==="HIGH"?r.direction:null,at:time(r.raisedAt),acknowledged:!!r.acknowledgedBy}));
@@ -97,6 +106,8 @@ export const SOURCES=Object.freeze([
  {id:"triage",module:"M03",url:()=>"/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",parse:P.triage,target:"M03-S01"},
  {id:"alerts",module:"M06",url:()=>"/api/clinical/observation-governance/alerts?limit=50",parse:P.alerts,target:"M06-S02"},
 ]);
+/** The consultation queue rows as the home uses them, from the queue panel's own read (ConsultationQueue onRead): the home never reads the queue twice. */
+export const parseQueue=body=>P.queue(body);
 export const sourceUrl=(source,now=new Date())=>source.url(now);
 export const navigable=status=>status==="available"||status==="check";
 /** Reads this session may attempt: the module must be one the server lets it open. */
@@ -195,6 +206,42 @@ export function urgentItems(data){
  return out;
 }
 
+/** Critical results not yet reviewed (open critical lab values and critical imaging findings), oldest first: the one critical alert of the home. */
+export function criticalResults(data){
+ return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical)})
+  .sort((a,b)=>(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
+}
+/** Needs attention: the urgent exceptions other than critical results (those are the critical alert above, not repeated). */
+export function attentionItems(data){return urgentItems(data).filter(u=>u.id!=="labCritical"&&u.id!=="imagingCritical");}
+
+const sameRef=(a,b)=>typeof a==="string"&&typeof b==="string"&&a.length>0&&a.toLowerCase()===b.toLowerCase();
+/** Queue counts for the tiles: waiting (waiting or called in) and in consultation. */
+export function queueCounts(rows){
+ const list=rows??[];
+ return {waiting:list.filter(r=>r.state==="WAITING"||r.state==="CALLED").length,inConsultation:list.filter(r=>r.state==="IN_CONSULTATION").length};
+}
+/** Acuity as drawn on the queue: urgent (red, the warning sign) for emergencies and the urgent levels, routine (blue) for the others,
+ * "not set" when triage gave no priority. The same reading as the queue's acuity pill, so the chart and the list agree. */
+export const URGENT_LEVELS=Object.freeze(["P1","P2","RED","ORANGE","IMMEDIATE","VERY_URGENT","URGENT","EMERGENCY"]);
+export function queueAcuity(e){
+ if(!e)return "unset";
+ if(e.emergency||URGENT_LEVELS.includes(String(e.priorityCode??"").toUpperCase())||/urgent|immediate|emergency|urgence|immédiat/i.test(e.priorityLabelEn??""))return "urgent";
+ return e.priorityCode||e.priorityLabelEn||e.priorityLabelFr?"routine":"unset";
+}
+/** "Acuity of those waiting": the waiting and called tickets of the queue read, by acuity. */
+export function acuityCounts(entries){
+ const out={urgent:0,routine:0,unset:0};
+ for(const e of entries??[])if(e&&(e.state==="WAITING"||e.state==="CALLED"))out[queueAcuity(e)]++;
+ return out;
+}
+/** The next patient to attend: the first waiting or called ticket in the server's order (emergency, acuity, longest wait). */
+export function nextToAttend(rows){return (rows??[]).find(r=>r.state==="WAITING"||r.state==="CALLED")??null;}
+/** The consultation this clinician may resume: in consultation and started by them (or with no recorded starter, as the queue does). */
+export function consultationToResume(rows,me){
+ return (rows??[]).filter(r=>r.state==="IN_CONSULTATION"&&(!r.startedBy||!me||sameRef(r.startedBy,me)))
+  .sort((a,b)=>(Date.parse(b.startedAt??"")||0)-(Date.parse(a.startedAt??"")||0))[0]??null;
+}
+
 /** Order panels for the persona: the work area's own panel first (theatre for surgeons, triage for ED). */
 export function panelOrder(workArea){
  const base=["patients","needs","clinic","results","notes","orders","referrals","theatre","triage"];
@@ -260,6 +307,17 @@ export function codeLabel(code,lang="en"){
 
 export const DOCTOR_TEXT=Object.freeze({
  en:{
+  welcome:"Welcome back,",dayLabel:"Day shown in the day lists",today:"Today",refresh:"Refresh",pageActions:"Page actions",
+  attendNext:"Attend next patient",findPatient:"Find patient",resume:"Resume consultation",nextIs:"Next: {name}",queueNumber:"patient No. {n}",thisPatient:"the next patient",
+  noneWaiting:"No patient is waiting in your queue.",noneInProgress:"You have no consultation in progress.",queueLoading:"Reading your queue…",queueFailed:"Your queue could not be read. Try again.",
+  attending:"Starting the consultation…",attendStale:"The queue changed before the consultation started, so nothing was recorded. It has been read again: try again.",
+  attendRefused:"The consultation was not started: your role or consultation point does not allow it, or the patient is no longer waiting. Nothing was recorded.",
+  attendNoReply:"No answer arrived, so it is not known whether the consultation started. Press again: it is never recorded twice.",handoffFailed:"The chart could not be opened for this session. Refresh and try again.",
+  criticalOne:"1 critical result awaiting review",criticalMany:"{n} critical results awaiting review",criticalDetail:"{name} – {what} requires your review.",criticalLabWhat:"Laboratory result (critical)",criticalImagingWhat:"Imaging finding (critical)",reviewResult:"Review result",
+  counts:"Today's figures",countWaiting:"Waiting",countConsulting:"In consultation",countInvestigations:"Awaiting investigations",countResults:"Results to review",openCount:"Open the list",
+  notYet:"Not available yet",investigationsNotYet:"Not available yet: no list of investigations awaiting results is connected.",
+  attention:"Needs attention",attentionNone:"Nothing else needs your attention in the lists that could be read.",resultsReady:"Results ready",
+  followUps:"Follow-ups (today)",followUpsTitle:"Follow-ups",followUpsWhen:"(Today)",verifiedWhat:"{what} (verified)",labResult:"Laboratory result",waitingFor:"Waiting {t}",attentionCount:"{n} to review",followUpsNotYet:"Not available yet: no follow-up list is connected.",
   lists:"Patient lists",updated:"Updated {t}",
   urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
@@ -287,9 +345,25 @@ export const DOCTOR_TEXT=Object.freeze({
   open:"Open",openList:"Open full list",more:"{n} more in the full list",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",
   notConnected:"Not connected",mrn:"Record numbers are not shown: no medical record number scheme is configured. The reference is the first part of the patient identifier.",
+  viewAll:"View all",viewAllNotYet:"Not available yet: no follow-up list is connected.",reviewRequired:"Review required",
+  chartHours:"Patients by hour today",chartAcuity:"Acuity of those waiting",chartOrders:"Today's orders",activity:"Latest activity",
+  hoursNotYet:"Not available yet: no count of today's patients by hour is connected.",ordersNotYet:"Not available yet: no count of today's orders by kind is connected.",
+  activityNotYet:"Not available yet: no activity history is connected.",colWhat:"What happened",colAction:"Action",
+  acuityUrgent:"Urgent",acuityRoutine:"Routine",acuityUnset:"Priority not set",acuityWaiting:"waiting",acuityNone:"Nobody is waiting.",acuityLabel:"Acuity of those waiting: {list}",
   
  },
  fr:{
+  welcome:"Bon retour,",dayLabel:"Jour affiché dans les listes du jour",today:"Aujourd’hui",refresh:"Actualiser",pageActions:"Actions de la page",
+  attendNext:"Recevoir le patient suivant",findPatient:"Chercher un patient",resume:"Reprendre la consultation",nextIs:"Suivant : {name}",queueNumber:"le patient n° {n}",thisPatient:"le patient suivant",
+  noneWaiting:"Aucun patient n’attend dans votre file.",noneInProgress:"Vous n’avez aucune consultation en cours.",queueLoading:"Lecture de votre file…",queueFailed:"Votre file n’a pas pu être lue. Réessayez.",
+  attending:"Démarrage de la consultation…",attendStale:"La file a changé avant le début de la consultation : rien n’a été enregistré. Elle a été relue : réessayez.",
+  attendRefused:"La consultation n’a pas commencé : votre rôle ou votre point de consultation ne le permet pas, ou le patient n’attend plus. Rien n’a été enregistré.",
+  attendNoReply:"La réponse n’est pas arrivée : on ne sait pas si la consultation a commencé. Appuyez de nouveau : elle n’est jamais enregistrée deux fois.",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez et réessayez.",
+  criticalOne:"1 résultat critique à lire",criticalMany:"{n} résultats critiques à lire",criticalDetail:"{name} – {what} à lire.",criticalLabWhat:"Résultat de laboratoire (critique)",criticalImagingWhat:"Résultat d’imagerie (critique)",reviewResult:"Lire le résultat",
+  counts:"Chiffres du jour",countWaiting:"En attente",countConsulting:"En consultation",countInvestigations:"Examens en cours",countResults:"Résultats à lire",openCount:"Ouvrir la liste",
+  notYet:"Pas encore disponible",investigationsNotYet:"Pas encore disponible : aucune liste d’examens en attente de résultats n’est connectée.",
+  attention:"À traiter",attentionNone:"Rien d’autre ne requiert votre attention dans les listes qui ont pu être lues.",resultsReady:"Résultats prêts",
+  followUps:"Suivis (aujourd’hui)",followUpsTitle:"Suivis",followUpsWhen:"(aujourd’hui)",verifiedWhat:"{what} (validé)",labResult:"Résultat de laboratoire",waitingFor:"En attente depuis {t}",attentionCount:"{n} à traiter",followUpsNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",
   lists:"Listes de patients",updated:"Mis à jour à {t}",
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
@@ -317,6 +391,11 @@ export const DOCTOR_TEXT=Object.freeze({
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
+  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"À examiner",
+  chartHours:"Patients par heure aujourd’hui",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
+  hoursNotYet:"Pas encore disponible : aucun décompte des patients du jour par heure n’est connecté.",ordersNotYet:"Pas encore disponible : aucun décompte des demandes du jour par type n’est connecté.",
+  activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Événement",colAction:"Action",
+  acuityUrgent:"Urgent",acuityRoutine:"Courant",acuityUnset:"Priorité non définie",acuityWaiting:"en attente",acuityNone:"Personne n’attend.",acuityLabel:"Priorité des patients en attente : {list}",
   
  },
 });

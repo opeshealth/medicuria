@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
-import {AlertTriangle,Banknote,Check,RefreshCw,X} from "lucide-react";
+import {AlertTriangle,Banknote,Check,Info,RefreshCw,X} from "lucide-react";
+import drawn from "./drawn.module.css";
 import {call,newKey} from "../../lib/billing-and-cashier/client";
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -57,19 +58,19 @@ export function ConsultationFeeQueue(){
    <h2 id="fee-title" className={styles.queueHeading}>{t("fee.title")}</h2>
    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("state.retry")}</button>
   </div>
-  <p className={styles.hint}>{t("fee.intro")}</p>
+  <p className={drawn.note}><Info aria-hidden="true"/><span>{t("fee.intro")}</span></p>
   {typeof list.data?.windowHours==="number"&&<p className={styles.hint}>{t("fee.window",{h:list.data.windowHours})}</p>}
   {list.data&&list.data.notConfigured>0&&<div role="alert" className={`${styles.notice} ${styles.noticeWarn}`}><AlertTriangle aria-hidden="true"/>{t("fee.notConfigured",{n:list.data.notConfigured})}</div>}
   <p role="status" aria-live="polite" className={styles.statusLine}>{done}</p>
   {list.loading&&!list.data?<Loading/>:list.failure?<FailureView failure={list.failure} onRetry={list.reload}/>:list.data&&list.data.items.length===0?<p className={styles.hint}>{t("fee.empty")}</p>:list.data&&
    <div className="list-rows-wrap"><table className="list-rows">
     <caption className="visually-hidden">{t("fee.title")}</caption>
-    <thead><tr><th scope="col">{t("fee.patient")}</th><th scope="col">{t("fee.arrived")}</th><th scope="col">{t("fee.state")}</th><th scope="col">{t("fee.amount")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+    <thead><tr><th scope="col">{t("fee.patient")}</th><th scope="col">{t("fee.arrived")}</th><th scope="col">{t("fee.state")}</th><th scope="col" className={styles.num}>{t("fee.amount")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
     <tbody>{list.data.items.map(r=><tr key={r.visitRef}>
      <td data-label={t("fee.patient")} data-primary="">{name(r)}</td>
-     <td data-label={t("fee.arrived")}><When value={r.arrivedAt}/></td>
-     <td data-label={t("fee.state")}>{t("fee.state."+r.state)}{r.reason&&r.state!=="PAID"?<span className={styles.refSub}>{t("fee.reason",{code:r.reason})}</span>:null}</td>
-     <td data-label={t("fee.amount")}>{r.amountDueMinor!=null&&r.currency?<Money minor={r.amountDueMinor} currency={r.currency}/>:"—"}</td>
+     <td data-label={t("fee.arrived")} data-time=""><When value={r.arrivedAt}/></td>
+     <td data-label={t("fee.state")}><span className={`${drawn.pill} ${r.state==="PAID"?drawn.ok:""}`}>{t("fee.state."+r.state)}</span>{r.reason&&r.state!=="PAID"?<span className={styles.refSub}>{t("fee.reason",{code:r.reason})}</span>:null}</td>
+     <td data-label={t("fee.amount")} className={styles.num}>{r.amountDueMinor!=null&&r.currency?<Money minor={r.amountDueMinor} currency={r.currency}/>:"—"}</td>
      <td data-label={t("common.actions")} data-action="">{r.collectable&&<button type="button" className={styles.btn} onClick={()=>start(r)} aria-label={t("fee.take")+" · "+name(r)}><Banknote aria-hidden="true"/>{t("fee.take")}</button>}</td>
     </tr>)}</tbody>
    </table></div>}

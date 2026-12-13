@@ -10,3 +10,8 @@
 .ops001-checklist li{padding:var(--space-1) 0}
 @media(max-width:767px){.ops001-actions>*{flex:1 1 100%}}
 @media print{.ops001-actions{display:none}}
+/* The drawn page head (FINAL-reception.html head(): .cx-head, .cx-mark, .cx h1) on My workday. */
+.ops001-page>header.ops001-drawn-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.ops001-page>header.ops001-drawn-head h1{font-size:28px;line-height:1.2;margin:0;color:var(--navy)}
+.ops001-drawn-mark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.ops001-drawn-mark svg{width:24px;height:24px}
