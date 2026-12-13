@@ -4220,7 +4220,7 @@
   ]
  },
  "drawn": {
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens.",
   "R01": {
    "home": {
     "en": "My work",
@@ -4809,8 +4809,11 @@
        "en": "Results",
        "fr": "Résultats",
        "icon": "FileText",
+       "href": "/workforce/laboratory/results",
+       "area": "M11",
        "ids": [
         "M11-S06",
+        "M11-S07",
         "M11-S08",
         "M11-S09"
        ]
@@ -4819,6 +4822,8 @@
        "en": "Patients",
        "fr": "Patients",
        "icon": "User",
+       "href": "/workforce/laboratory/patients",
+       "area": "M11",
        "ids": [
         "M01-S01",
         "M01-S03"
@@ -4828,6 +4833,8 @@
        "en": "Test Catalog",
        "fr": "Catalogue des analyses",
        "icon": "FlaskConical",
+       "href": "/workforce/laboratory/test-catalog",
+       "area": "M11",
        "ids": [
         "M30-S01",
         "M29-S03"
@@ -4837,14 +4844,15 @@
        "en": "Quality Control",
        "fr": "Contrôle qualité",
        "icon": "ShieldCheck",
-       "ids": [
-        "M11-S07"
-       ]
+       "href": "/workforce/laboratory/quality-control",
+       "area": "M11"
       },
       {
        "en": "Equipment",
        "fr": "Équipements",
        "icon": "Monitor",
+       "href": "/workforce/laboratory/equipment",
+       "area": "M11",
        "ids": [
         "M23-S01",
         "M36-S01"
@@ -4854,6 +4862,8 @@
        "en": "Reagents & Inventory",
        "fr": "Réactifs et stock",
        "icon": "Package",
+       "href": "/workforce/laboratory/reagents-and-inventory",
+       "area": "M11",
        "ids": [
         "M22-S01",
         "M22-S03"
@@ -4863,6 +4873,8 @@
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
+       "href": "/workforce/laboratory/reports",
+       "area": "M11",
        "ids": [
         "M28-S04",
         "M28-S05"
@@ -4872,6 +4884,8 @@
        "en": "Team & Tasks",
        "fr": "Équipe et tâches",
        "icon": "UsersRound",
+       "href": "/workforce/laboratory/team-and-tasks",
+       "area": "M11",
        "ids": [
         "M24-S03",
         "M24-S01"
@@ -4881,7 +4895,14 @@
        "en": "Settings",
        "fr": "Paramètres",
        "icon": "Settings",
-       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "href": "/workforce/laboratory/settings",
+       "area": "M11"
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Box",
+       "href": "/workforce/laboratory/stock-requests",
        "area": "M11"
       }
      ]

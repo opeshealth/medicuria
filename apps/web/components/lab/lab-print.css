@@ -1,0 +1,14 @@
+/* M11 bench worklist print (LabWorklistPrint.tsx). Flat: 1px borders, no shadows, no gradients, black on white.
+   While printing, the page sets body[data-lab-print]; the printed page then holds only the copy rendered directly under <body>. */
+.lab-print-root{display:none}
+@page lab-worklist{size:A4 landscape;margin:12mm 10mm}
+@media print{
+ body[data-lab-print]>*:not(.lab-print-root){display:none!important}
+ body[data-lab-print]>.lab-print-root{display:block;page:lab-worklist;background:#fff;color:#000}
+ .lab-print-root .lab-print-sheet{font-size:10pt;line-height:1.4}
+ .lab-print-root .lab-print-sheet p{margin:6pt 0}
+ .lab-print-root .lab-print-sheet table{border-collapse:collapse;width:100%;margin:6pt 0}
+ .lab-print-root .lab-print-sheet th,.lab-print-root .lab-print-sheet td{border:1px solid #777;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9pt}
+ .lab-print-root .lab-print-sheet thead{display:table-header-group}
+ .lab-print-root .lab-print-sheet tr{break-inside:avoid}
+}
