@@ -1,5 +1,7 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+> **Historical record (13 December 2026).** This file no longer gives instructions. The current rules are in [AGENTS.md](../../AGENTS.md) and the current specification starts at [docs/spec/README.md](../../docs/spec/README.md). Kept because automatic checks read parts of it.
+
 ## Workforce mobile preview OTA recovery, 11 December 2026
 
 **Owner-visible incident:** the latest preview OTA rendered only a blank dark screen. A replacement update is published; on-device confirmation is still pending.

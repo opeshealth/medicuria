@@ -12,7 +12,7 @@ const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/ser
 const diag=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs")).href);
 const dash=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-dashboard.mjs")).href);
 const {DEMO_ROLES,JOB_ROLES}=await import(pathToFileURL(path.join(root,"apps/web/lib/demo-login.mjs")).href);
-const {profileHome}=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-profile.mjs")).href);
+const {ownHomeArea}=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-profile.mjs")).href);
 const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 const cache=new Map();
@@ -265,15 +265,15 @@ test("My work without an area (where sign-in lands) shows a department person's 
  // The confirmed role decides first, designed and job menus alike, even when other diagnostics areas are open.
  for(const [id,role] of [["pharmacist","pharmacy"],["pharmacy-technician","pharmacy"],["lab-technician","laboratory"],["lab-verifier","laboratory"],["radiographer","imaging"],["radiologist","imaging"],["blood-bank-technician","bloodbank"],
   ["job-pharmacist","pharmacy"],["job-pharmacytechnician","pharmacy"],["job-laboratoryscientist","laboratory"],["job-laboratorymanager","laboratory"],["job-radiographer","imaging"],["job-radiologist","imaging"],["job-bloodbankscientist","bloodbank"]])
-  assert.equal(diag.diagnosticsRole(diag.diagnosticsHomeArea(open,profileHome(menu(id))),open),role,id);
- // A role whose home is elsewhere keeps its own home, even with one diagnostics area open (a doctor who orders tests).
- for(const id of ["doctor","job-doctor","nurse","receptionist","stores"])assert.equal(diag.diagnosticsHomeArea({M11:"available"},profileHome(menu(id))),null,id);
- assert.equal(diag.diagnosticsHomeArea({M11:"available"},null),null);
- for(const a of ["__proto__","toString","M05",""])assert.equal(diag.diagnosticsHomeArea(open,a),null,a);
+  assert.equal(diag.diagnosticsRole(ownHomeArea(menu(id),open),open),role,id);
+ // A role whose home is elsewhere keeps its own home, even with diagnostics areas open (a doctor who orders tests).
+ const wide={...open,M01:"available",M05:"available",M06:"available",M10:"available",M22:"available"};
+ for(const id of ["doctor","job-doctor","nurse","receptionist","stores"])assert.equal(diag.diagnosticsRole(ownHomeArea(menu(id),wide),wide),null,id);
+ for(const p of [null,undefined,"__proto__","toString","M05","M13",""])assert.equal(ownHomeArea(p,open),null,String(p));
  // The role's own area must still be open to this session.
- for(const s of ["role","off","setup","unreachable","signin",undefined])assert.equal(diag.diagnosticsRole(diag.diagnosticsHomeArea({M13:s},"M13"),{M13:s}),null,String(s));
+ for(const s of ["role","off","setup","unreachable","signin",undefined])assert.equal(ownHomeArea("R11",{M13:s}),null,String(s));
  // Role unknown: the general home stays, whatever is open.
- for(const st of [{M13:"available",M01:"available",M05:"available"},{M11:"check"},{M11:"available",M13:"available"},{M01:"available"},undefined])assert.equal(diag.diagnosticsHomeArea(st),null,JSON.stringify(st));
+ for(const st of [{M13:"available",M01:"available",M05:"available"},{M11:"check"},{M11:"available",M13:"available"},{M01:"available"},undefined])assert.equal(ownHomeArea(null,st),null,JSON.stringify(st));
  // Rendered My work: no area given.
  const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
  const base={signedIn:true,identityReady:true,user:"u",facility:"f"};

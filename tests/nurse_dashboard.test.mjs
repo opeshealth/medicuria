@@ -199,6 +199,14 @@ test("ModuleHome hands nursing areas to this home with a small hook and keeps th
  assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
 });
 
+test("without an area (where staff ID and PIN sign-in lands) a confirmed nursing job or role opens this home for its own area",()=>{
+ const {ModuleHome}=load(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"));
+ const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
+ const signIn=(roleProfile,statuses=all)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...state(statuses),roleProfile}}));
+ for(const [profile,view] of [["JOB-NURSE","ward"],["JOB-NURSE-2","ward"],["R06","ward"],["R57","ward"],["JOB-WARDMANAGER","charge"],["R07","charge"]])assert.match(signIn(profile),new RegExp('data-nurse-home="'+view+'"'),profile);
+ // Unknown role, the role's own area closed, or a role whose home is elsewhere: no nursing home.
+ for(const html of [signIn(undefined),signIn("JOB-NURSE",{...all,M10:"role"}),signIn("JOB-WARDMANAGER",{...all,M04:"off"}),signIn("JOB-DOCTOR")])assert.doesNotMatch(html,/data-nurse-home/);
+});
 test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type sizes, 48px touch targets",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,"no hex colours");

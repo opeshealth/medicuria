@@ -52,6 +52,22 @@ export function profileHome(profile){
  return Object.entries(roleNav.areas).find(([,key])=>key===profile)?.[0]??null;
 }
 
+/** Home areas that are not a module: the hospital management board is made only of other modules' lists and reads each one only when this session may open it. */
+const BOARD_AREAS=Object.freeze(["management"]);
+
+/**
+ * The work area of "My work" opened without ?area= (staff ID and PIN sign-in lands on /workforce): the home area of the person's confirmed
+ * role or job (profileHome), so the page is the one /workforce?area=<that area> shows. A module area must be open to this session (available,
+ * or "check": the service decides). null keeps the general home: role unknown, no home area, or its area closed. Chooses a page, grants nothing.
+ */
+export function ownHomeArea(profile,statuses){
+ const area=profileHome(profile);
+ if(!area)return null;
+ if(BOARD_AREAS.includes(area))return area;
+ const status=statuses?.[area];
+ return status==="available"||status==="check"?area:null;
+}
+
 /**
  * Menu entries this session can be sure it cannot use: role-nav "permissions" maps a screen id or an address prefix to
  * [service, any-of permissions]. An entry is hidden only when that service answered with its permission list and none is held;

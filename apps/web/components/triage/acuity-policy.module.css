@@ -1,6 +1,9 @@
 /* M03 triage acuity policy governance panel. Flat, tokens only. */
-.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-5);margin:var(--space-5) 0;min-width:0}
-.panel h2{font-size:var(--type-section-title);line-height:1.4;margin:0 0 var(--space-3)}
+/* A card like the others on the triage assessment screen (TriageAssessmentWorkspace.module.css .card): same border, corners and padding,
+   no margin of its own (the screen's grid gap spaces the cards), and a heading with its icon. */
+.panel{background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--space-4);margin:0;min-width:0}
+.panel h2{display:flex;align-items:center;gap:var(--space-2);font-size:var(--type-section-title);line-height:1.75rem;font-weight:600;margin:0 0 var(--space-3)}
+.panel h2 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;color:var(--brand)}
 .panel h3{font-size:var(--type-body);margin:var(--space-5) 0 var(--space-2)}
 .muted{color:var(--muted);font-size:var(--type-body);overflow-wrap:anywhere}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0}
