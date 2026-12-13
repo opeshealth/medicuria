@@ -1,0 +1,27 @@
+{
+  "service": "nutrition-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M26",
+      "name": "Nutrition",
+      "packages": [
+        "org.medicuria.nutrition"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": [
+        "M32"
+      ]
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "service": "insurance-core",
+  "deployable": "operations",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M20",
+      "name": "Insurance and claims",
+      "packages": [
+        "org.medicuria.insurance"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": [
+        "M19"
+      ]
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

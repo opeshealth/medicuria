@@ -1,0 +1,25 @@
+{
+  "service": "analytics-feed",
+  "deployable": "operations",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M28f",
+      "name": "Analytics feed worker",
+      "packages": [
+        "org.medicuria.analyticsfeed"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

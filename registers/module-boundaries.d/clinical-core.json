@@ -1,0 +1,222 @@
+{
+  "service": "clinical-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [
+      "org.medicuria.security",
+      "org.medicuria.http",
+      "org.medicuria.persistence",
+      "org.medicuria.boot",
+      "org.medicuria.production",
+      "org.medicuria.events",
+      "org.medicuria.safety",
+      "org.medicuria.audit",
+      "org.medicuria.consent",
+      "org.medicuria.orderflow",
+      "org.medicuria.reliability",
+      "org.medicuria.workflowrules",
+      "=org.medicuria"
+    ],
+    "tables": [
+      "clinical_outbox",
+      "clinical_inbox",
+      "clinical_read_audit",
+      "clinical_workflow_rules",
+      "clinical_order_flow_settings",
+      "clinical_safety_settings",
+      "hospital_*",
+      "m39_*",
+      "medicuria_clinical_fence.*",
+      "safety_*",
+      "patient_safety_state",
+      "flyway_schema_history"
+    ]
+  },
+  "modules": [
+    {
+      "code": "M01",
+      "name": "Patient registration",
+      "packages": [
+        "org.medicuria.registration"
+      ],
+      "tables": [
+        "patient_*"
+      ],
+      "dependsOn": []
+    },
+    {
+      "code": "M03",
+      "name": "Triage and consultation queue",
+      "packages": [
+        "org.medicuria.triage"
+      ],
+      "tables": [
+        "triage_*",
+        "consultation_*",
+        "m03_*",
+        "medicuria_triage_open_patients"
+      ],
+      "dependsOn": [
+        "M01",
+        "M04"
+      ]
+    },
+    {
+      "code": "M04",
+      "name": "Admission, beds and wards",
+      "packages": [
+        "org.medicuria.facility"
+      ],
+      "tables": [
+        "bed_*",
+        "ward_*",
+        "admission_*",
+        "encounter_outcomes",
+        "encounter_worklist_index",
+        "practitioner_*",
+        "professional_authority_grants"
+      ],
+      "dependsOn": [
+        "M01"
+      ]
+    },
+    {
+      "code": "M05",
+      "name": "Clinical case, diagnoses and notes",
+      "packages": [
+        "org.medicuria.longitudinal"
+      ],
+      "tables": [
+        "encounter_diagnoses",
+        "encounters",
+        "note_*",
+        "notes*",
+        "clinical_case*"
+      ],
+      "dependsOn": [
+        "M01",
+        "M04"
+      ]
+    },
+    {
+      "code": "M06",
+      "name": "Observations",
+      "packages": [
+        "org.medicuria.observation"
+      ],
+      "tables": [
+        "observation*"
+      ],
+      "dependsOn": [
+        "M01"
+      ]
+    },
+    {
+      "code": "M07",
+      "name": "Allergies",
+      "packages": [
+        "org.medicuria.allergy"
+      ],
+      "tables": [
+        "allergy_*",
+        "m07_*",
+        "m07_nutrition_delivery.*",
+        "m04_nutrition_context_events"
+      ],
+      "dependsOn": [
+        "M01"
+      ]
+    },
+    {
+      "code": "M08",
+      "name": "Medication orders",
+      "packages": [
+        "org.medicuria.medication"
+      ],
+      "tables": [
+        "medication_*"
+      ],
+      "dependsOn": [
+        "M01",
+        "M07"
+      ]
+    },
+    {
+      "code": "M09",
+      "name": "Dose administration",
+      "packages": [
+        "org.medicuria.doseadministration"
+      ],
+      "tables": [
+        "medication_dose_*",
+        "medication_admin_policy"
+      ],
+      "dependsOn": [
+        "M01",
+        "M08"
+      ]
+    },
+    {
+      "code": "M10",
+      "name": "Nursing",
+      "packages": [
+        "org.medicuria.nursing"
+      ],
+      "tables": [
+        "nursing_*",
+        "nurse_*"
+      ],
+      "dependsOn": [
+        "M01",
+        "M04"
+      ]
+    },
+    {
+      "code": "M11",
+      "name": "Laboratory",
+      "packages": [
+        "org.medicuria.laboratory"
+      ],
+      "tables": [
+        "lab_*"
+      ],
+      "dependsOn": [
+        "M01"
+      ]
+    },
+    {
+      "code": "M12",
+      "name": "Imaging",
+      "packages": [
+        "org.medicuria.imaging"
+      ],
+      "tables": [
+        "imaging_*"
+      ],
+      "dependsOn": [
+        "M01"
+      ]
+    },
+    {
+      "code": "M28c",
+      "name": "Clinical statistics",
+      "packages": [
+        "org.medicuria.statistics"
+      ],
+      "tables": [
+        "statistics_*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "note": "Quarantined tables and unwired code kept for an owner decision (AGENTS.md: nothing disappears without the owner).",
+    "packages": [
+      "org.medicuria.scheduling",
+      "org.medicuria.testdeployment"
+    ],
+    "tables": [
+      "medicuria_*_quarantine"
+    ]
+  }
+}

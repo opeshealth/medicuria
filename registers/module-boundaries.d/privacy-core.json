@@ -1,0 +1,25 @@
+{
+  "service": "privacy-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M32",
+      "name": "Privacy and consent",
+      "packages": [
+        "org.medicuria.privacy"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

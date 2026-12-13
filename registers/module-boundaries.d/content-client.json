@@ -1,0 +1,15 @@
+{
+  "service": "content-client",
+  "deployable": "library",
+  "kernel": {
+    "packages": [
+      "org.medicuria.contentclient"
+    ],
+    "tables": []
+  },
+  "modules": [],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "service": "clinical-content-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M30",
+      "name": "Clinical content",
+      "packages": [
+        "org.medicuria.content"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

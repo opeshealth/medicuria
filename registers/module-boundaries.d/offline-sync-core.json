@@ -1,0 +1,25 @@
+{
+  "service": "offline-sync-core",
+  "deployable": "platform",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M38",
+      "name": "Offline sync",
+      "packages": [
+        "org.medicuria.offline"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

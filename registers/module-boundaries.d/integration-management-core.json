@@ -1,0 +1,25 @@
+{
+  "service": "integration-management-core",
+  "deployable": "platform",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M35",
+      "name": "Integration management",
+      "packages": [
+        "org.medicuria.integrationmanagement"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

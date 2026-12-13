@@ -1,0 +1,25 @@
+{
+  "service": "scheduling-core",
+  "deployable": "clinical",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M02",
+      "name": "Appointments and scheduling",
+      "packages": [
+        "org.medicuria.scheduling"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

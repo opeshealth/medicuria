@@ -1,0 +1,25 @@
+{
+  "service": "portal-core",
+  "deployable": "portal",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M18",
+      "name": "Patient portal",
+      "packages": [
+        "org.medicuria.portal"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}

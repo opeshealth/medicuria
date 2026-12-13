@@ -1,0 +1,25 @@
+{
+  "service": "audit-core",
+  "deployable": "evidence",
+  "kernel": {
+    "packages": [],
+    "tables": []
+  },
+  "modules": [
+    {
+      "code": "M34",
+      "name": "Audit evidence",
+      "packages": [
+        "org.medicuria.auditcore"
+      ],
+      "tables": [
+        "*"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "legacy": {
+    "packages": [],
+    "tables": []
+  }
+}
