@@ -30,15 +30,16 @@ module.exports=function(text){
  const file=this.resourcePath;
  const inline=(source,from)=>source.replace(/@import\\s+"([^"]+)";/g,(m,rel)=>{const p=path.resolve(path.dirname(from),rel);return inline(fs.readFileSync(p,"utf8"),p);});
  let sheet=inline(text,file);const names={};
- if(/\\.module\\.css$/.test(file)){const prefix="m"+(++n)+"_";sheet=sheet.replace(/(^|[^0-9A-Za-z_-])\\.([A-Za-z_][A-Za-z0-9_-]*)/g,(m,before,name)=>{names[name]=prefix+name;return before+"."+prefix+name;});}
+ if(/\\.module\\.css$/.test(file)){const prefix="m"+(++n)+"_";sheet=sheet.replace(/(?<![0-9-])\\.([A-Za-z_][A-Za-z0-9_-]*)/g,(m,name)=>{names[name]=prefix+name;return "."+prefix+name;});}
  return "const s=document.createElement('style');s.textContent="+JSON.stringify(sheet)+";document.head.appendChild(s);export default "+JSON.stringify(names)+";";
 };`);
  const web=p=>JSON.stringify(path.join(root,"apps/web",p));
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";
  import ${web("app/globals.css")};
  import {TriageAssessmentWorkspace} from ${web("components/triage/TriageAssessmentWorkspace.tsx")};
+ import {NurseTriage} from ${web("components/nursing/NurseTriage.tsx")};
  import Queue from ${web("app/workforce/clinical/TriageQueueWorkspace.tsx")};
- createRoot(document.getElementById("root")).render(React.createElement(location.pathname.startsWith("/queue")?Queue:TriageAssessmentWorkspace));`);
+ createRoot(document.getElementById("root")).render(React.createElement(location.pathname.startsWith("/drawn")?NurseTriage:location.pathname.startsWith("/queue")?Queue:TriageAssessmentWorkspace));`);
  const compiler=webpack({mode:"development",devtool:false,entry,output:{path:temp,filename:"page.js"},
   plugins:[new webpack.ProvidePlugin({process:require.resolve("next/dist/compiled/process/browser")})],
   module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},
@@ -195,7 +196,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     needPoint:"Choose the consultation point to send the patient to.",pointClosed:"That consultation point is closed. Choose another.",
     staleGone:"This patient is no longer in your triage queue: someone else has signed or moved the record. Nothing was recorded from this screen.",
     inConsultation:"Already with the doctor.",alreadyConsulted:"This visit has already been seen by a doctor.",moved:`${NAME} was moved to Outpatient room 2.`,move:"Move to this point",
-    resume:"Triage",waitingAt:"Waiting for the doctor at Outpatient room 1",cashier:"Waiting for payment at the cashier",outCashier:"Waiting for payment at the cashier.",noAction:"Nothing to do",
+    resume:"Triage",triagedToday:"Triaged today (1)",room1:"Outpatient room 1",triageCard:"Sign triage",waitingAt:"Waiting for the doctor at Outpatient room 1",cashier:"Waiting for payment at the cashier",outCashier:"Waiting for payment at the cashier.",noAction:"Nothing to do",
     signedOut:"1 patient with a signed assessment is not in a doctor's queue.",listNotInQueue:"Not in a doctor's queue",listUnsure:"Not in a doctor's queue: not sent, or waiting for payment",
     whereNotSure:`${NAME} is not in a doctor's queue: not sent yet, or waiting for payment.`,
     whereUnread:"Where the patient is could not be checked. Check again, or look at the signed assessments on the triage queue.",checkAgain:"Check again",
@@ -211,7 +212,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     needPoint:"Choisissez le point de consultation où envoyer le patient.",pointClosed:"Ce point de consultation est fermé. Choisissez-en un autre.",
     staleGone:"Ce patient n'est plus dans votre file de triage : quelqu'un d'autre a signé ou déplacé le dossier. Rien n'a été enregistré depuis cet écran.",
     inConsultation:"Déjà avec le médecin.",alreadyConsulted:"Cette visite a déjà été vue par un médecin.",moved:`${NAME} a été déplacé vers Salle de consultation 2.`,move:"Déplacer vers ce point",
-    resume:"Trier",waitingAt:"En attente du médecin : Salle de consultation 1",cashier:"En attente de paiement à la caisse",outCashier:"En attente de paiement à la caisse.",noAction:"Rien à faire",
+    resume:"Trier",triagedToday:"Triés aujourd’hui (1)",room1:"Salle de consultation 1",triageCard:"Signer le triage",waitingAt:"En attente du médecin : Salle de consultation 1",cashier:"En attente de paiement à la caisse",outCashier:"En attente de paiement à la caisse.",noAction:"Rien à faire",
     signedOut:"1 patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",listNotInQueue:"Dans la file d'aucun médecin",listUnsure:"Dans la file d'aucun médecin : pas envoyé, ou en attente de paiement",
     whereNotSure:`${NAME} n'est dans la file d'aucun médecin : pas encore envoyé, ou en attente de paiement.`,
     whereUnread:"L'emplacement du patient n'a pas pu être vérifié. Vérifiez de nouveau, ou consultez les évaluations signées dans la file de triage.",checkAgain:"Vérifier de nouveau",
@@ -439,31 +440,30 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      });
     }
    },
-   // D. The queue: one worded next step per row; where a signed patient is, is a state, not a button.
+   // D. The nurse's triage queue as drawn (3-nurse.html, 13 Dec 2026): one "Triage" button per row, the search and "n of t", no filters
+   // (the drawing has none); the button opens the drawn triage card on the same page; a signed patient is listed under "Triaged today"
+   // with where the patient is, and "Triage again" is not a filled step.
    async "the triage queue shows one next step per patient and where a signed patient is"(view,t){
-    await visit(syntheticHospital({}),{...view,pathname:"/queue"},async c=>{
-     await c.until("!!__t.find('a',"+JSON.stringify(t.resume)+")","the next step of the row");
+    await visit(syntheticHospital({}),{...view,pathname:"/drawn"},async c=>{
+     // A case in the address opens its triage card at once; the list is the page without one.
+     await c.until("!!document.querySelector('[data-nurse-triage-card]')","the triage card the address names");
+     await c.reopen();
+     await c.until("!!__t.find('button',"+JSON.stringify(t.resume)+")","the next step of the row");
      await c.filledIs([t.resume]);
-     assert.equal(await c.ask("__t.reachable(__t.find('a',"+JSON.stringify(t.resume)+"))"),true);
+     assert.equal(await c.ask("__t.reachable(__t.find('button',"+JSON.stringify(t.resume)+"))"),true);
      await c.fits("on the queue");
-     // On a phone the filters other than the search open with one control; on a wide screen they are always open.
-     const phone=view.width<768,selects="[...document.querySelectorAll('#m03-queue-filters select')].filter(e=>__t.shown(e)).length";
-     assert.equal(await c.ask("__t.shown(document.querySelector('[aria-controls=m03-queue-filters]'))"),phone,"the filters control exists only on a phone");
-     assert.equal(await c.ask("__t.shown(document.querySelector('#m03-queue-filters input[type=search]'))"),true,"the search is always there");
-     if(phone){
-      assert.equal(await c.ask(selects),0,"filters closed until asked for");
-      await c.press("button",t.filters);
-      assert.equal(await c.ask("document.querySelector('[aria-controls=m03-queue-filters]').getAttribute('aria-expanded')"),"true");
-      assert.ok(await c.ask(selects)>3,"filters open");
-      await c.fits("with the filters open");
-     }else assert.ok(await c.ask(selects)>3,"filters open on a wide screen");
+     assert.equal(await c.ask("!!document.querySelector('[aria-controls=m03-queue-filters]')||!!document.querySelector('#m03-queue-filters')"),false,"the drawn queue has no filters");
+     assert.equal(await c.ask("__t.shown(document.querySelector('[data-nurse-triage-list] input[type=search]'))"),true,"the search is always there");
+     await c.press("button",t.resume);
+     await c.until("!!document.querySelector('[data-nurse-triage-card]')","the triage card");
+     await c.sees(t.triageCard);
+     await c.fits("on the triage card");
     });
-    await visit(syntheticHospital({stage:"ASSESSED",queuedAt:ROOM1}),{...view,pathname:"/queue"},async c=>{
-     await c.sees(t.waitingAt);
+    await visit(syntheticHospital({stage:"ASSESSED",queuedAt:ROOM1}),{...view,pathname:"/drawn"},async c=>{
+     await c.sees(t.triagedToday);
+     await c.sees(t.room1);
      assert.equal(await c.ask("!!__t.find('button,a',"+JSON.stringify(t.waitingAt)+")"),false,"a state, not a button");
-     await c.sees(t.noAction);
      await c.filledIs([]);
-     assert.equal(await c.ask("!!document.querySelector('[data-m03-signed-count]')"),false,"nothing to say at the top when every signed patient is in a queue");
      await c.fits("on the queue");
     });
    },
