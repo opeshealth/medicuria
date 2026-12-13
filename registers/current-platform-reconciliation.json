@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-13T01:24:58+00:00",
-  "mainShaInspected": "e01afc5cd1410f8ae097813d5a070f13a009d35b",
+  "generatedAtUtc": "2026-12-13T01:37:34+00:00",
+  "mainShaInspected": "0cceaf118d3d5428d5a522d4a6f58b0e0b62a3d5",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -227,17 +227,9 @@
   },
   "openPullRequests": [
     {
-      "number": 640,
-      "title": "Every staff member lands on their own dashboard after sign-in",
-      "head": "b9bcda3baa661e25acb45205d85bae08280012ca",
-      "branch": "claude/own-dashboard-after-signin",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 642,
       "title": "Remove 1,327 files nothing uses (about 36 MB)",
-      "head": "4ecc2cb33af63ebbd1271d458156fef9a75a2b1f",
+      "head": "01f51ea5a6260b7a72d1a623479ecf18fd99973f",
       "branch": "claude/remove-dead-files",
       "base": "main",
       "draft": false
@@ -245,7 +237,7 @@
     {
       "number": 643,
       "title": "Patient sex is male or female only",
-      "head": "6e5bbbeddb5c60d92e2224c4fbc1d63f476f37c3",
+      "head": "505ca61aaa96a217a8bf26f780cf3164ead37ea4",
       "branch": "claude/sex-male-female-only",
       "base": "main",
       "draft": false
