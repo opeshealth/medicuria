@@ -57,7 +57,7 @@ const HOME_TEXT={
   worseOne:"{n} patient getting worse",worseMany:"{n} patients getting worse",tellDoctor:"Tell the doctor.",criticalReading:"critical reading",seeReadings:"See readings",
   waitTitle:"Waiting time at triage",waitSub:"Minutes, longest first",openTitle:"Work still open",openSub:"By kind",openLabel:"open",
   kindTriage:"Triage",kindMeds:"Medicines",kindVitals:"Vital signs",kindOrders:"Orders",kindSamples:"Samples",
-  scoreTitle:"Warning score by inpatient",scoreSub:"5 or more: tell the doctor now",dosesTitle:"Doses by time due",dosesSub:"Still to give",dosesOverdue:"Overdue",nothingYet:"Nothing yet",
+  scoreTitle:"Warning score by inpatient",scoreSub:"5 or more: tell the doctor now",dosesTitle:"Doses by time due",dosesSub:"Still to give",nothingYet:"Nothing yet",
   activityTitle:"Latest activity",activitySub:"What was recorded on this shift",activityNotYet:"No list of what was recorded on this shift is connected yet.",
   waitingTriage:"Waiting for triage",notConnected:"No list connected yet",
   inpatientsTitle:"Inpatients",inpatientsSub:"The same patients as the ward round and medication round",wardRoundBtn:"Ward round",
@@ -84,7 +84,7 @@ const HOME_TEXT={
   worseOne:"{n} patient dont l’état s’aggrave",worseMany:"{n} patients dont l’état s’aggrave",tellDoctor:"Prévenez le médecin.",criticalReading:"valeur critique",seeReadings:"Voir les mesures",
   waitTitle:"Temps d’attente au tri",waitSub:"Minutes, la plus longue d’abord",openTitle:"Travail encore ouvert",openSub:"Par type",openLabel:"ouverts",
   kindTriage:"Tri",kindMeds:"Médicaments",kindVitals:"Constantes",kindOrders:"Prescriptions",kindSamples:"Prélèvements",
-  scoreTitle:"Score d’alerte par hospitalisé",scoreSub:"5 ou plus : prévenez le médecin tout de suite",dosesTitle:"Doses par heure prévue",dosesSub:"Encore à donner",dosesOverdue:"En retard",nothingYet:"Rien pour l’instant",
+  scoreTitle:"Score d’alerte par hospitalisé",scoreSub:"5 ou plus : prévenez le médecin tout de suite",dosesTitle:"Doses par heure prévue",dosesSub:"Encore à donner",nothingYet:"Rien pour l’instant",
   activityTitle:"Dernières activités",activitySub:"Ce qui a été enregistré pendant ce poste",activityNotYet:"Aucune liste de ce qui a été enregistré pendant ce poste n’est encore connectée.",
   waitingTriage:"En attente de tri",notConnected:"Aucune liste connectée",
   inpatientsTitle:"Hospitalisés",inpatientsSub:"Les mêmes patients que la tournée et la tournée des médicaments",wardRoundBtn:"Tour de salle",
@@ -670,9 +670,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Drawn charts, each from rows already read: waiting time per arrival, open work by kind, the last warning score per inpatient, doses by time due.
  const waitRows:ChartRow[]=[...waitingTriage].map(q=>[nameOnly(q.patientId),Math.max(0,-(minutesFrom(q.arrivedAt)??0))] as ChartRow).sort((a,b)=>b[1]-a[1]);
  const scoreRows:ChartRow[]=boardRows.filter(r=>r.occupied&&r.patientId&&typeof r.lastNews2==="number").map(r=>[nameOnly(r.patientId),r.lastNews2 as number]);
- // Doses past their time go in one "Overdue" column first; the rest by the hour they are due (as drawn), so no long date runs into its neighbour.
- const dueAt=(iso:string|null)=>{if(!iso)return "~";const t=new Date(iso).getTime();if(!Number.isFinite(t)||t<Date.now())return "!";const c=clock(iso);return /^\d{1,2}:\d{2}/.test(c)?c.slice(0,c.indexOf(":"))+":00":c;};
- const dueRows:ChartRow[]=Object.entries(doses.reduce<Record<string,number>>((m,d)=>{const k=dueAt(d.scheduledAt);m[k]=(m[k]||0)+1;return m;},{})).sort((a,b)=>a[0]==="!"?-1:b[0]==="!"?1:a[0].localeCompare(b[0])).map(([k,n])=>[k==="!"?h.dosesOverdue:k==="~"?"—":k,n] as ChartRow);
+ const dueRows:ChartRow[]=Object.entries(doses.reduce<Record<string,number>>((m,d)=>{const k=clock(d.scheduledAt);m[k]=(m[k]||0)+1;return m;},{})).sort((a,b)=>a[0].localeCompare(b[0]));
  const chartState=(read:{phase:Phase}|undefined)=>{const s=stateFor(read);return s?<div className={styles.cardState}><StateMessage {...s} action={canRetry(s)?retry:undefined}/></div>:null;};
  const charts=<div className={styles.grid2} data-nurse-charts>
   <section className={styles.card} aria-labelledby="nurse-chart-wait"><h2 id="nurse-chart-wait">{h.waitTitle}</h2><small>{h.waitSub}</small>{chartState(triageRead)??<Bars rows={waitRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</section>
