@@ -1,0 +1,135 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 0,
+  "end": 8,
+  "results": [
+    {
+      "branch": "coord/two-claudes-20-each-10-workers-2026-11-08",
+      "sha": "64bfefa5d1c1c72c26eeee20b9637f4d32282c14",
+      "ahead": 4,
+      "behind": 2,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 3
+    },
+    {
+      "branch": "docs/reconcile-unknown-capability-evidence-2026-11-07",
+      "sha": "9ea93f60b37650ff6c2a49e286b945a9803fcd3b",
+      "ahead": 0,
+      "behind": 254,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "integration/overnight-work-reassignment-2026-11-08",
+      "sha": "f2ffd72122bc6ad46cf8313ee1b923d7a1f0f52a",
+      "ahead": 3,
+      "behind": 97,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": "AGENTS.md",
+          "status": "modified",
+          "branchBlob": "0da7e6f70822d4dda311116401dd8901c7f5a38b",
+          "mainBlob": "76ad8a50067433dad339b0d670109fcc4d193f99"
+        },
+        {
+          "path": "registers/production-completion-ownership-40-v1.json",
+          "status": "modified",
+          "branchBlob": "11778295f0ee12469d4e689d573b13161b61aabe",
+          "mainBlob": "26d74d3190bc7670e2b7f1a9370444fec24e5f70"
+        },
+        {
+          "path": "tests/test_production_completion_ownership.py",
+          "status": "modified",
+          "branchBlob": "6e9aa6297cf1a9f0aff4355f76cd7922d34fa41e",
+          "mainBlob": "437061d67bfc33d7709447a45a288214d3a04ad1"
+        }
+      ],
+      "identicalCount": 0
+    },
+    {
+      "branch": "integration/reconcile-pr154-outbox-into-main-2026-11-08",
+      "sha": "e55b5e1c9c34846d02d58905d974fe20770689fd",
+      "ahead": 14,
+      "behind": 91,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m04-longitudinal-ci.yml",
+          "status": "modified",
+          "branchBlob": "dbd748b4266c82be7e950ef9d836c3c4e939bf91",
+          "mainBlob": "39083b518a7b239fa9c9cc266afe9d81d9e6a3b0"
+        },
+        {
+          "path": ".github/workflows/m05-documentation-ci.yml",
+          "status": "modified",
+          "branchBlob": "86aef96021ad850cfd0d6e922ffd7518fc89c4f0",
+          "mainBlob": "9f23e145601d9a49f5bc00b3dbee53cec0ebfce6"
+        },
+        {
+          "path": "registers/mega600/M01.json",
+          "status": "modified",
+          "branchBlob": "58c2e9daebe5a03a71826c477c7972942dfc6ecc",
+          "mainBlob": "c346f266f60e376f9625937bc57f427c32699e0f"
+        },
+        {
+          "path": "registers/mega600/M04.json",
+          "status": "modified",
+          "branchBlob": "c8fe84a640b67b132e915633cf2629543a0af42a",
+          "mainBlob": "7998265295fcb15c248aea18105f46af3fc8ca9d"
+        },
+        {
+          "path": "registers/mega600/M05.json",
+          "status": "modified",
+          "branchBlob": "241907108416287c9a254188b6b5721f651dd8d9",
+          "mainBlob": "c0a336c11b4ace97e10e96ce1474eec7b5edb5e3"
+        },
+        {
+          "path": "registers/mega600/M06.json",
+          "status": "modified",
+          "branchBlob": "fc50b5f802cf86ea99122eaf4255a5c03c6117d4",
+          "mainBlob": "b2b71775967b069db853c1372fc643cf667d96c2"
+        }
+      ],
+      "identicalCount": 8
+    },
+    {
+      "branch": "integration/recover-m16-157-direct-to-main-2026-11-08",
+      "sha": "550d1eee8cad680ec95cd564f74b7260d6f22929",
+      "ahead": 0,
+      "behind": 51,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "integration/recover-m23-parts-pr168-main-2026-11-08",
+      "sha": "f84f50305d0d9a543575b7236a8f0e3e1b9ddbb9",
+      "ahead": 0,
+      "behind": 28,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "integration/recover-m25-172-v019-2026-11-08",
+      "sha": "a73b40a452e8e4a0a435e08c0beaf9bbe851e8c4",
+      "ahead": 0,
+      "behind": 8,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "integration/recover-m25-telemetry-pr164-main-2026-11-08",
+      "sha": "f797b271641dac1b6a04682f1b0a6815c2d47959",
+      "ahead": 0,
+      "behind": 53,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

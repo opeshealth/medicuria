@@ -10,10 +10,10 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 | Module | Rows | unverified | partial | engineering_verified | candidate src/test/contract/migration/workflow/web | Note |
 |---|---|---|---|---|---|---|
-| M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 70/42/3/12/2/12 |  |
+| M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 79/45/3/12/2/12 |  |
 | M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 92/92/2/21/3/11 |  |
 | M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 49/60/4/7/5/20 |  |
-| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 55/64/3/9/1/10 |  |
+| M04 Encounters, admission, transfers, discharge and  | 80 | 53 | 17 | 10 | 68/77/3/9/1/10 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/5/4/1/8 |  |
 | M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 11/15/2/1/1/15 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |

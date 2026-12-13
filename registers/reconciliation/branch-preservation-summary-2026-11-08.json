@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1.0",
+  "snapshotMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "snapshotSource": "registers/reconciliation/remote-branch-snapshot-2026-11-08.json",
+  "totalBranchesAtSnapshot": 141,
+  "nonMainAudited": 140,
+  "ancestralNoAheadCommits": 95,
+  "commitsAheadButNoDifferentContent": 29,
+  "divergentBranchHeads": 16,
+  "errors": 0,
+  "reviewPrinciples": [
+    "Do not delete any branch; all branch refs and SHAs preserved.",
+    "Divergent files are not automatically valuable additions; compare source semantics, migrations and later fixes before merge.",
+    "Historical source already recovered and merged under later migration IDs is not to be reverted.",
+    "Any genuinely missing functionality requires a new PR from current main, tests and human review for sensitive clinical features.",
+    "New remote branches after snapshot require a new delta audit."
+  ],
+  "materialFindingExamples": [
+    {
+      "branch": "work/claude3-m34-audit-hardening-2026-11-08",
+      "outcome": "newer unique audit functionality submitted and merged in PR #181"
+    },
+    {
+      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "outcome": "newer referral functionality submitted as PR #179; CI failure prevents merge pending repair"
+    },
+    {
+      "branch": "work/w10-m24-shift-authority-feed-2026-11-08",
+      "outcome": "workforce shift authority feed merged in PR #177"
+    },
+    {
+      "branch": "work/claude2-m23-completion-2026-11-08",
+      "outcome": "old V017 conflicts with M25; actual M23 spare-parts code recovered in PR #169 with V018"
+    },
+    {
+      "branch": "work/claude2-m25-completion-2026-11-08",
+      "outcome": "old V018 conflicts with M23; actual M25 code recovered in PR #173 with V019"
+    },
+    {
+      "branch": "work/claude-m25-telemetry-2026-11-08",
+      "outcome": "old V016 conflicts with M37; actual telemetry code recovered in PR #167 with V017"
+    },
+    {
+      "branch": "integration/reconcile-pr154-outbox-into-main-2026-11-08",
+      "outcome": "clinical outbox restored into main through PR #156; stale workflow/register variations not blindly merged"
+    },
+    {
+      "branch": "work/claude-mega-m02-2026-11-07",
+      "outcome": "old M02 contract and scheduling service branch; compare carefully to newer M02 implementation before any potential cherry-pick"
+    }
+  ],
+  "pendingIndependentReview": [
+    "M16 PR #179 failed Next.js screen CI: preserve branch and fix, never silently discard.",
+    "Historical divergent source with changed blobs requires explicit supersession evidence. No branch deletion authorized."
+  ],
+  "parts": [
+    "registers/reconciliation/branches-part-01.json",
+    "registers/reconciliation/branches-part-02.json",
+    "registers/reconciliation/branches-part-03.json",
+    "registers/reconciliation/branches-part-04.json",
+    "registers/reconciliation/branches-part-05.json",
+    "registers/reconciliation/branches-part-06.json",
+    "registers/reconciliation/branches-part-07.json",
+    "registers/reconciliation/branches-part-08.json",
+    "registers/reconciliation/branches-part-09.json",
+    "registers/reconciliation/branches-part-10.json",
+    "registers/reconciliation/branches-part-11.json",
+    "registers/reconciliation/branches-part-12.json",
+    "registers/reconciliation/branches-part-13.json",
+    "registers/reconciliation/branches-part-14.json",
+    "registers/reconciliation/branches-part-15.json",
+    "registers/reconciliation/branches-part-16.json",
+    "registers/reconciliation/branches-part-17.json",
+    "registers/reconciliation/branches-part-18.json"
+  ]
+}

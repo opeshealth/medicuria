@@ -1,0 +1,8 @@
+[
+  "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentResourceCapacity.java",
+  "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentIdempotencyKey.java",
+  "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAuditSequence.java",
+  "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentResourceCapacityTest.java",
+  "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentIdempotencyKeyTest.java",
+  "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAuditSequenceTest.java"
+]

@@ -1,0 +1,8 @@
+Historical transcription. Original Git blob 81b453c05834daf0a0b99112b9dd9a4278ba5e31. See evidence/ARCHIVE.md.
+COMMAND: java -cp /mnt/data/former-product_v56_classes org.former-product.triage.TriageV56HttpIntegrationTest
+EXIT: 0
+
+STDOUT:
+TRIAGE_V56_HTTP PASS mode=ALL assertions=45
+
+STDERR:

@@ -1,0 +1,8 @@
+Historical transcription. Original Git blob 827bfbedce91e24f245c5021829f605f75278c90. See evidence/ARCHIVE.md.
+COMMAND: java -cp /mnt/data/former-product_v56_classes org.former-product.triage.TriagePersistenceIntegrationTest
+EXIT: 0
+
+STDOUT:
+TRIAGE_V520_TRANSACTION_TEST_PASS checks=49 audit=3 outbox=3
+
+STDERR:

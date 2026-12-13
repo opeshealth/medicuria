@@ -1,0 +1,1215 @@
+Historical transcription. Original Git blob b6e0eb436ffa5a3df4084ca9287e913d9335ab55. See evidence/ARCHIVE.md.
+
+> former-product@0.57.0 check:ux
+> tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
+
+TAP version 13
+# Subtest: EN/FR dictionary is complete and does not return missing interface copy
+ok 1 - EN/FR dictionary is complete and does not return missing interface copy
+  ---
+  duration_ms: 1.294818
+  type: 'test'
+  ...
+# Subtest: every navigation workspace has usable translations
+ok 2 - every navigation workspace has usable translations
+  ---
+  duration_ms: 0.182821
+  type: 'test'
+  ...
+# Subtest: exact routing denies ungranted, unlicensed, wrong-shell and arbitrary descendants
+ok 3 - exact routing denies ungranted, unlicensed, wrong-shell and arbitrary descendants
+  ---
+  duration_ms: 0.234998
+  type: 'test'
+  ...
+# Subtest: shell identification does not confuse similar routes
+ok 4 - shell identification does not confuse similar routes
+  ---
+  duration_ms: 0.187168
+  type: 'test'
+  ...
+# Subtest: both mobile shells keep four translated, distinct destinations
+ok 5 - both mobile shells keep four translated, distinct destinations
+  ---
+  duration_ms: 0.261327
+  type: 'test'
+  ...
+# Subtest: all tested mobile widths keep critical actions without squeeze
+ok 6 - all tested mobile widths keep critical actions without squeeze
+  ---
+  duration_ms: 1.28978
+  type: 'test'
+  ...
+# Subtest: compact layout moves only secondary actions into More
+ok 7 - compact layout moves only secondary actions into More
+  ---
+  duration_ms: 0.764533
+  type: 'test'
+  ...
+# Subtest: invalid action IDs and dimensions are rejected
+ok 8 - invalid action IDs and dimensions are rejected
+  ---
+  duration_ms: 0.247867
+  type: 'test'
+  ...
+# Subtest: canonical detail surface only on exact registered independently tested screen
+ok 9 - canonical detail surface only on exact registered independently tested screen
+  ---
+  duration_ms: 0.7895
+  type: 'test'
+  ...
+# Subtest: unimplemented screens cannot masquerade as routable pages
+ok 10 - unimplemented screens cannot masquerade as routable pages
+  ---
+  duration_ms: 0.132456
+  type: 'test'
+  ...
+# Subtest: wrong shell, missing capability and license fail closed
+ok 11 - wrong shell, missing capability and license fail closed
+  ---
+  duration_ms: 0.216681
+  type: 'test'
+  ...
+# Subtest: registry validator rejects duplicate routes, duplicate IDs and fictitious path mappings
+ok 12 - registry validator rejects duplicate routes, duplicate IDs and fictitious path mappings
+  ---
+  duration_ms: 0.167648
+  type: 'test'
+  ...
+# Subtest: P02-B0014 rejects insecure origin and malformed identifiers
+ok 13 - P02-B0014 rejects insecure origin and malformed identifiers
+  ---
+  duration_ms: 1.452192
+  type: 'test'
+  ...
+# Subtest: P02-B0014 backend status and validation govern clinical reads
+ok 14 - P02-B0014 backend status and validation govern clinical reads
+  ---
+  duration_ms: 23.433296
+  type: 'test'
+  ...
+# Subtest: drug, dose, allergy, route, ID and critical instruction never truncate
+ok 15 - drug, dose, allergy, route, ID and critical instruction never truncate
+  ---
+  duration_ms: 0.780857
+  type: 'test'
+  ...
+# Subtest: noncritical text ellipsis requires accessible expansion
+ok 16 - noncritical text ellipsis requires accessible expansion
+  ---
+  duration_ms: 0.24966
+  type: 'test'
+  ...
+# Subtest: P02-B0017 all clinical outcomes show distinguishable English/French text and icons
+ok 17 - P02-B0017 all clinical outcomes show distinguishable English/French text and icons
+  ---
+  duration_ms: 1.030026
+  type: 'test'
+  ...
+# Subtest: both apps expose exactly four stable destinations with More at end
+ok 18 - both apps expose exactly four stable destinations with More at end
+  ---
+  duration_ms: 1.177244
+  type: 'test'
+  ...
+# Subtest: only verified capabilities may unlock a tab after authenticated session
+ok 19 - only verified capabilities may unlock a tab after authenticated session
+  ---
+  duration_ms: 0.91795
+  type: 'test'
+  ...
+# Subtest: arbitrary paths and tab name injection fail closed
+ok 20 - arbitrary paths and tab name injection fail closed
+  ---
+  duration_ms: 0.20883
+  type: 'test'
+  ...
+# Subtest: P02-B0015 patient switch clears sensitive data and checks actual server response
+ok 21 - P02-B0015 patient switch clears sensitive data and checks actual server response
+  ---
+  duration_ms: 25.203799
+  type: 'test'
+  ...
+# Subtest: P02-B0015 denial must not activate patient context
+ok 22 - P02-B0015 denial must not activate patient context
+  ---
+  duration_ms: 0.444589
+  type: 'test'
+  ...
+# Subtest: cache clear precedes backend verification, no authorization from UI alone
+ok 23 - cache clear precedes backend verification, no authorization from UI alone
+  ---
+  duration_ms: 2.045861
+  type: 'test'
+  ...
+# Subtest: clear failure and authorization denial fail closed
+ok 24 - clear failure and authorization denial fail closed
+  ---
+  duration_ms: 0.287846
+  type: 'test'
+  ...
+# Subtest: dispose invalidates late asynchronous authorization response
+ok 25 - dispose invalidates late asynchronous authorization response
+  ---
+  duration_ms: 5.073521
+  type: 'test'
+  ...
+# Subtest: a new target clears old context and enters reauthorization
+ok 26 - a new target clears old context and enters reauthorization
+  ---
+  duration_ms: 1.558559
+  type: 'test'
+  ...
+# Subtest: unsaved work requires confirmation; cancel preserves draft
+ok 27 - unsaved work requires confirmation; cancel preserves draft
+  ---
+  duration_ms: 0.211223
+  type: 'test'
+  ...
+# Subtest: save requests do not imply server persistence; failed saves remain guarded
+ok 28 - save requests do not imply server persistence; failed saves remain guarded
+  ---
+  duration_ms: 0.14124
+  type: 'test'
+  ...
+# Subtest: discard requires explicit confirmation and cannot bypass backend authorization
+ok 29 - discard requires explicit confirmation and cannot bypass backend authorization
+  ---
+  duration_ms: 0.259434
+  type: 'test'
+  ...
+# Subtest: invalid IDs cannot enter patient navigation state
+ok 30 - invalid IDs cannot enter patient navigation state
+  ---
+  duration_ms: 0.25663
+  type: 'test'
+  ...
+# Subtest: same patient and invalid action order do not change state
+ok 31 - same patient and invalid action order do not change state
+  ---
+  duration_ms: 0.311321
+  type: 'test'
+  ...
+# Subtest: authorized root appears, child is never promoted to sidebar
+ok 32 - authorized root appears, child is never promoted to sidebar
+  ---
+  duration_ms: 1.703153
+  type: 'test'
+  ...
+# Subtest: cross-shell, missing grants and unlicensed modules deny
+ok 33 - cross-shell, missing grants and unlicensed modules deny
+  ---
+  duration_ms: 0.269028
+  type: 'test'
+  ...
+# Subtest: sensitive URLs, traversal, unsupported children and invalid IDs deny
+ok 34 - sensitive URLs, traversal, unsupported children and invalid IDs deny
+  ---
+  duration_ms: 0.180437
+  type: 'test'
+  ...
+# Subtest: P02-B0016 lease refresh is server-backed, bounded, expired and invalidated on logout
+ok 35 - P02-B0016 lease refresh is server-backed, bounded, expired and invalidated on logout
+  ---
+  duration_ms: 1.47829
+  type: 'test'
+  ...
+# Subtest: P02-B0016 stale verification cannot restore a logged-out lease
+ok 36 - P02-B0016 stale verification cannot restore a logged-out lease
+  ---
+  duration_ms: 0.212184
+  type: 'test'
+  ...
+# Subtest: sidebar is root-only, child detail receives generic breadcrumb
+ok 37 - sidebar is root-only, child detail receives generic breadcrumb
+  ---
+  duration_ms: 1.880697
+  type: 'test'
+  ...
+# Subtest: French labels, denied root and malformed child never leak into hierarchy
+ok 38 - French labels, denied root and malformed child never leak into hierarchy
+  ---
+  duration_ms: 0.416127
+  type: 'test'
+  ...
+# Subtest: locally queued write is never silently labelled saved or synchronized
+ok 39 - locally queued write is never silently labelled saved or synchronized
+  ---
+  duration_ms: 1.054322
+  type: 'test'
+  ...
+# Subtest: only matching, verified server acknowledgement may resolve unknown outcome
+ok 40 - only matching, verified server acknowledgement may resolve unknown outcome
+  ---
+  duration_ms: 0.323169
+  type: 'test'
+  ...
+# Subtest: no invented operation identifiers or state shortcuts
+ok 41 - no invented operation identifiers or state shortcuts
+  ---
+  duration_ms: 0.320805
+  type: 'test'
+  ...
+# Subtest: catalog aligns exactly with 49 actual Java M03 mutation handlers
+ok 42 - catalog aligns exactly with 49 actual Java M03 mutation handlers
+  ---
+  duration_ms: 2.786318
+  type: 'test'
+  ...
+# Subtest: transport contract: ARRIVAL_REASON
+ok 43 - transport contract: ARRIVAL_REASON
+  ---
+  duration_ms: 0.710693
+  type: 'test'
+  ...
+# Subtest: transport contract: LANGUAGE
+ok 44 - transport contract: LANGUAGE
+  ---
+  duration_ms: 0.135781
+  type: 'test'
+  ...
+# Subtest: transport contract: INTERPRETER_REQUEST
+ok 45 - transport contract: INTERPRETER_REQUEST
+  ---
+  duration_ms: 0.169751
+  type: 'test'
+  ...
+# Subtest: transport contract: ACCESSIBILITY_SUPPORT
+ok 46 - transport contract: ACCESSIBILITY_SUPPORT
+  ---
+  duration_ms: 0.10093
+  type: 'test'
+  ...
+# Subtest: transport contract: IDENTITY_VERIFICATION
+ok 47 - transport contract: IDENTITY_VERIFICATION
+  ---
+  duration_ms: 0.077835
+  type: 'test'
+  ...
+# Subtest: transport contract: ARRIVAL_CHANNEL
+ok 48 - transport contract: ARRIVAL_CHANNEL
+  ---
+  duration_ms: 0.133237
+  type: 'test'
+  ...
+# Subtest: transport contract: REFERRAL_REFERENCE
+ok 49 - transport contract: REFERRAL_REFERENCE
+  ---
+  duration_ms: 0.086608
+  type: 'test'
+  ...
+# Subtest: transport contract: ATTENDANT_CONTACT
+ok 50 - transport contract: ATTENDANT_CONTACT
+  ---
+  duration_ms: 0.51313
+  type: 'test'
+  ...
+# Subtest: transport contract: CONSENT_EVIDENCE
+ok 51 - transport contract: CONSENT_EVIDENCE
+  ---
+  duration_ms: 0.390479
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_ENQUEUE
+ok 52 - transport contract: QUEUE_ENQUEUE
+  ---
+  duration_ms: 0.182691
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_MOVE_STATION
+ok 53 - transport contract: QUEUE_MOVE_STATION
+  ---
+  duration_ms: 0.12153
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_CALL
+ok 54 - transport contract: QUEUE_CALL
+  ---
+  duration_ms: 0.076092
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_RECALL
+ok 55 - transport contract: QUEUE_RECALL
+  ---
+  duration_ms: 0.11456
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_RETURN
+ok 56 - transport contract: QUEUE_RETURN
+  ---
+  duration_ms: 0.063974
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_PAUSE
+ok 57 - transport contract: QUEUE_PAUSE
+  ---
+  duration_ms: 0.054811
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_RESUME
+ok 58 - transport contract: QUEUE_RESUME
+  ---
+  duration_ms: 0.052768
+  type: 'test'
+  ...
+# Subtest: transport contract: QUEUE_PATIENT_UNAVAILABLE
+ok 59 - transport contract: QUEUE_PATIENT_UNAVAILABLE
+  ---
+  duration_ms: 0.050395
+  type: 'test'
+  ...
+# Subtest: transport contract: SAFETY_HOLD
+ok 60 - transport contract: SAFETY_HOLD
+  ---
+  duration_ms: 0.96525
+  type: 'test'
+  ...
+# Subtest: transport contract: SAFETY_HOLD_RELEASE
+ok 61 - transport contract: SAFETY_HOLD_RELEASE
+  ---
+  duration_ms: 0.085597
+  type: 'test'
+  ...
+# Subtest: transport contract: ASSESSMENT_BEGIN
+ok 62 - transport contract: ASSESSMENT_BEGIN
+  ---
+  duration_ms: 0.059178
+  type: 'test'
+  ...
+# Subtest: transport contract: OBSERVATION_RECORD
+ok 63 - transport contract: OBSERVATION_RECORD
+  ---
+  duration_ms: 0.37783
+  type: 'test'
+  ...
+# Subtest: transport contract: OBSERVATION_CORRECTION
+ok 64 - transport contract: OBSERVATION_CORRECTION
+  ---
+  duration_ms: 0.313694
+  type: 'test'
+  ...
+# Subtest: transport contract: ASSESSMENT_NARRATIVE
+ok 65 - transport contract: ASSESSMENT_NARRATIVE
+  ---
+  duration_ms: 0.104234
+  type: 'test'
+  ...
+# Subtest: transport contract: ASSESSMENT_DEVICE_SOURCE
+ok 66 - transport contract: ASSESSMENT_DEVICE_SOURCE
+  ---
+  duration_ms: 0.124875
+  type: 'test'
+  ...
+# Subtest: transport contract: PATIENT_STATEMENT
+ok 67 - transport contract: PATIENT_STATEMENT
+  ---
+  duration_ms: 0.072498
+  type: 'test'
+  ...
+# Subtest: transport contract: ALLERGY_REVIEW_REFERENCE
+ok 68 - transport contract: ALLERGY_REVIEW_REFERENCE
+  ---
+  duration_ms: 0.062693
+  type: 'test'
+  ...
+# Subtest: transport contract: MEASUREMENT_DECLINED
+ok 69 - transport contract: MEASUREMENT_DECLINED
+  ---
+  duration_ms: 0.058857
+  type: 'test'
+  ...
+# Subtest: transport contract: ASSESSMENT_ATTEST
+ok 70 - transport contract: ASSESSMENT_ATTEST
+  ---
+  duration_ms: 0.050735
+  type: 'test'
+  ...
+# Subtest: transport contract: ASSESSMENT_ADDENDUM
+ok 71 - transport contract: ASSESSMENT_ADDENDUM
+  ---
+  duration_ms: 0.104084
+  type: 'test'
+  ...
+# Subtest: transport contract: CLINICIAN_PRIORITY_SET
+ok 72 - transport contract: CLINICIAN_PRIORITY_SET
+  ---
+  duration_ms: 0.08107
+  type: 'test'
+  ...
+# Subtest: transport contract: CLINICIAN_PRIORITY_REVISED
+ok 73 - transport contract: CLINICIAN_PRIORITY_REVISED
+  ---
+  duration_ms: 0.06772
+  type: 'test'
+  ...
+# Subtest: transport contract: REASSESSMENT_DOCUMENTED
+ok 74 - transport contract: REASSESSMENT_DOCUMENTED
+  ---
+  duration_ms: 0.058236
+  type: 'test'
+  ...
+# Subtest: transport contract: PRIORITY_EVIDENCE_LINK
+ok 75 - transport contract: PRIORITY_EVIDENCE_LINK
+  ---
+  duration_ms: 0.058486
+  type: 'test'
+  ...
+# Subtest: transport contract: REASSESSMENT_REQUESTED
+ok 76 - transport contract: REASSESSMENT_REQUESTED
+  ---
+  duration_ms: 0.147138
+  type: 'test'
+  ...
+# Subtest: transport contract: REASSESSMENT_STARTED
+ok 77 - transport contract: REASSESSMENT_STARTED
+  ---
+  duration_ms: 0.112066
+  type: 'test'
+  ...
+# Subtest: transport contract: REASSESSMENT_COMPLETED
+ok 78 - transport contract: REASSESSMENT_COMPLETED
+  ---
+  duration_ms: 0.059698
+  type: 'test'
+  ...
+# Subtest: transport contract: ESCALATION_RAISED
+ok 79 - transport contract: ESCALATION_RAISED
+  ---
+  duration_ms: 0.048942
+  type: 'test'
+  ...
+# Subtest: transport contract: ESCALATION_ACKNOWLEDGED
+ok 80 - transport contract: ESCALATION_ACKNOWLEDGED
+  ---
+  duration_ms: 0.15497
+  type: 'test'
+  ...
+# Subtest: transport contract: ESCALATION_RESOLVED
+ok 81 - transport contract: ESCALATION_RESOLVED
+  ---
+  duration_ms: 0.130022
+  type: 'test'
+  ...
+# Subtest: transport contract: CLINICIAN_ASSIGNMENT
+ok 82 - transport contract: CLINICIAN_ASSIGNMENT
+  ---
+  duration_ms: 0.086298
+  type: 'test'
+  ...
+# Subtest: transport contract: CLINICIAN_REASSIGNMENT
+ok 83 - transport contract: CLINICIAN_REASSIGNMENT
+  ---
+  duration_ms: 0.130714
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_REQUEST
+ok 84 - transport contract: HANDOVER_REQUEST
+  ---
+  duration_ms: 0.10773
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_FINALIZED
+ok 85 - transport contract: HANDOVER_FINALIZED
+  ---
+  duration_ms: 0.184073
+  type: 'test'
+  ...
+# Subtest: transport contract: TRIAGE_CLOSED
+ok 86 - transport contract: TRIAGE_CLOSED
+  ---
+  duration_ms: 0.055342
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_NOTE
+ok 87 - transport contract: HANDOVER_NOTE
+  ---
+  duration_ms: 0.062001
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_DESTINATION
+ok 88 - transport contract: HANDOVER_DESTINATION
+  ---
+  duration_ms: 0.296248
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_ACCEPT
+ok 89 - transport contract: HANDOVER_ACCEPT
+  ---
+  duration_ms: 0.07461
+  type: 'test'
+  ...
+# Subtest: transport contract: HANDOVER_REJECT
+ok 90 - transport contract: HANDOVER_REJECT
+  ---
+  duration_ms: 0.085507
+  type: 'test'
+  ...
+# Subtest: transport contract: RECEIVER_ACKNOWLEDGEMENT
+ok 91 - transport contract: RECEIVER_ACKNOWLEDGEMENT
+  ---
+  duration_ms: 0.18903
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: FACILITY_QUEUE
+ok 92 - patient-scoped bounded worklist: FACILITY_QUEUE
+  ---
+  duration_ms: 0.244893
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: STATION_QUEUE
+ok 93 - patient-scoped bounded worklist: STATION_QUEUE
+  ---
+  duration_ms: 0.172576
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: PENDING_HANDOVERS
+ok 94 - patient-scoped bounded worklist: PENDING_HANDOVERS
+  ---
+  duration_ms: 0.214708
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: MANUAL_ESCALATIONS
+ok 95 - patient-scoped bounded worklist: MANUAL_ESCALATIONS
+  ---
+  duration_ms: 0.084415
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: PENDING_REASSESSMENTS
+ok 96 - patient-scoped bounded worklist: PENDING_REASSESSMENTS
+  ---
+  duration_ms: 0.213577
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: SAFETY_HOLDS
+ok 97 - patient-scoped bounded worklist: SAFETY_HOLDS
+  ---
+  duration_ms: 0.104274
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: CLINICIAN_WORKLIST
+ok 98 - patient-scoped bounded worklist: CLINICIAN_WORKLIST
+  ---
+  duration_ms: 0.075252
+  type: 'test'
+  ...
+# Subtest: patient-scoped bounded worklist: ARRIVALS_SINCE
+ok 99 - patient-scoped bounded worklist: ARRIVALS_SINCE
+  ---
+  duration_ms: 0.077434
+  type: 'test'
+  ...
+# Subtest: observation correction requires lineage, not pseudo-medical inference
+ok 100 - observation correction requires lineage, not pseudo-medical inference
+  ---
+  duration_ms: 0.138094
+  type: 'test'
+  ...
+# Subtest: client rejects offline clinical writes and never invokes network
+ok 101 - client rejects offline clinical writes and never invokes network
+  ---
+  duration_ms: 0.969326
+  type: 'test'
+  ...
+# Subtest: network transport uses volatile bearer, no credentials, no-store, redirect denial
+ok 102 - network transport uses volatile bearer, no credentials, no-store, redirect denial
+  ---
+  duration_ms: 0.443937
+  type: 'test'
+  ...
+# Subtest: client rejects wrong network status and malformed receipts
+ok 103 - client rejects wrong network status and malformed receipts
+  ---
+  duration_ms: 0.572769
+  type: 'test'
+  ...
+# Subtest: worklist path never includes case IDs or free text in URL
+ok 104 - worklist path never includes case IDs or free text in URL
+  ---
+  duration_ms: 0.57409
+  type: 'test'
+  ...
+# Subtest: HTTP origin must be secure except local integration fixture
+ok 105 - HTTP origin must be secure except local integration fixture
+  ---
+  duration_ms: 0.374475
+  type: 'test'
+  ...
+# Subtest: P06-B0352 strict M03 transport contract
+ok 106 - P06-B0352 strict M03 transport contract
+  ---
+  duration_ms: 1.857462
+  type: 'test'
+  ...
+# Subtest: P06-B0353 strict M03 transport contract
+ok 107 - P06-B0353 strict M03 transport contract
+  ---
+  duration_ms: 0.198835
+  type: 'test'
+  ...
+# Subtest: P06-B0354 strict M03 transport contract
+ok 108 - P06-B0354 strict M03 transport contract
+  ---
+  duration_ms: 0.150653
+  type: 'test'
+  ...
+# Subtest: P06-B0355 strict M03 transport contract
+ok 109 - P06-B0355 strict M03 transport contract
+  ---
+  duration_ms: 0.303299
+  type: 'test'
+  ...
+# Subtest: P06-B0356 strict M03 transport contract
+ok 110 - P06-B0356 strict M03 transport contract
+  ---
+  duration_ms: 0.29053
+  type: 'test'
+  ...
+# Subtest: P06-B0357 strict M03 transport contract
+ok 111 - P06-B0357 strict M03 transport contract
+  ---
+  duration_ms: 0.153848
+  type: 'test'
+  ...
+# Subtest: P06-B0358 strict M03 transport contract
+ok 112 - P06-B0358 strict M03 transport contract
+  ---
+  duration_ms: 0.326564
+  type: 'test'
+  ...
+# Subtest: P06-B0359 strict M03 transport contract
+ok 113 - P06-B0359 strict M03 transport contract
+  ---
+  duration_ms: 0.247868
+  type: 'test'
+  ...
+# Subtest: P06-B0360 strict M03 transport contract
+ok 114 - P06-B0360 strict M03 transport contract
+  ---
+  duration_ms: 0.31044
+  type: 'test'
+  ...
+# Subtest: P06-B0361 strict M03 transport contract
+ok 115 - P06-B0361 strict M03 transport contract
+  ---
+  duration_ms: 0.409066
+  type: 'test'
+  ...
+# Subtest: P06-B0362 strict M03 transport contract
+ok 116 - P06-B0362 strict M03 transport contract
+  ---
+  duration_ms: 1.907025
+  type: 'test'
+  ...
+# Subtest: scoped GET summary enforces HTTPS, no bearer persistence, no-store and exact projection
+ok 117 - scoped GET summary enforces HTTPS, no bearer persistence, no-store and exact projection
+  ---
+  duration_ms: 2.940767
+  type: 'test'
+  ...
+# Subtest: summary decoder rejects mismatched identifiers, extra sensitive fields and bad state
+ok 118 - summary decoder rejects mismatched identifiers, extra sensitive fields and bad state
+  ---
+  duration_ms: 0.381105
+  type: 'test'
+  ...
+# Subtest: audit paging validates sorted revisions, digest, operation and bound
+ok 119 - audit paging validates sorted revisions, digest, operation and bound
+  ---
+  duration_ms: 0.749841
+  type: 'test'
+  ...
+# Subtest: GET history cursor is bounded and patient/case scoped
+ok 120 - GET history cursor is bounded and patient/case scoped
+  ---
+  duration_ms: 0.450087
+  type: 'test'
+  ...
+# Subtest: GET fails closed for access denial, server errors, bad cache policy and offline
+ok 121 - GET fails closed for access denial, server errors, bad cache policy and offline
+  ---
+  duration_ms: 1.447795
+  type: 'test'
+  ...
+# Subtest: case session opens scoped summary, writes with locked revision, requires authoritative refresh
+ok 122 - case session opens scoped summary, writes with locked revision, requires authoritative refresh
+  ---
+  duration_ms: 1.705787
+  type: 'test'
+  ...
+# Subtest: case session rejects invalid revision receipt and clears mutation availability
+ok 123 - case session rejects invalid revision receipt and clears mutation availability
+  ---
+  duration_ms: 0.351541
+  type: 'test'
+  ...
+# Subtest: denied command closes sensitive patient context
+ok 124 - denied command closes sensitive patient context
+  ---
+  duration_ms: 0.366953
+  type: 'test'
+  ...
+# Subtest: patient switch discards in-flight asynchronous summary and cannot restore stale patient
+ok 125 - patient switch discards in-flight asynchronous summary and cannot restore stale patient
+  ---
+  duration_ms: 6.33194
+  type: 'test'
+  ...
+# Subtest: history reads do not mutate revision or publish sensitive free text
+ok 126 - history reads do not mutate revision or publish sensitive free text
+  ---
+  duration_ms: 0.818903
+  type: 'test'
+  ...
+# Subtest: worklist limits case membership and requires patient scope for selection
+ok 127 - worklist limits case membership and requires patient scope for selection
+  ---
+  duration_ms: 2.354889
+  type: 'test'
+  ...
+# Subtest: worklist rejects backend over-disclosure and does not expose data across loads
+ok 128 - worklist rejects backend over-disclosure and does not expose data across loads
+  ---
+  duration_ms: 0.484438
+  type: 'test'
+  ...
+# Subtest: worklist rejects older asynchronous results after another patient/worklist selection
+ok 129 - worklist rejects older asynchronous results after another patient/worklist selection
+  ---
+  duration_ms: 3.918285
+  type: 'test'
+  ...
+# Subtest: audit pager reads bounded pages without local persistence
+ok 130 - audit pager reads bounded pages without local persistence
+  ---
+  duration_ms: 1.699648
+  type: 'test'
+  ...
+# Subtest: audit pager clears after patient switch and fails closed on stale async history
+ok 131 - audit pager clears after patient switch and fails closed on stale async history
+  ---
+  duration_ms: 1.144666
+  type: 'test'
+  ...
+# Subtest: audit pager cannot read history during writes or while patient scope is closed
+ok 132 - audit pager cannot read history during writes or while patient scope is closed
+  ---
+  duration_ms: 0.780957
+  type: 'test'
+  ...
+# Subtest: approved colour pairs meet 4.5:1 text contrast
+ok 133 - approved colour pairs meet 4.5:1 text contrast
+  ---
+  duration_ms: 1.268088
+  type: 'test'
+  ...
+# Subtest: design tokens preserve approved palette
+ok 134 - design tokens preserve approved palette
+  ---
+  duration_ms: 0.171524
+  type: 'test'
+  ...
+# Subtest: navigation only includes licensed and granted stable workspace roots
+ok 135 - navigation only includes licensed and granted stable workspace roots
+  ---
+  duration_ms: 0.717472
+  type: 'test'
+  ...
+# Subtest: sidebar roots contain no details/edit/create routes or duplicate paths
+ok 136 - sidebar roots contain no details/edit/create routes or duplicate paths
+  ---
+  duration_ms: 0.278823
+  type: 'test'
+  ...
+# Subtest: native mobile navigation has four labelled destinations and More
+ok 137 - native mobile navigation has four labelled destinations and More
+  ---
+  duration_ms: 0.143753
+  type: 'test'
+  ...
+# Subtest: unsaved patient switch requires decision; clean switch reauthorizes and clears cache
+ok 138 - unsaved patient switch requires decision; clean switch reauthorizes and clears cache
+  ---
+  duration_ms: 0.16195
+  type: 'test'
+  ...
+# Subtest: synchronization labels distinguish outcome unknown from confirmed success
+ok 139 - synchronization labels distinguish outcome unknown from confirmed success
+  ---
+  duration_ms: 0.118065
+  type: 'test'
+  ...
+# Subtest: P01-B0019 bounded HTTP streaming rejects oversized content without content-length
+ok 140 - P01-B0019 bounded HTTP streaming rejects oversized content without content-length
+  ---
+  duration_ms: 30.061375
+  type: 'test'
+  ...
+# Subtest: P02-B0018 clear caches and draft index before new patient authorization, failures deny access
+ok 141 - P02-B0018 clear caches and draft index before new patient authorization, failures deny access
+  ---
+  duration_ms: 1.50538
+  type: 'test'
+  ...
+# Subtest: P02-B0019 mobile gate refuses offline, stale, and unentitled clinical tasks
+ok 142 - P02-B0019 mobile gate refuses offline, stale, and unentitled clinical tasks
+  ---
+  duration_ms: 0.215379
+  type: 'test'
+  ...
+# Subtest: P02-B0020 sidebar contains authorized module roots only, no details
+ok 143 - P02-B0020 sidebar contains authorized module roots only, no details
+  ---
+  duration_ms: 0.265724
+  type: 'test'
+  ...
+# Subtest: patient-bound response: active epoch only
+ok 144 - patient-bound response: active epoch only
+  ---
+  duration_ms: 0.98563
+  type: 'test'
+  ...
+# Subtest: offline task control never asserts a server clinical effect
+ok 145 - offline task control never asserts a server clinical effect
+  ---
+  duration_ms: 0.211954
+  type: 'test'
+  ...
+# Subtest: endpoint provision gate rejects unverified, credentials, localhost, IP and custom ports
+ok 146 - endpoint provision gate rejects unverified, credentials, localhost, IP and custom ports
+  ---
+  duration_ms: 0.640559
+  type: 'test'
+  ...
+# Subtest: P02-B0024 scoped cache denies wrong patient/facility, old epoch, and logout
+ok 147 - P02-B0024 scoped cache denies wrong patient/facility, old epoch, and logout
+  ---
+  duration_ms: 0.869679
+  type: 'test'
+  ...
+# Subtest: P02-B0025 stale response is rejected even if transport ignores AbortSignal
+ok 148 - P02-B0025 stale response is rejected even if transport ignores AbortSignal
+  ---
+  duration_ms: 0.415746
+  type: 'test'
+  ...
+# Subtest: P02-B0025 transport error and denied result are never accepted
+ok 149 - P02-B0025 transport error and denied result are never accepted
+  ---
+  duration_ms: 0.207197
+  type: 'test'
+  ...
+# Subtest: P02-B0026 staff/patient navigation is four labelled tabs and data destinations are locked
+ok 150 - P02-B0026 staff/patient navigation is four labelled tabs and data destinations are locked
+  ---
+  duration_ms: 0.461123
+  type: 'test'
+  ...
+# Subtest: P02-B0027 unknown birth information and optional name are valid without fabricating demographics
+ok 151 - P02-B0027 unknown birth information and optional name are valid without fabricating demographics
+  ---
+  duration_ms: 1.715492
+  type: 'test'
+  ...
+# Subtest: P02-B0027 requires actual dates and prevents future birth dates and contradictory input
+ok 152 - P02-B0027 requires actual dates and prevents future birth dates and contradictory input
+  ---
+  duration_ms: 0.827677
+  type: 'test'
+  ...
+# Subtest: P02-B0028 registration submission gate denies unverified access, offline mode and service outages
+ok 153 - P02-B0028 registration submission gate denies unverified access, offline mode and service outages
+  ---
+  duration_ms: 0.412882
+  type: 'test'
+  ...
+# Subtest: P02-B0029 telemetry never reveals names, birthdate, identifiers or correlation IDs
+ok 154 - P02-B0029 telemetry never reveals names, birthdate, identifiers or correlation IDs
+  ---
+  duration_ms: 0.218153
+  type: 'test'
+  ...
+# Subtest: P02-B0030 volatile draft clears on facility, actor and epoch switches; cannot accept review flag
+ok 155 - P02-B0030 volatile draft clears on facility, actor and epoch switches; cannot accept review flag
+  ---
+  duration_ms: 2.13991
+  type: 'test'
+  ...
+# Subtest: P02-B0031 bilingual issue summary deduplicates and never includes submitted PHI
+ok 156 - P02-B0031 bilingual issue summary deduplicates and never includes submitted PHI
+  ---
+  duration_ms: 0.458729
+  type: 'test'
+  ...
+# Subtest: P02-B0032 native staff model has four tabs and never enables local registration submission
+ok 157 - P02-B0032 native staff model has four tabs and never enables local registration submission
+  ---
+  duration_ms: 0.34451
+  type: 'test'
+  ...
+# Subtest: P02-B0033 registration fields are bilingual, unique, and avoid invented identifying values
+ok 158 - P02-B0033 registration fields are bilingual, unique, and avoid invented identifying values
+  ---
+  duration_ms: 2.071018
+  type: 'test'
+  ...
+# Subtest: P02-B0034 staff patient registration remains subroute and denies untrusted workspace navigation
+ok 159 - P02-B0034 staff patient registration remains subroute and denies untrusted workspace navigation
+  ---
+  duration_ms: 0.314426
+  type: 'test'
+  ...
+# Subtest: P02-B0035 registration cannot be submitted on any local-only ready state
+ok 160 - P02-B0035 registration cannot be submitted on any local-only ready state
+  ---
+  duration_ms: 0.376658
+  type: 'test'
+  ...
+# Subtest: P02-B0036 native accessibility copy maintains locked action and 48px targets
+ok 161 - P02-B0036 native accessibility copy maintains locked action and 48px targets
+  ---
+  duration_ms: 0.399482
+  type: 'test'
+  ...
+# Subtest: P02-B0037 review UI never discloses candidate identity/count or enables submission
+ok 162 - P02-B0037 review UI never discloses candidate identity/count or enables submission
+  ---
+  duration_ms: 1.115379
+  type: 'test'
+  ...
+# Subtest: P02-B0038 context switch, logout and session epoch invalidate volatile PHI draft
+ok 163 - P02-B0038 context switch, logout and session epoch invalidate volatile PHI draft
+  ---
+  duration_ms: 0.26396
+  type: 'test'
+  ...
+# Subtest: P02-B0039 mobile action never becomes active based on client conditions
+ok 164 - P02-B0039 mobile action never becomes active based on client conditions
+  ---
+  duration_ms: 0.211242
+  type: 'test'
+  ...
+# Subtest: P02-B0040 canonical route only; no query/deep-link escalation
+ok 165 - P02-B0040 canonical route only; no query/deep-link escalation
+  ---
+  duration_ms: 0.772011
+  type: 'test'
+  ...
+# Subtest: P02-B0041 bilingual accessible summary has stable nonidentifying messages
+ok 166 - P02-B0041 bilingual accessible summary has stable nonidentifying messages
+  ---
+  duration_ms: 0.760003
+  type: 'test'
+  ...
+# Subtest: P02-B0042 background and offline destroy synthetic volatile intake draft
+ok 167 - P02-B0042 background and offline destroy synthetic volatile intake draft
+  ---
+  duration_ms: 0.313303
+  type: 'test'
+  ...
+# Subtest: P02-B0044 strict private navigation rejects patient ids, open redirects, mixed shell and encoded paths
+ok 168 - P02-B0044 strict private navigation rejects patient ids, open redirects, mixed shell and encoded paths
+  ---
+  duration_ms: 0.738422
+  type: 'test'
+  ...
+# Subtest: P02-B0045 proxy context expires, revokes and clears on subject change and background
+ok 169 - P02-B0045 proxy context expires, revokes and clears on subject change and background
+  ---
+  duration_ms: 0.485528
+  type: 'test'
+  ...
+# Subtest: P02-B0046 mobile foreground cannot reuse a stale protected-view generation
+ok 170 - P02-B0046 mobile foreground cannot reuse a stale protected-view generation
+  ---
+  duration_ms: 0.288757
+  type: 'test'
+  ...
+# Subtest: P02-B0047 bilingual accessible release status is semantic, nonidentifying and never authorizes submit
+ok 171 - P02-B0047 bilingual accessible release status is semantic, nonidentifying and never authorizes submit
+  ---
+  duration_ms: 0.361865
+  type: 'test'
+  ...
+# Subtest: P02-B0048 staff navigation allows only static roots and never patient identifiers
+ok 172 - P02-B0048 staff navigation allows only static roots and never patient identifiers
+  ---
+  duration_ms: 0.773884
+  type: 'test'
+  ...
+# Subtest: P02-B0049 foreground reauthorization denies stale, offline, revoked and wrong generation
+ok 173 - P02-B0049 foreground reauthorization denies stale, offline, revoked and wrong generation
+  ---
+  duration_ms: 0.170783
+  type: 'test'
+  ...
+# Subtest: P02-B0050 device notifications never contain patient or appointment data
+ok 174 - P02-B0050 device notifications never contain patient or appointment data
+  ---
+  duration_ms: 0.841324
+  type: 'test'
+  ...
+# Subtest: P02-B0051 registration journey is readonly and bilingual at every step
+ok 175 - P02-B0051 registration journey is readonly and bilingual at every step
+  ---
+  duration_ms: 0.314044
+  type: 'test'
+  ...
+# Subtest: P02-B0052 both mobile apps have four distinct disabled accessible bottom tabs
+ok 176 - P02-B0052 both mobile apps have four distinct disabled accessible bottom tabs
+  ---
+  duration_ms: 0.242839
+  type: 'test'
+  ...
+# Subtest: P02-B0053 critical field text never truncates and touch targets remain safe
+ok 177 - P02-B0053 critical field text never truncates and touch targets remain safe
+  ---
+  duration_ms: 0.769658
+  type: 'test'
+  ...
+# Subtest: P02-B0054 facility switch revokes access before clear and requires matching new generation
+ok 178 - P02-B0054 facility switch revokes access before clear and requires matching new generation
+  ---
+  duration_ms: 0.235549
+  type: 'test'
+  ...
+# Subtest: P02-B0055 proxy grant must match exact patient, facility, proxy, expiry and scope
+ok 179 - P02-B0055 proxy grant must match exact patient, facility, proxy, expiry and scope
+  ---
+  duration_ms: 0.363147
+  type: 'test'
+  ...
+# Subtest: P02-B0056 only authorized static roots can appear as sidebar destinations
+ok 180 - P02-B0056 only authorized static roots can appear as sidebar destinations
+  ---
+  duration_ms: 0.164684
+  type: 'test'
+  ...
+# Subtest: P02-B0057 every registration state remains non-actionable in EN and FR
+ok 181 - P02-B0057 every registration state remains non-actionable in EN and FR
+  ---
+  duration_ms: 0.259033
+  type: 'test'
+  ...
+# Subtest: P02-B0059 dynamic type critical fields wrap at 200–300% without ellipsis
+ok 182 - P02-B0059 dynamic type critical fields wrap at 200–300% without ellipsis
+  ---
+  duration_ms: 0.857137
+  type: 'test'
+  ...
+# Subtest: P02-B0060 app background revokes private presentation and requires new grant
+ok 183 - P02-B0060 app background revokes private presentation and requires new grant
+  ---
+  duration_ms: 0.214988
+  type: 'test'
+  ...
+# Subtest: P02-B0062 verified context cannot leak IDs and fails closed for offline, expiry, missing shift or proxy
+ok 184 - P02-B0062 verified context cannot leak IDs and fails closed for offline, expiry, missing shift or proxy
+  ---
+  duration_ms: 0.242308
+  type: 'test'
+  ...
+# Subtest: P02-B0063: unverified navigation denies deep links and even valid roots
+ok 185 - P02-B0063: unverified navigation denies deep links and even valid roots
+  ---
+  duration_ms: 1.188237
+  type: 'test'
+  ...
+# Subtest: P02-B0064: return tickets expire and bind scope epoch and shell
+ok 186 - P02-B0064: return tickets expire and bind scope epoch and shell
+  ---
+  duration_ms: 0.160507
+  type: 'test'
+  ...
+# Subtest: P02-B0065: native status is bilingual and screen-reader accessible
+ok 187 - P02-B0065: native status is bilingual and screen-reader accessible
+  ---
+  duration_ms: 0.247035
+  type: 'test'
+  ...
+# Subtest: P02-B0066: background invalidates previous authorization epoch
+ok 188 - P02-B0066: background invalidates previous authorization epoch
+  ---
+  duration_ms: 0.130523
+  type: 'test'
+  ...
+# Subtest: P02-B0067: offline and online clinical writes are release-locked
+ok 189 - P02-B0067: offline and online clinical writes are release-locked
+  ---
+  duration_ms: 0.229399
+  type: 'test'
+  ...
+# Subtest: P02-B0068: background covers private display and stale re-entry cannot unlock
+ok 190 - P02-B0068: background covers private display and stale re-entry cannot unlock
+  ---
+  duration_ms: 1.046657
+  type: 'test'
+  ...
+# Subtest: P02-B0069: bilingual safe access statuses never expose clinical identifiers
+ok 191 - P02-B0069: bilingual safe access statuses never expose clinical identifiers
+  ---
+  duration_ms: 0.476394
+  type: 'test'
+  ...
+# Subtest: P02-B0070: staff facility/role/shift scope requires verified current lease and safe labels
+ok 192 - P02-B0070: staff facility/role/shift scope requires verified current lease and safe labels
+  ---
+  duration_ms: 1.021049
+  type: 'test'
+  ...
+# Subtest: P02-B0071: proxy access refuses wrong subject, wrong proxy, revoked and stale epoch
+ok 193 - P02-B0071: proxy access refuses wrong subject, wrong proxy, revoked and stale epoch
+  ---
+  duration_ms: 0.2573
+  type: 'test'
+  ...
+# Subtest: P02-B0072: privacy announcement is accessible and does not reveal identifiers
+ok 194 - P02-B0072: privacy announcement is accessible and does not reveal identifiers
+  ---
+  duration_ms: 0.470716
+  type: 'test'
+  ...
+# Subtest: P02-B0073: native deep link gate rejects encoded traversal, query, unauthorized root and locked session
+ok 195 - P02-B0073: native deep link gate rejects encoded traversal, query, unauthorized root and locked session
+  ---
+  duration_ms: 1.909393
+  type: 'test'
+  ...
+# Subtest: P02-B0074: facility/role/shift transition wipes staged sensitive state and invalidates epochs
+ok 196 - P02-B0074: facility/role/shift transition wipes staged sensitive state and invalidates epochs
+  ---
+  duration_ms: 0.774715
+  type: 'test'
+  ...
+# Subtest: P02-B0075: late native async response is aborted and discarded on scope switch
+ok 197 - P02-B0075: late native async response is aborted and discarded on scope switch
+  ---
+  duration_ms: 0.499548
+  type: 'test'
+  ...
+# Subtest: P02-B0076: critical clinical field policy never clips dose, medication or allergy labels
+ok 198 - P02-B0076: critical clinical field policy never clips dose, medication or allergy labels
+  ---
+  duration_ms: 0.377689
+  type: 'test'
+  ...
+# Subtest: P02-B0077: offline queue always rejects clinical writes and cannot replay
+ok 199 - P02-B0077: offline queue always rejects clinical writes and cannot replay
+  ---
+  duration_ms: 0.362566
+  type: 'test'
+  ...
+# Subtest: P02-B0086: native More is local-only, role/locale constrained
+ok 200 - P02-B0086: native More is local-only, role/locale constrained
+  ---
+  duration_ms: 1.471115
+  type: 'test'
+  ...
+1..200
+# tests 200
+# suites 0
+# pass 200
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 934.632148

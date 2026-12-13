@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 48,
+  "end": 56,
+  "results": [
+    {
+      "branch": "work/claude-m01-prod-2026-11-08",
+      "sha": "33db80ead9c6839c324350fd78a1c9d63411b867",
+      "ahead": 1,
+      "behind": 117,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m01-register-screen-2026-11-08",
+      "sha": "072176e59c119dc468bee2d5f1ee947e3fabde7e",
+      "ahead": 0,
+      "behind": 62,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m02-jwt-2026-11-08",
+      "sha": "3ff530f6c34f056c36056f0e41c2b6ee95060e70",
+      "ahead": 0,
+      "behind": 117,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m02-prod-2026-11-08",
+      "sha": "efe0b2fb5559c9eb5440a59e6f035fb794c3a9b9",
+      "ahead": 1,
+      "behind": 117,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m04-beds-2026-11-08",
+      "sha": "74ccc65f204be83dac275800645534854346445a",
+      "ahead": 1,
+      "behind": 116,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m05-diagnoses-2026-11-08",
+      "sha": "ce455130e76d9c378a7febaf6977644754b54a75",
+      "ahead": 1,
+      "behind": 115,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m05-diagnosis-screen-2026-11-08",
+      "sha": "8bc8547cbac4ca055ead709b935560ef85eec21a",
+      "ahead": 0,
+      "behind": 35,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m05-m06-http-2026-11-08",
+      "sha": "1fef75157d6d757582160b35851188fdd40a6508",
+      "ahead": 1,
+      "behind": 110,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

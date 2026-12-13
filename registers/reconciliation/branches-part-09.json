@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 64,
+  "end": 72,
+  "results": [
+    {
+      "branch": "work/claude-m30-clinical-content-2026-11-07",
+      "sha": "4ca663afa6d7174c889384652c380e0850502c9f",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m37-prod-2026-11-08",
+      "sha": "140fdc6e9b212a7341eb8f3f655e4e22d30c8b54",
+      "ahead": 1,
+      "behind": 94,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 2
+    },
+    {
+      "branch": "work/claude-m37-ui-2026-11-08",
+      "sha": "adca367a24bef86c801f789d817fc195d0ae3fa0",
+      "ahead": 0,
+      "behind": 92,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m38-device-client-integration-2026-11-07",
+      "sha": "909fd8ec7986f659306400d029b4ae0c12c95f7c",
+      "ahead": 0,
+      "behind": 293,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m38-offline-sync-2026-11-07",
+      "sha": "7cd4c6b4e0f17e32ab5c1c03bb8c70635adccbcd",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m39-cell-lifecycle-2026-11-07",
+      "sha": "88422270e8e9d378e33661d23347defdbb0f1727",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m40-reliability-recovery-2026-11-07",
+      "sha": "b5cdc2e182fd9e2156de4ec70f5249477fc99b41",
+      "ahead": 0,
+      "behind": 1106,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-mega-m01-2026-11-07",
+      "sha": "00aa99def170cfdf819a233eff2583192c4a49ff",
+      "ahead": 0,
+      "behind": 177,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}
