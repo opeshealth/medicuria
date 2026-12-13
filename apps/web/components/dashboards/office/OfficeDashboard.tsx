@@ -696,15 +696,13 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
     </div>}
    </DashboardGrid></div>}
  </>;
- // Reception: the owner's drawing ("My work") first; the day's work lists (check-in queue, arrivals, waiting list, provisional identities)
- // and their alerts stay below it, so nothing the reception home showed is lost.
+ // Reception: the owner's approved drawing ("My work", 4-reception.html), and nothing else. The day's lists live on the drawn pages where the
+ // work is done: the check-in queue and arrivals on Arrivals and Today's queue, the day's appointments and the waiting list on Appointments
+ // (Calendar, Waiting list), provisional identities on Tasks ("Resolve provisional identities", to duplicate review).
  if(board.id==="reception")return <section className={styles.rxPage} aria-labelledby="my-work" lang={lang} data-role-home data-office-dashboard={board.id}>
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)} statuses={statuses} loaded={loaded} now={ctx.now} who={who} resolvePatientName={resolvePatientName}/>
-  {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
-   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
-   {lists}
-  </>}
+  {!connected&&<StateMessage kind="denied" message={t.notConnected}/>}
  </section>;
  const officeBody=!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
    {board.id==="finance"&&newPayItems.length>0&&<div role="status" aria-live="polite" className={styles.queueAlertBanner}>
@@ -729,11 +727,14 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {lists}
   </>;
- // Cashier, billing officer, finance manager: the drawn home first; the billing board (queue alert, discharge clearance, workbench, lists) stays below it, so nothing is lost.
+ // Cashier, billing officer, finance manager: the owner's drawn home only (1-cashier-billing-finance.html, "a total replacement"). What the billing
+ // board showed below it lives on its own pages, reached from the drawn sidebar: the payment queue and its new-request alert on Cashier desk
+ // (M19-S04, tab badge and banner), inpatient discharge clearance, interim bills and folios on Patient accounts (M19-S01 ?tab=folios), open
+ // invoices and disputes on Invoices (M19-S03), refunds on Receipts & refunds (M19-S06), claims and prior permissions on Claims and
+ // Cover & permission (M20), unknown-outcome payments on Cashier desk and Receipts. A profile with no drawn job keeps the billing board below.
  if(board.id==="finance"&&job)return <section className={styles.rxPage} aria-labelledby="my-work" lang={lang} data-role-home data-office-dashboard={board.id} data-finance-job={job}>
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <FinanceHome job={job} lang={lang} statuses={statuses} who={who} staffId={staffId} now={ctx.now}/>
-  {officeBody}
  </section>;
  return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
   attributes={{"data-office-dashboard":board.id}}>

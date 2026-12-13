@@ -125,3 +125,5 @@ table.roundList tbody tr:hover td{background:var(--surface-hover)}
  .headActions,.kinds{flex-wrap:wrap;white-space:normal}
 }
 @media(forced-colors:active){.card,.head,.sm,.pill{border:1px solid CanvasText}}
+/* Drawn (3-nurse.html): "Use without connection" stands above the head card, at its right. */
+.offlineRow{display:flex;justify-content:flex-end;margin-bottom:12px}

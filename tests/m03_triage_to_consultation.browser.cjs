@@ -99,7 +99,7 @@ const SELECTORS = {
   shellLangFr: { owner: F.shell, css: "header", role: "button", name: /^FR,/ },
   // Nurse: triage queue
   triageQueue: { owner: F.triageQueue, css: '[data-real-screen-id="M03-S01"]' },
-  triageStart: { owner: F.triageQueue, role: "button", name: /^(Start assessment|Commencer l'évaluation)$/ },
+  triageStart: { owner: F.triageQueue, role: "button", name: /^(Triage|Start assessment|Commencer l'évaluation)$/ },
   triageContinue: { owner: F.triageQueue, role: "link", name: /^(Continue assessment|Poursuivre l'évaluation)$/ },
   // Nurse: triage assessment, sign and send
   assessment: { owner: F.assessment, css: 'section[data-m03-assessment="M03-S03"]' },
@@ -756,7 +756,15 @@ async function ensureDirective(patientId) {
     const actionOf = r => { try { return r.request().postDataJSON() || {}; } catch { return {}; } };
     await step("02-triage-vitals-saved", "Nurse starts triage, records vital signs, saves; a reload keeps them", () => nurse?.page, async () => {
       const page = nurse.page, row = page.locator(`tr:has(a[href*="case=${A.caseId}"])`).first();
-      const [begun] = await Promise.all([page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_BEGIN", { timeout: 30000 }), el(row, "triageStart").click()]);
+      // Drawn row (13 Dec): one button. It reads Triage when the assessment is the next step; otherwise the other steps, Start assessment
+      // included, are in the panel the patient's name opens (Next steps for this patient).
+      const begin = async () => {
+        const inRow = el(row, "triageStart");
+        if (await inRow.count()) return inRow.first().click();
+        await row.locator('button[aria-controls="m03-focused"]').first().click();
+        return page.locator("#m03-focused").getByRole("button", { name: /^(Start assessment|Commencer l'évaluation)$/ }).first().click();
+      };
+      const [begun] = await Promise.all([page.waitForResponse(r => isPost(r, commandsOf(A)) && actionOf(r).action === "ASSESSMENT_BEGIN", { timeout: 30000 }), begin()]);
       must(begun.status() === 200, `Start assessment answered ${begun.status()}`);
       // The click and the arrival are told apart: a link that cannot be pressed and a page that does not open are different faults.
       await el(row, "triageContinue").click({ timeout: 20000 });

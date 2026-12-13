@@ -14,3 +14,8 @@ export function OutsideShell({children}:{children:ReactNode}){
 /** Addresses the role menu already offers; a page never repeats them as quick actions. Empty outside the shell. */
 export const SidebarRoutes=createContext<readonly string[]>([]);
 export const useSidebarRoutes=()=>useContext(SidebarRoutes);
+
+/** True when the signed-in job uses a sidebar exactly as the owner drew it (role-nav.json "drawn"): pages then follow the drawing, which has no
+ * page tab strips. False outside the shell. */
+export const DrawnSidebar=createContext(false);
+export const useDrawnSidebar=()=>useContext(DrawnSidebar);

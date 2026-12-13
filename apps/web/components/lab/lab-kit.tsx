@@ -205,21 +205,31 @@ function OpenPatient({name,open}:{name:string;open?:()=>void}){
  return <button type="button" className={css.patientLink} title={t.openPatient} onClick={open}><UserRound aria-hidden="true"/>{name}</button>;
 }
 
-export type QueueTab={key:string;label:string;statuses:readonly string[]};
+/** The drawing's six-step flow (1 Request to 6 Release), `step` being the current one (0 based). */
+export function LabFlow({step}:{step:number}){
+ const {t}=useLab();
+ return <ol className={css.drawnSteps} aria-label={t.flowLabel}>{t.flowSteps.map((name,i)=><li key={name} data-state={i<step?"done":i===step?"now":undefined} aria-current={i===step?"step":undefined}>{name}{i<step&&<span className="visually-hidden"> ({t.flowDone})</span>}</li>)}</ol>;
+}
+/** priorities: when set, only rows of these priorities (the drawn "STAT and urgent" chip). */
+export type QueueTab={key:string;label:string;statuses:readonly string[];priorities?:readonly string[]};
 /** A worklist: step tabs with counts, one search field, most urgent first. `statusKey` and `timeKey` name the row members to group and sort by. */
-export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,searchLabel,rowKey}:{
+/** `tools`: the drawn buttons at the right end of the chip row (Scan and Register sample, Print worklist); `after`: what the drawing puts
+ *  under that row (the six-step flow). */
+export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,searchLabel,rowKey,tools,after}:{
  id:string;label:string;tabs:readonly QueueTab[];list:LabList;columns:Column<Row>[];statusKey:string;timeKey:string;
- haystack:(row:Row)=>string;searchLabel:string;rowKey:(row:Row)=>string;
+ haystack:(row:Row)=>string;searchLabel:string;rowKey:(row:Row)=>string;tools?:ReactNode;after?:ReactNode;
 }){
  const {t,lang}=useLab();
  const [tab,setTab]=useState(tabs[0].key),[query,setQuery]=useState("");
  if(!list.rows)return <ListState failed={list.failed} reload={()=>void list.load()}/>;
  const all=list.rows;
- const inTab=(key:string)=>{const statuses=tabs.find(x=>x.key===key)?.statuses??[];return all.filter(row=>statuses.includes(s(row[statusKey])));};
+ const inTab=(key:string)=>{const tab=tabs.find(x=>x.key===key),statuses=tab?.statuses??[];return all.filter(row=>statuses.includes(s(row[statusKey]))&&(!tab?.priorities||tab.priorities.includes(s(row.priority))));};
  const needle=query.trim().toLowerCase(),here=inTab(tab);
  const shown=here.filter(row=>!needle||haystack(row).toLowerCase().includes(needle)).sort(urgentFirst(timeKey));
  return <div className={css.stack}>
-  <TabList tabs={tabs.map(x=>{const mine=inTab(x.key);return {key:x.key,label:x.label,count:mine.length,urgent:mine.some(row=>row.priority==="STAT")};})} active={tab} onChange={setTab} label={label} idPrefix={id} className={css.drawnBar}/>
+  <div className={css.drawnRow}><TabList tabs={tabs.map(x=>{const mine=inTab(x.key);return {key:x.key,label:x.label,count:mine.length,urgent:mine.some(row=>row.priority==="STAT")};})} active={tab} onChange={setTab} label={label} idPrefix={id} className={css.drawnBar}/>
+   {tools&&<div className={css.drawnTools}>{tools}</div>}</div>
+  {after}
   <SearchFilterBar query={query} onQueryChange={setQuery} placeholder={searchLabel} totalCount={here.length} filteredCount={shown.length} lang={lang}/>
   {list.failed&&<StateMessage kind="unavailable" message={t.refreshFailed} action={<Retry onClick={()=>void list.load()}/>}/>}
   <TabPanel idPrefix={id} tabKey={tab} active>
@@ -231,7 +241,7 @@ export function Worklist({id,label,tabs,list,columns,statusKey,timeKey,haystack,
 
 /** Laboratory orders at the given steps. The last column holds the one next action of each row. */
 /** `onOpen`: the patient name opens that order's patient page in place, on its next step, so nobody searches for the patient again. */
-export function OrderList({id,tabs,orders,only,action,onOpen}:{id:string;tabs:readonly QueueTab[];orders:LabList;only?:string;action:(order:Row)=>ReactNode;onOpen?:(order:Row)=>void}){
+export function OrderList({id,tabs,orders,only,action,onOpen,tools,after}:{id:string;tabs:readonly QueueTab[];orders:LabList;only?:string;action:(order:Row)=>ReactNode;onOpen?:(order:Row)=>void;tools?:ReactNode;after?:ReactNode}){
  const {t,lang}=useLab();
  const testNames=useTestNames();
  const patientName=usePatientNames((orders.rows??[]).map(row=>s(row.patientId)));
@@ -244,16 +254,19 @@ export function OrderList({id,tabs,orders,only,action,onOpen}:{id:string;tabs:re
   {key:"waiting",label:t.waitingSince,render:row=><Waiting since={row.requestedAt}/>},
   {key:"action",label:t.action,render:row=><div className={css.rowActions}>{action(row)}</div>},
  ];
- return <Worklist id={id} label={t.orderTabs} tabs={tabs} list={list} columns={columns} statusKey="status" timeKey="requestedAt" searchLabel={t.searchOrders} rowKey={row=>s(row.orderId)}
+ return <Worklist id={id} label={t.orderTabs} tabs={tabs} list={list} columns={columns} statusKey="status" timeKey="requestedAt" searchLabel={t.searchOrders} rowKey={row=>s(row.orderId)} tools={tools} after={after}
   haystack={row=>[patientName(row.patientId),testNames(row.testCodes),stateLabel(row.priority,lang),labStatus(t,lang,row.status)].join(" ")}/>;
 }
 
 /** Received specimens on the bench. */
-export function BenchList({id,list,action,onOpen}:{id:string;list:LabList;action:(specimen:Row)=>ReactNode;onOpen?:(specimen:Row)=>void}){
+export function BenchList({id,list,action,onOpen,tools,after,drawn}:{id:string;list:LabList;action:(specimen:Row)=>ReactNode;onOpen?:(specimen:Row)=>void;tools?:ReactNode;after?:ReactNode;drawn?:boolean}){
  const {t,lang}=useLab();
  const testNames=useTestNames();
  const patientName=usePatientNames((list.rows??[]).map(row=>s(row.patientId)));
- const tabs:QueueTab[]=[{key:"toEnter",label:t.tabs.toEnter,statuses:["RECEIVED"]},{key:"entered",label:t.tabs.entered,statuses:["PROCESSED"]}];
+ // The drawn Worklist page (M11-S05) has the chips All, To enter, To validate, STAT and urgent; result entry keeps its two steps.
+ const tabs:QueueTab[]=drawn?[{key:"all",label:t.tabs.all,statuses:["RECEIVED","PROCESSED"]},{key:"toEnter",label:t.tabs.enterDrawn,statuses:["RECEIVED"]},{key:"entered",label:t.tabs.validateDrawn,statuses:["PROCESSED"]},
+  {key:"statUrgent",label:t.tabs.statUrgent,statuses:["RECEIVED","PROCESSED"],priorities:["STAT","ASAP","URGENT"]}]
+  :[{key:"toEnter",label:t.tabs.toEnter,statuses:["RECEIVED"]},{key:"entered",label:t.tabs.entered,statuses:["PROCESSED"]}];
  const columns:Column<Row>[]=[
   {key:"accession",label:t.accession,render:row=><span className={css.accession}>{s(row.accessionNo)}</span>},
   {key:"patient",label:t.patient,render:row=><OpenPatient name={patientName(row.patientId)} open={onOpen&&(()=>onOpen(row))}/>},
@@ -263,6 +276,6 @@ export function BenchList({id,list,action,onOpen}:{id:string;list:LabList;action
   {key:"received",label:t.received,render:row=><Waiting since={row.receivedAt}/>},
   {key:"action",label:t.action,render:row=><div className={css.rowActions}>{action(row)}</div>},
  ];
- return <Worklist id={id} label={t.benchTabs} tabs={tabs} list={list} columns={columns} statusKey="orderStatus" timeKey="receivedAt" searchLabel={t.searchBench} rowKey={row=>s(row.specimenId)}
+ return <Worklist id={id} label={t.benchTabs} tabs={tabs} list={list} columns={columns} statusKey="orderStatus" timeKey="receivedAt" searchLabel={t.searchBench} rowKey={row=>s(row.specimenId)} tools={tools} after={after}
   haystack={row=>[s(row.accessionNo),patientName(row.patientId),testNames(row.testCodes),plainCode(s(row.specimenTypeCode)),stateLabel(row.priority,lang)].join(" ")}/>;
 }

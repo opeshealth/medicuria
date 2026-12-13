@@ -17,6 +17,10 @@
 .menu{display:none;gap:var(--space-2);min-height:var(--control-height);min-width:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--side-bg);color:var(--side-fg);border:0;border-radius:var(--radius-control);font:inherit}
 .brand{display:inline-flex;align-items:center;min-height:var(--control-height);text-decoration:none}
 .wordmark{font-size:29px;font-weight:700;letter-spacing:-.5px;line-height:35px;color:var(--navy);white-space:nowrap}
+/* The laboratory drawing's wordmark: a 60 px navy circle with the white icon, then MEDICURIA LAB at 25 px, LAB in the selected-menu blue. */
+.brandMark{width:60px;height:60px;border-radius:50%;background:var(--navy);color:var(--surface);display:inline-flex;align-items:center;justify-content:center;flex:none;margin-right:10px}
+.brand[data-drawn-brand] .wordmark{font-size:25px;letter-spacing:-.3px}
+.wordmarkSuffix{color:var(--nav-selected)}
 .barRule{flex:none;width:1px;height:36px;background:var(--border-strong)}
 .brand+.barRule{margin-left:45px}
 .place{display:flex;flex:0 1 auto;align-items:center;gap:8px;margin:0 0 0 20px;min-width:0;color:var(--text)}
@@ -115,6 +119,8 @@
 .sideFoot[data-drawn-foot]{margin-top:calc(1px + var(--item-gap,0px));padding-top:0;border-top:0}
 /* A count beside a menu item (critical results waiting): number and word for screen readers, a 21px red disc on screen, where the drawing puts it. */
 .navBadge{position:absolute;left:197px;top:0;bottom:0;margin:auto 0;min-width:21px;height:21px;border-radius:50%;background:var(--danger);color:var(--side-fg);font-size:12px;font-weight:700;line-height:21px;text-align:center;font-variant-numeric:tabular-nums}
+/* The pharmacy drawing's queue count: a pill (12 px radius, 3 px by 8 px padding) at 196 px. */
+.navBadgePill{left:196px;min-width:0;height:fit-content;border-radius:12px;padding:3px 8px;line-height:normal}
 .navHint{margin:var(--space-4) var(--space-3);font-size:var(--type-small);line-height:var(--lh-small);color:var(--side-fg);white-space:normal}
 .backdrop{display:none}
 
@@ -337,3 +343,51 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
 @media(min-width:1280px){.top{flex-wrap:nowrap}.main{padding:8px 16px 20px 21px}}
+/* Pharmacy drawing (5-pharmacy.html, 13 Dec 2026), the shell's own bar (role-nav.json drawn.R11.bar), values copied from the drawing, tokens where identical:
+   an 89px white bar right of a full-height sidebar with the white logo at its top; an 805 x 50 search box (#F3F5F7, 1px #CBD2D5, radius 8, 16px in, 16px
+   gaps, 24px search icon in #0B4AA2) with a 30px barcode button; the 30px bell; a 228 x 50 hospital button (1px #D9E0E7, radius 8, 14px in and between,
+   13.5px medium, 28px icon in #0B4AA2); the person: a 44px navy disc with a white person, the name over the job title at 13.5px, a chevron. */
+.barSearch{flex:0 1 805px;min-width:0;display:flex;align-items:center;gap:16px;height:50px;padding:0 16px;background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:8px}
+.barSearchOpen{flex:1;min-width:0;display:flex;align-items:center;gap:16px;align-self:stretch;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:16px;text-align:start;cursor:text}
+.barSearchOpen svg{flex:none;width:24px;height:24px;fill:none;color:var(--link)}
+.barSearchOpen span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.barScan{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);min-height:var(--control-height);margin-right:-7px;padding:0;border:0;background:transparent;color:var(--text);cursor:not-allowed}
+.barScan svg{width:30px;height:30px;fill:none}
+.hospitalPick{flex:none;display:inline-flex;align-items:center;gap:14px;min-width:228px;max-width:320px;min-height:50px;margin-left:32px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:500;line-height:19px;text-align:start;cursor:default}
+.hospitalPick span{min-width:0;overflow-wrap:anywhere}
+.hospitalPick svg{flex:none;fill:none}
+.hospitalPick>svg:first-child{width:28px;height:28px;color:var(--link)}
+.shell[data-drawn-bar] .top{min-height:89px;padding:0 15px 0 28px}
+.shell[data-drawn-bar] .tools{padding-left:31px}
+.shell[data-drawn-bar] .top .bellWrap .iconButton svg{width:30px;height:30px}
+.shell[data-drawn-bar] .hospitalPick+.profile{margin-left:21px}
+@media(min-width:1200px){.shell[data-drawn-bar] .profile>summary{min-width:220px;min-height:44px}}
+.shell[data-drawn-bar] .profile>summary>svg:last-child{width:18px;height:18px;margin-left:auto;margin-right:4px}
+.shell[data-drawn-bar] .avatar{width:44px;height:44px;background:var(--navy);color:var(--surface)}
+.shell[data-drawn-bar] .avatar svg{width:28px;height:28px;fill:none}
+.shell[data-drawn-bar] .profileText>*{line-height:19px}
+.shell[data-drawn-bar] .profileName{font-size:13.5px}
+.shell[data-drawn-bar] .profileTitle{color:var(--muted)}
+/* Language, lock and the server state are in the account menu at every width (the drawn bar has none of them). */
+.shell[data-drawn-bar] .menuConnection{display:flex}
+.shell[data-drawn-bar] .menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}
+.shell[data-drawn-bar] .menuOnlySmall>[data-menu-lang]{display:inline-flex}
+/* The white logo at the top of the sidebar: 44px high, 28px from the left and 40px from the top of the drawing. */
+.shell[data-drawn-bar] .sideBrand[data-drawn-logo]{display:block;margin:30px 0 50px 15px;line-height:0}
+@media(min-width:1280px){
+ .shell[data-drawn-bar]::before{grid-row:1/-1}
+ .shell[data-drawn-bar] .top{grid-column:2;grid-row:1}
+ .shell[data-drawn-bar] .sidebar{grid-row:1/-1;top:0;height:100dvh}
+}
+@media(min-width:1024px) and (max-width:1279px){.shell[data-drawn-bar]:not([data-rail-expanded]) .sideBrand[data-drawn-logo]{display:none}}
+@media(max-width:1023px){
+ .shell[data-drawn-bar] .sideBrand[data-drawn-logo]{margin:var(--space-2) 0 var(--space-4) 15px}
+ .hospitalPick{display:none}
+ .barSearch{margin-left:var(--space-4)}
+}
+@media(max-width:767px){
+ .shell[data-drawn-bar] .top{min-height:56px;padding:var(--space-2) var(--space-4)}
+ .barSearch{order:6;flex-basis:100%;margin:0;height:var(--space-8)}
+ .barScan{min-width:var(--space-8);min-height:var(--space-8)}
+ .shell[data-drawn-bar] .tools{margin-left:auto;padding-left:0}
+}

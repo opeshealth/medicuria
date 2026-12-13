@@ -163,12 +163,16 @@ function withQueue(over={}){
  return {...f,phases:{...f.phases,queue:"ready",...over.queuePhase},data:{...f.data,queue:QUEUE}};
 }
 const render=(lang,data=fixture(),workArea="M05")=>renderToStaticMarkup(React.createElement(DoctorDashboardView,{data,state:STATE,lang,workArea,now:NOW}));
+// Owner, 13 Dec 2026 (2-doctor.html, "a total replacement"): the patient lists, the further page actions and notes to sign left the home for
+// the encounter worklist (My patients) and clinical documents (Notes to sign). They are rendered there by DoctorWorklistsView, from the same reads.
+const {DoctorWorklistsView}=load("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
+const lists=(lang,data=fixture(),workArea="M05",only="lists")=>renderToStaticMarkup(React.createElement(DoctorWorklistsView,{data,state:STATE,lang,workArea,only,now:NOW}));
 
 test("renders real rows with names, location, stay, flags and canonical links; failures are not shown as empty",()=>{
- const html=render("en");
+ const html=render("en"),rows=lists("en");
  assert.match(html,/data-doctor-dashboard/);
- assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
- assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
+ assert.match(html,/Synthetic Patient One/);assert.match(rows,/MED-A · Bed 12/);assert.match(rows,/3 d/);assert.match(rows,/High-risk allergy/);
+ assert.match(rows,/Name not available/,"a refused name read shows the reference only");assert.match(rows,/Ref\. 00000000/);
  // The drawn "Results ready" card shows one line; with only a critical result it is that one, said as drawn.
  assert.match(html,/data-doctor-panel="results"[\s\S]*?Laboratory result \(critical\)/);
  // One critical alert for critical results, naming the first patient, with "Review result".
@@ -177,41 +181,44 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/class="criticalAction" href="\/workforce\/laboratory\/critical-result-acknowledgement">Review result/);
  // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
- assert.match(html,/Co-sign/);
- const tab=key=>{const at=html.indexOf('id="doctor-tab-'+key+'"');return at<0?"":html.slice(at,html.indexOf("</button>",at));};
+ assert.match(rows,/Co-sign/);
+ const tab=key=>{const at=rows.indexOf('id="doctor-tab-'+key+'"');return at<0?"":rows.slice(at,rows.indexOf("</button>",at));};
  assert.match(tab("clinic"),/<span class="tabCount">1<\/span>/);assert.match(tab("theatre"),/<span class="tabCount">1<\/span>/);
  assert.ok(tab("orders"),"the orders tab is offered");assert.doesNotMatch(tab("orders"),/tabCount/,"an unread list never reads as zero");
- assert.match(tab("referrals"),/<span class="tabCount">0<\/span>/);assert.doesNotMatch(html,/Nothing waiting/);
- assert.doesNotMatch(html,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
- const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+ assert.match(tab("referrals"),/<span class="tabCount">0<\/span>/);assert.doesNotMatch(rows,/Nothing waiting/);
+ assert.doesNotMatch(rows,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
+ const hrefs=[...(html+rows).matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
  // Rows open their canonical screen with the patient and encounter as context (opaque identifiers, no names); the path is canonical.
  assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok(/^#doctor-[a-z]+$/.test(h)||[...routes.values()].includes(h.split("?")[0]),h);
- assert.match(html,/href="\/workforce\/clinical-notes\/note-editor"[^>]*>.*?New note/,"new note quick action");
- assert.match(html,/New order/);
- assert.match(html,/No medical record number scheme|no medical record number scheme/);
+ assert.match(rows,/href="\/workforce\/clinical-notes\/note-editor"[^>]*>.*?New note/,"new note quick action");
+ assert.match(rows,/New order/);
+ assert.match(rows,/No medical record number scheme|no medical record number scheme/);
+ // Notes to sign alone, for clinical documents.
+ const notes=lists("en",fixture(),"M05","notes");assert.match(notes,/data-doctor-panel="notes"/);assert.doesNotMatch(notes,/data-doctor-panel="patients"|doctor-tab-/);
  // heading outline: h2 for the home and panels, never skipping to h4
  assert.doesNotMatch(html,/<h4/);
 });
 
 test("French render and persona ordering",()=>{
- const fr=render("fr");
- assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique à lire/);assert.match(fr,/Lire le résultat/);
+ const fr=render("fr"),frRows=lists("fr");
+ assert.match(frRows,/Mes patients/);assert.match(frRows,/Allergie à haut risque/);assert.match(frRows,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique à lire/);assert.match(fr,/Lire le résultat/);
  // The patient lists are tabs of one card: the clinic list is a labelled tab with its count, its rows open with the tab.
- assert.match(fr,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
- assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting|Welcome back|Follow-ups/);
- const surgeon=render("en",fixture(),"M14");
+ assert.match(frRows,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
+ assert.doesNotMatch(fr+frRows,/Needs attention|My patients|Nothing waiting|Welcome back|Follow-ups/);
+ const surgeon=lists("en",fixture(),"M14");
  assert.match(surgeon,/role="tablist"[^>]*><button[^>]*id="doctor-tab-theatre" aria-selected="true"/,"surgeons see the theatre list first");
  assert.ok(surgeon.indexOf('id="doctor-tab-theatre"')<surgeon.indexOf('id="doctor-tab-patients"'));
  assert.match(surgeon,/data-lead="theatre"/);assert.match(surgeon,/data-doctor-panel="theatre" data-phase="ready"/);assert.match(surgeon,/LAP-CHOLE/);assert.match(surgeon,/Readiness not confirmed/);
- assert.match(render("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
+ assert.match(lists("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
  // The work area's own actions follow the three large actions, at most three, none primary (Attend next patient is the primary).
  const surgeonActions=surgeon.slice(surgeon.indexOf("data-doctor-more-actions"),surgeon.indexOf("</ul>",surgeon.indexOf("data-doctor-more-actions")));
  assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first area action opens the theatre schedule");
  assert.ok(surgeonActions.indexOf("Open surgical case")<surgeonActions.indexOf("Review readiness")&&surgeonActions.indexOf("Review readiness")<surgeonActions.indexOf("Record operation"));
  assert.equal((surgeonActions.match(/<li/g)||[]).length,3,"at most three further page actions (UI rules 2.3)");
  assert.doesNotMatch(surgeonActions,/data-primary/);
- const surgeonFr=render("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);assert.match(surgeonFr,/Programmé/,"the lead list shows its rows with French status words");
- assert.doesNotMatch(render("en"),/Open surgical case|Emergency intake|Open pending referral/,"another work area's actions are not shown");
+ const surgeonFr=lists("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);assert.match(surgeonFr,/Programmé/,"the lead list shows its rows with French status words");
+ assert.doesNotMatch(lists("en"),/Open surgical case|Emergency intake|Open pending referral/,"another work area's actions are not shown");
+ assert.doesNotMatch(render("en",fixture(),"M14"),/data-doctor-more-actions|doctor-tab-/,"the home carries no lists and no further page actions, as drawn");
  // UI rules 2.4: a list behind "Needs attention" that failed to load says so and offers "Try again"; it never reads as "nothing urgent".
  const attention=html=>{const at=html.indexOf("data-doctor-attention");return at<0?"":html.slice(at,html.indexOf('data-doctor-panel="results"'));};
  assert.match(attention(render("en")),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"the failed medication read keeps the panel honest");
@@ -250,15 +257,16 @@ test("doctor styles use tokens for colours, are flat, and use no text smaller th
 
 
 // Owner, 2026-12-13: "My work" follows the approved drawing (doctor-dashboard.html): welcome card, three large actions, one critical alert,
-// count tiles, then the patient queue with needs attention, results ready and follow-ups beside it. The patient lists and notes to sign,
-// which the drawing has no place for, follow under it.
+// count tiles, then the patient queue with needs attention, results ready and follow-ups beside it, the charts and latest activity. The patient
+// lists and notes to sign, which the drawing has no place for, are on their own pages (2-doctor.html, 13 Dec 2026).
 test("doctor home reading order follows the drawing; each list once",()=>{
  for(const lang of ["en","fr"]){
   const html=render(lang,withQueue());
-  const order=['<h1 id="my-work"','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-panel="results"','data-doctor-followups','data-doctor-panel="patients"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
+  const order=['<h1 id="my-work"','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-panel="results"','data-doctor-followups','data-doctor-charts','data-doctor-activity'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);assert.match(html,/<h1 id="my-work" class="visually-hidden">/);
-  for(const panel of ["patients","results","notes"])assert.equal(html.split('data-doctor-panel="'+panel+'"').length,2,panel+" appears once");
+  assert.equal(html.split('data-doctor-panel="results"').length,2,"results appear once");
+  for(const panel of ["patients","notes"])assert.ok(!html.includes('data-doctor-panel="'+panel+'"'),panel+" is not on the home");
   assert.equal((html.match(/data-critical-alert=/g)||[]).length,1,"one critical alert");
  }
 });
@@ -295,9 +303,9 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
  assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
- assert.match(tiles,/Awaiting investigations<\/h3><div class="state" data-kind="unavailable"[\s\S]*Not available yet/,"no API: said, never a zero");
+ assert.match(tiles,/Awaiting investigations<\/h3><p class="tileNone" data-not-connected="">No count yet<\/p>/,"no API: one short line, never a zero and never a banner");
  assert.match(tiles,/Results to review<\/h3><p class="tileValue">1<\/p>[\s\S]*href="\/workforce\//,"the tile opens the results list");
- assert.match(html,/id="doctor-queue"/);assert.match(html,/data-doctor-followups="true" data-phase="not-connected"[\s\S]*no follow-up list is connected/);
+ assert.match(html,/id="doctor-queue"/);assert.match(html,/data-doctor-followups="true" data-phase="not-connected"[\s\S]*No follow-up list is connected yet\./);
  const failed=render("en",withQueue({queuePhase:{queue:"unavailable"}}));
  assert.match(failed.slice(failed.indexOf("data-doctor-counts")),/^[^]*?Waiting<\/h3><div class="state" data-kind="unavailable"/,"a failed queue read is never a zero");
  assert.match(failed,/data-doctor-attend="true" disabled=""/);
@@ -307,24 +315,26 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
 
 // Owner, 13 Dec 2026: the FINAL drawing (FINAL-doctor.html). The welcome card and the three large actions share one line, the day button is in the
 // queue's head, Needs attention starts with the critical result's patient, each card has "View all", and the three charts and "Latest activity"
-// follow the queue. Only the acuity chart has a read behind it; the others keep their drawn place and say "Not available yet".
+// follow the queue. Only the acuity chart has a read behind it; the others keep their drawn place and say so in one short line (2-doctor.html).
 test("FINAL drawing: top line, day button in the queue head, View all, charts and latest activity say only what was read",()=>{
  for(const lang of ["en","fr"]){
   const t=doc.DOCTOR_TEXT[lang];
   const html=renderToStaticMarkup(React.createElement(DoctorDashboardView,{data:{...withQueue(),queueEntries:[{state:"WAITING",priorityCode:"P1"},{state:"CALLED",priorityLabelEn:"Standard",priorityCode:"P4"},{state:"WAITING"},{state:"IN_CONSULTATION",emergency:true}]},
    state:STATE,lang,workArea:"M05",now:NOW,timeZone:"Africa/Douala",onDay(){}}));
-  const order=['data-doctor-top','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-followups','data-doctor-charts','data-doctor-activity','data-doctor-panel="patients"'].map(m=>html.indexOf(m));
+  const order=['data-doctor-top','data-doctor-welcome','data-home-actions','data-doctor-urgent','data-doctor-counts','data-consultation-queue','data-doctor-attention','data-doctor-followups','data-doctor-charts','data-doctor-activity'].map(m=>html.indexOf(m));
   assert.ok(order.every((i,n)=>i>=0&&(n===0||i>order[n-1])),lang+" "+order);
   const attention=html.slice(html.indexOf("data-doctor-attention"),html.indexOf('data-doctor-panel="results"'));
   const has=(text,...words)=>{let at=0;for(const w of words){at=text.indexOf(w,at);if(at<0)return false;}return true;};
   assert.ok(has(attention,'class="item itemUrgent"',"Synthetic Patient One",t.criticalLabWhat,t.reviewRequired),"the critical result's patient leads Needs attention, as drawn");
   assert.equal((html.match(new RegExp(">"+t.viewAll+"<","g"))||[]).length,3,"View all on the three cards");
-  assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?disabled=""[^>]*aria-describedby="doctor-followups-why"/,"no follow-up list: its View all is off and says why");
-  assert.match(html,/data-chart="hours" data-phase="not-connected"[\s\S]*?data-kind="unavailable"/);assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-kind="unavailable"/);
+  assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?href="\/workforce\/appointments\/waitlist-and-rescheduling"/,"Follow-ups View all opens the drawn menu's follow-ups page");
+  assert.match(html.slice(html.indexOf('id="doctor-attention"')),/^[^]*?href="\/workforce\/admissions\/encounter-worklist\?list=needs"/,"Needs attention View all opens Patients to attend");
+  assert.match(html,/data-chart="hours" data-phase="not-connected"[\s\S]*?data-not-connected=""/);assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-not-connected=""/);
+  assert.doesNotMatch(html,/data-kind="unavailable"/,"no yellow banner on the drawn home");
   const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));
   assert.match(ring,/<text[^>]*>3<\/text>/,"three waiting (the one in consultation is not)");
   assert.match(ring,new RegExp(t.acuityUrgent+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityRoutine+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityUnset+"</span><b>1</b>"));
-  assert.ok(has(html,'data-doctor-activity="true" data-phase="not-connected"',t.activityNotYet),"no activity history: said in the drawn block");
+  assert.ok(has(html,'data-doctor-activity="true" data-phase="not-connected"','data-not-connected=""'),"no activity history: said in the drawn block");
   assert.doesNotMatch(html.slice(html.indexOf("data-doctor-welcome"),html.indexOf("data-home-actions")),/type="date"/,"the day button is no longer in the welcome card");
  }
  assert.deepEqual(doc.acuityCounts([{state:"WAITING",emergency:true},{state:"CALLED",priorityCode:"red"},{state:"WAITING",priorityLabelFr:"Courant"},{state:"IN_CONSULTATION",priorityCode:"P1"}]),{urgent:2,routine:1,unset:0});

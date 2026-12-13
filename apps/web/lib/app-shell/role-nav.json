@@ -4220,7 +4220,7 @@
   ]
  },
  "drawn": {
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu.",
   "R01": {
    "home": {
     "en": "My work",
@@ -4384,9 +4384,9 @@
        "fr": "Ma journée",
        "icon": "Calendar",
        "ids": [
+        "G-S04",
         "M37-S01",
-        "M37-S02",
-        "G-S04"
+        "M37-S02"
        ]
       },
       {
@@ -4441,7 +4441,17 @@
      ]
     }
    ],
-   "helpGap": 3
+   "helpGap": 3,
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
+     ]
+    }
+   ]
   },
   "R06": {
    "home": {
@@ -4473,7 +4483,9 @@
         "M06-S01",
         "M06-S04",
         "M06-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=vitals",
+       "area": "M10"
       },
       {
        "en": "Doctor's orders",
@@ -4481,7 +4493,9 @@
        "icon": "ClipboardList",
        "ids": [
         "M08-S05"
-       ]
+       ],
+       "href": "/workforce/nurse?view=orders",
+       "area": "M10"
       },
       {
        "en": "Samples",
@@ -4489,7 +4503,9 @@
        "icon": "TestTube",
        "ids": [
         "M11-S03"
-       ]
+       ],
+       "href": "/workforce/nurse?view=samples",
+       "area": "M10"
       }
      ]
     },
@@ -4544,9 +4560,7 @@
        "ids": [
         "M01-S01",
         "M01-S03"
-       ],
-       "href": "/workforce/nurse?view=patients",
-       "area": "M10"
+       ]
       },
       {
        "en": "Clinical documents",
@@ -4573,7 +4587,9 @@
         "M37-S01",
         "M37-S02",
         "G-S04"
-       ]
+       ],
+       "href": "/workforce/nurse?view=workday",
+       "area": "M10"
       },
       {
        "en": "Tasks",
@@ -4602,7 +4618,9 @@
        "icon": "OctagonAlert",
        "ids": [
         "M40-S02"
-       ]
+       ],
+       "href": "/workforce/nurse?view=incidents",
+       "area": "M10"
       },
       {
        "en": "Team & roster",
@@ -4612,8 +4630,31 @@
         "M24-S03",
         "M24-S01",
         "M24-S04"
-       ]
+       ],
+       "href": "/workforce/nurse?view=team",
+       "area": "M10"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/nurse?view=reports",
+       "area": "M10"
       }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "ids": [
+      "M22-S03"
      ]
     }
    ]
@@ -4624,152 +4665,254 @@
     "fr": "Mon travail",
     "icon": "House"
    },
-   "help": true,
+   "help": false,
    "sections": [
     {
      "en": "Front desk",
      "fr": "Accueil",
+     "gap": 3,
      "items": [
       {
        "en": "Arrivals",
        "fr": "Arrivées",
        "icon": "UserCheck",
-       "href": "/workforce?desk=arrivals"
+       "href": "/workforce?desk=arrivals",
+       "gap": -1
       },
       {
        "en": "Register patient",
        "fr": "Enregistrer un patient",
        "icon": "UserPlus",
+       "href": "/workforce?desk=register",
+       "area": "M01",
        "ids": [
         "M01-S02",
         "M01-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Appointments",
        "fr": "Rendez-vous",
        "icon": "Calendar",
+       "href": "/workforce?desk=appointments",
+       "area": "M02",
        "ids": [
         "M02-S01",
         "M02-S02",
         "M02-S03",
         "M02-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Today's queue",
        "fr": "File du jour",
        "icon": "Users",
+       "href": "/workforce?desk=queue",
+       "area": "M03",
        "ids": [
         "M03-S01"
-       ]
+       ],
+       "gap": -1
       }
      ]
     },
     {
      "en": "Self check-in",
      "fr": "Enregistrement autonome",
-     "gap": 11,
+     "gap": 3,
      "items": [
       {
        "en": "Check-in points",
        "fr": "Points d’enregistrement",
        "icon": "QrCode",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=points",
+       "gap": -1
       },
       {
        "en": "Patient phone",
        "fr": "Téléphone du patient",
        "icon": "Smartphone",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=phone",
+       "gap": -1
       },
       {
        "en": "Waiting room screen",
        "fr": "Écran de la salle d’attente",
        "icon": "Tv",
-       "href": "/workforce?desk=points"
+       "href": "/workforce?desk=screen",
+       "gap": -1
       }
      ]
     },
     {
      "en": "Records",
      "fr": "Dossiers",
-     "gap": 21,
+     "gap": 3,
      "items": [
       {
        "en": "Patients",
        "fr": "Patients",
-       "icon": "Users",
+       "icon": "Folders",
+       "href": "/workforce?desk=patients",
+       "area": "M01",
        "ids": [
         "M01-S01",
         "M01-S03",
         "M01-S05",
         "M01-S06"
-       ]
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Patient documents",
+       "fr": "Documents du patient",
+       "icon": "FileText",
+       "href": "/workforce?desk=documents",
+       "area": "M01",
+       "ids": [
+        "M31-S04",
+        "M31-S06"
+       ],
+       "gap": -1
       },
       {
        "en": "Messages",
        "fr": "Messages",
        "icon": "MessagesSquare",
+       "href": "/workforce?desk=messages",
+       "area": "M37",
        "ids": [
         "M37-S01",
         "M37-S02"
-       ]
+       ],
+       "gap": -1
       }
      ]
     },
     {
      "en": "My department",
      "fr": "Mon service",
-     "gap": 12,
+     "gap": 3,
      "items": [
       {
        "en": "My workday",
        "fr": "Ma journée",
-       "icon": "Calendar",
+       "icon": "Clock",
+       "href": "/workforce?desk=workday",
        "ids": [
         "G-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Tasks",
        "fr": "Tâches",
        "icon": "ListChecks",
+       "href": "/workforce?desk=tasks",
        "ids": [
         "M10-S03",
         "M10-S02",
         "M10-S05",
         "G-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Handover",
        "fr": "Transmissions",
        "icon": "ArrowRightLeft",
+       "href": "/workforce?desk=handover",
        "ids": [
         "M10-S04",
         "M04-S05",
         "M16-S04"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Incidents",
        "fr": "Incidents",
        "icon": "OctagonAlert",
+       "href": "/workforce?desk=incidents",
        "ids": [
         "M40-S02"
-       ]
+       ],
+       "gap": -1
       },
       {
        "en": "Team & roster",
        "fr": "Équipe et planning",
        "icon": "UsersRound",
+       "href": "/workforce?desk=team",
+       "area": "M24",
        "ids": [
         "M24-S03",
         "M24-S01",
         "M24-S04"
-       ]
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce?desk=reports",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "gap": -1
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce?desk=help",
+       "ids": [
+        "G-S11"
+       ],
+       "gap": -1
       }
+     ]
+    }
+   ],
+   "allAreas": false,
+   "replaces": {
+    "M01-S01": "/workforce?desk=patients",
+    "M01-S02": "/workforce?desk=register",
+    "M01-S03": "/workforce?desk=patients",
+    "M01-S04": "/workforce?desk=patients",
+    "M01-S05": "/workforce?desk=patients",
+    "M01-S06": "/workforce?desk=patients",
+    "M02-S01": "/workforce?desk=appointments",
+    "M02-S02": "/workforce?desk=appointments",
+    "M02-S03": "/workforce?desk=appointments",
+    "M02-S04": "/workforce?desk=appointments",
+    "M02-S05": "/workforce?desk=appointments",
+    "M03-S01": "/workforce?desk=arrivals",
+    "M04-S01": "/workforce?desk=queue",
+    "M31-S04": "/workforce?desk=documents",
+    "M31-S06": "/workforce?desk=documents",
+    "M04-S03": "/workforce",
+    "M04-S04": "/workforce",
+    "M04-S05": "/workforce",
+    "M16-S01": "/workforce",
+    "M16-S02": "/workforce",
+    "M16-S03": "/workforce",
+    "M16-S04": "/workforce",
+    "M16-S05": "/workforce"
+   },
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce?desk=stock",
+     "area": "M22",
+     "ids": [
+      "M22-S03"
      ]
     }
    ]
@@ -4779,6 +4922,11 @@
     "en": "Dashboard",
     "fr": "Tableau de bord",
     "icon": "House"
+   },
+   "brand": {
+    "en": "LAB",
+    "fr": "LABO",
+    "icon": "Microscope"
    },
    "help": false,
    "sections": [
@@ -4915,6 +5063,18 @@
     "fr": "Tableau de bord",
     "icon": "LayoutDashboard"
    },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
    "help": false,
    "sections": [
     {
@@ -4927,7 +5087,8 @@
        "icon": "FileText",
        "ids": [
         "M13-S01"
-       ]
+       ],
+       "count": "pharmacyQueue"
       },
       {
        "en": "Dispensing",
@@ -4935,7 +5096,6 @@
        "icon": "Pill",
        "ids": [
         "M13-S02",
-        "M13-S04",
         "M13-S05"
        ]
       },
@@ -4961,6 +5121,8 @@
        "en": "Inventory",
        "fr": "Inventaire",
        "icon": "Package",
+       "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
+       "area": "M13",
        "ids": [
         "M22-S01",
         "M22-S03"
@@ -5052,11 +5214,363 @@
        "en": "Settings",
        "fr": "Paramètres",
        "icon": "Settings",
+       "href": "/workforce/pharmacy/clinical-release-review?view=settings",
+       "area": "M13",
        "ids": [
         "M29-S01"
+       ],
+       "match": "exact"
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
        ]
       }
      ]
+    }
+   ]
+  },
+  "R25": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Cashier",
+    "fr": "Caisse"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Cashier",
+     "fr": "Caisse",
+     "items": [
+      {
+       "en": "Cashier desk",
+       "fr": "Guichet de caisse",
+       "icon": "Banknote",
+       "ids": [
+        "M19-S04"
+       ]
+      },
+      {
+       "en": "Receipts & refunds",
+       "fr": "Reçus et remboursements",
+       "icon": "Receipt",
+       "ids": [
+        "M19-S05",
+        "M19-S06"
+       ]
+      },
+      {
+       "en": "My shift",
+       "fr": "Ma session de caisse",
+       "icon": "Clock",
+       "ids": [
+        "M19-S07"
+       ]
+      },
+      {
+       "en": "Check a document",
+       "fr": "Vérifier un document",
+       "icon": "QrCode",
+       "href": "/workforce/billing/billing-account?tab=verify",
+       "area": "M19"
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "R26": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Billing and insurance",
+    "fr": "Facturation et assurance"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Billing",
+     "fr": "Facturation",
+     "items": [
+      {
+       "en": "Patient accounts",
+       "fr": "Comptes patients",
+       "icon": "Folders",
+       "ids": [
+        "M19-S01"
+       ]
+      },
+      {
+       "en": "Charges",
+       "fr": "Actes facturés",
+       "icon": "ListChecks",
+       "ids": [
+        "M19-S02"
+       ]
+      },
+      {
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "ReceiptText",
+       "ids": [
+        "M19-S03"
+       ]
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      }
+     ]
+    },
+    {
+     "en": "Insurance",
+     "fr": "Assurance",
+     "items": [
+      {
+       "en": "Cover & permission",
+       "fr": "Couverture et accord",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "Claims",
+       "fr": "Demandes de remboursement",
+       "icon": "FileBadge",
+       "ids": [
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Insurers & rules",
+       "fr": "Assureurs et règles",
+       "icon": "Building2",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "JOB-FINANCEMANAGER": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "place": {
+    "en": "Finance",
+    "fr": "Finances"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Finance",
+     "fr": "Finances",
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "CheckCheck",
+       "href": "/workforce/billing/billing-account?tab=approvals",
+       "area": "M19"
+      }
+     ]
+    },
+    {
+     "en": "Insurance",
+     "fr": "Assurance",
+     "items": [
+      {
+       "en": "Cover & permission",
+       "fr": "Couverture et accord",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "My shift",
+       "fr": "Ma session de caisse",
+       "icon": "Clock",
+       "ids": [
+        "M19-S07"
+       ]
+      },
+      {
+       "en": "Receipts & refunds",
+       "fr": "Reçus et remboursements",
+       "icon": "Receipt",
+       "ids": [
+        "M19-S05",
+        "M19-S06"
+       ]
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      },
+      {
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "ReceiptText",
+       "ids": [
+        "M19-S03"
+       ]
+      },
+      {
+       "en": "Claims",
+       "fr": "Demandes de remboursement",
+       "icon": "FileBadge",
+       "ids": [
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Insurers & rules",
+       "fr": "Assureurs et règles",
+       "icon": "Building2",
+       "ids": [
+        "M20-S07"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Books",
+     "fr": "Comptabilité",
+     "items": [
+      {
+       "en": "Ledger",
+       "fr": "Grand livre",
+       "icon": "BookOpen",
+       "href": "/workforce/billing/billing-account?tab=ledger",
+       "area": "M19"
+      },
+      {
+       "en": "Expenses",
+       "fr": "Dépenses",
+       "icon": "Wallet",
+       "href": "/workforce/billing/billing-account?tab=expenses",
+       "area": "M19"
+      },
+      {
+       "en": "Bank reconciliation",
+       "fr": "Rapprochement bancaire",
+       "icon": "Landmark",
+       "href": "/workforce/billing/billing-account?tab=expenses&view=reconciliation",
+       "area": "M19"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Billing setup",
+       "fr": "Paramètres de facturation",
+       "icon": "Settings",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
     }
    ]
   }

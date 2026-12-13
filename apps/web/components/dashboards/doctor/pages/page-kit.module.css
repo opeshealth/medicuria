@@ -1,0 +1,81 @@
+/* The doctor's drawn menu pages (2-doctor.html, 13 Dec 2026): the parts DrawnPage and DrawnMore do not hold. Values as drawn; colours are
+   existing tokens of the same value (navy #073656, selected-bg #E8F0FE, border #D9E0E7, border-strong #CBD2D5, muted #526174). */
+/* Page buttons above the head card, at the right: 8px apart, wrapping; the drawn .sm buttons (40px, 0 16px, radius 5, 14.5px semibold, icon 16px). */
+.top{display:flex;justify-content:flex-end;min-width:0}
+.top ul{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0;padding:0;list-style:none}
+.topButton.topButton{display:inline-flex;align-items:center;gap:8px;height:40px;min-height:0;padding:0 16px;border-radius:5px;font-size:14.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.topButton.topButton[data-first]{height:48px}
+.topButton svg{width:16px;height:16px;flex:none}
+/* The generic page's tabs: links in the drawn .tabs look; the page shown is the selected (navy) one. */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;min-width:0}
+.tabs a{text-decoration:none}
+.tabHere.tabHere{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700;cursor:default}
+/* The day chip: 46px, 0 16px, 1px border-strong, radius 6, 16px bold, the calendar 18px before and the chevron after. */
+.today{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:16px;font-weight:700;white-space:nowrap}
+.today svg{width:18px;height:18px;flex:none}
+.name{font-weight:700}
+/* A two-column grid (Workday's On duty and Still open, Help's two cards). */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:10px;min-width:0}
+/* A line of the drawn day plan or help list: time or icon, words, the action at the right; 1px rule under. */
+.lines{display:grid;margin:0;padding:0;list-style:none}
+.lines li{display:flex;align-items:center;gap:16px;min-height:53px;padding:6px 0;border-bottom:1px solid var(--border);min-width:0}
+.lines li>b{flex:none;min-width:48px;font-size:16px;font-variant-numeric:tabular-nums}
+.lines li>span{display:grid;flex:1;min-width:0}
+.lines li>span small{font-size:12.5px;color:var(--muted)}
+.lines li>a,.lines li>button{flex:none}
+.big{margin:0;font-size:16px;font-weight:700}
+.muted{margin:0;font-size:13px;color:var(--muted)}
+/* Drawn grouped cards (Tasks): a 16px bold title with its icon, then the cards. */
+.group{display:grid;gap:8px;margin:0}
+.group h3{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:700}
+.group h3 svg{width:18px;height:18px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:12px 14px;border:1px solid var(--border);border-left-width:4px;border-radius:8px;background:var(--surface)}
+.item[data-tone="urgent"]{border-left-color:var(--danger)}
+.item[data-tone="routine"]{border-left-color:var(--chart-blue)}
+.item dl{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0;font-size:13.5px}
+.item dt{color:var(--muted);font-size:12.5px}
+.item dd{margin:0;font-weight:600}
+.item .actions{display:flex;flex-wrap:wrap;gap:8px}
+/* The drawn week strip (Appointments): seven day buttons, the chosen one navy. */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.week button{display:grid;justify-items:start;gap:2px;width:100%;min-height:58px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.week button b{display:flex;align-items:center;gap:6px;font-size:16px}
+.week button b svg{width:16px;height:16px}
+.week button small{font-size:12.5px}
+.week button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.week button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* The day diary: time 72px, then the slot (a patient line or "Free — book this time" dashed). */
+.diary{display:grid;margin:0;padding:0;list-style:none}
+.diary li{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:0;min-height:58px;border-bottom:1px solid var(--border)}
+.diary li>b{font-size:14px;font-variant-numeric:tabular-nums}
+.slot{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);min-width:0;text-decoration:none;color:var(--text)}
+.slot>span{flex:1;min-width:0}
+.slot[data-free]{border-style:dashed;min-height:28px;font-size:13px;color:var(--muted)}
+/* The drawn bed tiles (Ward & beds): six to a row, 1px edge, the state word coloured. */
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;font-size:13.5px}
+.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:10px;margin:0;padding:0;list-style:none}
+.bed{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:13.5px}
+.bed b{font-size:14.5px}
+.bed small{color:var(--muted)}
+.ward{margin:4px 0 0;font-size:16px;font-weight:700}
+/* The drawn steps (Referrals "Where it is"): words in a row, the reached ones bold. */
+.steps{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}
+.steps li[data-done]{color:var(--success);font-weight:700}
+/* Report figures (Reports): ten tiles, five to a row. */
+.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin:0;padding:0;list-style:none}
+.figures li{display:grid;gap:2px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.figures small{font-size:12.5px;color:var(--muted)}
+.figures b{font-size:22px;font-variant-numeric:tabular-nums}
+/* Notification settings (How I am told): a row per channel with its switch state. */
+.settings{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:14px}
+.settings li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+@media(max-width:767px){
+ .topButton.topButton,.topButton.topButton[data-first]{height:auto;min-height:48px}
+ .today{height:auto;min-height:48px}
+ .week{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .week button{min-height:48px}
+ .diary li{grid-template-columns:56px minmax(0,1fr)}
+ .item{grid-template-columns:minmax(0,1fr)}
+ .tabs a,.tabs span{min-height:48px}
+}
+@media(forced-colors:active){.slot,.bed,.item,.week button,.figures li,.today{border-color:CanvasText}}

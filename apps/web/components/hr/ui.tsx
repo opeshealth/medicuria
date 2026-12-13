@@ -34,7 +34,8 @@ export function useHr(){return useContext(HrContext);}
 export type HrScreen="M24-S01"|"M24-S02"|"M24-S03"|"M24-S04"|"M24-S05"|"M24-S06";
 
 /** Page frame of the HR screens: the title the menu shows, one line of description, then the screen. The shell owns padding, menu and language. */
-export function HrFrame({screen,intro,children}:{screen:HrScreen;intro:Key;children:ReactNode}){
+/** lead: a role's own line under the title (the nurse drawing); without it the page keeps its intro. */
+export function HrFrame({screen,intro,lead,children}:{screen:HrScreen;intro:Key;lead?:{en:string;fr:string};children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
  const staff=useStaffNames();
@@ -60,7 +61,7 @@ export function HrFrame({screen,intro,children}:{screen:HrScreen;intro:Key;child
  return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
   <section className={styles.page} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
    <div className={styles.head}>
-    <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{t(intro)}</p></div>
+    <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{lead?.[lang]??t(intro)}</p></div>
     <OutsideShell><select id="m24-lang" value={lang} onChange={e=>change(e.target.value)} aria-label="Language / Langue">
      <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
    </div>

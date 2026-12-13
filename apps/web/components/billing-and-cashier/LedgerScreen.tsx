@@ -9,6 +9,7 @@ import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {Badge,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad,When} from "./ui";
 import {journalItems,toJournalEntry} from "../../lib/billing-and-cashier/journal";
+import {DBars,DCard,DGrid,useMinor,type Point} from "./DrawnKit";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
 type Row={
@@ -30,6 +31,7 @@ const SUB_ICON: Record<SubView, typeof BookOpen> = {gl: BookText, trial: FileSpr
 
 const L = {
   en: {
+    balancesByAccount: "Balances by account", moneyHeld: "Money held", largestBalances: "Largest balances", class5: "Cash, bank and mobile money (class 5)",
     tabGl: "General ledger", tabTrial: "Trial balance", tabJournals: "Journals", tabCoa: "Chart of accounts", tabAux: "Patients, insurers, suppliers", tabCash: "Cash & transfers", tabMonths: "Months", tabStatements: "Statements",
     ledgerHead: "SYSCOHADA books. Entries are never edited: a mistake is reversed.",
     soonGl: "Not available yet: the account ledger (brought forward, every movement and the running balance of one account) needs opening balances and an account ledger read. To be built.",
@@ -106,6 +108,7 @@ const L = {
     noRows: "No records match the current filter.",
   },
   fr: {
+    balancesByAccount: "Soldes par compte", moneyHeld: "Trésorerie détenue", largestBalances: "Plus grands soldes", class5: "Caisse, banque et mobile money (classe 5)",
     tabGl: "Grand livre", tabTrial: "Balance", tabJournals: "Journaux", tabCoa: "Plan comptable", tabAux: "Patients, assureurs, fournisseurs", tabCash: "Trésorerie et virements", tabMonths: "Mois", tabStatements: "États financiers",
     ledgerHead: "Comptabilité SYSCOHADA. Une écriture n’est jamais modifiée : une erreur est contre-passée.",
     soonGl: "Pas encore disponible : le grand livre d’un compte (report à nouveau, chaque mouvement et le solde progressif) demande les soldes d’ouverture et une lecture par compte. À construire.",
@@ -382,6 +385,13 @@ export function LedgerScreen() {
   const bsBalanced = Number(bs.totalActifMinor ?? 0) === Number(bs.totalPassifMinor ?? 0);
   // The hospital's approved currencies only (Setup); none are assumed.
   const availCurrencies = Object.keys(digits);
+  // The drawn charts under every ledger tab: each account's closing balance (debit minus credit, as a size), largest first, and the class 5 accounts.
+  const minorText = useMinor();
+  const allTb: Row[] = Array.isArray(trial.data) ? trial.data.map(fromServiceTrialRow) : ((trial.data?.rows as Row[]) ?? []);
+  const balanceOf = (r: Row) => Math.abs(Number(r.closeDebitMinor ?? 0) - Number(r.closeCreditMinor ?? 0));
+  const balancePoints = (rows: Row[]): Point[] => rows.map((r) => [String(r.accountCode) + " " + String(r.accountName ?? ""), balanceOf(r)] as Point).filter((p) => p[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const byAccount = balancePoints(allTb);
+  const held = balancePoints(allTb.filter((r) => String(r.syscohadaClass) === "5"));
 
   return (
     <div className={styles.stack}>
@@ -904,6 +914,13 @@ export function LedgerScreen() {
             </div>
           )}
         </section>
+      )}
+
+      {!trial.loading && !trial.failure && allTb.length > 0 && (
+        <DGrid>
+          <DCard id="ledger-balances" title={tx.balancesByAccount} sub={tx.largestBalances}><DBars list={byAccount} show={(v) => minorText(v, currency)} /></DCard>
+          <DCard id="ledger-held" title={tx.moneyHeld} sub={tx.class5}><DBars list={held} show={(v) => minorText(v, currency)} /></DCard>
+        </DGrid>
       )}
     </div>
   );

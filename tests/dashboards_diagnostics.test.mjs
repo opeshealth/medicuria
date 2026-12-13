@@ -123,6 +123,20 @@ const pharmacyReads=()=>({
   {batchId:"b4",productCode:"P4",batchNo:"L4",expiryDate:"2026-12-04",status:"ACTIVE",onHand:2,available:2}]),
  reorder:ok([{itemId:"i1",title:"Gloves",usableAvailable:2,reorderPoint:10},{itemId:"i2",title:"Gauze",usableAvailable:50,reorderPoint:10}]),
  expiry:ok([{itemId:"i3",title:"Saline",lot:"S1",bin:"B1",expiryDate:"2026-12-20",status:"EXPIRING",daysToExpiry:16}]),
+ // Updated 2026-12-13 (pharmacy drawing 5-pharmacy.html): the dispenses read gives Dispensed Today, Patients Served, Common Medicines and Patient History.
+ dispenses:ok([{dispenseId:"d1",orderRef:"o9",patientRef:"p1",productCode:"P1",quantity:2,unit:"tab",status:"HANDED_OVER",reservedAt:"2026-12-04T10:00:00Z"},
+  {dispenseId:"d2",orderRef:"o8",patientRef:"p2",productCode:"P1",quantity:1,unit:"tab",status:"RECONCILED",reservedAt:"2026-12-04T09:00:00Z"},
+  {dispenseId:"d3",orderRef:"o7",patientRef:"p2",productCode:"P2",quantity:1,unit:"amp",status:"HANDED_OVER",reservedAt:"2026-12-03T10:00:00Z"},
+  {dispenseId:"d4",orderRef:"o2",patientRef:"p2",productCode:"P2",quantity:1,unit:"amp",status:"RESERVED",reservedAt:"2026-12-04T11:00:00Z"}]),
+});
+test("pharmacist: handed-over dispenses give today's figures against yesterday and the medicines given most",()=>{
+ const v=diag.pharmacyView(pharmacyReads(),NOW);
+ assert.deepEqual(v.givenToday.map(d=>d.dispenseId),["d1","d2"],"handed over or reconciled today; a reservation is not a dispense given");
+ assert.deepEqual(v.givenYesterday.map(d=>d.dispenseId),["d3"]);
+ assert.equal(v.servedToday,2);assert.equal(v.servedYesterday,1);
+ assert.deepEqual(v.common,[{value:"P1",count:2},{value:"P2",count:1}]);
+ const none=diag.pharmacyView({...pharmacyReads(),dispenses:ok([])},NOW);
+ assert.equal(none.givenToday.length,0);assert.equal(none.servedToday,0);assert.deepEqual(none.common,[]);
 });
 test("pharmacist: STAT first, stages from the latest dispense, open interventions, register checks and factual stock alerts",()=>{
  const v=diag.pharmacyView(pharmacyReads(),NOW);
@@ -232,7 +246,8 @@ test("each home renders real rows, links to canonical screens and its urgent str
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
  for(const screen of ["M11-S02","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
  assert.equal((lab.match(/Not available yet:/g)||[]).length,2,"equipment and stock say they are not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,1);
- assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);
+ // Updated 2026-12-13: the drawn pharmacy home has no interventions or register panels; they are on Dispensing (exceptions) and Returns & Waste (movements).
+ assert.doesNotMatch(view("pharmacy","en",pharmacyReads()),/id="diag-interventions"|id="diag-register"/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
 });
 test("loading, empty, denied, gated and unavailable states are explicit and never shown as zero",()=>{
@@ -329,7 +344,7 @@ test("diagnostics dashboard copy hides specification IDs in both languages",()=>
 test("pharmacist home follows the owner's layout: four figures, the queue as separate rows beside the chosen prescription, then stock and problems",()=>{
  for(const lang of ["en","fr"]){
   const html=view("pharmacy",lang,pharmacyReads());
-  const order=["data-kpi-row",'id="diag-queue"','id="diag-detail"','id="diag-stock"','id="diag-interventions"','id="diag-register"'].map(s=>html.indexOf(s));
+  const order=["data-kpi-row",'id="diag-queue"','id="diag-detail"',"data-home-actions",'id="ph-common-title"','id="diag-stock"'].map(s=>html.indexOf(s));
   assert.ok(order.every((i,n)=>i>=0&&(n===0||i>order[n-1])),lang+": "+order);
   assert.match(html,/class="list-rows /,"the queue is the platform patient list, drawn as the drawing's rows");assert.doesNotMatch(html,/role="tablist"/,"everything is on one page, not behind tabs");
   assert.equal((html.match(/aria-pressed="true"[^>]*data-pick/g)||[]).length,1,"one prescription is chosen and shown");
@@ -345,10 +360,29 @@ test("owner's drawings copied verbatim: pharmacy queue beside the prescription w
   assert.match(html,/aria-pressed="true"[^>]*>(?:Toutes|All) \(4\)/,"All is the default view, with its count");
   assert.match(html,lang==="en"?/3 Urgent<\/span> · 1 Normal/:/3 urgentes<\/span> · 1 normales/,"the queue figure splits urgent and normal, as drawn");
   assert.equal((work.slice(0,work.indexOf('id="diag-detail"')).match(/<td data-label="Action">/g)||[]).length,4,"each queue row has its own action cell (words, or a dash when the order reference is not valid)");
-  assert.match(html,lang==="en"?/Not available here yet: dose and instructions/:/Pas encore disponible ici/,"what no read gives is said, never invented");
-  // Drawn blocks with no read keep their place and say so; they never show a made-up figure.
+  // Updated 2026-12-13 (exact drawing): what no read gives keeps its drawn place and shows a dash, with "Not available yet" on hover; never invented.
+  const na=lang==="en"?"Not available yet":"Pas encore disponible";
+  assert.equal((html.match(new RegExp('<td title="'+na+'">—</td>','g'))||[]).length,2,"dose and instructions are dashes");
+  assert.match(html,lang==="en"?/Patient Verified(?:<!-- -->)?: —/:/Patient vérifié(?:<!-- -->)?: —/,"the drawn Patient Verified pill shows a dash, never a claim");
+  assert.match(html,/class="phCnps"[^>]*>.*?CNPS<\/span>/,"the drawn CNPS chip");assert.match(html,lang==="en"?/Coverage(?:<!-- -->)? —/:/Couverture(?:<!-- -->)? —/,"cover: a dash");
+  assert.match(html,lang==="en"?/Prescriber<\/span><br\/><b>—<\/b>/:/Prescripteur<\/span><br\/><b>—<\/b>/,"prescriber: a dash");
+  assert.match(html,lang==="en"?/ · 1 Normal · — couns\./:/ · 1 normales · — cons\./,"counselling count: a dash");
+  assert.doesNotMatch(html,/phAllergy|Dose and instructions/,"no line the drawing does not have");
+  // Updated 2026-12-13 (5-pharmacy.html): Dispensed Today, Patients Served and Common Medicines come from the dispenses read.
   for(const block of lang==="en"?["Dispensed Today","Patients Served","Common Medicines"]:["Dispensés aujourd’hui","Patients servis","Médicaments courants"])assert.ok(html.includes(block),block);
-  assert.equal((html.match(lang==="en"?/Not available yet/g:/Pas encore disponible/g)||[]).length>=3,true,"each block without a source says it is not available yet");
+  assert.match(html,/Dispens[^<]*<\/b><strong>2<\/strong><em class="phTrend">[\s\S]*?\+100%/,"two handed over today, double yesterday");
+  assert.match(html,/Patients (?:Served|servis)<\/b><strong>2<\/strong>/);
+  assert.match(html,lang==="en"?/aria-label="Medicines handed over most often"/:/aria-label="Médicaments les plus remis"/);
+  assert.equal((html.match(lang==="en"?/Not available yet/g:/Pas encore disponible/g)||[]).length>=3,true,"each drawn part without a source says it is not available yet");
+  // The drawn queue: nine columns (select, #, time, patient, prescription, priority, status, action, more), Counselling shown but off, Filter.
+  const queuePart=work.slice(0,work.indexOf('id="diag-detail"'));
+  assert.equal((queuePart.match(/<col[ >\/]/g)||[]).length,9,"the drawn nine columns");
+  assert.equal((queuePart.match(lang==="en"?/<td data-label="More">/g:/<td data-label="Plus">/g)||[]).length,4,"each row has the drawn dots");
+  assert.match(queuePart,/class="tbtn toneCounsel" disabled=""/,"Counselling has no source yet");
+  assert.match(queuePart,/aria-controls="ph-filter-menu"/,"the drawn Filter button");
+  for(const key of ["F2","F3","F4","F5"])assert.match(html,new RegExp('data-key="'+key+'"'),key+" is shown on its tile");
+  const detail=html.slice(html.indexOf('id="diag-detail"'),html.indexOf("data-home-actions"));
+  for(const tab of lang==="en"?["Prescription","Patient History","Allergies","Notes"]:["Ordonnance","Historique","Allergies","Notes"])assert.match(detail,new RegExp('class="tbtn" aria-pressed="(?:true|false)">'+tab),tab+" tab");
   const lab=view("laboratory",lang,labReads());
   assert.equal((lab.match(/data-lab-kpi/g)||[]).length,4);
   assert.ok(lab.includes('href="'+screenPath("M11-S09")+'"'));

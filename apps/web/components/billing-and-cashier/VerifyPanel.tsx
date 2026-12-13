@@ -4,6 +4,7 @@ import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lu
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
 import {styles,useBilling,useBillingFlow} from "./ui";
+import drawn from "./drawn.module.css";
 
 /** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
 type VerifyResult = {
@@ -473,13 +474,14 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
       </section>
 
       {!publicMode && recent.length > 0 && (
-        <section className={styles.panel} aria-labelledby="vf-recent">
+        <section className={drawn.card} aria-labelledby="vf-recent">
           <div className={styles.row}>
             <QrCode aria-hidden="true" />
             <h2 id="vf-recent">{tx.recentTitle}</h2>
           </div>
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className="list-rows-wrap">
+            <table className="list-rows">
+              <caption className="visually-hidden">{tx.recentTitle}</caption>
               <thead>
                 <tr>
                   <th scope="col">{tx.docLabel}</th>
@@ -491,10 +493,10 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
               <tbody>
                 {recent.map((d) => (
                   <tr key={d.docNumber}>
-                    <td><strong>{d.docNumber}</strong></td>
+                    <td data-primary><b>{d.docNumber}</b></td>
                     <td>{docName(d.docCode)}</td>
                     <td className={styles.monoCode}><code>{d.signature}</code></td>
-                    <td>
+                    <td data-action>
                       <button
                         type="button"
                         className={`${styles.btn} ${styles.btnSecondary}`}

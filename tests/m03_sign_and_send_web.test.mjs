@@ -78,8 +78,10 @@ test("signing names the point only as the command's reference, and every command
 
 test("the triage queue gives each row one filled next step and shows a signed patient's place as a state",()=>{
  assert.match(queue,/const next=triageNextStep\(r,canAssess\);/);
- assert.match(queue,/className=\{a\.key===main\?"button-primary":"button-secondary"\}/);
- assert.match(queue,/\{next==="continue"&&<Link className="button-primary" href=\{caseHref\(r\)\}/);
+ // Drawn row (3-nurse.html): the one filled button; starting or continuing the assessment reads "Triage".
+ assert.match(queue,/const first=list\.find\(a=>a\.key===main\)/);
+ assert.match(queue,/if\(next==="continue"\)return <Link className="button-primary" href=\{caseHref\(r\)\}/);
+ assert.match(queue,/className="button-primary" onClick=\{first\.run\}/);
  // One read of the signed assessments serves the count at the top of the queue and the list at its foot.
  assert.match(queue,/const signed=useSignedCases\(phase==="ready"\);/);
  assert.match(queue,/<SignedPatients lang=\{locale==="fr"\?"fr":"en"\} canSend=\{canSend\} signed=\{signed\}\/>/);

@@ -27,7 +27,7 @@ import {ExpectedResultWorklist} from "./ExpectedResultWorklist";
 import {LabSettings} from "./LabSettings";
 import {clearLabTask,takeLabTask,type LabTask} from "./lab-workflow";
 import {LAB_TEXT,asCode,plainCode,type Lang} from "./lab-text";
-import {LabContext,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrderTask,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
+import {LabContext,LabFlow,LabPatient,ListState,OrderList,PriorityBadge,StatusBadge,TaskLink,rows,s,useLab,useOrderTask,useOrders,usePatientLabel,useTestNames,when,words,type Lab,type LabIcon,type QueueTab,type Row} from "./lab-kit";
 import {BenchWorklist,Collection,Entry,Receipt} from "./LabSpecimenSteps";
 import {Critical,ReportScreen,Verification} from "./LabResultSteps";
 import {LabDrawnPage} from "./LabDrawnPages";
@@ -100,7 +100,8 @@ export function LabWorkbench({screen="M11-S01",view:given,page}:{screen?:Screen;
  const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm:ask,openSettings}),[lang,t,busy,get,post,ask,openSettings]);
  const onOrders=!page&&screen==="M11-S01";
  // The drawn Results page stands on the "Validate" step of the six-step flow, like the verification screen; the other drawn pages show no flow.
- const flowStep=settings?null:page==="results"?DRAWN["M11-S07"].step:page?null:DRAWN[screen].step;
+ // On Samples (M11-S01) and Worklist (M11-S05) the drawing puts the flow under the chip row, so those lists show it there.
+ const flowStep=settings?null:page==="results"?DRAWN["M11-S07"].step:page||screen==="M11-S01"||screen==="M11-S05"?null:DRAWN[screen].step;
  return <LabContext.Provider value={lab}>
   <section className={css.root} lang={lang} data-testid={"lab-"+(page??screen)} data-real-screen-id={page?undefined:screen} data-lab-page={page}>
    <header className={css.head}><div className={css.drawnHead}><h1>{page?LAB_PAGE_TEXT[lang].title[page]:settings?t.settingsTitle:t.names[screen]}</h1><p className={css.drawnSub}>{page?LAB_PAGE_TEXT[lang].sub[page]:t.drawnSub[settings?"settings":DRAWN[screen].sub]}</p></div>
@@ -175,11 +176,12 @@ function Orders(){
   if(handed)setOpenId(handed.order);
  },[]);
  const tabs:QueueTab[]=[
-  {key:"all",label:t.tabs.all,statuses:["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED","RECEIVED","PROCESSED","VERIFIED"]},
+  // The drawn Samples chips: All (everything before the bench), New requests, To collect, To receive, Received; then the app's own steps.
+  {key:"all",label:t.tabs.all,statuses:["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"]},
   {key:"requested",label:t.tabs.requested,statuses:["REQUESTED"]},
   {key:"toCollect",label:t.tabs.toCollect,statuses:["ACCEPTED","RECOLLECT_REQUIRED"]},
   {key:"inTransit",label:t.tabs.inTransit,statuses:["COLLECTED"]},
-  {key:"received",label:t.tabs.received,statuses:["RECEIVED"]},
+  {key:"received",label:t.tabs.received,statuses:["RECEIVED","PROCESSED","VERIFIED"]},
   {key:"entered",label:t.tabs.entered,statuses:["PROCESSED"]},
   {key:"verified",label:t.tabs.verified,statuses:["VERIFIED"]},
   {key:"cancelled",label:t.tabs.cancelled,statuses:["CANCELLED"]},
@@ -200,11 +202,9 @@ function Orders(){
   {work.orderId?<PatientLabTask task={work} done={()=>void orders.load()}/>:<>
    {/* The drawn Samples toolbar. Register sample opens the existing laboratory request (a walk-in or paper request); Scan keeps its drawn
        place but has no read by specimen number yet, so it cannot be pressed and says so. */}
-   <div className={css.rowActions}>
+   <OrderList id="lab-orders" tools={<>
     <button type="button" className={css.secondary} disabled title={t.bar.scanNotBuilt}><ScanBarcode aria-hidden="true"/>{t.bar.scan}</button>
-    <Link className={css.primary} href={screenPath("M11-S02")}><Plus aria-hidden="true"/>{t.bar.register}</Link>
-   </div>
-   <OrderList id="lab-orders" tabs={tabs} orders={orders} only={onlyPatient||undefined} action={action} onOpen={order=>{setOpenId("");void work.open(s(order.orderId));}}/>
+    <Link className={css.primary} href={screenPath("M11-S02")}><Plus aria-hidden="true"/>{t.bar.register}</Link></>} after={<LabFlow step={DRAWN["M11-S01"].step}/>} tabs={tabs} orders={orders} only={onlyPatient||undefined} action={action} onOpen={order=>{setOpenId("");void work.open(s(order.orderId));}}/>
    {/* The order details open over the list, at the top of the screen, never below a long list (owner rule 2026-12-09). */}
    <DetailPanel open={!!openId} onClose={()=>setOpenId("")} title={t.orderDetails} closeLabel={t.closeDetails}>
     {openId&&<OrderDetails key={openId} orderId={openId} close={()=>setOpenId("")} changed={()=>void orders.load()}/>}

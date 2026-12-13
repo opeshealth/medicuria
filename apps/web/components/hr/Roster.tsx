@@ -155,4 +155,4 @@ function Inner(){
  </>;
 }
 function Settings(){const {lang}=useHr();return <><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
-export function Roster(){return <HrFrame screen="M24-S03" intro="ro.intro"><Inner/><Settings/></HrFrame>;}
+export function Roster({lead}:{lead?:{en:string;fr:string}}={}){return <HrFrame screen="M24-S03" intro="ro.intro" lead={lead}><Inner/><Settings/></HrFrame>;}

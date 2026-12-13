@@ -42,7 +42,8 @@ test("stock page addresses: views and batches only under medication stock, the i
 });
 
 test("each page opens in place of its screen; an unknown view keeps the screen",()=>{
- const cases=[["M13-S06","view=expiry","expiry","Expiry list"],["M13-S06","view=out","out-of-stock","Out of stock"],["M13-S06","view=count","stock-count","Stock count"],
+ // Updated 2026-12-13 (5-pharmacy.html): the expiry page is titled "Expiry"; Out of stock is a tab of the Stock & Expiry page.
+ const cases=[["M13-S06","view=expiry","expiry","Expiry"],["M13-S06","view=out","out-of-stock","Stock &amp; Expiry"],["M13-S06","view=count","stock-count","Stock count"],
   ["M13-S06","batch="+BATCH,"batch","Batch detail"],["M13-S03","view=interactions","interactions","Interaction list"]];
  for(const [screen,q,page,title] of cases){const html=render(screen,q);
   assert.match(html,new RegExp('data-pharmacy-page="'+page+'"'),q);assert.ok(html.includes("<h1>"+title+"</h1>"),title);assert.equal((html.match(/<h1/g)||[]).length,1,"one title on "+q);}
@@ -58,6 +59,12 @@ test("expiry list: the drawing's windows and their tabs; stock count: the drawn 
  for(const h of ["Count","Scope","Started","Counted by","Batches","Differences","State","Start a count","Counting is blind"])assert.ok(count.includes(h),h);
  assert.match(count,/<button type="button" class="b p" disabled="" title="Not available yet">/,"start a count is shown, disabled");
  assert.ok(count.includes("Not available yet"));
+ // The drawn count list: its search and its state chips, shown but off until pharmacy counts can be read.
+ for(const chip of ["All","Counting","Needs reasons","Waiting approval","Approved","Rejected"])assert.match(count,new RegExp('disabled="">'+chip+"</button>"),chip);
+ const out=render("M13-S06","view=out");
+ assert.ok(out.indexOf(">Expiry list<")<out.indexOf(">Needs attention<")&&out.indexOf(">Needs attention<")<out.indexOf(">Out of stock"),"drawn order: the two lists, then the tabs");
+ const ix=render("M13-S03","view=interactions");
+ assert.ok(ix.includes('href="'+screenPath("M08-S04")+'"')&&ix.includes("Back to Drug Interactions"),"the interaction list goes back to Drug Interactions");
  const fr=load("apps/web/components/pharmacy/PharmacyStockPages.tsx").PHARMACY_STOCK_TEXT;
  assert.deepEqual(Object.keys(fr.en).sort(),Object.keys(fr.fr).sort(),"every English text has a French one");
 });

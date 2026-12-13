@@ -9,7 +9,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8");
 
 test("doctor home and consultation chart write no patient identifier into a link",()=>{
- for(const p of ["components/dashboards/doctor/DoctorDashboard.tsx","components/consultation/ConsultationOverview.tsx","components/observations/ObservationCapture.tsx"]){
+ for(const p of ["components/dashboards/doctor/DoctorDashboard.tsx","components/dashboards/doctor/DoctorWorklists.tsx","components/consultation/ConsultationOverview.tsx","components/observations/ObservationCapture.tsx"]){
   const s=read(p);
   assert.doesNotMatch(s,/params\.set\("patient(Id)?"|q\.set\("patient(Id)?"|params\.set\("encounterId"|q\.set\("encounterId"|safeHref\(/,p);
   assert.doesNotMatch(s,/[?&](patientId|encounterId|noteId)=\$\{/,p);
@@ -71,7 +71,8 @@ test("My patients lists only the visits assigned to the clinician by the server,
  assert.equal(parsed[0].responsibleIsMe,true);assert.equal(parsed[1].onMyCareTeam,true);
  assert.deepEqual(docLib.assignedPatients(parsed,{}).map(p=>p.patientId),[pid(1),pid(2)],"an unflagged row is not mine");
  assert.equal(docLib.SOURCES.find(s=>s.id==="assigned").url(),"/api/beds/proxy/encounter-worklist-mine");
- const src=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
+ // The lists moved off the home to the encounter worklist (owner, 13 Dec 2026: the home is the drawing).
+ const src=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorWorklists.tsx"),"utf8");
  assert.match(src,/assignedPatients\(d\.assigned/);
  assert.doesNotMatch(src,/legalName\s*===|name\s*===\s*state\.user/,"no client-side filter by a guessed name");
 });
@@ -97,6 +98,7 @@ test("Patients to attend: each need opens the patient on the screen that acts on
  assert.equal(by[pid(11)].need,"round");assert.equal(by[pid(11)].wardId,pid(500));assert.equal(by[pid(12)],undefined);
  for(const n of docLib.NEEDS)for(const lang of ["en","fr"])assert.ok(docLib.DOCTOR_TEXT[lang]["need_"+n],lang+" "+n);
  assert.ok(docLib.panelOrder("M05").includes("needs"));
- const src=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
+ // The lists moved off the home to the encounter worklist (owner, 13 Dec 2026: the home is the drawing).
+ const src=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorWorklists.tsx"),"utf8");
  assert.match(src,/<PatientCell id=\{r\.patientId\}[^>]*screen=\{r\.screen\}/,"each need row opens through the patient task link");
 });

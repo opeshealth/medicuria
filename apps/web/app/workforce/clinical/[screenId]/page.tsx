@@ -7,6 +7,7 @@ import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
 import nextDynamic from "next/dynamic";
+import type {ReactNode} from "react";
 const ClinicalReadWorkspace=nextDynamic(()=>import("../ClinicalReadWorkspace"));
 const StaffPreferences=nextDynamic(()=>import("../StaffPreferences"));
 const TriageQueueWorkspace=nextDynamic(()=>import("../TriageQueueWorkspace"));
@@ -101,6 +102,29 @@ const DocumentArchive=nextDynamic(()=>import("../../../../components/forms-and-d
 const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
 const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
 const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
+// The doctor's patient lists and notes to sign, moved off the doctor's home so the home is exactly the owner's drawing (2-doctor.html, 13 December 2026).
+const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/doctor/DoctorWorklists").then(m=>m.DoctorWorklists));
+// The doctor's drawn Results inbox and Orders & prescriptions pages (2-doctor.html); shown first only when the screen is opened from the menu.
+const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
+const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
+const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
+// The doctor's drawn pages (2-doctor.html, 13 Dec 2026): each one is shown first, the existing screen stays as the second tab.
+const DoctorPatientQueuePage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientQueuePage").then(m=>m.PatientQueuePage));
+const DoctorAppointmentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/AppointmentsPage").then(m=>m.AppointmentsPage));
+const DoctorFollowUpsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/FollowUpsPage").then(m=>m.FollowUpsPage));
+const DoctorInpatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/InpatientsPage").then(m=>m.InpatientsPage));
+const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
+const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
+const DoctorWorkdayPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/WorkdayPage").then(m=>m.WorkdayPage));
+const DoctorTasksPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TasksPage").then(m=>m.TasksPage));
+const DoctorTeamPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TeamPage").then(m=>m.TeamPage));
+const DoctorReportsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReportsPage").then(m=>m.ReportsPage));
+const DoctorHandoverPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HandoverPage").then(m=>m.HandoverPage));
+const DoctorIncidentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/IncidentsPage").then(m=>m.IncidentsPage));
+const DoctorHelpPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HelpPage").then(m=>m.HelpPage));
+const DoctorNotificationsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/NotificationsPage").then(m=>m.NotificationsPage));
+/** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
+const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
 const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
 const M29ImpactScreen=nextDynamic(()=>import("../../../../components/facility-configuration/M29Impact").then(m=>m.M29ImpactScreen));
 import type {Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -225,8 +249,36 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(!screen)notFound();
  // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.
  const shellState=await loadShellState();
+ // Nurse (R06, and the nurse jobs that map to it): shared pages take the nurse wording through props; nothing changes for other roles.
+ const nurse=dashboardProfile(shellState.roleProfile)==="R06";
+ const physician=PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??"");
  const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
+ // A doctor (R01, R03, R04) opening one of these from the menu sees the drawn page first and the existing screen as the second tab (DrawnFirst);
+ // a patient handed over or any query string opens the existing screen itself, so nothing that exists today disappears.
+ const doctorPages:Record<string,{drawn:ReactNode;existing:ReactNode;en:string;fr:string}>={
+  "M03-S01":{drawn:<DoctorPatientQueuePage/>,existing:<TriageQueueWorkspace/>,en:"Patient queue",fr:"File des patients"},
+  "M02-S01":{drawn:<DoctorAppointmentsPage/>,existing:<SchedulingWorkbench screen={"M02-S01" as SchedulingScreen}/>,en:"Appointments",fr:"Rendez-vous"},
+  "M02-S04":{drawn:<DoctorFollowUpsPage/>,existing:<SchedulingWorkbench screen={"M02-S04" as SchedulingScreen}/>,en:"Follow-ups",fr:"Suivis"},
+  "M04-S02":{drawn:<DoctorInpatientsPage/>,existing:<EncounterOverview/>,en:"Inpatients",fr:"Patients hospitalisés"},
+  "M04-S04":{drawn:<DoctorInpatientsPage initialTab="beds"/>,existing:<BedBoard screen={"M04-S04" as BedScreen}/>,en:"Ward & beds",fr:"Service et lits"},
+  "M01-S01":{drawn:<DoctorPatientsPage/>,existing:<PatientIdentityPanel screen="M01-S01"/>,en:"Patients",fr:"Patients"},
+  "M16-S01":{drawn:<DoctorReferralsPage/>,existing:<ReferralWorkbench screen={"M16-S01" as ReferralScreen}/>,en:"Referrals",fr:"Références"},
+  "G-S04":{drawn:<DoctorWorkdayPage/>,existing:<SharedOps001Workspace screenId={"G-S04" as Ops001Screen}/>,en:"My workday",fr:"Ma journée"},
+  "M10-S03":{drawn:<DoctorTasksPage/>,existing:<NursingWorkbench screen={"M10-S03" as NursingScreen}/>,en:"Tasks",fr:"Tâches"},
+  "M24-S03":{drawn:<DoctorTeamPage/>,existing:<Roster/>,en:"Team & roster",fr:"Équipe et planning"},
+  "M28-S04":{drawn:<DoctorReportsPage/>,existing:<Reports/>,en:"My reports",fr:"Mes rapports"},
+  "M10-S04":{drawn:<DoctorHandoverPage/>,existing:<NursingWorkbench screen={"M10-S04" as NursingScreen}/>,en:"Handover",fr:"Transmissions"},
+  "M40-S02":{drawn:<DoctorIncidentsPage/>,existing:<Incidents/>,en:"Incidents",fr:"Incidents"},
+  "G-S11":{drawn:<DoctorHelpPage/>,existing:<HelpAndSafeNavigation mode="help"/>,en:"Help",fr:"Aide"},
+  "M37-S01":{drawn:<DoctorNotificationsPage/>,existing:<NotificationWorkbench screen={"M37-S01" as NotificationScreen}/>,en:"Notifications",fr:"Notifications"},
+ };
+ // Receptionist (R08, 4-reception.html): the bell opens the drawn Notifications page alone; her drawing replaces the old notification screen.
+ if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotificationsPage/>;
+ const doctorPage=physician?doctorPages[screenId]:undefined;
+ if(doctorPage)return <DrawnFirst drawn={doctorPage.drawn} existing={doctorPage.existing} drawnLabel={{en:doctorPage.en,fr:doctorPage.fr}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
+ // Nurse "Patients" (3-nurse.html): the drawn patient search first, without Register patient and charts; the existing identity screen stays the second tab.
+ if(nurse&&screenId==="M01-S01")return <DrawnFirst drawn={<DoctorPatientsPage role="nurse"/>} existing={<PatientIdentityPanel screen="M01-S01"/>} drawnLabel={{en:"Patients",fr:"Patients"}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
@@ -254,13 +306,20 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
- if(screenId==="M04-S01")return <EncounterWorklist/>;
+ // A doctor's encounter worklist opens on My patients (and Patients to attend, ?list=needs from the home's "View all"); others keep the worklist alone.
+ if(screenId==="M04-S01")return physician?<TabbedScreenStack tabs={[
+  {id:"mine",labelEn:"My patients",labelFr:"Mes patients",content:<DoctorWorklists state={shellState}/>},
+  {id:"worklist",labelEn:screenLabel("M04-S01","en"),labelFr:screenLabel("M04-S01","fr"),content:<EncounterWorklist/>},
+ ]}/>:<EncounterWorklist/>;
  if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
  if(screenId==="M04-S07")return <DischargeAuthorityWorkbench/>;
  // Ward round (drawings ward.js and ward2.js): one screen for the nurse and the doctor; a doctor's menu gets the doctor's review. Every read re-authorises.
  if(screenId==="M04-S08")return <><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
+ // A doctor opening the Results inbox from the menu (M11-S08) sees the drawn inbox first; a result handed over by a row or an alert opens the screen itself.
+ if(physician&&screenId==="M11-S08")return <DrawnFirst drawn={<ResultsInbox/>} existing={<LabWorkbench screen="M11-S08"/>}
+  drawnLabel={{en:"Results inbox",fr:"Boîte des résultats"}} existingLabel={{en:screenLabel("M11-S08","en"),fr:screenLabel("M11-S08","fr")}}/>;
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
@@ -273,6 +332,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   {id:"config",labelEn:"Safety rules",labelFr:"Règles de sécurité",content:<GovernedConfigPanel mode="safety"/>},
  ]}/>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ // A doctor opening Orders & prescriptions from the menu (M08-S01) sees the drawn order list first; an order handed over opens the screen itself.
+ if(physician&&screenId==="M08-S01")return <DrawnFirst drawn={<OrdersPage/>} existing={<MedicationWorkbench screen="M08-S01"/>}
+  drawnLabel={{en:"Orders & prescriptions",fr:"Ordonnances et prescriptions"}} existingLabel={{en:screenLabel("M08-S01","en"),fr:screenLabel("M08-S01","fr")}}/>;
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M09")return screenId==="M09-S05"?<TabbedScreenStack tabs={[
@@ -320,9 +382,11 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   // M31-S04: first the patient's clinical documents (notes of every visit, read from clinical-core); M31 document records carry no
   // patient, so the record workbench alone never showed a clinician any document. The workbench and content panel stay for document staff.
   if(screenId==="M31-S04")return <TabbedScreenStack tabs={[
-   {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments/>},
+   {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments role={nurse?"nurse":undefined}/>},
    {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
    {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
+   // A doctor's notes waiting for signature or co-signature (formerly on the home); the full list stays on Note signing review (M05-S04).
+   ...(physician&&(shellState.statuses.M05==="available"||shellState.statuses.M05==="check")?[{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state={shellState} only="notes"/>}]:[]),
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
   if(screenId==="M31-S05")return <TabbedScreenStack tabs={[
@@ -381,7 +445,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    {id:"commands",labelEn:"Reassess and escalate",labelFr:"Réévaluer et escalader",content:<TriageCommandPanel screen="M03-S04"/>},
   ]}/></>;
   if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
-  if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
+  if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help" role={nurse?"nurse":undefined}/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
   if(screenId==="M01-S01"||screenId==="M01-S03")return <PatientIdentityPanel screen={screenId}/>;
   if(screenId==="G-S03"||screenId==="G-S10")return <ClinicalReadWorkspace screenId={screenId}/>;

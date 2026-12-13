@@ -1,0 +1,110 @@
+"use client";
+/**
+ * Referrals as drawn (2-doctor.html, menu "Referrals", 13 Dec 2026): head card with "Refer a patient", the Sent / To answer / Declined / Closed
+ * tabs, the list (Patient, Sent to, Reason, Date, Urgency, Where it is, Action) with the four steps Sent, Received, Accepted, Seen, and the two
+ * charts "Sent and received" and "Urgency".
+ *
+ * Read: the referral service's page of referrals this person may see (/api/referrals/proxy/page?limit=50). The list does not say whether a
+ * referral was sent to this doctor or by this doctor, so "To answer" and "Received" stay unconnected and say so; referrals still in draft
+ * stay on the existing referral screens. "Sent to" is the receiving facility as the service records it.
+ */
+import {useMemo,useState} from "react";
+import Link from "next/link";
+import {ArrowRight,BarChart3,CalendarDays,CircleAlert,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,Share2,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
+import {referralReasonLabel} from "../../../../lib/referrals/reason-codes";
+import {showTime} from "../../../../lib/facility-profile";
+import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
+import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
+
+type Ref={id:string;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null};
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function parseRefs(body:unknown):Ref[]|null{
+ const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
+ if(!items)return null;
+ return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&typeof (r as Record<string,unknown>).id==="string").map(r=>({id:String(r.id),
+  patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,to:typeof r.recipient_facility==="string"?r.recipient_facility:"",
+  reason:typeof r.reason_code==="string"?r.reason_code:"",status:String(r.status??""),urgency:typeof r.urgency==="string"?r.urgency:null,
+  at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}));
+}
+type Tab="sent"|"answer"|"declined"|"closed";
+const SENT=["SENT","ACCEPTED","TRANSFERRED","ATTENDED"],DECLINED=["REJECTED"],CLOSED=["CLOSED","CANCELLED","WITHDRAWN"];
+const TEXT={
+ en:{title:"Referrals",line:"Refer in one screen, then follow where it is",refer:"Refer a patient",tabs:"Referral lists",sent:"Sent",answer:"To answer",declined:"Declined",closed:"Closed",
+  patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
+  steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",routine:"Routine",search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  none:"No referral in this list.",answerNotYet:"Referrals sent to you are not told apart from those you sent in the list read yet, so this list is not connected.",
+  receivedNotYet:"Received is not recorded as its own step yet: it shows once the referral is accepted.",
+  charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals"},
+ fr:{title:"Références",line:"Orientez en un seul écran, puis suivez où en est la référence",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
+  patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
+  steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",routine:"Routine",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",
+  none:"Aucune référence dans cette liste.",answerNotYet:"La liste lue ne distingue pas encore les références reçues de celles que vous avez envoyées : cette liste n’est donc pas reliée.",
+  receivedNotYet:"« Reçue » n’est pas encore une étape enregistrée : elle s’affiche une fois la référence acceptée.",
+  charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"références",src:"références"},
+} as const;
+/** How far a referral has got, on the drawn four steps. */
+export function referralSteps(status:string):number{
+ return status==="SENT"?1:status==="ACCEPTED"?3:status==="TRANSFERRED"||status==="ATTENDED"||status==="CLOSED"?4:0;
+}
+const urgentOf=(u:string|null)=>u==="URGENT"||u==="EMERGENCY"||u==="STAT";
+
+export function ReferralsPage({lang:asked}:{lang?:Lang}){
+ const lang=usePageLang(asked),t=TEXT[lang],open=useOpenable();
+ const read=useJsonRead<Ref[]>("/api/referrals/proxy/page?limit=50",parseRefs);
+ const all=useMemo(()=>read.data??[],[read.data]);
+ const who=usePatientIdentities(all.map(r=>r.patientId).filter((x):x is string=>!!x));
+ const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState("");
+ const ready=read.phase==="ready";
+ const of=(s:readonly string[])=>all.filter(r=>s.includes(r.status));
+ const lists:Record<Tab,Ref[]|null>={sent:of(SENT),answer:null,declined:of(DECLINED),closed:of(CLOSED)};
+ const list=lists[tab];
+ const q=query.trim().toLocaleLowerCase();
+ const shown=(list??[]).filter(r=>!q||[who[r.patientId??""]?.name??"",r.to,referralReasonLabel(r.reason,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
+ const referHref=open("M16-S02");
+ const sentAll=of([...SENT,...DECLINED,...CLOSED]);
+ const urgent=sentAll.filter(r=>urgentOf(r.urgency)).length;
+ return <div className={drawnMore.page} data-drawn-referrals="">
+  <DrawnHead icon={Share2} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
+  <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
+   {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox},
+   {key:"declined",label:t.declined,icon:XCircle,count:ready?lists.declined!.length:undefined},{key:"closed",label:t.closed,icon:Archive,count:ready?lists.closed!.length:undefined}]}/>
+  <div id={"rf2-panel-"+tab} role="tabpanel" aria-labelledby={"rf2-tab-"+tab}>
+   <DrawnCard icon={tab==="answer"?Inbox:Send} title={{sent:t.sent,answer:t.answer,declined:t.declined,closed:t.closed}[tab]} titleId="rf2-list-h">
+    {list===null?<NotConnected>{t.answerNotYet}</NotConnected>:<>
+     <ReadLines reads={[[t.src,read.phase]]} lang={lang}/>
+     {ready&&(list.length===0?<p className={drawnMore.none}>{t.none}</p>:<>
+      <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:list.length})}/>
+      <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+       <caption className="visually-hidden">{t.title}</caption>
+       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Building2}/>{t.to}</th><th scope="col"><ThIcon icon={MessageSquare}/>{t.reason}</th>
+        <th scope="col"><ThIcon icon={CalendarDays}/>{t.date}</th><th scope="col"><ThIcon icon={CircleAlert}/>{t.urgency}</th><th scope="col"><ThIcon icon={ListChecks}/>{t.where}</th>
+        <th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+       <tbody>{shown.map(r=>{const step=referralSteps(r.status);return <tr key={r.id}>
+        <td data-primary="" data-label={t.patient}>{r.patientId?<WhoCell who={who[r.patientId]} lang={lang}/>:"—"}</td>
+        <td data-label={t.to}>{r.to||"—"}</td>
+        <td data-label={t.reason}>{r.reason?referralReasonLabel(r.reason,lang):"—"}</td>
+        <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
+        <td data-label={t.urgency}><Pill tone={urgentOf(r.urgency)?"urgent":"info"}>{urgentOf(r.urgency)?t.urgent:t.routine}</Pill></td>
+        <td data-label={t.where}><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol></td>
+        <td data-action="">{r.patientId?<PatientTaskLink screen={r.status==="ATTENDED"||r.status==="TRANSFERRED"?"M16-S05":"M16-S01"} patient={r.patientId} className={"button-primary "+drawn.rowAction}>
+         {r.status==="ATTENDED"?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{t.open}</PatientTaskLink>:"—"}</td>
+       </tr>;})}</tbody>
+      </table></div>
+      <NotConnected>{t.receivedNotYet}</NotConnected>
+     </>)}
+    </>}
+   </DrawnCard>
+  </div>
+  {ready&&<DrawnCharts label={t.charts}>
+   <DrawnChart icon={PieChart} title={t.sentReceived} data-chart="sent-received">
+    <CountRing label={t.sentReceived+" ("+sentAll.length+" "+t.referrals+")"} rows={[{key:"sent",label:t.sent,value:sentAll.length,tone:"navy"}]}/>
+    <NotConnected>{t.answerNotYet}</NotConnected>
+   </DrawnChart>
+   <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:sentAll.length-urgent,tone:"blue"}]}/></DrawnChart>
+  </DrawnCharts>}
+ </div>;
+}
+export default ReferralsPage;

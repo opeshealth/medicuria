@@ -242,6 +242,8 @@ a.kpi:hover{border-color:var(--navy)}
 .kpiText>small{display:block;color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.3}
 .kpiText>b{font-size:21px;font-weight:700}
 .kpiText>.kpiNa{display:block;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--warning)}
+/* A count with no list behind it yet: the drawn 21px figure place holds a quiet dash; the words are for screen readers and the tooltip. */
+.kpiText>.kpiDash{font-size:21px;font-weight:700;color:var(--muted)}
 .grid3{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
 .grid3>*{min-width:0}
 .card{box-sizing:border-box;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;margin:0 0 12px;min-width:0}
@@ -260,6 +262,14 @@ a.kpi:hover{border-color:var(--navy)}
 .pill[data-tone="ok"]{background:var(--success-bg);color:var(--success)}
 .whyUrgent{color:var(--danger);font-weight:700}
 .whyNone{color:var(--muted)}
+/* Drawn "Since" cell: one line, tabular figures; long waits are written in hours or days before they reach it. */
+.since{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* A drawn card whose list has no service yet, or is empty: one short muted line in the card's own type, never a banner. */
+.quietEmpty{margin:12px 0 0;color:var(--muted);font-size:13.5px;line-height:1.4}
+/* Row actions of the drawn inpatient list: Open and Admission side by side, 48px as drawn, wrapping on a phone. */
+.rowActs{display:flex;gap:6px;flex-wrap:wrap}
+.rowActs>a,.rowActs>button{min-height:var(--control-height-bedside);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.rowActs svg{width:16px;height:16px;flex:none}
 .rowEnd{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;justify-content:flex-end}
 .rowEnd>a{min-height:var(--control-height);padding:0 10px;font-size:16px}
 .queueEmpty,.chartEmpty{margin:8px 0 0;color:var(--muted)}
@@ -296,7 +306,7 @@ a.tile:hover{border-color:var(--navy)}
 .legend>li{display:grid;grid-template-columns:12px 1fr auto 38px;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--border)}
 .legend>li>i{width:12px;height:12px;border-radius:3px;background:var(--c,var(--surface-subtle))}
 .legend>li>em{font-style:normal;color:var(--muted);text-align:right}
-.legend>li>.legendNa{font-weight:600;color:var(--warning)}
+.legend>li>.legendNa{font-weight:600;color:var(--muted)}
 .cols{display:flex;gap:8px;height:210px;align-items:stretch;margin-top:12px}
 .cols>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .cols i{flex:1;width:100%;max-width:46px;display:flex;align-items:flex-end;border-bottom:1px solid var(--border-strong)}
@@ -304,7 +314,7 @@ a.tile:hover{border-color:var(--navy)}
 .colFill{fill:var(--chart-sky)}
 .cols em{font-style:normal;font-size:12px;font-weight:600}
 .cols span{font-size:12px;color:var(--muted);white-space:nowrap}
-.activity{min-height:247px}
+.activity{min-height:0}
 .kpi:focus-visible,.tile:focus-visible,.alertZone a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:1100px){.grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){
@@ -316,3 +326,7 @@ a.tile:hover{border-color:var(--navy)}
  .alertZone [data-critical-alert]>a{width:100%;justify-content:center;min-height:48px}
 }
 @media(forced-colors:active){.greet,.kpi,.card,.tile,.pill,.calmBar,.alertZone [data-critical-alert]{border-color:CanvasText}}
+/* Drawn Inpatients page (3-nurse.html): the free beds line under the list, one doctor's order per line, and the print button row. */
+.freeLine{margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:14px}
+.orderLine{display:block}
+.printRow{display:flex;justify-content:flex-start;margin:0 0 12px}
