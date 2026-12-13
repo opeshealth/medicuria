@@ -274,7 +274,9 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());
  // All work areas, from the account menu, lists every permitted work area under the drawn menu.
- assert.match(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
+ assert.match(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
+ // The doctor's drawing is the doctor's whole UI (owner, 13 Dec 2026: "a total swap"): no All work areas.
+ assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
  // A menu without a drawing keeps its groups and its one "Workspace" label.
  assert.deepEqual(sectionLabels(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R09"}}))),["Workspace"]);
  // Ward nursing tasks are no longer on the doctor's designed menu; they stay on the nurse's.

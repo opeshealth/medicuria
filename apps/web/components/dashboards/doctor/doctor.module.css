@@ -186,3 +186,23 @@
 }
 @media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
 @media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn[aria-pressed="true"]{border-color:Highlight}}
+
+/* total-doctor-pages: the drawn charts' inner parts and the closing line (2-doctor.html, home), as written; colours through tokens.
+   "Patients by hour today": columns 8px apart, bottom-aligned, 150px high; each a 12px column (figure, bar, hour), the bar 70% wide,
+   radius 3px 3px 0 0, chart blue, the tallest navy; the bar height is the SVG's own height (at most 110px). */
+.hours{display:flex;gap:8px;align-items:flex-end;height:150px}
+.hourCol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
+.hourBar{display:block;width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0;line-height:0}
+.hourBar[data-top]{background:var(--navy)}
+.hourBar svg{display:block}
+.hourWord{white-space:nowrap;overflow:hidden;max-width:100%}
+/* "Today's orders": a grid of the kind (at least 90px, 38%), the 10px track (neutral-bg, radius 4) and the figure, 8px apart, 7px apart
+   vertically, 13.5px. The fills (navy, chart blue, chart green, chart amber) are drawn when a count exists. */
+.hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
+.hbarTrack{display:block;background:var(--neutral-bg);border-radius:4px;height:10px}
+.hbarFill{display:block;height:10px;border-radius:4px;background:var(--navy)}
+.hbar:nth-of-type(2) .hbarFill{background:var(--chart-blue)}
+.hbar:nth-of-type(3) .hbarFill{background:var(--chart-green)}
+.hbar:nth-of-type(4) .hbarFill{background:var(--chart-amber)}
+/* The drawn icon sizes inside tabs and column heads (font-size 1.15em / 1.2em on the drawing's glyphs) are the SVG's 1.15em / 1.2em box. */
+.footer{font-size:12px;margin:10px 0 36px;color:var(--muted)}

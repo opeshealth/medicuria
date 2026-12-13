@@ -1,0 +1,282 @@
+"use client";
+/**
+ * The doctor profile's Staff ID card, Schedule, Leave, My pay and Licence & qualifications tabs, in the drawing's markup and CSS
+ * (2-doctor.html doctorPage(): face() front and back, timetable(), the Leave record sec, payTab(), the Licence sec), styled by
+ * profile.module.css only. The reads and commands are the ones the profile already used, unchanged:
+ *  - card: the staff record (me/profile) and the hospital profile (name, seal, address); the QR holds the staff ID only;
+ *  - schedule: GET me/workday per day of the week (published shifts, attendance);
+ *  - leave: GET me/leave, POST me/leave-requests with one idempotency key per request (a second person decides; nobody decides their own leave);
+ *  - pay: the contract and masked pay account sent with me/profile, hidden until shown;
+ *  - licence: the credentials sent with me/profile, POST me/credentials (pending until a second person verifies), POST me/credentials/{id}/withdraw.
+ * What no service sends (blood group, card validity, duty names and places, payslips, training list) is "—" with the reason; nothing is invented.
+ */
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import qrcode from "qrcode-generator";
+import {BadgeCheck,Building2,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
+import {call,HIDDEN_AMOUNT,newKey,shiftHours,shownAmount,uniqueShifts,weekDates,type Failure,type Result} from "../../../../lib/hr/client";
+import {enumLabel} from "../../../../lib/hr/i18n";
+import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {day,errorText,expired,KIND_LABEL,label,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
+import type {Pay} from "../../../profile/MyPay";
+import {useSubmit} from "../../../profile/use-submit";
+import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
+import p from "./profile.module.css";
+
+const T={
+ en:{cardTitle:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
+  verify:"Scan to verify",qrOnly:"The code holds the staff ID only; checking a card is still active is not available yet.",council:"Medical council",department:"Department",
+  issued:"Date issued",emergency:"Emergency contact",onFile:"On file",notRecorded:"Not recorded",holder:"Holder's signature",director:"Hospital Director",
+  belongs:"This card belongs to {h}. Wear it visibly on duty. If found, please return it to the hospital.",theHospital:"the hospital",noHospital:"Hospital name not set in hospital settings",
+  photo:"No staff photo is stored yet",qr:"QR code with the staff ID",notSent:"Not sent by the staff record service.",
+  prevWeek:"Previous week",thisWeek:"This week",nextWeek:"Next week",printBtn:"Print",hours:"Hours this week",shiftsN:"Shifts",attendanceN:"Attendance entries",nextDuty:"Next duty",
+  noShift:"No published shift",clockOut:"Clock-out pending",onSite:"Entry recorded",readingWeek:"Reading your week…",weekWhat:"your schedule",
+  scheduleWhy:"Places and duty names are not sent with published shifts.",swap:"Swap a duty",swapWhy:"Not connected yet: duty swaps have no service for the doctor.",
+  leaveTitle:"Leave record",requestLeave:"Request leave",type:"Type",from:"From",to:"To",days:"Working days",state:"State",note:"Reviewer note",daysLeft:"{t} days remaining: {n}",
+  unpaid:"unpaid",leaveWhat:"your leave",unlinked:"Your account is not linked to a staff record yet.",leaveNote:"A second authorised person decides; nobody decides their own leave.",
+  leaveType:"Leave type",firstDay:"First day",lastDay:"Last day",send:"Send request",needs:"Choose a leave type and both dates.",sent:"Leave request sent for approval.",
+  payTitle:"My pay",hidden:"Only you can see your pay. Amounts are hidden.",shown:"Amounts are showing. Hide them before you leave the screen.",show:"Show amounts",hide:"Hide amounts",
+  base:"Base amount",basis:"Pay basis",paidTo:"Paid to",employer:"Employer",effective:"Effective from",until:"Effective to",noContract:"No active contract is recorded.",noAccount:"No approved pay account.",
+  payslips:"Payslips",payslipsWhy:"Not connected yet: monthly payslips (gross, deductions, net pay, payment date) have no read. Ask human resources for a copy.",
+  licTitle:"Licence and qualifications",add:"Add an entry",kind:"Type",title:"Title",number:"Number",issuer:"Issued by",issuedOn:"Issue date",expiresOn:"Expiry date",docRef:"Where the original is filed",
+  withdraw:"Withdraw",expiredW:"Expired",noCreds:"No entry recorded yet.",credNote:"A new entry stays pending until a second authorised person verifies it. It never grants a clinical privilege by itself.",
+  required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not connected yet: the training and posts history has no read.",
+  addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add"},
+ fr:{cardTitle:"Carte d’identité professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte d’identité professionnelle",staffId:"Matricule",blood:"Groupe sanguin",validTo:"Valable jusqu’au",
+  verify:"Scanner pour vérifier",qrOnly:"Le code contient uniquement le matricule ; la vérification qu’une carte est encore valide n’est pas encore disponible.",council:"Ordre des médecins",department:"Service",
+  issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistré",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
+  belongs:"Cette carte appartient à {h}. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",theHospital:"l’hôpital",noHospital:"Nom de l’hôpital non défini dans les paramètres",
+  photo:"Aucune photo du personnel n’est encore enregistrée",qr:"Code QR contenant le matricule",notSent:"Non envoyé par le service du dossier du personnel.",
+  prevWeek:"Semaine précédente",thisWeek:"Cette semaine",nextWeek:"Semaine suivante",printBtn:"Imprimer",hours:"Heures cette semaine",shiftsN:"Gardes",attendanceN:"Présences enregistrées",nextDuty:"Prochaine garde",
+  noShift:"Aucune garde publiée",clockOut:"Heure de sortie en attente",onSite:"Entrée enregistrée",readingWeek:"Lecture de votre semaine…",weekWhat:"votre planning",
+  scheduleWhy:"Les lieux et intitulés de garde ne sont pas envoyés avec les gardes publiées.",swap:"Échanger une garde",swapWhy:"Pas encore relié : l’échange de garde n’a pas de service pour le médecin.",
+  leaveTitle:"Mes congés",requestLeave:"Demander un congé",type:"Type",from:"Du",to:"Au",days:"Jours ouvrés",state:"État",note:"Note du décideur",daysLeft:"{t} : {n} jours restants",
+  unpaid:"non payé",leaveWhat:"vos congés",unlinked:"Votre compte n’est pas encore associé à un dossier du personnel.",leaveNote:"Une autre personne habilitée décide ; personne ne décide de son propre congé.",
+  leaveType:"Type de congé",firstDay:"Premier jour",lastDay:"Dernier jour",send:"Envoyer la demande",needs:"Choisissez un type de congé et les deux dates.",sent:"Demande de congé envoyée pour approbation.",
+  payTitle:"Ma paie",hidden:"Vous seul voyez votre paie. Les montants sont masqués.",shown:"Les montants sont affichés. Masquez-les avant de quitter l’écran.",show:"Afficher les montants",hide:"Masquer les montants",
+  base:"Montant de base",basis:"Base de paie",paidTo:"Payé sur",employer:"Employeur",effective:"En vigueur depuis",until:"En vigueur jusqu’au",noContract:"Aucun contrat actif n’est enregistré.",noAccount:"Aucun compte de paie approuvé.",
+  payslips:"Bulletins de paie",payslipsWhy:"Pas encore relié : les bulletins mensuels (brut, retenues, net, date de paiement) n’ont pas de lecture. Demandez une copie aux ressources humaines.",
+  licTitle:"Autorisation et diplômes",add:"Ajouter une entrée",kind:"Type",title:"Intitulé",number:"Numéro",issuer:"Délivré par",issuedOn:"Date de délivrance",expiresOn:"Date d’expiration",docRef:"Classement de l’original",
+  withdraw:"Retirer",expiredW:"Expiré",noCreds:"Aucune entrée enregistrée.",credNote:"Une nouvelle entrée reste en attente jusqu’à sa vérification par une seconde personne autorisée. Elle n’accorde jamais à elle seule un privilège clinique.",
+  required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore relié : l’historique des formations et postes n’a pas de lecture.",
+  addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter"}
+} as const;
+type W=(typeof T)[keyof typeof T];
+const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
+const Dash=({why}:{why:string})=><><span aria-hidden="true">—</span><span className={cx.why}>{why}</span></>;
+function Sheet({icon,title,id,actions,children}:{icon:typeof User;title:string;id:string;actions?:ReactNode;children:ReactNode}){
+ return <section className={p.sheet} aria-labelledby={id}><div className={p.sheetHead}><h2 className={p.sheetTitle} id={id}><Ic icon={icon}/>{title}</h2>{actions}</div>{children}</section>;
+}
+function Facts({rows}:{rows:[string,ReactNode][]}){
+ return <dl className={p.facts}>{rows.map(([k,v])=><div key={k} className={p.pair}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+}
+function FailLine({failure,lang,what,onRetry}:{failure:Failure;lang:Lang;what:string;onRetry:()=>void}){
+ return <p role="alert" className={p.note}>{errorText(failure,lang)} ({what}) <Btn icon={Clock} onClick={onRetry}>{lang==="fr"?"Réessayer":"Try again"}</Btn></p>;
+}
+
+/* ---------- Staff ID card ---------- */
+export function DrawnIdCard({lang,employment,profile,credentials}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials:Credential[]}){
+ const t:W=T[lang];
+ const hospital=useFacilityProfile().values;
+ const staffId=employment.staffId??employment.staffNumber;
+ const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(staffId);q.make();return q.createDataURL(3,2);},[staffId]);
+ const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
+ const licence=credentials.find(c=>(c.kind==="LICENCE"||c.kind==="REGISTRATION")&&c.status!=="WITHDRAWN");
+ const contact=[hospital.address,hospital.city,hospital.phone].filter(Boolean).join(" · ");
+ return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn>}>
+  <div className={p.cards} data-print-card="">
+   <article className={p.face} aria-label={t.card}>
+    <div className={p.band}><Building2 aria-hidden="true"/><b>{hospital.hospitalName??t.noHospital}</b><span>{t.card}</span></div>
+    <div className={p.cardPhoto} role="img" aria-label={t.photo}><User aria-hidden="true"/></div>
+    {seal&&<img className={p.seal} src={seal} alt=""/>}
+    <div className={p.cardName}><b>{employment.givenName} {employment.familyName}</b><span>{employment.departmentName||t.notRecorded}</span></div>
+    <div className={p.roleBand}>{employment.positionTitle||t.notRecorded}</div>
+    <div className={p.chips}>
+     <div>{t.staffId}<b>{staffId}</b></div>
+     <div>{t.blood}<b><Dash why={t.notSent}/></b></div>
+     <div>{t.validTo}<b>{licence?.expiresOn?day(licence.expiresOn):<Dash why={t.notSent}/>}</b></div>
+    </div>
+   </article>
+   <article className={p.face} aria-label={t.card}>
+    <div className={p.backBar}/>
+    <div className={p.backBody}>
+     <div className={p.qrRow}><img src={qr} alt={t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={p.note}>{t.qrOnly}</span></div></div>
+     <dl className={p.cardFacts}>
+      <dt>{t.council}</dt><dd>{licence?.number??<Dash why={t.notSent}/>}</dd>
+      <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
+      <dt>{t.issued}</dt><dd><Dash why={t.notSent}/></dd>
+      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
+     </dl>
+     <div className={p.sigLine}/><div className={p.note}>{t.holder}</div>
+     <div className={p.sigLine}/><div className={p.note}>{t.director}</div>
+     <p className={p.belongs}>{fill(t.belongs,{h:hospital.hospitalName??t.theHospital})}</p>
+    </div>
+    {contact&&<div className={p.cardFoot}>{contact}</div>}
+   </article>
+  </div>
+ </Sheet>;
+}
+
+/* ---------- Schedule ---------- */
+type Entry={startsAt:string;endsAt:string|null;status:string};
+type Workday={date:string;shifts:Entry[];attendance:Entry[]};
+export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
+ const t:W=T[lang];
+ useFacilityProfile();
+ const [offset,setOffset]=useState(0),[tick,setTick]=useState(0);
+ const [state,setState]=useState<{ok:true;days:Workday[]}|Failure|null>(null);
+ const dates=weekDates(facilityToday(),offset),first=dates[0];
+ useEffect(()=>{const control=new AbortController();setState(null);
+  void Promise.all(weekDates(first??"",0).map(date=>call<Workday>("GET","me/workday",{query:{date},signal:control.signal}))).then(rs=>{
+   if(control.signal.aborted)return;const bad=rs.find(r=>!r.ok);
+   setState(bad&&!bad.ok?bad:{ok:true,days:rs.map(r=>r.ok?r.data:{date:"",shifts:[],attendance:[]})});});
+  return()=>control.abort();},[first,tick]);
+ const today=facilityToday(),now=Date.now();
+ const time=(v:string)=>showTime(v,{part:"time"});
+ const wd=(d:string)=>new Date(d+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"short",timeZone:"UTC"});
+ const shifts=state?.ok?uniqueShifts(state.days):[];
+ const next=shifts.filter(s=>Date.parse(s.startsAt)>now).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))[0];
+ const att=state?.ok?state.days.reduce((n,d)=>n+d.attendance.length,0):0;
+ return <section className={p.sheet} aria-labelledby="dp-schedule">
+  <h2 className={cx.why} id="dp-schedule">{T[lang].thisWeek}</h2>
+  <div className={p.weekBar}>
+   <Btn icon={ChevronLeft} label={t.prevWeek} onClick={()=>setOffset(n=>n-1)}>{""}</Btn>
+   <Btn icon={CalendarDays} onClick={()=>setOffset(0)}>{t.thisWeek}</Btn>
+   <Btn icon={ChevronRight} label={t.nextWeek} onClick={()=>setOffset(n=>n+1)}>{""}</Btn>
+   <b>{first?day(first):"—"} – {dates[6]?day(dates[6]):"—"}</b><span className={p.spring}/>
+   <Btn icon={CalendarClock} onClick={onLeave}>{t.requestLeave}</Btn><Btn icon={CalendarClock} why={t.swapWhy}>{t.swap}</Btn>
+   <Btn primary icon={Printer} onClick={()=>window.print()}>{t.printBtn}</Btn>
+  </div>
+  {!state&&<p role="status" className={p.note}>{t.readingWeek}</p>}
+  {state&&!state.ok&&<FailLine failure={state} lang={lang} what={t.weekWhat} onRetry={()=>setTick(n=>n+1)}/>}
+  {state?.ok&&<>
+   <div className={p.figs}>
+    <div><small>{t.hours}</small><b>{shiftHours(shifts)}</b></div><div><small>{t.shiftsN}</small><b>{shifts.length}</b></div>
+    <div><small>{t.attendanceN}</small><b>{att}</b></div><div><small>{t.nextDuty}</small><b>{next?wd(next.startsAt.slice(0,10))+" "+time(next.startsAt):"—"}</b></div>
+   </div>
+   <div className={p.days}>{state.days.map((d,i)=>{const date=dates[i]??"";return <div key={date} className={p.dayCol} data-today={date===today?"":undefined}>
+    <h3>{wd(date)} <span>{day(date)}</span></h3>
+    <div className={p.dayBody}>
+     {d.shifts.length===0?<p className={p.off}>{t.noShift}</p>:d.shifts.map(s=><div key={s.startsAt} className={p.block}>
+      <small>{time(s.startsAt)} – {s.endsAt?time(s.endsAt):t.clockOut}</small><div>{enumLabel(lang,"roster",s.status)}</div></div>)}
+     {d.attendance.map(a=><p key={a.startsAt} className={p.off}>{time(a.startsAt)} – {a.endsAt?time(a.endsAt):t.clockOut} · {a.status==="ON_SITE"?t.onSite:enumLabel(lang,"att",a.status)}</p>)}
+    </div></div>;})}</div>
+   <small className={p.small}>{t.scheduleWhy}</small>
+  </>}
+ </section>;
+}
+
+/* ---------- Leave ---------- */
+type LeaveReq={id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null};
+type Own={linked:boolean;leaveTypes?:{id:string;code:string;paid:boolean}[];balances?:{leaveType:string;paid:boolean;balance:string}[];requests?:LeaveReq[]};
+const LEAVE_TONE:Record<string,Tone>={APPROVED:"ok",REJECTED:"urg",SUBMITTED:"warn"};
+const LEAVE_CODES:Record<Lang,Record<string,string>>={
+ en:{insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",
+  staff_record_not_linked:"Your account is not linked to a staff record yet.",invalid_transition:"Your staff record is not active, so leave cannot be requested."},
+ fr:{insufficient_leave:"Votre solde est insuffisant pour ces jours.",duplicate_record:"Une demande de congé couvre déjà ces dates.",invalid_leave:"Ces dates ne peuvent pas être demandées. Vérifiez-les et qu’elles incluent un jour ouvré.",
+  staff_record_not_linked:"Votre compte n’est pas encore associé à un dossier du personnel.",invalid_transition:"Votre dossier du personnel n’est pas actif : un congé ne peut pas être demandé."}};
+export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(open:boolean)=>void}){
+ const t:W=T[lang];
+ const [state,setState]=useState<Result<Own>|null>(null),[tick,setTick]=useState(0);
+ const reload=useCallback(()=>{setState(null);setTick(n=>n+1);},[]);
+ useEffect(()=>{const c=new AbortController();void call<Own>("GET","me/leave",{signal:c.signal}).then(r=>{if(!c.signal.aborted)setState(r);});return()=>c.abort();},[tick]);
+ const data=state?.ok?state.data:null;
+ const [form,setForm]=useState({type:"",from:"",to:""}),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
+ const key=useRef(newKey());
+ const set=(k:"type"|"from"|"to")=>(e:{target:{value:string}})=>{setForm(f=>({...f,[k]:e.target.value}));key.current=newKey();};
+ async function send(){
+  if(!form.type||!form.from||!form.to||form.to<form.from){setMsg({ok:false,text:t.needs});return;}
+  setBusy(true);setMsg(null);
+  const r=await call("POST","me/leave-requests",{key:key.current,body:{leaveTypeId:form.type,fromDate:form.from,toDate:form.to}});
+  setBusy(false);
+  if(r.ok){key.current=newKey();setForm({type:"",from:"",to:""});setMsg({ok:true,text:t.sent});onAsk(false);reload();}
+  else setMsg({ok:false,text:LEAVE_CODES[lang][r.code]??(lang==="fr"?"La demande de congé n’a pas été envoyée. Réessayez.":"The leave request was not sent. Try again.")});
+ }
+ return <Sheet icon={CalendarClock} title={t.leaveTitle} id="dp-leave" actions={<Btn primary icon={Send} onClick={()=>onAsk(true)} why={data&&!data.linked?t.unlinked:null}>{t.requestLeave}</Btn>}>
+  {msg?.ok&&<p role="status" className={p.note}>{msg.text}</p>}
+  {!state&&<p role="status" className={p.note}>…</p>}
+  {state&&!state.ok&&<FailLine failure={state} lang={lang} what={t.leaveWhat} onRetry={reload}/>}
+  {data&&!data.linked&&<p className={p.note}>{t.unlinked}</p>}
+  {data?.linked&&<>
+   <Table lang={lang} caption={t.leaveTitle} empty={(data.requests??[]).length===0} cols={[{icon:FileText,label:t.type},{icon:CalendarDays,label:t.from},{icon:CalendarDays,label:t.to},{icon:Clock,label:t.days},{icon:BadgeCheck,label:t.state}]}>
+    {(data.requests??[]).map(r=><tr key={r.id}><td>{r.leaveType}{r.decisionNote?<small className={p.small}>{t.note}: {r.decisionNote}</small>:null}</td><td>{day(r.fromDate)}</td><td>{day(r.toDate)}</td><td>{String(r.days)}</td>
+     <td><Pill tone={LEAVE_TONE[r.status]??"grey"}>{enumLabel(lang,"leave",r.status)}</Pill></td></tr>)}
+   </Table>
+   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance:t.unpaid})}</small>)}
+   <small className={p.small}>{t.leaveNote}</small>
+  </>}
+  {asking&&data?.linked&&<Drawer title={t.requestLeave} onClose={()=>onAsk(false)} lang={lang}>
+   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
+    <div className={cx.full}><Field label={t.leaveType} id="dp-lv-type"><select id="dp-lv-type" className={cx.in} value={form.type} onChange={set("type")} required>
+     <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field></div>
+    <Field label={t.firstDay} id="dp-lv-from"><input id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
+    <Field label={t.lastDay} id="dp-lv-to"><input id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
+    {msg&&!msg.ok&&<p role="alert" className={cx.full}>{msg.text}</p>}
+    <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>onAsk(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Send} busy={busy}>{t.send}</Btn></Acts></div>
+   </form>
+  </Drawer>}
+ </Sheet>;
+}
+
+/* ---------- My pay ---------- */
+export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
+ const t:W=T[lang];
+ const [on,setOn]=useState(false);
+ const c=pay?.contract;
+ return <div className={p.stack}>
+  <Sheet icon={Wallet} title={t.payTitle} id="dp-pay">
+   <div className={p.payBar} data-on={on?"":undefined} role="status">{on?<Eye aria-hidden="true"/>:<Lock aria-hidden="true"/>}<span>{on?t.shown:t.hidden}</span>
+    <Btn primary={!on} icon={on?EyeOff:Eye} onClick={()=>setOn(v=>!v)}>{on?t.hide:t.show}</Btn></div>
+   {c?<>
+    <div className={p.payTiles}>
+     <div><small>{t.base}</small><b>{shownAmount(c.baseAmount,lang,on)} {c.currency}</b></div>
+     <div><small>{t.basis}</small><b>{label(c.payBasis,lang)}</b></div>
+     <div><small>{t.paidTo}</small><b>{pay?.accountMask?(on?pay.accountMask:HIDDEN_AMOUNT):t.noAccount}</b></div>
+    </div>
+    <Facts rows={[[t.employer,c.employerCode],[t.effective,day(c.effectiveFrom)],[t.until,c.effectiveTo?day(c.effectiveTo):"—"]]}/>
+   </>:<p>{t.noContract}</p>}
+  </Sheet>
+  <Sheet icon={FileText} title={t.payslips} id="dp-payslips"><p className={p.note}>{t.payslipsWhy}</p></Sheet>
+ </div>;
+}
+
+/* ---------- Licence & qualifications ---------- */
+const EMPTY={kind:"LICENCE",title:"",number:"",issuer:"",issuedOn:"",expiresOn:"",documentRef:""};
+const CRED_TONE:Record<string,Tone>={VERIFIED:"ok",PENDING:"warn",REJECTED:"urg",WITHDRAWN:"grey"};
+export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];onDone:(message:string)=>()=>void}){
+ const t:W=T[lang];
+ const [adding,setAdding]=useState(false),[draft,setDraft]=useState(EMPTY),[checked,setChecked]=useState(false);
+ const add=useSubmit(),withdraw=useSubmit();
+ const needsNumber=draft.kind==="LICENCE"||draft.kind==="REGISTRATION",needsIssuer=draft.kind!=="SPECIALITY";
+ const set=(k:keyof typeof EMPTY)=>(e:{target:{value:string}})=>setDraft(d=>({...d,[k]:e.target.value}));
+ const err=(req:boolean,v:string)=>checked&&req&&!v.trim()?<span role="alert" className={p.small}>{t.required}</span>:null;
+ const submit=()=>{setChecked(true);
+  if(!draft.title.trim()||needsNumber&&!draft.number.trim()||needsIssuer&&!draft.issuer.trim())return;
+  void add.send("me/credentials",{...draft,issuedOn:draft.issuedOn||null,expiresOn:draft.expiresOn||null},()=>{setDraft(EMPTY);setChecked(false);setAdding(false);onDone(T[lang].added)();});};
+ const shown=items.filter(c=>c.status!=="WITHDRAWN");
+ return <div className={p.grid}>
+  <Sheet icon={BadgeCheck} title={t.licTitle} id="dp-licence" actions={<Btn icon={Plus} onClick={()=>setAdding(true)}>{t.add}</Btn>}>
+   {shown.length===0?<p>{t.noCreds}</p>:<Facts rows={shown.map(c=>[(KIND_LABEL[c.kind]?.[lang]??c.kind)+" · "+c.title,<>
+    {[c.number,c.issuer].filter(Boolean).join(" · ")}{c.expiresOn?" · "+t.expiresOn+" "+day(c.expiresOn):""}{" "}
+    <Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
+    {c.decisionNote&&<small className={p.small}>{c.decisionNote}</small>}
+    {" "}<Btn icon={Trash2} busy={withdraw.busy} onClick={()=>void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""))}>{t.withdraw}</Btn>
+   </>] as [string,ReactNode])}/>}
+   {withdraw.failure&&<p role="alert" className={p.note}>{errorText(withdraw.failure,lang)}</p>}
+   <small className={p.small}>{t.credNote}</small>
+  </Sheet>
+  <Sheet icon={MapPin} title={t.training} id="dp-training"><p className={p.note}>{t.trainingWhy}</p></Sheet>
+  {adding&&<Drawer title={t.addTitle} onClose={()=>setAdding(false)} lang={lang}>
+   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
+    <Field label={t.kind+" *"} id="dp-cr-kind"><select id="dp-cr-kind" className={cx.in} value={draft.kind} onChange={set("kind")}>{Object.entries(KIND_LABEL).map(([k,v])=><option key={k} value={k}>{v[lang]}</option>)}</select></Field>
+    <Field label={t.title+" *"} id="dp-cr-title"><input id="dp-cr-title" className={cx.in} maxLength={160} value={draft.title} onChange={set("title")}/>{err(true,draft.title)}</Field>
+    <Field label={t.number+(needsNumber?" *":"")} id="dp-cr-num"><input id="dp-cr-num" className={cx.in} maxLength={80} value={draft.number} onChange={set("number")}/>{err(needsNumber,draft.number)}</Field>
+    <Field label={t.issuer+(needsIssuer?" *":"")} id="dp-cr-iss"><input id="dp-cr-iss" className={cx.in} maxLength={160} value={draft.issuer} onChange={set("issuer")}/>{err(needsIssuer,draft.issuer)}</Field>
+    <Field label={t.issuedOn} id="dp-cr-on"><input id="dp-cr-on" type="date" className={cx.in} value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
+    <Field label={t.expiresOn} id="dp-cr-exp"><input id="dp-cr-exp" type="date" className={cx.in} min={draft.issuedOn||undefined} value={draft.expiresOn} onChange={set("expiresOn")}/></Field>
+    <div className={cx.full}><Field label={t.docRef} id="dp-cr-doc"><input id="dp-cr-doc" className={cx.in} maxLength={120} value={draft.documentRef} onChange={set("documentRef")}/></Field></div>
+    {add.failure&&<p role="alert" className={cx.full}>{errorText(add.failure,lang)}</p>}
+    <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>setAdding(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Plus} busy={add.busy}>{t.save}</Btn></Acts></div>
+   </form>
+  </Drawer>}
+ </div>;
+}

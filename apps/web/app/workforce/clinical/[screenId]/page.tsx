@@ -108,21 +108,25 @@ const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/
 const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
 const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
 const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
-// The doctor's drawn pages (2-doctor.html, 13 Dec 2026): each one is shown first, the existing screen stays as the second tab.
-const DoctorPatientQueuePage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientQueuePage").then(m=>m.PatientQueuePage));
-const DoctorAppointmentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/AppointmentsPage").then(m=>m.AppointmentsPage));
-const DoctorFollowUpsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/FollowUpsPage").then(m=>m.FollowUpsPage));
-const DoctorInpatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/InpatientsPage").then(m=>m.InpatientsPage));
+// Nurse "Patients" (3-nurse.html) and the doctor's Referrals page (clinical pages agent) keep their components.
 const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
 const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
-const DoctorWorkdayPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/WorkdayPage").then(m=>m.WorkdayPage));
-const DoctorTasksPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TasksPage").then(m=>m.TasksPage));
-const DoctorTeamPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/TeamPage").then(m=>m.TeamPage));
-const DoctorReportsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReportsPage").then(m=>m.ReportsPage));
-const DoctorHandoverPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HandoverPage").then(m=>m.HandoverPage));
-const DoctorIncidentsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/IncidentsPage").then(m=>m.IncidentsPage));
-const DoctorHelpPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/HelpPage").then(m=>m.HelpPage));
-const DoctorNotificationsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/NotificationsPage").then(m=>m.NotificationsPage));
+// doctor-total-replacement (13 Dec 2026, owner: "a total swap ... delete all the old UI"): the doctor's drawn pages (2-doctor.html, components/dashboards/doctor/drawn).
+const DoctorPatientQueue=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatientQueue").then(m=>m.DoctorPatientQueue));
+const DoctorAppointments=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorAppointments").then(m=>m.DoctorAppointments));
+const DoctorFollowUps=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorFollowUps").then(m=>m.DoctorFollowUps));
+const DoctorInpatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorInpatients").then(m=>m.DoctorInpatients));
+const DoctorPatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatients").then(m=>m.DoctorPatients));
+const DoctorWorkday=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorWorkday").then(m=>m.DoctorWorkday));
+const DoctorTasks=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTasks").then(m=>m.DoctorTasks));
+const DoctorTeam=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTeam").then(m=>m.DoctorTeam));
+const DoctorReports=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorReports").then(m=>m.DoctorReports));
+const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHandover").then(m=>m.DoctorHandover));
+const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
+const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
+const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
+const DoctorStockRequests=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorStockRequests").then(m=>m.DoctorStockRequests));
+// end doctor-total-replacement imports
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
 const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
 const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
@@ -254,29 +258,28 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  const physician=PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??"");
  const access=shellState.statuses[screen.module];
  if(access==="role"||access==="off")redirect("/workforce?refused=1");
- // A doctor (R01, R03, R04) opening one of these from the menu sees the drawn page first and the existing screen as the second tab (DrawnFirst);
- // a patient handed over or any query string opens the existing screen itself, so nothing that exists today disappears.
- const doctorPages:Record<string,{drawn:ReactNode;existing:ReactNode;en:string;fr:string}>={
-  "M03-S01":{drawn:<DoctorPatientQueuePage/>,existing:<TriageQueueWorkspace/>,en:"Patient queue",fr:"File des patients"},
-  "M02-S01":{drawn:<DoctorAppointmentsPage/>,existing:<SchedulingWorkbench screen={"M02-S01" as SchedulingScreen}/>,en:"Appointments",fr:"Rendez-vous"},
-  "M02-S04":{drawn:<DoctorFollowUpsPage/>,existing:<SchedulingWorkbench screen={"M02-S04" as SchedulingScreen}/>,en:"Follow-ups",fr:"Suivis"},
-  "M04-S02":{drawn:<DoctorInpatientsPage/>,existing:<EncounterOverview/>,en:"Inpatients",fr:"Patients hospitalisés"},
-  "M04-S04":{drawn:<DoctorInpatientsPage initialTab="beds"/>,existing:<BedBoard screen={"M04-S04" as BedScreen}/>,en:"Ward & beds",fr:"Service et lits"},
-  "M01-S01":{drawn:<DoctorPatientsPage/>,existing:<PatientIdentityPanel screen="M01-S01"/>,en:"Patients",fr:"Patients"},
-  "M16-S01":{drawn:<DoctorReferralsPage/>,existing:<ReferralWorkbench screen={"M16-S01" as ReferralScreen}/>,en:"Referrals",fr:"Références"},
-  "G-S04":{drawn:<DoctorWorkdayPage/>,existing:<SharedOps001Workspace screenId={"G-S04" as Ops001Screen}/>,en:"My workday",fr:"Ma journée"},
-  "M10-S03":{drawn:<DoctorTasksPage/>,existing:<NursingWorkbench screen={"M10-S03" as NursingScreen}/>,en:"Tasks",fr:"Tâches"},
-  "M24-S03":{drawn:<DoctorTeamPage/>,existing:<Roster/>,en:"Team & roster",fr:"Équipe et planning"},
-  "M28-S04":{drawn:<DoctorReportsPage/>,existing:<Reports/>,en:"My reports",fr:"Mes rapports"},
-  "M10-S04":{drawn:<DoctorHandoverPage/>,existing:<NursingWorkbench screen={"M10-S04" as NursingScreen}/>,en:"Handover",fr:"Transmissions"},
-  "M40-S02":{drawn:<DoctorIncidentsPage/>,existing:<Incidents/>,en:"Incidents",fr:"Incidents"},
-  "G-S11":{drawn:<DoctorHelpPage/>,existing:<HelpAndSafeNavigation mode="help"/>,en:"Help",fr:"Aide"},
-  "M37-S01":{drawn:<DoctorNotificationsPage/>,existing:<NotificationWorkbench screen={"M37-S01" as NotificationScreen}/>,en:"Notifications",fr:"Notifications"},
+ // doctor-total-replacement (13 Dec 2026, owner): a doctor (R01, R03, R04) sees only the drawn screen of 2-doctor.html on these addresses: no second
+ // tab, no old screen. Each address opens the drawn page of the menu item it belongs to, on the drawn screen, tab or "Other ... screens" it names.
+ // The access check above still runs first; the server re-authorises every read and command.
+ const doctorDrawn:Record<string,ReactNode>={
+  "M03-S01":<DoctorPatientQueue/>,"M03-S05":<DoctorPatientQueue initialSub={1}/>,"M04-S01":<DoctorPatientQueue initialSub={2}/>,
+  "M03-S02":<DoctorPatientQueue initialSub={3}/>,"M03-S03":<DoctorPatientQueue initialSub={4}/>,"M03-S04":<DoctorPatientQueue initialSub={5}/>,
+  "M02-S01":<DoctorAppointments/>,"M02-S03":<DoctorAppointments initialSub={1}/>,
+  "M02-S04":<DoctorFollowUps/>,"M16-S05":<DoctorFollowUps/>,"M04-S06":<DoctorFollowUps initialSub={1}/>,"M04-S07":<DoctorFollowUps initialSub={2}/>,
+  "M04-S02":<DoctorInpatients/>,"M04-S04":<DoctorInpatients initialTab="beds"/>,"M04-S03":<DoctorInpatients initialSub={3}/>,"M04-S05":<DoctorInpatients initialSub={4}/>,
+  "M01-S01":<DoctorPatients/>,
+  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,
+  "M10-S03":<DoctorTasks/>,"M10-S02":<DoctorTasks/>,"M10-S05":<DoctorTasks/>,
+  "M24-S03":<DoctorTeam/>,"M24-S01":<DoctorTeam initialTab="all"/>,"M24-S04":<DoctorTeam initialTab="cover"/>,
+  "M28-S04":<DoctorReports/>,"M28-S05":<DoctorReports/>,
+  "M10-S04":<DoctorHandover/>,"M16-S04":<DoctorHandover/>,
+  "M40-S02":<DoctorIncidents/>,"G-S11":<DoctorHelp/>,"M22-S03":<DoctorStockRequests/>,
  };
  // Receptionist (R08, 4-reception.html): the bell opens the drawn Notifications page alone; her drawing replaces the old notification screen.
- if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotificationsPage/>;
- const doctorPage=physician?doctorPages[screenId]:undefined;
- if(doctorPage)return <DrawnFirst drawn={doctorPage.drawn} existing={doctorPage.existing} drawnLabel={{en:doctorPage.en,fr:doctorPage.fr}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
+ if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotifications/>;
+ const doctorScreen=physician?doctorDrawn[screenId]:undefined;
+ if(doctorScreen)return doctorScreen;
+ // end doctor-total-replacement block
  // Nurse "Patients" (3-nurse.html): the drawn patient search first, without Register patient and charts; the existing identity screen stays the second tab.
  if(nurse&&screenId==="M01-S01")return <DrawnFirst drawn={<DoctorPatientsPage role="nurse"/>} existing={<PatientIdentityPanel screen="M01-S01"/>} drawnLabel={{en:"Patients",fr:"Patients"}} existingLabel={{en:screenLabel(screenId,"en"),fr:screenLabel(screenId,"fr")}}/>;
  // Use the already registered canonical 261 URLs. No duplicate application screens.
@@ -307,10 +310,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  // A doctor's encounter worklist opens on My patients (and Patients to attend, ?list=needs from the home's "View all"); others keep the worklist alone.
- if(screenId==="M04-S01")return physician?<TabbedScreenStack tabs={[
-  {id:"mine",labelEn:"My patients",labelFr:"Mes patients",content:<DoctorWorklists state={shellState}/>},
-  {id:"worklist",labelEn:screenLabel("M04-S01","en"),labelFr:screenLabel("M04-S01","fr"),content:<EncounterWorklist/>},
- ]}/>:<EncounterWorklist/>;
+ // doctor-total-replacement: a doctor gets the drawn Encounter worklist screen above; everyone else keeps the worklist.
+ if(screenId==="M04-S01")return <EncounterWorklist/>;
  if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
  if(screenId==="M04-S07")return <DischargeAuthorityWorkbench/>;

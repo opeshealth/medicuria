@@ -1,0 +1,91 @@
+"use client";
+/**
+ * Appointments, exactly as drawn (2-doctor.html, menu "Appointments", 13 Dec 2026): Book appointment, the four tiles (Booked, Arrived,
+ * Completed, Free times), the seven day buttons ("Fri 4 Dec · n booked"), the tabs Day / List and the diary (time, then the patient with
+ * the purpose and the state, or "Free — book this time"); a patient opens the appointment detail (drawn generic screen).
+ *
+ * Read: the scheduling service's appointments over the seven drawn days (/api/scheduling/proxy/appointments/day, at most 100). Free times and
+ * the purpose of a visit are not sent by the service: drawn with the reason. Booking from here has no service yet: drawn, disabled.
+ */
+import {useMemo,useState} from "react";
+import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,User} from "lucide-react";
+import {facilityDay} from "../../../../lib/facility-format";
+import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {useJsonRead} from "../DrawnMore";
+import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
+import {Btn,Card,Head,Ic,Page,Panel,PatientWho,Pill,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,type Lang,type Tone} from "./Kit";
+
+type Appt={id:string;patientId:string|null;status:string;startsAt:string};
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function parseAppointments(body:unknown):Appt[]|null{
+ const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
+ if(!items)return null;
+ return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object").filter(r=>typeof r.appointmentId==="string"&&typeof r.startsAt==="string"&&Number.isFinite(Date.parse(r.startsAt as string)))
+  .map(r=>({id:String(r.appointmentId),patientId:typeof r.patientRef==="string"&&UUID.test(r.patientRef)?r.patientRef.toLowerCase():null,status:String(r.status??"").toUpperCase(),startsAt:String(r.startsAt)}));
+}
+const TEXT={
+ en:{title:"Appointments",line:"Your clinic diary. Click a patient for details, or a free time to book.",book:"Book appointment",tiles:"Appointments",booked:"Booked",arrived:"Arrived",completed:"Completed",
+  free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",requested:"Booked",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
+  what:"the appointments",noFree:"Not connected yet: the scheduling service does not send free times.",noBook:"Not connected yet: booking from this page has no service.",none:"No appointment on this day.",open:"Open"},
+ fr:{title:"Rendez-vous",line:"Votre agenda de consultation. Cliquez sur un patient pour le détail, ou sur un créneau libre pour réserver.",book:"Prendre un rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
+  free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",requested:"Réservé",withDoctor:"Avec le médecin",cancelled:"Annulé",missed:"Absent",
+  what:"les rendez-vous",noFree:"Pas encore relié : le service des rendez-vous n’envoie pas les créneaux libres.",noBook:"Pas encore relié : réserver depuis cette page n’a pas de service.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir"},
+} as const;
+const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
+export const APPOINTMENT_SCREENS:readonly GenericScreen[]=[
+ {en:"Appointment calendar",fr:"Agenda des rendez-vous",lineEn:"Your clinic today",lineFr:"Votre consultation du jour",icon:CalendarDays},
+ {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays,form:{submitEn:"Save",submitFr:"Enregistrer",fields:[
+  {en:"Patient",fr:"Patient"},{en:"Date",fr:"Date"},{en:"Time",fr:"Heure"},{en:"Purpose",fr:"Motif"},{en:"Action",fr:"Action",options:["Keep","Move","Cancel"]},{en:"Reason",fr:"Raison",area:true}]}},
+];
+function stateOf(status:string,t:(typeof TEXT)[Lang]):{word:string;tone:Tone}{
+ if(status==="ARRIVED")return {word:t.arrived,tone:"rou"};
+ if(status==="FULFILLED")return {word:t.completed,tone:"ok"};
+ if(status==="CANCELLED")return {word:t.cancelled,tone:"grey"};
+ if(status==="NO_SHOW")return {word:t.missed,tone:"urg"};
+ return {word:t.requested,tone:"rou"};
+}
+const live=(a:Appt)=>a.status!=="CANCELLED";
+
+export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
+ const hospital=useFacilityProfile();
+ const lang=useLang(asked),t=TEXT[lang];
+ const zone=hospital.timeZone??null;
+ const [sub,setSub]=useState(initialSub);
+ const days=useMemo(()=>{const now=new Date(),out:{key:string;date:Date}[]=[];for(let i=0;i<7;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,12);out.push({key:facilityDay(d,zone),date:d});}return out;},[zone]);
+ const url=useMemo(()=>{const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+7);
+  return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(from.toISOString())+"&to="+encodeURIComponent(to.toISOString())+"&limit=100";},[]);
+ const read=useJsonRead<Appt[]>(url,parseAppointments);
+ const all=useMemo(()=>(read.data??[]).slice().sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)),[read.data]);
+ const [chosen,setChosen]=useState(0),[view,setView]=useState<"day"|"list">("day");
+ const dayKey=days[chosen]?.key??"";
+ const onDay=all.filter(a=>facilityDay(a.startsAt,zone)===dayKey);
+ const who=usePatientIdentities(all.map(a=>a.patientId).filter((x):x is string=>!!x));
+ const ready=read.phase==="ready";
+ const n=(f:(a:Appt)=>boolean)=>ready?onDay.filter(f).length:null;
+ const label=(d:{date:Date})=>DAYS[lang][d.date.getDay()]+" "+dayWords(facilityDay(d.date,zone),lang,false);
+ const shown=view==="day"?onDay:all;
+ if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}/><div className={cx.end}/></Page>;
+ return <Page data-drawn-doctor="appointments">
+  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<Btn primary icon={CalendarPlus} why={t.noBook}>{t.book}</Btn>}/>
+  <Tiles label={t.tiles} items={[
+   {key:"booked",icon:CalendarCheck,label:t.booked,value:n(a=>live(a)),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(a=>a.status==="ARRIVED"),why:t.what},
+   {key:"completed",icon:CircleCheck,label:t.completed,value:n(a=>a.status==="FULFILLED"),why:t.what},{key:"free",icon:CalendarDays,label:t.free,value:null,why:t.noFree}]}/>
+  <ul className={cx.week} aria-label={t.week}>{days.map((d,i)=><li key={d.key}><button type="button" className={cx.dayBtn} aria-pressed={i===chosen} onClick={()=>setChosen(i)}>
+   <b><Ic icon={CalendarDays}/> {label(d)}</b><small>{ready?fill(t.nBooked,{n:all.filter(a=>live(a)&&facilityDay(a.startsAt,zone)===d.key).length}):"—"}</small></button></li>)}</ul>
+  <Tabs idPrefix="ap" label={t.view} active={view} onChange={setView} tabs={[{key:"day",label:t.day,icon:CalendarDays},{key:"list",label:t.list,icon:LayoutDashboard}]}/>
+  <Panel idPrefix="ap" active={view}>
+   <Card icon={CalendarClock} title={view==="day"&&days[chosen]?label(days[chosen]):t.list} id="ap-day-h">
+    <Unread phase={read.phase} lang={lang} what={t.what}/>
+    {ready&&(shown.length===0?<p className={cx.empty}>{t.none}</p>:
+     <ol className={cx.lines}>{shown.map(a=>{const st=stateOf(a.status,t),time=showTime(a.startsAt,view==="day"?{part:"time"}:{});
+      return <li key={a.id} className={cx.line}><b>{time}</b>
+       <button type="button" className={cx.slot} onClick={()=>setSub(1)} aria-label={t.open+": "+time}><Ic icon={User}/><span>{a.patientId?<PatientWho who={who[a.patientId]} lang={lang}/>:"—"}</span><Pill tone={st.tone}>{st.word}</Pill><Ic icon={ChevronRight}/></button></li>;})}</ol>)}
+    <p className={cx.why}>{t.noFree}</p>
+   </Card>
+  </Panel>
+  <div className={cx.end}/>
+  <span hidden><List/></span>
+ </Page>;
+}
+export default DoctorAppointments;

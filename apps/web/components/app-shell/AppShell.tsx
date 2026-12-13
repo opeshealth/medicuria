@@ -77,7 +77,8 @@ type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospital
 type DrawnMenu={home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[];
  /* total-reception: a drawn role whose drawing replaces every old page. "replaces" sends an old page of this role to its drawn page ("*" for any other
   * catalogued page, unless "keep" lists it); "allAreas":false takes the All work areas item away. Server permissions are unchanged. */
- replaces?:Record<string,string>;keep?:string[];allAreas?:boolean};
+ replaces?:Record<string,string>;keep?:string[];allAreas?:boolean;
+ /* doctor-total-replacement: a role whose drawing is its whole UI: no All work areas. */total?:boolean};
 const DRAWN=(roleNav as unknown as {drawn?:Record<string,DrawnMenu|string>}).drawn??{};
 const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;const own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];return own&&typeof own==="object"?own:null;};
 /** The drawings' Tabler icons drawn with their Lucide counterparts (Lucide only, one stroke width). */
@@ -542,6 +543,11 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  };
  const lockRef=useRef(lockScreen);
  lockRef.current=lockScreen;
+ // total-doctor-pages: the drawn doctor profile's own "Lock screen" and "Sign out" buttons ask the shell, which owns both actions.
+ const signOutRef=useRef<()=>Promise<void>>(async()=>{});
+ useEffect(()=>{const lock=()=>void lockRef.current(),out=()=>void signOutRef.current();
+  window.addEventListener("medicuria:lock-request",lock);window.addEventListener("medicuria:sign-out-request",out);
+  return()=>{window.removeEventListener("medicuria:lock-request",lock);window.removeEventListener("medicuria:sign-out-request",out);};},[]);
  // Idle lock after the hospital's minutes without use; only while signed in, unlocked and with the PIN lock available.
  const idleMs=state.signedIn&&!locked&&lockSettings?idleDelay(lockSettings.idleMinutes):null;
  useEffect(()=>{
@@ -560,6 +566,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   }catch{/* reported below */}
   setSignOutError(true);
  };
+ signOutRef.current=signOut;
  // Workforce / Platform switch: in the profile menu for a signed-in user, in the bar otherwise.
  const workforceHome=shell==="workforce"?home:"/workforce";
  const spaces=<nav className={styles.spaces} aria-label={t.spaces}>
@@ -568,7 +575,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  </nav>;
  const showAreas=drawn?allAreasOpen&&drawn.allAreas!==false:!useRoleMenu||allAreasOpen;
  // Pages the drawn sidebar does not list stay reachable: All work areas (account menu) opens the work areas under the drawn menu; search finds them too.
- const canListAreas=workAreas.length>0||programmes&&roleArea!=="programmes";
+ // doctor-total-replacement (13 Dec 2026, owner): a drawn menu marked total is the role's whole UI, so it never lists the work areas the drawing lacks.
+ const canListAreas=!drawn?.total&&(workAreas.length>0||programmes&&roleArea!=="programmes");
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
