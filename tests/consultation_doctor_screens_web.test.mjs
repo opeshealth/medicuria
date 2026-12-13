@@ -106,7 +106,7 @@ test("the queue's sheet wins over the list pattern, never cuts a word, and lays 
  assert.match(sheet,/table\.table tbody td\{vertical-align:middle;overflow-wrap:break-word\}/);
  assert.match(sheet,/table\.table tbody td\[data-action\]\{inline-size:auto;white-space:normal\}/);
  assert.match(sheet,/\.zone\{[^}]*container-type:inline-size\}/);
- assert.match(sheet,/@container \(max-width:54rem\)/);
+ assert.match(sheet,/@container \(max-width:40rem\)/);
  assert.doesNotMatch(sheet,/min-width:1200px|text-overflow:ellipsis|overflow-wrap:(?:normal|anywhere)/);
  assert.doesNotMatch(sheet,/box-shadow|gradient/,"flat");
  // The only hover rules keep or remove the list pattern's row tint; a touch screen gets none.

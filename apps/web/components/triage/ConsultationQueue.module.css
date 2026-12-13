@@ -52,7 +52,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 
 /* Not enough room for five columns with their full words (about 850px in French): every patient becomes a labelled card
    (the list pattern's phone layout, applied by the room available). */
-@container (max-width:54rem){
+@container (max-width:40rem){
  .zone table.table,.zone table.table tbody,.zone table.table tbody tr,.zone table.table tbody td{display:block}
  .zone table.table{margin-block:0}
  .zone table.table thead{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:clip;white-space:nowrap}
@@ -67,7 +67,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 }
 /* Between a phone and a full table (a tablet, or a laptop beside the sidebar): the card keeps the name on top, sets waiting time,
    priority and status side by side with their labels above, and the actions on one line under them. */
-@container (min-width:30.01rem) and (max-width:54rem){
+@container (min-width:30.01rem) and (max-width:40rem){
  .zone table.table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--space-1);align-items:start}
  .zone table.table tbody tr td,.zone table.table tbody tr td:first-child,.zone table.table tbody tr td:last-child{grid-template-columns:minmax(0,1fr);gap:var(--space-1);align-content:start;align-items:start}
  .zone table.table tbody tr td[data-primary],.zone table.table tbody tr td[data-action]{grid-column:1/-1}

@@ -9,7 +9,7 @@
 @media(min-width:1200px){.grid>[data-span="4"]{grid-column:span 4}.grid>[data-span="3"]{grid-column:span 3}.grid>[data-span="8"]{grid-column:span 8}}
 /* Phones: one column. Twelve tracks with their gaps need 264px before any content, which pushes a 320px page sideways. */
 @media(max-width:767px){.grid{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.grid>*{grid-column:1/-1}}
-.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--space-9) * 3)),1fr));gap:var(--card-gap);min-width:0}
+.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9) * 3)),1fr));gap:var(--card-gap);min-width:0}
 /* CSS-11: one tile per row on phones; two from 600 px (small tablets) to 767 px. */
 @media(max-width:767px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}}
 @media(max-width:599px){.tiles{grid-template-columns:minmax(0,1fr)}}
