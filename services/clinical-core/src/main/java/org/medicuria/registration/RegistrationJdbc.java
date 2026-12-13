@@ -6,9 +6,11 @@ import java.sql.*;import java.time.*;import java.util.*;
 /** P05-B0005/P05-B0006. One explicit DB transaction: patient, demographics, audit, outbox and command claim. TEST seam, not deployed. */
 final class RegistrationJdbc {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
- /** SEX_REQUIRED: no administrative sex was given while the facility's workflowRules.registration.sex_required is on; nothing was written. */
- public enum State { COMMITTED, REJECTED, UNAVAILABLE, SEX_REQUIRED }
- public record Result(State state, UUID patientId){public Result{if((state==State.COMMITTED)!=(patientId!=null))throw new IllegalArgumentException("State mismatch");}}
+ /** SEX_REQUIRED: no administrative sex was given while the facility's workflowRules.registration.sex_required is on; nothing was written.
+  * REPLAYED: this command id already registered a patient with the same details (a retry after a lost reply); nothing new was written and
+  * the patient first created is returned. CONFLICT: this command id already registered a patient with different details; nothing was written. */
+ public enum State { COMMITTED, REPLAYED, CONFLICT, REJECTED, UNAVAILABLE, SEX_REQUIRED }
+ public record Result(State state, UUID patientId){public Result{if((state==State.COMMITTED||state==State.REPLAYED)!=(patientId!=null))throw new IllegalArgumentException("State mismatch");}}
  private final Connections connections;
  public RegistrationJdbc(Connections connections){this.connections=Objects.requireNonNull(connections);}
  private static int exec(Connection c,String sql,Object... binds) throws SQLException {
@@ -29,6 +31,18 @@ final class RegistrationJdbc {
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())return new Result(State.UNAVAILABLE,null);
    try{
+    // A command id is claimed once per facility. A repeat with the same fingerprint answers with the patient it first created, so a retry
+    // after a lost reply neither fails nor makes a second patient; the same id with different details is refused.
+    try(PreparedStatement s=c.prepareStatement("SELECT patient_id,fingerprint_hmac FROM patient_registration_command_claim WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+     s.setQueryTimeout(5);s.setObject(1,actor.tenantId());s.setObject(2,actor.facilityId());s.setObject(3,command.commandId());
+     try(ResultSet r=s.executeQuery()){
+      if(r.next()){
+       UUID earlier=r.getObject(1,UUID.class);byte[] seen=r.getBytes(2);
+       try{c.rollback();}catch(SQLException ignored){}
+       return earlier!=null&&seen!=null&&java.security.MessageDigest.isEqual(seen,command.fingerprintHmac())?new Result(State.REPLAYED,earlier):new Result(State.CONFLICT,null);
+      }
+     }
+    }
     // Standard registration records male or female (owner decision 2026-12-13). The facility setting is read in this transaction, so a change applies
     // to the next registration; a setting that cannot be read fails the registration rather than switching the requirement off.
     if(command.draft().administrativeSex()==null&&WorkflowRules.on(c,actor,WorkflowRule.REGISTRATION_SEX_REQUIRED)){

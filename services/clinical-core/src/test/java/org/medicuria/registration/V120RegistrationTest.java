@@ -7,18 +7,20 @@ public final class V120RegistrationTest {
  static Object def(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}
  @SuppressWarnings("unchecked")static <T>T proxy(Class<T> t,InvocationHandler h){return (T)Proxy.newProxyInstance(t.getClassLoader(),new Class<?>[]{t},h);}
  static class FakeDb {
-  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;List<String> sql=new ArrayList<>();
+  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;UUID claimedPatient=null;byte[] claimedFingerprint=null;List<String> sql=new ArrayList<>();
   Connection open(){return proxy(Connection.class,(self,m,a)->switch(m.getName()){
    case "getAutoCommit"->auto;case "isReadOnly"->readOnly;
-   case "prepareStatement"->{sql.add((String)a[0]);yield statement();}
+   case "prepareStatement"->{sql.add((String)a[0]);yield statement((String)a[0]);}
    case "commit"->{if(failCommit)throw new SQLException("commit");committed=true;yield null;}
    case "rollback"->{rolled=true;yield null;}case "close"->{closed=true;yield null;}
    default->def(m.getReturnType());});}
-  PreparedStatement statement(){return proxy(PreparedStatement.class,(self,m,a)->switch(m.getName()){
+  PreparedStatement statement(String q){return proxy(PreparedStatement.class,(self,m,a)->switch(m.getName()){
    case "setObject","setString","setTimestamp","setDate","setBytes","setQueryTimeout","close"->null;
    case "executeUpdate"->{count++;if(count==failAt)throw new SQLException("injected write failure");yield 1;}
-   case "executeQuery"->rule();
+   case "executeQuery"->q.contains("patient_registration_command_claim")?claim():rule();
    default->def(m.getReturnType());});}
+  /** An earlier claim of the same command id (none unless the test sets one). */
+  ResultSet claim(){boolean[] read={false};return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->{boolean has=claimedPatient!=null&&!read[0];read[0]=true;yield has;}case "getObject"->claimedPatient;case "getBytes"->claimedFingerprint.clone();default->def(m.getReturnType());});}
   /** The facility rule registration.sex_required as SELECT clinical_workflow_rule_on(...) answers it. */
   ResultSet rule(){return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->true;case "getBoolean"->sexRequired;default->def(m.getReturnType());});}
  }
@@ -62,6 +64,14 @@ public final class V120RegistrationTest {
   FakeDb commit=new FakeDb();commit.failCommit=true;ok(new RegistrationJdbc(commit::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&commit.rolled);
   FakeDb auto=new FakeDb();auto.auto=true;ok(new RegistrationJdbc(auto::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&!auto.committed);
   FakeDb readOnly=new FakeDb();readOnly.readOnly=true;ok(new RegistrationJdbc(readOnly::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&!readOnly.committed);
+  // A repeated command (a retry after a lost reply) answers with the patient it first created and writes nothing; the same command id
+  // with different details is a conflict, never a second patient.
+  FakeDb again=new FakeDb();UUID first=UUID.randomUUID();again.claimedPatient=first;again.claimedFingerprint=cmd.fingerprintHmac();
+  var replay=new RegistrationJdbc(again::open).create(actor,cmd,true,true,true,false,now);
+  ok(replay.state()==RegistrationJdbc.State.REPLAYED&&first.equals(replay.patientId())&&again.count==0&&!again.committed&&again.closed);
+  FakeDb reused=new FakeDb();reused.claimedPatient=first;reused.claimedFingerprint=new byte[32];reused.claimedFingerprint[0]=1;
+  var conflict=new RegistrationJdbc(reused::open).create(actor,cmd,true,true,true,false,now);
+  ok(conflict.state()==RegistrationJdbc.State.CONFLICT&&conflict.patientId()==null&&reused.count==0&&!reused.committed);
   FakeDb deny=new FakeDb();ok(new RegistrationJdbc(deny::open).create(actor,cmd,true,true,true,true,now).state()==RegistrationJdbc.State.REJECTED&&deny.count==0);
   // Two sexes only (owner decision 2026-12-13): male or female, or nothing recorded (null). Nothing else is accepted or invented.
   ok(List.of(RegistrationDraft.AdministrativeSex.values()).equals(List.of(RegistrationDraft.AdministrativeSex.MALE,RegistrationDraft.AdministrativeSex.FEMALE)));
