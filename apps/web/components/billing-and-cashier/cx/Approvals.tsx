@@ -6,13 +6,14 @@
  * The requests the service records are refunds of a payment and refunds of a deposit; discounts, credit, exemptions and cancellations
  * reach this list when the service records them (backend).
  */
-import {useState} from "react";
-import {CheckCheck,ShieldCheck} from "lucide-react";
+import {useEffect,useState} from "react";
+import {CheckCheck,Clock,FileText,Flag,Settings,ShieldCheck,Tags} from "lucide-react";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {useBillingFlow} from "../ui";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Who,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
+import {SETUP_TABS} from "./Setup";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
@@ -25,6 +26,11 @@ export function Approvals(){
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
  const a=useGet<R[]>("refunds",undefined,[tick]);const b=useGet<R[]>("deposit-refunds",undefined,[tick]);
  const d=useGet<R[]>(flow.can("m19:discount_approve")?"worklists/discount-requests":null,undefined,[tick]);
+  // The drawn shortcut row (PAGES["Approvals"], after the head): shifts counted, draft invoices, disputes, price changes and setup proposals, each counted from its own read and opening its page. A count that could not be read shows a dash, never a number.
+  const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);
+  const tp=useGet<R[]>("config/tariff-prices",undefined,[tick]);const sv=useGet<R[]>("config/service-tariffs",undefined,[tick]);
+  const [setupN,setSetupN]=useState<number|null>(null);
+  useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>call("GET",k==="print-templates"?"print/templates":"config/"+k)));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;n+=listOf(r.value.data).filter(x=>str(x.status)==="DRAFT").length;}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
  const names=usePatientNames(listOf(d.data).map(x=>str(x.patientRef)));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
   ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"}))];
@@ -45,8 +51,20 @@ export function Approvals(){
    <KV rows={[[w("Reason"),str(r.reason)||"—"],[w("Asked by"),asker(r)],[w("State"),<Badge key="s" s={st(r)}/>],...(str(r.decisionNote)?[[w("Note"),str(r.decisionNote)] as [string,string]]:[])]}/>
    <Actions items={[st(r)==="Waiting"&&dec]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
   </>;};
+ const withN=(label:string,n:number|null)=>label+": "+(n===null?"—":n);
+ const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
+ const invN=inv.failure||inv.data===undefined?null:listOf(inv.data).length;
+ const dspN=dsp.failure||dsp.data===undefined?null:listOf(dsp.data).filter(x=>str(x.status)==="OPEN").length;
+ const prN=tp.failure||sv.failure||tp.data===undefined||sv.data===undefined?null:[...listOf(tp.data),...listOf(sv.data)].filter(x=>str(x.status)==="DRAFT").length;
  return <Page>
   <Head icon={<CheckCheck/>} title={w("Approvals")} sub={w("Discounts, credit, exemptions, cancellations and refunds")}/>
+   <Row>
+    <Btn label={withN(shN===1?w("Shift to close"):w("Shifts to close"),shN)} icon={<Clock aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/cashier-shift-reconciliation";}}/>
+    <Btn label={withN(w("Draft invoices"),invN)} icon={<FileText aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue";}}/>
+    <Btn label={withN(w("Disputes"),dspN)} icon={<Flag aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/invoice-review-and-issue";}}/>
+    <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices";}}/>
+    <Btn label={withN(w("Setup proposals"),setupN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup";}}/>
+   </Row>
   {(a.failure||b.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   <List label={w("Approvals")} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>

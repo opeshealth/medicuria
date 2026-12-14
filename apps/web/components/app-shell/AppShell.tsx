@@ -578,11 +578,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  </nav>;
  const showAreas=drawn?allAreasOpen&&drawn.allAreas!==false:!useRoleMenu||allAreasOpen;
  // Pages the drawn sidebar does not list stay reachable: All work areas (account menu) opens the work areas under the drawn menu; search finds them too.
- // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
- // The drawn nurse menu has no "All work areas" (owner, 13 Dec: nothing the drawing lacks is shown). The pages stay in the code.
- const nurseDrawn=!!drawn&&dashboardProfile(effectiveRoleKey??"")==="R06";
- const canListAreas=!drawn?.total&&!nurseDrawn&&(workAreas.length>0||programmes&&roleArea!=="programmes")&&drawn?.allAreas!==false;
- // ---- NURSE TOTAL REPLACEMENT: end ----
+ // A drawn menu marked total (the doctor's, role-nav.json drawn.R01) takes the All work areas entry away as well; every other drawn menu keeps it in the account menu only, never on the sidebar (tests/unified_workspace_navigation.test.mjs).
+ const canListAreas=!drawn?.total&&(workAreas.length>0||programmes&&roleArea!=="programmes")&&drawn?.allAreas!==false;
  const programmesLink=programmes&&<Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} title={t.programmes} aria-current={inProgrammes&&!openGroup?"page":undefined}><HeartHandshake size={20} aria-hidden="true"/><span>{t.programmes}</span></Link>;
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;

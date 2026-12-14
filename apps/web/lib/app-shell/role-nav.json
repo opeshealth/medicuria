@@ -5069,8 +5069,8 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Box",
-       "href": "/workforce/laboratory/stock-requests",
-       "area": "M11"
+       "href": "/workforce/stock-requests",
+       "area": "M22"
       }
      ]
     }

@@ -235,7 +235,8 @@ function grantsForPersona(persona, roleId) {
 
   if (persona === "registrar" || persona === "identityadmin" || persona === "admissionapprover") {
     return {
-      clinical: CLINICAL_RECEPTION,
+      // The receptionist calls patients from Today's queue (4-reception.html): the queue commands need triage:queue on the server. The identity administrator and admission approver keep the plain reception set.
+      clinical: persona === "registrar" ? [...CLINICAL_RECEPTION, "triage:read", "triage:queue"] : CLINICAL_RECEPTION,
       scheduling: ["m02:read", "m02:write", "m02:checkin"],
       operations: [...baseOps, "m19:read"],
       insurance: ["m20:read"],

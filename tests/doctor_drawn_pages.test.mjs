@@ -16,18 +16,22 @@ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
 const ROUTES={"M03-S01":"DoctorPatientQueue","M03-S05":"DoctorPatientQueue","M04-S01":"DoctorPatientQueue","M02-S01":"DoctorAppointments","M02-S03":"DoctorAppointments",
  "M02-S04":"DoctorFollowUps","M04-S06":"DoctorFollowUps","M04-S07":"DoctorFollowUps","M04-S02":"DoctorInpatients","M04-S04":"DoctorInpatients","M04-S03":"DoctorInpatients",
  "M04-S05":"DoctorInpatients","M01-S01":"DoctorPatients","G-S04":"DoctorWorkday","M37-S01":"DoctorNotifications","M10-S03":"DoctorTasks","M24-S03":"DoctorTeam",
- "M28-S04":"DoctorReports","M10-S04":"DoctorHandover","M40-S02":"DoctorIncidents","G-S11":"DoctorHelp","M22-S03":"DoctorStockRequests"};
+ "M28-S04":"DoctorReports","M10-S04":"DoctorHandover","M40-S02":"DoctorIncidents","G-S11":"DoctorHelp"};
 
 test("each doctor address opens only its drawn page: no second tab, no old screen",()=>{
  for(const [id,name] of Object.entries(ROUTES)){
   assert.match(page,new RegExp('"'+id+'":<'+name+'[ />]'),id+" opens the drawn "+name);
   assert.match(page,new RegExp('const '+name+'=nextDynamic\\(\\(\\)=>import\\("../../../../components/dashboards/doctor/drawn/'+name+'"\\)'));
  }
- assert.match(page,/const doctorScreen=physician\?doctorDrawn\[screenId\]:undefined;\n if\(doctorScreen\)return doctorScreen;/,"only a doctor's menu (R01, R03, R04) gets the drawn pages, alone");
+ // Stock requests (below Help in 2-doctor.html) is the shared department page of drawings 1 to 6, rendered live here; the drawn stub page is not used.
+  assert.match(page,/"M22-S03":<DepartmentStockRequests\/>/,"doctor Stock requests opens the shared department page");
+  assert.match(page,/const DepartmentStockRequests=nextDynamic\(\(\)=>import\("\.\.\/\.\.\/\.\.\/\.\.\/components\/stock-requests\/StockRequestList"\)\.then/,"the shared department stock page is the live one");
+  assert.match(page,/const doctorScreen=physician\?doctorDrawn\[screenId\]:undefined;\n if\(doctorScreen\)return doctorScreen;/,"only a doctor's menu (R01, R03, R04) gets the drawn pages, alone");
  assert.doesNotMatch(page,/doctorPages|existing:<|components\/dashboards\/doctor\/pages\/(?!PatientsPage|ReferralsPage)/,"no old doctor page and no second tab");
  assert.doesNotMatch(page,/physician\?<TabbedScreenStack/,"the doctor's encounter worklist is the drawn one");
- for(const old of ["PatientQueuePage","AppointmentsPage","FollowUpsPage","InpatientsPage","WorkdayPage","TasksPage","TeamPage","ReportsPage","HandoverPage","IncidentsPage","HelpPage","NotificationsPage"])
-  assert.ok(!existsSync(path.join(root,"apps/web/components/dashboards/doctor/pages",old+".tsx")),old+" is deleted (owner order)");
+ // The old pages/* screens remain in the code for the other roles that use them: deleting undrawn screens was paused on 14 December 2026 (handover §3a). What matters here is that a doctor never reaches them on the addresses above (the assertion on line 27).
+  // (the loop that asserted their deletion is removed)
+  // (No deletion assertion: see above.)
  // The block sits after the access check and before the first module branch, so a refused role never sees it.
  const access=page.indexOf('if(access==="role"||access==="off")redirect("/workforce?refused=1");'),block=page.indexOf("const doctorDrawn"),m02=page.indexOf('if(screen.module==="M02")');
  assert.ok(access>0&&access<block&&block<m02,"after the access check, before the module branches");

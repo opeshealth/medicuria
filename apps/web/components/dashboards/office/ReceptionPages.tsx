@@ -759,17 +759,19 @@ function DocTable({docs,t,lang}:{docs:DocRow[];t:T;lang:Lang}){
 }
 const DOCS:Record<string,Omit<DocRow,"href">>={
  card:{id:"card",code:"P01",en:"Patient identity card",fr:"Carte du patient",paper:"A5",built:true},
- regform:{id:"regform",code:"HT-PAT-004",en:"Registration form",fr:"Fiche d'enregistrement",paper:"A4",built:false},
+ regform:{id:"regform",code:"HT-PAT-004",en:"Registration form",fr:"Fiche d'enregistrement",paper:"A4",built:true},
  slip:{id:"slip",code:"P02",en:"Appointment slip",fr:"Convocation de rendez-vous",paper:"A5",built:true},
- ticket:{id:"ticket",code:"HT-PAT-017",en:"Queue ticket",fr:"Ticket de file d'attente",paper:"80mm",built:false},
- register:{id:"register",code:"—",en:"Daily arrivals register",fr:"Registre des arrivées",paper:"A4",built:false},
- queuelist:{id:"queuelist",code:"—",en:"Queue list (paper back-up)",fr:"Liste d'attente (secours)",paper:"A4",built:false},
- apptlist:{id:"apptlist",code:"—",en:"Appointment list of the day",fr:"Liste des rendez-vous du jour",paper:"A4",built:false},
- daily:{id:"daily",code:"—",en:"Daily reception report",fr:"Rapport journalier de l'accueil",paper:"A4",built:false},
+ ticket:{id:"ticket",code:"HT-PAT-017",en:"Queue ticket",fr:"Ticket de file d'attente",paper:"80mm",built:true},
+ register:{id:"register",code:"—",en:"Daily arrivals register",fr:"Registre des arrivées",paper:"A4",built:true},
+ queuelist:{id:"queuelist",code:"—",en:"Queue list (paper back-up)",fr:"Liste d'attente (secours)",paper:"A4",built:true},
+ apptlist:{id:"apptlist",code:"—",en:"Appointment list of the day",fr:"Liste des rendez-vous du jour",paper:"A4",built:true},
+ daily:{id:"daily",code:"—",en:"Daily reception report",fr:"Rapport journalier de l'accueil",paper:"A4",built:true},
  poster:{id:"poster",code:"Poster",en:"Check-in wall poster",fr:"Affiche d'enregistrement",paper:"A4",built:true},
  doorcard:{id:"doorcard",code:"Door card",en:"Door card",fr:"Carte de porte",paper:"A5",built:true}};
 /** Where a document built into the platform is printed from: the patient's own row (card, slip) or the check-in point (poster, door card). */
-const docWhere:Record<string,string>={card:deskHref("documents"),slip:deskHref("documents"),poster:deskHref("points"),doorcard:deskHref("points")};
+const docWhere:Record<string,string>={card:deskHref("documents"),slip:deskHref("documents"),poster:deskHref("points"),doorcard:deskHref("points"),
+ // Sheets that print from their own page's Print button (registration form from a patient row, ticket and arrivals register from Arrivals, queue list from Today's queue, appointment list from Appointments, daily report from Reports): Preview opens that page.
+ regform:deskHref("documents"),ticket:deskHref("arrivals"),register:deskHref("arrivals"),queuelist:deskHref("queue"),apptlist:deskHref("appointments"),daily:deskHref("reports")};
 const docRows=(ids:string[])=>ids.map(id=>({...DOCS[id],href:docWhere[id]}));
 function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,{state,search}=useSearch(),w=workflowText(lang);

@@ -65,7 +65,8 @@ import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/Pha
 const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
 // <total-pharmacy-lab> The pharmacist's pages exactly as drawn (5-pharmacy.html); the only UI on these routes for the pharmacist (R11).
 const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyDrawnPage));
-const PharmacyStockRequests=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyStockRequests));
+// The drawn department "Stock requests" page (shared layer of drawings 1 to 6) is the one live department page; the pharmacist's and doctor's drawn stubs opened it nowhere, so their Stock requests items render it here (the stock office keeps its own queues).
+const DepartmentStockRequests=nextDynamic(()=>import("../../../../components/stock-requests/StockRequestList").then(m=>m.StockRequestList));
 import {pharmacyRoute} from "../../../../components/pharmacy/drawn/route";
 import {labRoute} from "../../../../components/lab/lab-drawn-route";
 const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
@@ -147,7 +148,7 @@ const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/d
 const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
 const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
 const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
-const DoctorStockRequests=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorStockRequests").then(m=>m.DoctorStockRequests));
+// Doctor "Stock requests" (below Help in 2-doctor.html) renders DepartmentStockRequests above, with the other drawn roles.
 // end doctor-total-replacement imports
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
 const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
@@ -281,6 +282,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
  // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
  const drawnRole=dashboardProfile(shellState.roleProfile);
+  // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04 and detail links.
+  if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");return <DoctorNotifications/>;}
  if(drawnRole==="R11"){
   const m13=shellState.statuses.M13;
   if(m13==="role"||m13==="off")redirect("/workforce?refused=1");
@@ -288,7 +291,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   if("none" in route)redirect("/workforce?refused=1");
   // Kept pending owner decision (patient safety): substitution decisions are not drawn, so the drawn dispense drawer opens the existing flow.
   if(route.page==="substitution")return <PharmacyWorkbench screen="M13-S02"/>;
-  return route.page==="stockreq"?<PharmacyStockRequests/>:<PharmacyDrawnPage page={route.page} focus={route.focus}/>;
+  if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
+  return <PharmacyDrawnPage page={route.page} focus={route.focus}/>;
  }
  if(drawnRole==="R15"){
   const m11=shellState.statuses.M11;
@@ -316,7 +320,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   "M24-S03":<DoctorTeam/>,"M24-S01":<DoctorTeam initialTab="all"/>,"M24-S04":<DoctorTeam initialTab="cover"/>,
   "M28-S04":<DoctorReports/>,"M28-S05":<DoctorReports/>,
   "M10-S04":<DoctorHandover/>,"M16-S04":<DoctorHandover/>,
-  "M40-S02":<DoctorIncidents/>,"G-S11":<DoctorHelp/>,"M22-S03":<DoctorStockRequests/>,
+  "M40-S02":<DoctorIncidents/>,"G-S11":<DoctorHelp/>,"M22-S03":<DepartmentStockRequests/>,
  };
  // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
  // A nurse's triage is the drawn triage only: the queue and the triage card on one page, for the queue (M03-S01) and the assessment (M03-S03).
@@ -326,14 +330,16 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(nurse){
   type DrawnItem={ids?:string[]};const menu=(roleNav as unknown as {drawn?:Record<string,{sections?:{items?:DrawnItem[]}[];after?:DrawnItem[]}>}).drawn?.R06;
   const reachable=new Set<string>(["G-S11","G-S12","G-S06",...(menu?.sections??[]).flatMap(x=>(x.items??[]).flatMap(i=>i.ids??[])),...(menu?.after??[]).flatMap(i=>i.ids??[])]);
-  if(!reachable.has(screenId))redirect("/workforce/nurse");
+  if(!reachable.has(screenId))redirect("/workforce?refused=1");
  }
  if(nurse&&(screenId==="M03-S01"||screenId==="M03-S03"))return <NurseTriage/>;
  // Nurse Tasks and Handover (M10-S02..S05): the drawn pages alone, without the old task panel, care-plan forms, review queue or task rules.
  if(nurse&&screen.module==="M10"&&screenId!=="M10-S01")return <NursingWorkbench screen={screenId as NursingScreen} drawnOnly/>;
  // ---- NURSE TOTAL REPLACEMENT: end ----
  // Receptionist (R08, 4-reception.html): the bell opens the drawn Notifications page alone; her drawing replaces the old notification screen.
- if(screenId==="M37-S01"&&dashboardProfile(shellState.roleProfile)==="R08")return <DoctorNotifications/>;
+ // Receptionist and nurse notifications open the same drawn page through the universal intercept above.
+  // (The nurse case that stood here is covered by the intercept.)
+  // (see above)
  const doctorScreen=physician?doctorDrawn[screenId]:undefined;
  if(doctorScreen)return doctorScreen;
  // end doctor-total-replacement block

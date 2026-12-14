@@ -23,7 +23,7 @@
 .field{flex:1 1 170px;min-width:0}
 .label.label{display:block;margin:0 0 5px;font-size:13px;font-weight:700;line-height:normal;color:var(--text)}
 .label svg{width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
-.in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid #C3CCD8;border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}
+.in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}
 .in.in:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .in.in[aria-invalid="true"]{border-color:var(--danger)}
 .end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
@@ -34,8 +34,8 @@
 .pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;white-space:nowrap}
 .pill svg{width:19px;height:19px;flex:none}
 .pill[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
-.pill[data-tone="warn"]{background:#FFF4D6;color:#854D0E}
-.pill[data-tone="rou"]{background:var(--selected-bg);color:#0B3A7E}
+.pill[data-tone="warn"]{background:var(--warning-bg);color:var(--warning)}
+.pill[data-tone="rou"]{background:var(--selected-bg);color:var(--link-strong)}
 .pill[data-tone="ok"]{background:var(--success-bg);color:var(--success)}
 .mt8{margin-top:8px}
 .warn{margin-top:10px}

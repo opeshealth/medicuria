@@ -217,7 +217,7 @@ test("the ward round is a registered screen with a plain address, reached from t
  for(const job of ["JOB-NURSE","JOB-DOCTOR"])assert.ok(jobs.roles[job].groups.some(g=>g.ids.includes("M04-S08")),job);
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/screenId==="M04-S08"\)return <>(?:<ScreenHeading screenId=\{screenId\}\/>)?<WardRoundPage role=\{wardRoundRole\(dashboardProfile\(shellState\.roleProfile\)\)\}\/><\/>/);
- assert.match(read("apps/web/components/nursing/WardRound.tsx"),/export function WardRoundPage\(\{role="nurse"\}[^)]*\)\{\n const \[lang\]=useShellLanguage\(\);/);
+ assert.match(read("apps/web/components/nursing/WardRound.tsx"),/export function WardRoundPage\(\{role="nurse"\}[^)]*\)\{\r?\n const \[lang\]=useShellLanguage\(\);/);
 });
 
 test("a doctor's menu gets the doctor's round; any other or unknown role gets the nurse's",()=>{
