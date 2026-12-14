@@ -21,6 +21,7 @@ import {CurrentStaff} from "./CurrentStaff";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
+import {DrawnNotifications} from "./DrawnNotifications"; // <drawn-notifications>
 import {ScreenLock} from "./ScreenLock";
 import {ACTIVITY_EVENTS,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,lockMarkerPresent} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
@@ -616,7 +617,12 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      </div>
     </details>}
     {state.signedIn&&!drawnBar&&<button type="button" className={styles.barIcon} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={24} aria-hidden="true"/></button>}
-    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)}/>}
+    {/* <drawn-notifications> owner order 14 Dec 2026: a drawn role gets the drawings' notifications layer (bell, preview, list, detail, print,
+        settings) on the real M37 inbox; the old bell is not rendered for it. Undrawn roles keep NotificationBell. */}
+    {notificationsHref&&(drawn
+     ?<DrawnNotifications key={activeScope} lang={lang} scopeKey={activeScope??""} person={personName??""} role={titleLine||""} hospital={facility.hospitalName??undefined} city={facility.city??undefined}/>
+     :<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)}/>)}
+    {/* </drawn-notifications> */}
     {state.signedIn&&notificationsHref&&!drawnBar&&<span className={styles.barRule+" "+styles.afterBell} aria-hidden="true" data-bar-rule/>}
     {/* The pharmacy drawing's hospital button: the hospital of the profile. Only one hospital is set up for an account, so it changes nothing and says so. */}
     {state.signedIn&&drawnBar?.hospitalPicker&&hospital&&<button type="button" className={styles.hospitalPick} aria-disabled="true" aria-label={t.hospitalWord+": "+hospital+". "+t.oneHospital} title={t.oneHospital} data-shell-hospital onClick={event=>event.preventDefault()}><Hospital size={28} aria-hidden="true"/><span>{hospital}</span><ChevronDown size={16} aria-hidden="true"/></button>}

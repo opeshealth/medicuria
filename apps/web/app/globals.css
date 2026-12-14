@@ -412,3 +412,11 @@ html[data-medicuria-theme="dark"]{
  html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:#073656;--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
   --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
+
+/* <drawn-notifications> APPEND to apps/web/app/globals.css (inside the light :root block's file, after the total-cashier block).
+   Colours of the drawings' shared notifications layer (#nt-css in every drawing) that had no token. Dark values follow the dark theme. */
+:root{--nt-ink:#132033;--nt-muted:#52627A;--nt-ok:#146C43;--nt-act:#8A5300;--nt-canvas:#F4F7FB;--nt-line:#D6DEEA;--nt-control:#B9C6D8;--nt-row-rule:#E5EBF3;
+ --nt-selected:#EAF1FB;--nt-unread:#EEF4FD;--nt-pop-edge:#9FB0C7}
+[data-theme="dark"]{--nt-ink:#E6EDF6;--nt-muted:#A3B1C4;--nt-ok:#5CC48E;--nt-act:#E0A84A;--nt-canvas:#0E1726;--nt-line:#253650;--nt-control:#3A4D6B;--nt-row-rule:#1C2A40;
+ --nt-selected:#16294A;--nt-unread:#132440;--nt-pop-edge:#3A4D6B}
+/* </drawn-notifications> */
