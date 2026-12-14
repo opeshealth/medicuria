@@ -19,7 +19,12 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^exceptions/sweep-status$"),
  new RegExp("^stock$"),
  new RegExp("^batches/"+U+"$"),
+ new RegExp("^batches/"+U+"/dispenses$"),
  new RegExp("^movements$"),
+ new RegExp("^counts$"),
+ new RegExp("^counts/"+U+"$"),
+ new RegExp("^counselling$"),
+ new RegExp("^reports/summary/(1|7|30)$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -34,6 +39,10 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^batches/"+U+"/(quarantine|quarantine-release|recall)$"),
  new RegExp("^movements$"),
  new RegExp("^movements/"+U+"/decision$"),
+ new RegExp("^counts$"),
+ new RegExp("^counts/"+U+"/(submit|reasons|decision)$"),
+ new RegExp("^counselling$"),
+ new RegExp("^counselling/"+U+"/done$"),
 ];
 export const PHARMACY_UPSTREAM_BASE="/api/v1/pharmacy/";
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;

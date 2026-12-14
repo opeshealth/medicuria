@@ -1,0 +1,674 @@
+"use client";
+/**
+ * Every drawn stock-office page whose service now exists (7-stock-office.html), drawn head, chips,
+ * filters, columns and cards kept, rows only from the operations services through the proxy:
+ * M22 stores office reads (items-overview, ledger, batch reconciliation, transfers, holds, counts,
+ * ward consumption, controlled, audit, barcode, temperature, par levels, kits, donations, loans,
+ * complaints, inspections, disposal, recalls, periods) and M21 procurement office reads
+ * (requisitions, orders, receipts, invoices, suppliers, quotations, contracts, returns, statements,
+ * three-way, budgets, supplier categories), plus the department request list for issue notes and
+ * issued-vs-received, and the existing stores/procurement writes for transfers, returns, invoices
+ * and contracts. Nothing is computed except counting read rows and line differences the drawing
+ * itself asks for (issued-received, ledger-shelf); a figure no service holds (stock value: M22
+ * carries no unit cost) stays an honest line, never a made-up number. Writes carry a commandId;
+ * the server re-checks permission, person and state, and its refusal is shown.
+ */
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {ArrowRight,CircleCheck,Printer} from "lucide-react";
+import {StateMessage} from "../dashboards/kit";
+import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {uuidV4} from "../../lib/uuid";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {failure,listRequests,getRequest} from "../../lib/stock-requests/api";
+import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
+import {STOCK_ICON,stockHref} from "./StockOfficePages";
+const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
+
+export type Row = Record<string, unknown>;
+const str = (v: unknown) => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+const num = (v: unknown) => typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+const money = (minor: unknown, currency: unknown, lang: Lang) => {
+ const n = num(minor); if (n === null) return "—";
+ const cur = str(currency);
+ if (/^[A-Z]{3}$/.test(cur)) { try { return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", {style: "currency", currency: cur, currencyDisplay: "code"}).format(n); } catch { /* fall through */ } }
+ return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB").format(n);
+};
+const dayOf = (v: unknown, lang: Lang) => { const s = str(v); if (!s) return "—"; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: DAY_ZONE}).format(d); };
+
+const W = {
+ en: {search: "Search this list", all: "All", open: "Open", close: "Close", loading: "Loading…", noRead: "This list could not be read. This does not mean it is empty.",
+  denied: "Your job does not include this list.", off: "Stores is not switched on for this hospital.", login: "Sign in again to continue.",
+  retry: "Try again", nothing: "Nothing here yet.", partial: "Not available yet: the service does not give this view.",
+  save: "Save", cancel: "Cancel", create: "Record", actions: "Actions", detail: "Detail",
+  balanced: "Balanced", difference: "Difference", waiting: "Waiting", noValue: "No unit cost is recorded in stores, so stock value cannot be shown.",
+  valueNone: "—"},
+ fr: {search: "Rechercher dans cette liste", all: "Tout", open: "Ouvrir", close: "Fermer", loading: "Chargement…", noRead: "Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
+  denied: "Votre fonction ne donne pas accès à cette liste.", off: "Le magasin n’est pas activé pour cet hôpital.", login: "Reconnectez-vous pour continuer.",
+  retry: "Réessayer", nothing: "Rien ici pour l’instant.", partial: "Pas encore disponible : le service ne donne pas cette vue.",
+  save: "Enregistrer", cancel: "Annuler", create: "Enregistrer", actions: "Actions", detail: "Détail",
+  balanced: "Équilibré", difference: "Écart", waiting: "En attente", noValue: "Aucun coût unitaire n’est enregistré au magasin : la valeur du stock ne peut pas être affichée.",
+  valueNone: "—"},
+};
+type Words = (typeof W)["en"];
+
+type Read = {state: "loading"} | {state: "ok"; rows: Row[]} | {state: "failed"; kind: string; code: string};
+async function readRows(path: string): Promise<Read> {
+ try { const rows = await call<Row[]>(path); return {state: "ok", rows: Array.isArray(rows) ? rows : []}; }
+ catch (e) {
+  const f = failure(e);
+  return {state: "failed", kind: f.kind, code: f.code};
+ }
+}
+async function post(path: string, body: unknown) { return call<Row>(path, {method: "POST", body}); }
+
+const OFFICE = "M22/stores/office/";
+const BUY = "M21/procurement/office/";
+
+/** Which drawn chip (by index) a row belongs to; index 0 is All. */
+type Cfg = {
+ path?: string;
+ chipOf?: (r: Row) => number[];
+ knownChips?: number[];
+ cells: (r: Row, w: Words, lang: Lang) => ReactNode[];
+ detailHref?: (r: Row) => string | undefined;
+ kpis?: (rows: Row[], w: Words, lang: Lang) => (string | number)[];
+ numeric?: number[];
+ secondList?: {path: string; titleKey?: string; cells: (r: Row, w: Words, lang: Lang) => ReactNode[]; cols: (lang: Lang) => string[]};
+};
+const rk = (r: Row, i: number) => str(r.itemId) + str(r.requestNo) + str(r.receiptRef) + str(r.invoiceRef) + str(r.donationId) + str(r.loanId) + str(r.complaintId) + str(r.inspectionId) + str(r.disposalId) + str(r.recallId) + str(r.parId) + str(r.kitId) + str(r.movementId) + str(r.countId) + str(r.purchaseRef) + str(r.contractRef) + str(r.returnRef) + i;
+const pill = (text: string, tone: "ok" | "warn" | "urg" | "" = "") => <span className={cx(css.opill, tone === "ok" && css.ok, tone === "warn" && css.warn, tone === "urg" && css.urg)}>{text}</span>;
+const statePill = (text: string, good: boolean | null) => pill(text, good === true ? "ok" : good === false ? "urg" : "warn");
+
+const CFG: Partial<Record<StockSpecPage, Cfg>> = {
+ items: {path: OFFICE + "items-overview?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => r.reorderPoint != null && (num(r.available) ?? 0) <= (num(r.reorderPoint) ?? 0)).length,
+   rows.filter(r => (num(r.available) ?? 0) === 0).length, "—"],
+  chipOf: r => [(num(r.available) ?? 0) === 0 ? 3 : 4, r.reorderPoint != null && (num(r.available) ?? 0) <= (num(r.reorderPoint) ?? 0) ? 1 : -1],
+  knownChips: [0, 1, 3, 4],
+  cells: r => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.stockClass) || "—",
+   str(r.unit) || "—", num(r.available) ?? "—", pill(str(r.status), str(r.status) === "AVAILABLE" ? "ok" : "")],
+  detailHref: r => "/workforce/stores/items/" + str(r.itemId)},
+ "stores-and-bins": {path: OFFICE + "stores-bins?limit=100",
+  cells: r => [str(r.bin), num(r.batches) ?? "—", num(r.items) ?? "—"]},
+ "cold-chain": {path: OFFICE + "temperature?limit=100",
+  cells: (r, w, lang) => [dayOf(r.recordedAt, lang), str(r.unitCode), (str(r.temperatureCelsius) || "—") + " °C", str(r.recordedBy).slice(0, 8),
+   statePill(str(r.result), str(r.result) === "OK" ? true : false)],
+  secondList: {path: OFFICE + "items-overview?limit=100", cells: r => [str(r.title) || str(r.sku), str(r.sku), num(r.available) ?? "—", pill(str(r.status))],
+   cols: lang => lang === "fr" ? ["Article", "Code", "Disponible", "Statut"] : ["Item", "Code", "Available", "Status"]}},
+ kits: {path: OFFICE + "kits?limit=100",
+  cells: (r, w, lang) => [<span key="k"><b>{(lang === "fr" ? str(r.nameFr) : str(r.nameEn)) || "—"}</b><small className={css.sub}>{Array.isArray(r.lines) ? (r.lines as Row[]).map(l => str(l.title) + " × " + str(l.quantityPerKit)).join(", ") : ""}</small></span>,
+   Array.isArray(r.lines) ? (r.lines as Row[]).length : "—", num(r.availableKits) ?? "—", pill(str(r.active) === "true" || r.active === true ? (lang === "fr" ? "Actif" : "Active") : (lang === "fr" ? "Retiré" : "Retired"))]},
+ transfers: {path: OFFICE + "transfers?limit=100",
+  cells: (r, w, lang) => [str(r.referenceCode), <span key="i">{str(r.title)}<small className={css.sub}>{str(r.lot)}</small></span>,
+   (str(r.fromBin) + " → " + str(r.toBin)), num(r.quantity) ?? "—", pill(lang === "fr" ? "Reçu" : "Received", "ok")],
+  knownChips: [0, 2]},
+ returns: {path: "M22/stores/reports/returns-review?limit=100",
+  chipOf: r => [str(r.conditionCode) ? -1 : 1, (num(r.heldQuantity) ?? 0) > 0 ? 3 : -1],
+  knownChips: [0, 1, 3],
+  cells: (r, w, lang) => [str(r.referenceCode), <span key="i">{str(r.itemId).slice(0, 8)}<small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
+   str(r.unitRef) || "—", num(r.quantity) ?? "—",
+   (num(r.heldQuantity) ?? 0) > 0 ? pill(lang === "fr" ? "Quarantaine" : "Quarantine", "warn") : pill(str(r.conditionCode) || (lang === "fr" ? "En attente d’inspection" : "Waiting inspection"), "warn")],
+  detailHref: () => "/workforce/stores/stock-transfer-and-return"},
+ "loans-and-consignment": {path: OFFICE + "loans?limit=100",
+  chipOf: r => [str(r.status) === "PENDING_APPROVAL" ? 1 : str(r.status) === "OPEN" ? 2 : str(r.status) === "RETURNED" ? 3 : -1,
+   str(r.kind) === "LEND" ? 4 : str(r.kind) === "BORROW" ? 5 : str(r.kind) === "CONSIGNMENT" ? 6 : -1],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.itemTitle)}</b><small className={css.sub}>{str(r.counterparty)}</small></span>,
+   pill(str(r.kind)), num(r.quantity) ?? "—", dayOf(r.dueDate, lang),
+   statePill(str(r.status), str(r.status) === "OPEN" || str(r.status) === "RETURNED" ? true : str(r.status) === "CANCELLED" ? false : null)],
+  detailHref: r => "/workforce/stores/loans-and-consignment/" + str(r.loanId)},
+ donations: {path: OFFICE + "donations?limit=100",
+  cells: (r, w, lang) => [dayOf(r.receivedAt, lang), str(r.donor), <span key="i">{str(r.itemTitle)}<small className={css.sub}>{str(r.programme)}</small></span>,
+   num(r.quantity) ?? "—", money(r.valueMinor, r.currency, lang), str(r.restriction) || "—",
+   statePill(str(r.status), str(r.status) === "APPROVED" ? true : str(r.status) === "REFUSED" ? false : null)]},
+ "quality-complaints": {path: OFFICE + "complaints?limit=100",
+  chipOf: r => [str(r.status) === "OPEN" ? 1 : str(r.status) === "REPORTED" ? 2 : str(r.status) === "CLOSED" ? 3 : -1],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.itemTitle)}</b><small className={css.sub}>{str(r.lot)}</small></span>,
+   <span key="d">{str(r.description)}</span>, dayOf(r.createdAt, lang),
+   statePill(str(r.status), str(r.status) === "CLOSED" ? true : null)],
+  detailHref: r => "/workforce/stores/quality-complaints/" + str(r.complaintId)},
+ "store-inspections": {path: OFFICE + "inspections?limit=100",
+  chipOf: r => [str(r.result) === "PASS" ? 1 : str(r.result) === "ACTION_NEEDED" ? 2 : -1,
+   str(r.kind) === "TEMPERATURE_MAPPING" ? 3 : str(r.kind) === "PEST_CONTROL" ? 4 : -1],
+  cells: (r, w, lang) => [dayOf(r.inspectedAt, lang), str(r.storeCode), pill(str(r.kind)),
+   statePill(str(r.result), str(r.result) === "PASS" ? true : false), str(r.note) || "—"]},
+ disposal: {path: OFFICE + "disposals?limit=100",
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
+   num(r.quantity) ?? "—", str(r.method), str(r.reason),
+   statePill(str(r.status), str(r.status) === "COMPLETED" ? true : str(r.status) === "REJECTED" ? false : null),
+   str(r.certificateRef) || "—"]},
+ "recall-and-quarantine": {path: OFFICE + "held-batches?limit=100",
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.lot), num(r.held) ?? "—",
+   pill(r.recalled === true ? (lang === "fr" ? "Rappelé" : "Recalled") : (lang === "fr" ? "Quarantaine" : "Quarantine"), "urg")],
+  detailHref: r => "/workforce/stores/batch-trace/" + encodeURIComponent(str(r.lot))},
+ "batch-trace": {path: OFFICE + "batch-reconciliation?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0)).length,
+   rows.filter(r => (num(r.ledgerNet) ?? 0) !== (num(r.onShelf) ?? 0)).length, rows.filter(r => (num(r.held) ?? 0) > 0).length],
+  chipOf: r => [(num(r.ledgerNet) ?? 0) !== (num(r.onShelf) ?? 0) ? 1 : 3],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}</small></span>,
+   <span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>, num(r.ledgerNet) ?? "—", num(r.onShelf) ?? "—",
+   (num(r.ledgerNet) ?? 0) - (num(r.onShelf) ?? 0),
+   statePill((num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0) ? w.balanced : w.difference, (num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0))],
+  detailHref: r => "/workforce/stores/batch-trace/" + encodeURIComponent(str(r.lot))},
+ "count-reconciliation": {path: OFFICE + "counts?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.variance) ?? 0) === 0).length, rows.filter(r => (num(r.variance) ?? 0) !== 0).length,
+   rows.filter(r => str(r.state) === "PENDING").length],
+  chipOf: r => [(num(r.variance) ?? 0) !== 0 ? 1 : 3, r.adjusted === true ? 2 : -1, str(r.state) === "PENDING" ? 4 : -1],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
+   str(r.countId).slice(0, 8), num(r.expectedOnHand) ?? "—", num(r.countedOnHand) ?? "—", num(r.variance) ?? "—",
+   statePill(str(r.state), (num(r.variance) ?? 0) === 0 ? true : null)],
+  detailHref: r => "/workforce/stores/stock-counts/" + str(r.countId)},
+ "controlled-register": {path: OFFICE + "controlled?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.onHand) ?? 0) === (num(r.available) ?? 0)).length,
+   rows.filter(r => (num(r.onHand) ?? 0) !== (num(r.available) ?? 0)).length, 0],
+  chipOf: r => [(num(r.onHand) ?? 0) !== (num(r.available) ?? 0) ? 1 : 3],
+  cells: (r, w) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.itemId).slice(0, 8),
+   num(r.onHand) ?? "—", num(r.available) ?? "—", (num(r.onHand) ?? 0) - (num(r.available) ?? 0),
+   statePill((num(r.onHand) ?? 0) === (num(r.available) ?? 0) ? w.balanced : w.difference, (num(r.onHand) ?? 0) === (num(r.available) ?? 0))]},
+ "stock-ledger": {path: OFFICE + "ledger?limit=100",
+  chipOf: r => [str(r.movement) === "ISSUE" ? 2 : str(r.movement) === "RECEIVE" ? 3 : str(r.movement) === "TRANSFER_OUT" ? 4 : -1],
+  knownChips: [0, 2, 3, 4],
+  cells: (r, w, lang) => [dayOf(r.occurredAt, lang), <span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
+   pill(str(r.movement)), num(r.quantity) ?? "—", num(r.balance) ?? "—",
+   <span key="ref">{str(r.referenceCode)}<small className={css.sub}>{str(r.actor).slice(0, 8)}</small></span>]},
+ "ward-par-levels": {path: OFFICE + "par-levels?limit=100",
+  chipOf: r => [(num(r.toTopUp) ?? 0) > 0 ? 1 : 2],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.unitCode),
+   num(r.parQuantity) ?? "—", num(r.cupboardQuantity) ?? "—", num(r.toTopUp) ?? "—",
+   r.active === false ? pill(lang === "fr" ? "Retiré" : "Retired") : pill((num(r.toTopUp) ?? 0) > 0 ? (lang === "fr" ? "À compléter" : "To top up") : (lang === "fr" ? "Au niveau" : "At par"), (num(r.toTopUp) ?? 0) > 0 ? "warn" : "ok")],
+  secondList: {path: OFFICE + "topup-days", cells: r => [str(r.unitCode), str(r.topupDay) || "—"],
+   cols: lang => lang === "fr" ? ["Service", "Jour de complément"] : ["Department", "Top-up day"]}},
+ "ward-consumption": {path: OFFICE + "ward-consumption?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.issued) ?? 0) === (num(r.returned) ?? 0)).length,
+   rows.filter(r => (num(r.issued) ?? 0) !== (num(r.returned) ?? 0)).length, 0],
+  chipOf: r => [(num(r.issued) ?? 0) !== (num(r.returned) ?? 0) ? 1 : 3],
+  cells: (r, w) => [<b key="t">{str(r.unitCode)}</b>, str(r.kind), num(r.issued) ?? "—", num(r.returned) ?? "—",
+   (num(r.issued) ?? 0) - (num(r.returned) ?? 0),
+   statePill((num(r.issued) ?? 0) === (num(r.returned) ?? 0) ? w.balanced : w.difference, null)]},
+ "audit-trail": {path: OFFICE + "audit?limit=100",
+  cells: (r, w, lang) => [dayOf(r.occurredAt, lang), str(r.actor).slice(0, 8), <span key="a">{str(r.action)}<small className={css.sub}>{str(r.itemTitle) || str(r.module)}</small></span>]},
+ // ---- procurement ----
+ suppliers: {path: BUY + "suppliers?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => str(r.status) === "SUPPLIER_QUALIFIED").length,
+   rows.filter(r => str(r.status) === "SUPPLIER_DRAFT").length, rows.reduce((n, r) => n + (num(r.expiredDocuments) ?? 0), 0)],
+  chipOf: r => [str(r.status) === "SUPPLIER_QUALIFIED" ? 1 : str(r.status) === "SUPPLIER_DRAFT" ? 2 : str(r.status) === "SUPPLIER_SUSPENDED" ? 3 : -1],
+  cells: (r, w, lang) => [<span key="s"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.supplierId).slice(0, 8)}</small></span>,
+   "—", num(r.orders) ?? "—", num(r.contracts) ?? "—",
+   statePill(str(r.status), str(r.status) === "SUPPLIER_QUALIFIED" ? true : str(r.status) === "SUPPLIER_SUSPENDED" ? false : null)],
+  detailHref: r => "/workforce/procurement/suppliers/" + str(r.supplierId)},
+ "supplier-categories": {path: BUY + "supplier-categories?limit=100",
+  chipOf: r => [str(r.state) === "ACTIVE" ? 1 : str(r.state) === "RETIRED" ? 2 : -1],
+  cells: (r, w, lang) => [<b key="c">{lang === "fr" ? str(r.nameFr) : str(r.nameEn)}</b>, str(r.itemCategories) || "—", num(r.suppliers) ?? "—",
+   pill(str(r.state), str(r.state) === "ACTIVE" ? "ok" : "")]},
+ "purchase-requisitions": {path: BUY + "requisitions?limit=100",
+  chipOf: r => [str(r.status) === "SUBMITTED" ? 1 : str(r.status) === "APPROVED" ? 2 : str(r.status) === "CLOSED" ? 3 : str(r.status) === "REJECTED" ? 4 : -1],
+  cells: (r, w, lang) => [<span key="r"><b>{str(r.purchaseRef) || str(r.itemId).slice(0, 8)}</b><small className={css.sub}>{str(r.title)}</small></span>,
+   str(r.urgency) || "—", num(r.lines) ?? "—", money(r.orderAmountMinor ?? r.estimateMinor, r.currency, lang),
+   statePill(str(r.status), str(r.status) === "APPROVED" || str(r.status) === "CLOSED" ? true : str(r.status) === "REJECTED" ? false : null)],
+  detailHref: r => "/workforce/procurement/purchase-requisitions/" + str(r.itemId)},
+ "purchase-orders": {path: BUY + "orders?limit=100",
+  chipOf: r => [str(r.status) === "APPROVED" ? 3 : str(r.status) === "ORDERED" ? 4 : str(r.status) === "RECEIVED" ? 6 : str(r.status) === "MATCHED" || str(r.status) === "CLOSED" ? 6 : -1],
+  knownChips: [0, 3, 4, 6],
+  cells: (r, w, lang) => [<span key="o"><b>{str(r.purchaseRef)}</b><small className={css.sub}>{str(r.title)}</small></span>,
+   str(r.supplierTitle) || str(r.supplierRef), dayOf(r.orderedAt, lang), money(r.amountMinor, r.currency, lang),
+   statePill(str(r.state) + " · " + str(r.status), str(r.state) === "MATCHED" || str(r.state) === "CLOSED" ? true : null)],
+  detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
+ quotations: {path: BUY + "quotations-overview?limit=100",
+  chipOf: r => [(num(r.quotations) ?? 0) >= 2 ? 2 : 1, str(r.status) === "ORDERED" || str(r.status) === "RECEIVED" ? 3 : -1],
+  cells: (r, w, lang) => [<span key="q"><b>{str(r.title) || str(r.itemId).slice(0, 8)}</b><small className={css.sub}>{str(r.status)}</small></span>,
+   num(r.quotations) ?? "—", str(r.lastValidUntil) || "—", money(r.lowestMinor, r.currency, lang)],
+  detailHref: r => "/workforce/procurement/quotations/" + str(r.itemId)},
+ "invoice-matching": {path: BUY + "invoices?limit=100",
+  chipOf: r => [str(r.matchState) !== "MATCHED" ? 1 : 2, str(r.matchState) === "MATCHED" && (num(r.invoiceMinor) ?? 0) !== (num(r.acceptedMinor) ?? 0) ? 3 : -1],
+  knownChips: [0, 1, 2, 3],
+  cells: (r, w, lang) => [<span key="v"><b>{str(r.invoiceRef)}</b><small className={css.sub}>{str(r.supplierTitle) || str(r.supplierRef)}</small></span>,
+   money(r.orderedMinor, r.currency, lang), money(r.acceptedMinor, r.currency, lang), money(r.amountMinor, r.currency, lang),
+   statePill(str(r.matchState), str(r.matchState) === "MATCHED" ? true : null)],
+  detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
+ "three-way-match": {path: BUY + "three-way?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => str(r.state) === "BALANCED").length,
+   rows.filter(r => str(r.state) === "DIFFERENCE").length, rows.filter(r => str(r.state) === "WAITING").length],
+  chipOf: r => [str(r.state) === "DIFFERENCE" ? 1 : str(r.state) === "BALANCED" ? 3 : str(r.state) === "WAITING" ? 4 : -1],
+  knownChips: [0, 1, 3, 4],
+  cells: (r, w, lang) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.purchaseRef)}</small></span>,
+   str(r.purchaseRef) || str(r.itemId).slice(0, 8), money(r.orderedMinor, r.currency, lang), money(r.acceptedMinor, r.currency, lang),
+   money(r.invoiceMinor, r.currency, lang), money(r.differenceMinor, r.currency, lang),
+   statePill(str(r.state), str(r.state) === "BALANCED" ? true : str(r.state) === "DIFFERENCE" ? false : null)],
+  detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
+ "supplier-statements": {path: BUY + "supplier-statements?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.orderedMinor) ?? 0) === (num(r.invoicedMinor) ?? 0) && (num(r.orderedMinor) ?? 0) > 0).length,
+   rows.filter(r => (num(r.orderedMinor) ?? 0) !== (num(r.invoicedMinor) ?? 0)).length, rows.filter(r => (num(r.orderedMinor) ?? 0) === 0).length],
+  chipOf: r => [(num(r.orderedMinor) ?? 0) !== (num(r.invoicedMinor) ?? 0) ? 1 : 3, (num(r.orderedMinor) ?? 0) === 0 ? 4 : -1],
+  cells: (r, w, lang) => [<b key="s">{str(r.title) || str(r.supplierId).slice(0, 8)}</b>, num(r.orders) ?? "—",
+   money(r.orderedMinor, r.currency, lang), money(r.invoicedMinor, r.currency, lang),
+   (num(r.orderedMinor) ?? 0) - (num(r.invoicedMinor) ?? 0),
+   statePill((num(r.orderedMinor) ?? 0) === (num(r.invoicedMinor) ?? 0) ? w.balanced : w.difference, null)],
+  detailHref: r => "/workforce/procurement/suppliers/" + str(r.supplierId)},
+ contracts: {path: BUY + "contracts?limit=100",
+  chipOf: r => [str(r.state) === "RUNNING" ? 1 : str(r.state) === "ENDING_SOON" ? 2 : str(r.state) === "ENDED" ? 3 : -1],
+  cells: (r, w, lang) => [<b key="c">{str(r.contractRef)}</b>, str(r.supplierTitle) || str(r.supplierId).slice(0, 8),
+   dayOf(r.validFrom, lang) + " → " + dayOf(r.validUntil, lang), money(r.ceilingMinor, r.currency, lang),
+   statePill(str(r.state), str(r.state) === "RUNNING" ? true : str(r.state) === "ENDED" ? false : null)]},
+ budgets: {path: BUY + "budgets?limit=100",
+  cells: (r, w, lang) => [str(r.costCentre), money(r.limitMinor, r.currency, lang), money(r.committedMinor, r.currency, lang),
+   money(r.remainingMinor, r.currency, lang)]},
+ "supplier-returns": {path: BUY + "supplier-returns?limit=100",
+  chipOf: r => [1],
+  knownChips: [0, 1],
+  cells: (r, w, lang) => [<span key="r"><b>{str(r.returnRef)}</b><small className={css.sub}>{str(r.supplierTitle) || str(r.supplierRef)}</small></span>,
+   <span key="i">{str(r.title)}<small className={css.sub}>{"#" + str(r.lineNo)}</small></span>, num(r.quantity) ?? "—",
+   dayOf(r.returnedAt, lang), pill(lang === "fr" ? "Avoir attendu" : "Waiting credit", "warn")],
+  detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
+ "stock-and-accounts": {path: OFFICE + "batch-reconciliation?limit=100",
+  kpis: rows => [rows.length, rows.filter(r => (num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0)).length,
+   rows.filter(r => (num(r.ledgerNet) ?? 0) !== (num(r.onShelf) ?? 0)).length, 0],
+  chipOf: r => [(num(r.ledgerNet) ?? 0) !== (num(r.onShelf) ?? 0) ? 1 : 3],
+  cells: (r, w) => [<span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
+   str(r.itemId).slice(0, 8), num(r.ledgerNet) ?? "—", "—", (num(r.ledgerNet) ?? 0) - (num(r.onShelf) ?? 0),
+   statePill((num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0) ? w.balanced : w.difference, null)]},
+};
+
+function FailureNote({read, w, lang, onRetry}: {read: Extract<Read, {state: "failed"}>; w: Words; lang: Lang; onRetry: () => void}) {
+ const kind = read.kind === "login" ? "login" : read.kind === "denied" ? "denied" : "unavailable";
+ const msg = kind === "login" ? w.login : read.code === "module_not_authorized" ? w.off : kind === "denied" ? w.denied : w.noRead;
+ return <StateMessage kind={kind} lang={lang} message={msg} onRetry={kind === "unavailable" ? onRetry : undefined}/>;
+}
+
+function DetailPanel({row, lang, w, onClose, children}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode}) {
+ const kv = Object.entries(row).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").slice(0, 14);
+ return <section className={css.card} aria-label={w.detail}>
+  <div className={css.cardHead}><h2>{w.detail}</h2><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></div>
+  <dl className={css.kv}>{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
+  {children}
+ </section>;
+}
+
+type FormField = {key: string; label: [string, string]; kind?: "text" | "number" | "date" | "select" | "items" | "suppliers" | "orders" | "check"; options?: [string, string][]; wide?: boolean};
+const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Record<string, string>) => {path: string; body: Row} | null; note?: [string, string]}>> = {
+ "cold-chain": {fields: [
+   {key: "unitCode", label: ["Unit", "Unité"]}, {key: "temperatureCelsius", label: ["Temperature (°C)", "Température (°C)"], kind: "number"},
+   {key: "freezer", label: ["Freezer", "Congélateur"], kind: "check"}],
+  submit: v => v.unitCode.trim() && v.temperatureCelsius.trim() ? {path: OFFICE + "temperature", body: {unitCode: v.unitCode.trim(), temperatureCelsius: Number(v.temperatureCelsius), freezer: v.freezer === "true", commandId: uuidV4()}} : null},
+ donations: {fields: [
+   {key: "donor", label: ["Donor", "Donateur"]}, {key: "itemTitle", label: ["Item", "Article"]},
+   {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "valueMinor", label: ["Value (minor units)", "Valeur (unités mineures)"], kind: "number"},
+   {key: "currency", label: ["Currency", "Devise"]}, {key: "expiryDate", label: ["Expiry", "Péremption"], kind: "date"},
+   {key: "restriction", label: ["Restriction (required for short-dated)", "Restriction (requise si péremption courte)"], wide: true}],
+  submit: v => v.donor.trim() && v.itemTitle.trim() && /^\d+$/.test(v.quantity.trim()) ? {path: OFFICE + "donations", body: {donor: v.donor.trim(), itemTitle: v.itemTitle.trim(), quantity: Number(v.quantity), valueMinor: v.valueMinor.trim() ? Number(v.valueMinor) : null, currency: v.currency.trim() || null, expiryDate: v.expiryDate || null, restriction: v.restriction.trim() || null, commandId: uuidV4()}} : null},
+ "loans-and-consignment": {fields: [
+   {key: "kind", label: ["Kind", "Type"], kind: "select", options: [["LEND", "We lend · Nous prêtons"], ["BORROW", "We borrow · Nous empruntons"], ["CONSIGNMENT", "Consignment · Dépôt"]]},
+   {key: "counterparty", label: ["Counterparty", "Partenaire"]}, {key: "itemTitle", label: ["Item", "Article"]},
+   {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "dueDate", label: ["Due date", "Échéance"], kind: "date"}],
+  submit: v => v.counterparty.trim() && v.itemTitle.trim() && /^\d+$/.test(v.quantity.trim()) ? {path: OFFICE + "loans", body: {kind: v.kind || "LEND", counterparty: v.counterparty.trim(), itemTitle: v.itemTitle.trim(), quantity: Number(v.quantity), dueDate: v.dueDate || null, commandId: uuidV4()}} : null},
+ "quality-complaints": {fields: [
+   {key: "itemTitle", label: ["Item", "Article"]}, {key: "lot", label: ["Batch (if known)", "Lot (si connu)"]},
+   {key: "description", label: ["What is wrong", "Ce qui ne va pas"], wide: true}],
+  submit: v => v.itemTitle.trim() && v.description.trim().length >= 5 ? {path: OFFICE + "complaints", body: {itemTitle: v.itemTitle.trim(), lot: v.lot.trim() || null, description: v.description.trim(), commandId: uuidV4()}} : null},
+ "store-inspections": {fields: [
+   {key: "storeCode", label: ["Store", "Magasin"]},
+   {key: "kind", label: ["Kind", "Type"], kind: "select", options: [["GENERAL", "General · Général"], ["HOUSEKEEPING", "Housekeeping · Propreté"], ["PEST_CONTROL", "Pest control · Nuisibles"], ["TEMPERATURE_MAPPING", "Temperature mapping · Cartographie"]]},
+   {key: "result", label: ["Result", "Résultat"], kind: "select", options: [["PASS", "Passed · Conforme"], ["ACTION_NEEDED", "Action needed · Action requise"]]},
+   {key: "note", label: ["Note", "Note"], wide: true}],
+  submit: v => v.storeCode.trim() ? {path: OFFICE + "inspections", body: {storeCode: v.storeCode.trim(), kind: v.kind || "GENERAL", result: v.result || "PASS", note: v.note.trim() || null, commandId: uuidV4()}} : null},
+ disposal: {fields: [
+   {key: "itemId", label: ["Item", "Article"], kind: "items"}, {key: "lot", label: ["Batch", "Lot"]},
+   {key: "bin", label: ["Bin", "Emplacement"]}, {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"},
+   {key: "method", label: ["Method", "Méthode"], kind: "select", options: [["RETURN_TO_SUPPLIER", "Return to supplier · Retour fournisseur"], ["INCINERATION", "Incineration · Incinération"], ["ENCAPSULATION", "Encapsulation · Encapsulation"], ["OTHER", "Other · Autre"]]},
+   {key: "reason", label: ["Reason", "Motif"], wide: true}],
+  submit: v => v.itemId && v.lot.trim() && v.bin.trim() && /^\d+$/.test(v.quantity.trim()) && v.reason.trim().length >= 5 ? {path: OFFICE + "disposals", body: {itemId: v.itemId, lot: v.lot.trim(), bin: v.bin.trim(), quantity: Number(v.quantity), reason: v.reason.trim(), method: v.method || "OTHER", commandId: uuidV4()}} : null},
+ "recall-and-quarantine": {fields: [
+   {key: "lot", label: ["Batch to hold", "Lot à bloquer"]}, {key: "reason", label: ["Reason", "Motif"], wide: true}],
+  submit: v => v.lot.trim() && v.reason.trim().length >= 5 ? {path: OFFICE + "recalls", body: {lot: v.lot.trim(), reason: v.reason.trim(), commandId: uuidV4()}} : null},
+ "ward-par-levels": {fields: [
+   {key: "unitCode", label: ["Department (unit code)", "Service (code unité)"]}, {key: "itemId", label: ["Item", "Article"], kind: "items"},
+   {key: "parQuantity", label: ["Par level", "Niveau"], kind: "number"}, {key: "topupDay", label: ["Top-up day", "Jour de complément"]}],
+  submit: v => v.unitCode.trim() && v.itemId && /^\d+$/.test(v.parQuantity.trim()) ? {path: OFFICE + "par-levels", body: {unitCode: v.unitCode.trim(), itemId: v.itemId, parQuantity: Number(v.parQuantity), topupDay: v.topupDay.trim(), commandId: uuidV4()}} : null},
+ kits: {fields: [
+   {key: "nameEn", label: ["Kit name (EN)", "Nom du kit (EN)"]}, {key: "nameFr", label: ["Kit name (FR)", "Nom du kit (FR)"]},
+   {key: "itemId", label: ["Item", "Article"], kind: "items"}, {key: "qty", label: ["Per kit", "Par kit"], kind: "number"}],
+  submit: v => v.nameEn.trim() && v.nameFr.trim() && v.itemId && /^\d+$/.test(v.qty.trim()) ? {path: OFFICE + "kits", body: {nameEn: v.nameEn.trim(), nameFr: v.nameFr.trim(), lines: [{itemId: v.itemId, quantityPerKit: Number(v.qty)}], commandId: uuidV4()}} : null},
+ "supplier-categories": {fields: [
+   {key: "nameEn", label: ["Category (EN)", "Catégorie (EN)"]}, {key: "nameFr", label: ["Category (FR)", "Catégorie (FR)"]},
+   {key: "itemCategories", label: ["Item categories covered", "Catégories d’articles couvertes"], wide: true}],
+  submit: v => v.nameEn.trim() && v.nameFr.trim() ? {path: BUY + "supplier-categories", body: {nameEn: v.nameEn.trim(), nameFr: v.nameFr.trim(), itemCategories: v.itemCategories.trim(), commandId: uuidV4()}} : null},
+ budgets: {fields: [
+   {key: "costCentre", label: ["Cost centre / category", "Centre de coût / catégorie"]}, {key: "currency", label: ["Currency", "Devise"]},
+   {key: "limitMinor", label: ["Budget (minor units)", "Budget (unités mineures)"], kind: "number"}],
+  submit: v => v.costCentre.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && /^\d+$/.test(v.limitMinor.trim()) ? {path: BUY + "budgets", body: {costCentre: v.costCentre.trim(), currency: v.currency.trim().toUpperCase(), limitMinor: Number(v.limitMinor), commandId: uuidV4()}} : null},
+ contracts: {fields: [
+   {key: "supplierId", label: ["Supplier", "Fournisseur"], kind: "suppliers"}, {key: "contractRef", label: ["Contract reference", "Référence du contrat"]},
+   {key: "currency", label: ["Currency", "Devise"]}, {key: "ceilingMinor", label: ["Ceiling (minor units, optional)", "Plafond (unités mineures, facultatif)"], kind: "number"},
+   {key: "validFrom", label: ["From", "Du"], kind: "date"}, {key: "validUntil", label: ["To", "Au"], kind: "date"}],
+  submit: v => v.supplierId && v.contractRef.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && v.validFrom && v.validUntil ? {path: BUY + "suppliers/" + v.supplierId + "/contracts", body: {contractRef: v.contractRef.trim(), currency: v.currency.trim().toUpperCase(), ceilingMinor: v.ceilingMinor.trim() ? Number(v.ceilingMinor) : null, validFrom: v.validFrom, validUntil: v.validUntil, commandId: uuidV4()}} : null},
+ "invoice-matching": {fields: [
+   {key: "itemId", label: ["Order (requisition)", "Commande (demande d’achat)"], kind: "orders"},
+   {key: "invoiceRef", label: ["Invoice reference", "Référence de la facture"]},
+   {key: "amountMinor", label: ["Invoice amount (minor units)", "Montant de la facture (unités mineures)"], kind: "number"},
+   {key: "currency", label: ["Currency", "Devise"]}],
+  submit: v => v.itemId && v.invoiceRef.trim() && /^\d+$/.test(v.amountMinor.trim()) && /^[A-Za-z]{3}$/.test(v.currency.trim()) ? {path: "M21/procurement/" + v.itemId + "/invoice", body: {invoiceRef: v.invoiceRef.trim(), amountMinor: Number(v.amountMinor), currency: v.currency.trim().toUpperCase(), commandId: uuidV4()}} : null},
+ transfers: {fields: [
+   {key: "itemId", label: ["Item", "Article"], kind: "items"}, {key: "lot", label: ["Batch", "Lot"]},
+   {key: "fromBin", label: ["From bin", "De l’emplacement"]}, {key: "toBin", label: ["To bin", "Vers l’emplacement"]},
+   {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "referenceCode", label: ["Reference", "Référence"]}],
+  submit: v => v.itemId && v.lot.trim() && v.fromBin.trim() && v.toBin.trim() && /^\d+$/.test(v.quantity.trim()) && v.referenceCode.trim() ? {path: "M22/stores/items/" + v.itemId + "/transfers", body: {lot: v.lot.trim(), fromBin: v.fromBin.trim(), toBin: v.toBin.trim(), quantity: Number(v.quantity), referenceCode: v.referenceCode.trim(), commandId: uuidV4()}} : null},
+};
+
+function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void}) {
+ const form = FORMS[page]; const [vals, setVals] = useState<Record<string, string>>({});
+ const [items, setItems] = useState<Row[]>([]); const [busy, setBusy] = useState(false);
+ const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
+ useEffect(() => {
+  const needsItems = form?.fields.some(f => f.kind === "items");
+  const needsSuppliers = form?.fields.some(f => f.kind === "suppliers");
+  const needsOrders = form?.fields.some(f => f.kind === "orders");
+  if (needsItems) void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
+  else if (needsSuppliers) void readRows(BUY + "suppliers?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
+  else if (needsOrders) void readRows(BUY + "orders?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
+ }, [form]);
+ if (!form) return null;
+ const set = (k: string) => (e: {target: {value: string; checked?: boolean; type?: string}}) => setVals(o => ({...o, [k]: e.target.type === "checkbox" ? String(e.target.checked) : e.target.value}));
+ async function submit() {
+  const callBody = form!.submit({unitCode: "", itemId: "", lot: "", bin: "", ...vals});
+  if (!callBody) { setProblem(lang === "fr" ? "Complétez les champs requis." : "Fill in the required fields."); return; }
+  setBusy(true); setProblem(null);
+  try { await post(callBody.path, callBody.body); setDone(true); setVals({}); onDone(); }
+  catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); }
+  finally { setBusy(false); }
+ }
+ return <section className={css.card} aria-label={lang === "fr" ? "Nouvel enregistrement" : "New record"}>
+  <div className={css.cardHead}><h2>{lang === "fr" ? "Nouvel enregistrement" : "New record"}</h2></div>
+  {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
+  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  <div className={css.grid2}>{form.fields.map(f => <label key={f.key} className={css.filter}>{f.label[lang === "fr" ? 1 : 0]}
+   {f.kind === "check" ? <input type="checkbox" checked={vals[f.key] === "true"} onChange={set(f.key)}/>
+    : f.kind === "select" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}>{(f.options ?? []).map(o => <option key={o[0]} value={o[0]}>{o[lang === "fr" ? 1 : 0]}</option>)}</select>
+    : f.kind === "items" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{w.all}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select>
+    : f.kind === "suppliers" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{w.all}</option>{items.map(r => <option key={str(r.supplierId)} value={str(r.supplierId)}>{str(r.title)}</option>)}</select>
+    : f.kind === "orders" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{w.all}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.purchaseRef)} · {str(r.title)}</option>)}</select>
+    : <input className={css.select} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} value={vals[f.key] ?? ""} onChange={set(f.key)} required/>}
+  </label>)}</div>
+  <div className={css.bar}><button type="button" className={cx("button-primary", css.btn)} disabled={busy} onClick={() => void submit()}>{w.create}</button></div>
+ </section>;
+}
+
+export function StockDrawnPage({page}: {page: StockSpecPage}) {
+ const [raw] = useShellLanguage(); const lang: Lang = raw === "fr" ? "fr" : "en"; const w = W[lang];
+ const spec = STOCK_SPEC[page][lang]; const cfg = CFG[page];
+ const [data, setData] = useState<Read>({state: "loading"});
+ const [second, setSecond] = useState<Row[] | null>(null);
+ const [chip, setChip] = useState(0), [q, setQ] = useState(""), [pg, setPg] = useState(1);
+ const [sel, setSel] = useState<Row | null>(null);
+ const [tick, setTick] = useState(0);
+ // Issue notes and issued-vs-received come from the department request service.
+ const deptPage = page === "issue-notes" || page === "issued-vs-received";
+ const load = useCallback(async () => {
+  if (deptPage) {
+   try {
+    const list = await listRequests({scope: "queue"});
+    if (page === "issue-notes") {
+     // The summary carries no issue reference; the issued note reference is on the request record itself.
+     const issued = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED");
+     const rows: Row[] = [];
+     for (const r of issued) { const d = await getRequest(r.requestNo).catch(() => null); rows.push({requestNo: r.requestNo, issueRef: d?.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status}); }
+     setData({state: "ok", rows});
+    } else {
+     const open = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED").slice(0, 20);
+     const rows: Row[] = [];
+     for (const s of open) {
+      const detail = await getRequest(s.requestNo).catch(() => null);
+      if (!detail) continue;
+      for (const l of detail.lines) rows.push({requestNo: s.requestNo, title: l.title, sku: l.sku, issued: l.quantityIssued, received: l.quantityReceived, status: s.status});
+     }
+     setData({state: "ok", rows});
+    }
+   } catch (e) { const f = failure(e); setData({state: "failed", kind: f.kind, code: f.code}); }
+   return;
+  }
+  if (!cfg?.path) { setData({state: "ok", rows: []}); return; }
+  void readRows(cfg.path).then(setData);
+  if (cfg.secondList) void readRows(cfg.secondList.path).then(r => setSecond(r.state === "ok" ? r.rows : []));
+ }, [cfg, deptPage, page, tick]);
+ useEffect(() => { void load(); }, [load]);
+ useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000); return () => clearInterval(id); }, [load]);
+
+ const rows = data.state === "ok" ? data.rows : [];
+ const cols = spec.lists?.[0]?.cols ?? [];
+ const known = chip === 0 || !cfg?.knownChips || cfg.knownChips.includes(chip);
+ const chipOfRow = (r: Row): number[] => {
+  if (page === "issue-notes") return [str(r.status) === "ISSUED" ? 1 : str(r.status) === "RECEIVED" ? 2 : str(r.status) === "PART_ISSUED" ? 3 : -1];
+  if (page === "issued-vs-received") return [(num(r.issued) ?? 0) !== (num(r.received) ?? 0) && (num(r.issued) ?? 0) > 0 ? 1 : 3, (num(r.received) ?? 0) > 0 && (num(r.issued) ?? 0) === (num(r.received) ?? 0) ? 3 : -1, str(r.status) === "RECEIVED" ? 3 : 4];
+  return cfg?.chipOf ? cfg.chipOf(r) : [];
+ };
+ const n = q.trim().toLowerCase();
+ const shown = useMemo(() => known ? rows.filter(r => (chip === 0 || chipOfRow(r).includes(chip)) && (!n || Object.values(r).map(str).join(" ").toLowerCase().includes(n))) : [], [rows, chip, q, known, page]); // eslint-disable-line react-hooks/exhaustive-deps
+ const PER = 8, pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(pg, pages);
+ const chips = (spec.chips ?? []).map((label, i) => ({key: String(i), label, count: data.state === "ok" && (i === 0 || !cfg?.knownChips || cfg.knownChips.includes(i) || page === "issue-notes" || page === "issued-vs-received") ? (i === 0 ? rows.length : rows.filter(r => chipOfRow(r).includes(i)).length) : undefined}));
+ const detailHref = (r: Row) => page === "issue-notes" ? "/workforce/stores/requests/" + str(r.requestNo) : cfg?.detailHref?.(r);
+ const openLabel = w.open;
+ const cellsFor = (r: Row): ReactNode[] => {
+  if (page === "issue-notes") return [<span key="r"><b>{str(r.issueRef) || str(r.requestNo)}</b><small className={css.sub}>{str(r.requestNo)}</small></span>, str(r.unitCode), num(r.lineCount) ?? "—", "—", pill(OFFICE_STATUS[lang][r.status as keyof (typeof OFFICE_STATUS)["en"]] ?? str(r.status))];
+  if (page === "issued-vs-received") return [<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.requestNo), num(r.issued) ?? "—", num(r.received) ?? "—",
+   (num(r.issued) ?? 0) - (num(r.received) ?? 0), statePill((num(r.issued) ?? 0) === (num(r.received) ?? 0) ? w.balanced : w.difference, null)];
+  return cfg ? cfg.cells(r, w, lang) : [];
+ };
+ const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
+ const actionButtons = spec.actions?.length ? spec.actions.map(a => <span key={a} className={css.line}>{a}</span>) : undefined;
+ return <div className={css.page}>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <button type="button" className={cx("button-secondary", css.btn)} disabled title={lang === "fr" ? "Le raccordement financier externe n’est pas connecté." : "External finance is not connected."}>{spec.actions?.[0]}</button> : actionButtons}/>
+  {kpis && <Kpis label={spec.title} items={kpis}/>}
+  {(page === "items" || page === "reports") && <p className={css.line} role="status">{w.noValue}</p>}
+  {page === "controlled-register" && <p className={css.line} role="status">{lang === "fr" ? "Les médicaments contrôlés relèvent de la pharmacie (M13) ; seuls les articles du magasin marqués contrôlés apparaissent ici." : "Controlled medicines belong to pharmacy (M13); only stores items flagged controlled appear here."}</p>}
+  {page === "stock-and-accounts" && <p className={css.line} role="status">{lang === "fr" ? "Le compte financier n’est pas raccordé : la colonne des comptes reste vide jusqu’à ce que le comptable confirme les numéros." : "Finance is not connected: the account column stays empty until the accountant confirms the numbers."}</p>}
+  <section className={cx(css.card, css.flush)} aria-label={spec.title}>
+   <div className={css.bar}>
+    <SearchBox value={q} onChange={v => { setQ(v); setPg(1); }} label={w.search}/>
+    {spec.filters?.slice(0, 2).map(f => <label key={f} className={css.filter}>{f}<select className={css.select} disabled title={w.partial} value=""><option value="">{w.all}</option></select></label>)}
+    {data.state === "ok" && <span className={css.count} aria-live="polite">{lang === "fr" ? `${shown.length} sur ${rows.length}` : `${shown.length} of ${rows.length}`}</span>}
+   </div>
+   {chips.length > 0 && <Chips label={spec.title} items={chips} active={String(chip)} onChange={k => { setChip(+k); setPg(1); }}/>}
+   {data.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
+    : data.state === "failed" ? <FailureNote read={data} w={w} lang={lang} onRetry={() => setTick(t => t + 1)}/>
+    : !known ? <><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{w.partial}</Empty></>
+    : shown.length === 0 ? <><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty ?? w.nothing}</Empty></>
+    : <Table caption={spec.title} cols={[...cols.slice(0, Math.max(cols.length - 1, 0)), ""].map((c, i) => i === cols.length - 1 || cols[i] === "" ? "" : c)} numeric={cfg?.numeric} rows={shown.slice((at - 1) * PER, at * PER).map((r, i) => {
+      const href = detailHref(r);
+      const cells = [...cellsFor(r)];
+      while (cells.length < cols.length - 1) cells.push("—");
+      cells.push(href
+       ? <span key="a" className={css.actions}><Link className={cx("button-secondary", css.rowBtn)} href={href}>{openLabel}</Link><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => setSel(sel === r ? null : r)}>{w.detail}</button></span>
+       : <button type="button" key="a" className={cx("button-secondary", css.rowBtn)} onClick={() => setSel(sel === r ? null : r)}>{w.detail}</button>);
+      return {key: rk(r, i), cells};
+     })}/>}
+   {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
+  </section>
+  {sel && <DetailPanel row={sel} lang={lang} w={w} onClose={() => setSel(null)}>
+   {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "disposal" && <DisposalActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "ward-par-levels" && str(sel.parId) && <CupboardAction parId={str(sel.parId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "supplier-categories" && str(sel.categoryId) && <CategoryAction id={str(sel.categoryId)} state={str(sel.state)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "period-close" && <p className={css.line}>{lang === "fr" ? "Utilisez les boutons ci-dessous." : "Use the buttons below."}</p>}
+  </DetailPanel>}
+  {page === "period-close" && <PeriodPanel lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>}
+  {page === "reports" && <ReportsDocuments lang={lang} w={w}/>}
+  {page === "settings" && <SettingsPanel lang={lang} w={w}/>}
+  {cfg?.secondList && second !== null && <section className={cx(css.card, css.flush)} aria-label={spec.lists?.[1]?.title ?? spec.title}>
+   {spec.lists?.[1]?.title && <div className={css.bar}><h2 className={css.cardTitle}>{spec.lists[1].title}</h2></div>}
+   {page === "cold-chain" ? <Table caption={spec.lists?.[1]?.title ?? spec.title} cols={cfg.secondList.cols(lang)} rows={second.filter(r => str(r.coldChain) === "true").map((r, i) => ({key: rk(r, i), cells: cfg.secondList!.cells(r, w, lang)}))}/>
+    : <Table caption={spec.lists?.[1]?.title ?? spec.title} cols={cfg.secondList.cols(lang)} rows={second.map((r, i) => ({key: rk(r, i), cells: cfg.secondList!.cells(r, w, lang)}))}/>}
+   {page === "cold-chain" && second.filter(r => str(r.coldChain) === "true").length === 0 && <Empty>{lang === "fr" ? "Aucun article marqué chaîne du froid." : "No item is flagged cold-chain."}</Empty>}
+  </section>}
+  {(spec.lists?.length ?? 0) > 1 && !cfg?.secondList && page !== "period-close" && page !== "reports" && page !== "settings" && page !== "receiving-queue" && <section className={cx(css.card, css.flush)} aria-label={spec.lists![1].title ?? spec.title}>
+   {spec.lists?.[1]?.title && <div className={css.bar}><h2 className={css.cardTitle}>{spec.lists[1].title}</h2></div>}
+   <Table caption={spec.lists?.[1]?.title ?? spec.title} cols={spec.lists?.[1]?.cols ?? []} rows={[]}/><Empty>{w.partial}</Empty></section>}
+  {page === "receiving-queue" && <ReceivingSecondList lang={lang} w={w}/>}
+  <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>
+  {spec.cards?.map((c, i) => <p key={c} className={css.line} role="status">{c}: {page === "reports" ? w.noValue : w.partial}</p>)}
+ </div>;
+}
+
+function DecisionButtons({label, path, lang, onDone}: {label: string; path: string; lang: Lang; onDone: () => void}) {
+ const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
+ const go = async (accept: boolean) => { setBusy(true); setProblem(null); try { await post(path, {accept, commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); } };
+ return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}<div className={css.actions}>
+  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go(true)}>{label}</button>
+  <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy} onClick={() => void go(false)}>{lang === "fr" ? "Refuser" : "Refuse"}</button></div></div>;
+}
+function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
+ const id = str(row.loanId); const status = str(row.status);
+ const btn = (label: string, suffix: string) => <button key={suffix} type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(OFFICE + "loans/" + id + "/" + suffix, {commandId: uuidV4()}); onDone(); } catch { /* server refusal shown on reload */ } }}>{label}</button>;
+ return <div className={css.actions}>{status === "PENDING_APPROVAL" && btn(lang === "fr" ? "Approuver" : "Approve", "approve")}
+  {status === "OPEN" && btn(lang === "fr" ? "Marquer rendu" : "Mark returned", "return")}
+  {status === "PENDING_APPROVAL" && btn(lang === "fr" ? "Annuler" : "Cancel", "cancel")}</div>;
+}
+function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
+ const id = str(row.disposalId); const [cert, setCert] = useState(""); const [problem, setProblem] = useState<string | null>(null);
+ if (str(row.status) === "REQUESTED") return <DecisionButtons label={lang === "fr" ? "Approuver la destruction" : "Approve disposal"} path={OFFICE + "disposals/" + id + "/decision"} lang={lang} onDone={onDone}/>;
+ if (str(row.status) === "APPROVED") return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+  <label className={css.filter}>{lang === "fr" ? "Référence du certificat" : "Certificate reference"}<input className={css.select} value={cert} onChange={e => setCert(e.target.value)}/></label>
+  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!cert.trim()} onClick={async () => { try { await post(OFFICE + "disposals/" + id + "/complete", {certificateRef: cert.trim(), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Terminer et sortir du stock" : "Complete and remove from stock"}</button></div>;
+ return null;
+}
+function CupboardAction({parId, lang, onDone}: {parId: string; lang: Lang; onDone: () => void}) {
+ const [qty, setQty] = useState(""); const [problem, setProblem] = useState<string | null>(null);
+ return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+  <label className={css.filter}>{lang === "fr" ? "En armoire maintenant" : "In cupboard now"}<input className={css.select} type="number" min={0} value={qty} onChange={e => setQty(e.target.value)}/></label>
+  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!/^\d+$/.test(qty.trim())} onClick={async () => { try { await post(OFFICE + "par-levels/" + parId + "/cupboard", {quantity: Number(qty), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Enregistrer" : "Record"}</button></div>;
+}
+function CategoryAction({id, state, lang, onDone}: {id: string; state: string; lang: Lang; onDone: () => void}) {
+ return <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(BUY + "supplier-categories/" + id + "/state", {state: state === "ACTIVE" ? "RETIRED" : "ACTIVE", commandId: uuidV4()}); onDone(); } catch { onDone(); } }}>
+  {state === "ACTIVE" ? (lang === "fr" ? "Retirer (statut)" : "Retire (status)") : (lang === "fr" ? "Réactiver" : "Reactivate")}</button>;
+}
+function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: Lang; onDone: () => void}) {
+ const [unit, setUnit] = useState(""), [cond, setCond] = useState("SERVICEABLE"), [outcome, setOutcome] = useState("RESTOCK"), [ref, setRef] = useState(""), [narr, setNarr] = useState("");
+ const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
+ const run = async (fn: () => Promise<unknown>) => { setProblem(null); try { await fn(); setDone(true); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
+ const L = lang === "fr" ? {unit: "Service de retour", cond: "État constaté", outcome: "Décision", ref: "Référence", narr: "Motif (5 caractères au moins)", record: "Enregistrer l’état", decide: "Décider"} : {unit: "Returning unit", cond: "Condition found", outcome: "Decision", ref: "Reference", narr: "Reason (at least 5 characters)", record: "Record condition", decide: "Decide"};
+ return <div>{done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
+  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  <div className={css.grid2}>
+   <label className={css.filter}>{L.unit}<input className={css.select} value={unit} onChange={e => setUnit(e.target.value)}/></label>
+   <label className={css.filter}>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{["SERVICEABLE", "DAMAGED", "EXPIRED", "RECALLED", "OPENED_OR_USED", "QUARANTINE_REVIEW"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+   <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={!unit.trim()} onClick={() => void run(() => post("M22/stores/movements/" + movementId + "/custody", {unitRef: unit.trim(), conditionCode: cond, note: null, commandId: uuidV4()}))}>{L.record}</button>
+   <label className={css.filter}>{L.outcome}<select className={css.select} value={outcome} onChange={e => setOutcome(e.target.value)}>{["RESTOCK", "DISPOSE", "RETURN_TO_SUPPLIER"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+   <label className={css.filter}>{L.ref}<input className={css.select} value={ref} onChange={e => setRef(e.target.value)}/></label>
+   <label className={css.filter}>{L.narr}<input className={css.select} value={narr} onChange={e => setNarr(e.target.value)}/></label>
+   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!ref.trim() || narr.trim().length < 5} onClick={() => void run(() => post("M22/stores/returns/" + movementId + "/disposition", {outcome, referenceCode: ref.trim(), narrative: narr.trim(), commandId: uuidV4()}))}>{L.decide}</button>
+  </div></div>;
+}
+function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
+ const [orders, setOrders] = useState<Read>({state: "loading"});
+ useEffect(() => { void readRows(BUY + "orders?limit=100").then(setOrders); }, []);
+ const waiting = orders.state === "ok" ? orders.rows.filter(r => str(r.state) === "ORDERED" || str(r.status) === "ORDERED") : [];
+ return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}>
+  <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}</h2></div>
+  {orders.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
+   : orders.state === "failed" ? <FailureNote read={orders} w={w} lang={lang} onRetry={() => void readRows(BUY + "orders?limit=100").then(setOrders)}/>
+   : waiting.length === 0 ? <><Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={["#", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={[]}/><Empty>{w.nothing}</Empty></>
+   : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={["#", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Commandé le" : "Ordered", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), dayOf(r.orderedAt, lang), <Link key="a" className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link>]}))}/>}
+ </section>;
+}
+function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => void}) {
+ const [periods, setPeriods] = useState<Read>({state: "loading"});
+ const [selMonth, setSelMonth] = useState(""); const [check, setCheck] = useState<Row | null>(null);
+ const [problem, setProblem] = useState<string | null>(null);
+ const load = useCallback(() => { void readRows(OFFICE + "periods").then(r => { setPeriods(r); if (r.state === "ok" && r.rows[0]) setSelMonth(m => m || str(r.rows[0].month)); }); }, []);
+ useEffect(load, [load]);
+ useEffect(() => { if (selMonth) void readRows(OFFICE + "periods/checklist?month=" + encodeURIComponent(selMonth)).then(r => setCheck(r.state === "ok" ? r.rows[0] ?? null : null)); }, [selMonth]);
+ const act = async (path: string, body: Row) => { setProblem(null); try { await post(path, body); load(); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
+ const L = lang === "fr" ? {close: "Clôturer le mois", sign: "Signer (autre personne)", checklist: "Liste de contrôle", waitingCounts: "Comptages en attente", pendingAdj: "Ajustements en attente", openRecalls: "Rappels ouverts", returnsHeld: "Retours en quarantaine"} : {close: "Close month", sign: "Sign (another person)", checklist: "Checklist", waitingCounts: "Counts waiting", pendingAdj: "Adjustments pending", openRecalls: "Open recalls", returnsHeld: "Returns in quarantine"};
+ return <section className={css.card} aria-label={L.checklist}>
+  <div className={css.cardHead}><h2>{L.checklist}</h2></div>
+  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {periods.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
+   : periods.state === "failed" ? <FailureNote read={periods} w={w} lang={lang} onRetry={load}/>
+   : <><Table caption={L.checklist} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
+     rows={periods.rows.map((r, i) => ({key: str(r.month) + i, cells: [<button key="m" type="button" className={css.link} onClick={() => setSelMonth(str(r.month))}>{str(r.month)}</button>, pill(str(r.state), str(r.state) === "CLOSED" && str(r.signedBy) ? "ok" : str(r.state) === "CLOSED" ? "warn" : ""), str(r.closedBy).slice(0, 8) || "—", str(r.signedBy).slice(0, 8) || "—",
+      str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()})}>{L.close}</button>
+       : !r.signedBy ? <button key="s" type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/sign", {month: str(r.month), commandId: uuidV4()})}>{L.sign}</button> : "—"]}))}/>
+    {check && <dl className={css.kv}>
+     <div><dt>{L.waitingCounts}</dt><dd>{String(check.waitingCounts ?? "—")}</dd></div>
+     <div><dt>{L.pendingAdj}</dt><dd>{String(check.pendingAdjustments ?? "—")}</dd></div>
+     <div><dt>{L.openRecalls}</dt><dd>{String(check.openRecalls ?? "—")}</dd></div>
+     <div><dt>{L.returnsHeld}</dt><dd>{String(check.returnsAwaitingDecision ?? "—")}</dd></div></dl>}
+   </>}
+ </section>;
+}
+function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
+ const tabs = lang === "fr" ? ["Stock", "Consommation", "Péremption", "Demandes", "Achats"] : ["Stock", "Usage", "Expiry", "Requests", "Buying"];
+ const [tab, setTab] = useState(0);
+ const docs: [string, string, string][] = [
+  [lang === "fr" ? "Bon de sortie" : "Issue note", lang === "fr" ? "Par demande" : "Per request", "/workforce/stores/issue-notes"],
+  [lang === "fr" ? "Liste des péremptions" : "Expiry list", lang === "fr" ? "Lots proches de la péremption" : "Lots near expiry", "/workforce/stores/batches-and-expiry"],
+  [lang === "fr" ? "Feuille de comptage" : "Count sheet", lang === "fr" ? "Par comptage" : "Per count", "/workforce/stores/stock-counts"],
+  [lang === "fr" ? "Registre des stocks" : "Stock ledger", lang === "fr" ? "Tous les mouvements" : "Every movement", "/workforce/stores/stock-ledger"],
+  [lang === "fr" ? "Journal de température" : "Temperature log", lang === "fr" ? "Chaîne du froid" : "Cold chain", "/workforce/stores/cold-chain"],
+  [lang === "fr" ? "Bon de commande" : "Purchase order", lang === "fr" ? "Par commande" : "Per order", "/workforce/procurement/purchase-orders"],
+  [lang === "fr" ? "Bon de réception" : "Goods receipt note", lang === "fr" ? "Par réception" : "Per receipt", "/workforce/procurement/purchase-orders"],
+  [lang === "fr" ? "Rapprochement à trois" : "Three-way match", lang === "fr" ? "Commandes facturées" : "Invoiced orders", "/workforce/procurement/three-way-match"],
+ ];
+ const groups = [[0, 3], [3, 4], [1], [0, 2], [5, 6, 7]];
+ const shown = docs.filter((_, i) => groups[tab].includes(i));
+ return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
+  <Tabs label={lang === "fr" ? "Rapports" : "Reports"} items={tabs.map((t, i) => ({key: String(i), label: t}))} active={String(tab)} onChange={k => setTab(+k)}/>
+  <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Document" : "Document", lang === "fr" ? "Pour" : "For", ""]}
+   rows={shown.map(d => ({key: d[0], cells: [<b key="d">{d[0]}</b>, d[1], <Link key="a" className={cx("button-secondary", css.rowBtn)} href={d[2]}>{lang === "fr" ? "Prévisualiser" : "Preview"}<ArrowRight aria-hidden="true"/></Link>]}))}/>
+  <p className={css.line}>{w.noValue}</p>
+ </section>;
+}
+type SettingRow = {key: string; labelEn?: string; labelFr?: string; type?: string; value?: unknown; version?: number; default?: unknown};
+function SettingsPanel({lang, w}: {lang: Lang; w: Words}) {
+ const [m22, setM22] = useState<SettingRow[] | null>(null); const [m21, setM21] = useState<SettingRow[] | null>(null);
+ const [bins, setBins] = useState<Row[]>([]); const [reorder, setReorder] = useState<Row[]>([]); const [items, setItems] = useState<Row[]>([]);
+ const [vals, setVals] = useState<Record<string, string>>({}); const [reason, setReason] = useState("");
+ const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
+ const load = useCallback(async () => {
+  try { const d = await call<{settings: SettingRow[]}>("M22/facility-settings"); setM22(d.settings); } catch { setM22([]); }
+  try { const d = await call<{settings: SettingRow[]}>("M21/facility-settings"); setM21(d.settings); } catch { setM21([]); }
+  void readRows(OFFICE + "stores-bins?limit=100").then(r => { if (r.state === "ok") setBins(r.rows); });
+  void readRows("M22/stores/reports/reorder?limit=100").then(r => { if (r.state === "ok") setReorder(r.rows); });
+  void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
+ }, []);
+ useEffect(() => { void load(); }, [load]);
+ const save = async (module: "M21" | "M22", s: SettingRow) => {
+  const raw = vals[module + ":" + s.key] ?? "";
+  setProblem(null);
+  try {
+   const value = s.type === "INTEGER" || /^-?\d+$/.test(raw.trim()) ? Number(raw) : raw;
+   await post(module + "/facility-settings/" + s.key, {value, expectedVersion: s.version ?? 0, reason: reason.trim(), commandId: uuidV4()});
+   setDone(true); await load();
+  } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); }
+ };
+ const settingRows = (module: "M21" | "M22", rows: SettingRow[] | null) => <div>
+  {rows === null ? <StateMessage kind="loading" lang={lang} message={w.loading}/> : rows.length === 0 ? <Line>{w.partial}</Line>
+   : rows.map(s => <div key={s.key} className={css.bar}><span><b>{lang === "fr" ? str(s.labelFr) || s.key : str(s.labelEn) || s.key}</b><small className={css.sub}>{s.key} · {lang === "fr" ? "défaut" : "default"}: {String(s.default ?? "—")}</small></span>
+    <input className={css.select} aria-label={s.key} defaultValue={String(s.value ?? "")} onChange={e => setVals(o => ({...o, [module + ":" + s.key]: e.target.value}))}/>
+    <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={!reason.trim()} onClick={() => void save(module, s)}>{w.save}</button></div>)}
+ </div>;
+ const cats = useMemo(() => { const m = new Map<string, number>(); for (const r of items) { const c = str(r.stockClass) || "—"; m.set(c, (m.get(c) ?? 0) + 1); } return [...m.entries()]; }, [items]);
+ return <div>
+  {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
+  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  <label className={css.filter}>{lang === "fr" ? "Motif du changement (requis)" : "Reason for change (required)"}<input className={css.select} value={reason} onChange={e => setReason(e.target.value)}/></label>
+  <section className={css.card} aria-label={lang === "fr" ? "Règles du magasin" : "Stores rules"}><div className={css.cardHead}><h2>{lang === "fr" ? "Règles du magasin" : "Stores rules"}</h2></div>{settingRows("M22", m22)}</section>
+  <section className={css.card} aria-label={lang === "fr" ? "Règles d’achat" : "Buying rules"}><div className={css.cardHead}><h2>{lang === "fr" ? "Règles d’achat" : "Buying rules"}</h2></div>{settingRows("M21", m21)}</section>
+  <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Catégories" : "Categories"}>
+   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Catégories et sous-catégories" : "Categories and subcategories"}</h2></div>
+   <Table caption={lang === "fr" ? "Catégories" : "Categories"} cols={[lang === "fr" ? "Catégorie" : "Category", lang === "fr" ? "Articles" : "Items"]} rows={cats.map(([c, n]) => ({key: c, cells: [c, n]}))}/>
+   {cats.length === 0 && <Empty>{w.nothing}</Empty>}
+  </section>
+  <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Magasins" : "Stores"}>
+   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Magasins et emplacements" : "Stores and bins"}</h2></div>
+   <Table caption={lang === "fr" ? "Emplacements" : "Bins"} cols={[lang === "fr" ? "Emplacement" : "Bin", lang === "fr" ? "Lots" : "Batches", lang === "fr" ? "Unités" : "Units"]} rows={bins.map((r, i) => ({key: rk(r, i), cells: [str(r.bin), num(r.batches) ?? "—", num(r.onHand) ?? "—"]}))}/>
+  </section>
+  <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Règles de réapprovisionnement" : "Reorder rules"}>
+   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Règles de réapprovisionnement" : "Reorder rules"}</h2></div>
+   <Table caption={lang === "fr" ? "Réapprovisionnement" : "Reorder"} cols={[lang === "fr" ? "Article" : "Item", "Min.", lang === "fr" ? "Seuil" : "Reorder", "Max."]} rows={reorder.map((r, i) => ({key: rk(r, i), cells: [str(r.title) || str(r.sku), "—", num(r.reorderPoint) ?? "—", num(r.maxLevel) ?? "—"]}))}/>
+  </section>
+ </div>;
+}
+
+export {stockHref};

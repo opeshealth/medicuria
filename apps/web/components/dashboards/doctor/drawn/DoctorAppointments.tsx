@@ -7,8 +7,16 @@
  * Read: the scheduling service's appointments over the seven drawn days (/api/scheduling/proxy/appointments/day, at most 100). Free times and
  * the purpose of a visit are not sent by the service: drawn with the reason. Booking from here has no service yet: drawn, disabled.
  */
-import {useMemo,useState} from "react";
-import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,User} from "lucide-react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,MoveRight,User,Ban} from "lucide-react";
+import {api,uuid as uuidRe} from "../../../../lib/scheduling/client";
+import {CLOSURE_REASONS,reasonLabel} from "../../../../lib/scheduling/reason-codes";
+import {actionTitle,appointmentActions,confirmationText} from "../../../scheduling/appointment-detail.mjs";
+import {confirmAccessible} from "../../kit";
+import {serverMessage} from "../../../../lib/clinical/server-message";
+import {ResourceSelect,SlotDayPicker,kindName,type ResourceList} from "../../../scheduling/pickers";
+import {IdentityProofIssue} from "../../../registry/IdentityProofIssue";
+import {uuidV4} from "../../../../lib/uuid";
 import {facilityDay} from "../../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -16,27 +24,32 @@ import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {Btn,Card,Head,Ic,Page,Panel,PatientWho,Pill,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,type Lang,type Tone} from "./Kit";
 
-type Appt={id:string;patientId:string|null;status:string;startsAt:string};
+type Appt={id:string;patientId:string|null;status:string;startsAt:string;version:number|null};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parseAppointments(body:unknown):Appt[]|null{
  const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
  if(!items)return null;
  return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object").filter(r=>typeof r.appointmentId==="string"&&typeof r.startsAt==="string"&&Number.isFinite(Date.parse(r.startsAt as string)))
-  .map(r=>({id:String(r.appointmentId),patientId:typeof r.patientRef==="string"&&UUID.test(r.patientRef)?r.patientRef.toLowerCase():null,status:String(r.status??"").toUpperCase(),startsAt:String(r.startsAt)}));
+  .map(r=>({id:String(r.appointmentId),patientId:typeof r.patientRef==="string"&&UUID.test(r.patientRef)?r.patientRef.toLowerCase():null,status:String(r.status??"").toUpperCase(),startsAt:String(r.startsAt),version:typeof r.version==="number"?r.version:null}));
 }
 const TEXT={
  en:{title:"Appointments",line:"Your clinic diary. Click a patient for details, or a free time to book.",book:"Book appointment",tiles:"Appointments",booked:"Booked",arrived:"Arrived",completed:"Completed",
   free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",requested:"Booked",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
-  what:"the appointments",noFree:"Not connected yet: the scheduling service does not send free times.",noBook:"Not connected yet: booking from this page has no service.",none:"No appointment on this day.",open:"Open"},
+  what:"the appointments",noFree:"Free times are the open slots of a resource: choose the resource when you book.",noBook:"Not connected yet: booking from this page has no service.",none:"No appointment on this day.",open:"Open",
+  detailTitle:"Appointment detail",patient:"Patient",dateTime:"Date and time",purpose:"Purpose",purposeNone:"The purpose is not sent with the appointment.",resource:"Resource",status:"State",reason:"Reason",noReason:"No reason",
+  keep:"Keep",move:"Move",cancelAppt:"Cancel",saved:"Saved.",bookedDone:"Appointment booked.",refused:"Not recorded: ",needSlot:"Choose a free slot first.",needPatient:"Check the patient's identity first.",
+  needResource:"Choose a resource first.",noActions:"No further action is possible for this appointment.",slotLabel:"Free slot",bookTitle:"Book appointment",close:"Close",back:"Back to the diary"},
  fr:{title:"Rendez-vous",line:"Votre agenda de consultation. Cliquez sur un patient pour le détail, ou sur un créneau libre pour réserver.",book:"Prendre un rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
   free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",requested:"Réservé",withDoctor:"Avec le médecin",cancelled:"Annulé",missed:"Absent",
-  what:"les rendez-vous",noFree:"Pas encore relié : le service des rendez-vous n’envoie pas les créneaux libres.",noBook:"Pas encore relié : réserver depuis cette page n’a pas de service.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir"},
+  what:"les rendez-vous",noFree:"Les créneaux libres sont ceux d’une ressource : choisissez la ressource au moment de réserver.",noBook:"Pas encore relié : réserver depuis cette page n’a pas de service.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir",
+  detailTitle:"Détail du rendez-vous",patient:"Patient",dateTime:"Date et heure",purpose:"Motif",purposeNone:"Le motif n’est pas envoyé avec le rendez-vous.",resource:"Ressource",status:"État",reason:"Motif",noReason:"Aucun motif",
+  keep:"Garder",move:"Déplacer",cancelAppt:"Annuler",saved:"Enregistré.",bookedDone:"Rendez-vous réservé.",refused:"Non enregistré : ",needSlot:"Choisissez d’abord un créneau libre.",needPatient:"Contrôlez d’abord l’identité du patient.",
+  needResource:"Choisissez d’abord une ressource.",noActions:"Aucune autre action n’est possible pour ce rendez-vous.",slotLabel:"Créneau libre",bookTitle:"Prendre un rendez-vous",close:"Fermer",back:"Retour à l’agenda"},
 } as const;
 const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
 export const APPOINTMENT_SCREENS:readonly GenericScreen[]=[
  {en:"Appointment calendar",fr:"Agenda des rendez-vous",lineEn:"Your clinic today",lineFr:"Votre consultation du jour",icon:CalendarDays},
- {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays,form:{submitEn:"Save",submitFr:"Enregistrer",fields:[
-  {en:"Patient",fr:"Patient"},{en:"Date",fr:"Date"},{en:"Time",fr:"Heure"},{en:"Purpose",fr:"Motif"},{en:"Action",fr:"Action",options:["Keep","Move","Cancel"]},{en:"Reason",fr:"Raison",area:true}]}},
+ {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays},
 ];
 function stateOf(status:string,t:(typeof TEXT)[Lang]):{word:string;tone:Tone}{
  if(status==="ARRIVED")return {word:t.arrived,tone:"rou"};

@@ -54,6 +54,19 @@
 .barTrack{height:10px;border-radius:4px;background:var(--neutral-bg)}
 .barFill{display:block;height:10px;border-radius:4px}
 .barValue{font-weight:700}
+/* Nurse document creation (nursing note, transfer, discharge instructions): drawn card fields, tokens only. */
+.createForm{margin:12px 0;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.createForm h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:16px;font-weight:700;color:var(--navy)}
+.field{display:grid;gap:6px;margin:0 0 12px}
+.field label{font-size:13px;font-weight:700;color:var(--text)}
+.field input,.field select,.field textarea{box-sizing:border-box;width:100%;min-height:var(--control-height);padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
+.field textarea{min-height:76px}
+.createActs{display:flex;gap:8px;flex-wrap:wrap}
+.createActs button{min-height:var(--control-height)}
+@media(max-width:767px){
+ .createActs button{min-height:var(--control-height-bedside)}
+ .field input,.field select{min-height:var(--control-height-bedside)}
+}
 @media(max-width:767px){
  .newButton,.rowOpen.rowOpen.rowOpen{min-height:48px}
  .list{padding:var(--space-3)}

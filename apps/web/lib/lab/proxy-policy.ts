@@ -21,6 +21,10 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^critical/open$"),
  new RegExp("^critical/sweep/last$"),
  new RegExp("^order-flow-settings$"),
+ new RegExp("^qc-runs$"),
+ new RegExp("^analyzers$"),
+ new RegExp("^reports/(?:today|week|month)$"),
+ new RegExp("^lab-settings$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -35,6 +39,10 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^critical/sweep$"),
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),
  new RegExp("^reports/"+U+"/(amendments|acknowledge)$"),
+ new RegExp("^qc-runs$"),
+ new RegExp("^analyzers$"),
+ new RegExp("^analyzers/"+U+"/(fault|service|return)$"),
+ new RegExp("^lab-settings$"),
 ];
 export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
 export const LAB_GET_ROUTE_COUNT=GET_ROUTES.length;

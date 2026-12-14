@@ -329,7 +329,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
-  {detail==="count"&&<StockCountPage lang={lang}/>}
+  {detail==="count"&&<StockCountPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="interactions"&&<InteractionListPage lang={lang}/>}
   {num==="S01"&&!detail&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}

@@ -12,6 +12,7 @@
 import {useMemo,useState} from "react";
 import {CalendarClock,CalendarDays,CalendarPlus,Check,CircleCheck,Clock,Eye,LogOut,MessageSquare,MousePointerClick,Loader,Phone,TriangleAlert,User,Pencil} from "lucide-react";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
+import {DischargeAuthorisationDrawn,DischargePlanningDrawn} from "./DoctorAdtForms";
 import {useJsonRead} from "../DrawnMore";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
@@ -50,10 +51,8 @@ const TEXT={
 /** The drawing's Follow-ups screens (G["Follow-ups"]): the list, Discharge planning, Discharge authorisation. */
 export const FOLLOW_UP_SCREENS:readonly GenericScreen[]=[
  {en:"Follow-ups today",fr:"Suivis du jour",lineEn:"Patients you asked to see again",lineFr:"Les patients que vous avez demandé à revoir",icon:CalendarDays},
- {en:"Discharge planning",fr:"Préparation de la sortie",lineEn:"Plan the way home",lineFr:"Préparer le retour à la maison",icon:LogOut,form:{submitEn:"Save plan",submitFr:"Enregistrer le plan",fields:[
-  {en:"Patient",fr:"Patient"},{en:"Expected date",fr:"Date prévue"},{en:"Needs at home",fr:"Besoins à la maison",area:true},{en:"Follow-up visit",fr:"Visite de suivi"},{en:"Medicines to take home",fr:"Médicaments à emporter",area:true}]}},
- {en:"Discharge authorisation",fr:"Autorisation de sortie",lineEn:"Sign the discharge",lineFr:"Signer la sortie",icon:LogOut,form:{submitEn:"Authorise discharge",submitFr:"Autoriser la sortie",fields:[
-  {en:"Patient",fr:"Patient"},{en:"Condition at discharge",fr:"État à la sortie",options:["Improved","Unchanged","Against advice"]},{en:"Summary",fr:"Résumé",area:true}]}},
+ {en:"Discharge planning",fr:"Préparation de la sortie",lineEn:"Plan the way home",lineFr:"Préparer le retour à la maison",icon:LogOut},
+ {en:"Discharge authorisation",fr:"Autorisation de sortie",lineEn:"Sign the discharge",lineFr:"Signer la sortie",icon:LogOut},
 ];
 export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
  const lang=useLang(asked),t=TEXT[lang];
@@ -74,7 +73,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
   missed:all.filter(w=>w.status==="WAITING"&&!!w.until&&Date.parse(w.until)<now),
   done:all.filter(w=>w.status==="BOOKED")};
  const ready=read.phase==="ready";
- if(sub>0)return <Page data-drawn-doctor="follow-ups-other"><GenericDrawn item={{en:"Follow-ups",fr:"Suivis"}} icon={CalendarDays} screens={FOLLOW_UP_SCREENS} sub={sub} onSub={setSub} lang={lang}/><div className={cx.end}/></Page>;
+ if(sub>0)return <Page data-drawn-doctor="follow-ups-other"><GenericDrawn item={{en:"Follow-ups",fr:"Suivis"}} icon={CalendarDays} screens={FOLLOW_UP_SCREENS} sub={sub} onSub={setSub} lang={lang}>{sub===1?<DischargePlanningDrawn lang={lang}/>:<DischargeAuthorisationDrawn lang={lang}/>}</GenericDrawn><div className={cx.end}/></Page>;
  const titles:Record<Tab,string>={today:t.listToday,upcoming:t.listUpcoming,missed:t.listMissed,done:t.listDone};
  const list=groups[tab].filter(w=>matches(q,w.patientId?who[w.patientId]?.name:null));
  const steps=[{icon:Pencil,label:t.asked},{icon:CalendarDays,label:t.booked},{icon:User,label:t.came},{icon:Check,label:t.closed}];

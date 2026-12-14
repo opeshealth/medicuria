@@ -8,6 +8,7 @@ import type {Failure} from "../../../lib/billing-and-cashier/client";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useBilling,useOptionLabel} from "../ui";
+const FALLBACK_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row={[k:string]:unknown};
 export const str=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
@@ -43,12 +44,12 @@ export function useFmt(){
  const money=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,c?currencyName(c):"",lang);},[digits,lang,currencyName]);
  const bare=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,"",lang).trim();},[digits,lang]);
  const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
- const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Douala"});},[lang]);
- const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:"Africa/Douala"});},[lang]);
+ const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:FALLBACK_ZONE});},[lang]);
+ const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:FALLBACK_ZONE});},[lang]);
  return {money,bare,short,time,day};
 }
 /** "Today" in the hospital's time zone, for "Received today". */
-export function isToday(iso:unknown,tz="Africa/Douala"){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
+export function isToday(iso:unknown,tz=FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
 
 /** GET with a reload; failures are kept so the page shows the drawn "service is not answering" state. */
 export function useGet<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[]){

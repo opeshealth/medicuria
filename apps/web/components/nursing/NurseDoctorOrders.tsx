@@ -33,6 +33,9 @@ import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
+import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
+import {readWardChecks,ordersOf,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -53,7 +56,7 @@ export const ORDERS_TEXT={
   none:"No orders.",loading:"Loading…",tasksFailed:"The orders given to you could not be loaded. This does not mean there are none.",medsFailed:"The medicine orders could not be loaded.",
   staffFailed:"The staff list could not be read, so the orders from doctors cannot be told apart. Try again later.",retry:"Try again",
   eReason:"Choose a reason",doneOk:"Saved. The order is recorded as done.",notDoneOk:"Saved. The doctor sees that the order was not done.",refused:"Not saved: ",
-  medCannot:"A dose that is not given is recorded in the medication round, with its reason.",repeatsNot:"The orders do not say yet whether they repeat.",
+  medCannot:"A dose that is not given is recorded in the medication round, with its reason.",repeatsNot:"Repeating orders are the ward round's orders, due again on the round. Record each round there.",recordRound:"Record round",wardNone:"No ward order is listed for this ward.",wardUnread:"A patient's ward orders could not be read.",bed:"Bed",
   wardNot:"The ward round's orders are shown on Ward round and Handover; this list has no reading of them yet.",me:"Me",someone:"Not named",wardLevel:"Whole ward",search:"Search patient or order"},
  fr:{title:"Prescriptions médicales",sub:"Exécuter puis signer. Les médicaments sont notés dans la tournée.",patient:"Patient",order:"Prescription",by:"Prescrit par",state:"État",action:"Action",
   all:"Tous",due:"À faire",repeats:"Chaque heure",done:"Fait",notDone:"Non fait",giveDose:"Donner la dose",markDone:"Marquer fait",cannot:"Impossible",
@@ -62,12 +65,12 @@ export const ORDERS_TEXT={
   none:"Aucune prescription.",loading:"Chargement…",tasksFailed:"Les prescriptions qui vous sont confiées n’ont pas pu être chargées. Cela ne veut pas dire qu’il n’y en a pas.",medsFailed:"Les prescriptions de médicaments n’ont pas pu être chargées.",
   staffFailed:"La liste du personnel n’a pas pu être lue : les prescriptions des médecins ne peuvent pas être distinguées. Réessayez plus tard.",retry:"Réessayer",
   eReason:"Choisissez un motif",doneOk:"Enregistré. La prescription est notée comme faite.",notDoneOk:"Enregistré. Le médecin voit que la prescription n’a pas été faite.",refused:"Non enregistré : ",
-  medCannot:"Une dose non donnée se note dans la tournée des médicaments, avec son motif.",repeatsNot:"Les prescriptions n’indiquent pas encore si elles se répètent.",
-  wardNot:"Les prescriptions du tour de salle figurent dans Tour de salle et Transmissions ; cette liste ne les lit pas encore.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
+  medCannot:"Une dose non donnée se note dans la tournée des médicaments, avec son motif.",repeatsNot:"Les prescriptions répétées sont celles du tour de salle, dues à nouveau à chaque tournée. Notez chaque tournée là-bas.",
+  recordRound:"Noter la tournée",wardNone:"Aucune prescription de service n’est listée pour ce service.",wardUnread:"Les prescriptions d’un patient n’ont pas pu être lues.",bed:"Lit",wardNot:"Les prescriptions du tour de salle figurent dans Tour de salle et Transmissions ; cette liste ne les lit pas encore.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
 } as const;
 
 type Row={key:string;kind:"task"|"med";patientId:string;order:string;by:string;at:string;state:"due"|"done"|"notDone";note:string;raw:Json};
-type Read={rows:Json[]|null;failed:boolean};
+type OrdersRead={rows:Json[]|null;failed:boolean};
 
 export function NurseDoctorOrders(){
  useFacilityProfile();
@@ -76,8 +79,32 @@ export function NurseDoctorOrders(){
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
  const [tick,setTick]=useState(0);
- const [tasks,setTasks]=useState<Read>({rows:null,failed:false}),[meds,setMeds]=useState<Read>({rows:null,failed:false});
+ const [tasks,setTasks]=useState<OrdersRead>({rows:null,failed:false}),[meds,setMeds]=useState<OrdersRead>({rows:null,failed:false});
  const [finished,setFinished]=useState<Row[]>([]);
+ const [wardOrders,setWardOrders]=useState<{patientId:string;encounterId:string;bed:string;kind:string;reason:string|null;dueAt:string|null}[]>([]);
+ const [wardUnread,setWardUnread]=useState(false);
+ useEffect(()=>{let live=true;
+  void (async()=>{
+   const get=async(url:string,key:string):Promise<Read<any>>=>{try{const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});let body:unknown=null;try{body=await r.json();}catch{body=null;}return readPhase(r.status,body,parserFor(key));}catch{return {phase:"unavailable"};}};
+   const occ=await get(SOURCES.occupancy.url,"occupancy");if(!live)return;
+   if(!hasRows(occ)){setWardOrders([]);return;}
+   const rows=(occ.rows??[]) as {wardId:string;occupied?:number}[];
+   let saved="";try{saved=window.localStorage.getItem("medicuria.nurse.ward")??"";}catch{/* no storage */}
+   const ward=rows.find(x=>x.wardId===saved.toLowerCase())??rows.find(x=>(x.occupied??0)>0)??rows[0];
+   if(!ward){setWardOrders([]);return;}
+   const url=boardUrl(ward.wardId);if(!url){setWardOrders([]);return;}
+   const board=await get(url,"board");if(!live)return;
+   if(!hasRows(board)){setWardOrders([]);return;}
+   const beds=((board.rows??[]) as {bed:string;patientId:string|null;encounterId:string|null}[]).filter(b=>validId(b.patientId)&&validId(b.encounterId));
+   const queue=[...beds],found:typeof wardOrders=[];
+   let unread=false;
+   const worker=async()=>{for(let b=queue.shift();b;b=queue.shift()){const p:Plan=await readWardChecks(nursingCall as unknown as NursingCall,b.encounterId as string);if(!live)return;
+    if(p.phase!=="ready"){unread=true;continue;}
+    for(const o of ordersOf(p))found.push({patientId:b.patientId as string,encounterId:b.encounterId as string,bed:b.bed,kind:o.kind,reason:o.reason,dueAt:o.dueAt});}};
+   await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+   if(live){setWardOrders(found);setWardUnread(unread);}
+  })();
+  return()=>{live=false;};},[]);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:keyof Row;dir:1|-1}>({col:"at",dir:1});
  const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState(""),[toast,setToast]=useState("");
  useEffect(()=>{let live=true;
@@ -154,12 +181,12 @@ export function NurseDoctorOrders(){
   </section>:null}
   <section className={drawnStyles.listCard} aria-label={t.title} data-nurse-orders-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={rows.length} label={t.search} chip={chip} onChip={setChip}
-    chips={[{id:"all",label:t.all,count:rows.length},{id:"due",label:t.due,count:openRows.length},{id:"repeats",label:t.repeats,count:null}]}/>
+    chips={[{id:"all",label:t.all,count:rows.length},{id:"due",label:t.due,count:openRows.length},{id:"repeats",label:t.repeats,count:wardOrders.length}]}/>
    <span className={c.sr} id="no-repeats-why">{t.repeatsNot}</span>
    {staff.phase==="failed"?<p className={c.alert} role="alert">{t.staffFailed}</p>:null}
    {tasks.failed?<p className={c.alert} role="alert">{t.tasksFailed} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>:null}
    {meds.failed?<p className={c.quiet} role="status">{t.medsFailed}</p>:null}
-   {chip==="repeats"?<p className={s.g} role="status" data-nurse-orders-repeats="">{t.notConnected}. {t.repeatsNot}</p>
+   {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
    :loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{head("patientId",t.patient)}{head("order",t.order)}{head("by",t.by)}{head("state",t.state)}<th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{shown.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
@@ -179,7 +206,7 @@ export function NurseDoctorOrders(){
   </section>
   <section className={s.card} aria-labelledby="no-ward-title" data-nurse-ward-orders="">
    <h2 id="no-ward-title" className={s.h2}><Bed aria-hidden="true"/>{t.wardOrders}</h2>
-   <p className={c.quiet}>{t.notConnected}<span className={c.sr}> {t.wardNot}</span></p>
+   {wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table></div>:<p className={c.quiet}>{t.wardNone}<span className={c.sr}> {t.wardNot}</span></p>}
   </section>
   <ChartGrid data-nurse-orders-charts="">
    <ChartCard title={t.orders} sub={t.today}><Ring label={t.ordersWord} empty={t.none} rows={[[t.open,openRows.length],[t.done,rows.filter(r=>r.state==="done").length],[t.notDone,rows.filter(r=>r.state==="notDone").length]]}/></ChartCard>

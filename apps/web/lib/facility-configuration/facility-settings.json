@@ -666,6 +666,59 @@
   }
  },
  {
+  "key": "workflowRules.note.second_review_required",
+  "module": "M05",
+  "labelEn": "A second clinician must review a doctor's note before it is signed",
+  "labelFr": "Un second clinicien doit relire la note du médecin avant signature",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.second_review_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_note",
+  "basis": "Owner decision recorded 13 December 2026: the doctor's note second review becomes a setting, off by default (the drawing has the doctor sign alone). The decision is stamped on the note at creation, so changing it applies to the next note and never rewrites one already written. Trainees and students still need a senior: single signing also needs the separate note.single_sign capability, which their roles do not hold. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a clinician who may sign alone signs the note directly. On: a second person must review the note and mark it ready before its author can sign. The choice is stamped on each new note; trainees and students always need a senior review.",
+  "helpFr": "Désactivé (défaut) : un clinicien autorisé à signer seul signe la note directement. Activé : une seconde personne doit relire la note et la marquer prête avant que son auteur puisse signer. Le choix est inscrit sur chaque nouvelle note ; les stagiaires et étudiants ont toujours besoin d'une relecture par un senior.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_second_review_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.second_review_required"
+    }
+   }
+  }
+ },
+ {
   "key": "m06.observationPolicy",
   "module": "M06",
   "labelEn": "Observation plausibility policy",
@@ -1431,6 +1484,118 @@
     ]
    },
    "read": "/api/lab/proxy/config/TEST"
+  }
+ },
+ {
+  "key": "lab.statTurnaroundMinutes",
+  "module": "M11",
+  "labelEn": "Turnaround target for a STAT sample (minutes)",
+  "labelFr": "Délai cible pour un échantillon STAT (minutes)",
+  "type": "integer",
+  "default": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn laboratory settings (6-laboratory.html): the STAT turnaround target colours a late sample and is the within-target measure of the Time taken report. Industry default: STAT results within about one hour of request (common laboratory turnaround practice for emergency testing). Until a hospital sets its own value the default applies; the laboratory service reads the latest lab_settings_versions row (V512) or this default.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "statTurnaroundMinutes",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "lab.qcStopOnFail",
+  "module": "M11",
+  "labelEn": "Stop patient results when a control fails",
+  "labelFr": "Bloquer les résultats des patients quand un contrôle échoue",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn laboratory settings (6-laboratory.html), per analyzer as drawn: a FAILED quality-control run marks its registered analyzer qc_failed and out of service (V512), and while this switch is on result entry naming that analyzer is refused in the laboratory service. Industry default ON (ISO 15189: quality control must be acceptable before patient results are released). Turning it off is an audited hospital decision recorded with a reason in lab_settings_versions.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "qcStopOnFail",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -3024,6 +3189,28 @@
   }
  },
  {
+  "key": "match_tolerance_percent",
+  "module": "M21",
+  "labelEn": "Three-way match tolerance (percent of the order value)",
+  "labelFr": "Tolérance du rapprochement à trois (pour cent de la commande)",
+  "type": "INTEGER",
+  "default": 2,
+  "min": 0,
+  "max": 50,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Drawn stock office (7-stock-office): order, goods received and invoice must agree within 2% (setting)",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
   "key": "return_reasons",
   "module": "M21",
   "labelEn": "Reasons for a return to supplier",
@@ -3142,6 +3329,94 @@
   "clinical": false,
   "web": {
    "read": "/api/operations/proxy/M22/stores/reports/reorder"
+  }
+ },
+ {
+  "key": "cold_chain_min_celsius",
+  "module": "M22",
+  "labelEn": "Cold room lowest permitted temperature (°C)",
+  "labelFr": "Température la plus basse admise en chambre froide (°C)",
+  "type": "INTEGER",
+  "default": 2,
+  "min": -10,
+  "max": 10,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "WHO TRS 1025 Annex 7 cold chain: refrigerated storage 2-8 °C; hospital confirms its units",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "cold_chain_max_celsius",
+  "module": "M22",
+  "labelEn": "Cold room highest permitted temperature (°C)",
+  "labelFr": "Température la plus haute admise en chambre froide (°C)",
+  "type": "INTEGER",
+  "default": 8,
+  "min": 0,
+  "max": 15,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "WHO TRS 1025 Annex 7 cold chain: refrigerated storage 2-8 °C",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "cold_chain_freezer_celsius",
+  "module": "M22",
+  "labelEn": "Freezer must be at or below this temperature (°C)",
+  "labelFr": "Le congélateur doit être à cette température ou en dessous (°C)",
+  "type": "INTEGER",
+  "default": -20,
+  "min": -40,
+  "max": 0,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "WHO good storage practice: frozen storage -20 °C or colder",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "donation_min_shelf_life_days",
+  "module": "M22",
+  "labelEn": "Minimum shelf life left when a donation is accepted (days)",
+  "labelFr": "Durée de vie restante minimale pour accepter un don (jours)",
+  "type": "INTEGER",
+  "default": 365,
+  "min": 0,
+  "max": 3650,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "WHO donation guidance: donated medicines normally arrive with at least 12 months shelf life; a shorter life needs a recorded restriction",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
   }
  },
  {

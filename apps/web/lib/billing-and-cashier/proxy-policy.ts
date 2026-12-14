@@ -8,8 +8,8 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
- "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", `folios/${uuid}`, "deposits",
- "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds"
+ "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees|cancellation-requests|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", `folios/${uuid}`, "deposits",
+ "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)"
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
@@ -19,7 +19,10 @@ const POST_ROUTES = [
  "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
  `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:approve|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
  `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
- `deposits/${uuid}/(?:applications|refunds)`, `deposit-refunds/${uuid}/(?:decision|settle)`
+ `deposits/${uuid}/(?:applications|refunds)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
+ `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, "payments/manual",
+ "ledger/periods", "ledger/transfers", `ledger/journals/${uuid}/reverse`, `invoices/${uuid}/allocations/percent`, `invoices/${uuid}/allocations/${uuid}/(?:settle|release|write-off|clear-settlement)`,
+ `print/exit-passes/${uuid}`, `print/proformas/${uuid}`, `print/instalment-plans/${uuid}`, `print/exemption-certificates/${uuid}`, `print/eligibility-slips/${uuid}`, `print/billetage/${uuid}`, `print/deposit-slips/${uuid}`, "print/cash-book", `print/petty-cash-vouchers/${uuid}`, "print/aged-balances", `print/bank-reconciliation-statements/${uuid}`, "print/insurer-batch-statements", "print/remittances", "print/price-lists", `print/prior-authorizations/${uuid}`, `print/claim-forms/${uuid}`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));
@@ -53,5 +56,5 @@ export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  * allowed through the proxy: the screens show the refusal instead of a result. Each needs a server route before it is added above.
  */
 export const AWAITING_SERVER_ROUTES: readonly string[] = [
- "POST invoices/{id}/credit-note", "POST payments/manual",
+ // Empty since the drawn-parity build: payments/manual (direct payment) and invoices/{id}/credit-note are served and allowed above.
 ]

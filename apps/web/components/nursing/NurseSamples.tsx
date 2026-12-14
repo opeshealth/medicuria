@@ -32,6 +32,7 @@ import {printLabel} from "../lab/specimen-label";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,drawnStyles,listClass,matches,printButton} from "./NursePage";
+import {useNurseSheet} from "./NursePrintSheet";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -102,6 +103,7 @@ export function NurseSamples(){
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:number;dir:1|-1}>({col:0,dir:1});
  const [sel,setSel]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
  const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:""});
+ const dispatchSheet=useNurseSheet(L);
  const commands=useRef<Record<string,string>>({});
  useEffect(()=>{let live=true;
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
@@ -226,7 +228,8 @@ export function NurseSamples(){
       <td data-label={t.state}><span className={s.pill} data-tone="rou">{t.pending}</span></td>
      </tr>;})}</tbody></table>
    </section></>:null}
-  <PrintRow>{/* enable-nurse-2: on; pressed, it says no dispatch sheet is connected */}<button type="button" className={printButton} aria-describedby="ns-dispatch-why" onClick={()=>setToast(NOT_CONNECTED[L]+" "+t.dispatchNot)} data-nurse-samples-dispatch=""><Printer aria-hidden="true"/>{t.printDispatch}</button><span id="ns-dispatch-why" className={c.sr}>{t.dispatchNot}</span></PrintRow>
+  <PrintRow><button type="button" className={printButton} onClick={()=>dispatchSheet.print(t.printDispatch)} data-nurse-samples-dispatch=""><Printer aria-hidden="true"/>{t.printDispatch}</button></PrintRow>
+  {dispatchSheet.sheet(t.printDispatch,<table><thead><tr><th>{t.patient}</th><th>{t.tests}</th><th>{t.tube}</th><th>{t.sent}</th><th>LAB</th></tr></thead><tbody>{sentRows.map(o=>{const sp=specimensOf(o).find(x=>str(x.status)==="COLLECTED");return <tr key={str(o.orderId)}><td>{pname(str(o.patientId))}</td><td>{tests(o)}</td><td>{sp?plainCode(str(sp.specimenTypeCode),L):"—"}</td><td>{sp&&str(sp.collectedAt)?showTime(str(sp.collectedAt)):"—"}</td><td>{sp?str(sp.accessionNo):"—"}</td></tr>;})}</tbody></table>)}
   <ChartGrid data-nurse-samples-charts="">
    <ChartCard title={t.chartSamples} sub={t.today}><Ring label={t.samplesWord} empty={t.none} rows={[[t.toCollect,waiting.length],[t.sent,sentRows.length]]}/></ChartCard>
    <ChartCard title={t.tubesNeeded}><Bars rows={tubes} empty={t.none}/></ChartCard>

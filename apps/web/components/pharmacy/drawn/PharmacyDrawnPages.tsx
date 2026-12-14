@@ -19,6 +19,11 @@ import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../detail-l
 import {B,Bar,Card,Field,Lead,Line,List,Note,Ok,PharmacyFrame,Table2,Tabs,Tag,Todo,css,isId,rowsOf,s,useDrawer,useIo,useRead,useSay,NOT_YET,type Col,type Row} from "./kit";
 import {actWord,daysTo,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {DispenseDrawer,codesOf,drawerTitle} from "./dispense";
+import {DocPreview} from "./prints";
+import {DOCLIST,type DocData,type DocId} from "./prints-data";
+import {usePrintLetterhead} from "../../print/Letterhead";
+import {medicationCall} from "../../../lib/medication/client";
+import {failure,listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
 
 export type PharmacyPage="queue"|"dispensing"|"patients"|"druginfo"|"inventory"|"procurement"|"reports"|"review"|"counselling"|"interactions"|"stock"|"returns"|"users"|"settings";
 export const PHARMACY_PAGE_TITLE:Record<PharmacyPage,[string,string]>={queue:["Prescription Queue","File des ordonnances"],dispensing:["Dispensing","Dispensation"],patients:["Patient Medications","Médicaments du patient"],
@@ -86,20 +91,26 @@ function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
 
 /** The drawing's dispensing label preview, from the recorded dispense. */
 function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c:unknown)=>string}){
- const {say}=useSay();const d=useRead<Row>(id?"dispenses/"+id.toLowerCase():null);const {time,date}=useClock();
+ const {lang,say}=useSay();const d=useRead<Row>(id?"dispenses/"+id.toLowerCase():null);const {time,date}=useClock();
  const drawer=useDrawer();
+ const head=usePrintLetterhead(lang);
  const x=d&&d!=="failed"?d:null;
+ const names=usePatientNames(x?[s(x.patientRef)]:[]);
+ const handedAt=s(x?.handedOverAt)||s((x?.handover as Row[]|undefined)?.[0]?.occurredAt);
  if(!id)return null;
  return <div role="dialog" aria-modal="true" aria-label={say("Dispensing label","Étiquette de dispensation")} className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div className={`${css.box} ${css.wide}`}><button type="button" className={css.b} style={{float:"right"}} onClick={onClose}>{say("Close","Fermer")}</button><h2>{say("Dispensing label","Étiquette de dispensation")}</h2>
-   <div className={css.preview}><div className={`${css.paper} ${css.label}`}>
+   <div className={css.preview}><div className={`${css.paper} ${css.label} mc-lh-paper`} lang={lang}>
+    <div className={css.lh}>{head.emblem&&<img src={head.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{head.name??""}</b><br/>{say("Pharmacy","Pharmacie")}</div></div>
     <p><b>ÉTIQUETTE DE DISPENSATION</b><br/>Dispensing label</p>
-    {x?<><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{s(x.quantity)} {s(x.unit)}</td><td>{s(x.batchNo)||"—"}</td><td>{s(x.expiryDate)||"—"}</td></tr></tbody></table>
-     <p>Délivré · Dispensed {date(x.handedOverAt)} {time(x.handedOverAt)}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n’a pas pu être lue."):"…"}</p>}
+    {x?<><p><b>{s(x.patientRef)?names(x.patientRef):"—"}</b></p><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{s(x.quantity)} {s(x.unit)}</td><td>{s(x.batchNo)||"—"}</td><td>{s(x.expiryDate)||"—"}</td></tr></tbody></table>
+     <p>Délivré · Dispensed {date(handedAt)} {time(handedAt)} · Réf. {s(x.dispenseId).slice(0,8).toUpperCase()}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n’a pas pu être lue."):"…"}</p>}
    </div></div>
    <button type="button" className={`${css.b} ${css.p}`} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={!x} onClick={()=>window.print()}><Printer aria-hidden="true"/><span>{say("Print","Imprimer")}</span></button>
   </div>{drawer.node}</div>;
 }
+/** Today's facility date (YYYY-MM-DD) for document numbers and windows. */
+const todayStr=()=>new Date().toISOString().slice(0,10);
 
 // ---------------- Dispensing ----------------
 const DTABS=["Given today","To verify","To prepare","Awaiting second check","Ready to hand over","Exceptions"] as const;
@@ -110,6 +121,7 @@ function DispensingPage(){
  const [tab,setTab]=useState<DTab>(()=>typeof location!=="undefined"&&new URLSearchParams(location.search).get("view")==="exceptions"?"Exceptions":"Given today");
  const [tick,setTick]=useState(0);
  const dispenses=rowsOf(useRead<Row[]>("dispenses",tick));const exceptions=rowsOf(useRead<Row[]>("exceptions",tick));
+ const summary=useRead<Row>("reports/summary/1",tick);const [doc,setDoc]=useState<DocId|null>(null);
  const names=usePatientNames([...(dispenses??[]),...(exceptions??[])].map(r=>s(r.patientRef)));
  const given=dispenses?.filter(d=>["HANDED_OVER","RECONCILED"].includes(s(d.status))&&isToday(d.handedOverAt||d.updatedAt)).reverse()??null;
  const open=exceptions?.filter(e=>s(e.status)!=="RESOLVED")??null;

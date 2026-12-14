@@ -1,0 +1,68 @@
+"use client";
+/**
+ * The drawn documents' preview (5-pharmacy.html preview()): a wide box over a paper of the document's size, the universal
+ * letterhead for A4/A5 (the drawing's mini head, scaled, for label and 80 mm paper), bilingual titles, the date and the
+ * document number, the real rows, signature lines on A4/A5, and Print / Close. The document language can be switched in
+ * the preview (English/French); the titles stay bilingual as drawn. Printing again in the same session marks DUPLICATA.
+ */
+import {useState,type ReactNode} from "react";
+import {Printer,X} from "lucide-react";
+import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} from "../../print/Letterhead";
+import {docMeta,docTable,shelfLines,type DocData,type DocId} from "./prints-data";
+import css from "./pharmacy-pages.module.css";
+
+const copies=new Map<string,number>();
+const sizeOf=(paper:string)=>paper==="A4"?"A4":paper==="A5"?"A5":paper==="80mm"?"r80":"label";
+
+function Table({head,rows}:{head:string[];rows:string[][]}){
+ return <table className={`list-rows ${css.tbl}`}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>Néant · None</td></tr>}</tbody></table>;
+}
+
+export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
+ const meta=docMeta(docId);
+ const [docLang,setDocLang]=useState<"en"|"fr">(lang);
+ const [printed,setPrinted]=useState(()=>copies.get(docId+(data.batch?String(data.batch.batchId??""):""))??0);
+ const model=usePrintLetterhead(docLang);
+ const size=sizeOf(meta.paper);
+ const table=docTable(docId,data);
+ const shelf=docId==="shelf"?shelfLines(data):null;
+ const num=`${meta.code}-${data.today.replaceAll("-","")}-${String(1).padStart(3,"0")}`;
+ const dupKey=docId+(data.batch?String(data.batch.batchId??""):"");
+ const doPrint=()=>{const n=(copies.get(dupKey)??0)+1;copies.set(dupKey,n);setPrinted(n);setTimeout(()=>window.print(),60);};
+ const body:ReactNode=<>
+  {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
+  <p><b>{meta.fr.toUpperCase()}</b><br/>{meta.en}</p>
+  <p>N° {num} · {data.today}</p>
+  {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><p style={{fontSize:16}}><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
+   :<><Table head={table.head} rows={table.rows}/>
+    {table.second&&<><Table head={table.second.head} rows={table.second.rows}/></>}
+    {table.note&&<p>{table.note}</p>}</>}
+ </>;
+ return <div role="dialog" aria-modal="true" aria-label={meta.en} className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+  <div className={`${css.box} ${css.wide}`}>
+   <div className={css.bar}>
+    <button type="button" className={css.b} onClick={()=>setDocLang(docLang==="en"?"fr":"en")} aria-label={docLang==="en"?"Français":"English"}>{docLang==="en"?"Français":"English"}</button>
+    <button type="button" className={`${css.b} ${css.p}`} onClick={doPrint}><Printer aria-hidden="true"/><span>{docLang==="fr"?"Imprimer":"Print"}</span></button>
+    <button type="button" className={css.b} onClick={onClose}><X aria-hidden="true"/><span>{docLang==="fr"?"Fermer":"Close"}</span></button>
+   </div>
+   <h2>{docLang==="fr"?meta.fr:meta.en}</h2>
+   <div className={css.preview}>
+    {meta.paper==="100x75"||meta.paper==="80mm"
+     ?<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
+        <div className={css.lh}>{model.emblem&&<img src={model.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{model.name??""}</b><br/>{docLang==="fr"?"Pharmacie":"Pharmacy"}</div></div>
+        {body}</article>
+     :<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
+        <PrintLetterhead model={model} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
+        <PrintTitle title={docLang==="fr"?meta.fr:meta.en} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
+        <p>N° {num} · {data.today}</p>
+        {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
+        {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><p style={{fontSize:16}}><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
+         :<><Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>}
+        <PrintSigns paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
+        <PrintFooter model={model} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
+       </article>}
+   </div>
+  </div>
+ </div>;
+}

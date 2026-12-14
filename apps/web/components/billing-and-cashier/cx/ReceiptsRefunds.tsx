@@ -64,7 +64,7 @@ function ReceiptCharts({rows}:{rows:R[]}){
 }
 
 function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
+ const w=useW();const f=useFmt();const {digits,lang,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
  const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};
  const [doc,setDoc]=useState<{d:PrintedDoc;title:string}|null>(null);const [err,setErr]=useState("");
  const cur=str(p.currency);const dec=decimalsFor(digits,cur);
@@ -88,7 +88,7 @@ function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:st
    <div className={c["cx-doc"]}><b>REÇU DE CAISSE · RECEIPT</b><span>N° {str(r.receiptNumber??p.receiptNumber)}<br/>{f.day(r.issuedAt??p.createdAt)} {f.time(r.issuedAt??p.createdAt)}</span></div>
    <div className={c["cx-meta"]}><span>Patient</span><b>{str(p.patientName)||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Facture · Invoice</span><b>{str(r.invoiceNumber)||"—"}</b></div>
    <div className={c["cx-total"]}><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
-   {words&&<p className={c["cx-words"]}>Arrêté à la somme de <b>{words} {cur==="XAF"?"francs CFA":cur}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}</p>}
+   {words&&<p className={c["cx-words"]}>Arrêté à la somme de <b>{words} {currencyName(cur)||cur}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}</p>}
    {r.balanceAfterMinor!==undefined&&<p className={c["cx-words"]}>Solde restant · Balance after payment: <b>{f.money(r.balanceAfterMinor,cur)}</b></p>}
    <p className={c.c}><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
    {state!=="Paid"&&<div className={c.stamp}>{w(state)}</div>}

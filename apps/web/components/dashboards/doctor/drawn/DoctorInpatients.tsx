@@ -10,16 +10,24 @@
  * (/placement/<stay>), the wards and free beds (/occupancy) and each ward's beds (/board/<ward>). The drawers' commands are drawn and disabled
  * with the reason in this round; the page buttons open drawn screens not built yet and say so.
  */
-import {useEffect,useMemo,useState} from "react";
-import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ChevronRight,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound} from "lucide-react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ChevronRight,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
 import {cachedGetJson} from "../../../../lib/request-cache.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {showTime} from "../../../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {nursingCall} from "../../../../lib/nursing/client";
+import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
+import {serverMessage} from "../../../../lib/clinical/server-message";
+import {confirmAccessible,facilityInputToIso} from "../../kit";
+import {uuidV4} from "../../../../lib/uuid";
+import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
+import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
+import {AdmissionAssessmentDrawn,TransferCoordinationDrawn} from "./DoctorAdtForms";
 import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,Links,ListBar,More,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,type Lang} from "./Kit";
 
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null};
@@ -55,7 +63,13 @@ const TEXT={
   summary:"Summary for the patient",fuDate:"Follow-up date",sign:"Sign discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",
   notBuilt:"Not built yet: the theatre list and the death record are other modules' pages (theatre is a gated module), not drawn for the doctor here.",tasksWhat:"your tasks",me:"Me",due:"Due",
   dueW:"Due",lateW:"Late",doneW:"Done",notWired:"Not connected yet: this drawn command is not wired to the beds service in this round.",
-  noDetail:"Not connected yet: the record number, diagnosis, latest vital signs and state are not sent with the list.",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed"},
+  noDetail:"Not connected yet: the record number, diagnosis, latest vital signs and state are not sent with the list.",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed",
+  noteSaved:"Ward round note saved as a draft note on the visit.",writeNoteFirst:"Write the ward round note first.",refused:"Not recorded: ",saved:"Saved.",
+  taskWhat:"What needs doing",taskTo:"Give to",taskDue:"Due",taskPriority:"Priority",taskAssign:"Assign task",taskSaved:"Task given to {n}.",needTask:"Write what to do, choose who does it and when it is due.",
+  noPolicy:"No active task category is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task categories could not be read.",
+  acceptTransfer:"Accept transfer",recordTransfer:"Record transfer",cancelTransfer:"Cancel transfer",transferSent:"Transfer requested.",transferDone:"Transfer recorded.",
+  authority:"Authorised by (name and title)",needAuthority:"Enter who authorises the discharge.",confirmDischarge:"Sign this discharge? Signing ends the visit.",
+  dischargeSummaryFirst:"Write the summary for the patient first.",discharged:"Discharge signed.",admissionRequested:"Admission requested.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent"},
  fr:{title:"Hospitalisés",line:"Vos patients hospitalisés, les tournées et les sorties.",admit:"Admettre un patient",tiles:"Hospitalisés",mine:"Mes patients",toSee:"Encore à voir aujourd’hui",dischargesPlanned:"Sorties prévues",
   freeBeds:"Lits libres",tabs:"Listes des hospitalisés",wardBeds:"Salles et lits",discharges:"Sorties",bed:"Lit",patient:"Patient",mrn:"N° de dossier",day:"Jour",diagnosis:"Diagnostic",vitals:"Dernières constantes",state:"État",
   action:"Action",open:"Ouvrir",other:"Autres écrans des hospitalisés",assignments:"Affectations",bedBoard:"Tableau des lits",admission:"Évaluation d’admission",transferCo:"Coordination des transferts",
@@ -67,19 +81,26 @@ const TEXT={
   summary:"Résumé pour le patient",fuDate:"Date de suivi",sign:"Signer la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",
   notBuilt:"Pas encore construit : le programme opératoire et l’acte de décès sont des pages d’autres modules (le bloc est un module soumis à autorisation), non dessinées ici pour le médecin.",tasksWhat:"vos tâches",me:"Moi",due:"Échéance",
   dueW:"À faire",lateW:"En retard",doneW:"Fait",notWired:"Pas encore relié : cette commande dessinée n’est pas encore branchée sur le service des lits.",
-  noDetail:"Pas encore relié : le n° de dossier, le diagnostic, les dernières constantes et l’état ne sont pas envoyés avec la liste.",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit"},
+  noDetail:"Pas encore relié : le n° de dossier, le diagnostic, les dernières constantes et l’état ne sont pas envoyés avec la liste.",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit",
+  noteSaved:"Note de tournée enregistrée comme brouillon sur la visite.",writeNoteFirst:"Écrivez d’abord la note de tournée.",refused:"Non enregistré : ",saved:"Enregistré.",
+  taskWhat:"Ce qu’il faut faire",taskTo:"La confier à",taskDue:"Échéance",taskPriority:"Priorité",taskAssign:"Confier la tâche",taskSaved:"Tâche confiée à {n}.",needTask:"Écrivez quoi faire, choisissez qui le fait et l’échéance.",
+  noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",
+  acceptTransfer:"Accepter le transfert",recordTransfer:"Enregistrer le transfert",cancelTransfer:"Annuler le transfert",transferSent:"Transfert demandé.",transferDone:"Transfert enregistré.",
+  authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",confirmDischarge:"Signer cette sortie ? La signature termine la visite.",
+  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée.",admissionRequested:"Admission demandée.",planFold:"Résumé pour le patient",routine:"Routine",urgent:"Urgente"},
 } as const;
 const daysSince=(at:string|null,now:number)=>{const t=Date.parse(at??"");return Number.isFinite(t)&&t<=now?Math.floor((now-t)/86400000)+1:null;};
 export const INPATIENT_SCREENS:readonly GenericScreen[]=[
  {en:"Admitted patients",fr:"Patients hospitalisés",lineEn:"Your admitted patients",lineFr:"Vos patients hospitalisés",icon:Bed},
  {en:"Assignments",fr:"Affectations",lineEn:"Patients and jobs given to you, and by you",lineFr:"Les patients et les tâches qui vous sont confiés, et par vous",icon:ClipboardList,list:{actionEn:"Assign a task",actionFr:"Confier une tâche",cols:[{en:"Task",fr:"Tâche"},{en:"Patient",fr:"Patient"},{en:"From",fr:"De"},{en:"To",fr:"À"},{en:"Due",fr:"Échéance"},{en:"State",fr:"État"}]}},
  {en:"Bed board",fr:"Tableau des lits",lineEn:"Beds and who is in them",lineFr:"Les lits et qui les occupe",icon:Bed,list:{actionEn:"Open patient",actionFr:"Ouvrir le patient",cols:[{en:"Ward / bed",fr:"Service / lit"},{en:"Patient",fr:"Patient"},{en:"Since",fr:"Depuis"},{en:"State",fr:"État"}]}},
- {en:"Admission assessment",fr:"Évaluation d’admission",lineEn:"Admit a patient",lineFr:"Admettre un patient",icon:Bed,form:{submitEn:"Admit",submitFr:"Admettre",fields:[{en:"Patient",fr:"Patient"},{en:"Reason for admission",fr:"Motif d’admission",area:true},{en:"Ward",fr:"Service"},{en:"Condition on admission",fr:"État à l’admission",options:["Stable","Unstable"]},{en:"Plan",fr:"Plan",area:true}]}},
- {en:"Transfer coordination",fr:"Coordination des transferts",lineEn:"Move a patient to another ward or facility",lineFr:"Déplacer un patient vers un autre service ou établissement",icon:Send,form:{submitEn:"Request transfer",submitFr:"Demander le transfert",fields:[{en:"Patient",fr:"Patient"},{en:"From",fr:"De"},{en:"To",fr:"À"},{en:"Reason",fr:"Motif",area:true},{en:"Escort needed",fr:"Escorte nécessaire",options:["No","Yes"]}]}},
+ {en:"Admission assessment",fr:"Évaluation d’admission",lineEn:"Admit a patient",lineFr:"Admettre un patient",icon:Bed},
+ {en:"Transfer coordination",fr:"Coordination des transferts",lineEn:"Move a patient to another ward or facility",lineFr:"Déplacer un patient vers un autre service ou établissement",icon:Send},
 ];
 
 export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{lang?:Lang;initialTab?:Tab;initialSub?:number}){
  const lang=useLang(asked),t=TEXT[lang];
+ const facility=useFacilityProfile();
  const [now]=useState(()=>Date.now());
  const mine=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
  const occupancy=useJsonRead<Ward[]>("/api/beds/proxy/occupancy",parseWards);
@@ -101,6 +122,63 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const who=usePatientIdentities([...visits.map(v=>v.patientId),...bedPatients]);
  const [tab,setTab]=useState<Tab>(initialTab),[q,setQ]=useState(""),[sub,setSub]=useState(initialSub);
  const [drawer,setDrawer]=useState<{kind:"stay";v:Visit}|{kind:"bed";ward:string;b:BedRow}|{kind:"admit"}|{kind:"transfer"|"discharge";v:Visit}|null>(null);
+ // Drawer commands (note draft, directed task, transfer, discharge, admission request): the
+ // stay drawers' own state, kept per drawer opening and cleared when the drawer changes.
+ const [noteText,setNoteText]=useState(""),[drawerMsg,setDrawerMsg]=useState(""),[drawerError,setDrawerError]=useState(""),[drawerBusy,setDrawerBusy]=useState(false);
+ const [showTask,setShowTask]=useState(false),[taskWhat,setTaskWhat]=useState(""),[taskTo,setTaskTo]=useState(""),[taskDue,setTaskDue]=useState(""),[taskPri,setTaskPri]=useState("ROUTINE"),[taskPolicy,setTaskPolicy]=useState("");
+ const [policies,setPolicies]=useState<{rows:Record<string,unknown>[];failed:boolean}|null>(null);
+ const [transferWard,setTransferWard]=useState(""),[disCondition,setDisCondition]=useState("Improved"),[disSummary,setDisSummary]=useState(""),[disFollow,setDisFollow]=useState(""),[disAuthority,setDisAuthority]=useState("");
+ const [admitPatient,setAdmitPatient]=useState(""),[admitEncounter,setAdmitEncounter]=useState(""),[admitReason,setAdmitReason]=useState("");
+ const encounters=useRef(commandLedger()).current;
+ const taskCmds=useRef(commandIds(uuidV4)).current;
+ useEffect(()=>{setNoteText("");setDrawerMsg("");setDrawerError("");setShowTask(false);setTaskWhat("");setTaskTo("");setTaskDue("");setDisSummary("");setDisFollow("");setDisAuthority("");setTransferWard("");},[drawer]);
+ useEffect(()=>{let live=true;void nursingCall("GET","policies").then(r=>{if(!live)return;const p=r.ok?r.data.policies:null;
+  setPolicies(Array.isArray(p)?{rows:p.filter(x=>x&&typeof x==="object"&&(x as Record<string,unknown>).status==="ACTIVE") as Record<string,unknown>[],failed:false}:{rows:[],failed:true});});
+  return()=>{live=false;};},[]);
+ const activePolicies=policies?.rows??[];
+ const saveRoundNote=async(v:Visit)=>{
+  if(!noteText.trim()){setDrawerError(t.writeNoteFirst);return;}
+  setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await createNoteDraft(v.patientId,v.encounterId,noteText.trim(),encounters);
+  setDrawerBusy(false);
+  if(r.ok){setDrawerMsg(t.noteSaved);setNoteText("");}
+  else setDrawerError(t.refused+refusedWords(r.code,lang));};
+ const assignTask=async(v:Visit)=>{
+  const policy=activePolicies.length===1?activePolicies[0]:activePolicies.find(p=>String(p.policyId)===taskPolicy);
+  const req=directedTaskRequest({scope:"patient",ward:"",encounter:v.encounterId,patient:v.patientId,
+   policy:policy?{categorySystem:String(policy.categorySystem??""),categoryCode:String(policy.categoryCode??"")}:null,
+   categoryDisplay:taskWhat.trim().slice(0,200),description:taskWhat,instructions:"",priority:taskPri,
+   dueAt:taskDue?facilityInputToIso(taskDue,facility.timeZone||undefined):"",assignee:taskTo});
+  if(!req.ok){setDrawerError(policies?.failed?t.policyDown:!activePolicies.length?t.noPolicy:t.needTask);return;}
+  setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await nursingCall("POST",req.route,{commandId:taskCmds.id("create",req),...req.body});
+  setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  taskCmds.done("create",req);
+  setDrawerMsg(t.taskSaved.replace("{n}",staff.find(taskTo)?.displayName??"—"));setShowTask(false);setTaskWhat("");};
+ const transferCmd=async(v:Visit,operation:string,inputs:Record<string,string>,okWords:string)=>{
+  setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await adtCommand(v.patientId,v.encounterId,operation,inputs,encounters);
+  setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+  setDrawerMsg(okWords);};
+ const signDischarge=async(v:Visit)=>{
+  if(!disSummary.trim()){setDrawerError(t.dischargeSummaryFirst);return;}
+  if(!disAuthority.trim()){setDrawerError(t.needAuthority);return;}
+  if(!(await confirmAccessible(t.confirmDischarge,lang,{title:t.discharge,confirmLabel:t.sign,tone:"danger"})))return;
+  setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const summary=await readEncounterSummary(v.patientId,v.encounterId);
+  if(!("revision" in summary)){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(summary.code,lang));return;}
+  const condWord=disCondition==="Improved"?t.improved:disCondition==="Unchanged"?t.unchanged:t.against;
+  if(summary.stage==="ACTIVE"){
+   const plan=[t.planFold+": "+disSummary.trim().slice(0,2000),t.condition+": "+condWord,disFollow?t.fuDate+": "+disFollow:""].filter(Boolean).join("\n");
+   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:plan.slice(0,4096)},encounters);
+   if(!planned.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(planned.code,lang));return;}
+  }
+  const r=await adtCommand(v.patientId,v.encounterId,"encounter.authorize_discharge",{authority:disAuthority.trim()},encounters);
+  setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+  setDrawerMsg(t.discharged);};
  const ready=mine.phase==="ready";
  const planned=visits.filter(v=>v.stage==="DISCHARGE_PLANNED");
  const freeBeds=occupancy.phase==="ready"?(occupancy.data??[]).reduce((n,w)=>n+w.free,0):null;
@@ -129,7 +207,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning} as const)[kind(x)]}</td>
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
- if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}/><div className={cx.end}/></Page>;
+ if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>{sub===3?<AdmissionAssessmentDrawn lang={lang}/>:sub===4?<TransferCoordinationDrawn lang={lang}/>:undefined}</GenericDrawn><div className={cx.end}/></Page>;
  const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   <Links label={t.pageButtons}><Btn primary tall icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn></Links>
@@ -184,12 +262,24 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
    <Detail lang={lang} rows={[[t.diagnosis,"—"],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,"—"],[t.nurse,"—"]]}/><span className={cx.why}>{t.noDetail}</span>
    <div className={cx.gap10}/>
-   <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} disabled aria-describedby="ip-why"/></Field>
-   <span id="ip-why" className={cx.why}>{t.notWired}</span>
+   <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} value={noteText} onChange={e=>setNoteText(e.target.value)}/></Field>
+   {showTask&&<><div className={cx.gap10}/>
+    <Field id="ip-tw" label={t.taskWhat}><input id="ip-tw" className={cx.in} maxLength={500} value={taskWhat} onChange={e=>setTaskWhat(e.target.value)}/></Field>
+    <Field id="ip-tt" label={t.taskTo}><select id="ip-tt" className={cx.in} value={taskTo} onChange={e=>setTaskTo(e.target.value)}>
+     <option value="">—</option>{staff.entries.filter(x=>x.userRef).map(x=><option key={x.userRef!} value={x.userRef!}>{x.displayName}</option>)}</select></Field>
+    <Field id="ip-td" label={t.taskDue}><input id="ip-td" type="datetime-local" className={cx.in} value={taskDue} onChange={e=>setTaskDue(e.target.value)}/></Field>
+    <Field id="ip-tp" label={t.taskPriority}><select id="ip-tp" className={cx.in} value={taskPri} onChange={e=>setTaskPri(e.target.value)}>
+     <option value="ROUTINE">{t.routine??"Routine"}</option><option value="URGENT">{t.urgent??"Urgent"}</option><option value="ASAP">ASAP</option><option value="STAT">STAT</option></select></Field>
+    {activePolicies.length>1&&<Field id="ip-tk" label={t.taskWhat}><select id="ip-tk" className={cx.in} value={taskPolicy} onChange={e=>setTaskPolicy(e.target.value)}>
+     <option value="">—</option>{activePolicies.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{String(p.categoryDisplay??p.categoryCode??"")}</option>)}</select></Field>}
+    {!activePolicies.length&&<span className={cx.why}>{policies?.failed?t.policyDown:t.noPolicy}</span>}
+   </>}
+   {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
    <Acts>
-    <Btn primary icon={Check} why={t.notWired}>{t.saveRound}</Btn>
+    <Btn primary icon={Check} busy={drawerBusy} onClick={()=>void saveRoundNote(drawer.v)}>{t.saveRound}</Btn>
     <PatientTaskLink screen="M08-S01" patient={drawer.v.patientId} encounter={drawer.v.encounterId} className={cx.sm}><Ic icon={PillIcon}/>{t.order}</PatientTaskLink>
-    <Btn icon={ListChecks} why={t.notWired}>{t.task}</Btn>
+    {showTask?<Btn icon={ListChecks} busy={drawerBusy} onClick={()=>void assignTask(drawer.v)}>{t.taskAssign}</Btn>
+     :<Btn icon={ListChecks} onClick={()=>setShowTask(true)}>{t.task}</Btn>}
     <Btn icon={ArrowRightLeft} onClick={()=>setDrawer({kind:"transfer",v:drawer.v})}>{t.transfer}</Btn>
     <Btn icon={LogOut} onClick={()=>setDrawer({kind:"discharge",v:drawer.v})}>{t.discharge}</Btn>
     <PatientTaskLink screen="M01-S03" patient={drawer.v.patientId} encounter={drawer.v.encounterId} className={cx.sm}><Ic icon={UserRound}/>{t.full}</PatientTaskLink>
@@ -203,23 +293,32 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Acts><Btn primary icon={Bed} why={t.notWired}>{t.admitBed}</Btn>{kind(drawer.b)==="reserved"?<Btn icon={Bookmark} why={t.notWired}>{t.release}</Btn>:<Btn icon={Bookmark} why={t.notWired}>{t.reserve}</Btn>}<Btn icon={SprayCan} why={t.notWired}>{t.needsCleaning}</Btn></Acts></>}
   </Drawer>}
   {drawer?.kind==="admit"&&<Drawer title={t.admit} onClose={()=>setDrawer(null)} lang={lang}>
-   <Field id="ip-ap" label={t.patient}><select id="ip-ap" className={cx.in} disabled aria-describedby="ip-awhy"><option>—</option></select></Field>
-   <Field id="ip-aw" label={t.ward}><select id="ip-aw" className={cx.in}>{(occupancy.data??[]).map(w=><option key={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
-   <Field id="ip-ar" label={t.reason}><input id="ip-ar" className={cx.in} disabled aria-describedby="ip-awhy"/></Field><span id="ip-awhy" className={cx.why}>{t.notWired}</span>
-   <Acts><Btn primary icon={Bed} why={t.notWired}>{t.request}</Btn></Acts>
+   <PatientPicker id="ip-ap" lang={lang} label={t.patient} value={admitPatient} onChange={v=>{setAdmitPatient(v);setAdmitEncounter("");}}/>
+   {admitPatient&&<EncounterPicker id="ip-ae" lang={lang} patient={admitPatient} value={admitEncounter} onChange={setAdmitEncounter}/>}
+   <Field id="ip-ar" label={t.reason}><input id="ip-ar" className={cx.in} maxLength={1000} value={admitReason} onChange={e=>setAdmitReason(e.target.value)}/></Field>
+   {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+   <Acts><Btn primary icon={Bed} busy={drawerBusy} onClick={()=>{if(admitPatient&&admitEncounter&&admitReason.trim())void transferCmd({encounterId:admitEncounter,patientId:admitPatient} as Visit,"encounter.request_admission",{reason:admitReason.trim()},t.admissionRequested);else setDrawerError(t.reason);}}>{t.request}</Btn></Acts>
   </Drawer>}
   {drawer?.kind==="transfer"&&<Drawer title={t.transfer+" "+name(drawer.v.patientId)} onClose={()=>setDrawer(null)} lang={lang}>
-   <Field id="ip-tw" label={t.toWard}><select id="ip-tw" className={cx.in}>{(occupancy.data??[]).map(w=><option key={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
-   <Field id="ip-tb" label={t.bed}><select id="ip-tb" className={cx.in} disabled aria-describedby="ip-twhy"><option>—</option></select></Field>
-   <Field id="ip-tr" label={t.reason}><input id="ip-tr" className={cx.in} disabled aria-describedby="ip-twhy"/></Field><span id="ip-twhy" className={cx.why}>{t.notWired}</span>
-   <Acts><Btn primary icon={Check} why={t.notWired}>{t.doTransfer}</Btn></Acts>
+   <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
+   <Field id="ip-tw" label={t.toWard}><select id="ip-tw" className={cx.in} value={transferWard} onChange={e=>setTransferWard(e.target.value)}>
+    <option value="">—</option>{(occupancy.data??[]).map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
+   {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+   <Acts>
+    <Btn primary icon={Check} busy={drawerBusy} why={!transferWard?t.toWard:null} onClick={()=>void transferCmd(drawer.v,"encounter.request_transfer",{destinationId:transferWard},t.transferSent)}>{t.doTransfer}</Btn>
+    <Btn icon={Check} busy={drawerBusy} onClick={()=>void transferCmd(drawer.v,"encounter.accept_transfer",{},t.transferSent)}>{t.acceptTransfer}</Btn>
+    <Btn icon={Check} busy={drawerBusy} onClick={()=>void transferCmd(drawer.v,"encounter.record_accepted_transfer",{},t.transferDone)}>{t.recordTransfer}</Btn>
+    <Btn red icon={X} busy={drawerBusy} onClick={()=>void transferCmd(drawer.v,"encounter.cancel_transfer",{},t.saved)}>{t.cancelTransfer}</Btn>
+   </Acts>
   </Drawer>}
   {drawer?.kind==="discharge"&&<Drawer title={t.discharge+" "+name(drawer.v.patientId)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
-   <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in}><option>{t.improved}</option><option>{t.unchanged}</option><option>{t.against}</option></select></Field>
-   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} disabled aria-describedby="ip-dwhy"/></Field>
-   <Field id="ip-dd" label={t.fuDate}><input id="ip-dd" type="date" className={cx.in} disabled aria-describedby="ip-dwhy"/></Field><span id="ip-dwhy" className={cx.why}>{t.notWired}</span>
-   <Acts><Btn primary icon={Check} why={t.notWired}>{t.sign}</Btn></Acts>
+   <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in} value={disCondition} onChange={e=>setDisCondition(e.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
+   <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} maxLength={4000} value={disSummary} onChange={e=>setDisSummary(e.target.value)}/></Field>
+   <Field id="ip-dd" label={t.fuDate}><input id="ip-dd" type="date" className={cx.in} value={disFollow} onChange={e=>setDisFollow(e.target.value)}/></Field>
+   <Field id="ip-da" label={t.authority}><input id="ip-da" className={cx.in} maxLength={256} autoComplete="off" value={disAuthority} onChange={e=>setDisAuthority(e.target.value)}/></Field>
+   {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+   <Acts><Btn primary icon={Check} busy={drawerBusy} onClick={()=>void signDischarge(drawer.v)}>{t.sign}</Btn></Acts>
   </Drawer>}
  </Page>;
 }

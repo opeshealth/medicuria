@@ -30,6 +30,7 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 
 type Lang="en"|"fr";
 type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
@@ -205,6 +206,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
+ const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
  const printable=useRef<HTMLDivElement>(null);
  // Nurse drawing (3-nurse.html): the list is split by state (All, Draft, Signed), with the same three chips over the rows.
  const nurse=role==="nurse";
@@ -273,11 +275,10 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  return <section className={styles.root} lang={lang} data-clinical-documents="">
   <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
-   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}<small>{t.notBuilt}</small></span></button>
+   <button type="button" className={styles.newButton} aria-expanded={createKind==="nursing"} onClick={()=>setCreateKind(k=>k==="nursing"?null:"nursing")} data-nurse-new-note="nursing"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}</span></button>
    <Link className={styles.newButton} href={screenPath("M10-S02")}><ClipboardList aria-hidden="true"/>{t.newCarePlan}</Link>
-   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><Send aria-hidden="true"/><span className={styles.newText}>{t.newTransferNote}<small>{t.notBuilt}</small></span></button>
-   <button type="button" className={styles.newButton} disabled aria-describedby="cd-nurse-not-yet" data-phase="not-built"><LogOut aria-hidden="true"/><span className={styles.newText}>{t.newDischargeInstructions}<small>{t.notBuilt}</small></span></button>
-   <p id="cd-nurse-not-yet" className="visually-hidden">{t.nurseNotYet}</p>
+   <button type="button" className={styles.newButton} aria-expanded={createKind==="transfer"} onClick={()=>setCreateKind(k=>k==="transfer"?null:"transfer")} data-nurse-new-note="transfer"><Send aria-hidden="true"/><span className={styles.newText}>{t.newTransferNote}</span></button>
+   <button type="button" className={styles.newButton} aria-expanded={createKind==="discharge"} onClick={()=>setCreateKind(k=>k==="discharge"?null:"discharge")} data-nurse-new-note="discharge"><LogOut aria-hidden="true"/><span className={styles.newText}>{t.newDischargeInstructions}</span></button>
   </div>
   :<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
    <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}<small>{t.notYet}</small></span></button>
@@ -286,7 +287,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
    <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}<small>{t.notYet}</small></span></button>
    <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
   </div>}
-  {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setPatient(next.patient);}}/>}
+  {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
    tabs={[{key:"all",label:t.all,icon:Files,count:docs.length},{key:"draft",label:t.oneDraft,icon:PenLine,count:stateCounts.draft},{key:"signed",label:t.oneSigned,icon:FileSignature,count:stateCounts.signed}]}/>}
   {!nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}

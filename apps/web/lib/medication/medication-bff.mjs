@@ -38,6 +38,8 @@ export const VERBS=Object.freeze({
  decide:{method:"POST",subject:"reconciliation",cap:"medication:reconcile:check",path:id=>P+"/reconciliations/"+id+"/decision"},
  // Drug-drug interaction screening (mechanism only; the content is the hospital's governed M08_INTERACTION_CONTENT). The screen is display; authorize and the pharmacy review repeat it under the lock.
  interactionScreen:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id+"/interaction-screen"},
+ // Display only: the ACTIVE approved interaction pairs (drawn pharmacy interaction list). Decisions repeat the screening server-side.
+ interactionList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/interaction-list"},
  // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
  interactionReview:{method:"POST",subject:"order",cap:"medication:release:request",path:id=>P+"/orders/"+id+"/interaction-reviews"},
  // M08-S04 settings (governed configuration): versions are proposed with an evidence reference and used only after a DIFFERENT person approves them (service maker-checker).
