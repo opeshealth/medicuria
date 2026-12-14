@@ -14,7 +14,9 @@ test("the laboratory sidebar is the drawn one: every item, in the drawn order, o
  assert.deepEqual(items.map(i=>i.en),["Samples","Worklist","Results","Patients","Test Catalog","Quality Control","Equipment","Reagents & Inventory","Reports","Team & Tasks","Settings","Stock requests"]);
  assert.equal(nav.drawn.R15.home.en,"Dashboard");
  for(const i of items.slice(0,2))assert.ok(!i.href&&i.ids.length,i.en+" opens its laboratory screen");
- for(const i of items.slice(2)){assert.match(i.href,/^\/workforce\/laboratory\/[a-z-]+$/,i.en);assert.equal(i.area,"M11",i.en);}
+ for(const i of items.slice(2,-1)){assert.match(i.href,/^\/workforce\/laboratory\/[a-z-]+$/,i.en);assert.equal(i.area,"M11",i.en);}
+  // Stock requests is the shared department page (drawings 1 to 6, SYNC-CONTRACT), as in the doctor, nurse and imaging drawn menus: the live /workforce/stock-requests, not the laboratory stub page.
+  const stockReq=items.at(-1);assert.equal(stockReq.href,"/workforce/stock-requests",stockReq.en);assert.equal(stockReq.area,"M22",stockReq.en);
  assert.ok(items.find(i=>i.en==="Results").ids.includes("M11-S07"),"verification and release stays on the menu under Results");
  assert.equal(items.at(-1).icon,"Box");
  assert.match(read(web+"components/app-shell/AppShell.tsx"),/const DRAWN_ICONS:Record<string,LucideIcon>=\{[^}]*\bBox\b/);

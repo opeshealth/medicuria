@@ -2,7 +2,7 @@
 /**
  * Stock requests, as drawn (the shared department "Stock requests" layer of 1-cashier-billing-finance.html): the department's requests to the
  * stock office, by state, with search. The list is the stock office's own (M22 items of kind STOCK_REQUEST), read the same way as on the
- * reception desk; "New request" opens the stock office's request screen. Nothing is kept in the browser.
+ * reception desk; "New request" opens the department request form. Nothing is kept in the browser.
  */
 import {useEffect,useState} from "react";
 import {Package,Plus} from "./icons";
@@ -12,7 +12,7 @@ import {str,useFmt} from "./data";
 import type {Row as R} from "./data";
 import {useW} from "./words";
 
-const NEW_REQUEST="/workforce/stores/stock-request-and-issue";
+const NEW_REQUEST="/workforce/stock-requests/new";
 const WORD:Record<string,string>={STOCK_REQUESTED:"Submitted",STOCK_APPROVED:"Approved",STOCK_FULFILLED:"Issued",STOCK_CANCELLED:"Cancelled"};
 export function StockRequests(){
  const w=useW();const f=useFmt();const [s,setS]=useState<{rows:R[];failure?:number;loading:boolean}>({rows:[],loading:true});

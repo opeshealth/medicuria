@@ -9,7 +9,8 @@ import {Archive,Checks as CheckCheck,Plus,Send,Settings,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {CONFIG_FIELDS,buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
-import {Actions,Badge,Btn,Head,KV,List,Note,Page,Row,Tabs,useToast} from "./Kit";
+import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
+import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Row,Tabs,c,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
 import {listOf,str,useGet} from "./data";
 import type {Row as R} from "./data";
@@ -38,6 +39,8 @@ export function BillingSetup(){
  const w=useW();const {lang,reloadDigits}=useBilling();const flow=useBillingFlow();const opt=useOptionLabel();const toast=useToast();
  const [kind,setKind]=useState<Kind>("currencies");const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
  const list=useGet<R[]>(pathOf(kind),undefined,[kind,tick]);const rows=listOf(list.data);
+  // The drawn extra cards (EXTRA["Billing setup"]): services charged automatically and the receipt/invoice templates, read the same way as the older setup screen; module settings open the shared settings panel.
+  const auto=useGet<R[]>("config/service-tariffs",undefined,[tick]);const tpl=useGet<R[]>("print/templates",undefined,[tick]);
  const done=(m:string)=>{setTick(x=>x+1);if(kind==="currencies")reloadDigits();toast.show(m);};
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
  const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
@@ -55,6 +58,20 @@ export function BillingSetup(){
       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
      <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
+  <Card title={w("Services charged automatically")}>
+   {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   :listOf(auto.data).length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
+    <tbody>{listOf(auto.data).map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code></td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
+   :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
+  </Card>
+  <Card title={w("Receipt and invoice templates")}>
+   {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   :listOf(tpl.data).length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>
+    <tbody>{listOf(tpl.data).map(r=><tr key={str(r.templateId)}><td data-l={w("Document")}>{opt(str(r.docCode))}</td><td data-l={w("Language")}>{opt(str(r.locale))}</td><td data-l={w("Issuer")}>{str(r.issuerName??"—")}</td>
+     <td data-l={w("Tax ID, address, legal notice")}>{r.issuerTaxId||r.issuerAddress||r.legalNoticeText?w("Set by hospital"):"—"}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
+   :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
+  </Card>
+  <Card title={w("Module settings")}><ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/></Card>
   {toast.node}
  </Page>;
 }

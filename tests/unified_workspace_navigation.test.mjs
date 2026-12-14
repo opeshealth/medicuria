@@ -341,7 +341,7 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
   }
  }
  // The menu, CSS and layout: the bar sits right of a full-height sidebar on a desktop; other drawn jobs keep the common bar.
- assert.match(css,/@media\(min-width:1280px\)\{\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:100dvh\}/);
+ assert.match(css,/@media\(min-width:1280px\)\{\r?\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\r?\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\r?\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:100dvh\}/);
  assert.match(css,/\.shell\[data-drawn-bar\] \.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}/);
  for(const profile of ["R01","R15","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);
 });

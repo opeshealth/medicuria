@@ -780,6 +780,8 @@ export const FR:Record<string,string>={
  "You proposed it: another person must approve":"Vous l'avez proposé : une autre personne doit approuver",
  "You recorded it: another person must approve":"Vous l'avez saisi : une autre personne doit approuver",
  "Your job does not approve billing setup.":"Votre poste n'approuve pas les paramètres de facturation.",
+"Shift to close":"Poste à clore","Shifts to close":"Postes à clore","Draft invoices":"Factures en brouillon","Disputes":"Litiges","Price changes":"Changements de tarif","Setup proposals":"Propositions de paramétrage",
+"Services charged automatically":"Prestations facturées automatiquement","Receipt and invoice templates":"Modèles de reçus et factures","Module settings":"Paramètres du module","When":"Quand","Tariff item":"Article tarifaire","Issuer":"Émetteur","Tax ID, address, legal notice":"N° fiscal, adresse, mentions légales","Set by hospital":"Réglé par l’hôpital",
  "Your job does not approve bills.":"Votre poste n'approuve pas les factures.",
  "Your job does not ask for credit or exemption.":"Votre poste ne demande pas de crédit ni d'exonération.",
  "Your job does not cancel invoices.":"Votre poste n'annule pas les factures.",
