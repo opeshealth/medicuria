@@ -43,6 +43,7 @@ public class InsuranceApi{
  public record AppealRequest(long expectedVersion,UUID adjudicationId,String groundCode,List<Evidence> evidence){}
  public record AppealDecision(long expectedVersion,UUID claimId,String outcome,Long approvedMinor,String decisionRef,String decisionSha256){}
  public record SettleRequest(long expectedVersion,String paymentRef,Long amountMinor){}
+ public record WriteOffRequest(long expectedVersion,String reason){}
 
  // configuration
  @GetMapping("/payers") public ResponseEntity<List<Map<String,Object>>> payers(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){return ok(store.payers(a(jwt),limit));}
@@ -120,5 +121,8 @@ public class InsuranceApi{
  }
  @PostMapping("/claims/{id}/settlement") public ResponseEntity<Object> settle(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody SettleRequest r){
   return reply(store.settleClaim(a(jwt),key(key),id,r.expectedVersion(),r.paymentRef(),r.amountMinor()));
+ }
+ @PostMapping("/claims/{id}/write-off") public ResponseEntity<Object> writeOff(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody WriteOffRequest r){
+  return reply(store.writeOffClaim(a(jwt),key(key),id,r.expectedVersion(),r.reason()));
  }
 }

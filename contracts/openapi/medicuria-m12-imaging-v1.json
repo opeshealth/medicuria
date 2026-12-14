@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509)",
     "security": [
      {
       "bearerAuth": []
@@ -38,7 +38,14 @@
         "verification",
         "results",
         "modality-worklist",
-        "patient-identifiers"
+        "patient-identifiers",
+        "dose-log",
+        "repeat-reject",
+        "staff-badges",
+        "contrast-stock",
+        "machines",
+        "maintenance-records",
+        "audit-trail"
        ]
       }
      }
@@ -409,7 +416,7 @@
   "/api/v1/imaging/requests/{requestId}/acquire": {
    "post": {
     "operationId": "confirmAcquisition",
-    "summary": "S04 confirm the acquisition outcome; the study is a DICOM Study Instance UID reference with counts, never image data",
+    "summary": "S04 confirm acquisition outcome (StudyInstanceUID reference); optional rejectedCount with rejectReasonCode logs the rejected images in the same transaction (V509)",
     "security": [
      {
       "bearerAuth": []
@@ -475,47 +482,53 @@
           "minimum": 0
          },
          "contrastGiven": {
-           "type": "boolean",
-           "description": "Whether contrast was given. Required when the request needs contrast (otherwise 422 contrast_answer_required)."
+          "type": "boolean",
+          "description": "Whether contrast was given. Required when the request needs contrast (otherwise 422 contrast_answer_required)."
          },
          "contrastAgent": {
-           "type": "string",
-           "maxLength": 120,
-           "description": "Required when contrastGiven is true; only allowed then."
+          "type": "string",
+          "maxLength": 120,
+          "description": "Required when contrastGiven is true; only allowed then."
          },
          "contrastVolumeMl": {
-           "type": "string",
-           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
-           "description": "Contrast volume in mL, as a decimal string; only when contrastGiven is true."
+          "type": "string",
+          "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+          "description": "Contrast volume in mL, as a decimal string; only when contrastGiven is true."
          },
          "ctdiVolMgy": {
-           "type": "string",
-           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
-           "description": "CTDIvol in mGy, as a decimal string."
+          "type": "string",
+          "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+          "description": "CTDIvol in mGy, as a decimal string."
          },
          "dlpMgyCm": {
-           "type": "string",
-           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
-           "description": "Dose-length product in mGy.cm, as a decimal string."
+          "type": "string",
+          "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+          "description": "Dose-length product in mGy.cm, as a decimal string."
          },
          "dapGyCm2": {
-           "type": "string",
-           "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
-           "description": "Dose-area product in Gy.cm2, as a decimal string."
+          "type": "string",
+          "pattern": "^[0-9]{1,8}([.][0-9]{1,4})?$",
+          "description": "Dose-area product in Gy.cm2, as a decimal string."
          },
          "fluoroSeconds": {
-           "type": "integer",
-           "minimum": 0
+          "type": "integer",
+          "minimum": 0
+         },
+         "rejectedCount": {
+          "type": "integer"
+         },
+         "rejectReasonCode": {
+          "type": "string"
          }
         },
         "required": [
-          "commandId",
-          "outcome",
-          "numberOfSeries",
-          "numberOfInstances",
-          "performedAt",
-          "identityConfirmed",
-          "expectedVersion"
+         "commandId",
+         "outcome",
+         "numberOfSeries",
+         "numberOfInstances",
+         "performedAt",
+         "identityConfirmed",
+         "expectedVersion"
         ]
        }
       }
@@ -1731,6 +1744,1384 @@
      },
      "409": {
       "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/critical-alerts": {
+   "get": {
+    "operationId": "listCriticalAlerts",
+    "summary": "Critical findings (V509 consumer of imaging.critical_finding): alerts for the requesting clinician, for patients in the caller's scope, and after escalation for holders of imaging:verify. state=open lists unacknowledged alerts (escalation is recorded when due); state=all lists acknowledged alerts too. Each alert carries its communication attempts.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "all"
+       ],
+       "default": "open"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/critical-alerts/{alertId}/acknowledge": {
+   "post": {
+    "operationId": "acknowledgeCriticalFinding",
+    "summary": "The requesting clinician acknowledges a critical finding after reading it back (readBackConfirmed must be true); after the recorded escalation a holder of imaging:verify may acknowledge instead. Optimistic expectedVersion. Replay by commandId.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "alertId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "readBackConfirmed",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "readBackConfirmed": {
+          "type": "string"
+         },
+         "expectedVersion": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/critical-alerts/{alertId}/attempts": {
+   "post": {
+    "operationId": "recordCriticalAttempt",
+    "summary": "Record one communication attempt (methodCode/outcomeCode) for a critical finding; a REACHED outcome names reachedStaffId, every other outcome names nobody.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "alertId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "methodCode",
+         "outcomeCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "methodCode": {
+          "type": "string"
+         },
+         "outcomeCode": {
+          "type": "string"
+         },
+         "reachedStaffId": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/settings": {
+   "get": {
+    "operationId": "getImagingSettings",
+    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeImagingSettings",
+    "summary": "Store a new imaging settings version (imaging:config-approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "ackMinutes",
+         "vettingRequired",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "ackMinutes": {
+          "type": "string"
+         },
+         "vettingRequired": {
+          "type": "string"
+         },
+         "reasonCode": {
+          "type": "string"
+         },
+         "escalateToRoleCode": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/schedule": {
+   "get": {
+    "operationId": "getScheduleGrid",
+    "summary": "Room-by-time schedule for one day (V509): one column per scheduling resource with its active bookings, plus requests still waiting to be scheduled. day is YYYY-MM-DD; without it the current day applies.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/vet": {
+   "post": {
+    "operationId": "vetImagingRequest",
+    "summary": "Vetting (V509): a radiologist accepts the order with a protocol (and optional priority/contrast correction), or returns it to the requesting doctor with a reasonCode. Requires imaging:screening-review.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "decision"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "decision": {
+          "type": "string"
+         },
+         "protocol": {
+          "type": "string"
+         },
+         "priority": {
+          "type": "string"
+         },
+         "contrastRequired": {
+          "type": "string"
+         },
+         "reasonCode": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/resend": {
+   "post": {
+    "operationId": "resendImagingRequest",
+    "summary": "The requesting clinician answers a returned order and resends it to the request queue (V509). Only the requester, only while returned.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/check-in": {
+   "post": {
+    "operationId": "checkInImagingRequest",
+    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "nameConfirmed",
+         "dobConfirmed",
+         "examConfirmed",
+         "preparation"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "expectedVersion": {
+          "type": "string"
+         },
+         "nameConfirmed": {
+          "type": "string"
+         },
+         "dobConfirmed": {
+          "type": "string"
+         },
+         "examConfirmed": {
+          "type": "string"
+         },
+         "preparation": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/release": {
+   "post": {
+    "operationId": "releaseImagingResult",
+    "summary": "Release a verified result to the ordering doctor and optionally to the patient or representative (V509): identity of the collector is checked and named. Refused while a critical finding of this request is unacknowledged.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "releasedToCode",
+         "identityChecked"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "expectedVersion": {
+          "type": "string"
+         },
+         "releasedToCode": {
+          "type": "string"
+         },
+         "identityChecked": {
+          "type": "string"
+         },
+         "collectorName": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/repeat-reject": {
+   "post": {
+    "operationId": "logRepeatReject",
+    "summary": "Log rejected or repeated images with a reason code (V509). Requires an acquisition for the request.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "reasonCode": {
+          "type": "string"
+         },
+         "count": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/machines": {
+   "post": {
+    "operationId": "createImagingMachine",
+    "summary": "Add a room machine to the imaging register (V509, imaging:config-draft).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "code",
+         "name",
+         "room",
+         "modalityCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "code": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "room": {
+          "type": "string"
+         },
+         "modalityCode": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "serialNumber": {
+          "type": "string"
+         },
+         "aeTitle": {
+          "type": "string"
+         },
+         "nextServiceDate": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/machines/{machineId}/state": {
+   "post": {
+    "operationId": "changeMachineState",
+    "summary": "Change a machine state (IN_SERVICE, RESTRICTED or OUT_OF_SERVICE) with a reason (V509, imaging:config-approve).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "machineId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "state",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string"
+         },
+         "reasonCode": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/maintenance": {
+   "post": {
+    "operationId": "reportMaintenance",
+    "summary": "Report a fault (work order) or open a quality check; machineStateCode optionally restricts or withdraws the machine in the same transaction (V509).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "machineId",
+         "kind",
+         "title"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "machineId": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "dueDate": {
+          "type": "string"
+         },
+         "resultValue": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         },
+         "machineStateCode": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/maintenance/{recordId}/update": {
+   "post": {
+    "operationId": "updateMaintenance",
+    "summary": "Update a work order (OPEN, PLANNED, CLOSED) or record a quality-check result (PASSED or FAILED with the measured value). A failed check restricts the machine (V509).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "recordId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "state",
+         "note"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         },
+         "resultValue": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/badges": {
+   "post": {
+    "operationId": "enterDoseBadge",
+    "summary": "Enter a personal dosimeter reading for a wearer and period (V509, imaging:config-approve).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "wearerId",
+         "badgeCode",
+         "periodLabel",
+         "monthMsv",
+         "yearMsv"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "wearerId": {
+          "type": "string"
+         },
+         "badgeCode": {
+          "type": "string"
+         },
+         "periodLabel": {
+          "type": "string"
+         },
+         "monthMsv": {
+          "type": "string"
+         },
+         "yearMsv": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/badges/{badgeId}/send-for-reading": {
+   "post": {
+    "operationId": "sendBadgeForReading",
+    "summary": "Mark a staff dose badge as sent for reading (V509, imaging:config-approve).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "badgeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/stock-items": {
+   "post": {
+    "operationId": "createStockItem",
+    "summary": "Add an imaging room stock item (contrast agent or consumable, with lot, expiry, on hand and minimum) (V509, imaging:config-draft).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "name",
+         "kind",
+         "lot",
+         "onHand",
+         "minimum"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string"
+         },
+         "lot": {
+          "type": "string"
+         },
+         "onHand": {
+          "type": "string"
+         },
+         "minimum": {
+          "type": "string"
+         },
+         "expiryDate": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/stock-items/{itemId}/movements": {
+   "post": {
+    "operationId": "recordStockMovement",
+    "summary": "Record use, wastage or a count for a stock item (V509). USED and WASTED subtract and refuse below zero; COUNTED sets the counted quantity.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "movementKind",
+         "quantity"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "movementKind": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "string"
+         },
+         "reference": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
      },
      "422": {
       "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"

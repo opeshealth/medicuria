@@ -669,4 +669,25 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"ADJUDICATED","SETTLED",v,"settle");return ok(200,claimId,"SETTLED",v);
   });
  }
+
+ /** Fault 12: a fully refused claim (approved 0, appeal failed or none wanted) used to be stuck in ADJUDICATED forever: it
+  *  cannot settle (nothing to settle) and cannot be cancelled. Writing it off closes it terminally (CANCELLED, the only
+  *  terminal state the claims table allows) with the reason on the transition record; the amount returns to the patient
+  *  through the M19 allocation release/write-off, never by editing this claim. */
+ public Reply writeOffClaim(Actor a,UUID key,UUID claimId,long expected,String reason){
+  a.require("m20:cancel");
+  req(reason,240,"invalid_reason");
+  return command(a,key,"claim.writeoff",Map.of("id",id(claimId),"v",expected,"r",reason.trim()),()->{
+   var c=lock(a,"claims",id(claimId));expect(c,expected);
+   if(!"ADJUDICATED".equals(c.get("status")))throw new Problem("invalid_transition");
+   long approved=((Number)c.get("approved_minor")).longValue();
+   if(approved!=0)throw new Problem("partially_approved_cannot_write_off");
+   long v=expected+1;
+   jdbc.update("UPDATE medicuria_insurance.claims SET status='CANCELLED',version=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,claimId,a.cell(),a.facility());
+   UUID ev=event(a,key,"CLAIM",claimId,"ADJUDICATED","CANCELLED",v,"written_off");
+   jdbc.update("UPDATE medicuria_insurance.outbox SET payload=payload||jsonb_build_object('reason',?::text) WHERE id=?",reason.trim(),ev);
+   return ok(200,claimId,"CANCELLED",v);
+  });
+ }
+
 }

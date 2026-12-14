@@ -24,7 +24,7 @@ public class ExpenseService {
   "e.category_code AS \"categoryCode\",l.name AS \"categoryName\",e.description,e.bill_date AS \"billDate\",e.due_date AS \"dueDate\","+
   "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.currency,e.status,e.version,"+
   "e.created_by AS \"createdBy\",e.created_at AS \"createdAt\",e.approved_by AS \"approvedBy\",e.approved_at AS \"approvedAt\","+
-  "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.journal_id AS \"journalId\","+
+  "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+
   "(e.created_by=?) AS \"recordedByMe\" FROM medicuria_operations.m19_expenses e "+
   "LEFT JOIN medicuria_operations.m19_ledger_accounts l ON l.cell_id=e.cell_id AND l.facility_id=e.facility_id AND l.code=e.category_code ";
 
@@ -115,8 +115,18 @@ public class ExpenseService {
    expected(b,r);
    if(!"DRAFT".equals(r.get("status")))throw BillingException.conflict("invalid_state");
    if(a.actor().equals(r.get("created_by")))throw BillingException.denied("self_approval_refused");
-   core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='APPROVED',approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
-    a.actor(),a.cell(),a.facility(),id);
+   // Fault 3 (V512): the bill is recognised when approved (Dr expense / Cr SUPPLIER_PAYABLE 4011), unless the hospital turned
+   // the accrual setting off; paying then settles the payable instead of posting the expense for the first time.
+   UUID accrual=null;
+   if(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","expense_accrual_on_approve")==1){
+    long total=((Number)r.get("net_minor")).longValue()+((Number)r.get("tax_minor")).longValue();
+    String currency=r.get("currency").toString().trim();
+    accrual=core.post(a,"EXPENSE_ACCRUAL","EXPENSE",id,currency,null,
+     List.of(new Line((String)r.get("category_code"),total,0),new Line(core.systemAccount(a,"SUPPLIER_PAYABLE"),0,total)));
+   }
+   core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='APPROVED',approved_by=?,approved_at=clock_timestamp()," +
+    "accrual_journal_id=?,accrued_by=CASE WHEN ? IS NULL THEN NULL ELSE ? END,accrued_at=CASE WHEN ? IS NULL THEN NULL ELSE clock_timestamp() END,version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
+    a.actor(),accrual,accrual,a.actor(),accrual,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"APPROVED","DRAFT","APPROVED","m19.expense.approved",Map.of("voucherNumber",r.get("voucher_number")));
    return Map.of("expense",row(a,id));
   });
@@ -138,12 +148,16 @@ public class ExpenseService {
    String tenderAccount=(String)tt.getFirst().get("ledger_account_code");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),tenderAccount)))
     throw BillingException.notConfigured("ledger_account_not_active");
+   boolean accrued=r.get("accrual_journal_id")!=null;
    String expenseAccount=(String)r.get("category_code");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE' AND account_type='EXPENSE')",Boolean.class,a.cell(),a.facility(),expenseAccount)))
     throw BillingException.notConfigured("ledger_account_not_active");
    long total=((Number)r.get("net_minor")).longValue()+((Number)r.get("tax_minor")).longValue();
    String currency=r.get("currency").toString().trim();
-   UUID journal=core.post(a,"EXPENSE_PAYMENT","EXPENSE",id,currency,null,List.of(new Line(expenseAccount,total,0),new Line(tenderAccount,0,total)));
+   // Accrued at approval: paying settles SUPPLIER_PAYABLE. Legacy (setting off, or approved before V512): post the expense now.
+   UUID journal=accrued
+    ?core.post(a,"EXPENSE_PAYMENT","EXPENSE",id,currency,null,List.of(new Line(core.systemAccount(a,"SUPPLIER_PAYABLE"),total,0),new Line(tenderAccount,0,total)))
+    :core.post(a,"EXPENSE_PAYMENT","EXPENSE",id,currency,null,List.of(new Line(expenseAccount,total,0),new Line(tenderAccount,0,total)));
    core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='PAID',paid_by=?,paid_at=clock_timestamp(),paid_tender_code=?,payment_ref=?,journal_id=?,version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND expense_id=?",a.actor(),tender,ref,journal,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"PAID","APPROVED","PAID","m19.expense.paid",Map.of("voucherNumber",r.get("voucher_number"),"totalMinor",total,"currency",currency,"tender",tender,"journalId",journal.toString()));

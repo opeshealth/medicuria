@@ -60,7 +60,7 @@ public final class LongitudinalNoteHttpTest {
    ok(f.get("/summary").body().contains("\"notes\":2"),"two notes");
    // the index links an amendment to the note it amends, without any body text
    var links=f.get("/note-index").body();
-   ok(links.contains("\"confidential\":false,\"parent\":\""+NOTE+"\"}")&&links.contains("\"confidential\":false,\"parent\":null}")&&!links.contains("Synthetic correction"),"amendment linked in the index: "+links);
+   ok(links.contains("\"confidential\":false,\"secondReviewRequired\":true,\"parent\":\""+NOTE+"\"}")&&links.contains("\"confidential\":false,\"secondReviewRequired\":true,\"parent\":null}")&&!links.contains("Synthetic correction"),"amendment linked in the index: "+links);
    // entered-in-error keeps the record and needs a reason
    refused(f.write(TOKEN_A,"note.entered_in_error",n()));
    status(f.write(TOKEN_A,"note.entered_in_error",n("reason","wrong patient chart")),200);

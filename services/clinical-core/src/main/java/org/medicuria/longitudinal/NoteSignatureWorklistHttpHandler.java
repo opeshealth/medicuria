@@ -38,18 +38,27 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
    int page=0,size=25;
+   boolean signedToday=false;
    if(uri.getRawQuery()!=null){
-    var q=QUERY.matcher(uri.getRawQuery());
-    if(!q.matches()){problem(x,400,"invalid_request",rid);return;}
-    if(q.group(1)!=null)page=Integer.parseInt(q.group(1));
-    String sz=q.group(2)!=null?q.group(2):q.group(3);if(sz!=null)size=Integer.parseInt(sz);
+    String raw=uri.getRawQuery();
+    // V513: scope=signed-today lists the notes THIS clinician signed today (signer_id and signed_at on the index, written in
+    // the same transaction as the signature) instead of the notes awaiting them. Page and size keep their strict shapes.
+    if(raw.equals("scope=signed-today")||raw.startsWith("scope=signed-today&")){signedToday=true;raw=raw.substring("scope=signed-today".length());if(raw.startsWith("&"))raw=raw.substring(1);}
+    if(!raw.isEmpty()){
+     var q=QUERY.matcher(raw);
+     if(!q.matches()){problem(x,400,"invalid_request",rid);return;}
+     if(q.group(1)!=null)page=Integer.parseInt(q.group(1));
+     String sz=q.group(2)!=null?q.group(2):q.group(3);if(sz!=null)size=Integer.parseInt(sz);
+    }
    }
    var id=bearer.admit(h,clock.instant());
    if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
    var actor=id.get();
    if(!actor.capabilities().contains("note.read")){problem(x,403,"forbidden",rid);return;}
    if(actor.permittedPatientIds().isEmpty()){ClinicalResponse.send(x,200,page(new StringBuilder(),page,size,0),rid);return;}
-   String where=" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND awaiting_actor=? AND patient_id=ANY(?)";
+   String where=signedToday
+    ?" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND signed_at>=date_trunc('day',now()) AND patient_id=ANY(?)"
+    :" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND awaiting_actor=? AND patient_id=ANY(?)";
    var items=new StringBuilder();long total;
    try(Connection c=connections.forActor(actor).open()){
     Array scope=c.createArrayOf("uuid",actor.permittedPatientIds().toArray());
@@ -57,14 +66,15 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
      p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);
      try(ResultSet r=p.executeQuery()){r.next();total=r.getLong(1);}
     }
-    try(PreparedStatement p=c.prepareStatement("SELECT patient_id,encounter_id,note_id,kind,updated_at"+where+" ORDER BY updated_at,note_id LIMIT ? OFFSET ?")){
+    try(PreparedStatement p=c.prepareStatement("SELECT patient_id,encounter_id,note_id,kind,updated_at,signed_at"+where+(signedToday?" ORDER BY signed_at DESC,note_id":" ORDER BY updated_at,note_id")+" LIMIT ? OFFSET ?")){
      p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);p.setInt(5,size);p.setLong(6,(long)page*size);
      try(ResultSet r=p.executeQuery()){
       int n=0;
       while(r.next()){
        if(n++>0)items.append(',');
        items.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"encounterId\":\"").append(r.getString(2)).append("\",\"noteId\":\"").append(r.getString(3))
-            .append("\",\"kind\":\"").append(r.getString(4)).append("\",\"since\":\"").append(r.getTimestamp(5).toInstant()).append("\"}");
+            .append("\",\"kind\":\"").append(signedToday?"SIGNED":r.getString(4)).append("\",\"since\":\"").append(r.getTimestamp(5).toInstant()).append("\"")
+             .append(signedToday&&r.getTimestamp(6)!=null?",\"signedAt\":\""+r.getTimestamp(6).toInstant()+"\"":"").append("}");
       }
      }
     }

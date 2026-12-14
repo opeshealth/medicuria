@@ -268,6 +268,8 @@ public final class ProductionCompositionRoot {
     org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
   // The hospital's workflow rules (V504): which triage blockers apply at this facility, read in the caller's facility scope at every decision.
   var workflowRules=org.medicuria.workflowrules.WorkflowRules.reader(beds);
+  // V513: the note second-review rule (off by default) stamps new drafts at creation in the longitudinal gateway.
+  longitudinal.workflowRules(workflowRules);
   eligibility.workflowRules(workflowRules);
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
     .workflowRules(workflowRules)

@@ -123,7 +123,7 @@ public class ChargeCaptureService {
    "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+NAME_JOIN.formatted("a")+
    "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED'",
    "SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",i.invoice_number AS \"invoiceNumber\",i.currency,i.total_minor AS \"totalMinor\","+
-   "(i.total_minor-i.paid_minor-i.payer_allocated_minor) AS \"patientDueMinor\",i.issued_at AS \"issuedAt\" ","ORDER BY i.issued_at,i.invoice_id");
+   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.issued_at AS \"issuedAt\" ","ORDER BY i.issued_at,i.invoice_id");
  }
  /** Charges not yet on an invoice. */
  public Map<String,Object> uninvoiced(OperationWorkflow.Actor a,int offset,int limit){
@@ -143,7 +143,7 @@ public class ChargeCaptureService {
   return page(a,offset,limit,"PATIENT_DEBT",
    "FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
     "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x "+c+"AND x.status IN('CALCULATED','POSTED')) AS wip,"+
-    "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
+    "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
    NAME_JOIN.formatted("a")+
    "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":""),
    "SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,a.created_at AS \"openedAt\","+

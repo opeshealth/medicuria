@@ -131,6 +131,11 @@ public class StockService {
    return out;
   });
  }
+ /** Every dispense drawn from one batch, handed-over ones with who received it (batch trace and recall). */
+ public List<Map<String,Object>> dispensesOfBatch(Actor a,UUID batch){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.patient_ref,d.product_code,d.quantity,d.unit,d.status,d.reserved_at,b.batch_no,h.recipient_ref,h.actor_id AS handed_over_by,h.witness_id,h.occurred_at AS handed_over_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id LEFT JOIN "+S+"handovers h ON h.cell_id=d.cell_id AND h.facility_id=d.facility_id AND h.dispense_id=d.dispense_id WHERE d.batch_id=? ORDER BY d.reserved_at DESC LIMIT 200",batch));
+ }
  public List<Map<String,Object>> movements(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));

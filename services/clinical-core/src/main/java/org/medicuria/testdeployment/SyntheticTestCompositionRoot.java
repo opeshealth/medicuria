@@ -107,7 +107,7 @@ public final class SyntheticTestCompositionRoot {
   // personas) plus the accepted privilege codes per operation from MEDICURIA_NOTE_SIGNING_CODES. Without that setting every signature is refused, as in production.
   Map<String,Set<String>> noteSigningCodes=org.medicuria.production.ProductionConfig.parseNoteSigningCodes(optionalSetting(env,"MEDICURIA_NOTE_SIGNING_CODES"));
   NoteSigningPolicy signing=noteSigningCodes.isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(ds),noteSigningCodes);
-  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock,signing);
+  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock,signing,org.medicuria.workflowrules.WorkflowRules.reader(scoped));
   // M01 identifier store (TEST-ONLY keys): the synthetic data key seals the envelopes and an HMAC key derived from it makes the identifier tokens, so a clerk's
   // MRN check and the attribute screens answer here as in production instead of identifier_check_unavailable. 30 name searches per minute per user.
   final byte[] lookupKey=syntheticLookupKey(cfg.dataKey());

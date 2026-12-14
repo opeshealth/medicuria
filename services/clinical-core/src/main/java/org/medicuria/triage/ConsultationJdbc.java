@@ -64,7 +64,7 @@ public final class ConsultationJdbc {
  public record Staff(UUID staffId,String role,String displayName){}
  public record Point(UUID pointId,String code,String nameEn,String nameFr,String department,boolean active,int revision,String qrToken,List<Staff> staff){}
  public record Entry(UUID entryId,UUID patient,UUID pointId,String pointCode,String pointNameEn,String pointNameFr,String source,String state,int revision,UUID triageCaseId,UUID encounterId,
-  String priorityCode,boolean emergency,String paymentState,Instant queuedAt,Instant calledAt,Instant startedAt,UUID startedBy,String reasonForVisit,Instant triagedAt){}
+  String priorityCode,boolean emergency,String paymentState,Instant queuedAt,Instant calledAt,Instant startedAt,UUID startedBy,String reasonForVisit,Instant triagedAt,String pausedReason,Instant pausedAt){}
  public static final Set<String> SOURCES=Set.of("SCAN","TRIAGE","REGISTRATION"),ROLES=Set.of("DOCTOR","NURSE","TRIAGE_OFFICER");
  private static final String LIVE="('WAITING','CALLED','IN_CONSULTATION')";
  private static final SecureRandom RANDOM=new SecureRandom();
@@ -279,12 +279,12 @@ public final class ConsultationJdbc {
  }
  private static String text(UUID u){return u==null?null:u.toString();}
  private static Instant instant(ResultSet r,int i) throws SQLException {var t=r.getTimestamp(i);return t==null?null:t.toInstant();}
- private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at,e.started_by,e.reason_for_visit,e.triaged_at "
+ private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at,e.started_by,e.reason_for_visit,e.triaged_at,e.paused_reason,e.paused_at "
   +"FROM consultation_queue_entries e JOIN consultation_points p ON p.tenant_id=e.tenant_id AND p.facility_id=e.facility_id AND p.point_id=e.point_id ";
  private static Entry entry(ResultSet r) throws SQLException {
   return new Entry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8),r.getInt(9),
    r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getBoolean(13),r.getString(14),instant(r,15),instant(r,16),instant(r,17),r.getObject(18,UUID.class),
-   r.getString(19),instant(r,20));
+   r.getString(19),instant(r,20),r.getString(21),instant(r,22));
  }
  /** Live entries in the supplied points. The caller applies the facility's clinical ordering. */
  public List<Entry> live(Collection<UUID> points){
@@ -368,8 +368,8 @@ public final class ConsultationJdbc {
   */
  public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,Instant now){
   return tx(c->{
-   var row=SafetySql.one(c,"SELECT state,revision,patient_id FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
-    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class)},entryId).orElseThrow(()->new Refused("not_found"));
+   var row=SafetySql.one(c,"SELECT state,revision,patient_id,paused_at FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
+    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getTimestamp(4)},entryId).orElseThrow(()->new Refused("not_found"));
    String state=(String)row[0];
    String digest=command==null?null:requestDigest(a,entryId,action,expected,reason);
    if(command!=null){
@@ -387,6 +387,9 @@ public final class ConsultationJdbc {
     case "NO_ANSWER"->state.equals("CALLED")?"WAITING":null;
     case "START"->state.equals("WAITING")||state.equals("CALLED")?"IN_CONSULTATION":null;
     case "COMPLETE"->state.equals("IN_CONSULTATION")?"COMPLETED":null;
+    // Pausing keeps the ticket IN_CONSULTATION (the same clinician's, resumable, still finishable); only the stamp changes.
+    case "PAUSE"->state.equals("IN_CONSULTATION")&&row[3]==null?state:null;
+    case "RESUME"->state.equals("IN_CONSULTATION")&&row[3]!=null?state:null;
     case "REMOVE"->state.equals("COMPLETED")||state.equals("REMOVED")?null:"REMOVED";
     default->null;
    };
@@ -396,8 +399,8 @@ public final class ConsultationJdbc {
    boolean starts=next.equals("IN_CONSULTATION");
    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state=?,revision=revision+1,called_at=CASE WHEN ? THEN ?::timestamptz ELSE called_at END,started_at=CASE WHEN ? THEN ?::timestamptz ELSE started_at END,"
      +"started_by=CASE WHEN ? THEN ?::uuid ELSE started_by END,encounter_id=COALESCE(?::uuid,encounter_id),"
-     +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END,updated_by=?,updated_at=? WHERE entry_id=?",
-    next,next.equals("CALLED"),at,starts,at,starts,a.actorId().toString(),starts?text(encounter):null,ends,at,action.equals("REMOVE"),action.equals("REMOVE")?reason:null,a.actorId(),now,entryId);
+     +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END,paused_reason=CASE WHEN ? THEN ?::text WHEN ? THEN NULL ELSE paused_reason END,paused_at=CASE WHEN ? THEN ?::timestamptz WHEN ? THEN NULL ELSE paused_at END,updated_by=?,updated_at=? WHERE entry_id=?",
+    next,next.equals("CALLED"),at,starts,at,starts,a.actorId().toString(),starts?text(encounter):null,ends,at,action.equals("REMOVE"),action.equals("REMOVE")?reason:null,action.equals("PAUSE"),action.equals("PAUSE")?reason:null,action.equals("RESUME"),action.equals("PAUSE"),at,action.equals("RESUME"),a.actorId(),now,entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
    // V490: a call or an unanswered call is recorded with the number and the door, and a call tells the patient (QueueCalls).
    QueueCalls.consultation(c,a,entryId,action,now);

@@ -18,7 +18,7 @@ RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
 def records():
     found = {}
-    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService"):
+    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService", "CountsCounsellingService", "ReportsService"):
         for match in RECORD.finditer((JAVA / (name + ".java")).read_text(encoding="utf-8")):
             found[(name, match.group(1))] = match.group(2)
     return found

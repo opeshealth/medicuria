@@ -160,11 +160,13 @@
       "code": "M10",
       "name": "Nursing",
       "packages": [
-        "org.medicuria.nursing"
+        "org.medicuria.nursing",
+        "org.medicuria.incidents"
       ],
       "tables": [
         "nursing_*",
-        "nurse_*"
+        "nurse_*",
+        "incident_*"
       ],
       "dependsOn": [
         "M01",

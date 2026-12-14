@@ -27,4 +27,22 @@ public final class InvoiceAdjustmentApi {
  @PostMapping("/invoices/{id}/allocations") public AllocationView allocate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return adjustments.allocate(cmd(jwt,k),id(id),body);
  }
+ @PostMapping("/invoices/{id}/allocations/percent") public AllocationView allocatePercent(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.allocatePercent(cmd(jwt,k),id(id),body);
+ }
+ @PostMapping("/invoices/{id}/allocations/{allocationId}/settle") public AllocationView settle(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.settle(cmd(jwt,k),id(id),id(allocationId),body);
+ }
+ @PostMapping("/invoices/{id}/allocations/{allocationId}/release") public AllocationView release(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.release(cmd(jwt,k),id(id),id(allocationId),body);
+ }
+ @PostMapping("/invoices/{id}/allocations/{allocationId}/write-off") public AllocationView writeOff(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.writeOff(cmd(jwt,k),id(id),id(allocationId),body);
+ }
+ @PostMapping("/invoices/{id}/allocations/{allocationId}/clear-settlement") public Map<String,Object> clearSettlement(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.clearSettlement(cmd(jwt,k),id(id),id(allocationId),body);
+ }
+ @PostMapping("/invoices/{id}/credit-note") public Map<String,Object> creditNote(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return adjustments.creditNote(cmd(jwt,k),id(id),body);
+ }
 }

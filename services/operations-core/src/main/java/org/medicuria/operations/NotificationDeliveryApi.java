@@ -27,6 +27,21 @@ public final class NotificationDeliveryApi {
  private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  public record PreferenceRequest(String recipientRef,String channel,boolean optedIn,boolean allowRestricted,
   String consentScope,String locale){}
+ /** One internal staff message (reception Messages: New message and Reply). The service requires m37:create and keeps one item per commandId. */
+ public record ComposeRequest(String recipientRef,String title,String body,String severity,String locale,UUID commandId){}
+ @PostMapping("/api/v1/operations/connectors/M37/compose")
+ public ResponseEntity<OperationWorkflow.Item> compose(@RequestBody ComposeRequest r,@AuthenticationPrincipal Jwt jwt){
+  if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  var item=service.compose(actor(jwt),r.commandId(),r.recipientRef(),r.title(),r.body(),r.severity(),r.locale());
+  return ResponseEntity.status(HttpStatus.CREATED).body(item);}
+ public record TypePreferenceRequest(String type,boolean enabled){}
+ public record TypePreferencesRequest(List<TypePreferenceRequest> preferences){}
+ @GetMapping("/api/v1/operations/connectors/M37/notification-preferences")
+ public Map<String,Object> notificationPreferences(@AuthenticationPrincipal Jwt jwt){return service.typePreferences(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/notification-preferences")
+ public Map<String,Object> putNotificationPreferences(@RequestBody TypePreferencesRequest r,@AuthenticationPrincipal Jwt jwt){
+  if(r==null||r.preferences()==null)throw new WorkflowViolation("invalid_preference");
+  return service.setTypePreferences(actor(jwt),r.preferences());}
  public record TemplateRequest(String templateRef,String locale,String body){}
  public record ActivateRequest(String templateRef,String locale,int version){}
 

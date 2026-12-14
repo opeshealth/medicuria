@@ -48,6 +48,10 @@ public final class FacilitySettings {
    // Deposits (DepositService, V511): a folio is closed only once what the patient left on deposit is applied to a bill or given back.
    SettingSpec.number("account_close_requires_deposits_settled","Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
     "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent (1 = oui, 0 = non)",1,0,1),
+   // Supplier bills (ExpenseService, V512): an approved bill is recognised in the books at approval (Dr expense / Cr supplier
+   // payable SYSCOHADA 4011); paying then settles the payable. 0 keeps the legacy single posting at payment.
+   SettingSpec.number("expense_accrual_on_approve","Recognise a supplier bill in the books when it is approved, not only when paid (1 = yes, 0 = no)",
+    "Constater une facture fournisseur dans les livres dès son approbation, et pas seulement au paiement (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
@@ -62,12 +66,19 @@ public final class FacilitySettings {
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
    SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
     "REGISTRATION","Registration","Immatriculation","TAX","Tax","Fiscalité","QUALIFICATION","Qualification","Qualification",
-    "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre")));
+    "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre"),
+   // Three-way match tolerance (drawn stock office: order, goods received and invoice must agree within this percent).
+   SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50)));
   m.put("M22",List.of(
    SettingSpec.number("expiry_warning_days","Days before expiry when a lot is listed as expiring","Jours avant péremption où un lot est signalé",30,0,3650),
    SettingSpec.codes("adjustment_reasons","Stock adjustment reasons","Motifs d'ajustement de stock",24,Set.of("COUNT_VARIANCE"),
     "DAMAGED","Damaged","Endommagé","EXPIRED_WRITE_OFF","Expired write-off","Sortie pour péremption","LOST","Lost","Perdu","FOUND","Found","Retrouvé",
-    "DATA_CORRECTION","Data correction","Correction de données","COUNT_VARIANCE","Count variance","Écart de comptage")));
+    "DATA_CORRECTION","Data correction","Correction de données","COUNT_VARIANCE","Count variance","Écart de comptage"),
+   // Cold chain (WHO TRS 1025 Annex 7): refrigerated 2-8 °C, frozen -20 °C or colder; each hospital confirms its units.
+   SettingSpec.number("cold_chain_min_celsius","Cold room lowest permitted temperature (°C)","Température la plus basse admise en chambre froide (°C)",2,-10,10),
+   SettingSpec.number("cold_chain_max_celsius","Cold room highest permitted temperature (°C)","Température la plus haute admise en chambre froide (°C)",8,0,15),
+   SettingSpec.number("cold_chain_freezer_celsius","Freezer must be at or below this temperature (°C)","Le congélateur doit être à cette température ou en dessous (°C)",-20,-40,0),
+   SettingSpec.number("donation_min_shelf_life_days","Minimum shelf life left when a donation is accepted (days)","Durée de vie restante minimale pour accepter un don (jours)",365,0,3650)));
   m.put("M23",List.of(
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",

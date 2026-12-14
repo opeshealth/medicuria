@@ -1,0 +1,97 @@
+package org.medicuria.pharmacy;
+
+import static org.medicuria.pharmacy.Db.S;
+import static org.medicuria.pharmacy.Db.m;
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.pharmacy.Domain.*;
+
+/**
+ * The pharmacist's reports figures (drawn page "Reports"): aggregates over handovers, order feeds, movements and
+ * controlled stock in a period of 1, 7 or 30 days ending today in the facility zone. Read-only under pharmacy.read
+ * (the hospital-statistician STATISTICS_READ permission is a separate, aggregate-only right and is not needed here).
+ * Quantities of different units are never added together. No query invents a medicine group: grouping by group is
+ * done by the web from the formulary's class of each product.
+ */
+@Service
+public class ReportsService {
+ private final Db db;
+ public ReportsService(Db db){this.db=db;}
+
+ private record Window(Instant from,Instant to,LocalDate today,ZoneId zone,int days){
+  OffsetDateTime fromTs(Db d){return d.ts(from);}
+  OffsetDateTime toTs(Db d){return d.ts(to);}
+ }
+
+ private Window window(Actor a,int days){
+  if(days!=1&&days!=7&&days!=30)throw new Violation("invalid_period");
+  ZoneId zone=db.zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));
+  LocalDate today=LocalDate.ofInstant(db.now(),zone);
+  LocalDate start=today.minusDays(days-1L);
+  return new Window(start.atStartOfDay(zone).toInstant(),today.plusDays(1).atStartOfDay(zone).toInstant(),today,zone,days);
+ }
+
+ public Map<String,Object> summary(Actor a,int days){
+  a.require(Perm.READ);
+  Window w=window(a,days);
+  return db.scoped(a,()->{
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("days",days);out.put("from",w.from().toString());out.put("to",w.to().toString());out.put("zone",w.zone().getId());
+   var handed=db.one("SELECT count(*) AS events,coalesce(count(DISTINCT d.order_ref),0) AS prescriptions FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<?",w.fromTs(db),w.toTs(db));
+   out.put("handedEvents",((Number)handed.get("events")).longValue());
+   out.put("handedPrescriptions",((Number)handed.get("prescriptions")).longValue());
+   out.put("byProduct",db.rows("SELECT d.product_code,d.unit,count(*) AS events,count(DISTINCT d.order_ref) AS prescriptions,sum(h.quantity) AS units FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY d.product_code,d.unit ORDER BY d.product_code,d.unit",w.fromTs(db),w.toTs(db)));
+   out.put("handedRows",db.rows("SELECT d.patient_ref,d.product_code,h.quantity,d.unit,h.actor_id AS handed_over_by,h.occurred_at FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<? ORDER BY h.occurred_at LIMIT 500",w.fromTs(db),w.toTs(db)));
+   out.put("byDay",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),w.fromTs(db),w.toTs(db)));
+   // Fill result over prescription items first received in the period (feed audit), state read now.
+   var fill=db.one("WITH rx AS (SELECT e.aggregate_id AS order_ref,min(e.recorded_at) AS received_at FROM "+S+"audit_events e WHERE e.aggregate_type='ORDER_FEED' AND e.action='RECEIVED' GROUP BY e.aggregate_id), "+
+    "given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
+    "SELECT count(*) AS received,count(*) FILTER (WHERE COALESCE(g.quantity,0)>=o.quantity) AS full_n,"+
+    "count(*) FILTER (WHERE COALESCE(g.quantity,0)>0 AND g.quantity<o.quantity) AS partial_n,"+
+    "count(*) FILTER (WHERE COALESCE(g.quantity,0)=0) AS none_n "+
+    "FROM "+S+"order_feed o JOIN rx ON rx.order_ref=o.order_ref LEFT JOIN given g ON g.order_ref=o.order_ref WHERE rx.received_at>=? AND rx.received_at<?",w.fromTs(db),w.toTs(db));
+   out.put("received",((Number)fill.get("received")).longValue());
+   out.put("fillFull",((Number)fill.get("fullN")).longValue());
+   out.put("fillPartial",((Number)fill.get("partialN")).longValue());
+   out.put("fillNone",((Number)fill.get("noneN")).longValue());
+   out.put("partials",db.rows("WITH given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
+    "SELECT o.order_ref,o.patient_ref,o.patient_label,o.product_code,o.quantity AS ordered,o.unit,COALESCE(g.quantity,0) AS given FROM "+S+"order_feed o LEFT JOIN given g ON g.order_ref=o.order_ref "+
+    "WHERE o.status='ACTIVE' AND COALESCE(g.quantity,0)>0 AND COALESCE(g.quantity,0)<o.quantity ORDER BY o.updated_at LIMIT 200"));
+   // Last seven days of handovers regardless of the chosen period (the drawn 7-day chart).
+   LocalDate s7=w.today().minusDays(6);
+   Instant f7=s7.atStartOfDay(w.zone()).toInstant();
+   out.put("last7",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),db.ts(f7),w.toTs(db)));
+   // Approved movements in the period, as event counts (quantities of different units are never summed).
+   var moves=db.one("SELECT count(*) FILTER (WHERE movement_type='RECEIPT') AS received,count(*) FILTER (WHERE movement_type='RETURN') AS returned,count(*) FILTER (WHERE movement_type='ADJUST_OUT') AS waste FROM "+S+"movement_requests WHERE status='APPROVED' AND decided_at>=? AND decided_at<?",w.fromTs(db),w.toTs(db));
+   out.put("receivedEvents",((Number)moves.get("received")).longValue());
+   out.put("returnedEvents",((Number)moves.get("returned")).longValue());
+   out.put("wasteEvents",((Number)moves.get("waste")).longValue());
+   // Controlled medicines: the hospital's own PRODUCT_CONTROL configuration decides which products are controlled.
+   List<Map<String,Object>> controlled=new ArrayList<>();
+   for(Map<String,Object> cfg:db.rows("SELECT config_key,body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE'")){
+    Object body=cfg.get("body");
+    boolean isControlled=body instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled"));
+    if(!isControlled)continue;
+    String product=(String)cfg.get("configKey");
+    for(Map<String,Object> bal:db.rows("SELECT b.unit,coalesce(sum(s.on_hand),0) AS on_hand,coalesce(sum(s.on_hand-s.reserved),0) AS available FROM "+S+"batches b LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id WHERE b.product_code=? GROUP BY b.unit",product))
+     controlled.add(m("productCode",product,"unit",bal.get("unit"),"onHand",bal.get("onHand"),"available",bal.get("available")));
+   }
+   out.put("controlled",controlled);
+   if(!controlled.isEmpty()){
+    List<String> products=controlled.stream().map(c->(String)c.get("productCode")).toList();
+    String in=String.join(",",Collections.nCopies(products.size(),"?"));
+    List<Object> args=new ArrayList<>(products);args.add(w.fromTs(db));args.add(w.toTs(db));
+    out.put("controlledOuts",db.rows("SELECT d.product_code,b.batch_no,d.patient_ref,h.recipient_ref,h.quantity,d.unit,h.actor_id AS handed_over_by,h.witness_id,h.occurred_at FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.product_code IN ("+in+") AND h.occurred_at>=? AND h.occurred_at<? ORDER BY h.occurred_at DESC LIMIT 200",args.toArray()));
+   }else out.put("controlledOuts",List.of());
+   // Out-of-stock count now (products with batches but nothing usable), for the reports card.
+   long outNow=db.jdbc.queryForObject("SELECT count(DISTINCT b.product_code) FROM "+S+"batches b WHERE NOT EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>s.reserved) AND EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id)",Long.class);
+   out.put("outOfStockProducts",outNow);
+   long exp90=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date>=? AND b.expiry_date<=? AND EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",Long.class,w.today(),w.today().plusDays(90));
+   out.put("batchesExpiring90",exp90);
+   return out;
+  });
+ }
+}

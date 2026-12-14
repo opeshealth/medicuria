@@ -66,6 +66,12 @@
          "dateOfBirth": {
           "type": "string",
           "format": "date"
+         },
+         "phone": {
+          "type": "string"
+         },
+         "recordPrefix": {
+          "type": "string"
          }
         }
        }

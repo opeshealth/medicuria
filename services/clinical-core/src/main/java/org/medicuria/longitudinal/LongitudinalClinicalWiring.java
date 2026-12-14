@@ -20,11 +20,20 @@ public final class LongitudinalClinicalWiring {
  public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,
          LongitudinalEnvelopeCrypto.KeyResolver keys,BearerAdmission admission,
          LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock,NoteSigningPolicy signing){
+  return jdbcHandler(dataSource,keys,admission,evidence,clock,signing,null);
+ }
+ /** As above, with the facility workflow-rule reader (V513): when it is supplied and the note second-review rule is off, a new
+  *  draft by an author holding "note.single_sign" is stamped exempt; without it every note keeps the two-person route. */
+ public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,
+         LongitudinalEnvelopeCrypto.KeyResolver keys,BearerAdmission admission,
+         LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock,NoteSigningPolicy signing,
+         org.medicuria.workflowrules.WorkflowRules.Reader workflowRules){
   Objects.requireNonNull(signing);
   Objects.requireNonNull(admission);Objects.requireNonNull(evidence);Objects.requireNonNull(clock);
   // No OIDC, data source, clinical consent provider, KMS or server is created implicitly.
-  return new LongitudinalHttpHandler(admission,evidence,
-    new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),signing),clock);
+  var gateway=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),signing);
+  if(workflowRules!=null)gateway.workflowRules(workflowRules);
+  return new LongitudinalHttpHandler(admission,evidence,gateway,clock);
  }
  /**
   * Same wiring with the M06 observation governance collaborators supplied by the deployer: the admission guard (terminology / reviewed-policy / device

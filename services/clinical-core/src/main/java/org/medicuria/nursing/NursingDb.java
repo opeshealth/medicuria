@@ -41,7 +41,7 @@ public final class NursingDb {
   }
   return switch(state){case "42501"->"forbidden";case "23514","23503","23502","22P02"->"constraint_violation";case "40001","40P01"->"conflict";default->"unavailable";};
  }
- static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new Refused("permission_denied");}
+ public static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new Refused("permission_denied");}
  static int exec(Connection c,String sql,Object... binds) throws SQLException {
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(5);
@@ -50,9 +50,9 @@ public final class NursingDb {
   }
  }
  static Instant ts(ResultSet r,int i) throws SQLException {Timestamp t=r.getTimestamp(i);return t==null?null:t.toInstant();}
- static String iso(ResultSet r,int i) throws SQLException {Instant t=ts(r,i);return t==null?null:t.toString();}
+ public static String iso(ResultSet r,int i) throws SQLException {Instant t=ts(r,i);return t==null?null:t.toString();}
  /** Outbox event in the same transaction. The payload is PHI-free by construction: ids, machine codes and the authorization reference only. */
- static void outbox(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregateId,long revision,String eventType,UUID correlation,String authRef,String extraJson) throws SQLException {
+ public static void outbox(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregateId,long revision,String eventType,UUID correlation,String authRef,String extraJson) throws SQLException {
   String payload="{\"authorizationRef\":"+NursingJson.quote(authRef)+(extraJson==null||extraJson.isEmpty()?"":","+extraJson)+"}";
   // hash-chained command audit in the same transaction (V084); the chain fields are computed by the database
   exec(c,"INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,command_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (?,?,1,?,?,?,?,?,?,?,transaction_timestamp(),repeat('0',64),repeat('0',64))",
@@ -60,13 +60,13 @@ public final class NursingDb {
   exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregateType,aggregateId,revision,eventType,correlation,payload);
  }
- static void checkPatient(Connection c,UUID patient) throws SQLException {
+ public static void checkPatient(Connection c,UUID patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){
    s.setQueryTimeout(5);s.setObject(1,patient);
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");if("MERGED".equals(r.getString(1)))throw new Refused("patient_merged");}
   }
  }
- static String reason(String s){if(s==null||!REASON.matcher(s).matches())throw new Refused("invalid_reason");return s;}
+ public static String reason(String s){if(s==null||!REASON.matcher(s).matches())throw new Refused("invalid_reason");return s;}
  static String authRef(String ref){if(!NursingModuleGate.wellFormedRef(ref))throw new Refused("module_not_authorized");return ref;}
  /** A terminology REFERENCE (system + code + display). Shape only: meaning is the M30 terminology service's, nothing is looked up or defaulted here. */
  public record Coding(String system,String code,String display){

@@ -1,0 +1,228 @@
+package org.medicuria.pharmacy;
+
+import static org.medicuria.pharmacy.Db.S;
+import static org.medicuria.pharmacy.Db.m;
+
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import org.medicuria.pharmacy.Db.Reply;
+import org.medicuria.pharmacy.Domain.*;
+
+/**
+ * Pharmacy stock counts (drawn page "Stock count") and counselling records (drawn page "Counselling").
+ * A count snapshots expected on-hand per batch/location at start; counting is blind (expected and counted values are
+ * not returned while COUNTING). The server computes variance = counted - expected. A difference needs a reason;
+ * approval by a different person applies each variance only through an approved maker-checker movement and the
+ * immutable ledger (reason COUNT_VARIANCE in the hospital's MOVEMENT_REASONS lists, never assumed).
+ * Counselling is a waiting/done record; it records that advice was given and never feeds a dispensing decision.
+ */
+@Service
+public class CountsCounsellingService {
+ public record StartCount(String productCode){}
+ public record CountLineInput(UUID batchId,String locationCode,String countedQuantity,String reasonCode){}
+ public record SubmitCount(List<CountLineInput> lines){}
+ public record CountReasons(List<CountLineInput> lines){}
+ public record DecideCount(boolean approve,String note){}
+ public record NewCounselling(UUID patientRef,UUID dispenseId,String topic,String note){}
+ public record DoneCounselling(String note){}
+
+ private static final Pattern QTY_OR_ZERO=Pattern.compile("^[0-9]{1,14}([.][0-9]{1,4})?$");
+ private static final String COUNT_REASON="COUNT_VARIANCE";
+ private final Db db;
+ public CountsCounsellingService(Db db){this.db=db;}
+
+ private static BigDecimal countedQty(String v){
+  if(v==null||!QTY_OR_ZERO.matcher(v).matches())throw new Violation("invalid_quantity");
+  return new BigDecimal(v);
+ }
+ private static String optReason(String v){
+  if(v==null||v.isBlank())return null;
+  return Domain.code(v.trim(),"invalid_code");
+ }
+
+ // ------------------------------------------------------------------ stock counts
+ public Reply startCount(Actor a,UUID key,StartCount b){
+  a.require(Perm.STOCK_PROPOSE);
+  String product=b.productCode()==null||b.productCode().isBlank()?null:Domain.code(b.productCode(),"invalid_code");
+  return db.command(a,key,"count.start",b,()->{
+   List<Map<String,Object>> snap=db.rows(product==null
+    ?"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id ORDER BY b.product_code,b.expiry_date,s.location_code LIMIT 2000"
+    :"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id WHERE b.product_code=? ORDER BY b.expiry_date,s.location_code LIMIT 2000",product==null?new Object[0]:new Object[]{product});
+   if(snap.isEmpty())throw new Violation("no_stock_to_count");
+   UUID id=UUID.randomUUID();
+   String label=product==null?"All stock":product;
+   db.jdbc.update("INSERT INTO "+S+"stock_counts(count_id,cell_id,facility_id,product_code,scope_label,status,started_by) VALUES (?,?,?,?,?, 'COUNTING',?)",
+    id,a.cell(),a.facility(),product,label,a.id());
+   for(Map<String,Object> r:snap)
+    db.jdbc.update("INSERT INTO "+S+"stock_count_lines(count_id,cell_id,facility_id,batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand) VALUES (?,?,?,?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),Db.uuid(r.get("batchId")),r.get("locationCode"),r.get("productCode"),r.get("batchNo"),r.get("expiryDate"),r.get("unit"),r.get("onHand"));
+   db.audit(a,key,"COUNT",id,"STARTED",null,"COUNTING",m("scope",label,"lines",snap.size()));
+   return new Reply(201,m("countId",id,"status","COUNTING","lines",snap.size()));
+  });
+ }
+
+ public List<Map<String,Object>> counts(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{
+   List<Map<String,Object>> out=db.rows("SELECT c.count_id,c.product_code,c.scope_label,c.status,c.started_by,c.started_at,c.submitted_by,c.submitted_at,c.decided_by,c.decided_at,"+
+    "(SELECT count(*) FROM "+S+"stock_count_lines l WHERE l.cell_id=c.cell_id AND l.facility_id=c.facility_id AND l.count_id=c.count_id) AS line_count,"+
+    "CASE WHEN c.status='COUNTING' THEN NULL ELSE (SELECT count(*) FROM "+S+"stock_count_lines l WHERE l.cell_id=c.cell_id AND l.facility_id=c.facility_id AND l.count_id=c.count_id AND l.variance<>0) END AS difference_count "+
+    "FROM "+S+"stock_counts c ORDER BY c.started_at DESC LIMIT 100");
+   return out;
+  });
+ }
+
+ public Map<String,Object> count(Actor a,UUID id){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{
+   Map<String,Object> head=db.one("SELECT count_id,product_code,scope_label,status,started_by,started_at,submitted_by,submitted_at,decided_by,decided_at,decision_note FROM "+S+"stock_counts WHERE count_id=?",id);
+   boolean counting="COUNTING".equals(head.get("status"));
+   // Blind counting: while COUNTING no expected, counted or variance value leaves the service.
+   String cols=counting
+    ?"batch_id,location_code,product_code,batch_no,expiry_date,unit"
+    :"batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand,counted_on_hand,variance,reason_code";
+   head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines WHERE count_id=? ORDER BY product_code,expiry_date,location_code",id));
+   return head;
+  });
+ }
+
+ public Reply submitCount(Actor a,UUID key,UUID id,SubmitCount b){
+  a.require(Perm.STOCK_PROPOSE);
+  if(b.lines()==null||b.lines().isEmpty()||b.lines().size()>2000)throw new Violation("malformed_request");
+  return db.command(a,key,"count.submit",List.of(id,b),()->{
+   Map<String,Object> head=db.one("SELECT status,started_by FROM "+S+"stock_counts WHERE count_id=? FOR UPDATE",id);
+   if(!"COUNTING".equals(head.get("status")))throw new Violation("invalid_transition");
+   if(!a.id().equals(Db.uuid(head.get("startedBy"))))throw new Violation("counter_must_be_starter");
+   List<Map<String,Object>> expected=db.rows("SELECT batch_id,location_code,expected_on_hand FROM "+S+"stock_count_lines WHERE count_id=?",id);
+   Map<String,Map<String,Object>> want=new LinkedHashMap<>();
+   for(Map<String,Object> r:expected)want.put(Db.uuid(r.get("batchId"))+"|"+r.get("locationCode"),r);
+   if(b.lines().size()!=want.size())throw new Violation("count_lines_incomplete");
+   boolean needsReasons=false;
+   Set<String> seen=new HashSet<>();
+   for(CountLineInput in:b.lines()){
+    if(in.batchId()==null)throw new Violation("malformed_request");
+    String loc=Domain.code(in.locationCode(),"invalid_code");
+    String k=in.batchId()+"|"+loc;
+    Map<String,Object> line=want.get(k);
+    if(line==null||!seen.add(k))throw new Violation("count_lines_incomplete");
+    BigDecimal counted=countedQty(in.countedQuantity());
+    BigDecimal variance=counted.subtract(new BigDecimal(line.get("expectedOnHand").toString()));
+    String reason=optReason(in.reasonCode());
+    if(variance.signum()!=0&&reason==null)needsReasons=true;
+    db.jdbc.update("UPDATE "+S+"stock_count_lines SET counted_on_hand=?,variance=?,reason_code=? WHERE count_id=? AND batch_id=? AND location_code=?",
+     counted,variance,reason,id,in.batchId(),loc);
+   }
+   String to=needsReasons?"NEEDS_REASONS":"WAITING_APPROVAL";
+   db.jdbc.update("UPDATE "+S+"stock_counts SET status=?,submitted_by=?,submitted_at=?,row_version=row_version+1 WHERE count_id=?",to,a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"COUNT",id,"SUBMITTED","COUNTING",to,m());
+   return new Reply(200,m("countId",id,"status",to));
+  });
+ }
+
+ public Reply countReasons(Actor a,UUID key,UUID id,CountReasons b){
+  a.require(Perm.STOCK_PROPOSE);
+  if(b.lines()==null||b.lines().isEmpty()||b.lines().size()>2000)throw new Violation("malformed_request");
+  return db.command(a,key,"count.reasons",List.of(id,b),()->{
+   Map<String,Object> head=db.one("SELECT status,started_by FROM "+S+"stock_counts WHERE count_id=? FOR UPDATE",id);
+   if(!"NEEDS_REASONS".equals(head.get("status")))throw new Violation("invalid_transition");
+   if(!a.id().equals(Db.uuid(head.get("startedBy"))))throw new Violation("counter_must_be_starter");
+   for(CountLineInput in:b.lines()){
+    String reason=optReason(in.reasonCode());
+    if(reason==null)continue;
+    if(in.batchId()==null)throw new Violation("malformed_request");
+    String loc=Domain.code(in.locationCode(),"invalid_code");
+    Map<String,Object> line=db.one("SELECT variance FROM "+S+"stock_count_lines WHERE count_id=? AND batch_id=? AND location_code=?",id,in.batchId(),loc);
+    if(line.get("variance")!=null&&new BigDecimal(line.get("variance").toString()).signum()!=0)
+     db.jdbc.update("UPDATE "+S+"stock_count_lines SET reason_code=? WHERE count_id=? AND batch_id=? AND location_code=?",reason,id,in.batchId(),loc);
+   }
+   long missing=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 AND reason_code IS NULL",Long.class,id);
+   String to=missing==0?"WAITING_APPROVAL":"NEEDS_REASONS";
+   if(!to.equals(head.get("status")))db.jdbc.update("UPDATE "+S+"stock_counts SET status=?,row_version=row_version+1 WHERE count_id=?",to,id);
+   db.audit(a,key,"COUNT",id,"REASONS_RECORDED","NEEDS_REASONS",to,m());
+   return new Reply(200,m("countId",id,"status",to));
+  });
+ }
+
+ public Reply decideCount(Actor a,UUID key,UUID id,DecideCount b){
+  a.require(Perm.STOCK_APPROVE);
+  if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
+  return db.command(a,key,"count.decide",List.of(id,b),()->{
+   Map<String,Object> head=db.one("SELECT status,started_by,scope_label FROM "+S+"stock_counts WHERE count_id=? FOR UPDATE",id);
+   if(!"WAITING_APPROVAL".equals(head.get("status")))throw new Violation("invalid_transition");
+   UUID starter=Db.uuid(head.get("startedBy"));
+   if(a.id().equals(starter))throw new Violation("approver_must_be_independent");
+   String to=b.approve()?"APPROVED":"REJECTED";
+   List<Map<String,Object>> diffs=db.rows("SELECT batch_id,location_code,unit,variance FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 ORDER BY batch_id,location_code",id);
+   Map<String,UUID> movementConfigs=new HashMap<>();
+   if(b.approve()){
+    // Validate every correction BEFORE any state change: configured reason, and enough unreserved stock for a downward variance.
+    for(Map<String,Object> d:diffs){
+     String type=new BigDecimal(d.get("variance").toString()).signum()>0?"ADJUST_IN":"ADJUST_OUT";
+     UUID cfg=movementConfigs.computeIfAbsent(type,t->Db.uuid(db.activeConfig("MOVEMENT_REASONS",t,"movement_reasons_not_configured").get("configId")));
+     Object codes=db.map(db.rows("SELECT body FROM "+S+"governed_config_versions WHERE config_id=?",cfg).getFirst().get("body")).get("codes");
+     if(!(codes instanceof List<?> l)||!l.contains(COUNT_REASON))throw new Violation("reason_not_configured");
+     BigDecimal v=new BigDecimal(d.get("variance").toString());
+     if(v.signum()<0){
+      Map<String,Object> bal=db.one("SELECT on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? AND location_code=? FOR UPDATE",Db.uuid(d.get("batchId")),d.get("locationCode"));
+      BigDecimal available=new BigDecimal(bal.get("onHand").toString()).subtract(new BigDecimal(bal.get("reserved").toString()));
+      if(available.compareTo(v.abs())<0)throw new Violation("insufficient_unreserved_stock");
+     }
+    }
+   }
+   db.jdbc.update("UPDATE "+S+"stock_counts SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE count_id=?",to,a.id(),db.ts(db.now()),b.note(),id);
+   int applied=0;
+   if(b.approve())for(Map<String,Object> d:diffs){
+    BigDecimal v=new BigDecimal(d.get("variance").toString());
+    String type=v.signum()>0?"ADJUST_IN":"ADJUST_OUT";
+    UUID batch=Db.uuid(d.get("batchId"));String loc=(String)d.get("locationCode");
+    UUID mv=UUID.randomUUID();
+    db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
+     mv,a.cell(),a.facility(),type,batch,loc,v.abs(),"COUNT "+id.toString().substring(0,8).toUpperCase(Locale.ROOT),COUNT_REASON,movementConfigs.get(type),starter);
+    db.jdbc.update("UPDATE "+S+"movement_requests SET status='APPROVED',decided_by=?,decided_at=?,row_version=row_version+1 WHERE movement_id=?",a.id(),db.ts(db.now()),mv);
+    db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,?,?,?,0,?,?)",
+     UUID.randomUUID(),a.cell(),a.facility(),batch,loc,type,type.equals("ADJUST_OUT")?v:v,mv,a.id());
+    applied++;
+   }
+   db.audit(a,key,"COUNT",id,to,"WAITING_APPROVAL",to,m("differences",diffs.size(),"applied",applied));
+   return new Reply(200,m("countId",id,"status",to,"applied",applied));
+  });
+ }
+
+ // ------------------------------------------------------------------ counselling
+ public Reply createCounselling(Actor a,UUID key,NewCounselling b){
+  a.require(Perm.DISPENSE);
+  if(b.patientRef()==null)throw new Violation("malformed_request");
+  Domain.text(b.topic(),3,200,"invalid_text");
+  if(b.note()!=null&&b.note().length()>1000)throw new Violation("invalid_text");
+  return db.command(a,key,"counselling.create",b,()->{
+   if(b.dispenseId()!=null){
+    Map<String,Object> d=db.one("SELECT patient_ref FROM "+S+"dispenses WHERE dispense_id=?",b.dispenseId());
+    if(!b.patientRef().equals(Db.uuid(d.get("patientRef"))))throw new Violation("dispense_patient_mismatch");
+   }
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"counselling_records(record_id,cell_id,facility_id,patient_ref,dispense_id,topic,note,status,recorded_by) VALUES (?,?,?,?,?,?,'WAITING',?)",
+    id,a.cell(),a.facility(),b.patientRef(),b.dispenseId(),b.topic().strip(),b.note(),a.id());
+   db.audit(a,key,"COUNSELLING",id,"RECORDED",null,"WAITING",m("patientRef",b.patientRef().toString()));
+   return new Reply(201,m("recordId",id,"status","WAITING"));
+  });
+ }
+
+ public List<Map<String,Object>> counselling(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT record_id,patient_ref,dispense_id,topic,note,status,recorded_by,recorded_at,done_by,done_at,done_note FROM "+S+"counselling_records ORDER BY (status='DONE'),recorded_at DESC LIMIT 200"));
+ }
+
+ public Reply doneCounselling(Actor a,UUID key,UUID id,DoneCounselling b){
+  a.require(Perm.DISPENSE);
+  if(b.note()!=null&&b.note().length()>1000)throw new Violation("invalid_text");
+  return db.command(a,key,"counselling.done",List.of(id,b),()->{
+   Map<String,Object> r=db.one("SELECT status FROM "+S+"counselling_records WHERE record_id=? FOR UPDATE",id);
+   if(!"WAITING".equals(r.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"counselling_records SET status='DONE',done_by=?,done_at=?,done_note=?,row_version=row_version+1 WHERE record_id=?",a.id(),db.ts(db.now()),b.note(),id);
+   db.audit(a,key,"COUNSELLING",id,"DONE","WAITING","DONE",m());
+   return new Reply(200,m("recordId",id,"status","DONE"));
+  });
+ }
+}

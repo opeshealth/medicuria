@@ -66,7 +66,7 @@ public final class LabHttpHandler implements HttpHandler {
  private static UUID command(Map<String, Object> b) { return uuid(b.get("commandId")); }
  private static Set<String> s(String... v) { return Set.of(v); }
  private static LabResultService.Entry entry(Map<String, Object> b) {
-  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"));
+  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"), optText(b, "analyzerCode"));
  }
  private static LabReportService.Lineage lineage(Map<String, Object> b) {
   return new LabReportService.Lineage(optUuid(b, "m31DocumentId"), optInt(b, "m31DocumentVersion"), optText(b, "m31ContentDigest"));
@@ -174,7 +174,7 @@ public final class LabHttpHandler implements HttpHandler {
   get("/worklist", x -> new Out(200, Map.of("specimens", new LabOrderService(x.k()).worklist(x.a()))));
 
   // ---- slice 3: result entry, inbound submission contract, verification
-  Set<String> entryReq = s("testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt = s("unit", "methodCode");
+  Set<String> entryReq = s("testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt = s("unit", "methodCode", "analyzerCode");
   post("/specimens/(" + U + ")/results", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).enter(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/results/submissions$"), s("sourceSystem", "sourceMessageId", "accessionNo", "testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt, x -> {
    Map<String, Object> b = x.body();
@@ -212,6 +212,32 @@ public final class LabHttpHandler implements HttpHandler {
   // Closed-loop: the clinician records that they read this released report version (W5-02). Never inferred from opening the screen.
   post("/reports/(" + U + ")/acknowledge", s(), s("note"), x ->
    created(res(new LabReportService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), x.now()))));
+  // ---- drawn pages (V512): quality control, the analyzer registry and equipment log, the drawn reports, laboratory settings
+  get("/qc-runs", x -> new Out(200, Map.of("runs", new LabQcService(x.k()).list(x.a()))));
+  post("/qc-runs", s("analyzerCode", "controlLevel", "observedAt"), s("controlLot", "measuredValue", "targetValue", "tolerance", "unit", "qcOutcome", "note"), x -> {
+   Map<String, Object> b = x.body();
+   var run = new LabQcService.Run(text(b, "analyzerCode"), text(b, "controlLevel"), optText(b, "controlLot"), optText(b, "measuredValue"),
+    optText(b, "targetValue"), optText(b, "tolerance"), optText(b, "unit"), optText(b, "qcOutcome"), instant(b, "observedAt"), optText(b, "note"));
+   return created(res(new LabQcService(x.k()).record(x.a(), command(b), run, x.now())));
+  });
+  get("/analyzers", x -> new Out(200, Map.of("analyzers", new LabEquipmentService(x.k()).list(x.a()))));
+  post("/analyzers", s("analyzerCode", "display"), s("location", "nextServiceOn"), x -> {
+   Map<String, Object> b = x.body();
+   return created(res(new LabEquipmentService(x.k()).register(x.a(), command(b), text(b, "analyzerCode"), text(b, "display"), optText(b, "location"), optText(b, "nextServiceOn"), x.now())));
+  });
+  post("/analyzers/(" + U + ")/fault", s("usable"), s("note"), x -> created(res(new LabEquipmentService(x.k()).fault(x.a(), command(x.body()), x.id(1), bool(x.body(), "usable"), optText(x.body(), "note"), x.now()))));
+  post("/analyzers/(" + U + ")/service", s(), s("note", "nextServiceOn"), x -> created(res(new LabEquipmentService(x.k()).serviceDone(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), optText(x.body(), "nextServiceOn"), x.now()))));
+  post("/analyzers/(" + U + ")/return", s(), s("note"), x -> created(res(new LabEquipmentService(x.k()).returnToService(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), x.now()))));
+  get("/reports/today", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "TODAY", x.now())));
+  get("/reports/week", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "WEEK", x.now())));
+  get("/reports/month", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "MONTH", x.now())));
+  get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
+  post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode", "version"), s(), x -> {
+   Map<String, Object> b = x.body();
+   Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, "version");
+   if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
+   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), text(b, "reasonCode"), version, x.now())));
+  });
  }
 
  // ------------------------------------------------------------------ JSON rendering
@@ -257,9 +283,10 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "stale_version": return 409;
+   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
-   case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
+   case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
+   case "analyzer_not_registered": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }
  }

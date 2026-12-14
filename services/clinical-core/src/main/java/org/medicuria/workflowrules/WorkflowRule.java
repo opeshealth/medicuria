@@ -18,7 +18,11 @@ public enum WorkflowRule {
  TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true),
  /** Standard M01 registration records the patient's sex (male or female) (V505). Off: it may be left not recorded and completed later. Emergency intake
   *  never needs it, whatever this says. */
- REGISTRATION_SEX_REQUIRED("registration.sex_required",true);
+ REGISTRATION_SEX_REQUIRED("registration.sex_required",true),
+ /** A clinician's note needs a second person's review before it can be signed (V513). Off by default (owner, 13 Dec 2026): the
+  *  author signs alone, but only when the author holds the separate "note.single_sign" capability; trainees and students, who
+  *  do not hold it, still need a senior. The decision is stamped on the note at creation, so a later change never rewrites a note. */
+ NOTE_SECOND_REVIEW_REQUIRED("note.second_review_required",false);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

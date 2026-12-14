@@ -1,0 +1,914 @@
+package org.medicuria.operations;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+
+/**
+ * Drawn stock-office reads and registers (7-stock-office.html) on the existing M21/M22 evidence:
+ * item/balance overviews, the stock ledger and batch reconciliation, transfers, holds and recalls,
+ * ward par levels and consumption, kits, cold-chain readings, donations, loans and consignment,
+ * quality complaints, store inspections, disposal, period close, the audit trail, and the M21
+ * buying lists (requisitions, orders, receipts, invoices, suppliers, quotations, contracts,
+ * budgets, supplier statements, three-way match). Everything runs in OperationsStore.scoped()
+ * (restricted runtime role, FORCE RLS, cell/facility from the verified grant only). Registers are
+ * append-only or status-change only: no reference data is ever deleted, and posted movements are
+ * only ever added to. Money stays in minor units as recorded; no figure is computed from a price
+ * the service does not hold.
+ */
+@Service
+public final class StockOfficeService {
+ private final OperationsStore store;
+ private final JdbcTemplate jdbc;
+ public StockOfficeService(OperationsStore store, JdbcTemplate jdbc) {
+  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
+ }
+
+ // ---------------------------------------------------------------- helpers
+ static String code(String v) {
+  if (v == null || !v.matches("[A-Za-z0-9_.:/-]{1,160}")) throw new WorkflowViolation("invalid_reference");
+  return v;
+ }
+ static String text(String v, int max) {
+  if (v == null || v.strip().isEmpty() || v.length() > max || v.chars().anyMatch(c -> c < 32))
+   throw new WorkflowViolation("invalid_reference");
+  return v.strip();
+ }
+ static void bounded(int limit) { if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit"); }
+ static String sha(String t) {
+  try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(t.getBytes(StandardCharsets.UTF_8))); }
+  catch (NoSuchAlgorithmException e) { throw new IllegalStateException("sha256_unavailable", e); }
+ }
+ static long num(Object o) { return ((Number) o).longValue(); }
+ static void requireAny(OperationWorkflow.Actor a, String... perms) {
+  for (String p : perms) if (a.permissions() != null && a.permissions().contains(p)) return;
+  throw new WorkflowViolation("permission_denied");
+ }
+ static LocalDate date(String s) {
+  try { return LocalDate.parse(s); } catch (RuntimeException e) { throw new WorkflowViolation("invalid_date"); }
+ }
+ /** On-hand effect of one ledger row, for ledger and reconciliation reads. */
+ static final String SIGNED = "CASE WHEN m.direction='INCREASE' THEN m.quantity "
+   + "WHEN m.direction='DECREASE' THEN -m.quantity "
+   + "WHEN m.movement IN ('RECEIVE','RETURN','TRANSFER_IN') THEN m.quantity "
+   + "WHEN m.movement IN ('ISSUE','TRANSFER_OUT','RETURN_DISPOSED','RETURN_TO_SUPPLIER') THEN -m.quantity ELSE 0 END";
+
+ private UUID ledgerSubject(OperationWorkflow.Actor a, String module) {
+  UUID id = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":" + module + ":stock-office-registers")
+    .getBytes(StandardCharsets.UTF_8));
+  jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"
+    + "created_by,last_actor,fields) VALUES (?,?,?,?, 'STOCK_REGISTER','REGISTERED',1,?,?,"
+    + "'{\"title\":\"Stock office registers (audit subject)\"}'::jsonb) ON CONFLICT DO NOTHING",
+    id, a.cell(), a.facility(), module, a.actor(), a.actor());
+  return id;
+ }
+ /** One audit (+outbox) row in this transaction for a register change, against the item or the register subject. */
+ private void audit(OperationWorkflow.Actor a, String module, UUID itemId, String action, UUID command, String digestSource) {
+  UUID subject = itemId;
+  if (subject == null) subject = ledgerSubject(a, module);
+  Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
+  UUID ev = UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,"
+    + "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'" + module + "',?,?,?,?"
+    + ",?,?,?)", ev, a.cell(), a.facility(), subject, action, action, action, ver == null ? 1 : ver, a.actor(),
+    command == null ? UUID.randomUUID() : command, sha(a.cell() + "|" + digestSource));
+  jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,"
+    + "event_version,payload) VALUES (?,?,?,?,'" + module + "',?,?,?::jsonb)", ev, a.cell(), a.facility(), subject,
+    action, ver == null ? 1 : ver, "{\"itemId\":\"" + subject + "\",\"module\":\"" + module + "\",\"action\":\"" + action + "\"}");
+ }
+
+ // ---------------------------------------------------------------- M22 overviews (existing balances/ledger)
+ /** One row per stock item with summed positions and its reorder level, for the drawn Items page. */
+ public List<Map<String, Object>> itemsOverview(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"
+    + "i.fields->>'stockClass' AS \"stockClass\",i.fields->>'coldChain' AS \"coldChain\","
+    + "i.fields->>'controlled' AS controlled,i.status,"
+    + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS \"onHand\","
+    + "COALESCE((SELECT sum(b.reserved) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS reserved,"
+    + "COALESCE((SELECT sum(b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS held,"
+    + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
+    + "r.reorder_point AS \"reorderPoint\",r.max_level AS \"maxLevel\",r.version AS \"reorderVersion\""
+    + " FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_reorder_levels r"
+    + "  ON r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.item_id=i.id"
+    + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'"
+    + " ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ /** Bins in use: how much sits in each, from the balances that exist. */
+ public List<Map<String, Object>> storesAndBins(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT b.bin_code AS bin,count(DISTINCT (b.item_id,b.lot_code)) AS batches,count(DISTINCT b.item_id) AS items,"
+    + "sum(b.on_hand) AS \"onHand\",sum(b.reserved) AS reserved,sum(b.held) AS held,sum(b.on_hand-b.reserved-b.held) AS available"
+    + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=? AND b.facility_id=?"
+    + " GROUP BY b.bin_code ORDER BY b.bin_code LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ /** Append-only ledger, newest first, with the running on-hand balance of its item/lot/bin. */
+ public List<Map<String, Object>> ledger(OperationWorkflow.Actor a, int limit, UUID itemId, String lot) {
+  a.require("m22:read"); bounded(limit);
+  String lotCode = lot == null || lot.isBlank() ? null : code(lot);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT * FROM (SELECT m.movement_id::text AS \"movementId\",m.occurred_at::text AS \"occurredAt\","
+    + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,m.lot_code AS lot,m.bin_code AS bin,m.movement,m.quantity,"
+    + "m.direction,m.reference_code AS \"referenceCode\",m.actor_id::text AS actor,"
+    + "(" + SIGNED + ") AS signed,"
+    + "sum(" + SIGNED + ") OVER (PARTITION BY m.item_id,m.lot_code,m.bin_code ORDER BY m.occurred_at,m.movement_id) AS balance"
+    + " FROM medicuria_operations.stock_movements m JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=m.cell_id AND i.facility_id=m.facility_id AND i.id=m.item_id"
+    + " WHERE m.cell_id=? AND m.facility_id=? AND (?::uuid IS NULL OR m.item_id=?) AND (?::text IS NULL OR m.lot_code=?)) q"
+    + " ORDER BY q.\"occurredAt\" DESC,q.\"movementId\" DESC LIMIT ?",
+    a.cell(), a.facility(), itemId, itemId, lotCode, lotCode, limit));
+ }
+ /** Per item/lot reconciliation: ledger net against what is on the shelf (balances). */
+ public List<Map<String, Object>> batchReconciliation(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    + "b.bin_code AS bin,b.on_hand AS \"onShelf\",b.reserved,b.held,"
+    + "COALESCE((SELECT sum(" + SIGNED.replace("m.movement", "m.movement") + ") FROM medicuria_operations.stock_movements m"
+    + " WHERE m.cell_id=b.cell_id AND m.facility_id=b.facility_id AND m.item_id=b.item_id AND m.lot_code=b.lot_code AND m.bin_code=b.bin_code),0) AS \"ledgerNet\","
+    + "l.expiry_date::text AS \"expiryDate\""
+    + " FROM medicuria_operations.stock_balances b JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id"
+    + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id"
+    + "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
+    + " WHERE b.cell_id=? AND b.facility_id=? ORDER BY l.expiry_date NULLS LAST,b.lot_code LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** Bin-to-bin transfers, newest first. */
+ public List<Map<String, Object>> transfers(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT t.transfer_id::text AS \"transferId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
+    + "t.from_bin AS \"fromBin\",t.to_bin AS \"toBin\",t.quantity,t.reference_code AS \"referenceCode\","
+    + "t.transferred_at::text AS \"transferredAt\" FROM medicuria_operations.stock_transfers t"
+    + " JOIN medicuria_operations.items i ON i.cell_id=t.cell_id AND i.facility_id=t.facility_id AND i.id=t.item_id"
+    + " WHERE t.cell_id=? AND t.facility_id=? ORDER BY t.transferred_at DESC,t.transfer_id LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** Held (quarantined) stock by lot/bin, plus the open recalls covering it. */
+ public List<Map<String, Object>> heldBatches(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    + "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,"
+    + "EXISTS(SELECT 1 FROM medicuria_operations.stock_recall_holds rh JOIN medicuria_operations.stock_recalls r"
+    + " ON r.recall_id=rh.recall_id AND r.status='OPEN' WHERE rh.item_id=b.item_id AND rh.lot_code=b.lot_code AND rh.bin_code=b.bin_code) AS recalled,"
+    + "l.expiry_date::text AS \"expiryDate\" FROM medicuria_operations.stock_balances b"
+    + " JOIN medicuria_operations.items i ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id"
+    + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id"
+    + "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
+    + " WHERE b.cell_id=? AND b.facility_id=? AND b.held>0 ORDER BY b.held DESC,b.lot_code LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** Counts for the reconciliation pages: ledger expected against counted, every state. */
+ public List<Map<String, Object>> allCounts(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT c.count_id::text AS \"countId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,c.lot_code AS lot,"
+    + "c.bin_code AS bin,c.expected_on_hand AS \"expectedOnHand\",c.counted_on_hand AS \"countedOnHand\","
+    + "(c.counted_on_hand-c.expected_on_hand) AS variance,c.state,c.requested_at::text AS \"requestedAt\","
+    + "EXISTS(SELECT 1 FROM medicuria_operations.stock_adjustments adj WHERE adj.count_id=c.count_id) AS adjusted"
+    + " FROM medicuria_operations.stock_counts c JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.id=c.item_id"
+    + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.requested_at DESC,c.count_id LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** What was issued to each unit (custody destinations) and what came back, by unit. */
+ public List<Map<String, Object>> wardConsumption(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT c.unit_ref AS \"unitCode\",c.kind,"
+    + "COALESCE(sum(m.quantity) FILTER (WHERE c.kind='ISSUE'),0) AS issued,"
+    + "COALESCE(sum(m.quantity) FILTER (WHERE c.kind='RETURN'),0) AS returned,"
+    + "count(DISTINCT m.item_id) AS items,count(*) AS entries,max(m.occurred_at)::text AS \"lastAt\""
+    + " FROM medicuria_operations.stock_custody_records c JOIN medicuria_operations.stock_movements m"
+    + "  ON m.movement_id=c.movement_id AND m.cell_id=c.cell_id AND m.facility_id=c.facility_id"
+    + " WHERE c.cell_id=? AND c.facility_id=? GROUP BY c.unit_ref,c.kind ORDER BY c.unit_ref,c.kind LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** Controlled-flagged M22 items (medicines themselves live in pharmacy M13 and are refused here). */
+ public List<Map<String, Object>> controlledSummary(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.status,"
+    + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
+    + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b"
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS onHand"
+    + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22'"
+    + " AND i.record_type='STOCK_ITEM' AND i.fields->>'controlled'='true' ORDER BY i.fields->>'sku' LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ /** Audit trail of M21/M22 events in the caller's facility (the signed-in person's own scope). */
+ public List<Map<String, Object>> auditTrail(OperationWorkflow.Actor a, int limit) {
+  requireAny(a, "m22:read", "m21:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT e.occurred_at::text AS \"occurredAt\",e.actor_id::text AS actor,e.action,e.module_id AS module,"
+    + "e.from_status AS \"fromStatus\",e.to_status AS \"toStatus\",e.item_id::text AS \"itemId\","
+    + "i.fields->>'title' AS \"itemTitle\" FROM medicuria_operations.audit_events e"
+    + " LEFT JOIN medicuria_operations.items i ON i.id=e.item_id"
+    + " WHERE e.cell_id=? AND e.facility_id=? AND e.module_id IN ('M21','M22')"
+    + " ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ /** Scan lookup: typed or scanned code matched against SKU or lot across balances. */
+ public List<Map<String, Object>> barcodeLookup(OperationWorkflow.Actor a, String codeValue) {
+  a.require("m22:read"); String c = code(codeValue);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT DISTINCT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
+    + "b.lot_code AS lot,b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,"
+    + "(b.on_hand-b.reserved-b.held) AS available,l.expiry_date::text AS \"expiryDate\""
+    + " FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_balances b"
+    + "  ON b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id"
+    + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id"
+    + "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
+    + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'"
+    + " AND (i.fields->>'sku'=? OR b.lot_code=?) ORDER BY i.fields->>'sku',b.lot_code,b.bin_code LIMIT 50",
+    a.cell(), a.facility(), c, c));
+ }
+
+ // ---------------------------------------------------------------- cold chain
+ public record TemperatureRequest(String unitCode, BigDecimal temperatureCelsius, boolean freezer, UUID commandId) {}
+ public Map<String, Object> recordTemperature(OperationWorkflow.Actor a, TemperatureRequest r) {
+  a.require("m22:receive");
+  if (r == null || r.commandId() == null || r.temperatureCelsius() == null
+      || r.temperatureCelsius().compareTo(new BigDecimal("-60")) < 0
+      || r.temperatureCelsius().compareTo(new BigDecimal("60")) > 0) throw new WorkflowViolation("invalid_temperature");
+  String unit = code(r.unitCode());
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
+     + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a);
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_temperature_readings (reading_id,cell_id,facility_id,"
+     + "unit_code,temperature_c,freezer,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), unit, r.temperatureCelsius(), r.freezer(), a.actor(), r.commandId());
+   audit(a, "M22", null, "TEMPERATURE_RECORDED", r.commandId(), "temp|" + id);
+   return temperatureView(id, a);
+  });
+ }
+ private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a) {
+  Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(
+    "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
+    + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\""
+    + " FROM medicuria_operations.stock_temperature_readings WHERE reading_id=?", id));
+  long min = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_min_celsius");
+  long max = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_max_celsius");
+  long frz = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_freezer_celsius");
+  BigDecimal t = new BigDecimal(String.valueOf(row.get("temperatureCelsius")));
+  boolean ok = Boolean.TRUE.equals(row.get("freezer")) ? t.compareTo(BigDecimal.valueOf(frz)) <= 0
+    : t.compareTo(BigDecimal.valueOf(min)) >= 0 && t.compareTo(BigDecimal.valueOf(max)) <= 0;
+  row.put("result", ok ? "OK" : "ALARM");
+  row.put("limits", Boolean.TRUE.equals(row.get("freezer")) ? ("<=" + frz) : (min + ".." + max));
+  return row;
+ }
+ public List<Map<String, Object>> temperatures(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> {
+   var ids = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
+     + " WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
+   List<Map<String, Object>> out = new ArrayList<>();
+   for (var r : ids) out.add(temperatureView((UUID) r.get("reading_id"), a));
+   return out;
+  });
+ }
+
+ // ---------------------------------------------------------------- ward par levels
+ public record ParRequest(String unitCode, UUID itemId, long parQuantity, String topupDay, UUID commandId) {}
+ public Map<String, Object> setParLevel(OperationWorkflow.Actor a, ParRequest r) {
+  a.require("m22:reorder");
+  if (r == null || r.commandId() == null || r.itemId() == null || r.parQuantity() < 0 || r.parQuantity() > 1_000_000_000)
+   throw new WorkflowViolation("invalid_par_level");
+  String unit = code(r.unitCode()), day = r.topupDay() == null ? "" : text(r.topupDay(), 32);
+  return store.scoped(a, () -> {
+   Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
+     + " AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'", Long.class, a.cell(), a.facility(), r.itemId());
+   if (n == null || n != 1) throw new WorkflowViolation("not_found");
+   jdbc.update("INSERT INTO medicuria_operations.stock_par_levels (par_id,cell_id,facility_id,unit_code,item_id,"
+     + "par_quantity,topup_day,updated_by) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (cell_id,facility_id,unit_code,item_id)"
+     + " DO UPDATE SET par_quantity=EXCLUDED.par_quantity,topup_day=EXCLUDED.topup_day,active=true,"
+     + "updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()",
+     UUID.randomUUID(), a.cell(), a.facility(), unit, r.itemId(), r.parQuantity(), day, a.actor());
+   audit(a, "M22", r.itemId(), "PAR_LEVEL_SET", r.commandId(), "par|" + unit + "|" + r.itemId());
+   return parView(a, unit, r.itemId());
+  });
+ }
+ private Map<String, Object> parView(OperationWorkflow.Actor a, String unit, UUID itemId) {
+  return jdbc.queryForMap("SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\","
+    + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.par_quantity AS \"parQuantity\",p.cupboard_quantity AS \"cupboardQuantity\","
+    + "GREATEST(p.par_quantity-p.cupboard_quantity,0) AS \"toTopUp\",p.topup_day AS \"topupDay\",p.active,p.updated_at::text AS \"updatedAt\""
+    + " FROM medicuria_operations.stock_par_levels p JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.id=p.item_id"
+    + " WHERE p.cell_id=? AND p.facility_id=? AND p.unit_code=? AND p.item_id=?", a.cell(), a.facility(), unit, itemId);
+ }
+ public List<Map<String, Object>> parLevels(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\","
+    + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.par_quantity AS \"parQuantity\","
+    + "p.cupboard_quantity AS \"cupboardQuantity\",GREATEST(p.par_quantity-p.cupboard_quantity,0) AS \"toTopUp\","
+    + "p.topup_day AS \"topupDay\",p.active,COALESCE((SELECT sum(b.on_hand-b.reserved-b.held)"
+    + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=p.cell_id AND b.facility_id=p.facility_id AND b.item_id=p.item_id),0) AS \"centralAvailable\""
+    + " FROM medicuria_operations.stock_par_levels p JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.id=p.item_id"
+    + " WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.unit_code,i.fields->>'sku' LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ public record CupboardRequest(long quantity, UUID commandId) {}
+ /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. */
+ public Map<String, Object> setCupboard(OperationWorkflow.Actor a, UUID parId, CupboardRequest r) {
+  requireAny(a, "m22:count", "m22:request", "m22:receive");
+  if (parId == null || r == null || r.commandId() == null || r.quantity() < 0 || r.quantity() > 1_000_000_000)
+   throw new WorkflowViolation("invalid_par_level");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT unit_code,item_id FROM medicuria_operations.stock_par_levels WHERE par_id=? FOR UPDATE", parId);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   jdbc.update("UPDATE medicuria_operations.stock_par_levels SET cupboard_quantity=?,updated_by=?,updated_at=clock_timestamp() WHERE par_id=?",
+     r.quantity(), a.actor(), parId);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "PAR_CUPBOARD_REPORTED", r.commandId(), "cupboard|" + parId + "|" + r.quantity());
+   return parView(a, (String) rows.getFirst().get("unit_code"), (UUID) rows.getFirst().get("item_id"));
+  });
+ }
+ public Map<String, Object> retireParLevel(OperationWorkflow.Actor a, UUID parId, UUID commandId) {
+  a.require("m22:reorder");
+  if (parId == null || commandId == null) throw new WorkflowViolation("invalid_par_level");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT unit_code,item_id,active FROM medicuria_operations.stock_par_levels WHERE par_id=? FOR UPDATE", parId);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (Boolean.TRUE.equals(rows.getFirst().get("active"))) {
+    jdbc.update("UPDATE medicuria_operations.stock_par_levels SET active=false,updated_by=?,updated_at=clock_timestamp() WHERE par_id=?", a.actor(), parId);
+    audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "PAR_LEVEL_RETIRED", commandId, "par-retire|" + parId);
+   }
+   return parView(a, (String) rows.getFirst().get("unit_code"), (UUID) rows.getFirst().get("item_id"));
+  });
+ }
+ /** Top-up days per unit, drawn as its own small list. */
+ public List<Map<String, Object>> topupDays(OperationWorkflow.Actor a) {
+  a.require("m22:read");
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT unit_code AS \"unitCode\",max(topup_day) AS \"topupDay\",count(*) AS lines FROM medicuria_operations.stock_par_levels"
+    + " WHERE cell_id=? AND facility_id=? AND active GROUP BY unit_code ORDER BY unit_code", a.cell(), a.facility()));
+ }
+
+ // ---------------------------------------------------------------- kits
+ public record KitLineInput(UUID itemId, long quantityPerKit) {}
+ public record KitRequest(String nameEn, String nameFr, List<KitLineInput> lines, UUID commandId) {}
+ public Map<String, Object> createKit(OperationWorkflow.Actor a, KitRequest r) {
+  a.require("m22:reorder");
+  if (r == null || r.commandId() == null || r.lines() == null || r.lines().isEmpty() || r.lines().size() > 100)
+   throw new WorkflowViolation("invalid_kit");
+  String en = text(r.nameEn(), 240), fr = text(r.nameFr(), 240);
+  Set<UUID> seen = new HashSet<>();
+  for (KitLineInput l : r.lines()) {
+   if (l == null || l.itemId() == null || !seen.add(l.itemId()) || l.quantityPerKit() < 1 || l.quantityPerKit() > 1_000_000)
+    throw new WorkflowViolation("invalid_kit");
+  }
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT kit_id FROM medicuria_operations.stock_kits WHERE created_by=? AND command_id=?", a.actor(), r.commandId());
+   UUID kit = prev.isEmpty() ? UUID.randomUUID() : (UUID) prev.getFirst().get("kit_id");
+   if (prev.isEmpty()) {
+    jdbc.update("INSERT INTO medicuria_operations.stock_kits (kit_id,cell_id,facility_id,name_en,name_fr,created_by,command_id)"
+      + " VALUES (?,?,?,?,?,?,?)", kit, a.cell(), a.facility(), en, fr, a.actor(), r.commandId());
+    for (KitLineInput l : r.lines()) {
+     Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
+       + " AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'", Long.class, a.cell(), a.facility(), l.itemId());
+     if (n == null || n != 1) throw new WorkflowViolation("not_found");
+     jdbc.update("INSERT INTO medicuria_operations.stock_kit_lines (kit_id,cell_id,facility_id,item_id,quantity_per_kit)"
+       + " VALUES (?,?,?,?,?)", kit, a.cell(), a.facility(), l.itemId(), l.quantityPerKit());
+    }
+    audit(a, "M22", r.lines().getFirst().itemId(), "KIT_CREATED", r.commandId(), "kit|" + kit);
+   }
+   return kitView(a, kit);
+  });
+ }
+ private Map<String, Object> kitView(OperationWorkflow.Actor a, UUID kitId) {
+  Map<String, Object> k = new LinkedHashMap<>(jdbc.queryForMap(
+    "SELECT kit_id::text AS \"kitId\",name_en AS \"nameEn\",name_fr AS \"nameFr\",active FROM medicuria_operations.stock_kits WHERE kit_id=?", kitId));
+  var lines = jdbc.queryForList("SELECT l.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
+    + "l.quantity_per_kit AS \"quantityPerKit\",COALESCE((SELECT sum(b.on_hand-b.reserved-b.held)"
+    + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.item_id=l.item_id),0) AS available"
+    + " FROM medicuria_operations.stock_kit_lines l JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.id=l.item_id WHERE l.kit_id=? ORDER BY i.fields->>'sku'", kitId);
+  k.put("lines", lines);
+  long possible = Long.MAX_VALUE;
+  for (var l : lines) possible = Math.min(possible, num(l.get("available")) / Math.max(1, num(l.get("quantityPerKit"))));
+  k.put("availableKits", lines.isEmpty() ? 0 : possible);
+  return k;
+ }
+ public List<Map<String, Object>> kits(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> {
+   var ids = jdbc.queryForList("SELECT kit_id FROM medicuria_operations.stock_kits WHERE cell_id=? AND facility_id=?"
+     + " ORDER BY name_en,kit_id LIMIT ?", a.cell(), a.facility(), limit);
+   List<Map<String, Object>> out = new ArrayList<>();
+   for (var r : ids) out.add(kitView(a, (UUID) r.get("kit_id")));
+   return out;
+  });
+ }
+ public Map<String, Object> retireKit(OperationWorkflow.Actor a, UUID kitId, UUID commandId) {
+  a.require("m22:reorder");
+  if (kitId == null || commandId == null) throw new WorkflowViolation("invalid_kit");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT active FROM medicuria_operations.stock_kits WHERE kit_id=? FOR UPDATE", kitId);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (Boolean.TRUE.equals(rows.getFirst().get("active"))) {
+    jdbc.update("UPDATE medicuria_operations.stock_kits SET active=false WHERE kit_id=?", kitId);
+    audit(a, "M22", null, "KIT_RETIRED", commandId, "kit-retire|" + kitId);
+   }
+   return kitView(a, kitId);
+  });
+ }
+
+ // ---------------------------------------------------------------- donations
+ public record DonationRequest(String donor, String programme, UUID itemId, String itemTitle, long quantity,
+   String unit, Long valueMinor, String currency, String restriction, String expiryDate, UUID commandId) {}
+ public Map<String, Object> recordDonation(OperationWorkflow.Actor a, DonationRequest r) {
+  a.require("m22:receive");
+  if (r == null || r.commandId() == null || r.quantity() < 1 || r.quantity() > 1_000_000_000) throw new WorkflowViolation("invalid_donation");
+  String donor = text(r.donor(), 160), title = text(r.itemTitle(), 240);
+  String programme = r.programme() == null || r.programme().isBlank() ? null : text(r.programme(), 160);
+  String unit = r.unit() == null || r.unit().isBlank() ? null : text(r.unit(), 40);
+  String restriction = r.restriction() == null || r.restriction().isBlank() ? null : text(r.restriction(), 500);
+  if (r.valueMinor() != null && r.valueMinor() < 0) throw new WorkflowViolation("invalid_donation");
+  String currency = r.currency() == null || r.currency().isBlank() ? null : r.currency().trim().toUpperCase(Locale.ROOT);
+  if (currency != null && !currency.matches("[A-Z]{3}")) throw new WorkflowViolation("invalid_donation");
+  LocalDate expiry = r.expiryDate() == null || r.expiryDate().isBlank() ? null : date(r.expiryDate());
+  return store.scoped(a, () -> {
+   if (expiry != null) {
+    long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "donation_min_shelf_life_days");
+    if (expiry.isBefore(LocalDate.now().plusDays(days)) && restriction == null)
+     throw new WorkflowViolation("donation_short_dated");
+   }
+   var prev = jdbc.queryForList("SELECT donation_id FROM medicuria_operations.stock_donations WHERE received_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return donationView((UUID) prev.getFirst().get("donation_id"));
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_donations (donation_id,cell_id,facility_id,donor,programme,"
+     + "item_id,item_title,quantity,unit,value_minor,currency,restriction,expiry_date,received_by,command_id)"
+     + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", id, a.cell(), a.facility(), donor, programme, r.itemId(), title,
+     r.quantity(), unit, r.valueMinor(), currency, restriction, expiry == null ? null : java.sql.Date.valueOf(expiry),
+     a.actor(), r.commandId());
+   audit(a, "M22", r.itemId(), "DONATION_RECEIVED", r.commandId(), "donation|" + id);
+   return donationView(id);
+  });
+ }
+ private Map<String, Object> donationView(UUID id) {
+  return jdbc.queryForMap("SELECT donation_id::text AS \"donationId\",donor,programme,item_id::text AS \"itemId\","
+    + "item_title AS \"itemTitle\",quantity,unit,value_minor AS \"valueMinor\",currency,restriction,"
+    + "expiry_date::text AS \"expiryDate\",status,received_by::text AS \"receivedBy\",decided_by::text AS \"decidedBy\","
+    + "received_at::text AS \"receivedAt\" FROM medicuria_operations.stock_donations WHERE donation_id=?", id);
+ }
+ public List<Map<String, Object>> donations(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList("SELECT donation_id::text AS \"donationId\",donor,programme,"
+    + "item_id::text AS \"itemId\",item_title AS \"itemTitle\",quantity,unit,value_minor AS \"valueMinor\",currency,"
+    + "restriction,expiry_date::text AS \"expiryDate\",status,received_at::text AS \"receivedAt\""
+    + " FROM medicuria_operations.stock_donations WHERE cell_id=? AND facility_id=? ORDER BY received_at DESC LIMIT ?",
+    a.cell(), a.facility(), limit));
+ }
+ public Map<String, Object> decideDonation(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_donation");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,received_by,item_id FROM medicuria_operations.stock_donations WHERE donation_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"RECEIVED".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("donation_already_decided");
+   if (a.actor().equals(rows.getFirst().get("received_by"))) throw new WorkflowViolation("maker_checker_denied");
+   jdbc.update("UPDATE medicuria_operations.stock_donations SET status=?,decided_by=?,decided_at=clock_timestamp() WHERE donation_id=?",
+     accept ? "APPROVED" : "REFUSED", a.actor(), id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), accept ? "DONATION_APPROVED" : "DONATION_REFUSED", commandId, "donation-decision|" + id + "|" + accept);
+   return donationView(id);
+  });
+ }
+
+ // ---------------------------------------------------------------- loans and consignment
+ public record LoanRequest(String kind, String counterparty, UUID itemId, String itemTitle, long quantity,
+   String unit, String dueDate, UUID commandId) {}
+ public Map<String, Object> recordLoan(OperationWorkflow.Actor a, LoanRequest r) {
+  requireAny(a, "m22:create", "m22:receive", "m22:issue");
+  if (r == null || r.commandId() == null || r.quantity() < 1 || r.quantity() > 1_000_000_000) throw new WorkflowViolation("invalid_loan");
+  if (!Set.of("LEND", "BORROW", "CONSIGNMENT").contains(r.kind())) throw new WorkflowViolation("invalid_loan");
+  String cp = text(r.counterparty(), 160), title = text(r.itemTitle(), 240);
+  String unit = r.unit() == null || r.unit().isBlank() ? null : text(r.unit(), 40);
+  LocalDate due = r.dueDate() == null || r.dueDate().isBlank() ? null : date(r.dueDate());
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT loan_id FROM medicuria_operations.stock_loans WHERE requested_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return loanView((UUID) prev.getFirst().get("loan_id"));
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_loans (loan_id,cell_id,facility_id,kind,counterparty,item_id,"
+     + "item_title,quantity,unit,due_date,requested_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), r.kind(), cp, r.itemId(), title, r.quantity(), unit,
+     due == null ? null : java.sql.Date.valueOf(due), a.actor(), r.commandId());
+   audit(a, "M22", r.itemId(), "LOAN_REQUESTED", r.commandId(), "loan|" + id);
+   return loanView(id);
+  });
+ }
+ private Map<String, Object> loanView(UUID id) {
+  return jdbc.queryForMap("SELECT loan_id::text AS \"loanId\",kind,counterparty,item_id::text AS \"itemId\","
+    + "item_title AS \"itemTitle\",quantity,unit,due_date::text AS \"dueDate\",status,"
+    + "requested_by::text AS \"requestedBy\",approved_by::text AS \"approvedBy\",returned_by::text AS \"returnedBy\","
+    + "returned_at::text AS \"returnedAt\",created_at::text AS \"createdAt\""
+    + " FROM medicuria_operations.stock_loans WHERE loan_id=?", id);
+ }
+ public List<Map<String, Object>> loans(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList("SELECT loan_id::text AS \"loanId\",kind,counterparty,"
+    + "item_id::text AS \"itemId\",item_title AS \"itemTitle\",quantity,unit,due_date::text AS \"dueDate\",status,"
+    + "created_at::text AS \"createdAt\" FROM medicuria_operations.stock_loans WHERE cell_id=? AND facility_id=?"
+    + " ORDER BY (status='OPEN') DESC,due_date NULLS LAST,created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ public Map<String, Object> approveLoan(OperationWorkflow.Actor a, UUID id, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_loan");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,requested_by,item_id FROM medicuria_operations.stock_loans WHERE loan_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"PENDING_APPROVAL".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("loan_already_decided");
+   if (a.actor().equals(rows.getFirst().get("requested_by"))) throw new WorkflowViolation("maker_checker_denied");
+   jdbc.update("UPDATE medicuria_operations.stock_loans SET status='OPEN',approved_by=? WHERE loan_id=?", a.actor(), id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "LOAN_APPROVED", commandId, "loan-approve|" + id);
+   return loanView(id);
+  });
+ }
+ public Map<String, Object> returnLoan(OperationWorkflow.Actor a, UUID id, UUID commandId) {
+  requireAny(a, "m22:receive", "m22:return", "m22:create");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_loan");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,item_id FROM medicuria_operations.stock_loans WHERE loan_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"OPEN".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("loan_not_open");
+   jdbc.update("UPDATE medicuria_operations.stock_loans SET status='RETURNED',returned_by=?,returned_at=clock_timestamp() WHERE loan_id=?", a.actor(), id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "LOAN_RETURNED", commandId, "loan-return|" + id);
+   return loanView(id);
+  });
+ }
+ public Map<String, Object> cancelLoan(OperationWorkflow.Actor a, UUID id, UUID commandId) {
+   requireAny(a, "m22:create", "m22:receive", "m22:issue");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_loan");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,requested_by,item_id FROM medicuria_operations.stock_loans WHERE loan_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!a.actor().equals(rows.getFirst().get("requested_by"))) throw new WorkflowViolation("requester_only");
+   if (!"PENDING_APPROVAL".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("loan_already_decided");
+   jdbc.update("UPDATE medicuria_operations.stock_loans SET status='CANCELLED' WHERE loan_id=?", id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "LOAN_CANCELLED", commandId, "loan-cancel|" + id);
+   return loanView(id);
+  });
+ }
+
+ // ---------------------------------------------------------------- quality complaints
+ public record ComplaintRequest(UUID itemId, String itemTitle, String lot, String description, UUID commandId) {}
+ public Map<String, Object> recordComplaint(OperationWorkflow.Actor a, ComplaintRequest r) {
+  a.require("m22:read");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_complaint");
+  String title = text(r.itemTitle(), 240), desc = text(r.description(), 1000);
+  String lot = r.lot() == null || r.lot().isBlank() ? null : code(r.lot());
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT complaint_id FROM medicuria_operations.stock_quality_complaints WHERE created_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return complaintView((UUID) prev.getFirst().get("complaint_id"));
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_quality_complaints (complaint_id,cell_id,facility_id,item_id,"
+     + "item_title,lot_code,description,created_by,command_id) VALUES (?,?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), r.itemId(), title, lot, desc, a.actor(), r.commandId());
+   audit(a, "M22", r.itemId(), "QUALITY_COMPLAINT_RECORDED", r.commandId(), "complaint|" + id);
+   return complaintView(id);
+  });
+ }
+ private Map<String, Object> complaintView(UUID id) {
+  return jdbc.queryForMap("SELECT complaint_id::text AS \"complaintId\",item_id::text AS \"itemId\","
+    + "item_title AS \"itemTitle\",lot_code AS lot,description,status,reported_to AS \"reportedTo\",outcome,"
+    + "created_by::text AS \"createdBy\",closed_by::text AS \"closedBy\",created_at::text AS \"createdAt\""
+    + " FROM medicuria_operations.stock_quality_complaints WHERE complaint_id=?", id);
+ }
+ public List<Map<String, Object>> complaints(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList("SELECT complaint_id::text AS \"complaintId\",item_id::text AS \"itemId\","
+    + "item_title AS \"itemTitle\",lot_code AS lot,description,status,reported_to AS \"reportedTo\",outcome,"
+    + "created_at::text AS \"createdAt\" FROM medicuria_operations.stock_quality_complaints"
+    + " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ public Map<String, Object> reportComplaint(OperationWorkflow.Actor a, UUID id, String reportedTo, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_complaint");
+  String to = text(reportedTo, 160);
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,item_id FROM medicuria_operations.stock_quality_complaints WHERE complaint_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"OPEN".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("complaint_not_open");
+   jdbc.update("UPDATE medicuria_operations.stock_quality_complaints SET status='REPORTED',reported_to=? WHERE complaint_id=?", to, id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "QUALITY_COMPLAINT_REPORTED", commandId, "complaint-report|" + id);
+   return complaintView(id);
+  });
+ }
+ public Map<String, Object> closeComplaint(OperationWorkflow.Actor a, UUID id, String outcome, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_complaint");
+  String out = text(outcome, 500);
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,created_by,item_id FROM medicuria_operations.stock_quality_complaints WHERE complaint_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if ("CLOSED".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("complaint_already_closed");
+   if (a.actor().equals(rows.getFirst().get("created_by"))) throw new WorkflowViolation("maker_checker_denied");
+   jdbc.update("UPDATE medicuria_operations.stock_quality_complaints SET status='CLOSED',outcome=?,closed_by=?,closed_at=clock_timestamp() WHERE complaint_id=?",
+     out, a.actor(), id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "QUALITY_COMPLAINT_CLOSED", commandId, "complaint-close|" + id);
+   return complaintView(id);
+  });
+ }
+
+ // ---------------------------------------------------------------- store inspections
+ public record InspectionRequest(String storeCode, String kind, String result, String note, UUID commandId) {}
+ public Map<String, Object> recordInspection(OperationWorkflow.Actor a, InspectionRequest r) {
+  a.require("m22:count");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_inspection");
+  if (!Set.of("HOUSEKEEPING", "PEST_CONTROL", "TEMPERATURE_MAPPING", "GENERAL").contains(r.kind())
+      || !Set.of("PASS", "ACTION_NEEDED").contains(r.result())) throw new WorkflowViolation("invalid_inspection");
+  String storeCode = text(r.storeCode(), 160);
+  String note = r.note() == null || r.note().isBlank() ? null : text(r.note(), 500);
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT inspection_id FROM medicuria_operations.stock_store_inspections WHERE inspected_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return inspectionView((UUID) prev.getFirst().get("inspection_id"));
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_store_inspections (inspection_id,cell_id,facility_id,"
+     + "store_code,kind,result,note,inspected_by,command_id) VALUES (?,?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), storeCode, r.kind(), r.result(), note, a.actor(), r.commandId());
+   audit(a, "M22", null, "STORE_INSPECTION_RECORDED", r.commandId(), "inspection|" + id);
+   return inspectionView(id);
+  });
+ }
+ private Map<String, Object> inspectionView(UUID id) {
+  return jdbc.queryForMap("SELECT inspection_id::text AS \"inspectionId\",store_code AS \"storeCode\",kind,result,note,"
+    + "inspected_by::text AS \"inspectedBy\",inspected_at::text AS \"inspectedAt\""
+    + " FROM medicuria_operations.stock_store_inspections WHERE inspection_id=?", id);
+ }
+ public List<Map<String, Object>> inspections(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList("SELECT inspection_id::text AS \"inspectionId\",store_code AS \"storeCode\","
+    + "kind,result,note,inspected_at::text AS \"inspectedAt\" FROM medicuria_operations.stock_store_inspections"
+    + " WHERE cell_id=? AND facility_id=? ORDER BY inspected_at DESC LIMIT ?", a.cell(), a.facility(), limit));
+ }
+
+ // ---------------------------------------------------------------- disposal (status changes; stock moves only on completion)
+ public record DisposalRequest(UUID itemId, String lot, String bin, long quantity, String reason, String method, UUID commandId) {}
+ public Map<String, Object> requestDisposal(OperationWorkflow.Actor a, DisposalRequest r) {
+  a.require("m22:count");
+  if (r == null || r.commandId() == null || r.itemId() == null || r.quantity() < 1 || r.quantity() > 1_000_000_000)
+   throw new WorkflowViolation("invalid_disposal");
+  if (!Set.of("RETURN_TO_SUPPLIER", "INCINERATION", "ENCAPSULATION", "OTHER").contains(r.method()))
+   throw new WorkflowViolation("invalid_disposal");
+  String lot = code(r.lot()), bin = code(r.bin()), reason = text(r.reason(), 500);
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT disposal_id FROM medicuria_operations.stock_disposals WHERE requested_by=? AND command_id=?", a.actor(), r.commandId());
+   if (!prev.isEmpty()) return disposalView((UUID) prev.getFirst().get("disposal_id"));
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_disposals (disposal_id,cell_id,facility_id,item_id,lot_code,"
+     + "bin_code,quantity,reason,method,requested_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), r.itemId(), lot, bin, r.quantity(), reason, r.method(), a.actor(), r.commandId());
+   audit(a, "M22", r.itemId(), "DISPOSAL_REQUESTED", r.commandId(), "disposal|" + id);
+   return disposalView(id);
+  });
+ }
+ private Map<String, Object> disposalView(UUID id) {
+  return jdbc.queryForMap("SELECT d.disposal_id::text AS \"disposalId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
+    + "d.item_id::text AS \"itemId\",d.lot_code AS lot,d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,"
+    + "d.requested_by::text AS \"requestedBy\",d.approved_by::text AS \"approvedBy\",d.completed_by::text AS \"completedBy\","
+    + "d.certificate_ref AS \"certificateRef\",d.created_at::text AS \"createdAt\""
+    + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id WHERE d.disposal_id=?", id);
+ }
+ public List<Map<String, Object>> disposals(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> jdbc.queryForList("SELECT d.disposal_id::text AS \"disposalId\","
+    + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,d.item_id::text AS \"itemId\",d.lot_code AS lot,"
+    + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\""
+    + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id"
+    + " WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
+ }
+ public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_disposal");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,requested_by,item_id FROM medicuria_operations.stock_disposals WHERE disposal_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"REQUESTED".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("disposal_already_decided");
+   if (a.actor().equals(rows.getFirst().get("requested_by"))) throw new WorkflowViolation("maker_checker_denied");
+   jdbc.update("UPDATE medicuria_operations.stock_disposals SET status=?,approved_by=? WHERE disposal_id=?",
+     accept ? "APPROVED" : "REJECTED", a.actor(), id);
+   audit(a, "M22", (UUID) rows.getFirst().get("item_id"), accept ? "DISPOSAL_APPROVED" : "DISPOSAL_REJECTED", commandId, "disposal-decision|" + id);
+   return disposalView(id);
+  });
+ }
+ /** Completion is the only stock movement: on-hand falls by the disposed quantity with one ADJUST ledger row. */
+ public Map<String, Object> completeDisposal(OperationWorkflow.Actor a, UUID id, String certificateRef, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_disposal");
+  String cert = text(certificateRef, 160);
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,approved_by,item_id,lot_code,bin_code,quantity FROM medicuria_operations.stock_disposals WHERE disposal_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   var d = rows.getFirst();
+   if (!"APPROVED".equals(d.get("status"))) throw new WorkflowViolation("disposal_not_approved");
+   if (a.actor().equals(d.get("approved_by"))) throw new WorkflowViolation("maker_checker_denied");
+   UUID item = (UUID) d.get("item_id"); String lot = (String) d.get("lot_code"), bin = (String) d.get("bin_code");
+   long qty = num(d.get("quantity"));
+   var bal = jdbc.queryForList("SELECT on_hand,reserved,held,version FROM medicuria_operations.stock_balances"
+     + " WHERE item_id=? AND lot_code=? AND bin_code=? FOR UPDATE", item, lot, bin);
+   if (bal.size() != 1) throw new WorkflowViolation("stock_balance_not_found");
+   long on = num(bal.getFirst().get("on_hand")), res = num(bal.getFirst().get("reserved")), held = num(bal.getFirst().get("held"));
+   if (on - res - held < qty) throw new WorkflowViolation("insufficient_available_stock");
+   if (jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand-?,version=version+1"
+     + " WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?", qty, item, lot, bin, num(bal.getFirst().get("version"))) != 1)
+    throw new WorkflowViolation("stale_stock_balance");
+   jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,"
+     + "bin_code,movement,quantity,actor_id,command_id,reference_code,direction) VALUES (?,?,?,?,?,?,'ADJUST',?,?,?,?,?)",
+     UUID.randomUUID(), a.cell(), a.facility(), item, lot, bin, qty, a.actor(), commandId, "DISPOSAL-" + id, "DECREASE");
+   jdbc.update("UPDATE medicuria_operations.stock_disposals SET status='COMPLETED',completed_by=?,certificate_ref=? WHERE disposal_id=?",
+     a.actor(), cert, id);
+   audit(a, "M22", item, "DISPOSAL_COMPLETED", commandId, "disposal-complete|" + id + "|" + cert);
+   return disposalView(id);
+  });
+ }
+
+ // ---------------------------------------------------------------- recalls
+ public record RecallRequest(String lot, String reason, UUID commandId) {}
+ /** Holds every available unit of the lot (on_hand-reserved-held moves to held); V144+V520 keep held reconciled. */
+ public Map<String, Object> startRecall(OperationWorkflow.Actor a, RecallRequest r) {
+  a.require("m22:adjust");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_recall");
+  String lot = code(r.lot()), reason = text(r.reason(), 500);
+  try { return recallOnce(a, lot, reason, r.commandId()); }
+  catch (DataIntegrityViolationException e) { throw new WorkflowViolation("concurrent_conflict"); }
+ }
+ private Map<String, Object> recallOnce(OperationWorkflow.Actor a, String lot, String reason, UUID command) {
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE started_by=? AND command_id=?", a.actor(), command);
+   if (!prev.isEmpty()) return recallView((UUID) prev.getFirst().get("recall_id"));
+   var stillOpen = jdbc.queryForList("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE lot_code=? AND status='OPEN'", lot);
+   if (!stillOpen.isEmpty()) throw new WorkflowViolation("recall_already_open");
+   var bals = jdbc.queryForList("SELECT item_id,bin_code,on_hand,reserved,held,version FROM medicuria_operations.stock_balances"
+     + " WHERE cell_id=? AND facility_id=? AND lot_code=? ORDER BY item_id,bin_code FOR UPDATE", a.cell(), a.facility(), lot);
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.stock_recalls (recall_id,cell_id,facility_id,lot_code,reason,started_by,command_id)"
+     + " VALUES (?,?,?,?,?,?,?)", id, a.cell(), a.facility(), lot, reason, a.actor(), command);
+   long total = 0;
+   for (var b : bals) {
+    long avail = num(b.get("on_hand")) - num(b.get("reserved")) - num(b.get("held"));
+    if (avail <= 0) continue;
+    jdbc.update("UPDATE medicuria_operations.stock_balances SET held=held+?,version=version+1"
+      + " WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?", avail, b.get("item_id"), lot, b.get("bin_code"), num(b.get("version")));
+    jdbc.update("INSERT INTO medicuria_operations.stock_recall_holds (recall_id,cell_id,facility_id,item_id,lot_code,bin_code,quantity)"
+      + " VALUES (?,?,?,?,?,?,?)", id, a.cell(), a.facility(), b.get("item_id"), lot, b.get("bin_code"), avail);
+    total += avail;
+   }
+   jdbc.update("UPDATE medicuria_operations.stock_recalls SET held_quantity=? WHERE recall_id=?", total, id);
+   audit(a, "M22", null, "RECALL_STARTED", command, "recall|" + id + "|" + lot);
+   return recallView(id);
+  });
+ }
+ private Map<String, Object> recallView(UUID id) {
+  Map<String, Object> r = new LinkedHashMap<>(jdbc.queryForMap(
+    "SELECT recall_id::text AS \"recallId\",lot_code AS lot,reason,status,held_quantity AS \"heldQuantity\","
+    + "started_by::text AS \"startedBy\",closed_by::text AS \"closedBy\",created_at::text AS \"createdAt\""
+    + " FROM medicuria_operations.stock_recalls WHERE recall_id=?", id));
+  r.put("lines", jdbc.queryForList("SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,rh.bin_code AS bin,rh.quantity"
+    + " FROM medicuria_operations.stock_recall_holds rh JOIN medicuria_operations.items i"
+    + "  ON i.cell_id=rh.cell_id AND i.facility_id=rh.facility_id AND i.id=rh.item_id WHERE rh.recall_id=? ORDER BY rh.bin_code", id));
+  return r;
+ }
+ public List<Map<String, Object>> recalls(OperationWorkflow.Actor a, int limit) {
+  a.require("m22:read"); bounded(limit);
+  return store.scoped(a, () -> {
+   var ids = jdbc.queryForList("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=?"
+     + " ORDER BY created_at DESC LIMIT ?", a.cell(), a.facility(), limit);
+   List<Map<String, Object>> out = new ArrayList<>();
+   for (var r : ids) out.add(recallView((UUID) r.get("recall_id")));
+   return out;
+  });
+ }
+ public Map<String, Object> closeRecall(OperationWorkflow.Actor a, UUID id, UUID commandId) {
+  a.require("m22:adjust");
+  if (id == null || commandId == null) throw new WorkflowViolation("invalid_recall");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT status,lot_code,started_by FROM medicuria_operations.stock_recalls WHERE recall_id=? FOR UPDATE", id);
+   if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!"OPEN".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("recall_already_closed");
+   if (a.actor().equals(rows.getFirst().get("started_by"))) throw new WorkflowViolation("maker_checker_denied");
+   var holds = jdbc.queryForList("SELECT item_id,bin_code,quantity FROM medicuria_operations.stock_recall_holds WHERE recall_id=? ORDER BY item_id,bin_code FOR UPDATE", id);
+   String lot = (String) rows.getFirst().get("lot_code");
+   for (var h : holds) {
+    var bal = jdbc.queryForList("SELECT held,version FROM medicuria_operations.stock_balances WHERE item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",
+      h.get("item_id"), lot, h.get("bin_code"));
+    if (bal.size() != 1) throw new WorkflowViolation("stock_balance_not_found");
+    long heldQty = num(h.get("quantity"));
+    if (num(bal.getFirst().get("held")) < heldQty) throw new WorkflowViolation("held_quantity_mismatch");
+    jdbc.update("UPDATE medicuria_operations.stock_balances SET held=held-?,version=version+1 WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",
+      heldQty, h.get("item_id"), lot, h.get("bin_code"), num(bal.getFirst().get("version")));
+   }
+   jdbc.update("UPDATE medicuria_operations.stock_recalls SET status='CLOSED',closed_by=?,closed_at=clock_timestamp(),held_quantity=0 WHERE recall_id=?", a.actor(), id);
+   audit(a, "M22", null, "RECALL_CLOSED", commandId, "recall-close|" + id);
+   return recallView(id);
+  });
+ }
+
+ // ---------------------------------------------------------------- period close
+ public record PeriodRequest(String month, UUID commandId) {}
+ public Map<String, Object> closePeriod(OperationWorkflow.Actor a, PeriodRequest r) {
+  a.require("m22:adjust");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_period");
+  LocalDate month = date(r.month()).withDayOfMonth(1);
+  return store.scoped(a, () -> {
+   java.sql.Date monthEnd = java.sql.Date.valueOf(month.plusMonths(1));
+   Long waiting = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_counts c WHERE c.cell_id=? AND c.facility_id=?"
+     + " AND (c.state='PENDING' OR (c.state='REVIEWED' AND c.counted_on_hand<>c.expected_on_hand"
+     + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_adjustments adj WHERE adj.count_id=c.count_id)))"
+     + " AND c.requested_at<?", Long.class, a.cell(), a.facility(), monthEnd);
+   Long pendingAdj = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_adjustments"
+     + " WHERE cell_id=? AND facility_id=? AND state='PENDING' AND requested_at<?",
+     Long.class, a.cell(), a.facility(), monthEnd);
+   if ((waiting != null && waiting > 0) || (pendingAdj != null && pendingAdj > 0))
+    throw new WorkflowViolation("period_close_blocked");
+   var rows = jdbc.queryForList("SELECT period_id,state FROM medicuria_operations.stock_periods WHERE period_month=? FOR UPDATE", java.sql.Date.valueOf(month));
+   UUID id;
+   if (rows.isEmpty()) {
+    id = UUID.randomUUID();
+    jdbc.update("INSERT INTO medicuria_operations.stock_periods (period_id,cell_id,facility_id,period_month,state,closed_by,closed_at)"
+      + " VALUES (?,?,?,?,'CLOSED',?,clock_timestamp())", id, a.cell(), a.facility(), java.sql.Date.valueOf(month), a.actor());
+   } else {
+    if ("CLOSED".equals(rows.getFirst().get("state"))) return periodView(month);
+    id = (UUID) rows.getFirst().get("period_id");
+    jdbc.update("UPDATE medicuria_operations.stock_periods SET state='CLOSED',closed_by=?,closed_at=clock_timestamp() WHERE period_id=?", a.actor(), id);
+   }
+   audit(a, "M22", null, "PERIOD_CLOSED", r.commandId(), "period-close|" + month);
+   return periodView(month);
+  });
+ }
+ public Map<String, Object> signPeriod(OperationWorkflow.Actor a, String monthValue, UUID commandId) {
+  a.require("m22:adjust");
+  if (monthValue == null || commandId == null) throw new WorkflowViolation("invalid_period");
+  LocalDate month = date(monthValue).withDayOfMonth(1);
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT period_id,state,closed_by,signed_by FROM medicuria_operations.stock_periods WHERE period_month=? FOR UPDATE", java.sql.Date.valueOf(month));
+   if (rows.size() != 1 || !"CLOSED".equals(rows.getFirst().get("state"))) throw new WorkflowViolation("period_not_closed");
+   if (a.actor().equals(rows.getFirst().get("closed_by")) || a.actor().equals(rows.getFirst().get("signed_by")))
+    throw new WorkflowViolation("maker_checker_denied");
+   jdbc.update("UPDATE medicuria_operations.stock_periods SET signed_by=?,signed_at=clock_timestamp() WHERE period_id=?", a.actor(), rows.getFirst().get("period_id"));
+   audit(a, "M22", null, "PERIOD_SIGNED", commandId, "period-sign|" + month);
+   return periodView(month);
+  });
+ }
+ private Map<String, Object> periodView(LocalDate month) {
+  return jdbc.queryForMap("SELECT period_month::text AS month,state,closed_by::text AS \"closedBy\","
+    + "closed_at::text AS \"closedAt\",signed_by::text AS \"signedBy\",signed_at::text AS \"signedAt\""
+    + " FROM medicuria_operations.stock_periods WHERE period_month=?", java.sql.Date.valueOf(month));
+ }
+ /** Stocked periods plus the current open month (derived, never stored until closed). */
+ public List<Map<String, Object>> periods(OperationWorkflow.Actor a) {
+  a.require("m22:read");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT period_month::text AS month,state,closed_by::text AS \"closedBy\","
+     + "closed_at::text AS \"closedAt\",signed_by::text AS \"signedBy\",signed_at::text AS \"signedAt\""
+     + " FROM medicuria_operations.stock_periods WHERE cell_id=? AND facility_id=? ORDER BY period_month DESC LIMIT 36",
+     a.cell(), a.facility());
+   List<Map<String, Object>> out = new ArrayList<>(rows);
+   String current = LocalDate.now().withDayOfMonth(1).toString();
+   if (out.stream().noneMatch(r -> current.equals(r.get("month")))) {
+    Map<String, Object> cur = new LinkedHashMap<>();
+    cur.put("month", current); cur.put("state", "OPEN");
+    cur.put("closedBy", null); cur.put("closedAt", null); cur.put("signedBy", null); cur.put("signedAt", null);
+    out.add(0, cur);
+   }
+   return out;
+  });
+ }
+ /** Checklist figures behind a close: waiting counts and pending adjustments up to the month. */
+ public Map<String, Object> periodChecklist(OperationWorkflow.Actor a, String monthValue) {
+  a.require("m22:read");
+  LocalDate month = date(monthValue).withDayOfMonth(1);
+  return store.scoped(a, () -> {
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("month", month.toString());
+   java.sql.Date monthEnd = java.sql.Date.valueOf(month.plusMonths(1));
+   out.put("waitingCounts", jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_counts c WHERE c.cell_id=? AND c.facility_id=?"
+     + " AND (c.state='PENDING' OR (c.state='REVIEWED' AND c.counted_on_hand<>c.expected_on_hand"
+     + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_adjustments adj WHERE adj.count_id=c.count_id)))"
+     + " AND c.requested_at<?", Long.class, a.cell(), a.facility(), monthEnd));
+   out.put("pendingAdjustments", jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_adjustments"
+     + " WHERE cell_id=? AND facility_id=? AND state='PENDING' AND requested_at<?",
+     Long.class, a.cell(), a.facility(), monthEnd));
+   out.put("openRecalls", jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls"
+     + " WHERE cell_id=? AND facility_id=? AND status='OPEN'", Long.class, a.cell(), a.facility()));
+   out.put("returnsAwaitingDecision", jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_return_holds h"
+     + " WHERE h.cell_id=? AND h.facility_id=? AND h.state='HELD'", Long.class, a.cell(), a.facility()));
+   return out;
+  });
+ }
+}

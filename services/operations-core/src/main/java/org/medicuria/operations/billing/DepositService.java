@@ -65,7 +65,7 @@ public class DepositService {
    String cur=d.get("currency").toString().trim();
    if(!cur.equals(inv.get("currency").toString().trim()))throw BillingException.conflict("currency_mismatch");
    if(amount>held(a,d))throw BillingException.conflict("deposit_amount_exceeds_held");
-   long due=n(inv.get("total_minor"))-n(inv.get("paid_minor"))-n(inv.get("payer_allocated_minor"))-billing.pending(a,invoiceId);
+   long due=n(inv.get("total_minor"))-n(inv.get("paid_minor"))-n(inv.get("payer_allocated_minor"))-n(inv.get("credited_minor"))-billing.pending(a,invoiceId);
    if(amount>due)throw BillingException.conflict("deposit_amount_exceeds_due");
    UUID id=UUID.randomUUID();
    // One journal per application (a deposit may settle several invoices): its source is the application itself.

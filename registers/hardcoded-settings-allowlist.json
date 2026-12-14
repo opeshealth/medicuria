@@ -989,9 +989,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientAttributeService.java",
    "kind": "duration",
    "text": "minusSeconds(60)",
-   "count": 1,
+   "count": 2,
    "category": "security_ceiling",
-   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof (search rate-limit windows, both occurrences)."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientMergeReversal.java",
@@ -3837,6 +3837,94 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Mirror of the scheduling service's own 30-day ceiling on a waiting-list offer (invalid_offer_expiry), so the form says it before sending."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java",
+   "kind": "duration",
+   "text": "DEFAULT_STAT_MINUTES = 60",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Registered industry default (lab.statTurnaroundMinutes, registers/facility-settings.d/lab-turnaround.json, default 60) applied only until the hospital sets its own STAT target in lab_settings_versions (V512); the setting itself is changed through POST /lab/lab-settings."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4) used only when no scanner worklist zone is configured; the configured zone wins when set."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the exclusive end of the schedule day being drawn, not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/incidents/IncidentJdbc.java",
+   "kind": "duration",
+   "text": "CLOCK_DRIFT_SECONDS=120",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance for incident submission timestamps; a security bound, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the end of the calendar month being closed or signed, not a chosen duration."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the exclusive end of the reporting window (today plus one day), not a chosen duration."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
+   "kind": "duration",
+   "text": "minusDays(6)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Start of the drawn 7-day reporting chart (today minus six days); other windows come from the summary {days} parameter."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
+   "kind": "duration",
+   "text": "plusDays(90)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "90-day expiry lookahead of the drawn stock windows (30/60/90 days); a reporting horizon, not a hospital rule."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/data.tsx",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4) used only where a caller supplies no facility zone; the facility profile zone wins when supplied."
+  },
+  {
+   "file": "apps/web/components/stock-office/StockDetailPages.tsx",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4) for day formatting when no facility zone is supplied."
+  },
+  {
+   "file": "apps/web/components/stock-office/StockDrawnPages.tsx",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4) for day formatting when no facility zone is supplied."
   }
  ]
 }

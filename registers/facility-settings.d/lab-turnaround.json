@@ -1,0 +1,114 @@
+[
+ {
+  "key": "lab.statTurnaroundMinutes",
+  "module": "M11",
+  "labelEn": "Turnaround target for a STAT sample (minutes)",
+  "labelFr": "Délai cible pour un échantillon STAT (minutes)",
+  "type": "integer",
+  "default": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn laboratory settings (6-laboratory.html): the STAT turnaround target colours a late sample and is the within-target measure of the Time taken report. Industry default: STAT results within about one hour of request (common laboratory turnaround practice for emergency testing). Until a hospital sets its own value the default applies; the laboratory service reads the latest lab_settings_versions row (V512) or this default.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "statTurnaroundMinutes",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "lab.qcStopOnFail",
+  "module": "M11",
+  "labelEn": "Stop patient results when a control fails",
+  "labelFr": "Bloquer les résultats des patients quand un contrôle échoue",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn laboratory settings (6-laboratory.html), per analyzer as drawn: a FAILED quality-control run marks its registered analyzer qc_failed and out of service (V512), and while this switch is on result entry naming that analyzer is refused in the laboratory service. Industry default ON (ISO 15189: quality control must be acceptable before patient results are released). Turning it off is an audited hospital decision recorded with a reason in lab_settings_versions.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the failed-control switch together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et l’arrêt après un contrôle en échec, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "qcStopOnFail",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]
