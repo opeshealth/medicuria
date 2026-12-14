@@ -57,10 +57,11 @@ test("expiry list: the drawing's windows and their tabs; stock count: the drawn 
  assert.match(html,/role="tab" aria-selected="true" class="b p">90 days/);
  const count=render("M13-S06","view=count");
  for(const h of ["Count","Scope","Started","Counted by","Batches","Differences","State","Start a count","Counting is blind"])assert.ok(count.includes(h),h);
- assert.match(count,/<button type="button" class="b p" disabled="" title="Not available yet">/,"start a count is shown, disabled");
- assert.ok(count.includes("Not available yet"));
- // The drawn count list: its search and its state chips, shown but off until pharmacy counts can be read.
- for(const chip of ["All","Counting","Needs reasons","Waiting approval","Approved","Rejected"])assert.match(count,new RegExp('disabled="">'+chip+"</button>"),chip);
+ assert.ok(count.includes("Start a count"),"start a count is shown");
+  assert.doesNotMatch(count,/class="b p" disabled="" title="Not available yet"/,"start a count is on: the count service is built");
+ // (the count list no longer says Not available yet: counts are read from the pharmacy service)
+ // The drawn count list: its search and its state chips, on with the count service.
+ for(const chip of ["All","Counting","Needs reasons","Waiting approval","Approved","Rejected"])assert.match(count,new RegExp(">"+chip+"</button>"),chip);
  const out=render("M13-S06","view=out");
  assert.ok(out.indexOf(">Expiry list<")<out.indexOf(">Needs attention<")&&out.indexOf(">Needs attention<")<out.indexOf(">Out of stock"),"drawn order: the two lists, then the tabs");
  const ix=render("M13-S03","view=interactions");

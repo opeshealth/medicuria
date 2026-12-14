@@ -222,8 +222,8 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  assert.match(view("workday","fr"),/Ma journée[\s\S]*Votre journée en un coup d&#x27;œil[\s\S]*En service[\s\S]*Encore à faire[\s\S]*Demander un congé ou un échange[\s\S]*Travail restant/);
  const inc=view("incidents","en");
  order(inc,["Incidents","Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.","Report incident","Open","Reported by me","With harm","Missed tasks now","Missed tasks, not yet dealt with","Open reports","Number","What","Patient","Where and when","Harm","Review","Action","Missed tasks by person"]);
- assert.match(inc,/<button type="button" class="button-primary" data-not-connected="[^"]*"><svg[\s\S]*?Report incident/,"no incident report service yet: the drawn button is on and says so when pressed");
- assert.doesNotMatch(inc.slice(inc.indexOf("Open reports")),/<tbody><tr/,"no incident report is invented");
+ assert.match(inc,/data-nurse-report-incident/,"the incident report form is on: the incidents service is built");
+ assert.doesNotMatch(inc.slice(inc.indexOf("Open reports")),/<tbody><tr><td data-label/,"no incident report is invented");
  assert.match(view("incidents","fr"),/Déclarez tout ce qui a nui ou aurait pu nuire\. On déclare pour apprendre, pas pour blâmer\./);
  const team=view("team","en");
  order(team,["Team &amp; roster","Nursing","Messages","On duty now","Week roster","All staff","Cover &amp; swaps","Staff listed, by area"]);
@@ -232,7 +232,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
  order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Documents to preview and print","Document","Paper","In platform","Preview","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour"]);
  assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
- for(const w of ["Print shift report","Export to Excel"])assert.match(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on and says it is not connected");
+ for(const w of ["Print shift report","Export to Excel"]){assert.ok(rep.includes(w),w+" is shown");assert.doesNotMatch(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on (the shift report actions are built)");}
  assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);
 });
 

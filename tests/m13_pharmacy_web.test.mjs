@@ -39,13 +39,13 @@ test("the BFF allows exactly the documented browser routes",()=>{
  let browser=0;
  for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){
   const rel=path.slice(base.length-1);
-  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL");
+  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{days}","7");
   if(NOT_BROWSER.has(method+" "+rel)){assert.ok(!ph.policy("POST",concrete)&&!ph.policy("GET",concrete)||concrete.startsWith("config/PRODUCT"),concrete);continue;}
   browser++;
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- assert.equal(browser,35);
+ assert.equal(browser,46);
  for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);

@@ -74,7 +74,7 @@ test("the clinical workspace is the owner's patient page: summary card, one acti
  assert.ok(!chart.includes('<aside className="cvw-side"'),"no side column repeating allergies, vitals and medicines");
  assert.match(chart,/screen="M04-S03"[^>]*>[^]*?t\.a_admit/,"Admit opens the admission assessment");
  assert.match(chart,/tabKey="history"[^]*?<PatientDemographicsCard/,"registered details live under Allergies and history");
- assert.match(chart,/\["note","M05-S02",FilePlus2,"a_note"\],\n \["vitals"/,"Write note comes first");
+ assert.match(chart,/\["note","M05-S02",FilePlus2,"a_note"\],\r?\n \["vitals"/,"Write note comes first");
 });
 
 test("the summary card reads each fact from its own service and never shows a failed read as none",()=>{
