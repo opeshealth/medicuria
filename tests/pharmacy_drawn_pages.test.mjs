@@ -41,7 +41,8 @@ test("a record address opens the drawn page that holds it; any other screen is n
  // Kept pending owner decision (patient safety): the one old pharmacy screen left is the substitution flow, opened from the drawer's "Change medicine".
  assert.deepEqual(pharmacyRoute("M13-S02",{view:"substitution"}),{page:"substitution"});
  assert.deepEqual(pharmacyRoute("M13-S02",{}),{page:"dispensing"});
- assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>'],"only the substitution flow");
+ // The workbench renders only its drawn flows for the pharmacist: substitution (pending owner decision, above) and the drawn detail pages (prescription, drug, batch, expiry, out of stock, interaction list), which are built inside it and read their record from the address.
+  assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>','<PharmacyWorkbench screen={screenId as PharmacyScreen}/>','<PharmacyWorkbench screen="M13-S03"/>'],"only the substitution flow and the drawn detail pages");
  assert.match(block,/if\(route\.page==="substitution"\)return <PharmacyWorkbench screen="M13-S02"\/>;/);
  assert.doesNotMatch(block,/LabWorkbench/,"no older laboratory screen for these roles");
  const drawer=read(web+"components/pharmacy/drawn/dispense.tsx");
