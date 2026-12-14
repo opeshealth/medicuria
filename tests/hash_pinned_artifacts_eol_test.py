@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Directories whose files are pinned by hash. Add a directory here and to .gitattributes together.
-PINNED = ["registers/m17-package-drafts-v1"]
+PINNED = ["registers/m17-package-drafts-v1", "docs/drawings"]
 
 
 def git(*args: str) -> str:

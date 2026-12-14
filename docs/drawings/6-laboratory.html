@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laboratory dashboard (design preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,sans-serif;color:#172B4D;background:#F7F5F0;overflow-x:hidden}
+#app{width:1461px;height:921px;position:relative;transform-origin:0 0;background:#F7F5F0;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;text-align:left}
+button:hover{filter:brightness(.95)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0B4AA2;outline-offset:1px}
+.side{position:absolute;left:0;top:0;width:185px;height:921px;background:#073656;color:#fff;overflow:hidden}
+.nav{width:177px;margin:0 0 6px 0;height:56px;display:flex;align-items:center;gap:16px;padding:0 10px 0 24px;color:#fff;font-size:14px;font-weight:500;border-radius:0 8px 8px 0;line-height:1.25}
+.nav i{font-size:25px}.nav.on{background:#1F6F94}
+.mini .side{width:64px}.mini .nav{width:56px;padding:0 0 0 16px}.mini .nav span{display:none}
+.top{position:absolute;left:185px;top:0;width:1276px;height:90px;background:#fff;border-bottom:1px solid #D9E0E7}
+.a{position:absolute}.f{display:flex;align-items:center}
+.card{position:absolute;background:#fff;border:1px solid #D9E0E7;border-radius:10px;overflow:hidden}
+.h{font-size:17px;font-weight:700;white-space:nowrap}.g{color:#526174}.blue{color:#0B4AA2}.red{color:#B42318;font-weight:700}
+.link{color:#0B4AA2;font-weight:600;font-size:12.5px;min-height:32px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.Urgent,.bad{background:#FDECEC;color:#B42318}.Normal,.info,.Routine{background:#E8F0FE;color:#0B4AA2}.STAT{background:#F1E9FE;color:#5B21B6}
+.warn{background:#FFF4D6;color:#854D0E}.ok{background:#E8F5EC;color:#166534}.mute{background:#EDF1F5;color:#475569}
+.av{width:28px;height:28px;border-radius:50%;background:#E8F0FE;color:#0B4AA2;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}
+.rows{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.rows th{text-align:left;font-size:11.5px;font-weight:600;color:#526174;background:#F3F5F7;height:26px;padding:0 6px}
+.rows td{padding:0 6px;border-top:1px solid #EDF1F5;height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rows .chip{padding:0;width:100%;justify-content:center}.chip{height:32px;padding:0 14px;border:1px solid #CBD2D5;border-radius:7px;background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.chip.on,.chip.p{background:#073656;border-color:#073656;color:#fff}
+.in{font-size:13px}.page{position:absolute;left:199px;top:104px;width:1248px;height:803px;overflow:auto;padding-right:4px}
+.page h2{font-size:22px;margin-bottom:4px}.sub{color:#526174;font-size:13px;margin-bottom:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.row{display:grid;gap:14px;align-items:center;background:#fff;border:1px solid #D9E0E7;border-radius:9px;padding:10px 14px;margin-bottom:8px;font-size:13px}
+.row small,.m small{display:block;color:#526174;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.tile{background:#fff;border:1px solid #D9E0E7;border-radius:10px;padding:12px 14px}.tile b{display:block;font-size:25px}.tile span{font-size:12.5px;color:#526174}
+.steps{display:flex;gap:4px;margin:8px 0 14px}.steps div{flex:1;border-top:4px solid #D9E0E7;padding-top:5px;font-size:11px;color:#526174;font-weight:600}
+.steps div.done{border-color:#166534;color:#166534}.steps div.now{border-color:#073656;color:#073656}
+#veil{position:absolute;inset:0;background:rgba(15,23,42,.48);display:none;z-index:5}
+#box{position:absolute;right:0;top:0;bottom:0;width:580px;background:#fff;padding:20px 26px;overflow:auto;font-size:13.5px}
+.w{border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;gap:9px;font-size:13px}.w.r{background:#FDECEC;color:#B42318}.w.k{background:#E8F5EC;color:#166534}.w.y{background:#FFF4D6;color:#854D0E}.w.b{background:#E8F0FE;color:#0B4AA2}
+.m{border:1px solid #D9E0E7;border-radius:8px;padding:10px 12px;margin-bottom:8px}
+label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
+.in{width:100%;height:34px;border:1px solid #CBD2D5;border-radius:6px;padding:0 10px;background:#fff}
+.new{font-size:10px;border:1px dashed #854D0E;color:#854D0E;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:600;background:#FFFBEB;vertical-align:middle}
+.hide .new{display:none}
+#toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#172B4D;color:#fff;padding:10px 18px;border-radius:8px;font-size:13.5px;display:none;z-index:9;white-space:nowrap}
+#mark{position:fixed;right:10px;bottom:10px;z-index:20;background:#fff;border:1px solid #CBD2D5;box-shadow:none}
+</style><!-- <DEPTSTOCK> --><style id="ds-css">
+#ds-root{position:fixed;right:0;bottom:0;z-index:3;overflow:auto;background:#F5F7F9;color:#17212B;font:14px/1.45 Inter,system-ui,sans-serif;text-align:left}
+#ds-root[hidden],#ds-fab[hidden]{display:none!important}
+#ds-root.phone{z-index:3;padding-top:0}
+#ds-root *{box-sizing:border-box}
+#ds-root .ds-page{padding:20px;max-width:1280px;margin:0 auto}
+#ds-root.phone .ds-page{padding:64px 12px 24px}
+#ds-root h1{font-size:22px;color:#073656;margin:0}#ds-root h2{font-size:16px;color:#073656;margin:0 0 10px}#ds-root p{margin:4px 0;color:#526174}
+#ds-root small{display:block;color:#526174;font-size:12px;font-weight:400}
+#ds-root .ds-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+#ds-root .ds-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ds-i{width:18px;height:18px;flex:none}
+#ds-root .ds-b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid #CBD2D5;border-radius:8px;background:#fff;color:#073656;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#ds-root .ds-b.p{background:#073656;border-color:#073656;color:#fff}#ds-root .ds-b.d{color:#B42318;border-color:#E3B4AF}#ds-root .ds-b.s{min-height:32px;padding:0 10px}
+#ds-root.phone .ds-b{min-height:48px}
+#ds-root .ds-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+#ds-root .ds-tab{min-height:36px;padding:0 12px;border:1px solid #CBD2D5;border-radius:8px;background:#fff;color:#17212B;font:13px Inter,system-ui,sans-serif;cursor:pointer}
+#ds-root .ds-tab.on{background:#073656;border-color:#073656;color:#fff}
+#ds-root.phone .ds-tab{min-height:48px}
+#ds-root .ds-in{display:block;width:100%;min-height:44px;margin:4px 0;padding:8px 10px;border:1px solid #CBD2D5;border-radius:8px;background:#fff;color:#17212B;font:15px Inter,system-ui,sans-serif}
+#ds-root.phone .ds-in{font-size:16px;min-height:48px}
+#ds-root label{display:block;font-weight:600;margin-top:10px}
+#ds-root .ds-search{max-width:420px;margin-bottom:12px}
+#ds-root .ds-card{background:#fff;border:1px solid #D9E0E7;border-radius:8px;padding:14px;margin-bottom:12px}
+#ds-root .ds-empty{padding:18px;color:#526174;text-align:center}
+#ds-root .ds-alert{border:1px solid #C47B7B;background:#FDECEC;color:#8A1C13;border-radius:8px;padding:10px 12px;margin:8px 0}
+#ds-root .ds-scroll{overflow-x:auto;background:#fff;border:1px solid #D9E0E7;border-radius:8px}
+#ds-root .ds-t{width:100%;border-collapse:collapse;margin:0;background:#fff;font-size:14px}
+#ds-root .ds-t th,#ds-root .ds-t td{padding:9px 10px;border-bottom:1px solid #E5EAEF;text-align:left;vertical-align:middle}
+#ds-root .ds-t th{font-size:12px;color:#526174;font-weight:600}
+#ds-root.phone .ds-scroll .ds-t thead{display:none}
+#ds-root.phone .ds-scroll .ds-t tr{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px;border-bottom:1px solid #D9E0E7}
+#ds-root.phone .ds-scroll .ds-t td{border:0;padding:2px}
+#ds-root.phone .ds-scroll .ds-t td:first-child,#ds-root.phone .ds-scroll .ds-t td:nth-child(2){flex-basis:100%}
+#ds-root .ds-pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;vertical-align:middle;background:#EDF1F5;color:#3D4B5C}
+#ds-root .ds-pill.i{background:#E8F0FE;color:#0B4AA2}#ds-root .ds-pill.w{background:#FFF4D6;color:#7A5200}#ds-root .ds-pill.ok{background:#E8F5EC;color:#166534}#ds-root .ds-pill.d{background:#FDECEC;color:#B42318}
+#ds-root .ds-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+#ds-root.phone .ds-two{grid-template-columns:minmax(0,1fr)}
+#ds-root .ds-items{max-height:460px;overflow:auto}
+#ds-root .ds-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #E5EAEF}
+#ds-root .ds-item>span:first-child{flex:1;min-width:0}
+#ds-root .ds-qty{width:90px;flex:none}
+#ds-root .ds-facts{display:flex;flex-wrap:wrap;gap:12px 28px;margin-bottom:12px}
+#ds-root .ds-line{margin:0;padding-left:20px}#ds-root .ds-line li{margin-bottom:10px}
+#ds-root .ds-sheet{background:#fff;border:1px solid #D9E0E7;max-width:794px;margin:0 auto;padding:36px;overflow-x:auto}
+#ds-root.phone .ds-sheet{padding:12px;font-size:12px}
+#ds-root.phone .ds-sheet .ds-t{font-size:11px}#ds-root.phone .ds-sheet th,#ds-root.phone .ds-sheet td{padding:4px 2px;overflow-wrap:anywhere}
+#ds-root .ds-sheet header{display:flex;justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid #073656;padding-bottom:8px;margin-bottom:12px}
+#ds-root .ds-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px}#ds-root .ds-sign span{border-top:1px solid #17212B;padding-top:4px;font-size:12px}
+#ds-root .ds-sheet footer{margin-top:24px;color:#526174;font-size:11px}
+#ds-fab{position:fixed;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:1px solid #073656;border-radius:8px;background:#073656;color:#fff;font:600 14px Inter,system-ui,sans-serif}
+#app button.nav[data-ds] .ds-i{width:1.25em;height:1.25em}
+#mmenu button[data-ds] .ds-i{vertical-align:middle;margin-right:8px}
+@media print{body.ds-printing>*:not(#ds-root){display:none!important}body.ds-printing{height:auto!important;background:#fff}
+body.ds-printing #ds-root{position:static;overflow:visible;background:#fff}body.ds-printing #ds-root .ds-page{padding:0}body.ds-printing .ds-noprint{display:none!important}body.ds-printing #ds-root .ds-sheet{border:0;padding:0}@page{size:A4;margin:14mm}}
+#ds-root .ds-actions{display:flex;flex-wrap:wrap;gap:8px}#ds-root .ds-close{display:none}#ds-root.nobar .ds-close{display:inline-flex}
+</style><!-- <NOTIF> --><style id="nt-css">
+#nt-root,#nt-pop,#nt-fab{--nt-a:#0B4AA2;box-sizing:border-box;color:#132033;font-size:14px;line-height:1.45}
+#nt-root *,#nt-pop *{box-sizing:border-box;box-shadow:none;text-shadow:none}
+#nt-root[hidden],#nt-pop[hidden],#nt-fab[hidden]{display:none!important}
+#nt-root{position:fixed;right:0;bottom:0;z-index:70;background:#f4f7fb;overflow:auto;margin:0;padding:0}
+.nt-page{padding:18px;max-width:1280px}
+.nt-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}.nt-head h1{font-size:22px;margin:0}.nt-head small{color:#52627a}.nt-head p{margin:6px 0 0}
+.nt-acts,.nt-tabs,.nt-filters,.nt-pages{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nt-i{width:17px;height:17px;flex:none}
+.nt-b,.nt-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid #b9c6d8;border-radius:8px;background:#fff;color:#132033;font:600 13px inherit;font-family:inherit;cursor:pointer;justify-content:center}
+.nt-b.p,.nt-chip.on{background:var(--nt-a);border-color:var(--nt-a);color:#fff}
+.nt-chip b{font-variant-numeric:tabular-nums}
+.nt-tabs{margin-bottom:10px}.nt-filters{margin-bottom:12px}
+#nt-root input[type=search],#nt-root select,#nt-root textarea{font:inherit;border:1px solid #b9c6d8;border-radius:8px;background:#fff;color:#132033;min-height:40px;padding:6px 10px;max-width:100%}
+#nt-root input[type=search]{flex:1 1 220px;width:auto}#nt-root textarea{width:100%;margin:6px 0 8px}
+.nt-split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}.nt-split>div{min-width:0}
+.nt-card{background:#fff;border:1px solid #d6deea;border-radius:10px;padding:14px;margin:0 0 12px;min-width:0}
+.nt-card h2{font-size:16px;margin:0 0 8px}.nt-card p{margin:0 0 10px}
+.nt-card dl,.nt-sheet dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 10px}.nt-card dt,.nt-sheet dt{color:#52627a}.nt-card dd,.nt-sheet dd{margin:0}
+.nt-scroll{overflow:auto}
+table.nt-tb{width:100%;border-collapse:collapse;background:#fff}.nt-tb th{text-align:left;font-size:12px;color:#52627a;padding:6px 8px;border-bottom:1px solid #d6deea}
+.nt-tb td{padding:8px;border-bottom:1px solid #e5ebf3;vertical-align:middle;cursor:pointer}.nt-tb small{display:block;color:#52627a}
+.nt-tb tr.sel td{background:#eaf1fb}.nt-tb tr.hot td:first-child{border-left:4px solid #B42318}.nt-tb .nt-b{min-height:32px}
+.nt-title{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.unread .nt-title,.unread .nt-item b{font-weight:700}
+.nt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nt-a);margin-right:6px}
+.nt-t{display:inline-block;font-style:normal;font-size:12px;font-weight:700;border:1px solid;border-radius:999px;padding:1px 8px;margin:0 4px 2px 0;white-space:nowrap}
+.nt-t.crit{background:#B42318;border-color:#B42318;color:#fff}.nt-t.urg{color:#B42318}.nt-t.act{color:#8a5300}.nt-t.ok{color:#146c43}
+.nt-pages{justify-content:flex-end;margin-top:10px}.nt-pages span{margin-right:auto;color:#52627a}
+.nt-side ol{list-style:none;margin:0;padding:0}.nt-side li{border-left:2px solid #b9c6d8;padding:0 0 10px 10px}.nt-side li small{display:block;color:#52627a}.nt-side.empty{color:#52627a}
+.nt-note,.nt-empty{color:#52627a;font-size:12px}.nt-tbb{font-size:11px;color:#8a5300;border:1px dashed;border-radius:6px;padding:0 5px;font-style:normal}
+.nt-err{color:#B42318;font-weight:600}.nt-done{color:#146c43;font-weight:600;display:flex;gap:6px}
+.nt-set label{display:flex;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid #e5ebf3}.nt-set input{width:20px;height:20px}.nt-set small{display:block;color:#52627a}
+.nt-sheet{background:#fff;border:1px solid #b9c6d8;max-width:700px;padding:28px}.nt-sheet header{display:flex;flex-direction:column;border-bottom:2px solid #132033;padding-bottom:8px}.nt-sheet h2{font-size:18px}.nt-sheet footer{margin-top:30px;color:#52627a;font-size:12px}
+#nt-pop{position:fixed;right:12px;top:64px;width:390px;max-width:calc(100vw - 16px);max-height:calc(100vh - 80px);z-index:90;background:#fff;border:1px solid #9fb0c7;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;text-align:left}
+.nt-ph{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #d6deea}.nt-ph>b{margin-right:auto}.nt-ph small{color:#52627a;font-weight:400;display:block}
+#nt-pop ul{list-style:none;margin:0;padding:0;overflow:auto}
+#nt-pop li{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid #e5ebf3}#nt-pop li.unread{background:#eef4fd}#nt-pop li>i{width:17px;flex:none}#nt-pop li.hot>.nt-i{color:#B42318}
+.nt-item{flex:1;min-width:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:44px;padding:0}.nt-item b{display:block;font-weight:500}.nt-item small{color:#52627a}
+#nt-pop .nt-all{margin:8px;flex:none}
+#nt-fab{position:fixed;right:12px;bottom:76px;z-index:65;width:48px;height:48px;border-radius:50%;border:1px solid var(--nt-a);background:var(--nt-a);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#nt-fab .nt-i{width:22px;height:22px}
+b.nt-badge,#nt-fab b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#B42318;color:#fff;font:700 11px/18px Inter,sans-serif;padding:0 4px;text-align:center}
+[data-ntbell] b[hidden]{display:none!important}
+.nt-hit{outline:3px solid #0B4AA2;outline-offset:-3px}
+#nt-root :focus-visible,#nt-pop :focus-visible,#nt-fab:focus-visible{outline:2px solid #0B4AA2;outline-offset:2px}
+#nt-root.phone{left:0!important;top:0!important}
+#nt-root.phone .nt-page{padding:12px 10px 90px}
+#nt-root.phone .nt-split{grid-template-columns:minmax(0,1fr)}
+#nt-root.phone .nt-split>aside.nt-side.empty,#nt-root.phone .nt-split>section+aside{display:none}
+#nt-root.phone .nt-b,#nt-root.phone .nt-chip{min-height:44px}
+#nt-root.phone .nt-tb thead{display:none}#nt-root.phone .nt-tb,#nt-root.phone .nt-tb tbody,#nt-root.phone .nt-tb tr,#nt-root.phone .nt-tb td{display:block;width:100%}
+#nt-root.phone .nt-tb tr{border:1px solid #d6deea;border-radius:8px;margin-bottom:8px;padding:4px}#nt-root.phone .nt-tb td{border-bottom:0;padding:3px 8px}
+#nt-root.phone .nt-sheet{padding:14px}
+@media(max-width:600px){#nt-pop{left:8px;right:8px;width:auto;top:56px}#nt-pop .nt-b{min-height:44px;min-width:44px}}
+@media print{body.nt-printing>*:not(#nt-root){display:none!important}body.nt-printing #nt-root{position:static;overflow:visible;background:#fff}body.nt-printing .nt-noprint{display:none!important}}
+.nt-b{white-space:nowrap}
+</style><script>
+/* Shared notifications layer for the drawings: bell preview, list, detail, settings.
+   Follows the real app (M37 inbox, acknowledge, "Acknowledge by", deep link); extras are labelled "to be built". */
+(()=>{
+const file=location.pathname.split("/").pop();
+const kind=(file.match(/^(doctor|nurse|reception|pharmacy|lab|cashier|stock|imaging)/)||[])[1]||"doctor";
+const G=f=>{try{return f()}catch(e){return undefined}};   /* reads a drawing's own data if it has it */
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TODAY=(kind==="pharmacy"||kind==="lab")?"2026-12-12":"2026-12-04";
+const role=()=>kind==="cashier"?(document.getElementById("cx-role")?.value||"Cashier"):kind==="stock"?(G(()=>ROLE)||"Storekeeper"):kind==="imaging"?(G(()=>ROLE)||"Imaging reception"):
+  ({doctor:"Physician",nurse:"Nurse",reception:"Receptionist",pharmacy:"Pharmacist",lab:"Lab technician"})[kind];
+const person=()=>kind==="cashier"?({"Billing officer":"Carine Ndam","Finance manager":"Aline Ngo"}[role()]||"Brice Talla"):kind==="stock"?(G(()=>me())||"Joel Mbarga"):kind==="imaging"?(G(()=>me())||"Imaging staff"):
+  ({doctor:"Dr. Jean K. Mensah",nurse:"Grace Ndi",reception:"Claire Mbappe",pharmacy:"Pharm. A. Nshome",lab:"Marie N. Tchinda" })[kind];
+
+/* ---------- records ---------- */
+const at=(t,d=TODAY)=>d+"T"+t;
+/* n(id, time, type, title, what happened, who, record label, [page, key], action required, flags: u urgent, c critical, a action needed) */
+const n=(id,when,type,title,what,by,rec,link,todo="",f="")=>({id,at:when,type,title,what,by,rec,link,todo,urgent:/[uc]/.test(f),critical:f.includes("c"),action:!!todo&&/[ac]/.test(f)});
+
+const BASE={
+doctor:()=>[
+ n("d-img-crit",at("10:30"),"Imaging","Critical imaging finding: Marie T. chest X-ray","The verified report of IM-000119 for Marie T. (MC-00124) carries a critical finding that needs your acknowledgement.","Radiology","IM-000119 · Marie T. · MC-00124",["Results inbox","MC-00124"],"Read the report and record what you did. Acknowledging here does not acknowledge the finding in Imaging.","c"),
+ n("d-img-rel",at("10:00"),"Imaging","Imaging report released: abdomen ultrasound","The report of IM-000122 (MC-00152) has been released to you.","Imaging reception","IM-000122 · MC-00152",["Results inbox","MC-00152"],"Read the report.","a"),
+ n("d1",at("10:41"),"Results","Critical laboratory result: Grace N.","A verified laboratory result for Grace N. (MC-00147) is critical and has not been reviewed.","Laboratory","Grace N. · MC-00147 · laboratory result",["Results inbox","MC-00147"],"Review the result and record what you did. Acknowledging here does not acknowledge the result itself.","c"),
+ n("d2",at("10:20"),"Patients","2 urgent patients are waiting","Marie T. (fever and headache) and Paul N. (chest discomfort) were triaged Urgent.","Triage nurse","Patient queue · 8 waiting",["Patient queue"],"Attend the urgent patients first.","ua"),
+ n("d3",at("10:05"),"Results","Results ready: Marie T. full blood count","The full blood count is ready and unreviewed by you.","Laboratory","Marie T. · MC-00124 · full blood count",["Results inbox","MC-00124"],"Review the result.","a"),
+ n("d4",at("09:58"),"Results","Results ready: Paul N. troponin","The troponin result is ready and unreviewed by you.","Laboratory","Paul N. · MC-00125 · troponin",["Results inbox","MC-00125"],"Review the result.","a"),
+ n("d5",at("08:00"),"Appointments","Follow-ups due today: 2","Louis B. at 09:30 (review laboratory results) and Sarah K. at 14:00 (blood pressure).","Appointments","Follow-ups · today",["Follow-ups"])],
+nurse:()=>[
+ n("n1",at("10:35"),"Patient safety","Samuel K. is getting worse","BP 172/104, rising for 3 readings. Medical A, bed 4.","Vital signs record","Samuel K. · MC-00133",["Vital signs","MC-00133"],"Tell the doctor now and record who you told.","c"),
+ n("n2",at("10:30"),"Patient safety","Ruth E. temperature rising","Temperature 38.4 °C, rising. Medical A, bed 3.","Vital signs record","Ruth E. · MC-00131",["Vital signs","MC-00131"],"Tell the doctor.","ua"),
+ n("n3",at("10:46"),"Medicines","Overdue dose: Marie T.","Paracetamol 1 g was due at 10:45. 7 doses are due on the round.","Medication round","Medication round",["Medication round"],"Give the dose or record why not.","ua"),
+ n("n4",at("10:12"),"Patients","8 patients to triage","Marie T. has waited longest (28 min).","Reception","Patient queue",["Patient queue"],"Triage in order of urgency.","a"),
+ n("n5",at("09:40"),"Orders","3 samples to collect","Marie T., Paul N. and Alice F.","Doctor's orders","Samples",["Samples"],"Collect and label the samples.","a"),
+ n("n6",at("07:05"),"Handover","3 handover notes to accept","The night shift left notes on your patients.","Night shift","Handover",["Handover"],"Read and accept the handover.","a")],
+reception:()=>[
+ n("r1",at("08:52"),"Arrivals","2 patients to confirm at the desk","Marie Tabi (G-012) and Joseph Bih (G-013) checked in by QR code.","Self check-in","Arrivals · G-012, G-013",["Arrivals"],"Confirm each identity.","a"),
+ n("r2",at("08:45"),"Arrivals","1 patient waiting at the cashier","One arrival cannot join the queue until payment is confirmed.","Cashier","Today's queue",["Today's queue"]),
+ n("r3",at("08:15"),"Appointments","Appointment to confirm: Marie Tabi","10:00, Maternity, antenatal visit is still Requested.","Patient phone","Appointments · 10:00",["Appointments"],"Confirm or move the appointment.","a"),
+ n("r4",at("07:05"),"Handover","2 handover notes to read","Notes from the previous shift.","Previous shift","Handover",["Handover"],"Read the notes.","a")],
+pharmacy:()=>{const list=G(()=>notices())||[],urgent=(G(()=>RX)||[]).filter(r=>r.pri==="Urgent").length;
+ return[...list.map(([t,p],i)=>{const hot=/stopped|allerg|counted|outcome|lost/i.test(t);
+   return n("p:"+t,at("10:"+String(50-i*4).padStart(2,"0")),p==="Inventory"?"Stock":"Prescriptions",t,t+".",/^Dr\./.test(t)?t.split(" stopped")[0]:"Pharmacy record",p,[p],p==="Inventory"?"Approve or reject the movement.":"Open the record and resolve it.",/stopped/.test(t)?"c":hot?"ua":"a")}),
+  ...(urgent?[n("p-urgent",at("09:40"),"Prescriptions",urgent+" urgent prescriptions in the queue","Urgent prescriptions are waiting to be dispensed.","Prescribers","Prescription queue",["Prescription Queue"],"Dispense the urgent ones first.","ua")]:[])]},
+lab:()=>(G(()=>AL)||[]).map(a=>{const s=/STAT/.test(a[2]);return n("l:"+a[2],at(a[4]),/Quality/.test(a[2])?"Quality control":/Reagent/.test(a[2])?"Reagents":/Maint/.test(a[2])?"Equipment":"Samples",a[2],a[2]+". "+a[3]+".","Laboratory system",a[5],[a[5]],s?"Process the STAT samples now.":/Maint/.test(a[2])?"":a[3]+".",s?"c":/past time/.test(a[2])?"ua":/Maint/.test(a[2])?"":"a")}),
+cashier:()=>{const R=role(),F=v=>(+v).toLocaleString("en-GB")+" FCFA";
+ /* the cashier drawing keeps its records private, so these mirror its sample records and home figures */
+ if(R==="Cashier")return[
+  n("c-emg",at("08:30"),"Payments","Emergency account to settle: Alice Fon","Alice Fon has a balance of "+F(13000)+". Emergency treatment is not held for payment.","Emergency room","Alice Fon · MC-00128",["Cashier desk","Alice Fon"],"Take the payment or record the arrangement.","ua"),
+  n("c-wait",at("08:40"),"Payments","8 patients waiting to pay","8 patients, "+F(84900)+" to collect.","Departments","Cashier desk",["Cashier desk"],"Take the next payment.","a")];
+ if(R==="Billing officer")return[
+  n("c-37",at("09:10"),"Claims","Claim rejected: Louis Bassa","CL-037, CNPS, "+F(6300)+". Diagnosis code missing.","CNPS","CL-037",["Claims","CL-037"],"Correct the claim and send it again.","ua"),
+  n("c-41",at("08:50"),"Claims","Claim to complete: Paul Nkem","CL-041, CNPS, "+F(4200)+", still a draft.","Cashier desk","CL-041",["Claims","CL-041"],"Add the diagnosis and validate.","a"),
+  n("c-inv",at("08:20"),"Claims","Invoice disputed: Louis Bassa","INV-2207, "+F(9000)+". Says the test was not done.","Louis Bassa","INV-2207",["Invoices","INV-2207"],"Check the charge and answer the patient.","a"),
+  n("c-pa",at("07:50"),"Cover","Prior authorisation still a draft: Paul Nkem","PA-029, CNPS, CT scan, head, "+F(60000)+".","Insurance desk","PA-029",["Cover & permission","PA-029"],"Send the request.","a")];
+ return[
+  n("c-17",at("09:00"),"Approvals","Refund waits for your decision: Louis Bassa","AP-17, "+F(2000)+". Test cancelled by the doctor.","C. Ndam","AP-17",["Approvals","AP-17"],"Approve or reject. Nobody approves their own request.","ua"),
+  n("c-67",at("08:00"),"Expenses","Bill overdue: Oxygen Plus","EX-067, oxygen cylinders, "+F(120000)+", due 30 Sep.","A. Ngo","EX-067",["Expenses","EX-067"],"Plan the payment.","ua"),
+  n("c-65",at("07:55"),"Expenses","Bill to pay: ENEO","EX-065, electricity, "+F(184500)+", due 10 Dec.","A. Ngo","EX-065",["Expenses","EX-065"],"Plan the payment.","a"),
+  n("c-br",at("07:45"),"Bank","Bank reconciliation open: MTN Mobile Money","The period ending 3 December is open.","Accounts","BR-13",["Bank reconciliation","MTN Mobile Money"],"Reconcile with the statement.","a")]},
+imaging:()=>{const R=role(),out=[],O=G(()=>ORDERS)||[],me_=person();
+ const is=(...r)=>r.includes(R),doc=R==="Ordering doctor (preview)",tech=is("Radiographer","Sonographer");
+ O.forEach(o=>{const e=G(()=>exam(o.exam))||{},pt=G(()=>pat(o.p).n)||o.p,what=e.n+" for "+pt+" ("+o.p+")",hot=/Urgent|Emergency/.test(o.pr),us=e.mod==="US";
+  const last=(o.h||[]).at(-1),when=(last?.[0]||o.at).replace(" ","T"),by=last?.[1]||o.doctor,rec=o.id+" · "+pt;
+  const add=(key,type,title,text,todo,flags)=>out.push(n("i-"+key+":"+o.id,when,type,title+": "+o.id,text,by,rec,["Order",o.id],todo,flags));
+  if(tech&&(R==="Sonographer")!==us)return;
+  if(o.crit&&o.crit.st!=="Acknowledged"){
+   if(doc&&o.doctor===me_)add("crit","Critical finding","Critical finding to acknowledge",what+". The finding stays open until you acknowledge it.","Acknowledge it on the order. Acknowledging here does not acknowledge the finding.","c");
+   if(is("Radiologist","Head of imaging"))add("crit","Critical finding","Critical finding, "+o.crit.st.toLowerCase(),what+".",o.crit.st==="Not communicated"?"Telephone the ordering doctor and record the read-back.":"Follow up until the doctor acknowledges.","c")}
+  if(o.amending&&(is("Radiologist","Head of imaging")||(doc&&o.doctor===me_)))add("amend","Amendment","Report being amended",what+". A new version will be verified.","",hot?"u":"");
+  if(doc){if(o.st==="Released"&&o.doctor===me_)add("rel","Report released","Imaging report released",what+".","Read the report.","a");return}
+  if(o.st==="New"&&is("Radiologist","Imaging reception"))add("new","New order",hot?"Urgent new order":"New order",what+". "+o.q+".",R==="Radiologist"?"Vet the request and set the protocol.":"",hot?(R==="Radiologist"?"ua":"u"):(R==="Radiologist"?"a":""));
+  if(o.st==="To schedule"&&R==="Imaging reception")add("sch","New order","Order to schedule",what+".","Give a time and room.",hot?"ua":"a");
+  if(o.st==="Arrived"&&(tech||R==="Head of imaging"))add("arr","Patient arrived","Patient arrived",what+".",tech?"Screen the patient.":"",tech?(hot?"ua":"a"):(hot?"u":""));
+  if(o.st==="Ready"&&tech)add("scan","Patient arrived",hot?"Urgent patient ready to scan":"Patient ready to scan",what+".","Scan the patient.",hot?"ua":"a");
+  if(o.st==="Review"&&is("Radiologist"))add("rev","Screening review","Screening needs your review",what+".","Clear or stop the examination.",hot?"ua":"a");
+  if(o.st==="To report"&&(R==="Radiologist"||(R==="Sonographer"&&us)))add("rep","Ready to report","Ready to report",what+".","Write the report.",hot?"ua":"a");
+  if(o.st==="To verify"&&is("Radiologist","Head of imaging"))add("ver","Verification","Awaiting verification",what+".","Verify or return the report. Authors do not verify their own.",hot?"ua":"a");
+  if(o.st==="Verified"&&R==="Imaging reception")add("out","Results","Result to release",what+".","Release the result.",hot?"ua":"a");
+ });
+ if(tech||R==="Head of imaging"){(G(()=>QC)||[]).filter(q=>q.st==="Due"&&q.due<=TODAY&&(R!=="Sonographer"||/04|05/.test(q.machine))&&(R!=="Radiographer"||!/04|05/.test(q.machine))).forEach(q=>out.push(n("i-qc:"+q.id,at("07:00"),"Machine and QC","Quality check due: "+q.id,q.test+", "+(G(()=>mn(q.machine))||q.machine)+".","Imaging system",q.id,["QC",q.id],"Do the check and record the result.","a")));
+  (G(()=>MACHINES)||[]).filter(m=>m.st!=="In service").forEach(m=>out.push(n("i-mc:"+m.id+m.st,at("07:05"),"Machine and QC",m.n+" is "+m.st.toLowerCase(),(m.h.at(-1)?.[2]||"")+".",m.h.at(-1)?.[1]||"Imaging",m.id,["Machine",m.id],"","u")))}
+ if(is("Radiographer","Head of imaging"))(G(()=>BADGES)||[]).filter(b=>R==="Head of imaging"||b.n===me_).forEach(b=>out.push(n("i-db:"+b.id+b.st,at("07:10"),"Dose badge","Dose badge "+b.id+": "+b.month+" mSv in "+b.period,b.n+", "+b.year+" mSv this year.","Imaging system",b.id,["Badge",b.id])));
+ return out},
+stock:()=>{const R=role(),out=[];
+ if(R==="Storekeeper"||R==="Stores manager"){const I=G(()=>ITEMS)||[],L=G(()=>LOTS)||[];
+  const low=I.filter(i=>i.active&&L.filter(l=>l.item===i.code&&l.st==="Available").reduce((s,l)=>s+l.qty,0)<=i.rop).length;
+  const old=L.filter(l=>l.exp&&l.exp<TODAY&&l.qty>0);
+  old.forEach(l=>out.push(n("s-x:"+l.id,at("07:00"),"Stock","Expired batch in stock: "+l.batch,(I.find(i=>i.code===l.item)?.n||l.item)+", batch "+l.batch+", expired "+l.exp+", "+l.qty+" in "+l.store+".","Stock system","Batch "+l.batch,["Batch",l.id],"Quarantine the batch. It must not be issued.","c")));
+  if(low)out.push(n("s-low",at("07:00"),"Stock",low+" items at or below reorder point","Open the list and plan the reorder.","Stock system","Items",[R==="Stores manager"?"Reorder":"Items"],"Plan the reorder.","a"));}
+ if(R==="Procurement officer"){(G(()=>PRS)||[]).filter(p=>p.st==="Approved").forEach(p=>out.push(n("s-pr:"+p.no,at("08:00"),"Buying","Purchase requisition approved: "+p.no,"Ready to be turned into a quotation or order.","Stores manager",p.no,["PR",p.no],"Get quotations or raise the order.","a")));
+  (G(()=>POS)||[]).filter(p=>!/Received|Cancel|Closed/.test(p.st)).forEach(p=>out.push(n("s-po:"+p.no+p.st,at("08:10"),"Buying","Purchase order "+p.no+": "+p.st,"The order is not yet fully received.","Purchasing",p.no,["PO",p.no])));}
+ if(R==="Auditor / approver"){(G(()=>PRS)||[]).filter(p=>/Submitted|Waiting/.test(p.st)).forEach(p=>out.push(n("s-pa:"+p.no,at("08:00"),"Approvals","Requisition waits for approval: "+p.no,"A purchase requisition needs a second person.","Stores manager",p.no,["PR",p.no],"Approve or reject.","a")));
+  [[G(()=>ADJ),"Stock adjustment","Adjustments"],[G(()=>COUNTS),"Stock count","Stock counts"],[G(()=>DISPOSALS),"Disposal","Approvals"]].forEach(([list,word,page])=>(list||[]).filter(r=>/Waiting/.test(r.st)).forEach(r=>out.push(n("s-w:"+r.no,at("07:30",r.date),"Control",word+" waits for approval: "+r.no,word+" raised by "+r.by+(r.why?". Reason: "+r.why:"")+".",r.by,r.no,[page==="Approvals"?page:page],"Check it and decide. Nobody approves their own entry.","a"))));}
+ return out}
+};
+
+/* ---------- stock requests: both sides ---------- */
+const MINE=()=>({nurse:"Nursing ward",doctor:"Outpatients / doctor",reception:"Reception",pharmacy:"Pharmacy",lab:"Laboratory",imaging:"Imaging",
+  cashier:({"Billing officer":"Billing","Finance manager":"Finance"}[role()]||"Cashier"),stock:role()==="Department requester"?G(()=>DEPT):null})[kind];
+const stored=()=>{try{const a=JSON.parse(localStorage.getItem("med.stockRequests")||"[]");return Array.isArray(a)?a:[]}catch{return[]}};
+function requests(){
+ const dept=MINE(),out=[],seen=new Set(),office=kind==="stock"&&!dept,R=role();
+ const add=(r,no,status,when,by,note)=>{const s=status.toLowerCase(),urgent=r.priority==="Emergency"||r.priority==="Urgent"||r.urgent;
+  let title,todo="",f=urgent?"u":"",link;
+  if(office){
+   if(/submit/.test(s)&&R==="Stores manager"){title="New stock request from "+r.dept;todo="Approve or reject it.";f+="a"}
+   else if(/approv/.test(s)&&!/part/.test(s)&&R==="Storekeeper"){title="Approved request to pick: "+no;todo="Pick and issue the goods.";f+="a"}
+   else if(/cancel/.test(s)&&/Store/.test(R))title="Request cancelled by "+r.dept;
+   else if(/receiv|receipt|short/.test(s)&&/Store/.test(R)){title=(/short/.test(s)?"Short delivery reported by ":"Receipt confirmed by ")+r.dept;if(/short/.test(s)){todo="Check the difference.";f+="a"}}
+   else return;
+   link=["Request",no];
+  }else{
+   if(/reject/.test(s))title="Stock request rejected: "+no;
+   else if(/part/.test(s)){title="Stock request part issued: "+no;todo="Confirm what you received. The rest stays on back-order.";f+="a"}
+   else if(/issu/.test(s)){title="Stock issued, confirm receipt: "+no;todo="Count the goods and confirm receipt.";f+="a"}
+   else if(/approv/.test(s))title="Stock request approved: "+no;
+   else if(/pick/.test(s))title="Stock request being picked: "+no;
+   else return;
+   link=kind==="stock"?["Request",no]:["@stock",no];
+  }
+  const id="sr:"+no+":"+status+":"+when;if(seen.has(id))return;seen.add(id);
+  out.push(n(id,when,"Stock requests",title,no+" from "+r.dept+" ("+(r.lines?.length||0)+" items). Status: "+status+"."+(note?" Note: "+note:""),by,no+" · "+r.dept,link,todo,f))};
+ const shared=stored(),ids=new Set(shared.map(r=>r.id));
+ shared.forEach(r=>{if(dept&&r.dept!==dept)return;(r.history||[]).forEach(h=>add(r,r.id,h.action||"",h.at||r.at,h.by||r.by,h.note))});
+ if(kind==="stock")(G(()=>REQS)||[]).forEach(r=>{if(ids.has(r.no)||(dept&&r.dept!==dept))return;add(r,r.no,r.st||"",at("08:"+String(+r.no.slice(-2)%60).padStart(2,"0"),r.date),r.st==="Submitted"?r.by:r.issuedBy||r.appBy||r.by,r.why)});
+ return out}
+
+/* ---------- state ---------- */
+const skey=()=>"med.notif."+kind+"."+role();
+const load=()=>{try{return JSON.parse(localStorage.getItem(skey()))||{}}catch{return{}}};
+let S=load(),sk=skey();
+const sync=()=>{if(sk!==skey()){sk=skey();S=load();V.sel=null;V.tab="All";V.type="";V.q="";V.pg=1;if(V.view==="detail"||V.view==="print")V.view="list"}};
+const save=()=>localStorage.setItem(sk,JSON.stringify(S));
+const st=id=>S[id]||{};
+const set=(id,o,did,note="")=>{const s=S[id]||(S[id]={});Object.assign(s,o);if(did)(s.h||(s.h=[])).push([nowS(),person(),did,note]);save()};
+const nowS=()=>TODAY+"T"+new Date().toTimeString().slice(0,5);
+const all=()=>[...BASE[kind]?.()||[],...requests()].sort((a,b)=>b.at.localeCompare(a.at));
+const off=()=>S._off||[];
+const items=()=>all().filter(x=>x.urgent||!off().includes(x.type));
+const isRead=x=>!!(st(x.id).read||st(x.id).ack);
+const TABS={All:()=>true,Unread:x=>!isRead(x),"Action needed":x=>x.action&&!st(x.id).ack,Urgent:x=>x.urgent,Read:isRead};
+const unread=()=>items().filter(TABS.Unread).length;
+
+/* ---------- views ---------- */
+const P={bell:"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0",x:"M18 6 6 18M6 6l12 12",check:"M20 6 9 17l-5-5",open:"M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+ back:"m12 19-7-7 7-7M19 12H5",gear:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",print:"M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",alert:"M12 8v5M12 16h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"};
+const ic=k=>`<svg class="nt-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const btn=(act,label,icon,cls="",id="")=>`<button type="button" class="nt-b ${cls}" data-nt="${act}" data-i="${esc(id)}">${ic(icon)}<span>${label}</span></button>`;
+const when=s=>{const[d,t]=s.split("T");return(d===TODAY?"Today":new Date(d+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}))+(t?" "+t.slice(0,5):"")};
+const tags=x=>(x.critical?'<em class="nt-t crit">Critical</em>':x.urgent?'<em class="nt-t urg">Urgent</em>':"")+(st(x.id).ack?'<em class="nt-t ok">Acknowledged</em>':x.action?'<em class="nt-t act">Action needed</em>':"");
+const due=x=>x.critical?"Immediately":x.urgent?"Within 1 hour":x.action?"Today":"-";
+const V={open:false,view:"list",tab:"All",type:"",date:"",q:"",pg:1,sel:null,err:"",pop:false};
+const get=id=>all().find(x=>x.id===id);
+
+const row=x=>`<tr class="${isRead(x)?"":"unread"} ${x.urgent?"hot":""} ${V.sel===x.id?"sel":""}" data-nt="sel" data-i="${esc(x.id)}"><td><button type="button" class="nt-title" data-nt="sel" data-i="${esc(x.id)}">${isRead(x)?"":'<i class="nt-dot" aria-label="Unread"></i>'}${esc(x.title)}</button><small>${esc(x.what)}</small></td><td>${esc(x.type)}</td><td>${when(x.at)}</td><td>${tags(x)}</td><td>${btn("detail","Open","open","",x.id)}</td></tr>`;
+const filtered=()=>items().filter(x=>TABS[V.tab](x)&&(!V.type||x.type===V.type)&&(!V.date||(V.date==="today"?x.at.startsWith(TODAY):!x.at.startsWith(TODAY)))&&(!V.q||(x.title+" "+x.what+" "+x.rec+" "+x.by).toLowerCase().includes(V.q.toLowerCase())));
+function rows(){const a=filtered(),pages=Math.max(1,Math.ceil(a.length/8));V.pg=Math.min(V.pg,pages);
+ return`<div id="nt-rows">${a.length?`<div class="nt-scroll"><table class="list-rows nt-tb"><thead><tr><th>Notification</th><th>Type</th><th>When</th><th>Marks</th><th>Action</th></tr></thead><tbody>${a.slice((V.pg-1)*8,V.pg*8).map(row).join("")}</tbody></table></div>`:'<p class="nt-empty">No notification matches.</p>'}
+ <div class="nt-pages"><span>${a.length} shown · page ${V.pg} of ${pages}</span>${Array.from({length:pages},(_,i)=>`<button type="button" class="nt-b ${V.pg===i+1?"p":""}" data-nt="pg" data-i="${i+1}">${i+1}</button>`).join("")}</div></div>`}
+function side(){const x=V.sel&&get(V.sel);if(!x)return'<aside class="nt-card nt-side empty"><p>Choose a notification to preview it here.</p></aside>';
+ return`<aside class="nt-card nt-side"><h2>${esc(x.title)}</h2><p>${tags(x)}</p><p>${esc(x.what)}</p><dl><dt>From</dt><dd>${esc(x.by)}</dd><dt>When</dt><dd>${when(x.at)}</dd><dt>Record</dt><dd>${esc(x.rec)}</dd></dl><div class="nt-acts">${btn("detail","Full details","open","p",x.id)}${btn("link","Open record","open","",x.id)}</div></aside>`}
+function list(){const a=items(),types=[...new Set(a.map(x=>x.type))];
+ return`<div class="nt-head"><div><h1>Notifications</h1><small>${esc(person())} · ${esc(role())} · ${unread()} unread</small></div><div class="nt-acts">${btn("readall","Mark all read","check")}${btn("settings","Settings","gear")}${btn("close","Close","x")}</div></div>
+ <div class="nt-tabs" role="group" aria-label="Filter">${Object.keys(TABS).map(t=>`<button type="button" class="nt-chip ${V.tab===t?"on":""}" aria-pressed="${V.tab===t}" data-nt="tab" data-i="${t}">${t} <b>${a.filter(TABS[t]).length}</b></button>`).join("")}</div>
+ <div class="nt-filters"><input type="search" data-nt-in="q" value="${esc(V.q)}" placeholder="Search notifications" aria-label="Search notifications"><select data-nt-in="type" aria-label="Type"><option value="">All types</option>${types.map(t=>`<option ${V.type===t?"selected":""}>${t}</option>`).join("")}</select><select data-nt-in="date" aria-label="Date"><option value="">All dates</option><option value="today" ${V.date==="today"?"selected":""}>Today</option><option value="older" ${V.date==="older"?"selected":""}>Earlier</option></select></div>
+ <div class="nt-split"><section class="nt-card">${rows()}</section>${side()}</div>
+ <p class="nt-note">In the app today: the inbox, Acknowledge, Acknowledge by and opening the source record (laboratory). Read/unread, tabs, filters, search and alerts for other records are to be built.</p>`}
+function detail(){const x=get(V.sel);if(!x){V.view="list";return list()}const s=st(x.id);
+ const hist=[[x.at,x.by,"Raised"],[x.at,"System","Delivered to "+person()],...(s.h||[])];
+ return`<div class="nt-head"><div><h1>${esc(x.title)}</h1><p>${tags(x)}</p></div><div class="nt-acts">${btn("list","Back to list","back")}${btn("print","Print","print","",x.id)}${btn("close","Close","x")}</div></div>
+ <div class="nt-split"><div><section class="nt-card"><h2>What happened</h2><p>${esc(x.what)}</p><dl><dt>Who</dt><dd>${esc(x.by)}</dd><dt>When</dt><dd>${when(x.at)}</dd><dt>Type</dt><dd>${esc(x.type)}</dd><dt>Acknowledge by</dt><dd>${due(x)}</dd></dl></section>
+ <section class="nt-card"><h2>Linked record</h2><p>${esc(x.rec)}</p>${btn("link","Open record","open","p",x.id)}</section>
+ <section class="nt-card"><h2>Action required</h2><p>${esc(x.todo||"No action is required. This is for your information.")}</p>
+ ${s.ack?`<p class="nt-done">${ic("check")} Acknowledged by ${esc(s.ack[1])}, ${when(s.ack[0])}${s.ack[2]?": "+esc(s.ack[2]):""}</p>`:`<label for="nt-why">Note ${x.critical?"(required: what you did)":"(optional)"} <em class="nt-tbb">note is to be built</em></label><textarea id="nt-why" rows="3"></textarea>${V.err?`<p class="nt-err" role="alert">${V.err}</p>`:""}${btn("ack","Acknowledge","check","p",x.id)}`}</section></div>
+ <aside class="nt-card nt-side"><h2>History</h2><ol>${hist.map(h=>`<li><b>${esc(h[2])}</b><small>${when(h[0])} · ${esc(h[1])}</small>${h[3]?`<p>${esc(h[3])}</p>`:""}</li>`).join("")}</ol></aside></div>`}
+function sheet(){const x=get(V.sel);if(!x){V.view="list";return list()}const a=st(x.id).ack;
+ return`<div class="nt-head nt-noprint"><h1>Print preview</h1><div class="nt-acts">${btn("detail","Back","back","",x.id)}${btn("doprint","Print","print","p")}</div></div>
+ <article class="nt-sheet"><header><b>Padre Pio Hospital</b><span>Douala, Cameroon · Medicuria</span></header><h2>Fiche de notification / Notification record</h2><p><b>${esc(x.title)}</b></p><p>${esc(x.what)}</p>
+ <dl><dt>De / From</dt><dd>${esc(x.by)}</dd><dt>Date</dt><dd>${esc(x.at.replace("T"," "))}</dd><dt>Dossier / Record</dt><dd>${esc(x.rec)}</dd><dt>Destinataire / Recipient</dt><dd>${esc(person())}, ${esc(role())}</dd><dt>Action requise / Action required</dt><dd>${esc(x.todo||"-")}</dd><dt>Acquittement / Acknowledged</dt><dd>${a?esc(a[1]+", "+a[0].replace("T"," ")+(a[2]?" : "+a[2]:"")):"Non acquitté / Not acknowledged"}</dd></dl><footer>SAMPLE · made-up data</footer></article>`}
+function settings(){const types=[...new Set([...all().map(x=>x.type),"Stock requests"])];
+ return`<div class="nt-head"><div><h1>Notification settings</h1><small>${esc(person())} · ${esc(role())}</small></div><div class="nt-acts">${btn("list","Back to list","back")}${btn("close","Close","x")}</div></div>
+ <section class="nt-card nt-set"><label><input type="checkbox" checked disabled><span><b>Urgent and critical</b><small>Always on. They cannot be turned off.</small></span></label>${types.map(t=>`<label><input type="checkbox" data-nt-type="${t}" ${off().includes(t)?"":"checked"}><span><b>${t}</b><small>Ordinary ${t.toLowerCase()} notifications</small></span></label>`).join("")}</section>
+ <p class="nt-note">This screen is to be built. The app has a preferences service (by channel) but no screen for it.</p>`}
+function pop(){const a=items(),top=a.slice(0,5);
+ return`<div class="nt-ph"><b>Notifications <small>${unread()} unread</small></b>${unread()?btn("readall","Mark all read","check"):""}<button type="button" class="nt-b" data-nt="popx" aria-label="Close notifications">${ic("x")}</button></div>
+ <ul>${top.length?top.map(x=>`<li class="${isRead(x)?"":"unread"} ${x.urgent?"hot":""}">${x.urgent?ic("alert"):"<i></i>"}<button type="button" class="nt-item" data-nt="detail" data-i="${esc(x.id)}"><b>${esc(x.title)}</b><small>${when(x.at)} · ${esc(x.type)}${x.critical?" · Critical":x.urgent?" · Urgent":""}</small></button>${isRead(x)?"":`<button type="button" class="nt-b" data-nt="read" data-i="${esc(x.id)}" aria-label="Mark read: ${esc(x.title)}" title="Mark read">${ic("check")}</button>`}</li>`).join(""):'<li class="nt-empty">No notifications.</li>'}</ul>
+ ${btn("all","See all notifications","list","nt-all")}`}
+
+/* ---------- shell ---------- */
+let root,box,fab;
+const BELL='#bell,#app [aria-label="Notifications" i],#app [data-w="notes"],#app [data-open="notes"],#app [data-ntbell],button[data-p="Results inbox"][aria-label="Results"]';
+const bells=()=>[...document.querySelectorAll(BELL)].filter(b=>!b.closest("#nt-root,#nt-pop"));
+const shown=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.right<=innerWidth+1&&r.bottom>0&&getComputedStyle(e).visibility!=="hidden"};
+function place(){if(!root)return;const app=document.getElementById("app");
+ const nav=[...document.querySelectorAll("#app .nav, #side button")].find(b=>b.getBoundingClientRect().width>0&&b.getBoundingClientRect().left>=0);
+ const wide=innerWidth>=900&&nav&&!app?.classList.contains("narrow");
+ let left=0,top=0;
+ if(wide){const s=app?.offsetWidth?app.getBoundingClientRect().width/app.offsetWidth:1;
+  if(kind==="stock"||kind==="imaging"){left=document.getElementById("side")?.getBoundingClientRect().right||0;top=document.querySelector("header")?.getBoundingClientRect().bottom||68}
+  else{const[w,h]=kind==="pharmacy"?[258,89]:kind==="lab"?[185,document.querySelector("#app .top")?.offsetHeight||68]:[254,68];left=w*s;top=h*s}}
+ root.style.left=left+"px";root.style.top=top+"px";root.classList.toggle("phone",!wide);
+ const vis=bells().filter(shown);
+ fab.hidden=!!document.getElementById("gate")||V.open||V.pop||vis.length>0}
+function badge(){const k=unread(),label=k?`${k} notifications unread`:"Notifications";
+ [...bells(),fab].forEach(b=>{if(!b)return;b.dataset.ntbell="1";if(b.getAttribute("aria-label")!==label)b.setAttribute("aria-label",label);
+  if(b.getAttribute("aria-haspopup")!=="dialog")b.setAttribute("aria-haspopup","dialog");
+  let c=b.querySelector("b");if(!c){if(!k)return;c=document.createElement("b");c.className="nt-badge";b.append(c)}
+  const t=k?String(k>99?"99+":k):"";if(c.textContent!==t)c.textContent=t;if(c.hidden!==!k)c.hidden=!k})}
+function accent(){const e=document.querySelector("#app .nav.on, #app .nav[aria-current], #side .on");if(!e)return;const c=getComputedStyle(e).backgroundColor,m=c.match(/\d+(\.\d+)?/g);
+ /* take the drawing's own menu colour when it is dark enough for white text */
+ if(m&&(m[3]===undefined||+m[3]>.9)&&(+m[0]*.299+ +m[1]*.587+ +m[2]*.114)<130)for(const el of[root,box,fab])el.style.setProperty("--nt-a",c);
+ const f=getComputedStyle(document.getElementById("app")||document.body).fontFamily;for(const el of[root,box,fab])el.style.fontFamily=f}
+function render(){if(!root)return;sync();root.hidden=!V.open;box.hidden=!V.pop;
+ if(V.pop)box.innerHTML=pop();
+ if(V.open){const y=root.scrollTop,k=V.view+V.sel;root.innerHTML=`<div class="nt-page">${({list,detail,print:sheet,settings})[V.view]()}</div>`;root.scrollTop=root.dataset.k===k||V.view==="list"?y:0;root.dataset.k=k}
+ badge();place()}
+function openPage(view,id){if(id){V.sel=id;if(!isRead({id}))set(id,{read:true},"Opened and marked read")}V.view=view;V.err="";shutStock();V.pop=false;V.open=true;
+ const m=document.getElementById("mmenu");if(m)m.style.display="none";accent();render()}
+function shut(){V.open=V.pop=false;render()}
+const shutStock=()=>{const b=document.createElement("button");document.body.append(b);b.click();b.remove()};
+function follow(x){const[p,k]=x.link;set(x.id,{read:true},"Opened the linked record");shut();shutStock();
+ if(p==="@stock"){document.querySelector('button[data-ds="open"]')?.click();setTimeout(()=>document.querySelector(`#ds-root [data-ds="view"][data-i="${k}"]`)?.click(),50);return}
+ if(kind==="stock"||kind==="imaging"){go(p,p in (G(()=>PARENT)||{})?k:null);return}
+ if(typeof window.go==="function")window.go(p);else document.querySelector(`#app [data-p="${p}"],#mmenu [data-mgo="${p}"]`)?.click();
+ if(!k)return;
+ setTimeout(()=>{const hit=[...document.querySelectorAll("#app tr,#app [data-row]")].find(e=>e.textContent.includes(k));if(hit){hit.scrollIntoView({block:"center"});hit.classList.add("nt-hit")}},80)}
+const ACT={
+ close:shut,popx(){V.pop=false;render();bells().find(shown)?.focus()},
+ all(){V.tab="All";V.sel=null;openPage("list")},list(){V.view="list";V.err="";render()},settings(){V.view="settings";render()},
+ tab(t){V.tab=t;V.pg=1;render()},pg(p){V.pg=+p;render()},
+ sel(id){if(innerWidth<900)return openPage("detail",id);V.sel=id;if(!isRead({id}))set(id,{read:true},"Previewed and marked read");render()},
+ detail(id){openPage("detail",id)},read(id){set(id,{read:true},"Marked read");render()},
+ readall(){items().filter(TABS.Unread).forEach(x=>set(x.id,{read:true},"Marked read"));render()},
+ link(id){const x=get(id);if(x)follow(x)},
+ ack(id){const x=get(id),note=document.getElementById("nt-why").value.trim();if(!x||st(id).ack)return;
+  if(x.critical&&!note){V.err="Write what you did before acknowledging a critical notification.";render();document.getElementById("nt-why").focus();return}
+  V.err="";set(id,{read:true,ack:[nowS(),person(),note]},"Acknowledged",note);render()},
+ print(){V.view="print";render()},doprint(){document.body.classList.add("nt-printing");window.print();document.body.classList.remove("nt-printing")}
+};
+const ours=t=>t?.closest?.("#nt-root,#nt-pop,#nt-fab");
+addEventListener("click",e=>{const t=e.target;if(!t.closest)return;
+ const bell=t.closest(BELL);
+ if((bell&&!ours(t))||t.closest("#nt-fab")){e.preventDefault();e.stopImmediatePropagation();const was=V.pop;sync();V.open=false;shutStock();V.pop=!was;accent();render();if(V.pop)box.querySelector("button")?.focus();return}
+ if(ours(t)){e.stopImmediatePropagation();const b=t.closest("[data-nt]");if(b)ACT[b.dataset.nt]?.(b.dataset.i);return}
+ if(V.pop){V.pop=false;render()}
+ if(V.open&&t.closest("button,a")&&!t.closest("#gate"))shut()},true);
+for(const type of["input","change"])addEventListener(type,e=>{const t=e.target;
+ if(t.id==="cx-role"){setTimeout(()=>{V.open=V.pop=false;sync();render()},30);return}
+ if(!ours(t))return;e.stopImmediatePropagation();
+ if(t.dataset.ntType){const o=new Set(off());t.checked?o.delete(t.dataset.ntType):o.add(t.dataset.ntType);S._off=[...o];save();badge();return}
+ const k=t.dataset.ntIn;if(!k)return;V[k]=t.value;V.pg=1;const d=document.createElement("div");d.innerHTML=rows();root.querySelector("#nt-rows").replaceWith(d.firstChild)},true);
+for(const type of["keydown","keyup","keypress","focusin"])addEventListener(type,e=>{if(type==="keydown"&&e.key==="Escape"&&(V.pop||V.open)){e.stopImmediatePropagation();V.pop?ACT.popx():shut();return}if(ours(e.target))e.stopImmediatePropagation()},true);
+addEventListener("storage",e=>{if(e.key===null||e.key==="med.stockRequests"||e.key===sk){S=load();(V.open||V.pop)&&V.view!=="detail"?render():badge()}});
+addEventListener("DOMContentLoaded",()=>{
+ const make=(tag,id,label)=>Object.assign(document.createElement(tag),{id,hidden:true,ariaLabel:label});
+ root=make("main","nt-root","Notifications");box=make("div","nt-pop","Notification preview");box.setAttribute("role","dialog");
+ fab=make("button","nt-fab","Notifications");fab.type="button";fab.innerHTML=ic("bell");
+ document.body.append(root,box,fab);
+ let t;const redo=()=>{clearTimeout(t);t=setTimeout(()=>{sync();badge();place()},30)};
+ new MutationObserver(m=>{if(m.some(r=>!ours(r.target.nodeType===1?r.target:r.target.parentElement)))redo()}).observe(document.body,{childList:true,subtree:true});
+ addEventListener("resize",redo);accent();redo()});
+})();
+</script><!-- </NOTIF> --><script>
+/* Department "Stock requests" page, shared by the department drawings (see SYNC-CONTRACT.md).
+   A self-contained layer: it adds one menu item and its own panel, and leaves the drawing untouched. */
+(()=>{
+const KEY="med.stockRequests",CAT="med.stockCatalogue",NAME="Stock requests";
+const title=document.title, file=location.pathname.split("/").pop();
+const who=(()=>{
+  if(/nurse/i.test(file))return{dept:"Nursing ward",by:"Grace Ndi",role:"Nurse",today:"2026-12-04"};
+  if(/reception/i.test(file))return{dept:"Reception",by:"Claire Mbappe",role:"Receptionist",today:"2026-12-04"};
+  if(/pharmacy/i.test(file))return{dept:"Pharmacy",by:"Pharm. A. Nshome",role:"Pharmacist",today:"2026-12-12"};
+  if(/lab/i.test(file))return{dept:"Laboratory",by:"Marie N. Tchinda",role:"Lab technician",today:"2026-12-12"};
+  if(/cashier/i.test(file)){const r=document.getElementById("cx-role")?.value||V.role||"Cashier";V.role=r;
+    return r==="Billing officer"?{dept:"Billing",by:"Carine Ndam",role:r,today:"2026-12-04"}:r==="Finance manager"?{dept:"Finance",by:"Aline Ngo",role:r,today:"2026-12-04"}:{dept:"Cashier",by:"Brice Talla",role:"Cashier",today:"2026-12-04"}}
+  return{dept:"Outpatients / doctor",by:"Dr. Jean K. Mensah",role:"Physician",today:"2026-12-04"}});
+const V={open:false,view:"list",tab:"All",q:"",pg:1,id:null,cat:"All",find:"",form:null,err:"",role:null};
+
+/* ---------- catalogue ---------- */
+const FALLBACK=[["MED-001","Paracetamol 1 g injection","vial","Medicines",340],["MED-002","Ceftriaxone 1 g injection","vial","Medicines",150],["MED-003","Amoxicillin 500 mg capsule","capsule","Medicines",2600],["MED-004","Sodium chloride 0.9% 500 mL","bag","Medicines",300],["MED-005","Insulin, soluble 10 mL","vial","Medicines",14],
+["CON-001","Syringe 5 mL","piece","Medical consumables",1600],["CON-002","Examination gloves, medium","pair","Medical consumables",400],["CON-003","Gauze compress 10 x 10","piece","Medical consumables",900],["CON-004","IV cannula 20 G","piece","Medical consumables",260],
+["LAB-001","Malaria rapid test","test","Lab reagents",225],["LAB-002","Haematology diluent 20 L","drum","Lab reagents",2],["LAB-003","EDTA tube 4 mL","tube","Lab reagents",1400],["LAB-004","Glucose reagent","bottle","Lab reagents",6],
+["IMG-002","Ultrasound gel 250 mL","bottle","Imaging supplies",4],["LIN-001","Bed sheet, single","piece","Linen",90],["LIN-002","Patient gown","piece","Linen",18],["CLN-001","Chlorine solution 5 L","can","Cleaning",20],["CLN-002","Yellow waste bag","bag","Cleaning",650],
+["STA-001","A4 paper","ream","Stationery",44],["STA-002","Label roll, thermal","roll","Stationery",32],["MNT-001","LED tube 18 W","piece","Maintenance spares",36]].map(([code,name,unit,category,available])=>({code,name,unit,category,available}));
+function json(k){try{const a=JSON.parse(localStorage.getItem(k));return Array.isArray(a)?a:[]}catch(e){return[]}}
+const catalogue=()=>{const c=json(CAT).filter(x=>x&&x.code&&x.name);return c.length?c:FALLBACK};
+const all=()=>json(KEY).filter(r=>r&&r.id);
+const mine=()=>{const d=who().dept;return all().filter(r=>r.dept===d).sort((a,b)=>String(b.at).localeCompare(String(a.at))||String(b.id).localeCompare(String(a.id)))};
+const get=id=>mine().find(r=>r.id===id);
+function save(a){localStorage.setItem(KEY,JSON.stringify(a))}
+const nextId=a=>"REQ-"+String(Math.max(300,...a.map(r=>+String(r.id).replace(/\D/g,"")||0))+1).padStart(4,"0");
+const now=()=>{const d=new Date();return who().today+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const step=(action,note)=>({at:now(),by:who().by,action,note:note||""});
+function change(id,fn){const a=all(),r=a.find(x=>x.id===id);if(!r)return null;r.history=r.history||[];fn(r);save(a);return r}
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date=s=>{if(!s)return"-";const[y,m,d]=s.slice(0,10).split("-");return`${+d} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m-1]} ${y}`};
+const when=s=>date(s)+(s&&s.length>10?", "+s.slice(11,16):"");
+const svg=p=>`<svg class="ds-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z"/>',send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',save:'<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"/>',check:'<path d="m5 12 5 5L20 7"/>',redo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',edit:'<path d="M4 20h4L20 8l-4-4L4 16z"/>',open:'<path d="m9 6 6 6-6 6"/>'};
+const btn=(a,label,icon,cls="",arg="")=>`<button type="button" class="ds-b ${cls}" data-ds="${a}" data-i="${esc(arg)}">${icon?svg(IC[icon]):""}<span>${label}</span></button>`;
+const TONE={Draft:"m",Submitted:"i",Approved:"i",Picking:"w",Issued:"w","Part issued":"w",Received:"ok",Rejected:"d",Cancelled:"m"};
+const pill=s=>`<span class="ds-pill ${TONE[s]||"m"}">${esc(s)}</span>`;
+const prio=p=>`<span class="ds-pill ${p==="Emergency"?"d":p==="Urgent"?"w":"m"}">${esc(p)}</span>`;
+const STATUS=["All","Draft","Submitted","Approved","Picking","Issued","Part issued","Received","Rejected","Cancelled"];
+const canCancel=r=>["Draft","Submitted","Approved"].includes(r.status);
+const due=l=>Math.max(0,(+l.issued||0)-(+l.received||0));
+const canReceive=r=>["Issued","Part issued"].includes(r.status)&&r.lines.some(l=>due(l)>0);
+
+/* ---------- views ---------- */
+function list(){const a=mine(),q=V.q.toLowerCase();
+  const rows=a.filter(r=>(V.tab==="All"||r.status===V.tab)&&(!q||[r.id,r.reason,r.by,r.priority,...r.lines.map(l=>l.name+" "+l.code)].join(" ").toLowerCase().includes(q)));
+  const pages=Math.max(1,Math.ceil(rows.length/10));V.pg=Math.min(V.pg,pages);
+  return`<div class="ds-head"><div><h1>${NAME}</h1><p>${esc(who().dept)} · requests sent to the stock office</p></div><div class="ds-actions">${btn("close","Back to my workspace","back","ds-close")}${btn("new","New request","plus","p")}</div></div>
+  <div class="ds-tabs" role="group" aria-label="Status">${STATUS.map(s=>`<button type="button" class="ds-tab${V.tab===s?" on":""}" data-ds="tab" data-i="${s}" aria-pressed="${V.tab===s}">${s} <b>${s==="All"?a.length:a.filter(r=>r.status===s).length}</b></button>`).join("")}</div>
+  <input class="ds-in ds-search" data-ds-in="q" value="${esc(V.q)}" placeholder="Search number, item or reason" aria-label="Search requests">
+  <div id="ds-rows">${rows.length?`<div class="ds-scroll"><table class="list-rows ds-t"><thead><tr><th>Request</th><th>Items</th><th>Needed by</th><th>Priority</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice((V.pg-1)*10,V.pg*10).map(r=>`<tr><td><b>${esc(r.id)}</b><small>${when(r.at)} · ${esc(r.by)}</small></td><td>${esc(r.lines[0]?.name||"No items")}${r.lines.length>1?`<small>and ${r.lines.length-1} more</small>`:""}</td><td>${date(r.neededBy)}</td><td>${prio(r.priority)}</td><td>${pill(r.status)}</td><td>${btn("view","Open","open","s",r.id)}</td></tr>`).join("")}</tbody></table></div>${pages>1?`<div class="ds-bar">${Array.from({length:pages},(_,i)=>btn("pg",i+1,"",V.pg===i+1?"p s":"s",i+1)).join("")}</div>`:""}`:`<div class="ds-card ds-empty">${a.length?"No request matches this filter.":"No stock requests yet. Use New request to ask the stock office for items."}</div>`}</div>`}
+
+const blank=()=>({id:null,lines:[],neededBy:addDay(who().today,1),priority:"Routine",reason:""});
+function addDay(d,n){const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+function items(){const q=V.find.toLowerCase(),chosen=new Set(V.form.lines.map(l=>l.code));
+  const c=catalogue().filter(i=>(V.cat==="All"||i.category===V.cat)&&(!q||(i.name+" "+i.code).toLowerCase().includes(q)));
+  return c.length?c.map(i=>`<div class="ds-item"><span><b>${esc(i.name)}</b><small>${esc(i.code)} · ${esc(i.unit)}${i.available!=null?` · ${esc(i.available)} in stock`:""}</small></span>${chosen.has(i.code)?`<span class="ds-pill ok">Added</span>`:btn("add","Add","plus","s",i.code)}</div>`).join(""):`<div class="ds-empty">No item matches.</div>`}
+function form(){const f=V.form,cats=["All",...new Set(catalogue().map(i=>i.category))];
+  return`<div class="ds-head"><div><h1>${f.id?"Edit draft "+esc(f.id):"New stock request"}</h1><p>${esc(who().dept)} · ${esc(who().by)}</p></div>${btn("list","Back to requests","back")}</div>
+  ${V.err?`<div class="ds-alert" role="alert">${esc(V.err)}</div>`:""}
+  <div class="ds-two"><section class="ds-card"><h2>Choose items</h2><input class="ds-in" data-ds-in="find" value="${esc(V.find)}" placeholder="Search items" aria-label="Search items">
+  <div class="ds-tabs">${cats.map(c=>`<button type="button" class="ds-tab${V.cat===c?" on":""}" data-ds="cat" data-i="${esc(c)}" aria-pressed="${V.cat===c}">${esc(c)} <b>${c==="All"?catalogue().length:catalogue().filter(i=>i.category===c).length}</b></button>`).join("")}</div><div id="ds-items" class="ds-items">${items()}</div></section>
+  <section class="ds-card"><h2>Request (${f.lines.length})</h2>${f.lines.length?f.lines.map((l,i)=>`<div class="ds-item"><span><b>${esc(l.name)}</b><small>${esc(l.unit)}</small></span><input class="ds-in ds-qty" type="number" min="1" step="1" inputmode="numeric" data-ds-in="qty" data-i="${i}" value="${esc(l.qty)}" aria-label="Quantity of ${esc(l.name)}"><button type="button" class="ds-b s" data-ds="del" data-i="${i}" aria-label="Remove ${esc(l.name)}">${svg(IC.x)}</button></div>`).join(""):`<div class="ds-empty">Add items from the list.</div>`}
+  <label>Needed by<input class="ds-in" type="date" data-ds-in="neededBy" min="${who().today}" value="${esc(f.neededBy)}"></label>
+  <label>Priority<select class="ds-in" data-ds-in="priority">${["Routine","Urgent","Emergency"].map(p=>`<option${f.priority===p?" selected":""}>${p}</option>`).join("")}</select></label>
+  <label>Reason<textarea class="ds-in" rows="3" data-ds-in="reason">${esc(f.reason)}</textarea></label>
+  <div class="ds-bar">${btn("submit","Submit to stock office","send","p")}${btn("draft","Save draft","save")}</div></section></div>`}
+
+function detail(){const r=get(V.id);if(!r){V.view="list";return list()}
+  return`<div class="ds-head"><div><h1>${esc(r.id)} ${pill(r.status)}</h1><p>${esc(r.dept)} · raised by ${esc(r.by)} (${esc(r.role)}) on ${when(r.at)}</p></div>${btn("list","Back to requests","back")}</div>
+  <div class="ds-bar">${r.status==="Draft"?btn("edit","Edit draft","edit","",r.id)+btn("send","Submit","send","p",r.id):""}${canReceive(r)?btn("receive","Confirm receipt","check","p",r.id):""}${btn("again","Reorder","redo","",r.id)}${btn("print","Print","print","",r.id)}${canCancel(r)?btn("cancel","Cancel request","x","d",r.id):""}</div>
+  ${V.err?`<div class="ds-alert" role="alert">${esc(V.err)}</div>`:""}
+  ${V.view==="cancel"?`<section class="ds-card"><h2>Cancel ${esc(r.id)}</h2><label>Why is it cancelled?<textarea class="ds-in" id="ds-why" rows="2"></textarea></label><div class="ds-bar">${btn("docancel","Confirm cancellation","x","d",r.id)}${btn("view","Keep the request","back","",r.id)}</div></section>`:""}
+  ${V.view==="receive"?`<section class="ds-card"><h2>Confirm receipt</h2><p>Count what arrived. If less than issued, give the reason.</p>${r.lines.map((l,i)=>due(l)?`<div class="ds-item"><span><b>${esc(l.name)}</b><small>${due(l)} ${esc(l.unit)} issued, not yet received</small></span><input class="ds-in ds-qty ds-got" type="number" min="0" max="${due(l)}" step="1" data-line="${i}" value="${due(l)}" aria-label="Received quantity of ${esc(l.name)}"></div>`:"").join("")}<label>Reason for short delivery<textarea class="ds-in" id="ds-short" rows="2"></textarea></label><div class="ds-bar">${btn("doreceive","Record receipt","check","p",r.id)}${btn("view","Not yet","back","",r.id)}</div></section>`:""}
+  <section class="ds-card"><div class="ds-facts"><span><small>Needed by</small>${date(r.neededBy)}</span><span><small>Priority</small>${prio(r.priority)}</span><span><small>Reason</small>${esc(r.reason)||"-"}</span></div>
+  <div class="ds-scroll"><table class="list-rows ds-t"><thead><tr><th>Item</th><th>Unit</th><th>Asked</th><th>Approved</th><th>Issued</th><th>Received</th></tr></thead><tbody>${r.lines.map(l=>`<tr><td><b>${esc(l.name)}</b><small>${esc(l.code)}</small></td><td>${esc(l.unit)}</td><td>${esc(l.qty)}</td><td>${l.approved??"-"}</td><td>${+l.issued||0}</td><td>${+l.received||0}</td></tr>`).join("")}</tbody></table></div></section>
+  <section class="ds-card"><h2>Timeline</h2><ol class="ds-line">${(r.history||[]).map(h=>`<li><b>${esc(h.action)}</b><small>${when(h.at)} · ${esc(h.by)}</small>${h.note?`<p>${esc(h.note)}</p>`:""}</li>`).join("")}</ol></section>`}
+
+function sheet(){const r=get(V.id);if(!r){V.view="list";return list()}
+  return`<div class="ds-bar ds-noprint">${btn("view","Back","back","",r.id)}${btn("doprint","Print","print","p")}</div>
+  <article class="ds-sheet"><header><b>Padre Pio Hospital</b><span>Douala, Cameroon · Medicuria</span></header>
+  <h1>Demande de stock / Stock request</h1>
+  <div class="ds-facts"><span><small>N° / Number</small>${esc(r.id)}</span><span><small>Service / Department</small>${esc(r.dept)}</span><span><small>Demandeur / Requested by</small>${esc(r.by)}, ${esc(r.role)}</span><span><small>Date</small>${when(r.at)}</span><span><small>Pour le / Needed by</small>${date(r.neededBy)}</span><span><small>Priorité / Priority</small>${esc(r.priority)}</span><span><small>Statut / Status</small>${esc(r.status)}</span></div>
+  <p><b>Motif / Reason:</b> ${esc(r.reason)||"-"}</p>
+  <table class="ds-t"><thead><tr><th>Code</th><th>Article / Item</th><th>Unité / Unit</th><th>Demandé / Asked</th><th>Servi / Issued</th><th>Reçu / Received</th></tr></thead><tbody>${r.lines.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${esc(l.unit)}</td><td>${esc(l.qty)}</td><td>${+l.issued||0}</td><td>${+l.received||0}</td></tr>`).join("")}</tbody></table>
+  <div class="ds-sign"><span>Demandeur / Requester</span><span>Magasinier / Storekeeper</span><span>Réceptionnaire / Received by</span></div><footer>SAMPLE · made-up data</footer></article>`}
+
+/* ---------- shell ---------- */
+let root,fab;
+function render(){if(!root)return;root.hidden=!V.open;if(!V.open){place();return}
+  const y=root.scrollTop,key=V.view+V.id;
+  root.innerHTML=`<div class="ds-page">${V.view==="list"?list():V.view==="form"?form():V.view==="print"?sheet():detail()}</div>`;
+  root.scrollTop=root.dataset.k===key?y:0;root.dataset.k=key;place()}
+function sideButton(){return[...document.querySelectorAll("#app button.nav:not([data-ds])")]}
+/* sits beside the drawing's own sidebar and under its header; full screen on a phone */
+function place(){if(!root)return;const app=document.getElementById("app"),navs=sideButton().filter(b=>b.getBoundingClientRect().width>0);
+  const s=app&&app.offsetWidth?app.getBoundingClientRect().width/app.offsetWidth:1,wide=innerWidth>=900&&navs.length&&!app.classList.contains("narrow");
+  const [w,h]=/pharmacy/i.test(file)?[258,89]:/lab/i.test(file)?[185,document.querySelector("#app .top")?.offsetHeight||68]:[254,68];
+  root.style.left=(wide?w*s:0)+"px";root.style.top=(wide?h*s:0)+"px";root.classList.toggle("phone",!wide);
+  root.classList.toggle("nobar",!wide&&!app.classList.contains("narrow"));
+  if(fab)fab.hidden=V.open||!(innerWidth<900&&!app.classList.contains("narrow"))||!!document.getElementById("gate")}
+/* the drawings redraw their whole screen, so the menu item is put back after every redraw */
+function menu(){const navs=sideButton(),app=document.getElementById("app");
+  if(navs.length&&!app.querySelector("button.nav[data-ds]")){
+    const pick=navs.filter(b=>b.dataset.p),last=pick.reduce((a,b)=>b.offsetTop>=a.offsetTop?b:a,pick[0]);
+    if(last){const b=last.cloneNode(false);b.removeAttribute("data-p");b.removeAttribute("aria-label");b.dataset.ds="open";b.className="nav";b.innerHTML=(/pharmacy/i.test(file)?'<i class="ti ti-package" aria-hidden="true"></i>':svg(IC.box))+`<span>${NAME}</span>`;
+      last.after(b);
+      if(last.style.top||getComputedStyle(last).position==="absolute"){const top=last.offsetTop+last.offsetHeight+2,room=app.offsetHeight&&!/reception/i.test(file)?941-top:99;b.style.top=top+"px";if(room<last.offsetHeight&&room>20){b.style.height=room+"px";b.style.minHeight="0"}}}}
+  const m=document.getElementById("mmenu");
+  if(m&&!m.querySelector("[data-ds]")&&m.querySelector("button")){const b=document.createElement("button");b.type="button";b.dataset.ds="open";b.innerHTML=svg(IC.box)+NAME;m.append(b)}
+  const on=app.querySelector("button.nav[data-ds]");
+  if(on){if(V.open){sideButton().forEach(x=>x.classList.contains("on")&&(x.classList.remove("on"),x.dataset.dsWas="1"));on.classList.add("on")}
+    else{on.classList.remove("on");app.querySelectorAll("[data-ds-was]").forEach(x=>{x.classList.add("on");delete x.dataset.dsWas})}}
+  place()}
+function go(view,id){V.view=view;if(id!==undefined)V.id=id;V.err="";render()}
+function shut(){V.open=false;V.view="list";render();menu()}
+
+function commit(submit){const f=V.form,bad=f.lines.find(l=>!(Number.isInteger(+l.qty)&&+l.qty>0));
+  V.err=!f.lines.length?"Add at least one item.":bad?`Enter a whole quantity above zero for ${bad.name}.`:!f.neededBy||f.neededBy<who().today?"Choose a needed-by date from today.":submit&&!f.reason.trim()?"Give the reason for this request.":"";
+  if(V.err)return render();
+  const a=all(),w=who();let r=f.id&&a.find(x=>x.id===f.id&&x.status==="Draft");
+  if(f.id&&!r){V.err="This draft is no longer open for changes.";return render()}
+  if(!r){r={id:nextId(a),dept:w.dept,by:w.by,role:w.role,at:now(),history:[step("Created","")]};a.push(r)}
+  Object.assign(r,{neededBy:f.neededBy,priority:f.priority,reason:f.reason.trim(),status:submit?"Submitted":"Draft",lines:f.lines.map(l=>({code:l.code,name:l.name,unit:l.unit,qty:+l.qty,approved:null,issued:0,received:0}))});
+  r.history.push(step(submit?"Submitted":"Draft saved",""));save(a);V.form=null;go("detail",r.id)}
+
+const ACT={
+  close(){shut()},
+  open(){V.open=true;V.view="list";V.tab="All";V.q="";V.pg=1;V.err="";const m=document.getElementById("mmenu");if(m)m.style.display="none";render();menu()},
+  list(){go("list",null)},view(id){go("detail",id)},tab(s){V.tab=s;V.pg=1;render()},pg(n){V.pg=+n;render()},
+  new(){V.form=blank();V.cat="All";V.find="";go("form",null)},
+  cat(c){V.cat=c;render()},
+  add(code){const i=catalogue().find(x=>x.code===code);if(i&&!V.form.lines.some(l=>l.code===code))V.form.lines.push({code:i.code,name:i.name,unit:i.unit,qty:1});V.err="";render()},
+  del(i){V.form.lines.splice(+i,1);render()},
+  draft(){commit(false)},submit(){commit(true)},
+  edit(id){const r=get(id);if(r?.status!=="Draft")return go("detail",id);V.form={id,lines:r.lines.map(l=>({...l})),neededBy:r.neededBy,priority:r.priority,reason:r.reason};V.cat="All";V.find="";go("form",id)},
+  send(id){ACT.edit(id);if(V.view==="form")commit(true)},
+  again(id){const r=get(id);V.form={...blank(),lines:r.lines.map(l=>({code:l.code,name:l.name,unit:l.unit,qty:l.qty})),priority:r.priority,reason:r.reason};V.cat="All";V.find="";go("form",null)},
+  cancel(id){go("cancel",id)},
+  docancel(id){const why=document.getElementById("ds-why").value.trim();if(!why){V.err="Give the reason for cancelling.";return render()}
+    const r=get(id);if(!r||!canCancel(r)){V.err="The stock office has already started on this request. It can no longer be cancelled.";return go("detail",id)}
+    change(id,r=>{r.status="Cancelled";r.history.push(step("Cancelled",why))});go("detail",id)},
+  receive(id){go("receive",id)},
+  doreceive(id){const inputs=[...root.querySelectorAll(".ds-got")],why=document.getElementById("ds-short").value.trim(),r=get(id);
+    if(!r||!canReceive(r))return go("detail",id);
+    const got=inputs.map(e=>({i:+e.dataset.line,n:e.value===""?NaN:+e.value,max:due(r.lines[+e.dataset.line])}));
+    const fail=m=>{const x=root.querySelector("#ds-err")||document.getElementById("ds-short").parentElement.insertAdjacentElement("beforebegin",Object.assign(document.createElement("div"),{id:"ds-err",className:"ds-alert"}));x.setAttribute("role","alert");x.textContent=m};
+    if(got.some(g=>!Number.isInteger(g.n)||g.n<0||g.n>g.max))return fail("Enter a whole number from zero up to the quantity issued.");
+    const short=got.some(g=>g.n<g.max);if(short&&!why)return fail("Give the reason for the short delivery.");
+    change(id,r=>{got.forEach(g=>r.lines[g.i].received=(+r.lines[g.i].received||0)+g.n);
+      const waiting=r.status==="Part issued"&&r.lines.some(l=>(+l.issued||0)<+(l.approved??l.qty));
+      r.status=waiting?"Part issued":"Received";
+      r.history.push(step(short?"Short delivery received":"Receipt confirmed",short?why:""))});go("detail",id)},
+  print(id){go("print",id)},
+  doprint(){document.body.classList.add("ds-printing");window.print();document.body.classList.remove("ds-printing")}
+};
+
+/* registered in <head>, so these run before the drawing's own handlers */
+const ours=t=>t?.closest&&(t.closest("#ds-root,#ds-fab")||t.closest("[data-ds]"));
+addEventListener("click",e=>{const t=e.target;
+  if(ours(t)){e.stopImmediatePropagation();const b=t.closest("[data-ds]");if(b)ACT[b.dataset.ds]?.(b.dataset.i);return}
+  /* any other button of the drawing leaves this page, so nothing opens hidden behind it */
+  if(V.open&&t.closest?.("button,a")&&!t.closest("#mbar [data-menu]")&&!t.closest("#gate"))shut()},true);
+for(const type of ["input","change"])addEventListener(type,e=>{const t=e.target;
+  if(t.id==="cx-role"){setTimeout(()=>{V.role=t.value;if(V.open)shut()});return}
+  if(!ours(t))return;e.stopImmediatePropagation();const k=t.dataset.dsIn;if(!k)return;
+  if(k==="q"){V.q=t.value;V.pg=1;const d=document.createElement("div");d.innerHTML=list();root.querySelector("#ds-rows").replaceWith(d.querySelector("#ds-rows"))}
+  else if(k==="find"){V.find=t.value;root.querySelector("#ds-items").innerHTML=items()}
+  else if(k==="qty")V.form.lines[+t.dataset.i].qty=t.value;
+  else V.form[k]=t.value},true);
+addEventListener("focusin",e=>{if(V.open&&e.target.matches?.("#app input"))shut()},true);
+for(const type of ["keydown","keyup","keypress","focusin"])addEventListener(type,e=>{if(ours(e.target))e.stopImmediatePropagation()},true);
+/* the stock office writes from another tab */
+addEventListener("storage",e=>{if(V.open&&(e.key===KEY||e.key===CAT||e.key===null)&&(V.view==="list"||V.view==="detail"))render()});
+addEventListener("DOMContentLoaded",()=>{
+  root=Object.assign(document.createElement("main"),{id:"ds-root",hidden:true});root.setAttribute("aria-label",NAME);
+  fab=Object.assign(document.createElement("button"),{id:"ds-fab",type:"button",hidden:true});fab.dataset.ds="open";fab.innerHTML=(/pharmacy/i.test(file)?'<i class="ti ti-package" aria-hidden="true"></i>':svg(IC.box))+`<span>${NAME}</span>`;
+  document.body.append(root,fab);
+  let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(menu,0)}).observe(document.body,{childList:true,subtree:true});
+  addEventListener("resize",()=>setTimeout(menu,0));menu()});
+})();
+</script><!-- </DEPTSTOCK> --></head><body>
+<div id="app"></div><button id="mark" class="chip">Hide "new" labels</button>
+<script>
+const S={p:"Dashboard",f:"All",q:"",mini:false,bench:"All",rtab:"To validate",ctab:"Tests",rep:"Today",sec:false};
+const I=n=>`<i class="ti ti-${n}" aria-hidden="true"></i>`;
+const N=`<span class="new">new</span>`;
+// stage: 0 requested 1 to collect 2 collected 3 received 4 result entered 5 validated 6 released; rej = rejected
+const T=["Requested","To collect","Collected","Received","Entered","Validated","Released"],TC=["mute","warn","info","info","warn","ok","ok"];
+const Q=[
+["08:12","AT","Alice T. Mbarga","001","FBC, CRP","Urgent",3,"Blood (EDTA)","","Female, 32"],
+["08:25","JN","Jean N. Kaya","002","RBS, HbA1c","Routine",4,"Blood (fluoride)","5.6","Male, 54"],
+["08:47","LM","Lucie M. Tchinda","003","LFT, U&E","Routine",3,"Serum","","Female, 41"],
+["09:03","PT","Patrick T. Ewane","004","Malaria, FBC","Urgent",2,"Blood (EDTA)","","Male, 27"],
+["09:18","SM","Sandra M. Ebong","005","HIV, CD4","STAT",4,"Blood (EDTA)","Non-reactive","Female, 36"],
+["09:26","EN","Eric N. Fotso","006","Urinalysis","Routine",1,"Urine","","Male, 45"],
+["09:31","GA","Grace A. Njoya","007","Haemoglobin","STAT",1,"Blood (EDTA)","","Female, 29"],
+["09:40","BK","Bernard K. Atangana","008","Creatinine","Urgent",0,"Serum","","Male, 63"],
+["07:50","MK","Mireille K. Onana","009","Potassium","Urgent",5,"Serum","6.8","Female, 58"],
+["07:35","DF","Daniel F. Biya","010","FBC","Routine",6,"Blood (EDTA)","Normal","Male, 19"]].map(r=>({t:r[0],av:r[1],n:r[2],id:"P-20261212-"+r[3],tests:r[4],pr:r[5],st:r[6],sp:r[7],res:r[8],who:r[9],rej:false}));
+const EQ=[["device-desktop-analytics","Hematology analyzer","Online","Normal"],["flask","Biochemistry analyzer","Online","Normal"],["test-pipe","Immunoassay analyzer","In use","Busy"],["dna-2","PCR machine","Online","Normal"],["microscope","Microscope","Online","Normal"],["fridge","Refrigerator (2–8°C)","Online","4.2°C"]];
+const RG=[["CRP kit","CR-2231","2 tests","Low","03/2027"],["Malaria RDT","MR-118","14 tests","Low","02/2027"],["Glucose reagent","GL-902","310 tests","OK","11/2027"],["HIV test strips","HV-77","180 tests","OK","01/2027"],["EDTA tubes","ET-550","40 units","Low","09/2028"],["Liver panel reagent","LF-014","120 tests","Expiring","28/12/2026"],["Urine strips","US-31","0 usable","Expired","30/11/2026"]];
+const CAT=[["FBC","Full blood count","Blood (EDTA)","Hematology","4 000","2 h"],["CRP","C-reactive protein","Serum","Biochemistry","5 000","3 h"],["RBS","Random blood sugar","Blood (fluoride)","Biochemistry","1 500","1 h"],["HbA1c","Glycated haemoglobin","Blood (EDTA)","Biochemistry","8 000","24 h"],["LFT","Liver function tests","Serum","Biochemistry","12 000","4 h"],["MAL","Malaria test","Blood (EDTA)","Parasitology","2 000","1 h"],["HIV","HIV screening","Blood (EDTA)","Serology","Free","1 h"],["UA","Urinalysis","Urine","Microscopy","2 500","2 h"]];
+const AL=[["alert-triangle","#B42318","STAT samples waiting","Need immediate attention","10:05","Worklist"],["alert-triangle","#B98900","2 samples past time","Check the worklist","09:57","Worklist"],["shield-check","#0B4AA2","Quality control due today","Run the daily control","08:30","Quality Control"],["package","#C2620E","Reagent low: CRP kit","2 tests remaining","08:12","Reagents & Inventory"],["tool","#0B4AA2","Maintenance today","Biochemistry analyzer, 14:00","07:45","Equipment"]];
+const NAV=[["Dashboard","home"],["Samples","test-pipe"],["Worklist","list-details"],["Results","file-text"],["Patients","user"],["Test Catalog","flask"],["Quality Control","shield-check"],["Equipment","device-desktop"],["Reagents & Inventory","package"],["Reports","chart-bar"],["Team & Tasks","users-group"],["Settings","settings"]];
+const av=q=>`<span class="av">${q.av}</span>`;
+const prio=p=>`<span class="pill ${p}"><span class="dot"></span>${p}</span>`;
+const stage=q=>q.rej?`<span class="pill bad">Rejected</span>`:`<span class="pill ${TC[q.st]}">${T[q.st]}</span>`;
+const count=f=>Q.filter(f).length;
+const open=()=>Q.filter(q=>q.st<6&&!q.rej);
+// ---- lab Major (head technician): tasks and timetable for the technicians of the laboratory
+const STAFF=["Marie N. Tchinda","Joseph A. Fon","Brenda K. Ndi","Samuel E. Mbah"];
+const SH={M:["07:00–15:00","ok"],A:["14:00–22:00","info"],N:["22:00–07:00","warn"],Off:["Day off","mute"],Leave:["Leave","bad"]};
+const DAYS=["Mon 7","Tue 8","Wed 9","Thu 10","Fri 11","Sat 12","Sun 13"];
+const ROTA=[["M","M","M","M","M","M","Off"],["A","A","A","Off","A","A","A"],["N","N","Off","Off","M","A","M"],["M","Off","Leave","Leave","N","N","N"]];
+const TASKS=[["Run daily control, biochemistry analyzer",1,"07:55","Done","Routine"],["Haematology bench, morning",0,"15:00","In progress","Routine"],["Collect STAT samples on the wards",2,"10:30","Assigned","STAT"],["Stock count, reagents",3,"14:00","Assigned","Routine"],["Biochemistry maintenance with technician",-1,"14:00","Not assigned","Urgent"]];
+const NAVX=0;
+const NEXT=["Accept","Collect","Receive","Enter result","Validate","Release","View report"];
+const nextBtn=(q,i,p)=>`<button class="chip ${p?"p":""}" data-s="${i}">${q.rej?"Collect again":NEXT[q.st]}</button>`;
+const flagged=q=>q.res==="6.8"?'<span class="red">6.8 mmol/L · Critical high</span>':q.res?(q.res==="5.6"?"5.6 mmol/L":q.res):"—";
+
+function side(){return `<div class="side"><button class="nav" data-mini aria-label="Menu" style="height:62px">${I("menu-2")}</button>
+${NAV.map(([n,i])=>`<button class="nav ${S.p===n?"on":""}" data-p="${n}" aria-label="${n}">${I(i)}<span>${n}</span></button>`).join("")}
+<div style="border-top:1px solid #1F5378;margin:14px 20px 0;padding-top:20px;text-align:center;font-size:40px;color:#7FB2D4">${I("microscope")}</div></div>`}
+function head0(){return `<div class="top"></div>
+<div class="a f" style="left:214px;top:14px;gap:10px"><span class="f" style="justify-content:center;width:60px;height:60px;border-radius:50%;background:#073656;color:#fff;font-size:34px">${I("microscope")}</span><span style="white-space:nowrap"><b style="font-size:25px;color:#073656;letter-spacing:-.3px">MEDICURIA <span style="color:#1F6F94">LAB</span></b><br><span class="g" style="font-size:12.5px">Padre Pio Hospital</span></span></div>
+<div class="a f" style="left:577px;top:24px;width:537px;height:44px;border:1px solid #CBD2D5;border-radius:8px;background:#F3F5F7;padding:0 14px;gap:12px"><span class="blue" style="font-size:22px">${I("search")}</span><input id="q" value="${S.q}" placeholder="Search patient, sample, test, or barcode..." aria-label="Search" style="flex:1;border:0;background:none;font-size:13.5px;outline:0"><button data-w="scan" aria-label="Scan barcode" style="font-size:24px;width:32px;height:32px">${I("qrcode")}</button></div>
+<button class="a" data-w="notes" aria-label="5 notifications" style="left:1156px;top:28px;font-size:30px;width:36px;height:36px">${I("bell")}<b style="position:absolute;left:20px;top:-4px;background:#B42318;color:#fff;border-radius:9px;font-size:11px;padding:0 5px">5</b></button>
+<button class="a f" data-w="me" style="left:1220px;top:20px;gap:12px"><span class="av" style="width:50px;height:50px;font-size:15px;background:#073656;color:#fff">MT</span><span style="font-size:13px;font-weight:600;width:130px">Marie N. Tchinda<br><span class="g" style="font-weight:400;font-size:12px">Lab technician</span></span>${I("chevron-down")}</button>`}
+
+function kpi(x,icon,bg,fg,title,n,trend,sub,go,bad){return `<button class="card" data-p="${go}" style="left:${x}px;top:105px;width:218px;height:121px"><span class="a f" style="justify-content:center;left:15px;top:14px;width:62px;height:62px;border-radius:50%;background:${bg};color:${fg};font-size:32px">${I(icon)}</span><span class="a" style="left:93px;top:17px;font-size:12.5px;font-weight:600;white-space:nowrap">${title}</span><b class="a" style="left:93px;top:40px;font-size:31px">${n}</b><span class="a" style="left:142px;top:52px;font-size:12px;font-weight:700;white-space:nowrap;color:${bad?"#B42318":"#166534"}">${I("arrow-up-right")} ${trend.replace(N,"")}</span><span class="a g" style="left:93px;top:88px;font-size:12px">${sub}${trend.includes("new")?" · trend"+N:""}</span></button>`}
+const QA=[["barcode","Register Sample","register"],["qrcode","Scan Barcode","scan"],["list-details","View Worklist","p:Worklist"],["file-text","Enter Results","enter"],["circle-check","Validate Results","validate"],["printer","Print Report","print"],["chart-line","Manage QC","p:Quality Control"],["search","Patient Search","p:Patients"]];
+const head=(t,go,x=16)=>`<b class="a h" style="left:${x}px;top:13px">${t}</b>${go?`<button class="a link" data-p="${go}" style="right:14px;top:7px">View All</button>`:""}`;
+
+function dash(){
+const list=open().filter(q=>(S.f==="All"||q.pr===S.f)&&(q.n+q.id+q.tests).toLowerCase().includes(S.q.toLowerCase()));
+const c=[["Released",count(q=>q.st===6),"#166534"],["In progress",count(q=>q.st===3||q.st===4),"#0B4AA2"],["Pending",count(q=>q.st<3&&!q.rej),"#D9A400"],["Validated",count(q=>q.st===5),"#1F6F94"],["Rejected",count(q=>q.rej),"#B42318"]];
+const tot=Q.length;let a=0;const ring=c.map(([,n,col])=>{const s=a;a+=n/tot*100;return `${col} ${s}% ${a}%`}).join(",");
+return `<div class="card" style="left:203px;top:105px;width:298px;height:121px;background:#E8F0FE;border-color:#E8F0FE;padding:13px 26px"><div style="font-size:15px">Welcome back,</div><div style="font-size:27px;font-weight:800;white-space:nowrap;line-height:1.25">Marie N. Tchinda</div><div class="g" style="font-size:12.5px">Lab technician &nbsp;|&nbsp; Central laboratory</div><div class="g" style="font-size:12.5px;margin-top:6px">${I("calendar")} Saturday, 12 December 2026</div></div>
+${kpi(505,"file-text","#E8F0FE","#0B4AA2","Samples received",count(q=>q.st>=3),"+14%"+N,"Today","Samples")}
+${kpi(731,"flask","#E8F5EC","#166534","Tests in progress",count(q=>q.st===3||q.st===4),"+6%"+N,"Active","Worklist")}
+${kpi(967,"checkbox","#F1E9FE","#5B21B6","Results validated",count(q=>q.st>=5),"+20%"+N,"Today","Results")}
+${kpi(1203,"clock","#FFF4D6","#C2620E","Pending (time)",count(q=>q.st<4),"2 late"+N,"Since receipt","Worklist",true)}
+<div class="card" style="left:203px;top:240px;width:1242px;height:127px">${head("Quick Actions")}
+${QA.map(([i,n,w],k)=>`<button class="a" ${w.startsWith("p:")?`data-p="${w.slice(2)}"`:`data-w="${w}"`} style="left:${14+k*152}px;top:35px;width:141px;height:78px;border:1px solid #D9E0E7;border-radius:7px;background:#F8FAFC;text-align:center;font-size:12.5px;font-weight:600"><span class="blue" style="display:block;font-size:31px">${I(i)}</span>${n}${k===1||k===6?N:""}</button>`).join("")}</div>
+<div class="card" style="left:203px;top:380px;width:602px;height:278px">${head("Today's sample queue <span style='font-weight:400'>("+open().length+")</span>","Samples")}
+<div class="a" style="left:16px;top:38px;display:flex;gap:8px">${["All","Routine","Urgent","STAT"].map(f=>`<button class="chip ${S.f===f?"on":""}" data-f="${f}">${f==="Urgent"||f==="STAT"?`<span class="dot" style="color:${f==="STAT"?"#5B21B6":"#B42318"}"></span>`:""}${f} (${f==="All"?open().length:open().filter(q=>q.pr===f).length})</button>`).join("")}</div>
+<div class="a" style="left:12px;right:12px;top:78px;height:192px;overflow:auto"><table class="rows"><colgroup><col style="width:50px"><col style="width:145px"><col><col style="width:90px"><col style="width:88px"><col style="width:110px"></colgroup><tr><th>Time</th><th>Patient</th><th>Test(s)</th><th>Priority</th><th>Status</th><th>Next step</th></tr>
+${list.map(q=>{const i=Q.indexOf(q);return `<tr><td>${q.t}</td><td><button class="f" data-w="pat" data-i="${i}" style="gap:6px">${av(q)}<span style="font-weight:600">${q.n}<br><span class="g" style="font-weight:400;font-size:10.5px">${q.id}</span></span></button></td><td title="${q.tests}">${q.tests}</td><td>${prio(q.pr)}</td><td>${stage(q)}</td><td>${nextBtn(q,i)}</td></tr>`}).join("")||`<tr><td colspan="6" class="g">No sample matches.</td></tr>`}</table></div></div>
+<div class="card" style="left:819px;top:380px;width:302px;height:278px">${head("Today's workload","Reports")}
+<div class="a f" style="justify-content:center;left:14px;top:74px;width:140px;height:140px;border-radius:50%;background:conic-gradient(${ring})"><span style="width:100px;height:100px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:26px">${tot}</b><span class="g" style="font-size:12px">Samples</span></span></div>
+<div class="a" style="left:168px;top:64px;width:118px;font-size:12px">${c.map(([n,v,col])=>`<div class="f" style="gap:7px;height:30px"><span class="dot" style="color:${col}"></span><span class="g" style="flex:1">${n}</span><b>${v}</b></div>`).join("")}</div></div>
+<div class="card" style="left:1134px;top:380px;width:311px;height:278px">${head("Equipment status"+N,"Equipment")}
+<div class="a" style="left:12px;right:12px;top:44px">${EQ.map((e,i)=>`<button data-w="eq" data-i="${i}" class="f" style="width:100%;height:38px;gap:7px;font-size:11.5px"><span class="blue" style="font-size:22px">${I(e[0])}</span><span style="flex:1;font-weight:500">${e[1]}</span><span class="dot" style="color:${e[2]==="In use"?"#D9A400":"#166534"}"></span><span class="pill ${e[3]==="Busy"?"bad":"ok"}">${e[3]}</span></button>`).join("")}</div></div>
+<div class="card" style="left:203px;top:672px;width:602px;height:237px">${head("Recent results","Results")}
+<div class="a" style="left:12px;right:12px;top:40px"><table class="rows"><colgroup><col style="width:46px"><col style="width:160px"><col style="width:96px"><col><col style="width:90px"><col style="width:74px"></colgroup><tr><th>Time</th><th>Patient</th><th>Test(s)</th><th>Result</th><th>Status</th><th></th></tr>
+${Q.map((q,i)=>[q,i]).filter(([q])=>q.st>=4&&!q.rej).slice(0,5).map(([q,i])=>`<tr><td>${q.t}</td><td><span class="f" style="gap:6px">${av(q)}${q.n}</span></td><td>${q.tests}</td><td>${flagged(q)}</td><td>${stage(q)}</td><td><button class="link" data-s="${i}">Open</button></td></tr>`).join("")}</table></div></div>
+<div class="card" style="left:819px;top:672px;width:268px;height:237px">${head("Stock & reagents","Reagents & Inventory")}
+<div class="a" style="left:16px;right:16px;top:44px">${[["flask","#0B4AA2","Reagents in stock",RG.filter(r=>r[3]==="OK").length],["alert-triangle","#C2620E","Low stock",RG.filter(r=>r[3]==="Low").length],["calendar-x","#B42318","Expired",1],["calendar-time","#B98900","Expiring within 30 days",1]].map(([i,c,n,v])=>`<button class="f" data-p="Reagents & Inventory" style="width:100%;height:46px;gap:12px;border-bottom:1px solid #EDF1F5"><span class="f" style="justify-content:center;width:34px;height:34px;border-radius:7px;background:${c};color:#fff;font-size:20px">${I(i)}</span><span style="flex:1;font-size:12.5px;font-weight:600">${n}</span><b style="font-size:17px">${v}</b></button>`).join("")}</div></div>
+<div class="card" style="left:1100px;top:672px;width:345px;height:237px">${head("Alerts & notifications","")}<button class="a link" data-w="notes" style="right:14px;top:7px">View All</button>
+<div class="a" style="left:14px;right:14px;top:44px">${AL.map(([i,c,t,s,h,go])=>`<button class="f" data-p="${go}" style="width:100%;height:38px;gap:10px"><span class="f" style="justify-content:center;width:28px;height:28px;border-radius:7px;background:${c};color:#fff;font-size:17px">${I(i)}</span><span style="flex:1;font-size:12px;font-weight:600">${t}<br><span class="g" style="font-weight:400;font-size:11px">${s}</span></span><span class="g" style="font-size:11px">${h}</span></button>`).join("")}</div></div>`}
+
+const page=(t,sub,body)=>`<div class="page"><h2>${t}</h2><div class="sub">${sub}</div>${body}</div>`;
+const tabs=(key,list)=>`<div class="bar">${list.map(([n,c])=>`<button class="chip ${S[key]===n?"on":""}" data-k="${key}" data-v="${n}">${n}${c===undefined?"":` (${c})`}</button>`).join("")}</div>`;
+const tiles=a=>`<div class="tiles">${a.map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>`;
+const row=(cols,cells)=>`<div class="row" style="grid-template-columns:${cols}">${cells.map(c=>`<div>${c}</div>`).join("")}</div>`;
+const who=q=>`<button class="f" data-w="pat" data-i="${Q.indexOf(q)}" style="gap:9px">${av(q)}<span><b>${q.n}</b><small>${q.id} · ${q.who}</small></span></button>`;
+const sample=q=>row("250px 1fr 100px 120px 190px",[who(q),`<b>${q.tests}</b><small>${q.sp} · requested ${q.t}</small>`,prio(q.pr),stage(q),`${nextBtn(q,Q.indexOf(q),true)} ${q.st===2?`<button class="chip" data-w="reject" data-i="${Q.indexOf(q)}">Reject</button>`:""}`]);
+
+const PAGES={
+"Samples":()=>{const G={All:q=>q.st<3||q.rej,"New requests":q=>q.st===0,"To collect":q=>q.st===1||q.rej,"To receive":q=>q.st===2&&!q.rej,Received:q=>q.st>=3};S.stab=S.stab||"All";const l=Q.filter(G[S.stab]);
+return page("Samples","From the doctor's request to the sample arriving on the bench.",`<div class="bar">${Object.keys(G).map(n=>`<button class="chip ${S.stab===n?"on":""}" data-k="stab" data-v="${n}">${n} (${count(G[n])})</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="scan">${I("qrcode")}Scan${N}</button><button class="chip p" data-w="register">${I("plus")}Register sample</button></div>${flow(1)}${l.map(sample).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Worklist":()=>{const G={All:q=>q.st===3||q.st===4,"To enter":q=>q.st===3,"To validate":q=>q.st===4,"STAT and urgent":q=>(q.st===3||q.st===4)&&q.pr!=="Routine"};const l=Q.filter(q=>G[S.bench](q)&&!q.rej).sort((a,b)=>["STAT","Urgent","Routine"].indexOf(a.pr)-["STAT","Urgent","Routine"].indexOf(b.pr));
+return page("Bench worklist","Samples on the bench, STAT first, then longest waiting.",`<div class="bar">${Object.keys(G).map(n=>`<button class="chip ${S.bench===n?"on":""}" data-k="bench" data-v="${n}">${n} (${count(q=>G[n](q)&&!q.rej)})</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print worklist${N}</button></div>${flow(3)}${l.map(sample).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Results":()=>{const G={"To validate":q=>q.st===4,"To release":q=>q.st===5,Released:q=>q.st===6,Critical:q=>q.res==="6.8"};const l=Q.filter(G[S.rtab]);
+return page("Results","Validate, release, call critical values and correct a report.",`${tabs("rtab",Object.keys(G).map(n=>[n,count(G[n])]))}${S.rtab==="Critical"?`<div class="w r">${I("phone")}<span>A critical result must be told to the requesting doctor and acknowledged.</span></div>`:""}${flow(4)}
+${l.map(q=>{const i=Q.indexOf(q);return row("250px 1fr 180px 130px 260px",[who(q),`<b>${q.tests}</b><small>${q.sp}</small>`,flagged(q),stage(q),`${nextBtn(q,i,true)} ${q.res==="6.8"?`<button class="chip" data-w="crit" data-i="${i}">Call doctor</button>`:""} ${q.st===6?`<button class="chip" data-w="amend" data-i="${i}">Correct</button>`:""} <button class="chip" data-w="rep" data-i="${i}">Preview</button>`])}).join("")||"<p class='g'>Nothing here.</p>"}`)},
+"Patients":()=>page("Patients","Find a patient to see their requests, samples and results.",`<div class="bar"><input id="q2" class="in" style="width:420px" placeholder="Name or patient number" value="${S.q}"></div>${Q.filter(q=>(q.n+q.id).toLowerCase().includes(S.q.toLowerCase())).map(q=>row("280px 1fr 120px 200px",[who(q),`<b>${q.tests}</b><small>Today ${q.t}</small>`,stage(q),`<button class="chip" data-w="pat" data-i="${Q.indexOf(q)}">Open history</button>`])).join("")}`),
+"Test Catalog":()=>page("Test catalog","Tests the laboratory offers, the sample needed, price and expected time.",`${tabs("ctab",[["Tests",CAT.length],["Sample types"],["Reference ranges"]])}
+${S.ctab==="Tests"?`<div class="bar"><span style="flex:1"></span><button class="chip p" data-w="test">${I("plus")}Add test</button></div>${CAT.map(c=>row("80px 1fr 170px 140px 110px 90px 90px",[`<b>${c[0]}</b>`,c[1],c[2],c[3],c[4]+(c[4]==="Free"?"":" FCFA"),c[5]+N,`<button class="chip" data-w="test">Edit</button>`])).join("")}`:S.ctab==="Sample types"?[["Blood (EDTA)","Purple tube","3 mL"],["Serum","Red tube","5 mL"],["Blood (fluoride)","Grey tube","2 mL"],["Urine","Sterile cup","20 mL"]].map(c=>row("1fr 1fr 100px 90px",[`<b>${c[0]}</b>`,c[1],c[2],`<button class="chip" data-w="test">Edit</button>`])).join(""):[["Haemoglobin","Female 12.0–16.0 · Male 13.0–17.0 g/dL","Below 7.0"],["Potassium","3.5–5.1 mmol/L","Above 6.5"],["Random glucose","3.9–7.8 mmol/L","Below 2.5 or above 25"]].map(c=>row("220px 1fr 220px 90px",[`<b>${c[0]}</b>`,c[1],`Critical: ${c[2]}`,`<button class="chip" data-w="test">Edit</button>`])).join("")}`),
+"Quality Control":()=>page("Quality control"+N,"Run the daily controls before patient samples; a failed control stops that analyzer.",`${tiles([["4 of 5","Controls run today"],["1","Due now"],["0","Failed today"],["2","Warnings this week"]])}
+${[["Hematology analyzer","Level 1 and 2","07:40","Passed","ok"],["Biochemistry analyzer","Glucose, creatinine","07:55","Passed","ok"],["Immunoassay analyzer","HIV positive / negative","08:05","Passed","ok"],["PCR machine","Extraction control","08:20","Passed","ok"],["Microscope","Malaria slide check","—","Due","warn"]].map(c=>row("240px 1fr 100px 100px 220px",[`<b>${c[0]}</b>`,c[1],c[2],`<span class="pill ${c[4]}">${c[3]}</span>`,`<button class="chip p" data-w="qc">Record control</button> <button class="chip" data-w="chart">Chart</button>`])).join("")}`),
+"Equipment":()=>page("Equipment"+N,"State of each machine, faults and planned maintenance.",`${tiles([["5","Online"],["1","In use"],["0","Out of service"],["1","Maintenance today"]])}${EQ.map((e,i)=>row("40px 1fr 110px 90px 190px 220px",[`<span class="blue" style="font-size:24px">${I(e[0])}</span>`,`<b>${e[1]}</b><small>Central laboratory</small>`,e[2],`<span class="pill ${e[3]==="Busy"?"bad":"ok"}">${e[3]}</span>`,i===1?"Maintenance today 14:00":"Next service 03/2027",`<button class="chip" data-w="eq" data-i="${i}">Log</button> <button class="chip" data-w="fault" data-i="${i}">Report fault</button>`])).join("")}`),
+"Reagents & Inventory":()=>page("Reagents and inventory","Laboratory stock with lot and expiry. Requests go to the hospital store.",`<div class="bar"><button class="chip" data-w="count">${I("clipboard-check")}Stock count</button><button class="chip" data-w="recv">${I("package-import")}Receive delivery</button><span style="flex:1"></span><button class="chip p" data-w="request">${I("send")}Request from store</button></div>
+${RG.map((r,i)=>row("1fr 120px 130px 110px 130px 150px",[`<b>${r[0]}</b>`,"Lot "+r[1],r[2],`<span class="pill ${r[3]==="OK"?"ok":r[3]==="Expired"?"bad":"warn"}">${r[3]}</span>`,"Exp "+r[4],r[3]==="Expired"?`<button class="chip" data-w="discard" data-i="${i}">Discard</button>`:`<button class="chip" data-w="request" data-i="${i}">Request more</button>`])).join("")}`),
+"Reports":()=>{const m={Today:[10,1],"This week":[68,7],"This month":[294,31]}[S.rep]||[10,1];return page("Reports"+N,"What the laboratory did, by section, priority and time taken.",`<div class="bar">${["Today","This week","This month"].map(n=>`<button class="chip ${S.rep===n?"on":""}" data-k="rep" data-v="${n}">${n}</button>`).join("")}<span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print</button><button class="chip" data-toast="Spreadsheet downloaded (preview)">${I("download")}Export</button></div>
+${tiles([[m[0],"Samples received"],[Math.round(m[0]*.82),"Results released"],["1 h 48","Median time, receipt to release"],[m[1],"Samples rejected"]])}
+${[["Hematology",34,"1 h 20"],["Biochemistry",31,"2 h 35"],["Parasitology",18,"0 h 55"],["Serology",11,"1 h 05"],["Microscopy",6,"1 h 40"]].map(r=>row("200px 1fr 70px 130px",[`<b>${r[0]}</b>`,`<div style="height:12px;border-radius:6px;background:#EDF1F5"><div style="height:12px;border-radius:6px;background:#1F6F94;width:${r[1]*2.6}%"></div></div>`,r[1]+"%","Median "+r[2]])).join("")}`)},
+"Team & Tasks":()=>{S.ttab=S.ttab||"Tasks";const load=i=>TASKS.filter(t=>t[1]===i&&t[3]!=="Done").length;
+return page("Team and tasks"+N,"Seen by the laboratory Major: who works when, and who does what. Each technician sees their own tasks and hours.",`${tabs("ttab",[["Tasks",TASKS.filter(t=>t[3]!=="Done").length],["Timetable"],["Technicians",STAFF.length]])}
+${S.ttab==="Tasks"?`<div class="bar"><span style="flex:1"></span><button class="chip p" data-w="task">${I("plus")}Assign a task</button></div>${TASKS.map(t=>row("1fr 220px 90px 140px 110px",[`<b>${t[0]}</b>`,t[1]<0?`<span class="red">Nobody yet</span>`:STAFF[t[1]],"by "+t[2],`<span class="pill ${t[3]==="Done"?"ok":t[1]<0?"bad":"info"}">${t[3]}</span>`,`<button class="chip" data-w="task">${t[1]<0?"Assign":"Change"}</button>`])).join("")}`
+:S.ttab==="Timetable"?`<div class="bar"><button class="chip" data-w="shift">${I("calendar-plus")}Set a shift</button><span style="flex:1"></span><button class="chip">Week of 7–13 December</button><button class="chip p" data-w="publish">${I("send")}Send for approval</button></div>${row("210px repeat(7,1fr)",["<b>Technician</b>",...DAYS.map(d=>`<b>${d}</b>`)])}${STAFF.map((n,i)=>row("210px repeat(7,1fr)",[`<b>${n}</b>`,...ROTA[i].map(c=>`<button class="pill ${SH[c][1]}" data-w="shift" title="${SH[c][0]}">${c}</button>`)])).join("")}<div class="w b">${I("info-circle")}<span>M 07:00–15:00 · A 14:00–22:00 · N 22:00–07:00. A week is used after the person who approves rosters accepts it.</span></div>`
+:STAFF.map((n,i)=>row("1fr 180px 160px 120px",[`<b>${n}</b>`,i===0?"Lab technician, haematology":"Lab technician",SH[ROTA[i][5]][0]+" today",load(i)+" open task(s)"])).join("")}`)},
+"Settings":()=>page("Laboratory settings","Each hospital sets these; nothing is fixed in the program.",[["Second person must receive a sample","Someone other than the collector","On"],["Second person must validate a result","Someone other than who entered it","On"],["Allow one-person laboratory","Small sites: record the reason instead","Off"],["Critical result must be acknowledged within","Then escalate to the department head","30 min"],["Turnaround target for STAT","Colours a late sample red","1 h"],["Stop patient results when a control fails","Per analyzer","On"],["Report header, stamp and signature","From document templates","Set"]].map(s=>row("1fr 90px 90px",[`<b>${s[0]}</b><small>${s[1]}</small>`,`<span class="pill ${s[2]==="Off"?"mute":"ok"}">${s[2]}</span>`,`<button class="chip" data-toast="Change saved for approval (preview)">Change</button>`])).join(""))
+};
+
+function flow(now){return `<div class="steps">${["1 Request","2 Collect","3 Receive","4 Enter result","5 Validate","6 Release"].map((n,i)=>`<div class="${i<now?"done":i===now?"now":""}">${n}</div>`).join("")}</div>`}
+
+function draw(){const f=document.activeElement&&document.activeElement.id;
+document.getElementById("app").className=(S.mini?"mini":"")+(S.hide?" hide":"");
+document.getElementById("app").innerHTML=side()+head0()+(S.p==="Dashboard"?dash():PAGES[S.p]())+`<div id="veil"><div id="box" role="dialog" aria-modal="true"></div></div><div id="toast"></div>`;
+if(f==="q"||f==="q2"||f==="q3"){const e=document.getElementById(f);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}}
+let tt;function toast(m){const e=document.getElementById("toast");e.textContent=m;e.style.display="block";clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",2600)}
+function panel(title,body,btns){document.getElementById("box").style.width="";document.getElementById("box").innerHTML=`<div class="f" style="justify-content:space-between"><b style="font-size:19px">${title}</b><button class="chip" data-x aria-label="Close">${I("x")}</button></div>${body}<div class="bar" style="margin-top:16px">${btns||""}</div>`;document.getElementById("veil").style.display="block"}
+const act=(n,a,p=true)=>`<button class="chip ${p?"p":""}" data-a="${a}">${n}</button>`;
+const id=(q)=>`<div class="m f" style="gap:10px">${av(q)}<div style="flex:1"><b>${q.n}</b><small>${q.id} · ${q.who} · ${q.tests}</small></div>${prio(q.pr)}</div>`;
+const field=(l,v="",ph="")=>`<label>${l}</label><input class="in" value="${v}" placeholder="${ph}">`;
+const sel=(l,o)=>`<label>${l}</label><select class="in">${o.map(x=>`<option>${x}</option>`).join("")}</select>`;
+let cur=0;
+function step(i){cur=i;const q=Q[i];
+if(q.rej){q.rej=false;q.st=1}
+const st=q.st,fl=st<6?flow(st===0?0:st):flow(6);
+if(st===0)return panel("Accept request",fl+id(q)+`<div class="m"><b>Requested by Dr. Paul Essomba</b><small>Outpatients · ${q.t} · "Follow-up, fatigue"</small></div><div class="w b">${I("cash")}<span>Payment: cleared. Urgent and STAT are never held for payment.</span></div>`,act("Accept","adv")+act("Return to doctor","back",false));
+if(st===1)return panel("Collect sample",fl+id(q)+`<div class="w y">${I("id-badge")}<span>Check identity with the patient. Tick at least two.</span></div>${["Full name","Date of birth","Hospital number","National identity number"].map((c,k)=>`<label style="font-weight:400;margin:4px 0"><input type="checkbox" ${k<2?"checked":""}> ${c}</label>`).join("")}${sel("Sample type",[q.sp,"Serum","Urine","Swab"])}${field("Container used",q.sp.includes("EDTA")?"Purple tube (EDTA)":"Red tube")}${field("Collection time","09:52")}<div class="m" style="margin-top:10px;text-align:center"><div style="font:700 34px monospace;letter-spacing:-3px">||||| || |||| |||</div><small>LAB-26-${String(100+i)} · ${q.n} · ${q.sp}</small></div>${field("Specimen number read from the label","LAB-26-"+(100+i))}`,act("Call patient","call",false)+act("No answer","noans",false)+act("Cancel order","cancelq",false)+act("Print label","label",false)+act("Collected","adv"));
+if(st===2)return panel("Receive sample",fl+id(q)+`<div class="m"><b>LAB-26-${100+i} · ${q.sp}</b><small>Collected by Marie N. Tchinda</small></div><div class="w y">${I("users")}<span>A second person receives what you collected. In this preview you are signing as Paul A. (technician).</span></div>${["Label matches the request","Enough volume","No clot or haemolysis"].map(c=>`<label style="font-weight:400"><input type="checkbox" checked> ${c}</label>`).join("")}`,act("Record receipt","adv")+act("Reject sample","rej",false));
+if(st===3)return panel("Enter result",fl+id(q)+q.tests.split(", ").map(t=>field(t+" result","",t==="RBS"?"mmol/L  (3.9–7.8)":"value and unit")).join("")+sel("Analyzer"+N,["Hematology analyzer","Biochemistry analyzer","Manual"])+sel("Result type",["Number","Text","Not done (give reason)"])+field("Method","","optional")+field("Measured at","10:02"),act("Submit for verification","save"));
+if(st===4)return panel("Validate result",fl+id(q)+`<div class="m"><b>${q.tests}: ${flagged(q)}</b><small>Entered by Marie N. Tchinda · previous: none</small></div><div class="w y">${I("users")}<span>A second person validates. In this preview you are signing as Dr. Ngo (biologist).</span></div>`,act("Verify","adv")+act("Verify all entered results","all",false)+act("Return for re-entry","undo",false));
+if(st===5)return panel("Release result",fl+id(q)+`<div class="m"><b>${q.tests}: ${flagged(q)}</b><small>Validated by Dr. Ngo</small></div><div class="w b">${I("send")}<span>The doctor sees it at once. The patient sees it when the hospital allows it.</span></div>`,act("Release to doctor","adv"));
+return report(q)}
+
+const FORMS={
+task:()=>["Assign a task"+N,field("What to do")+sel("Kind",["Bench for the shift","Samples or tests","Quality control","Equipment","Stock","Other"])+sel("Technician",STAFF)+sel("Priority",["Routine","Urgent","STAT"])+field("Due","Today 15:00")+field("Note")+`<div class="w b">${I("info-circle")}<span>The technician sees it on their dashboard and marks it done.</span></div>`,"Assign"],
+shift:()=>["Set a shift"+N,sel("Technician",STAFF)+sel("Day",DAYS)+sel("Shift",Object.entries(SH).map(([k,v])=>k+" · "+v[0]))+field("Note"),"Save"],
+publish:()=>["Send week for approval",`<div class="m"><b>Week of 7–13 December</b><small>${STAFF.length} technicians</small></div><div class="w y">${I("users")}<span>Someone other than you approves the roster.</span></div>`,"Send"],
+register:()=>["Register sample",flow(1)+field("Patient","","Search by name or number")+sel("Tests",CAT.map(c=>c[1]))+sel("Priority",["Routine","Urgent","STAT"])+sel("Sample type",["Blood (EDTA)","Serum","Urine","Swab"])+`<div class="w b">${I("info-circle")}<span>Normally the doctor's request is already here. Use this only for a walk-in or paper request.</span></div>`,"Register and print label"],
+scan:()=>["Scan barcode"+N,`<div class="m" style="height:200px;display:flex;align-items:center;justify-content:center;font-size:90px;color:#526174">${I("scan")}</div>`+field("Or type the sample number","","LAB-26-104"),"Find sample"],
+test:()=>["Test details",field("Name")+field("Code")+sel("Sample type",["Blood (EDTA)","Serum","Urine"])+field("Price (FCFA)")+field("Expected time")+field("Reference range")+field("Critical limits"),"Save for approval"],
+qc:()=>["Record control"+N,sel("Control level",["Level 1","Level 2"])+field("Control lot","QC-4471")+field("Measured value","","target 5.5 ± 0.3")+`<div class="w y">${I("alert-triangle")}<span>Out of range stops patient results on this analyzer until a repeat passes.</span></div>`,"Save control"],
+chart:()=>["Control chart, last 10 days"+N,`<svg viewBox="0 0 500 200" style="width:100%;margin-top:14px"><g stroke="#CBD2D5"><path d="M0 40H500M0 100H500M0 160H500"/></g><polyline fill="none" stroke="#1F6F94" stroke-width="3" points="10,105 65,90 120,112 175,98 230,80 285,108 340,120 395,95 450,88 490,102"/><text x="4" y="34" font-size="11">+2 SD</text><text x="4" y="176" font-size="11">−2 SD</text></svg>`,""],
+count:()=>["Stock count",RG.slice(0,5).map(r=>field(`${r[0]} (lot ${r[1]}) — system says ${r[2]}`,"","counted")).join(""),"Save count"],
+recv:()=>["Receive delivery",sel("Item",RG.map(r=>r[0]))+field("Lot number")+field("Expiry date","","MM/YYYY")+field("Quantity"),"Add to stock"],
+request:()=>["Request from store",sel("Item",RG.map(r=>r[0]))+field("Quantity")+sel("Needed",["This week","Today"])+field("Note"),"Send request"],
+discard:()=>["Discard expired item",`<div class="w r">${I("trash")}<span>Urine strips, lot US-31, expired 30/11/2026.</span></div>`+field("Reason","Expired")+field("Witness"),"Record discard"],
+fault:()=>["Report a fault"+N,sel("Machine",EQ.map(e=>e[1]))+field("What happened")+sel("Can it still be used?",["No, take out of service","Yes, with care"]),"Send to maintenance"],
+eq:()=>["Machine log"+N,[["07:40","Daily control passed"],["Yesterday","Cleaned"],["02/12","Reagent lot changed"],["14/11","Service visit"]].map(l=>`<div class="m"><b>${l[1]}</b><small>${l[0]} · Marie N. Tchinda</small></div>`).join(""),""],
+enter:()=>["Enter results",Q.filter(q=>q.st===3).map(q=>`<div class="m f" style="gap:10px"><div style="flex:1"><b>${q.n}</b><small>${q.tests}</small></div>${nextBtn(q,Q.indexOf(q),true)}</div>`).join("")||"<p>No sample is waiting for a result.</p>",""],
+validate:()=>["Validate results",Q.filter(q=>q.st===4).map(q=>`<div class="m f" style="gap:10px"><div style="flex:1"><b>${q.n}</b><small>${q.tests}: ${flagged(q)}</small></div>${nextBtn(q,Q.indexOf(q),true)}</div>`).join("")||"<p>Nothing waits for validation.</p>",""],
+print:()=>["Print",sel("What",["Patient result report","Bench worklist","Sample labels","Daily laboratory report"])+sel("Patient",Q.filter(q=>q.st===6).map(q=>q.n))+sel("Printer",["Laboratory A4","Label printer"]),"Print"],
+notes:()=>["Alerts and notifications",AL.map(a=>`<button class="m f" data-p="${a[5]}" style="width:100%;gap:10px"><span style="color:${a[1]};font-size:22px">${I(a[0])}</span><span style="flex:1"><b>${a[2]}</b><small>${a[3]}</small></span><small>${a[4]}</small></button>`).join(""),""],
+me:()=>["Marie N. Tchinda",`<div class="m"><b>Lab technician</b><small>Central laboratory · shift 07:00–15:00</small></div><div class="m">${I("language")} Language: English / Français</div><div class="m">${I("key")} Change PIN</div><div class="m">${I("logout")} Sign out</div>`,""]};
+function work(w,i){if(i!==undefined)cur=+i;const q=Q[cur];
+if(w==="rep")return report(q);
+if(w==="pat")return panel("Patient",id(q)+`<div class="w r">${I("alert-triangle")}<span>Allergy: penicillin</span></div><b>Today</b><div class="m f"><div style="flex:1"><b>${q.tests}</b><small>${q.t} · ${q.sp}</small></div>${stage(q)}</div><b>Earlier results</b><div class="m"><b>FBC — Normal</b><small>14 October 2026</small></div><div class="m"><b>Malaria — Negative</b><small>02 August 2026</small></div>`,q.st<6?nextBtn(q,cur,true):"");
+if(w==="reject")return panel("Reject sample",id(q)+sel("Reason",["Haemolysed","Clotted","Not enough volume","Wrong tube","Label does not match"])+field("Note")+`<div class="w y">${I("refresh")}<span>The sample goes back to “Collect again” and the doctor is told.</span></div>`,act("Reject","rej"));
+if(w==="crit")return panel("Tell the doctor: critical result",id(q)+`<div class="w r">${I("alert-triangle")}<span><b>Potassium 6.8 mmol/L</b> — limit 6.5</span></div>`+`<div class="m"><b>Call back by 10:35</b><small>Contact attempts: 09:58 Telephone — no answer (Dr. Paul Essomba)</small></div>`+field("Who was reached","Dr. Paul Essomba")+sel("How you tried",["Telephone","Pager","In person","Secure message"])+sel("What happened",["Reached the clinician","No answer","Left a message","Wrong contact"])+`<label style="font-weight:400"><input type="checkbox"> The clinician read the result back correctly</label>`,act("Record attempt","attempt",false)+act("Record acknowledgement","ack"));
+if(w==="amend")return panel("Correct a released report",id(q)+field("New result")+sel("Reason",["Wrong value typed","Repeated analysis","Wrong patient sample"])+`<div class="w y">${I("history")}<span>The first report is kept. The new one is marked “Corrected” and the doctor is told.</span></div>`,act("Send for validation","amend"));
+const [t,b,ok]=FORMS[w]();panel(t,b,ok?act(ok,"done:"+w):"")}
+function apply(a){const q=Q[cur],done=m=>{draw();toast(m)};
+if(a==="adv"){q.st++;return done(`${q.n}: ${T[q.st].toLowerCase()}`)}
+if(a==="save"){const v=document.querySelector("#box .in").value;q.res=v||"Normal";q.st=4;return done("Result saved, waiting for a second person")}
+if(a==="rej"){q.rej=true;q.st=1;return done("Sample rejected, to be collected again")}
+if(a==="undo"){q.st=3;return done("Sent back to the bench")}
+if(a==="back")return done("Returned to the doctor")
+if(a==="amend"){q.st=4;return done("Correction waits for validation")}
+if(a==="attempt")return done("Contact attempt recorded")
+if(a==="ack")return done("Critical result recorded")
+if(a==="noans")return toast("Recorded: no answer")
+if(a==="cancelq"){Q.splice(cur,1);return done("Order cancelled with reason")}
+if(a==="all"){const n=Q.filter(x=>x.st===4);n.forEach(x=>x.st=5);return done(n.length+" results verified")}
+if(a==="call")return toast("Patient called to the collection room")
+if(a==="label")return toast("Label printed")
+if(a==="signoff")return toast("Signed off by Dr. Essomba at 10:20")
+if(a==="retest")return toast("Retest requested")
+if(a==="print")return toast("Sent to printer (preview)")
+done("Saved (preview)")}
+// ---- test catalog: the fields the laboratory settings hold today (code, name, terminology, specimen, analytes, ranges, critical limits, source, two-person approval)
+const TESTS=[["FBC","Full blood count","58410-2","Blood (EDTA)","Hematology",4000,"2 h",[["Haemoglobin","g/dL","12.0–17.0","<7.0 or >20"],["White cells","10⁹/L","4.0–11.0","<1.0 or >30"],["Platelets","10⁹/L","150–400","<20 or >1000"]]],
+["HB","Haemoglobin","718-7","Blood (EDTA)","Hematology",1500,"1 h",[["Haemoglobin","g/dL","12.0–17.0","<7.0 or >20"]]],
+["ESR","Sedimentation rate","4537-7","Blood (EDTA)","Hematology",2000,"2 h",[["ESR","mm/h","0–20","—"]]],
+["BG","Blood group and Rhesus","882-1","Blood (EDTA)","Blood bank",3000,"1 h",[["ABO / RhD","—","—","—"]]],
+["CRP","C-reactive protein","1988-5","Serum","Biochemistry",5000,"3 h",[["CRP","mg/L","0–5","—"]]],
+["RBS","Random blood sugar","2345-7","Blood (fluoride)","Biochemistry",1500,"1 h",[["Glucose","mmol/L","3.9–7.8","<2.5 or >25"]]],
+["FBS","Fasting blood sugar","1558-6","Blood (fluoride)","Biochemistry",1500,"1 h",[["Glucose","mmol/L","3.9–5.6","<2.5 or >25"]]],
+["HBA1C","Glycated haemoglobin","4548-4","Blood (EDTA)","Biochemistry",8000,"24 h",[["HbA1c","%","4.0–5.6","—"]]],
+["UE","Urea and electrolytes","24320-4","Serum","Biochemistry",9000,"3 h",[["Sodium","mmol/L","135–145","<120 or >160"],["Potassium","mmol/L","3.5–5.1","<2.8 or >6.5"],["Urea","mmol/L","2.5–7.8","—"]]],
+["CREA","Creatinine","2160-0","Serum","Biochemistry",3000,"2 h",[["Creatinine","µmol/L","45–110","—"]]],
+["LFT","Liver function tests","24325-3","Serum","Biochemistry",12000,"4 h",[["ALT","U/L","0–40","—"],["AST","U/L","0–40","—"],["Bilirubin","µmol/L","3–21","—"]]],
+["LIPID","Lipid profile","57698-3","Serum","Biochemistry",10000,"4 h",[["Cholesterol","mmol/L","<5.2","—"],["Triglycerides","mmol/L","<1.7","—"]]],
+["MAL","Malaria test","70569-9","Blood (EDTA)","Parasitology",2000,"1 h",[["Parasites","—","Not seen","—"]]],
+["STOOL","Stool examination","10701-1","Stool","Parasitology",2500,"2 h",[["Ova and parasites","—","Not seen","—"]]],
+["HIV","HIV screening","75622-1","Blood (EDTA)","Serology",0,"1 h",[["HIV 1/2","—","Non-reactive","—"]]],
+["HBSAG","Hepatitis B antigen","5196-1","Serum","Serology",3500,"1 h",[["HBsAg","—","Negative","—"]]],
+["WIDAL","Typhoid (Widal)","22595-3","Serum","Serology",3000,"2 h",[["Titre","—","<1/80","—"]]],
+["CD4","CD4 count","24467-3","Blood (EDTA)","Serology",0,"24 h",[["CD4","cells/µL","500–1500","<200"]]],
+["UA","Urinalysis","24356-8","Urine","Microscopy",2500,"2 h",[["Protein","—","Negative","—"],["Glucose","—","Negative","—"]]],
+["UCULT","Urine culture","630-4","Urine","Microbiology",7500,"72 h",[["Growth","—","No growth","—"]]],
+["BCULT","Blood culture","600-7","Blood culture bottle","Microbiology",15000,"5 days",[["Growth","—","No growth","Any growth"]]],
+["PREG","Pregnancy test","2106-3","Urine","Serology",1500,"30 min",[["hCG","—","Negative","—"]]]];
+const money=v=>v?v.toLocaleString("fr-FR")+" FCFA":"Free";
+const tbl=(heads,rows,foot)=>`<div style="background:#fff;border:1px solid #D9E0E7;border-radius:9px;overflow:hidden;margin-bottom:14px"><table class="rows" style="table-layout:auto;font-size:13px"><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}${foot?`<tr style="background:#F3F5F7;font-weight:700">${foot.map(c=>`<td>${c}</td>`).join("")}</tr>`:""}</table></div>`;
+PAGES["Test Catalog"]=()=>{S.sec=S.sec||"All sections";S.cq=S.cq||"";const secs=["All sections",...new Set(TESTS.map(t=>t[4]))];
+const l=TESTS.filter(t=>(S.sec==="All sections"||t[4]===S.sec)&&(t[0]+t[1]+t[2]).toLowerCase().includes(S.cq.toLowerCase()));
+const rng=crit=>tbl(["Test","Analyte","Unit",crit?"Critical when":"Reference range","Source","State",""],l.flatMap(t=>t[7].filter(a=>!crit||a[3]!=="—").map(a=>[`<b>${t[0]}</b>`,a[0],a[1],crit?`<span class="red">${a[3]}</span>`:a[2],"Laboratory committee",`<span class="pill ok">Active</span>`,`<button class="chip" data-w="range">Propose change</button>`])));
+const body={Tests:()=>tbl(["Code","Test","Section","Sample","Analytes","Price","Ready in"+N,"State",""],l.map(t=>[`<b>${t[0]}</b>`,t[1],t[4],t[3],t[7].length,money(t[5]),t[6],`<span class="pill ok">Active</span>`,`<button class="chip" data-w="tdet" data-i="${TESTS.indexOf(t)}">Open</button>`])),
+"Reference ranges":()=>rng(false),"Critical limits":()=>rng(true),
+"Rejection reasons":()=>tbl(["Code","Reason shown to staff","State",""],[["HEM","Haemolysed"],["CLOT","Clotted"],["VOL","Not enough volume"],["TUBE","Wrong tube"],["LABEL","Label does not match"]].map(x=>[x[0],x[1],`<span class="pill ok">Active</span>`,`<button class="chip" data-w="reason">Propose change</button>`])),
+"Escalation timer":()=>tbl(["Critical result not acknowledged after","Escalate to","State",""],[["30 minutes","Department head",`<span class="pill ok">Active</span>`,`<button class="chip" data-w="timer">Propose change</button>`]]),
+"Waiting for approval":()=>tbl(["What","Proposed change","Proposed by","Source",""],[["Critical limit","Potassium above 6.2 (now 6.5)","Dr. Ngo","Committee minutes 03/12/2026",`<button class="chip p" data-toast="Approved (preview)">Approve</button> <button class="chip" data-toast="Rejected with reason (preview)">Reject</button>`],["Test","Add C-peptide","Marie N. Tchinda","Department request",`<span class="g">Another person must approve your own proposal</span>`]])};
+return page("Test catalog","Everything the laboratory can do. A change is proposed with its source and approved by a second person.",`${tabs("ctab",Object.keys(body).map(n=>n==="Tests"?[n,TESTS.length]:n==="Waiting for approval"?[n,2]:[n]))}
+<div class="bar"><input id="q3" class="in" style="width:300px" placeholder="Find by code, name or LOINC" value="${S.cq}">${secs.map(x=>`<button class="chip ${S.sec===x?"on":""}" data-k="sec" data-v="${x}">${x}</button>`).join("")}<span style="flex:1"></span><button class="chip p" data-w="test">${I("plus")}Propose new test</button></div>${(body[S.ctab]||body.Tests)()}`)};
+FORMS.tdet=()=>{const t=TESTS[cur];return [t[1],`<div class="m"><b>${t[0]} · LOINC ${t[2]}</b><small>${t[4]} · ${t[3]} · ${money(t[5])} (price from billing) · ready in ${t[6]}</small></div><b>Analytes</b>${tbl(["Analyte","Unit","Reference range","Critical"],t[7].map(a=>[a[0],a[1],a[2],a[3]]))}<div class="m"><b>How to collect</b><small>${t[3]}. Label at the bedside. Send within 1 hour.</small></div><div class="m"><b>History</b><small>Version 2 · approved 04/12/2026 by Dr. Ngo · source: laboratory committee</small></div><button class="chip" data-w="range">Propose new range</button> <button class="chip" data-w="retire">Propose to retire</button>`,""]};
+const source=()=>field("Source of the value (document or committee decision)");
+FORMS.test=()=>["Propose a test",field("Test code")+field("Name shown to staff")+field("Terminology system","LOINC")+field("Terminology code")+sel("Specimen type",["Blood (EDTA)","Serum","Blood (fluoride)","Urine","Stool"])+field("Analyte codes, separated by commas")+source(),"Send for approval"];
+FORMS.range=()=>["Propose a range or critical limit",sel("Kind",["Reference range","Critical limit"])+sel("Test",TESTS.map(t=>t[0]))+field("Analyte code")+field("Unit")+field("Lower limit")+field("Upper limit")+source(),"Send for approval"];
+FORMS.reason=()=>["Propose a rejection reason",field("Code")+field("Name shown to staff")+source(),"Send for approval"];
+FORMS.timer=()=>["Propose escalation timer",field("Minutes before escalation","30")+sel("Role to escalate to",["Department head","Medical director"])+source(),"Send for approval"];
+FORMS.retire=()=>["Propose to retire",source()+field("Note"),"Send for approval"];
+
+// ---- detailed reports
+const REP=["Daily summary","Tests done","Time taken","Rejected samples","Critical results","Still pending","Staff activity","Quality control","Reagent use","Money"];
+PAGES["Reports"]=()=>{S.rname=S.rname||REP[0];const k=S.rep==="This week"?7:S.rep==="This month"?26:1,n=v=>(v*k).toLocaleString("fr-FR");
+const secs=[["Hematology",22,21,"1 h 20",0],["Biochemistry",19,16,"2 h 35",1],["Parasitology",12,12,"0 h 55",0],["Serology",8,7,"1 h 05",0],["Microscopy",4,3,"1 h 40",0],["Microbiology",2,0,"48 h",0]];
+const sum=i=>secs.reduce((a,x)=>a+x[i],0);
+const R={
+"Daily summary":()=>tiles([[n(sum(1)),"Tests requested"],[n(sum(2)),"Results released"],["1 h 48","Median time, receipt to release"],[n(sum(4)),"Samples rejected"]])+tbl(["Section","Requested","Released","Waiting","Rejected","Median time"],secs.map(x=>[`<b>${x[0]}</b>`,n(x[1]),n(x[2]),n(x[1]-x[2]),n(x[4]),x[3]]),["Total",n(sum(1)),n(sum(2)),n(sum(1)-sum(2)),n(sum(4)),"1 h 48"])+tbl(["Where the request came from","Requests","STAT","Urgent","Routine"],[["Outpatients",30,0,4,26],["Emergency",14,5,9,0],["Medical ward",11,0,3,8],["Maternity",9,1,2,6],["Walk-in",3,0,0,3]].map(x=>[x[0],n(x[1]),n(x[2]),n(x[3]),n(x[4])]),["Total",n(67),n(6),n(18),n(43)]),
+"Tests done":()=>tbl(["Code","Test","Section","Done","Abnormal","Critical","Not done"],TESTS.slice(0,14).map((t,i)=>[`<b>${t[0]}</b>`,t[1],t[4],n(14-i),n((14-i)>>2),n(i===8?1:0),n(i===10?1:0)])),
+"Time taken":()=>tbl(["Priority","Request → collect","Collect → receive","Receive → result","Result → verify","Verify → release","Total","Within target"+N],[["STAT","6 min","4 min","22 min","8 min","2 min","42 min","92%"],["Urgent","14 min","9 min","46 min","15 min","4 min","1 h 28","85%"],["Routine","31 min","18 min","1 h 22","34 min","9 min","2 h 54","—"]])+tbl(["Late sample","Test","Priority","Waited","Where it waited"],[["LAB-26-103 · Patrick T. Ewane","Malaria, FBC","Urgent","1 h 12","Waiting to be received"],["LAB-26-102 · Lucie M. Tchinda","LFT, U&E","Routine","4 h 05","On the bench"]]),
+"Rejected samples":()=>tbl(["Time","Sample","Patient","Reason","From","Rejected by","Collected again"],[["08:40","Blood (EDTA)","Eric N. Fotso","Clotted","Medical ward","Paul A.","09:15"],["Yesterday","Serum","Grace A. Njoya","Haemolysed","Emergency","Marie N. Tchinda","Yesterday"]])+tbl(["Reason","Count","Share"],[["Haemolysed",n(2),"40%"],["Clotted",n(2),"40%"],["Wrong tube",n(1),"20%"]]),
+"Critical results":()=>tbl(["Time","Patient","Result","Doctor reached","Attempts","Read back","Time to acknowledge","Escalated"],[["07:52","Mireille K. Onana","<span class='red'>Potassium 6.8</span>","Dr. P. Essomba","2","Yes","16 min","No"],["Yesterday 16:10","Bernard K. Atangana","<span class='red'>Glucose 2.1</span>","Dr. S. Mbah","1","Yes","5 min","No"],["10/12 22:31","Daniel F. Biya","<span class='red'>Haemoglobin 6.2</span>","Department head","3","Yes","41 min","Yes"]]),
+"Still pending":()=>tbl(["Specimen","Patient","Tests","Priority","Step","Waiting"],open().map(q=>[`LAB-26-${100+Q.indexOf(q)}`,q.n,q.tests,prio(q.pr),stage(q),"since "+q.t])),
+"Staff activity":()=>tbl(["Staff","Collected","Received","Results entered","Verified","Rejected","Critical calls"],[["Marie N. Tchinda",21,6,34,0,1,2],["Paul A.",9,28,18,0,1,0],["Dr. Ngo",0,0,2,49,0,1]].map(x=>[`<b>${x[0]}</b>`,...x.slice(1).map(n)])),
+"Quality control":()=>tbl(["Analyzer","Control","Runs","Passed","Warnings","Failed","Action taken"+N],[["Hematology","Level 1, 2",2,2,0,0,"—"],["Biochemistry","Glucose, creatinine",2,2,1,0,"Recalibrated"],["Immunoassay","HIV pos / neg",2,2,0,0,"—"],["Microscope","Malaria slide",0,0,0,0,"Due"]].map(x=>[x[0],x[1],...x.slice(2,6).map(n),x[6]])),
+"Reagent use":()=>tbl(["Reagent","Lot","Opening","Received","Used","Discarded","Left","Days left"+N],[["CRP kit","CR-2231",10,0,8,0,2,"1"],["Malaria RDT","MR-118",26,0,12,0,14,"1"],["Glucose reagent","GL-902",330,0,20,0,310,"16"],["HIV test strips","HV-77",188,0,8,0,180,"22"],["Urine strips","US-31",6,0,4,2,0,"0"]]),
+"Money":()=>tbl(["Section","Tests billed","Amount","Paid","Insurance","Waiting","Free programmes"+N],secs.map(x=>[x[0],n(x[2]),money(x[2]*3500*k),money(x[2]*2100*k),money(x[2]*1050*k),money(x[2]*350*k),n(x[0]==="Serology"?7:0)]),["Total",n(sum(2)),money(sum(2)*3500*k),money(sum(2)*2100*k),money(sum(2)*1050*k),money(sum(2)*350*k),n(7)])};
+return page("Reports"+N,"Pick a report and a period. Every report can be printed or exported.",`<div class="bar">${["Today","This week","This month"].map(x=>`<button class="chip ${S.rep===x?"on":""}" data-k="rep" data-v="${x}">${x}</button>`).join("")}<input class="in" type="date" aria-label="From" value="2026-12-12" style="width:150px"><input class="in" type="date" aria-label="To" value="2026-12-12" style="width:150px"><select class="in" aria-label="Section" style="width:160px"><option>All sections</option>${secs.map(x=>`<option>${x[0]}</option>`).join("")}</select><span style="flex:1"></span><button class="chip" data-w="print">${I("printer")}Print</button><button class="chip" data-toast="PDF saved (preview)">PDF</button><button class="chip" data-toast="Spreadsheet saved (preview)">${I("download")}Excel</button></div>
+<div class="bar">${REP.map(x=>`<button class="chip ${S.rname===x?"on":""}" data-k="rname" data-v="${x}">${x}</button>`).join("")}</div>${R[S.rname]()}<div class="sub">Padre Pio Hospital · Laboratory · ${S.rname} · ${S.rep} · prepared by Marie N. Tchinda</div>`)};
+
+// ---- follow-up of awaited results (exists today on the laboratory orders page)
+const results0=PAGES.Results;
+PAGES.Results=()=>{const bar=`<button class="chip ${S.fu?"on":""}" data-fu>${I("clock-hour-4")}Awaited results follow-up</button>`;
+if(!S.fu)return results0().replace('<div class="steps">',`<div class="bar">${bar}<button class="chip" data-toast="Overdue critical results escalated (preview)">Escalate overdue critical results</button></div><div class="steps">`);
+return page("Results I am waiting for","Each ordered test stays here until its report arrives.",`<div class="bar">${bar}</div>`+tbl(["Patient","Test","Due","State",""],[["Jean N. Kaya","HbA1c","13/12 12:00",`<span class="pill info">On time</span>`],["Grace A. Njoya","Urine culture","11/12 09:00",`<span class="pill bad">Late</span>`],["Eric N. Fotso","Test sent to an outside laboratory","Not set",`<span class="pill warn">No due date</span>`]].map(x=>[...x,`<button class="chip" data-w="due">Set due date</button> <button class="chip" data-w="chase">Record follow-up</button> <button class="chip" data-w="hand">Hand over</button>`])))};
+FORMS.due=()=>["Date the result is due",field("Due date and time","13/12/2026 12:00"),"Record due date"];
+FORMS.chase=()=>["Follow up with the laboratory",sel("What happened",["Laboratory contacted","No answer","Escalated"])+field("Note"),"Record follow-up"];
+FORMS.hand=()=>["Hand over to another clinician",sel("Receiving clinician",["Dr. P. Essomba","Dr. S. Mbah"])+`<div class="w b">${I("info-circle")}<span>It takes effect when they accept it.</span></div>`,"Offer hand-over"];
+
+
+// ---- printed result report: hospital letterhead, ranges, codes, QR. Address and telephone come from hospital settings, so none is invented here.
+function qr(seed){let h=7;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;let r="";const N=25,eye=(x,y)=>(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){h=(h*1103515245+12345)>>>0;if(!eye(x,y)&&(h>>>16)&1)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+for(const [a,b] of [[0,0],[18,0],[0,18]])r+=`<path fill-rule="evenodd" d="M${a} ${b}h7v7h-7zM${a+1} ${b+1}v5h5v-5zM${a+2} ${b+2}h3v3h-3z"/>`;
+return `<svg viewBox="0 0 25 25" width="92" height="92" fill="#000" role="img" aria-label="QR code (sample)">${r}</svg>`}
+const SAMPLE={"Haemoglobin":"13.4","White cells":"6.2","Platelets":"254","CRP":"3","Glucose":"5.6","ALT":"92","AST":"31","Bilirubin":"12","Sodium":"139","Potassium":"6.8","Urea":"4.9","CD4":"812","HbA1c":"5.1"};
+function lines(q){return q.tests.split(", ").flatMap(n=>{const k={"U&E":"UE",Malaria:"MAL",Urinalysis:"UA",Haemoglobin:"HB",Creatinine:"CREA",Potassium:"UE"}[n]||n.toUpperCase();const t=TESTS.find(x=>x[0]===k);if(!t)return [];
+return t[7].filter(a=>n!=="Potassium"||a[0]==="Potassium").map(a=>{const v=SAMPLE[a[0]]||(a[2]==="—"?"—":a[2]),num=parseFloat(v),m=a[2].match(/^([\d.]+)–([\d.]+)$/);let f="";if(m&&!isNaN(num))f=num>+m[2]?(a[0]==="Potassium"&&num>6.5?"HH critical":"H"):num<+m[1]?"L":"";return {test:t[1],loinc:t[2],sp:t[3],a:a[0],v,u:a[1]==="—"?"":a[1],r:a[2],f}})})}
+function report(q){const l=lines(q),i=Q.indexOf(q),no="LAB-26-"+(100+i);let last="";
+const dt=(k,v)=>`<div><span style="color:#526174">${k}</span><br><b>${v}</b></div>`;
+panel("Print preview",`<div class="bar" style="margin:10px 0"><button class="chip on">English</button><button class="chip">Français</button><span style="flex:1"></span><button class="chip" data-w="amend" data-i="${i}">Correct report</button><button class="chip" data-a="signoff">Doctor: sign off</button><button class="chip p" data-a="print">${I("printer")}Print A4</button></div>
+<div id="sheet" style="width:794px;min-height:1123px;background:#fff;border:1px solid #CBD2D5;padding:40px 44px;font-size:12px;line-height:1.45;margin:0 auto;display:flex;flex-direction:column">
+<div style="display:flex;gap:14px;align-items:center;border-bottom:3px solid #073656;padding-bottom:12px"><span style="width:64px;height:64px;border-radius:50%;border:2px solid #073656;color:#073656;display:flex;align-items:center;justify-content:center;font-size:34px">${I("building-hospital")}</span>
+<div style="flex:1"><b style="font-size:21px;color:#073656">PADRE PIO HOSPITAL</b><br>Department of Laboratory<br><span style="color:#526174">Address · Telephone · Email: from the hospital settings</span></div>
+<div style="text-align:right"><b>LABORATORY RESULT REPORT</b><br>Report ${no} · version 1<br>Page 1 of 1</div></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;border-bottom:1px solid #D9E0E7;padding:12px 0">${dt("Patient",q.n)}${dt("Hospital number",q.id)}${dt("Sex, age",q.who)}${dt("Visit","Outpatients")}${dt("Requested by","Dr. Paul Essomba")}${dt("Priority",q.pr)}${dt("Specimen",q.sp)}${dt("Specimen number",no)}${dt("Requested","12/12/2026 "+q.t)}${dt("Collected","12/12/2026 09:52")}${dt("Received","12/12/2026 10:00")}${dt("Released","12/12/2026 10:12")}</div>
+<table style="width:100%;border-collapse:collapse;margin-top:14px;font-size:12px"><tr style="background:#073656;color:#fff;text-align:left"><th style="padding:6px">Analyte</th><th style="padding:6px">Result</th><th style="padding:6px">Flag</th><th style="padding:6px">Unit</th><th style="padding:6px">Reference range</th></tr>
+${l.map(x=>{const h=x.test!==last?`<tr><td colspan="5" style="padding:9px 6px 3px"><b>${x.test}</b> <span style="color:#526174">LOINC ${x.loinc} · ${x.sp}</span></td></tr>`:"";last=x.test;return h+`<tr style="border-bottom:1px solid #EDF1F5"><td style="padding:5px 6px">${x.a}</td><td style="padding:5px 6px;font-weight:${x.f?700:500};color:${x.f?"#B42318":"inherit"}">${x.v}</td><td style="padding:5px 6px;color:#B42318;font-weight:700">${x.f}</td><td style="padding:5px 6px">${x.u}</td><td style="padding:5px 6px">${x.r}</td></tr>`}).join("")}</table>
+<p style="margin-top:12px;color:#526174">H: above range · L: below range · HH: critical value, told to the requesting doctor. Ranges are those approved by this hospital's laboratory.</p>
+<p style="margin-top:8px"><b>Comment:</b> ${q.res==="6.8"?"Critical potassium told to Dr. P. Essomba at 10:08, read back.":"—"}</p>
+<div style="flex:1"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:18px;align-items:end;border-top:1px solid #D9E0E7;padding-top:14px"><div>Entered by<br><b>Marie N. Tchinda</b><br>Lab technician<br><br>Signature: ________________</div><div>Verified and released by<br><b>Dr. Ngo</b><br>Biologist<br><br>Signature and stamp: ________________</div><div style="text-align:center">${qr(no+q.id)}<br>Scan to check this report<br><b>MDC-${no.slice(-3)}-7Q4K</b></div></div>
+<p style="border-top:1px solid #D9E0E7;margin-top:12px;padding-top:8px;color:#526174;font-size:10.5px">Confidential medical document. Printed 12/12/2026 10:15 by Marie N. Tchinda. SAMPLE — made-up data.</p></div>`);
+document.getElementById("box").style.width="890px"}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b){if(e.target.id==="veil")e.target.style.display="none";return}const d=b.dataset;
+if(b.id==="mark"){S.hide=!S.hide;b.textContent=S.hide?'Show "new" labels':'Hide "new" labels';return draw()}
+if("x" in d)return document.getElementById("veil").style.display="none";
+if("fu" in d){S.fu=!S.fu;return draw()}
+if("mini" in d){S.mini=!S.mini;return draw()}
+if(d.p){S.p=d.p;S.q="";return draw()}
+if(d.f){S.f=d.f;return draw()}
+if(d.k){S[d.k]=d.v;return draw()}
+if(d.s!==undefined)return step(+d.s);
+if(d.w)return work(d.w,d.i);
+if(d.a)return apply(d.a);
+if(d.toast)return toast(d.toast)});
+document.addEventListener("input",e=>{if(e.target.id==="q"||e.target.id==="q2"){S.q=e.target.value;draw()}else if(e.target.id==="q3"){S.cq=e.target.value;draw()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const v=document.getElementById("veil");if(v)v.style.display="none"}});
+function fit(){const s=Math.min(innerWidth/1461,1.3),a=document.getElementById("app");a.style.transform=`scale(${s})`;document.body.style.height=921*s+"px"}
+addEventListener("resize",fit);draw();fit();
+</script></body></html>
