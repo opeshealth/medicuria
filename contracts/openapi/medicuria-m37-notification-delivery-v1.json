@@ -527,6 +527,34 @@
             ],
             "format": "date-time",
             "description": "urgent external message raised in the local inbox; the transport state is unchanged"
+          },
+          "type": {
+            "type": "string",
+            "description": "Notification type derived by the service from the stored template_ref (NotificationTypeRules): M11_* RESULTS, M12_* IMAGING, M06_* PATIENT_SAFETY, M03_QUEUE_CALLED PATIENTS, M14_* HANDOVER, staff-message MESSAGES, M40_*/OHN_* SYSTEM, otherwise OTHER"
+          },
+          "actionRequired": {
+            "type": "boolean",
+            "description": "True when the stored severity is CRITICAL or HIGH, or the message is escalated, and it is not yet ACKNOWLEDGED"
+          },
+          "urgent": {
+            "type": "boolean",
+            "description": "Critical or high severity, or escalated; urgent and critical messages are always shown even when their type is switched off"
+          },
+          "critical": {
+            "type": "boolean",
+            "description": "Stored severity CRITICAL (case-insensitive)"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sender_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -768,6 +796,118 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ComposeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipientRef",
+          "title",
+          "body",
+          "severity",
+          "locale",
+          "commandId"
+        ],
+        "properties": {
+          "recipientRef": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TypePreferenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "enabled"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Notification type code (see NotificationPreferences); CRITICAL and URGENT are always on and cannot be disabled"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TypePreferencesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preferences"
+        ],
+        "properties": {
+          "preferences": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/TypePreferenceRequest"
+            }
+          }
+        }
+      },
+      "NotificationPreferenceRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "enabled",
+          "alwaysOn"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "alwaysOn": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actorId",
+          "revision",
+          "preferences"
+        ],
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceRow"
+            }
           }
         }
       }
@@ -3272,6 +3412,261 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/compose": {
+      "post": {
+        "operationId": "NotificationDeliveryApi_compose",
+        "summary": "Compose one internal staff message (m37:create); one item per commandId",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:create",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComposeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the caller's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/notification-preferences": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_notificationPreferences",
+        "summary": "The signed-in person's per-type notification preferences (m37:inbox); types with no stored row are enabled by default; CRITICAL and URGENT are always on",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:inbox",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the caller's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putNotificationPreferences",
+        "summary": "Change the signed-in person's per-type notification preferences (m37:inbox); disabling CRITICAL or URGENT is refused (always_on_notification_type); unknown types are refused (invalid_notification_type)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:inbox",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypePreferencesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the caller's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

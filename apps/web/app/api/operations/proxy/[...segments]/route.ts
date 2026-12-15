@@ -51,6 +51,9 @@ const m37RoleRoutes=/^connectors\/M37\/role-routes$/;
 const m37RoleActivate=/^connectors\/M37\/role-routes\/activate$/;
 extraGet.push(m37RoleRoutes);
 extraPost.push(m37RoleRoutes,m37RoleActivate);
+// Reception Messages (New message / Reply): one internal staff message to a person or an activated role. The service requires m37:create.
+const m37Compose=/^connectors\/M37\/compose$/;
+extraPost.push(m37Compose);
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
 // Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.

@@ -41,6 +41,9 @@ public final class NursingHttpHandler implements HttpHandler {
   r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),
   r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
   r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"),
+   r("GET","/handovers","ho.listScoped"),r("POST","/handovers/ward","ho.submitWard"),r("POST","/handovers/ward/("+U+")/acknowledge","ho.ackWard"),
+   r("GET","/handover-notes","hoNote.list"),r("POST","/handover-notes","hoNote.create"),r("POST","/handover-notes/("+U+")/acknowledge","hoNote.ack"),
+   r("GET","/handover-settings","hoSettings.get"),r("POST","/handover-settings","hoSettings.change"),
   // V507 shared ward round (WardRoundJdbc)
   r("GET","/encounters/("+U+")/ward-checks","ward.checks"),r("POST","/encounters/("+U+")/ward-checks","ward.addCheck"),
   r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"));
@@ -59,6 +62,7 @@ public final class NursingHttpHandler implements HttpHandler {
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
+ private static List<String> strList(Map<String,Object> b,String k){if(b.get(k)==null)return List.of();if(!(b.get(k) instanceof List<?> l))throw new IllegalArgumentException(k);List<String> out=new ArrayList<>();for(Object o:l){if(!(o instanceof String s))throw new IllegalArgumentException(k);out.add(s);}return out;}
  private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n)||n<0)throw new IllegalArgumentException(k);return n;}
  private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
@@ -93,10 +97,10 @@ public final class NursingHttpHandler implements HttpHandler {
    if(route==null){send(x,pathMatched?405:404,ClinicalResponse.problem(pathMatched?405:404,pathMatched?"method_not_allowed":"not_found"),rid);return;}
    String kind=route.kind();boolean read=route.method().equals("GET");
    // a query string is allowed only on the keyset-paged task lists, and only limit/after
-   int limit=50;UUID after=null;
+   int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null;Instant fromQ=null,toQ=null;
    String q=uri.getRawQuery();
    if(q!=null){
-    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","ho.listScoped","hoNote.list").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
     Set<String> seen=new HashSet<>();
     for(String kv:q.split("&",-1)){
      String[] p=kv.split("=",2);
@@ -104,6 +108,10 @@ public final class NursingHttpHandler implements HttpHandler {
      try{
       if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
+       else if(p[0].equals("scope")&&p[1].matches("[a-z]+"))scopeQ=p[1];
+       else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
+       else if(p[0].equals("from"))fromQ=Instant.parse(p[1]);
+       else if(p[0].equals("to"))toQ=Instant.parse(p[1]);
       else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      }catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     }
@@ -212,20 +220,53 @@ public final class NursingHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
       send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).cancel(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reasonCode"),now),rid);}
      // ---- handovers ----
-     case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,ref).forEncounter(a,id))),rid);
-     case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,ref).inbox(a))),rid);
-     case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,ref).get(a,id)),rid);
+     case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).forEncounter(a,id))),rid);
+     case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).inbox(a))),rid);
+     case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "ho.submit"->{
       allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds"));
       List<UUID> tasks=new ArrayList<>(),doses=new ArrayList<>();
       if(body.get("outstandingTaskIds")!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
       if(body.get("dueDoseIds")!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
-      var res=new NursingHandoverJdbc(conn,ctx,shifts,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
+      var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
        new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,now);
       send(x,res.replayed()?200:201,ok(Map.of("handoverId",res.handoverId().toString(),"status",res.status(),"replay",res.replayed())),rid);}
-     case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
-     case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
-     case "ho.withdraw"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).withdraw(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
+     case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     case "ho.withdraw"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).withdraw(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     case "ho.listScoped"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).listScoped(a,scopeQ,wardQ,fromQ,toQ,limit))),rid);
+     case "ho.submitWard"->{
+      allow(body,Set.of("commandId","wardId","receiverId"),Set.of("shiftLabel","generalMessage","situation","background","assessment","recommendation","stability","todos","waitingFor","questions","patients"));
+      List<NursingHandoverJdbc.WardPatient> patients=new ArrayList<>();
+      if(body.get("patients")!=null){
+       if(!(body.get("patients") instanceof List<?> l)||l.size()>100)throw new IllegalArgumentException("patients");
+       for(Object o:l){
+        if(!(o instanceof Map<?,?>))throw new IllegalArgumentException("patients");
+        @SuppressWarnings("unchecked") Map<String,Object> pb=(Map<String,Object>)o;
+        allow(pb,Set.of(),Set.of("encounterId","patientId","stability","situation","background","assessment","recommendation","todos","waitingFor","outstandingTaskIds"));
+        List<UUID> ptasks=new ArrayList<>();
+        if(pb.get("outstandingTaskIds")!=null){if(!(pb.get("outstandingTaskIds") instanceof List<?> tl))throw new IllegalArgumentException("outstandingTaskIds");for(Object t:tl)ptasks.add(uuid(t));}
+        patients.add(new NursingHandoverJdbc.WardPatient(pb.get("encounterId")==null?null:uuid(pb.get("encounterId")),pb.get("patientId")==null?null:uuid(pb.get("patientId")),optText(pb,"stability"),optText(pb,"situation"),optText(pb,"background"),optText(pb,"assessment"),optText(pb,"recommendation"),strList(pb,"todos"),optText(pb,"waitingFor"),ptasks));
+       }
+      }
+      var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submitWard(a,uuid(body.get("commandId")),uuid(body.get("wardId")),uuid(body.get("receiverId")),optText(body,"shiftLabel"),optText(body,"generalMessage"),
+       new NursingHandoverJdbc.Sbar(optText(body,"situation"),optText(body,"background"),optText(body,"assessment"),optText(body,"recommendation")),optText(body,"stability"),strList(body,"todos"),optText(body,"waitingFor"),strList(body,"questions"),patients,now);
+      send(x,res.replayed()?200:201,ok(Map.of("batchId",res.batchId().toString(),"status",res.status(),"replay",res.replayed(),"patientCount",res.patientCount())),rid);}
+     case "ho.ackWard"->{
+      allow(body,Set.of("commandId"),Set.of());
+      var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).ackWard(a,uuid(body.get("commandId")),id,now);
+      send(x,200,ok(Map.of("batchId",res.batchId().toString(),"status",res.status(),"replay",res.replayed(),"patientCount",res.patientCount())),rid);}
+     case "hoNote.list"->send(x,200,ok(Map.of("notes",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).listNotes(a,scopeQ,limit))),rid);
+     case "hoNote.create"->{
+      allow(body,Set.of("commandId","toRole","body"),Set.of("toUserId","wardId"));
+      send(x,201,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).createNote(a,uuid(body.get("commandId")),text(body,"toRole"),optUuid(body,"toUserId"),optUuid(body,"wardId"),text(body,"body"),now)),rid);}
+     case "hoNote.ack"->{
+      allow(body,Set.of("commandId"),Set.of());
+      send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).ackNote(a,uuid(body.get("commandId")),id,now)),rid);}
+     case "hoSettings.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).settingsView(a)),rid);
+     case "hoSettings.change"->{
+      allow(body,Set.of("commandId","expectedVersion","unacceptedEscalationHours","reasonCode"),Set.of());
+      send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"unacceptedEscalationHours"),text(body,"reasonCode"),now)),rid);}
      // ---- V507 shared ward round ----
      case "ward.checks"->send(x,200,ok(new WardRoundJdbc(conn,beds,ref).checks(a,id)),rid);
      case "ward.addCheck"->{

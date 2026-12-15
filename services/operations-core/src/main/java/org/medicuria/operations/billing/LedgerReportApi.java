@@ -51,6 +51,23 @@ public final class LedgerReportApi {
  @PostMapping("/ledger/journals") public Map<String,Object> manualJournal(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return ledger.postManualJournal(cmd(jwt,k),body);
  }
+ @PostMapping("/ledger/journals/{id}/reverse") public Map<String,Object> reverseJournal(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.reverseJournal(cmd(jwt,k),id(id),body);
+ }
+ @GetMapping("/ledger/periods") public Map<String,Object> periods(@AuthenticationPrincipal Jwt jwt){return ledger.periods(actor(jwt));}
+ @PostMapping("/ledger/periods") public Map<String,Object> lockPeriod(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.lockPeriod(cmd(jwt,k),body);
+ }
+ @PostMapping("/ledger/transfers") public Map<String,Object> transferMoney(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.transferMoney(cmd(jwt,k),body);
+ }
+ @GetMapping("/ledger/transfers") public Map<String,Object> transfers(@AuthenticationPrincipal Jwt jwt){return ledger.transfers(actor(jwt));}
+ @GetMapping("/ledger/subledger") public Map<String,Object> subledger(@RequestParam String kind,@RequestParam(required=false) String currency,@AuthenticationPrincipal Jwt jwt){
+  return ledger.subledger(actor(jwt),kind,currency);
+ }
+ @GetMapping("/ledger/export") public Map<String,Object> exportJournals(@RequestParam(required=false) String currency,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
+  return ledger.exportJournals(actor(jwt),currency,from,to);
+ }
  @GetMapping("/reconciliations") public Map<String,Object> reconciliations(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){
   return ledger.reconciliations(actor(jwt),status);
  }

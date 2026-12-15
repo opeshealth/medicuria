@@ -117,7 +117,7 @@ test("check-in page offers self-registration to a visitor and keeps the staff pa
  assert.ok(!self.includes("csrfHeader"),"the public form holds no staff session");
  // EN and FR carry the same keys.
  for(const file of [self,read("apps/web/components/consultation/ArrivalDesk.tsx"),read("apps/web/components/consultation/ArrivalQuestions.tsx")]){
-  const en=file.match(/\n en:\{([\s\S]*?)\},\n fr:\{/)?.[1]??"",fr=file.match(/\n fr:\{([\s\S]*?)\}\n\} as const/)?.[1]??"";
+  const en=file.match(/\r?\n en:\{([\s\S]*?)\},\r?\n fr:\{/)?.[1]??"",fr=file.match(/\r?\n fr:\{([\s\S]*?)\}\r?\n\} as const/)?.[1]??"";
   const keys=s=>[...s.matchAll(/(?:^|[,{])\s*([A-Za-z_]+):/g)].map(m=>m[1]).sort().join(",");
   assert.ok(en.length>0&&fr.length>0);
   assert.equal(keys(en),keys(fr));

@@ -46,6 +46,18 @@
        "maximum": 100,
        "default": 25
       }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "signed-today"
+       ]
+      },
+      "description": "signed-today (V513): list the notes the caller signed today instead of the notes awaiting signature."
      }
     ],
     "responses": {
@@ -93,13 +105,24 @@
               "type": "string",
               "enum": [
                "SIGN",
-               "COSIGN"
+               "COSIGN",
+               "SIGNED"
               ]
              },
              "since": {
               "type": "string",
               "format": "date-time"
+             },
+             "signedAt": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
              }
+            },
+            "signedAt": {
+             "type": "string",
+             "format": "date-time",
+             "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
             }
            }
           },

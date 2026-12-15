@@ -151,7 +151,7 @@ public class FolioService {
  private static final String METRICS="SELECT "+
   "(SELECT COALESCE(sum(net_minor+tax_minor),0) FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('CALCULATED','POSTED')) AS wip,"+
   "(SELECT count(*) FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('CALCULATED','POSTED')) AS wip_count,"+
-  "(SELECT COALESCE(sum(total_minor-paid_minor-payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='ISSUED') AS due,"+
+  "(SELECT COALESCE(sum(total_minor-paid_minor-payer_allocated_minor-credited_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='ISSUED') AS due,"+
   "(SELECT COALESCE(sum(payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED')) AS insured,"+
   "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status<>'CANCELLED') AS invoiced,"+
   "(SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held";
@@ -188,7 +188,7 @@ public class FolioService {
  // ------------------------------------------------------------------ patient debt, with admission state (worklists/patient-debt)
  private static final String DEBT_FROM="FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
   "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status IN('CALCULATED','POSTED')) AS wip,"+
-  "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
+  "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
   "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor-x.refunded_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held) d "+
   "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
   "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
@@ -316,4 +316,52 @@ public class FolioService {
   out.put("postedCount",r.get("postedCount"));
   return out;
  }
+
+ // ------------------------------------------------------------------ direct payment (no invoice yet)
+ /**
+  * Direct payment, as drawn on the Cashier desk ("Other payment") and in the undrawn manual-payment form: money received
+  * from a patient before any invoice exists for it. There is no invoice to settle, so the money is an advance deposit
+  * (Dr tender account / Cr PATIENT_DEPOSITS 4191, the V500 deposit path with its own gap-free receipt) on the patient's
+  * open account in that currency (opened here when the patient has none). It is applied to a bill later by the ordinary
+  * deposit application, never by editing this record. The charge code and category of the form describe what the money is
+  * for; they create no charge, because a price is only ever the governed tariff's, never a typed amount.
+  */
+ public Map<String,Object> directPayment(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"patientRef","currency","amountMinor","tenderCode","chargeCode","sourceKind","description","receivedMinor","externalRef");
+  UUID patient=b.uuid("patientRef");String cur=b.currency("currency");long amount=b.minor("amountMinor");
+  String tender=b.code("tenderCode");String ext=b.optText("externalRef",120);String desc=b.text("description",240);
+  b.optCode("chargeCode");b.optCode("sourceKind");b.optMinor("receivedMinor");
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  return core.command(c,BillingCore.fingerprint("payment.direct","body",new TreeMap<>(raw)),()->{
+   if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),cur)))
+    throw BillingException.notConfigured("currency_not_configured");
+   UUID accountId;
+   List<UUID> open=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND currency=? AND status='OPEN'",
+    UUID.class,a.cell(),a.facility(),patient,cur);
+   if(!open.isEmpty())accountId=open.getFirst();
+   else{
+    accountId=UUID.randomUUID();
+    try{
+     core.jdbc.update("INSERT INTO medicuria_operations.m19_accounts(cell_id,facility_id,account_id,patient_ref,currency,created_by) VALUES(?,?,?,?,?,?)",
+      a.cell(),a.facility(),accountId,patient,cur,a.actor());
+     core.event(c,"ACCOUNT",accountId,"OPENED",null,"OPEN",null,Map.of("currency",cur,"source","direct_payment"));
+     billing.clearance.recalculate(c,accountId);
+    }catch(org.springframework.dao.DuplicateKeyException e){
+     List<UUID> again=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND currency=? AND status='OPEN'",
+      UUID.class,a.cell(),a.facility(),patient,cur);
+     if(again.isEmpty())throw BillingException.conflict("account_already_open");
+     accountId=again.getFirst();
+    }
+   }
+   Map<String,Object> depBody=new LinkedHashMap<>(Map.of("amountMinor",amount,"tenderCode",tender,"note",desc));
+   if(ext!=null)depBody.put("externalRef",ext);
+   Map<String,Object> dep=collectDeposit(new Cmd(a,derived(c.id(),"direct-deposit")),accountId,depBody);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("accountId",accountId.toString());out.put("patientRef",patient.toString());
+   out.put("deposit",dep.get("deposit"));
+   return out;
+  });
+ }
+
 }

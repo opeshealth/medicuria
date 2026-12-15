@@ -8,7 +8,7 @@
  * Attend is the queue's START with its command id). The five other screens are the drawing's generic screens (GenericDrawn): Queue and handover
  * lists the same queue read (Patient, With: who started the visit, Service, State); Encounter worklist lists the visits the doctor is
  * responsible for (/api/beds/proxy/encounter-worklist-mine); Open hands the patient to the consultation. The three intake and triage forms
- * are drawn, their commands not wired (listed in FILES.md).
+ * are DoctorTriageForms.tsx, wired to the M03 intake and triage commands the nurse screens use.
  */
 import {useState} from "react";
 import {BarChart3,ClipboardPlus,ListChecks,PieChart,TriangleAlert,User,Users} from "lucide-react";
@@ -23,6 +23,7 @@ import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
+import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from "./DoctorTriageForms";
 import {Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
 import {ArrowRight} from "lucide-react";
 
@@ -37,13 +38,9 @@ export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
  {en:"Triage queue",fr:"File de triage",lineEn:"Patients waiting after triage, most urgent first",lineFr:"Patients en attente après le triage, les plus urgents d’abord",icon:ClipboardPlus},
  {en:"Queue and handover",fr:"File et transmission",lineEn:"Move a patient to another clinician or service",lineFr:"Confier un patient à un autre soignant ou service",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"With",fr:"Avec"},{en:"Service",fr:"Service"},{en:"State",fr:"État"}]}},
  {en:"Encounter worklist",fr:"Liste des séjours",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
- {en:"Emergency intake",fr:"Accueil des urgences",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert,form:{submitEn:"Register arrival",submitFr:"Enregistrer l’arrivée",fields:[
-  {en:"Patient name or MRN",fr:"Nom du patient ou n° de dossier"},{en:"Arrival mode",fr:"Mode d’arrivée",options:["Walk-in","Ambulance","Referred"]},{en:"Main complaint",fr:"Plainte principale",area:true},{en:"Immediate danger signs",fr:"Signes de danger immédiat",area:true},{en:"Priority",fr:"Priorité",options:["Urgent","STAT"]}]}},
- {en:"Triage assessment",fr:"Évaluation de triage",lineEn:"Vital signs, questions asked and acuity",lineFr:"Constantes, questions posées et gravité",icon:ClipboardPlus,form:{submitEn:"Save triage",submitFr:"Enregistrer le triage",fields:[
-  {en:"Patient",fr:"Patient"},{en:"Main complaint",fr:"Plainte principale"},{en:"Temperature (°C)",fr:"Température (°C)"},{en:"Blood pressure",fr:"Tension artérielle"},{en:"Pulse",fr:"Pouls"},{en:"Respiratory rate",fr:"Fréquence respiratoire"},
-  {en:"SpO₂ (%)",fr:"SpO₂ (%)"},{en:"Pain (0–10)",fr:"Douleur (0–10)"},{en:"Triage notes and answers",fr:"Notes et réponses du triage",area:true},{en:"Acuity",fr:"Gravité",options:["Routine","Urgent","STAT"]}]}},
- {en:"Triage reassessment",fr:"Réévaluation de triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus,form:{submitEn:"Save reassessment",submitFr:"Enregistrer la réévaluation",fields:[
-  {en:"Patient",fr:"Patient"},{en:"What changed",fr:"Ce qui a changé",area:true},{en:"Temperature (°C)",fr:"Température (°C)"},{en:"Blood pressure",fr:"Tension artérielle"},{en:"Pulse",fr:"Pouls"},{en:"New acuity",fr:"Nouvelle gravité",options:["Routine","Urgent","STAT"]}]}},
+ {en:"Emergency intake",fr:"Accueil des urgences",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert},
+ {en:"Triage assessment",fr:"Évaluation de triage",lineEn:"Vital signs, questions asked and acuity",lineFr:"Constantes, questions posées et gravité",icon:ClipboardPlus},
+ {en:"Triage reassessment",fr:"Réévaluation de triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus},
 ];
 type Visit={encounterId:string;patientId:string;stage:string;kind:string;startedAt:string|null};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -80,7 +77,7 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  };
  return <Page data-drawn-doctor="patient-queue">
   <GenericDrawn item={{en:"Patient queue",fr:"File des patients"}} icon={Users} screens={PATIENT_QUEUE_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>
-   <ConsultationQueue lang={lang} variant="page" onRead={setRead}/>
+   {sub===3?<EmergencyIntakeDrawn lang={lang}/>:sub===4?<TriageAssessmentDrawn lang={lang}/>:sub===5?<TriageReassessmentDrawn lang={lang}/>:<ConsultationQueue lang={lang} variant="page" onRead={setRead}/>}
   </GenericDrawn>
   {sub===0&&read?.state==="ready"&&<Charts label={t.charts}>
    <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>

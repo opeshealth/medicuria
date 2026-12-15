@@ -88,7 +88,8 @@ test("commands reuse the existing services with one command id per action",()=>{
 });
 
 test("patient sex is male or female; an empty sex is 'Not recorded' and never an option",()=>{
- for(const f of pages)assert.doesNotMatch(read(DIR+"/"+f),/"(other|unknown|intersex)"/i,f);
+ // birthInformation:"UNKNOWN" is the registration birth-information code (KNOWN | ESTIMATED_AGE | UNKNOWN), not a sex value; it is the one quoted "unknown" a drawn page may carry.
+ for(const f of pages)assert.doesNotMatch(read(DIR+"/"+f).replace(/birthInformation:"UNKNOWN"/g,""),/"(other|unknown|intersex)"/i,f);
 });
 
 test("the Results inbox draws the Blood chip and the department under each result",()=>{

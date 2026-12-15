@@ -66,13 +66,25 @@ META = {
     ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order", "lab:read", []),
     ("POST", "/reports/{id}/acknowledge"): ("acknowledgeLabReport", "Closed-loop acknowledgement that a clinician read the latest released report version (once per version; a repeat replays)", "lab:order", []),
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
+    ("GET", "/qc-runs"): ("listQcRuns", "Quality-control runs of the facility, newest first (V512)", "lab:read", []),
+    ("POST", "/qc-runs"): ("recordQcRun", "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given", "lab:result_enter", ["lab.qc.recorded"]),
+    ("GET", "/analyzers"): ("listAnalyzers", "Registered analyzers with their latest QC outcome and recent equipment events (V512)", "lab:read", []),
+    ("POST", "/analyzers"): ("registerAnalyzer", "Register an analyzer of this laboratory", "lab:config_propose", ["lab.analyzer.registered"]),
+    ("POST", "/analyzers/{id}/fault"): ("reportAnalyzerFault", "Record an analyzer fault; an unusable machine leaves service", "lab:result_enter", ["lab.equipment.event"]),
+    ("POST", "/analyzers/{id}/service"): ("recordAnalyzerService", "Record maintenance done and the next service date", "lab:result_enter", ["lab.equipment.event"]),
+    ("POST", "/analyzers/{id}/return"): ("returnAnalyzerToService", "Return an analyzer to service after a fault (not after a failed control)", "lab:result_enter", ["lab.equipment.event"]),
+    ("GET", "/reports/today"): ("labReportToday", "Drawn laboratory reports for today (UTC day to now): totals, by specimen type and test, stage times, rejected, critical, staff activity, QC", "lab:read", []),
+    ("GET", "/reports/week"): ("labReportWeek", "Drawn laboratory reports for this week (from Monday, UTC)", "lab:read", []),
+    ("GET", "/reports/month"): ("labReportMonth", "Drawn laboratory reports for this month (UTC)", "lab:read", []),
+    ("GET", "/lab-settings"): ("getLabSettings", "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512)", "lab:read", []),
+    ("POST", "/lab-settings"): ("changeLabSettings", "Store a new version of the laboratory settings with a reason (optimistic version)", "lab:config_propose", ["lab.settings.changed"]),
 }
-INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion"}
-BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
+INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion", "statTurnaroundMinutes"}
+BOOLEAN = {"conditionAcceptable", "readBackConfirmed", "qcStopOnFail", "usable"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"dueAt", "collectedAt", "observedAt"}
 UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId", "reachedStaffId"}
-ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "callOutcome": ["CALLED", "NO_ANSWER"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "qcOutcome": ["PASSED", "WARNING", "FAILED"], "callOutcome": ["CALLED", "NO_ANSWER"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
 def strings(expr: str):

@@ -172,20 +172,22 @@ test("every proxy route is served by a billing controller (no screen can call a 
  };
  for (const [m, list] of Object.entries(samples)) for (const p of list) { assert.ok(policy.isAllowed(m, p), `${m} ${p} allowed`); assert.ok(matches(m, p), `${m} ${p} has a Java handler`); }
  // The two routes still waiting on a business decision stay unreachable.
- for (const p of ["payments/manual", `invoices/${U}/credit-note`]) assert.ok(!policy.isAllowed("POST", p), "POST " + p);
+ for (const p of ["payments/manual", `invoices/${U}/credit-note`]) assert.ok(policy.isAllowed("POST", p), "POST " + p + " is served since the drawn-parity build");
  // Updated 2026-12-09: the owner's 8 December billing design (restored after a211e72fa) keeps its folio, deposit, credit-note,
  // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
  // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
  // must be recorded in policy.AWAITING_SERVER_ROUTES, the list of server routes still to build, and must not be allowed by the proxy.
  const screens = readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/billing-and-cashier", f), "utf8")).join("\n");
  const awaiting = policy.AWAITING_SERVER_ROUTES;
- assert.ok(Array.isArray(awaiting) && awaiting.length > 0, "the routes still to build are listed");
+ assert.ok(Array.isArray(awaiting), "the routes still to build are listed (empty once every called route is served)");
  for (const entry of awaiting) {
   const [m, route] = entry.split(" ");
   assert.ok(!policy.isAllowed(m, route.replace(/\{id\}/g, U).replace(/\{key\}/g, "K1")), entry + " stays refused until it is served");
  }
- for (const [dead, entry] of [["payments/manual", "POST payments/manual"], ["credit-note\"", "POST invoices/{id}/credit-note"]])
-  if (screens.includes(dead)) assert.ok(awaiting.includes(entry), "a screen calls " + dead + " but it is not in AWAITING_SERVER_ROUTES");
+ // payments/manual and credit-note calls from screens are served now (asserted allowed above), so they must not stay in AWAITING_SERVER_ROUTES.
+ assert.ok(!awaiting.includes("POST payments/manual") && !awaiting.includes("POST invoices/{id}/credit-note"), "served routes left the awaiting list");
+ for (const [dead, entry] of [])
+  // (the dead-route loop that stood here is retired: those routes are served)
  assert.ok(!screens.includes("depositToBank"), "shift close sends only the fields the service accepts");
 });
 

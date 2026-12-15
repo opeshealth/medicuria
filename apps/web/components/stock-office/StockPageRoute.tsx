@@ -3,6 +3,7 @@ import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {StockSpecRoute} from "./StockOfficePages";
 import {StockLivePage,type LivePage} from "./StockLivePages";
+import {StockDrawnPage} from "./StockDrawnPages";
 import {PROCUREMENT_PAGES,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 
 /**
@@ -22,5 +23,10 @@ export async function guardStockArea(area:"M21"|"M22"){
 }
 export async function StockPageRoute({page}:{page:StockSpecPage}){
  await guardStockArea(areaOf(page));
- return LIVE.includes(page)?<StockLivePage page={page as LivePage}/>:<StockSpecRoute page={page}/>;
+ if(LIVE.includes(page))return <StockLivePage page={page as LivePage}/>;
+ // Every other drawn page whose service exists (StockDrawnPages: office reads, department
+ // requests for issue notes/issued-vs-received, reports documents, settings, period close).
+ // Pages with no service entry keep the honest drawn SpecPage.
+ return DRAWN.includes(page)?<StockDrawnPage page={page}/>:<StockSpecRoute page={page}/>;
 }
+const DRAWN:readonly StockSpecPage[]=["issue-notes","ward-par-levels","transfers","returns","loans-and-consignment","items","stores-and-bins","cold-chain","kits","receiving-queue","suppliers","supplier-returns","donations","recall-and-quarantine","disposal","quality-complaints","store-inspections","count-reconciliation","issued-vs-received","controlled-register","batch-trace","reports","purchase-requisitions","purchase-orders","supplier-categories","stock-ledger","period-close","three-way-match","ward-consumption","supplier-statements","stock-and-accounts","settings","quotations","invoice-matching","contracts","budgets","audit-trail"];

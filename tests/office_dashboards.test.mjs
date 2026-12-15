@@ -378,7 +378,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   globalThis.__officeSearch=new URLSearchParams("desk=incidents");
   assert.match(text(render(board,all,loaded,"fr")),/Les signalements d’incident de l’accueil ne sont pas encore disponibles\./);
   globalThis.__officeSearch=new URLSearchParams("desk=patients");
-  const pt=text(render(board,all,loaded));assert.match(pt,/Search by name to see records\./);assert.match(pt,/Search by phone or record number is not available yet\./);
+  const pt=text(render(board,all,loaded));assert.match(pt,/Search by name to see records\./);assert.match(pt,/Search also works by phone number or record number\./);
   globalThis.__officeSearch=new URLSearchParams("desk=help");
   const h=render(board,all,loaded);assert.match(text(h),/Register patient\. Search first; never register the same person twice/);assert.match(h,/href="\/workforce\?desk=register"/);
   globalThis.__officeSearch=new URLSearchParams("desk=tasks");

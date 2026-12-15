@@ -268,6 +268,8 @@ public final class ProductionCompositionRoot {
     org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
   // The hospital's workflow rules (V504): which triage blockers apply at this facility, read in the caller's facility scope at every decision.
   var workflowRules=org.medicuria.workflowrules.WorkflowRules.reader(beds);
+  // V513: the note second-review rule (off by default) stamps new drafts at creation in the longitudinal gateway.
+  longitudinal.workflowRules(workflowRules);
   eligibility.workflowRules(workflowRules);
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
     .workflowRules(workflowRules)
@@ -332,6 +334,7 @@ public final class ProductionCompositionRoot {
   // Read the current published M24 roster for the authenticated caller's facility.
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
   var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
+  var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
 
   // M08 reads the active, independently reviewed M30 content when MEDICURIA_M08_CONTENT_* is configured. Otherwise the services refuse (formulary_unavailable, rule_evaluator_unconfigured), even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);
@@ -396,6 +399,7 @@ public final class ProductionCompositionRoot {
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
+    route("incidents",u->startsWith(u,"/api/v1/clinical/incidents"),incidents),
     route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),

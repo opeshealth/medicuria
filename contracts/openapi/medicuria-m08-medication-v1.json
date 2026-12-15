@@ -2406,6 +2406,66 @@
     },
     "description": "After a recall or a serious restriction: holds each authorized order of the session whose formulary version is affected. No dose changes. notChecked orders are neither held nor cleared."
    }
+  },
+  "/api/v1/medication/interaction-list": {
+   "get": {
+    "operationId": "getInteractionList",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "description": "Drug-drug interaction screening of the order's current version against the patient's other AUTHORIZED/HELD orders, using only the hospital's ACTIVE M08_INTERACTION_CONTENT. status NOT_CONFIGURED means nothing was checked. Also returns the latest pharmacy review and the ACTIVE rule package's overrideReasonCodes (ruleOverrideReasonCodes).",
+    "summary": "The ACTIVE approved interaction pair list for display (drawn pharmacy interaction list)"
+   }
   }
  },
  "components": {

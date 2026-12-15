@@ -232,7 +232,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
     "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()),
-    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt())).toList();
+    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt())).toList();
   addPatientBasics(a,rows,now);
   return rows;
  }
@@ -296,12 +296,12 @@ public final class ConsultationHttpHandler implements HttpHandler {
  }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("action","expectedRevision"),"reason","commandId");
-  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE");
+  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME");
   // Starting and finishing a consultation is the receiving clinician's act, at a point they are assigned to. Running the waiting room
   // (call, no answer, remove) is also open to whoever manages the queue.
-  boolean clinicians=action.equals("START")||action.equals("COMPLETE");
+  boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME");
   String reason=b.get("reason")==null?null:text(b,"reason",1,200);
-  if(action.equals("REMOVE")&&reason==null)throw new IllegalArgumentException("reason");
+  if((action.equals("REMOVE")||action.equals("PAUSE"))&&reason==null)throw new IllegalArgumentException("reason");
   UUID command=b.get("commandId")==null?null:id(b,"commandId");
   int expected=revision(b);
   // A repeat after a lost reply is answered first, from the stored answer: only to the person who made the request, for the same ticket and

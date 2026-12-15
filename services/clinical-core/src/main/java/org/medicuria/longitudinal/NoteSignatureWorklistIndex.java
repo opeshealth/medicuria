@@ -11,9 +11,9 @@ import org.medicuria.longitudinal.ClinicalCaseCore.State;
  */
 final class NoteSignatureWorklistIndex {
  private NoteSignatureWorklistIndex(){}
- private static final String SQL="INSERT INTO note_signature_worklist_index (tenant_id,facility_id,patient_id,encounter_id,note_id,awaiting_actor,kind,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?) "+
-  "ON CONFLICT (tenant_id,facility_id,note_id) DO UPDATE SET awaiting_actor=EXCLUDED.awaiting_actor,kind=EXCLUDED.kind,revision=EXCLUDED.revision,updated_at=EXCLUDED.updated_at "+
-  "WHERE note_signature_worklist_index.revision<EXCLUDED.revision AND (note_signature_worklist_index.awaiting_actor IS DISTINCT FROM EXCLUDED.awaiting_actor OR note_signature_worklist_index.kind IS DISTINCT FROM EXCLUDED.kind)";
+ private static final String SQL="INSERT INTO note_signature_worklist_index (tenant_id,facility_id,patient_id,encounter_id,note_id,awaiting_actor,kind,revision,updated_at,status,signer_id,signed_at,second_review_required) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+  "ON CONFLICT (tenant_id,facility_id,note_id) DO UPDATE SET awaiting_actor=EXCLUDED.awaiting_actor,kind=EXCLUDED.kind,revision=EXCLUDED.revision,updated_at=EXCLUDED.updated_at,status=EXCLUDED.status,signer_id=EXCLUDED.signer_id,signed_at=EXCLUDED.signed_at,second_review_required=EXCLUDED.second_review_required "+
+  "WHERE note_signature_worklist_index.revision<EXCLUDED.revision AND (note_signature_worklist_index.awaiting_actor IS DISTINCT FROM EXCLUDED.awaiting_actor OR note_signature_worklist_index.kind IS DISTINCT FROM EXCLUDED.kind OR note_signature_worklist_index.status IS DISTINCT FROM EXCLUDED.status OR note_signature_worklist_index.signer_id IS DISTINCT FROM EXCLUDED.signer_id OR note_signature_worklist_index.signed_at IS DISTINCT FROM EXCLUDED.signed_at OR note_signature_worklist_index.second_review_required IS DISTINCT FROM EXCLUDED.second_review_required)";
 
  /** Who must sign next, and how; null when nobody. */
  static String kind(Note n){
@@ -30,6 +30,10 @@ final class NoteSignatureWorklistIndex {
    for(Note n:state.notes.values()){
     p.setObject(1,state.scope.tenant());p.setObject(2,state.scope.facility());p.setObject(3,state.scope.patient());p.setObject(4,state.scope.encounter());
     p.setObject(5,n.id);p.setObject(6,awaiting(n));p.setString(7,kind(n));p.setLong(8,state.revision);p.setTimestamp(9,Timestamp.from(at));
+    // V513 mirror of the note's own stamp and signature facts (identifiers and times only, as the rest of this index).
+    p.setString(10,n.status.name());if(n.signer==null)p.setNull(11,Types.OTHER);else p.setObject(11,n.signer);
+    if(n.signedAt==null)p.setNull(12,Types.TIMESTAMP);else p.setTimestamp(12,Timestamp.from(n.signedAt));
+    p.setBoolean(13,n.secondReviewRequired);
     p.addBatch();
    }
    p.executeBatch();

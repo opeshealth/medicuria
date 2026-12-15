@@ -9,7 +9,7 @@
  * pairs inside the approved interaction list. The drawing's sample pairs, prices and counts are never shown: they are not clinical data.
  */
 import Link from "next/link";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,ArrowLeft,ArrowUpCircle,CalendarClock,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardPlus,Clock,FolderOpen,Info,List,Lock,Plus,Printer,Replace,ShoppingCart,Tag as TagIcon,Trash2,Truck,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
@@ -18,6 +18,10 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {medicationCall} from "../../lib/medication/client";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
+import {bff} from "../../lib/clinical-bff";
+import {uuidV4} from "../../lib/uuid";
+import {DocPreview} from "./drawn/prints";
+import type {DocId} from "./drawn/prints-data";
 import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "./detail-links";
@@ -51,12 +55,12 @@ export const PHARMACY_STOCK_TEXT={
   outCols:["Medicine","Why","Waiting on it",""],why:{recalled:"Recalled",expired:"Only expired stock",held:"Quarantined",none:"Nothing left",never:"No batch received"},
   nobody:"Nobody",substitute:"Substitute",request:"Request from stores",sameGroup:"Same group in stock:",
   outFoot:"A substitute needs a second person. A medicine that was never received is listed only when a prescription waits for it.",
-  startCount:"Start a count",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted.",
+  startCount:"Start a count",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted.",allStock:"All stock",scopeProduct:"One medicine",counted:"Counted",expected:"Expected",variance:"Variance",submitCount:"Submit count",giveReasons:"Record reasons",approveCount:"Approve count",rejectCount:"Reject count",openCount:"Open count",fillCounted:"Enter every counted quantity (0 is allowed).",countStarted:"Count started.",countSaved:"Saved.",decisionSaved:"Decision recorded.",countSheet:"Count sheet",varianceReport:"Variance report",chooseScope:"Choose the count scope",
   countCols:["Count","Scope","Started","Counted by","Batches","Differences","State",""],
-  countGap:"Stock counts are kept for stores items only, not for pharmacy medicines.",
+  countGap:"Approval by a different person applies each difference through an approved stock movement.",
   proposePair:"Propose a pair",noList:"No approved list: the app answers Not configured and asks for acknowledgement.",
   pairCols:["Pair","Severity","Action","Advice","Source","Version","State",""],
-  pairsGap:"The approved list is checked when the doctor prescribes and when you dispense, but its pairs, advice and sources cannot be read here yet.",
+  pairsGap:"No approved pair can be read: with no approved list the app answers Not configured and asks for acknowledgement. The list is checked when the doctor prescribes and when you dispense.",
   versions:"Versions (the whole list is approved as one)",version:"Version",evidence:"evidence",proposedBy:"Proposed by",approvedBy:"approved by",
   noVersion:"No version has been proposed.",anotherApproves:"Another person approves",approveVersion:"Approve this version",retireList:"Retire the list",
   ixFoot:"Versions are proposed and approved in Medication settings. A different person approves.",
@@ -82,12 +86,12 @@ export const PHARMACY_STOCK_TEXT={
   outCols:["Médicament","Raison","En attente","" ],why:{recalled:"Rappelé",expired:"Stock périmé seulement",held:"En quarantaine",none:"Plus rien",never:"Aucun lot reçu"},
   nobody:"Personne",substitute:"Substituer",request:"Demander au magasin",sameGroup:"Même groupe en stock :",
   outFoot:"Une substitution demande une deuxième personne. Un médicament jamais reçu n’apparaît que si une ordonnance l’attend.",
-  startCount:"Démarrer un inventaire",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage.",
+  startCount:"Démarrer un inventaire",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage.",allStock:"Tout le stock",scopeProduct:"Un médicament",counted:"Compté",expected:"Attendu",variance:"Écart",submitCount:"Envoyer le comptage",giveReasons:"Enregistrer les motifs",approveCount:"Approuver l’inventaire",rejectCount:"Refuser l’inventaire",openCount:"Ouvrir l’inventaire",fillCounted:"Saisissez chaque quantité comptée (0 est admis).",countStarted:"Inventaire démarré.",countSaved:"Enregistré.",decisionSaved:"Décision enregistrée.",countSheet:"Fiche d’inventaire",varianceReport:"Rapport des écarts",chooseScope:"Choisissez le périmètre",
   countCols:["Inventaire","Périmètre","Commencé","Compté par","Lots","Écarts","État",""],
-  countGap:"Les inventaires ne sont tenus que pour les articles du magasin, pas pour les médicaments de la pharmacie.",
+  countGap:"L’approbation par une autre personne applique chaque écart par un mouvement de stock approuvé.",
   proposePair:"Proposer une paire",noList:"Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.",
   pairCols:["Paire","Gravité","Action","Conseil","Source","Version","État",""],
-  pairsGap:"La liste approuvée est contrôlée à la prescription et à la dispensation, mais ses paires, conseils et sources ne peuvent pas encore être lus ici.",
+  pairsGap:"Aucune paire approuvée ne peut être lue : sans liste approuvée, l’application répond Non configuré. La liste est contrôlée à la prescription et à la dispensation.",
   versions:"Versions (la liste entière est approuvée d’un bloc)",version:"Version",evidence:"référence",proposedBy:"Proposée par",approvedBy:"approuvée par",
   noVersion:"Aucune version n’a été proposée.",anotherApproves:"Une autre personne approuve",approveVersion:"Approuver cette version",retireList:"Retirer la liste",
   ixFoot:"Les versions sont proposées et approuvées dans les paramètres des médicaments. Une autre personne approuve.",
@@ -148,6 +152,7 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const [tick,setTick]=useState(0);
  const stock=useRead<Row[]>(get,"stock",tick);
  const [tab,setTab]=useState<ExpiryWindow>("d90"),[q,setQ]=useState(""),[page,setPage]=useState(0);
+ const [doc,setDoc]=useState<DocId|null>(null);
  const today=facilityToday();
  const held=useMemo(()=>batchTotals(stock||[]).filter(b=>positive(b.onHand)).map(b=>({...b,days:daysUntil(b.expiryDate,today)})),[stock,today]);
  const inTab=(w:ExpiryWindow)=>held.filter(b=>inWindow(w,b.days));
@@ -156,7 +161,7 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const all=inTab(tab),PER=12,pages=Math.max(1,Math.ceil(rows.length/PER)),p=Math.min(page,pages-1);
  return <div className={css.page} data-pharmacy-page="expiry" lang={lang}>
   <h1>{y.expiryTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/><Btn x={x} icon={Printer} label={y.printExpiry}/><NotYet x={x}/></div>
+  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/><Btn x={x} icon={Printer} label={y.printExpiry} onClick={()=>setDoc("expiry")}/><NotYet x={x}/></div>
   {stock===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
   <div className={css.bar} role="tablist" aria-label={y.expiryTitle}>{EXPIRY_WINDOWS.map(w=><button key={w} type="button" role="tab" aria-selected={tab===w} className={css.b+(tab===w?" "+css.p:"")} onClick={()=>{setTab(w);setPage(0);}}>{y.tabs[w]}{stock?" ("+inTab(w).length+")":""}</button>)}</div>
   {stock===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
@@ -167,6 +172,7 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
     b.days===null?"—":b.days<0?<Tag key="d" tone="Urgent">{y.expired}</Tag>:String(b.days),b.onHand+(b.unit?" "+b.unit:""),b.locations.join(", ")||"—",<NotYet key="v" x={x}/>,
     open?<Link key="o" className={css.b+" "+css.row} href={open}><FolderOpen aria-hidden="true"/><span>{y.open}</span></Link>:"—"];})}/>
    <Pager y={y} page={p} pages={pages} shown={rows.length} total={all.length} go={setPage}/>
+   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],med:medicine,person:()=> "—",today}}/>}
   </>}
  </div>;
 }
@@ -175,8 +181,10 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
- const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick);
+ const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
+ const [doc,setDoc]=useState<DocId|null>(null);
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
+ const patientNames=usePatientNames(list(batchDisp||[]).map(d=>s(d.patientRef)));
  const today=facilityToday();
  const back=<Back href={stockViewHref("expiry")} label={y.backExpiry}/>;
  if(batch===null)return <div className={css.page} data-pharmacy-page="batch" lang={lang}><h1>{y.batchTitle}</h1><div className={css.bar}>{back}</div><StateMessage kind="loading" message={x.loading} lang={lang}/></div>;
@@ -201,8 +209,8 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    <Btn x={x} icon={Truck} label={y.rts}/>
    <Btn x={x} icon={Trash2} label={y.writeOff} href={screenPath("M13-S07")} off={!hasStock}/>
    <Btn x={x} icon={ArrowUpCircle} label={y.useFirst}/>
-   <Btn x={x} icon={TagIcon} label={y.shelfLabel}/>
-   <Btn x={x} icon={Printer} label={y.printExpiry}/>
+   <Btn x={x} icon={TagIcon} label={y.shelfLabel} onClick={()=>setDoc("shelf")}/>
+   <Btn x={x} icon={Printer} label={y.printExpiry} onClick={()=>setDoc("expiry")}/>
   </div>
   <Two a={<Card title={name+" · "+y.batchWord+" "+(s(batch.batchNo)||"—")}><Kv items={[
     [y.medicine,medTo?<Link className={css.med} href={medTo}>{name}</Link>:name],[y.expiry,showDay(batch.expiryDate,profile.values.dateFormat)||"—"],
@@ -212,7 +220,8 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
     {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {s(m.quantity)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   <Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),s(l.onHandDelta)||"0",who(l.actorId)])}/></Card>
-  <Card title={y.dispensedTo}><Table caption={y.dispensedTo} head={y.dispensedCols} none={<NotYet x={x}/>} rows={[]}/><p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p></Card>
+  <Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
  </div>;
 }
 
@@ -266,15 +275,82 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 }
 
 // ---------------- Stock count ----------------
-export function StockCountPage({lang}:{lang:Lang}){
+const COUNT_STATUS:Record<string,string>={COUNTING:"Counting",NEEDS_REASONS:"Needs reasons",WAITING_APPROVAL:"Waiting approval",APPROVED:"Approved",REJECTED:"Rejected"};
+export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];
+ const [tick,setTick]=useState(0);
+ const counts=useRead<Row[]>(get,"counts",tick);
+ const stock=useRead<Row[]>(get,"stock",tick);
+ const [chip,setChip]=useState(0),[q,setQ]=useState("");
+ const [scope,setScope]=useState("");
+ const [openId,setOpenId]=useState("");
+ const detail=useRead<Row>(get,openId?"counts/"+openId:null,tick);
+ const [values,setValues]=useState<Record<string,string>>({});
+ const [reasons,setReasons]=useState<Record<string,string>>({});
+ const [err,setErr]=useState(""),[notice,setNotice]=useState("");
+ const [doc,setDoc]=useState<DocId|null>(null);
+ const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
+ const today=facilityToday();
+ const intents=useRef<Record<string,string>>({});
+ const post=async(route:string,body:Record<string,unknown>)=>{
+  const intent=route+" "+JSON.stringify(body);
+  const key=intents.current[intent]??(intents.current[intent]=uuidV4());
+  const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});
+  if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+  if(!r.ok){setErr(serverMessage(r.error,lang));return false;}
+  setErr("");return true;
+ };
+ const products=[...new Set(list(stock||[]).map(r=>s(r.productCode)).filter(Boolean))];
+ const rows=list(counts||[]).filter(r=>chip===0||s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][chip-1])
+  .filter(r=>!q||(s(r.scopeLabel)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
+ const statusWord=(st:string)=>lang==="fr"?({"Counting":"En cours","Needs reasons":"Motifs à donner","Waiting approval":"En attente d’approbation","Approved":"Approuvé","Rejected":"Refusé"} as Record<string,string>)[COUNT_STATUS[st]??st]??COUNT_STATUS[st]??st:COUNT_STATUS[st]??st;
+ const lineKey=(l:Row)=>s(l.batchId)+"|"+s(l.locationCode);
+ const detailRow=detail?detail:null;const lines=list(detailRow?.lines);
+ const startCount=async()=>{
+  if(await post("counts",{productCode:scope||null})){setNotice(y.countStarted);setTick(n=>n+1);}
+ };
+ const submit=async()=>{
+  const body={lines:lines.map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:values[lineKey(l)]??"",reasonCode:(reasons[lineKey(l)]||"").trim()||null}))};
+  if(body.lines.some(l=>!/^[0-9]+(\.[0-9]+)?$/.test(l.countedQuantity)))return setErr(y.fillCounted);
+  if(await post("counts/"+openId+"/submit",body)){setNotice(y.countSaved);setTick(n=>n+1);}
+ };
+ const giveReasons=async()=>{
+  const body={lines:lines.filter(l=>Number(s(l.variance)||0)!==0).map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:s(l.countedOnHand),reasonCode:(reasons[lineKey(l)]||s(l.reasonCode)).trim()||null}))};
+  if(body.lines.some(l=>!l.reasonCode))return setErr(y.fillCounted);
+  if(await post("counts/"+openId+"/reasons",body)){setNotice(y.countSaved);setTick(n=>n+1);}
+ };
+ const decide=async(approve:boolean)=>{
+  if(await post("counts/"+openId+"/decision",{approve,note:null})){setNotice(y.decisionSaved);setTick(n=>n+1);setOpenId("");}
+ };
+ const dstatus=s(detailRow?.status);
  return <div className={css.page} data-pharmacy-page="stock-count" lang={lang}>
   <h1>{y.countTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/><Btn x={x} primary icon={ClipboardPlus} label={y.startCount}/><NotYet x={x}/></div>
+  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/>
+   <label className={css.g}>{y.chooseScope}<select aria-label={y.chooseScope} value={scope} onChange={e=>setScope(e.target.value)}><option value="">{y.allStock}</option>{products.map(p=><option key={p} value={p}>{medicine(p)}</option>)}</select></label>
+   <Btn x={x} primary icon={ClipboardPlus} label={y.startCount} onClick={()=>void startCount()}/></div>
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
-  <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} disabled/></div>
-  <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(i===0?" "+css.p:"")} aria-pressed={i===0} disabled>{c}</button>)}</div>
-  <Table caption={y.countTitle} head={y.countCols} none={<NotYet x={x}/>} rows={[]}/>
+  {notice&&<p role="status">{notice}</p>}
+  {err&&<p className={css.g} role="alert">{err}</p>}
+  {counts===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
+  <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} value={q} onChange={e=>setQ(e.target.value)}/></div>
+  <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
+  <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),s(r.scopeLabel),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
+   <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Urgent":"Pending"}>{statusWord(s(r.status))}</Tag>,
+   <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});}}/>])}/>
+  {openId&&detailRow&&<Card title={`${y.countTitle} ${openId.slice(0,8).toUpperCase()} · ${statusWord(dstatus)}`}>
+   <div className={css.bar}>
+    <Btn x={x} icon={Printer} label={y.countSheet} onClick={()=>setDoc("countsheet")}/>
+    <Btn x={x} icon={Printer} label={y.varianceReport} onClick={()=>setDoc("variance")}/>
+    {dstatus==="WAITING_APPROVAL"&&<><Btn x={x} primary icon={ClipboardCheck} label={y.approveCount} onClick={()=>void decide(true)}/><Btn x={x} icon={Trash2} label={y.rejectCount} onClick={()=>void decide(false)}/></>}
+   </div>
+   <Table caption={y.countTitle} head={dstatus==="COUNTING"?[y.medicine,y.batchWord==="batch"?"Lot":"Lot",y.location,y.expiry,y.counted]:[y.medicine,"Lot",y.location,y.expiry,y.expected,y.counted,y.variance,dstatus==="NEEDS_REASONS"?y.reason:""]}
+    none={x.none} rows={lines.map(l=>dstatus==="COUNTING"
+     ?[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),<input key="c" className={css.q} inputMode="decimal" aria-label={y.counted} value={values[lineKey(l)]??""} onChange={e=>setValues(v=>({...v,[lineKey(l)]:e.target.value}))}/>]
+     :[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),s(l.expectedOnHand),s(l.countedOnHand),s(l.variance),dstatus==="NEEDS_REASONS"&&Number(s(l.variance)||0)!==0?<input key="r" className={css.q} aria-label={y.reason} value={reasons[lineKey(l)]??s(l.reasonCode)??""} onChange={e=>setReasons(v=>({...v,[lineKey(l)]:e.target.value}))}/>:s(l.reasonCode)||"—"])}/>
+   {dstatus==="COUNTING"&&<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.submitCount} onClick={()=>void submit()}/></div>}
+   {dstatus==="NEEDS_REASONS"&&<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.giveReasons} onClick={()=>void giveReasons()}/></div>}
+  </Card>}
+  {doc&&detail&&typeof detail==="object"&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{count:detail as Row,med:medicine,person:v=>who(v),today}}/>}
  </div>;
 }
 
@@ -287,7 +363,27 @@ export function InteractionListPage({lang}:{lang:Lang}){
   void medicationCall<{items:Version[]}>("GET","configList").then(r=>{if(!live)return;if(r.ok)setRows((r.data.items??[]).filter(v=>v.kind==="M08_INTERACTION_CONTENT"));else{setRows([]);setError(serverMessage(r.error,lang));}});
   return()=>{live=false;};},[tick,lang]);
  const staff=useStaffNames(),who=(id:string|null)=>id?staffName(staff,id,lang):"—";
- const active=rows?.find(v=>v.status==="ACTIVE"),draft=rows?.some(v=>v.status!=="ACTIVE"&&v.status!=="RETIRED"&&v.status!=="REJECTED");
+ const active=rows?.find(v=>v.status==="ACTIVE"),draft=rows?.some(v=>v.status!=="ACTIVE"&&v.status!=="REJECTED"&&v.status!=="RETIRED");
+ // The ACTIVE pairs themselves (display read): formulary entry ids resolved to names from the approved formulary list.
+ type Pair={a:string[];b:string[];severity:string;code:string;action:string};
+ const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({});
+ useEffect(()=>{let live=true;setPairs(null);
+  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(live)setPairs(r.ok?(r.data.pairs??[]):[]);});
+  return()=>{live=false;};},[tick]);
+ useEffect(()=>{let live=true;
+  void (async()=>{try{
+   const map:Record<string,string>={};
+   for(let page=0;page<50;page++){
+    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+    const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;
+    if(!body||!Array.isArray(body.items))return;
+    for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm)map[s(e.id).toLowerCase()]=nm+(e.formulation?" · "+s(e.formulation):"");}
+    if(body.items.length<100||(typeof body.total==="number"&&Object.keys(map).length>=body.total))break;
+   }
+   if(live)setPairNames(map);
+  }catch{}})();
+  return()=>{live=false;};},[]);
+ const entryName=(id:string)=>pairNames[id.toLowerCase()]||id.slice(0,8).toUpperCase();
  const settings=screenPath("M08-S04");
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
@@ -295,8 +391,11 @@ export function InteractionListPage({lang}:{lang:Lang}){
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
    {!error&&!active&&<Note tone="r" icon={AlertTriangle}>{y.noList}</Note>}
-   <Table caption={y.ixTitle} head={y.pairCols} none={<NotYet x={x}/>} rows={[]}/>
-   <p className={css.g+" "+css.note}>{y.pairsGap}</p>
+   <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:x.none} rows={(pairs??[]).slice(0,200).map(p=>[`${(p.a??[]).map(entryName).join(" + ")} + ${(p.b??[]).map(entryName).join(" + ")}`,
+    <Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"}>{p.severity}</Tag>,
+    p.action,p.code,active?active.evidenceRef||"—":"—",active?y.version+" "+active.version:"—",
+    <Tag key="t" tone="Given">{y.state.ACTIVE}</Tag>,""])}/>
+   {pairs!==null&&pairs.length===0&&<p className={css.g+" "+css.note}>{y.pairsGap}</p>}
    <Card title={y.versions}>{rows.length?rows.map(v=><div key={v.version} className={css.line}>
     <span><b>{y.version} {v.version}</b> · {y.state[v.status]??v.status} · {y.evidence} {v.evidenceRef||"—"}<br/><span className={css.g}>{y.proposedBy} {who(v.proposedBy)}{v.approvedBy?" · "+y.approvedBy+" "+who(v.approvedBy):""}</span></span>
     <span>{v.status==="ACTIVE"?<Link className={css.b+" "+css.row} href={settings}><List aria-hidden="true"/><span>{y.retireList}</span></Link>

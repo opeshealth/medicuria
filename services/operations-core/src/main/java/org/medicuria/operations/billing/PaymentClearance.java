@@ -40,7 +40,7 @@ public class PaymentClearance {
  private Decision derive(OperationWorkflow.Actor a,UUID account){
   Map<String,Object> m;
   try{m=core.jdbc.queryForMap("SELECT a.currency,"+
-   "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED')) AS obligation,"+
+   "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED'))-(SELECT COALESCE(sum(i.credited_minor),0) FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND i.status IN('ISSUED','SETTLED')) AS obligation,"+
    "f.confirmed,f.unverified,"+
    // a deposit applied to an invoice (V511) is money already in the hospital's hands
    "(SELECT COALESCE(sum(x.amount_minor),0) FROM "+T+"m19_deposit_applications x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS applied,"+
@@ -212,6 +212,14 @@ public class PaymentClearance {
   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
   if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=n(k,"version"))throw BillingException.conflict("stale_version");
   return k;
+ }
+ /** Credit and exemption requests awaiting (or having had) a decision, newest first, for the Approvals inbox. */
+ public List<Map<String,Object>> coverageRequests(OperationWorkflow.Actor a,String status){
+  a.require("m19:read");
+  if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED","REVOKED").contains(status))throw BillingException.bad("invalid_status");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.coverage_id AS \"coverageId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.kind,c.limit_minor AS \"limitMinor\",ac.currency,c.basis_ref AS \"basisRef\",c.valid_until AS \"validUntil\",c.status,c.requested_at AS \"requestedAt\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\",c.version,(c.requested_by=?) AS \"requestedByMe\" "+
+   "FROM "+T+"m19_coverages c JOIN "+T+"m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.status=?) ORDER BY c.requested_at DESC,c.coverage_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }
  /** A second person confirms, against a statement or the provider, that a non-cash payment really arrived. */
  public Map<String,Object> verifyPayment(Cmd c,UUID paymentId,Map<String,Object> raw){

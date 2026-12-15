@@ -74,7 +74,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const t=TASKS_TEXT[lang];
  const cmds=useRef(commandIds(uuidV4)).current;
  const [tick,setTick]=useState(0);
- const mine=useTaskList("my-tasks",tick),verify=useTaskList("tasks-to-verify",tick),byMe=useTaskList("tasks-assigned-by-me",tick);
+ const mine=useTaskList("my-tasks",tick),verify=useTaskList("tasks-to-verify",tick),byMe=useTaskList("tasks-assigned-by-me",tick),completed=useTaskList("my-completed-tasks",tick);
  const staff=useStaffDirectory();
  const [tab,setTab]=useState<Tab>("mine"),[chip,setChip]=useState<Chip>("all"),[query,setQuery]=useState("");
  const [sort,setSort]=useState<{key:"patient"|"task"|"from"|"due"|"state";dir:1|-1}>({key:"due",dir:1});
@@ -85,8 +85,8 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
  const patientName=(x:Json)=>isId(x.patientId)?(who[str(x.patientId).toLowerCase()]?.loading?"…":who[str(x.patientId).toLowerCase()]?.name??t.someone):t.wardLevel;
  const myOpen=mine.rows??[],missedMine=myOpen.filter(x=>x.overdue===true);
- const read:ListRead=tab==="mine"||tab==="missed"?mine:tab==="verify"?verify:tab==="assigned"?byMe:{rows:null,failed:false};
- const base=tab==="missed"?missedMine:tab==="completed"?null:read.rows;
+ const read:ListRead=tab==="mine"||tab==="missed"?mine:tab==="verify"?verify:tab==="assigned"?byMe:completed;
+ const base=tab==="missed"?missedMine:read.rows;
  const chipOf=(x:Json):Chip=>{const k=kindOf(x);return k==="missed"?"missed":k==="accepted"?"accepted":"assigned";};
  const counts={all:base?.length??0,assigned:(base??[]).filter(x=>chipOf(x)==="assigned").length,accepted:(base??[]).filter(x=>chipOf(x)==="accepted").length,missed:(base??[]).filter(x=>chipOf(x)==="missed").length};
  const kindWord=(k:Kind)=>({assigned:t.sAssigned,accepted:t.sAccepted,missed:t.sMissed,verify:t.sToVerify,done:t.sDone,notDone:t.sNotDone,cancelled:t.sCancelled,planned:t.sPlanned})[k];

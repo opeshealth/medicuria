@@ -38,13 +38,19 @@ public final class LabResultService {
 
  public LabResultService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
- public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt) {}
+ public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode) {
+  /** Entry without an analyzer (the older callers): no analyzer stop-check applies. */
+  public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt) {
+   this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, null);
+  }
+ }
  public record Submission(String sourceSystem, String sourceMessageId, String accessionNo, Entry entry) {}
  public record Interpretation(String interpretation, UUID referencePolicyId, UUID criticalPolicyId) {}
 
  private static void validate(Entry e) {
   if (e == null || e.testCode() == null || !CODE.matcher(e.testCode()).matches() || e.analyteCode() == null || !CODE.matcher(e.analyteCode()).matches()
-      || e.observedAt() == null || (e.methodCode() != null && !CODE.matcher(e.methodCode()).matches()) || e.value() == null) throw new Refused("invalid_result");
+      || e.observedAt() == null || (e.methodCode() != null && !CODE.matcher(e.methodCode()).matches())
+   || (e.analyzerCode() != null && !CODE.matcher(e.analyzerCode()).matches()) || e.value() == null) throw new Refused("invalid_result");
   if ("QUANTITY".equals(e.valueKind())) {
    if (!NUM.matcher(e.value()).matches() || e.unit() == null || !e.unit().matches("^[^\\s]{1,64}$")) throw new Refused("invalid_result");
   } else if ("TEXT".equals(e.valueKind())) {
@@ -54,7 +60,7 @@ public final class LabResultService {
   } else throw new Refused("invalid_result");
  }
  private static String digestOf(String op, String scope, Entry e, String extra) {
-  return digest(op, scope, e.testCode(), e.analyteCode(), e.valueKind(), e.value(), String.valueOf(e.unit()), String.valueOf(e.methodCode()), e.observedAt().toString(), extra);
+  return digest(op, scope, e.testCode(), e.analyteCode(), e.valueKind(), e.value(), String.valueOf(e.unit()), String.valueOf(e.methodCode()), e.observedAt().toString(), String.valueOf(e.analyzerCode()), extra);
  }
 
  /** Exact-match evaluation against ACTIVE governed policies only. Package-private for the unit tests. */
@@ -86,6 +92,15 @@ public final class LabResultService {
   k.checkPatient(c, a, patientId);
   if (one(c, "SELECT 1 FROM lab_order_items WHERE order_id = ? AND test_code = ?", r -> 1, orderId, e.testCode()) == null) throw new Refused("test_not_ordered");
   if (e.observedAt().isAfter(now)) throw new Refused("invalid_observed_time");
+  if (e.analyzerCode() != null) {
+   // A failed control stops patient results on that analyzer while the hospital's setting is on (V512); an analyzer out
+   // of service for a fault refuses entry on it either way. An unregistered code is refused, never silently ignored.
+   Object[] an = one(c, "SELECT status, qc_failed FROM lab_analyzers WHERE analyzer_code = ?", r -> new Object[]{r.getString(1), r.getBoolean(2)}, e.analyzerCode());
+   if (an == null) throw new Refused("analyzer_not_registered");
+   boolean qcFailed = (Boolean) an[1];
+   if (qcFailed) { if (LabSettingsService.current(c).qcStopOnFail()) throw new Refused("qc_failed"); }
+   else if ("OUT_OF_SERVICE".equals(an[0])) throw new Refused("analyzer_out_of_service");
+  }
   Interpretation i = evaluate(c, e);
   UUID id = UUID.randomUUID();
   boolean quantity = "QUANTITY".equals(e.valueKind());
@@ -226,7 +241,8 @@ public final class LabResultService {
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");
-   out.put("qualityControl", "NOT_CONFIGURED");
+   // Quality control is recorded since V512: say so when this facility has runs, rather than the old NOT_CONFIGURED.
+   out.put("qualityControl", one(c, "SELECT 1 FROM lab_qc_runs LIMIT 1", r -> 1) == null ? "NOT_CONFIGURED" : "RECORDED");
    return out;
   });
  }

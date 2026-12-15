@@ -16,12 +16,20 @@ public final class NoteActions {
   "note.ready_to_sign", "note.sign", "note.request_cosign", "note.cosign",
   "note.start_amendment", "note.update_amendment", "note.sign_amendment", "note.entered_in_error"
  );
+ /** A note has content when its body or any section carries clinician-entered text (the chart writes sections; the workbench writes the body). */
+ private static boolean hasContent(Note n){return !n.body.isBlank()||n.sections.values().stream().anyMatch(v->!v.isBlank());}
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args){
-  return run(core,scope,actor,command,action,args,tx->{});
+  return run(core,scope,actor,command,action,args,tx->{},false);
  }
+ /** @param singleSignatureExempt the gateway's stamped decision for a new draft (V513): the facility switched the second review off
+  *  and this author may sign alone. False keeps the two-person route; amendments inherit their parent note's stamp. */
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args,Consumer<Persistence.Tx> admission){
+  return run(core,scope,actor,command,action,args,admission,false);
+ }
+ static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
+     String action,Map<String,String> args,Consumer<Persistence.Tx> admission,boolean singleSignatureExempt){
   if(!OPERATIONS.contains(action))throw new IllegalArgumentException("unknown note action");
   Map<String,String> in=switch(action) {
             case "note.create_draft" -> validateExact(args,"noteId");
@@ -50,15 +58,15 @@ public final class NoteActions {
             case "note.entered_in_error" -> validateExact(args,"noteId","reason");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in),admission);
+  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in,singleSignatureExempt),admission);
  }
  private static Note draft(State s,UUID id){var n=note(s,id);require(n.status==Note.Status.DRAFT);return n;}
  private static Note editable(State s,UUID id){var n=note(s,id);require(!n.isImmutable()&&n.status!=Note.Status.READY);return n;}
- private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in){
+ private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in,boolean singleSignatureExempt){
   UUID id=requiredId(in,"noteId");
   switch(action){
    case "note.create_draft" -> { require(s.stage==Stage.ACTIVE && !s.notes.containsKey(id));
-      s.notes.put(id,new Note(id,actor.id(),null));}
+      var created=new Note(id,actor.id(),null);created.secondReviewRequired=!singleSignatureExempt;s.notes.put(id,created);}
    case "note.title_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.title=required(in,"title",160);}
    case "note.write_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.body=required(in,"body",8192);}
    case "note.set_section" -> {var n=draft(s,id);require(n.author.equals(actor.id()));
@@ -83,7 +91,7 @@ public final class NoteActions {
    case "note.mark_confidential" -> {var n=draft(s,id);require(n.author.equals(actor.id()));
       String value=required(in,"confidential",5);require(value.equals("true")||value.equals("false"));
       n.confidential=Boolean.parseBoolean(value);}
-   case "note.request_review" -> {var n=draft(s,id);require(n.author.equals(actor.id())&&!n.body.isBlank());
+   case "note.request_review" -> {var n=draft(s,id);require(n.author.equals(actor.id())&&hasContent(n));
       n.reviewer=requiredId(in,"reviewerId");require(!n.reviewer.equals(actor.id()));n.status=Note.Status.REVIEW;}
    case "note.reviewer_comment" -> {var n=note(s,id);require(n.status==Note.Status.REVIEW && actor.id().equals(n.reviewer));
       n.reviewComment=required(in,"comment",2048);}
@@ -92,9 +100,11 @@ public final class NoteActions {
    case "note.resume_draft" -> {var n=note(s,id);require(n.status==Note.Status.DRAFT&&n.author.equals(actor.id()));
       // Explicit versioned revision and cleared reviewer comment for the next review round.
       n.reviewComment="";}
-   case "note.ready_to_sign" -> {var n=note(s,id);require(n.status==Note.Status.REVIEW&&n.reviewer.equals(actor.id())&&!n.body.isBlank());
+   case "note.ready_to_sign" -> {var n=note(s,id);require(n.status==Note.Status.REVIEW&&n.reviewer.equals(actor.id())&&hasContent(n));
       n.status=Note.Status.READY;}
-   case "note.sign" -> {var n=note(s,id);require(n.status==Note.Status.READY&&n.author.equals(actor.id()));
+   // The two-person route signs from READY. A note stamped exempt from the second review (V513) may be signed straight from DRAFT
+   // by its author; the stamp, not the caller's say-so, decides, and a required note can never take this path.
+   case "note.sign" -> {var n=note(s,id);require((n.status==Note.Status.READY||n.status==Note.Status.DRAFT&&!n.secondReviewRequired)&&n.author.equals(actor.id())&&hasContent(n));
       actor.require("note.sign");n.status=Note.Status.SIGNED;n.signer=actor.id();n.signedAt=cmd.at();}
    case "note.request_cosign" -> {var n=note(s,id);require(n.status==Note.Status.SIGNED&&n.signer.equals(actor.id())&&!n.requiresCosign);
       n.reviewer=requiredId(in,"reviewerId");require(!n.reviewer.equals(n.signer));n.requiresCosign=true;}
@@ -103,7 +113,7 @@ public final class NoteActions {
       n.cosigner=actor.id();n.cosignedAt=cmd.at();}
    case "note.start_amendment" -> {var parent=note(s,requiredId(in,"parentId"));
       require(parent.isImmutable()&&parent.status!=Note.Status.ENTERED_IN_ERROR&&s.stage!=Stage.PLANNED&& !s.notes.containsKey(id));
-      s.notes.put(id,new Note(id,actor.id(),parent.id));}
+      var amendment=new Note(id,actor.id(),parent.id);amendment.secondReviewRequired=parent.secondReviewRequired;s.notes.put(id,amendment);}
    case "note.update_amendment" -> {var n=draft(s,id);require(n.parent!=null&&n.author.equals(actor.id()));
       n.body=required(in,"body",8192);}
    case "note.sign_amendment" -> {var n=draft(s,id);require(n.parent!=null&&n.author.equals(actor.id())&&!n.body.isBlank());

@@ -14,7 +14,7 @@ test("screen: drawn round in English and French; the witness PIN is not connecte
  assert.doesNotMatch(SRC,/useState[^;]*[Pp]in/,"no PIN in React state");
  assert.doesNotMatch(SRC,/localStorage|sessionStorage|indexedDB|offline-queue|enqueue/);
  assert.doesNotMatch(SRC,/witnessBedside|pinRef\.current\?\.value/,"the PIN is never read or sent (no backend yet)");
- assert.match(SRC,/clearPin\(\);\n  toast\(t\("pinNot"\)\);\n  return null;/,"no attestation from the witness's own list: nothing is recorded");
+ assert.match(SRC,/clearPin\(\);\r?\n  toast\(t\("pinNot"\)\);\r?\n  return null;/,"no attestation from the witness's own list: nothing is recorded");
  assert.match(SRC,/"checkWitness\/"\+c\.checkId/,"Give uses only the existing real witness path");
  assert.ok(MED_ROUND_TEXT.en.notConnected==="Not connected to the hospital system yet: nothing was saved.");
  assert.ok(MED_ROUND_TEXT.fr.notConnected==="Pas encore relié au système de l'hôpital : rien n'a été enregistré.");

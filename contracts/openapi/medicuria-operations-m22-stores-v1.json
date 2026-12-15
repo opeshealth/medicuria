@@ -915,6 +915,2486 @@
      }
     }
    }
+  },
+  "/api/v1/operations/M22/stores/office/items-overview": {
+   "get": {
+    "operationId": "StockOfficeApi_get_items_overview",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.itemsOverview",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/stores-bins": {
+   "get": {
+    "operationId": "StockOfficeApi_get_stores_bins",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.storesAndBins",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/ledger": {
+   "get": {
+    "operationId": "StockOfficeApi_get_ledger",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.ledger",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/batch-reconciliation": {
+   "get": {
+    "operationId": "StockOfficeApi_get_batch_reconciliation",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.batchReconciliation",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/transfers": {
+   "get": {
+    "operationId": "StockOfficeApi_get_transfers",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.transfers",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/held-batches": {
+   "get": {
+    "operationId": "StockOfficeApi_get_held_batches",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.heldBatches",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/counts": {
+   "get": {
+    "operationId": "StockOfficeApi_get_counts",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.allCounts",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/ward-consumption": {
+   "get": {
+    "operationId": "StockOfficeApi_get_ward_consumption",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.wardConsumption",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/controlled": {
+   "get": {
+    "operationId": "StockOfficeApi_get_controlled",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.controlledSummary",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/audit": {
+   "get": {
+    "operationId": "StockOfficeApi_get_audit",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.auditTrail",
+    "x-required-permission-any": [
+     "m22:read",
+     "m21:read"
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/office/barcode": {
+   "get": {
+    "operationId": "StockOfficeApi_get_barcode",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.barcodeLookup",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/temperature": {
+   "post": {
+    "operationId": "StockOfficeApi_post_temperature",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.recordTemperature",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "unitCode",
+         "temperatureCelsius",
+         "freezer",
+         "commandId"
+        ],
+        "properties": {
+         "unitCode": {
+          "type": "string"
+         },
+         "temperatureCelsius": {
+          "type": "string"
+         },
+         "freezer": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:receive"
+   },
+   "get": {
+    "x-java-service-method": "service.temperatures",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/par-levels": {
+   "post": {
+    "operationId": "StockOfficeApi_post_par_levels",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.setParLevel",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "unitCode",
+         "itemId",
+         "parQuantity",
+         "topupDay",
+         "commandId"
+        ],
+        "properties": {
+         "unitCode": {
+          "type": "string"
+         },
+         "itemId": {
+          "type": "string"
+         },
+         "parQuantity": {
+          "type": "string"
+         },
+         "topupDay": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:reorder"
+   },
+   "get": {
+    "x-java-service-method": "service.parLevels",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/topup-days": {
+   "get": {
+    "operationId": "StockOfficeApi_get_topup_days",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.topupDays",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/kits": {
+   "post": {
+    "operationId": "StockOfficeApi_post_kits",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.createKit",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "nameEn",
+         "nameFr",
+         "lines",
+         "commandId"
+        ],
+        "properties": {
+         "nameEn": {
+          "type": "string"
+         },
+         "nameFr": {
+          "type": "string"
+         },
+         "lines": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:reorder"
+   },
+   "get": {
+    "x-java-service-method": "service.kits",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/donations": {
+   "post": {
+    "operationId": "StockOfficeApi_post_donations",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.recordDonation",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "donor",
+         "programme",
+         "itemId",
+         "itemTitle",
+         "quantity",
+         "unit",
+         "valueMinor",
+         "currency",
+         "restriction",
+         "expiryDate",
+         "commandId"
+        ],
+        "properties": {
+         "donor": {
+          "type": "string"
+         },
+         "programme": {
+          "type": "string"
+         },
+         "itemId": {
+          "type": "string"
+         },
+         "itemTitle": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "string"
+         },
+         "unit": {
+          "type": "string"
+         },
+         "valueMinor": {
+          "type": "string"
+         },
+         "currency": {
+          "type": "string"
+         },
+         "restriction": {
+          "type": "string"
+         },
+         "expiryDate": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:receive"
+   },
+   "get": {
+    "x-java-service-method": "service.donations",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/loans": {
+   "post": {
+    "operationId": "StockOfficeApi_post_loans",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.recordLoan",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "counterparty",
+         "itemId",
+         "itemTitle",
+         "quantity",
+         "unit",
+         "dueDate",
+         "commandId"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string"
+         },
+         "counterparty": {
+          "type": "string"
+         },
+         "itemId": {
+          "type": "string"
+         },
+         "itemTitle": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "string"
+         },
+         "unit": {
+          "type": "string"
+         },
+         "dueDate": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission-any": [
+     "m22:create",
+     "m22:issue",
+     "m22:receive"
+    ]
+   },
+   "get": {
+    "x-java-service-method": "service.loans",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/complaints": {
+   "post": {
+    "operationId": "StockOfficeApi_post_complaints",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.recordComplaint",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "itemId",
+         "itemTitle",
+         "lot",
+         "description",
+         "commandId"
+        ],
+        "properties": {
+         "itemId": {
+          "type": "string"
+         },
+         "itemTitle": {
+          "type": "string"
+         },
+         "lot": {
+          "type": "string"
+         },
+         "description": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:read"
+   },
+   "get": {
+    "x-java-service-method": "service.complaints",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/inspections": {
+   "post": {
+    "operationId": "StockOfficeApi_post_inspections",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.recordInspection",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "storeCode",
+         "kind",
+         "result",
+         "note",
+         "commandId"
+        ],
+        "properties": {
+         "storeCode": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string"
+         },
+         "result": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:count"
+   },
+   "get": {
+    "x-java-service-method": "service.inspections",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/disposals": {
+   "post": {
+    "operationId": "StockOfficeApi_post_disposals",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.requestDisposal",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "itemId",
+         "lot",
+         "bin",
+         "quantity",
+         "reason",
+         "method",
+         "commandId"
+        ],
+        "properties": {
+         "itemId": {
+          "type": "string"
+         },
+         "lot": {
+          "type": "string"
+         },
+         "bin": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "method": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:count"
+   },
+   "get": {
+    "x-java-service-method": "service.disposals",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/recalls": {
+   "post": {
+    "operationId": "StockOfficeApi_post_recalls",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.startRecall",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "lot",
+         "reason",
+         "commandId"
+        ],
+        "properties": {
+         "lot": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   },
+   "get": {
+    "x-java-service-method": "service.recalls",
+    "x-java-controller": "StockOfficeApi",
+    "x-required-permission": "m22:read",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/office/periods": {
+   "get": {
+    "operationId": "StockOfficeApi_get_periods",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.periods",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/periods/checklist": {
+   "get": {
+    "operationId": "StockOfficeApi_get_periods_checklist",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.periodChecklist",
+    "x-required-permission": "m22:read"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/par-levels/{parId}/cupboard": {
+   "post": {
+    "operationId": "StockOfficeApi_post_par_levels_parId_cupboard",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.setCupboard",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "quantity",
+         "commandId"
+        ],
+        "properties": {
+         "quantity": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission-any": [
+     "m22:count",
+     "m22:receive",
+     "m22:request"
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/office/par-levels/{parId}/retire": {
+   "post": {
+    "operationId": "StockOfficeApi_post_par_levels_parId_retire",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.retireParLevel",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:reorder"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/kits/{kitId}/retire": {
+   "post": {
+    "operationId": "StockOfficeApi_post_kits_kitId_retire",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.retireKit",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:reorder"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/donations/{donationId}/decision": {
+   "post": {
+    "operationId": "StockOfficeApi_post_donations_donationId_decision",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.decideDonation",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "accept",
+         "commandId"
+        ],
+        "properties": {
+         "accept": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/loans/{loanId}/approve": {
+   "post": {
+    "operationId": "StockOfficeApi_post_loans_loanId_approve",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.approveLoan",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/loans/{loanId}/return": {
+   "post": {
+    "operationId": "StockOfficeApi_post_loans_loanId_return",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.returnLoan",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission-any": [
+     "m22:create",
+     "m22:receive",
+     "m22:return"
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/office/loans/{loanId}/cancel": {
+   "post": {
+    "operationId": "StockOfficeApi_post_loans_loanId_cancel",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.cancelLoan",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission-any": [
+     "m22:create",
+     "m22:issue",
+     "m22:receive"
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/office/complaints/{complaintId}/report": {
+   "post": {
+    "operationId": "StockOfficeApi_post_complaints_complaintId_report",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.reportComplaint",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/complaints/{complaintId}/close": {
+   "post": {
+    "operationId": "StockOfficeApi_post_complaints_complaintId_close",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.closeComplaint",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/disposals/{disposalId}/decision": {
+   "post": {
+    "operationId": "StockOfficeApi_post_disposals_disposalId_decision",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.decideDisposal",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "accept",
+         "commandId"
+        ],
+        "properties": {
+         "accept": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/disposals/{disposalId}/complete": {
+   "post": {
+    "operationId": "StockOfficeApi_post_disposals_disposalId_complete",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.completeDisposal",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/recalls/{recallId}/close": {
+   "post": {
+    "operationId": "StockOfficeApi_post_recalls_recallId_close",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.closeRecall",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/periods/close": {
+   "post": {
+    "operationId": "StockOfficeApi_post_periods_close",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.closePeriod",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "month",
+         "commandId"
+        ],
+        "properties": {
+         "month": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
+  },
+  "/api/v1/operations/M22/stores/office/periods/sign": {
+   "post": {
+    "operationId": "StockOfficeApi_post_periods_sign",
+    "tags": [
+     "StockOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.signPeriod",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "month",
+         "commandId"
+        ],
+        "properties": {
+         "month": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m22:adjust"
+   }
   }
  }
 }

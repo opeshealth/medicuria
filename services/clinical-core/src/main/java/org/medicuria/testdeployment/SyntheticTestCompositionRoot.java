@@ -107,7 +107,7 @@ public final class SyntheticTestCompositionRoot {
   // personas) plus the accepted privilege codes per operation from MEDICURIA_NOTE_SIGNING_CODES. Without that setting every signature is refused, as in production.
   Map<String,Set<String>> noteSigningCodes=org.medicuria.production.ProductionConfig.parseNoteSigningCodes(optionalSetting(env,"MEDICURIA_NOTE_SIGNING_CODES"));
   NoteSigningPolicy signing=noteSigningCodes.isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(ds),noteSigningCodes);
-  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock,signing);
+  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock,signing,org.medicuria.workflowrules.WorkflowRules.reader(scoped));
   // M01 identifier store (TEST-ONLY keys): the synthetic data key seals the envelopes and an HMAC key derived from it makes the identifier tokens, so a clerk's
   // MRN check and the attribute screens answer here as in production instead of identifier_check_unavailable. 30 name searches per minute per user.
   final byte[] lookupKey=syntheticLookupKey(cfg.dataKey());
@@ -145,6 +145,7 @@ public final class SyntheticTestCompositionRoot {
     ?org.medicuria.nursing.M24PublishedRoster.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock)
     :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
   var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
   // M11 overdue critical-result escalation on a schedule, when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set (synthetic tenant only).
   if(peerTenant!=null){
@@ -161,6 +162,7 @@ public final class SyntheticTestCompositionRoot {
   var imaging=new org.medicuria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
     connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,imagingAppointments,new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
   routes.put("/api/v1/clinical/nursing/",marked(nursing));
+  routes.put("/api/v1/clinical/incidents",marked(incidents));
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));

@@ -18,9 +18,11 @@ public class Api {
  private final StockService stock;
  private final DispenseService dispense;
  private final ExceptionService exceptions;
+ private final CountsCounsellingService counts;
+ private final ReportsService reports;
 
- public Api(Clock clock,ConfigService config,StockService stock,DispenseService dispense,ExceptionService exceptions){
-  this.clock=clock;this.config=config;this.stock=stock;this.dispense=dispense;this.exceptions=exceptions;
+ public Api(Clock clock,ConfigService config,StockService stock,DispenseService dispense,ExceptionService exceptions,CountsCounsellingService counts,ReportsService reports){
+  this.clock=clock;this.config=config;this.stock=stock;this.dispense=dispense;this.exceptions=exceptions;this.counts=counts;this.reports=reports;
  }
  private Actor actor(Jwt jwt){return Platform.actorFrom(jwt,clock.instant());}
  private static UUID key(String header){
@@ -120,4 +122,32 @@ public class Api {
  public ResponseEntity<Object> proposeMovement(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.NewMovement b,@AuthenticationPrincipal Jwt jwt){return out(stock.proposeMovement(actor(jwt),key(k),req(b)));}
  @PostMapping("/movements/{id}/decision")
  public ResponseEntity<Object> decideMovement(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(stock.decideMovement(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/batches/{id}/dispenses")
+ public ResponseEntity<List<Map<String,Object>>> batchDispenses(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(stock.dispensesOfBatch(actor(jwt),id));}
+
+ // ---- stock counts (blind count, variance, maker-checker approval)
+ @GetMapping("/counts")
+ public ResponseEntity<List<Map<String,Object>>> countList(@AuthenticationPrincipal Jwt jwt){return ok(counts.counts(actor(jwt)));}
+ @PostMapping("/counts")
+ public ResponseEntity<Object> startCount(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.StartCount b,@AuthenticationPrincipal Jwt jwt){return out(counts.startCount(actor(jwt),key(k),req(b)));}
+ @GetMapping("/counts/{id}")
+ public ResponseEntity<Map<String,Object>> countDetail(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(counts.count(actor(jwt),id));}
+ @PostMapping("/counts/{id}/submit")
+ public ResponseEntity<Object> submitCount(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.SubmitCount b,@AuthenticationPrincipal Jwt jwt){return out(counts.submitCount(actor(jwt),key(k),id,req(b)));}
+ @PostMapping("/counts/{id}/reasons")
+ public ResponseEntity<Object> countReasons(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.CountReasons b,@AuthenticationPrincipal Jwt jwt){return out(counts.countReasons(actor(jwt),key(k),id,req(b)));}
+ @PostMapping("/counts/{id}/decision")
+ public ResponseEntity<Object> decideCount(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.DecideCount b,@AuthenticationPrincipal Jwt jwt){return out(counts.decideCount(actor(jwt),key(k),id,req(b)));}
+
+ // ---- counselling records
+ @GetMapping("/counselling")
+ public ResponseEntity<List<Map<String,Object>>> counsellingList(@AuthenticationPrincipal Jwt jwt){return ok(counts.counselling(actor(jwt)));}
+ @PostMapping("/counselling")
+ public ResponseEntity<Object> createCounselling(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.NewCounselling b,@AuthenticationPrincipal Jwt jwt){return out(counts.createCounselling(actor(jwt),key(k),req(b)));}
+ @PostMapping("/counselling/{id}/done")
+ public ResponseEntity<Object> doneCounselling(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.DoneCounselling b,@AuthenticationPrincipal Jwt jwt){return out(counts.doneCounselling(actor(jwt),key(k),id,req(b)));}
+
+ // ---- pharmacist reports figures (1, 7 or 30 days ending today, path form: the browser proxy takes no query)
+ @GetMapping("/reports/summary/{days}")
+ public ResponseEntity<Map<String,Object>> reportSummary(@PathVariable int days,@AuthenticationPrincipal Jwt jwt){return ok(reports.summary(actor(jwt),days));}
 }

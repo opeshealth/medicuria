@@ -40,14 +40,27 @@ export function StockSpecRoute({page}:{page:StockSpecPage}){
  return <SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={link}/>;
 }
 
-/** Drawn Scan page. The drawn sample barcodes are data and are not shown. */
+/** Drawn Scan page: one typed/scanned code against SKU or lot (M22 office barcode read). */
+type ScanRow=Record<string,unknown>;
 export function StockScan(){
  const lang=useLang();const fr=lang==="fr";
+ const [code,setCode]=useState("");const [rows,setRows]=useState<ScanRow[]|null>(null);const [failed,setFailed]=useState(false);const [busy,setBusy]=useState(false);
+ const go=async()=>{const c=code.trim();if(!c)return;setBusy(true);setFailed(false);
+  try{const {call}=await import("../../lib/facility-configuration/api");const found=await call<ScanRow[]>("M22/stores/office/barcode?code="+encodeURIComponent(c));setRows(found);}
+  catch{setRows(null);setFailed(true);}finally{setBusy(false);}};
+ const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
  return <div className={css.page}>
-  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code-barres, un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type a barcode, item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}/>
-  <section className={css.card} aria-label={fr?"Saisir un code-barres":"Enter a barcode"}>
-   <label className={css.search}><ScanBarcode aria-hidden="true"/><input type="search" disabled placeholder={fr?"Saisir un code-barres":"Enter a barcode"} aria-label={fr?"Saisir un code-barres":"Enter a barcode"}/></label>
-   <Empty>{fr?"Pas encore disponible : aucune recherche par code-barres ou numéro de lot n’existe encore.":"Not available yet: no lookup by barcode or batch number exists yet."}</Empty>
+  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type an item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}/>
+  <section className={cx(css.card,css.flush)} aria-label={fr?"Saisir un code":"Enter a code"}>
+   <div className={css.bar}><label className={css.search}><ScanBarcode aria-hidden="true"/><input type="search" value={code} onChange={e=>setCode(e.target.value)}
+    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void go();}}} placeholder={fr?"Saisir un code article ou un lot":"Enter an item code or batch"} aria-label={fr?"Saisir un code article ou un lot":"Enter an item code or batch"}/></label>
+    <button type="button" className={cx("button-primary",css.btn)} disabled={busy||!code.trim()} onClick={()=>void go()}>{fr?"Rechercher":"Look up"}</button></div>
+   {failed?<StateMessage kind="unavailable" lang={lang} message={fr?"Cette recherche n’a pas pu être lue.":"This lookup could not be read."} onRetry={()=>void go()}/>
+    :rows===null?<Empty>{fr?"Scannez un code pour voir le stock correspondant.":"Scan a code to see matching stock."}</Empty>
+    :rows.length===0?<><Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Emplacement":"Bin",fr?"Disponible":"Available",""]}rows={[]}/><Empty>{fr?"Aucun stock pour ce code.":"No stock for this code."}</Empty></>
+    :<Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Emplacement":"Bin",fr?"Disponible":"Available",fr?"Péremption":"Expiry",""]}
+     rows={rows.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
+      <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
   </section>
  </div>;
 }
@@ -92,13 +105,31 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const [tab,setTab]=useState(0);
+ // Alerts and latest activity from the recorded reads (reorder/expiry for stores, orders/three-way
+ // for buying, audit trail for both). A failed read shows the honest line, never a zero figure.
+ const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,activity:null}));
+ useEffect(()=>{let live=true;(async()=>{
+  const {call}=await import("../../lib/facility-configuration/api");
+  const get=async(p:string)=>{try{return await call<Record<string,unknown>[]>(p);}catch{return null;}};
+  const [reorder,expiry,orders,threeWay,audit]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5")]
+   :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),null,null,get("M22/stores/office/audit?limit=5")];
+  const [r,e,o,t,a]=await Promise.all([reorder,expiry,orders,threeWay,audit]);
+  if(!live)return;
+  setExtra({low:r?r.filter(x=>x.belowReorderPoint===true).length:null,expiring:e?e.length:null,
+   orders:o?o.filter(x=>x.state==="ORDERED").length:null,waiting:t?t.filter(x=>x.state==="WAITING").length:null,
+   activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??"").slice(0,8),what:String(x.action??"")})):null});
+ })();return ()=>{live=false;};},[role]);
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Douala"}).format(new Date()),[lang]);
  const toPick=rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null,toIssue=rows?rows.filter(r=>r.status==="PICKED"):null;
  const open=rows?rows.filter(r=>r.status==="SUBMITTED"||r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):null;
  const next=(toPick??[])[0]??(toIssue??[])[0];
  const value=(n:StockRequestSummary[]|null|undefined)=>n?n.length:"—";
- const kpis=w.kpis[role].map(([label,sub],i)=>({key:label,icon:KPI_ICONS[role][i],label,value:role==="storekeeper"&&i===0?value(toPick):role==="storekeeper"&&i===1?value(toIssue):"—",sub:sub||undefined,
-  href:role==="storekeeper"&&i<2?stockHref("picking-queue"):undefined}));
+ const kpis=w.kpis[role].map(([label,sub],i)=>({key:label,icon:KPI_ICONS[role][i],label,
+  value:role==="storekeeper"&&i===0?value(toPick):role==="storekeeper"&&i===1?value(toIssue)
+   :role==="storekeeper"&&i===2?stockHref("reorder")&&extra.orders!==null?extra.orders:"—"
+   :role==="storekeeper"&&i===3?(extra.low!==null?extra.low:"—"):role==="storekeeper"&&i===4?(extra.expiring!==null?extra.expiring:"—")
+   :role==="procurement"&&i===1?(extra.orders!==null?extra.orders:"—"):role==="procurement"&&i===2?(extra.waiting!==null?extra.waiting:"—"):"—",sub:sub||undefined,
+  href:role==="storekeeper"&&i<2?stockHref("picking-queue"):role==="storekeeper"&&i===2?stockHref("receiving-queue"):role==="storekeeper"&&i===3?stockHref("reorder"):role==="storekeeper"&&i===4?stockHref("batches-and-expiry"):role==="procurement"&&i===1?stockHref("purchase-orders"):role==="procurement"&&i===2?stockHref("invoice-matching"):undefined}));
  const tabs=w.tabs[role].map((label,i)=>({key:String(i),label,count:role==="storekeeper"&&rows&&i===0?open!.length:role==="storekeeper"&&rows&&i===1?toPick!.length+toIssue!.length:undefined}));
  const list=role==="storekeeper"&&tab===0?open:role==="storekeeper"&&tab===1&&toPick&&toIssue?[...toPick,...toIssue]:undefined;
  return <div className={css.page} data-stock-home={role}>
@@ -123,11 +154,16 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
       <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={OFFICE_BASE+"/"+r.requestNo} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick}/>]}))}/>}
    </section>
-   <Card id="stock-home-alerts" title={w.alerts}><Line>{w.missing+w.noAlerts}</Line></Card>
+   <Card id="stock-home-alerts" title={w.alerts}>{role==="storekeeper"&&extra.low!==null&&extra.low>0?<Line>{lang==="fr"?`${extra.low} article(s) au seuil de commande ou en dessous.`:`${extra.low} item(s) at or below reorder.`}</Line>:null}
+    {role==="storekeeper"&&extra.expiring!==null&&extra.expiring>0?<Line>{lang==="fr"?`${extra.expiring} lot(s) périmé(s) ou bientôt périmé(s).`:`${extra.expiring} batch(es) expired or expiring.`}</Line>:null}
+    {role==="procurement"&&extra.waiting!==null&&extra.waiting>0?<Line>{lang==="fr"?`${extra.waiting} commande(s) en attente de facture.`:`${extra.waiting} order(s) waiting for an invoice.`}</Line>:null}
+    {((role==="storekeeper"&&extra.low===null)||(role==="procurement"&&extra.waiting===null))&&<Line>{w.missing+w.noAlerts}</Line>}
+    {(extra.low===0&&extra.expiring===0)||(role==="procurement"&&extra.waiting===0&&extra.orders===0)?<Line>{w.nothing}</Line>:null}</Card>
   </div>
   <div className={css.grid}>
    {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}><Line>{w.missing+w.noFigure}</Line></Card>)}
-   <Card id="stock-home-latest" title={w.latest}><Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={[]}/><Line>{w.missing+w.noActivity}</Line></Card>
+   <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.missing+w.noActivity}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
+    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[a.at.slice(0,10),a.who,a.what]}))}/>}</Card>
   </div>
  </div>;
 }

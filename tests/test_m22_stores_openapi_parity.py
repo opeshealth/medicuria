@@ -18,13 +18,14 @@ def java_routes(source):
 class M22StoresContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
-        self.api = (JAVA / "StockControlApi.java").read_text(encoding="utf-8")
-        self.svc = (JAVA / "StockControlService.java").read_text(encoding="utf-8")
+        self.apis = [(JAVA / "StockControlApi.java").read_text(encoding="utf-8"), (JAVA / "StockOfficeApi.java").read_text(encoding="utf-8")]
+        self.api = "\n".join(self.apis)
+        self.svc = (JAVA / "StockControlService.java").read_text(encoding="utf-8") + "\n" + (JAVA / "StockOfficeService.java").read_text(encoding="utf-8")
 
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
-        self.assertEqual(java_routes(self.api), contract)
-        self.assertEqual(16, len(contract))  # 11 + custody + returns-review + classification-review + return disposition + open stock counts; kept equal to the controller route count
+        self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
+        self.assertEqual(62, len(contract))  # StockControlApi (16) + StockOfficeApi office section (46); kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -39,10 +40,15 @@ class M22StoresContractTest(unittest.TestCase):
 
     def test_required_permissions_are_enforced_by_the_service(self):
         granted = set(re.findall(r'actor\.require\("(m22:[a-z]+)"\)', self.svc))
+        for args in re.findall(r'requireAny\(([^;]*?)\)', self.svc):
+            granted.update(re.findall(r"(m22:[a-z]+)", args))
         for pair in re.findall(r'actor\.require\([^;]*?\?"(m22:[a-z]+)":"(m22:[a-z]+)"\)', self.svc):
             granted.update(pair)  # recordCustody picks issue/return by movement kind
-        declared = {t for ms in self.doc["paths"].values() for op in ms.values()
-                    for t in re.findall(r"m22:[a-z]+", op["x-required-permission"])}
+        declared = set()
+        for ms in self.doc["paths"].values():
+            for op in ms.values():
+                declared.update(re.findall(r"m22:[a-z]+", op.get("x-required-permission", "")))
+                declared.update(re.findall(r"m22:[a-z]+", " ".join(op.get("x-required-permission-any", []))))
         self.assertEqual(declared, granted)
 
     def test_request_dtos_match_java_records(self):
@@ -55,6 +61,18 @@ class M22StoresContractTest(unittest.TestCase):
             "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId"),
             "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId"),
             "DispositionRequest": ("outcome", "referenceCode", "narrative", "commandId"),
+            "TemperatureRequest": ("unitCode", "temperatureCelsius", "freezer", "commandId"),
+            "ParRequest": ("unitCode", "itemId", "parQuantity", "topupDay", "commandId"),
+            "CupboardRequest": ("quantity", "commandId"),
+            "KitLineInput": ("itemId", "quantityPerKit"),
+            "KitRequest": ("nameEn", "nameFr", "lines", "commandId"),
+            "DonationRequest": ("donor", "programme", "itemId", "itemTitle", "quantity", "unit", "valueMinor", "currency", "restriction", "expiryDate", "commandId"),
+            "LoanRequest": ("kind", "counterparty", "itemId", "itemTitle", "quantity", "unit", "dueDate", "commandId"),
+            "ComplaintRequest": ("itemId", "itemTitle", "lot", "description", "commandId"),
+            "InspectionRequest": ("storeCode", "kind", "result", "note", "commandId"),
+            "DisposalRequest": ("itemId", "lot", "bin", "quantity", "reason", "method", "commandId"),
+            "RecallRequest": ("lot", "reason", "commandId"),
+            "PeriodRequest": ("month", "commandId"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -66,7 +84,11 @@ class M22StoresContractTest(unittest.TestCase):
         self.assertEqual({tuple(s) for s in schemas}, {
             records["LotRequest"], records["ReorderRequest"], records["AdjustmentRequest"][:6] + ("commandId",),
             records["CountAdjustmentRequest"], records["Decision"], records["TransferRequest"], records["CustodyRequest"],
-            records["DispositionRequest"]})
+            records["DispositionRequest"],
+            records["TemperatureRequest"], records["ParRequest"], records["CupboardRequest"], records["KitRequest"],
+            records["DonationRequest"], records["LoanRequest"], records["ComplaintRequest"], records["InspectionRequest"],
+            records["DisposalRequest"], records["RecallRequest"], records["PeriodRequest"],
+            ("commandId",), ("accept", "commandId")})
 
 
 if __name__ == "__main__":

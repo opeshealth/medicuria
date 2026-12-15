@@ -21,7 +21,7 @@ public class BillingService implements BillingLedgerPort {
  static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
   "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\","+
-  "(i.total_minor-i.paid_minor-i.payer_allocated_minor) AS \"patientDueMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
+  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.credited_minor AS \"creditedMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
   "i.drafted_by AS \"draftedBy\",i.issued_by AS \"issuedBy\",i.issued_at AS \"issuedAt\",i.settled_at AS \"settledAt\" "+
   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id ";
 
@@ -216,13 +216,24 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("chargeId",chargeId.toString(),"status","POSTED","version",((Number)ch.get("version")).longValue()+1);
   });
  }
- /** Reverses a POSTED, not-yet-invoiced charge with a mirror journal (lineage kept). */
+ /** Reverses a POSTED charge with a mirror journal (lineage kept). A charge already INVOICED on a DRAFT invoice (fault 11) is
+  * first taken off that draft (the draft's totals fall by its net and tax; its printed lines are append-only history), then
+  * reversed the same way. A charge on an ISSUED invoice is removed by a credit note instead ({@link #creditNote}). */
  public Map<String,Object> reverseCharge(Cmd c,UUID chargeId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:reverse_charge");
   Body b=Body.of(raw,"reason","expectedVersion");
   return core.command(c,BillingCore.fingerprint("charge.reverse","id",chargeId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> ch=charge(a,chargeId,true);
    expectVersion(ch,b);
+   if("INVOICED".equals(ch.get("status"))){
+    Map<String,Object> inv=lockInvoice(a,(UUID)ch.get("invoice_id"));
+    if(!"DRAFT".equals(inv.get("status")))throw BillingException.conflict("charge_on_issued_invoice_use_credit_note");
+    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET subtotal_minor=subtotal_minor-?,tax_minor=tax_minor-?,total_minor=total_minor-?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
+     ch.get("net_minor"),ch.get("tax_minor"),((Number)ch.get("net_minor")).longValue()+((Number)ch.get("tax_minor")).longValue(),a.cell(),a.facility(),ch.get("invoice_id"));
+    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='POSTED',invoice_id=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",
+     a.cell(),a.facility(),chargeId);
+    ch=charge(a,chargeId,true);
+   }
    if(!"POSTED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
    UUID orig=core.jdbc.queryForObject("SELECT journal_id FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND source_type='CHARGE' AND source_id=? AND kind='CHARGE_POST'",
     UUID.class,a.cell(),a.facility(),chargeId);
@@ -314,8 +325,8 @@ public class BillingService implements BillingLedgerPort {
  /** Re-evaluates settlement after paid/payer-settled changed: SETTLED when fully covered, back to ISSUED if a refund reopened it. */
  void reconcile(Cmd c,UUID invoiceId){
   OperationWorkflow.Actor a=c.actor();
-  Map<String,Object> inv=core.jdbc.queryForMap("SELECT status,total_minor,paid_minor,payer_settled_minor,version FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
-  boolean covered=((Number)inv.get("paid_minor")).longValue()+((Number)inv.get("payer_settled_minor")).longValue()==((Number)inv.get("total_minor")).longValue();
+  Map<String,Object> inv=core.jdbc.queryForMap("SELECT status,total_minor,paid_minor,payer_settled_minor,credited_minor,version FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
+  boolean covered=((Number)inv.get("paid_minor")).longValue()+((Number)inv.get("payer_settled_minor")).longValue()+((Number)inv.get("credited_minor")).longValue()==((Number)inv.get("total_minor")).longValue();
   String st=(String)inv.get("status");
   if(covered&&"ISSUED".equals(st)){
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='SETTLED',settled_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
@@ -394,9 +405,9 @@ public class BillingService implements BillingLedgerPort {
  // ------------------------------------------------------------------ ledger reads
  public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
-   "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
-   "WHERE l.cell_id=? AND l.facility_id=? GROUP BY l.account_code,x.name,x.account_type ORDER BY l.account_code",a.cell(),a.facility()));
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
+   "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
+   "WHERE l.cell_id=? AND l.facility_id=? GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",a.cell(),a.facility()));
  }
  public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId){return journals(a,sourceType,sourceId,null,null);}
  /** Journals, newest first; optionally only one kind (CHARGE_POST, PAYMENT, REFUND, ...) or only journals with a line on one ledger account. */
@@ -478,9 +489,9 @@ public class BillingService implements BillingLedgerPort {
     return Map.of("allocationId",existing.get("allocation_id").toString());
    }
    if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
-   long total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue();
+   long total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue(),cr=((Number)inv.get("credited_minor")).longValue();
    long pending=pending(a,invoiceId);
-   if(amountMinor>total-paid-al-pending)throw BillingException.conflict("allocation_exceeds_balance");
+   if(amountMinor>total-paid-al-cr-pending)throw BillingException.conflict("allocation_exceeds_balance");
    String payer=core.systemAccount(a,"PAYER_RECEIVABLE"),patient=core.systemAccount(a,"PATIENT_RECEIVABLE");
    UUID id=UUID.randomUUID();
    core.jdbc.update("INSERT INTO medicuria_operations.m19_payer_allocations(cell_id,facility_id,allocation_id,invoice_id,payer_ref,claim_ref,amount_minor,currency,business_key,allocated_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -585,6 +596,228 @@ public class BillingService implements BillingLedgerPort {
     a.actor(),reason,a.cell(),a.facility(),allocationId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET payer_allocated_minor=payer_allocated_minor-?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
    core.event(c,"PAYER_ALLOCATION",allocationId,"RELEASED","ALLOCATED","RELEASED","m19.payer_allocation.released",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
+   clearance.recalculateInvoice(c,invoiceId);
+   return Map.of("allocationId",allocationId.toString());
+  });
+  return allocation(a,allocationId);
+ }
+
+
+ // ------------------------------------------------------------------ drawn billing: whole-bill discount, credit notes, cancellations, clearing, write-off (V512-V518)
+ /**
+  * Whole-bill discount (Cashier desk, as drawn): one requested discount spread over the account's CALCULATED charges in
+  * proportion to their gross, each becoming an ordinary per-charge discount request for the existing maker-checker decision
+  * ({@link #decideDiscount}). Charges already posted stay untouched: their correction is a credit note after invoicing.
+  */
+ public Map<String,Object> requestWholeBillDiscount(Cmd c,UUID accountId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
+  Body b=Body.of(raw,"discountMinor","basisRef");
+  return core.command(c,BillingCore.fingerprint("account.discount.request","id",accountId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> acc=account(a,accountId,true);
+   if(!"OPEN".equals(acc.get("status")))throw BillingException.conflict("account_closed");
+   List<Map<String,Object>> charges=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status='CALCULATED' ORDER BY created_at,charge_id FOR UPDATE",
+    a.cell(),a.facility(),accountId);
+   if(charges.isEmpty())throw BillingException.conflict("no_calculated_charges");
+   for(Map<String,Object> ch:charges)if("PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("discount_decision_pending");
+   long disc=b.minor("discountMinor");
+   if(disc<=0)throw BillingException.bad("invalid_amount");
+   long totalGross=0;List<Long> grosses=new ArrayList<>();
+   for(Map<String,Object> ch:charges){long g=Math.multiplyExact(((Number)ch.get("quantity")).longValue(),((Number)ch.get("unit_price_minor")).longValue());grosses.add(g);totalGross+=g;}
+   if(disc>=totalGross)throw BillingException.conflict("discount_exceeds_charge");
+   String basis=b.text("basisRef",160);
+   List<Map<String,Object>> out=new ArrayList<>();long given=0;
+   for(int i=0;i<charges.size();i++){
+    Map<String,Object> ch=charges.get(i);
+    long share=i==charges.size()-1?disc-given:disc*grosses.get(i)/totalGross;
+    if(share<=0)continue;
+    if(share>=grosses.get(i))throw BillingException.conflict("discount_exceeds_charge");
+    given+=share;
+    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='PENDING',discount_requested_minor=?,discount_request_basis=?,discount_requested_by=?,"+
+     "discount_requested_at=clock_timestamp(),discount_decided_by=NULL,discount_decided_at=NULL,discount_decision_note=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",
+     share,basis,a.actor(),a.cell(),a.facility(),ch.get("charge_id"));
+    core.event(c,"CHARGE",(UUID)ch.get("charge_id"),"DISCOUNT_REQUESTED","CALCULATED","CALCULATED","m19.charge.discount_requested",Map.of("discountMinor",share,"accountId",accountId.toString()));
+    Map<String,Object> row=new LinkedHashMap<>();row.put("chargeId",ch.get("charge_id").toString());row.put("discountMinor",share);out.add(row);
+   }
+   if(out.isEmpty())throw BillingException.conflict("discount_exceeds_charge");
+   return Map.of("accountId",accountId.toString(),"discountMinor",disc,"charges",out);
+  });
+ }
+ /**
+  * Credit note (V517, fault 11): reduces what the patient owes on an ISSUED invoice by a reversing journal. The amount is
+  * credited over the invoice's lines in order; each line's tax share is its pro-rata tax, so debits mirror the original
+  * postings (Dr each line's revenue account and Dr TAX_PAYABLE / Cr PATIENT_RECEIVABLE). The invoice totals never change;
+  * {@code credited_minor} only grows, and the note keeps its own gap-free number.
+  */
+ public Map<String,Object> creditNote(Cmd c,UUID invoiceId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cancel_invoice");
+  Body b=Body.of(raw,"amountMinor","reason");
+  return core.command(c,BillingCore.fingerprint("invoice.credit_note","id",invoiceId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> inv=lockInvoice(a,invoiceId);
+   if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
+   long amount=b.minor("amountMinor");
+   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue();
+   if(amount>due)throw BillingException.conflict("credit_note_exceeds_balance");
+   List<Map<String,Object>> lines=core.jdbc.queryForList("SELECT l.*,c.charge_code FROM medicuria_operations.m19_invoice_lines l "+
+    "JOIN medicuria_operations.m19_charges c ON c.cell_id=l.cell_id AND c.facility_id=l.facility_id AND c.charge_id=l.charge_id "+
+    "WHERE l.cell_id=? AND l.facility_id=? AND l.invoice_id=? ORDER BY l.line_no",a.cell(),a.facility(),invoiceId);
+   Map<String,Long> byRevenue=new TreeMap<>();long netTotal=0,taxTotal=0,left=amount;
+   for(Map<String,Object> l:lines){
+    if(left<=0)break;
+    long lineGross=((Number)l.get("net_minor")).longValue()+((Number)l.get("tax_minor")).longValue();
+    long take=Math.min(left,lineGross);if(take<=0)continue;
+    long tax=lineGross==0?0:Math.round(((Number)l.get("tax_minor")).longValue()*(double)take/lineGross);
+    if(tax>take)tax=take;
+    long net=take-tax;
+    String rev=core.jdbc.queryForObject("SELECT revenue_account_code FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code=?",String.class,a.cell(),a.facility(),l.get("charge_code"));
+    if(rev==null)throw BillingException.notConfigured("charge_code_not_configured");
+    byRevenue.merge(rev,net,Long::sum);netTotal+=net;taxTotal+=tax;left-=take;
+   }
+   if(left>0)throw BillingException.conflict("credit_note_exceeds_balance");
+   List<Line> journal=new ArrayList<>();
+   for(Map.Entry<String,Long> e:byRevenue.entrySet())if(e.getValue()>0)journal.add(new Line(e.getKey(),e.getValue(),0));
+   if(taxTotal>0)journal.add(new Line(core.systemAccount(a,"TAX_PAYABLE"),taxTotal,0));
+   journal.add(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),0,amount));
+   UUID noteId=UUID.randomUUID();
+   UUID journalId=core.post(a,"CREDIT_NOTE","CREDIT_NOTE",noteId,inv.get("currency").toString().trim(),null,journal);
+   long number=core.nextNumber(a,"CREDIT_NOTE");
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_credit_notes(cell_id,facility_id,credit_note_id,credit_note_number,invoice_id,account_id,amount_minor,currency,reason,net_minor,tax_minor,journal_id,credited_by) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),noteId,number,invoiceId,inv.get("account_id"),amount,inv.get("currency"),b.text("reason",240),netTotal,taxTotal,journalId,a.actor());
+   core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET credited_minor=credited_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
+    amount,a.cell(),a.facility(),invoiceId);
+   core.event(c,"CREDIT_NOTE",noteId,"ISSUED",null,"ISSUED","m19.invoice.credit_note",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"creditNoteNumber",number,"journalId",journalId.toString()));
+   reconcile(c,invoiceId);clearance.recalculateInvoice(c,invoiceId);
+   return Map.of("creditNoteId",noteId.toString(),"creditNoteNumber",number,"invoiceId",invoiceId.toString(),"amountMinor",amount,"netMinor",netTotal,"taxMinor",taxTotal,"journalId",journalId.toString());
+  });
+ }
+ /** Credit notes of one invoice, newest first. */
+ public List<Map<String,Object>> creditNotes(OperationWorkflow.Actor a,UUID invoiceId){
+  a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT credit_note_id AS \"creditNoteId\",credit_note_number AS \"creditNoteNumber\",amount_minor AS \"amountMinor\",currency,reason,net_minor AS \"netMinor\",tax_minor AS \"taxMinor\",journal_id AS \"journalId\",credited_by AS \"creditedBy\",credited_at AS \"creditedAt\" "+
+   "FROM medicuria_operations.m19_credit_notes WHERE cell_id=? AND facility_id=? AND (?::uuid IS NULL OR invoice_id=?) ORDER BY credited_at DESC,credit_note_number DESC LIMIT 200",a.cell(),a.facility(),invoiceId,invoiceId));
+ }
+ /** Cancellation request (V516): a reason is required; one open request per invoice. Decided by {@link #decideCancellation}. */
+ public Map<String,Object> requestCancellation(Cmd c,UUID invoiceId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cancel_invoice");
+  Body b=Body.of(raw,"reason");
+  return core.command(c,BillingCore.fingerprint("invoice.cancellation.request","id",invoiceId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> inv=lockInvoice(a,invoiceId);
+   if(!List.of("DRAFT","ISSUED").contains(inv.get("status")))throw BillingException.conflict("invalid_state");
+   UUID id=UUID.randomUUID();
+   try{
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_cancellation_requests(cell_id,facility_id,request_id,invoice_id,account_id,reason,requested_by) VALUES(?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,invoiceId,inv.get("account_id"),b.text("reason",240),a.actor());
+   }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("cancellation_already_requested");}
+   core.event(c,"CANCELLATION_REQUEST",id,"REQUESTED",null,"REQUESTED",null,Map.of("invoiceId",invoiceId.toString()));
+   return Map.of("requestId",id.toString(),"status","REQUESTED","version",1);
+  });
+ }
+ /**
+  * Cancellation decision by a different person (m19:refund_approve). APPROVE runs the direct-cancellation guards and returns
+  * the invoice's charges to POSTED; the requester can never decide, whatever permissions they hold.
+  */
+ public Map<String,Object> decideCancellation(Cmd c,UUID requestId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
+  Body b=Body.of(raw,"decision","note","expectedVersion");
+  String decision=b.text("decision",10);
+  if(!decision.equals("APPROVE")&&!decision.equals("REJECT"))throw BillingException.bad("invalid_decision");
+  return core.command(c,BillingCore.fingerprint("invoice.cancellation.decide","id",requestId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> r;
+   try{r=core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_cancellation_requests WHERE cell_id=? AND facility_id=? AND request_id=? FOR UPDATE",a.cell(),a.facility(),requestId);}
+   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
+   expectVersion(r,b);
+   if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
+   if(a.actor().equals(r.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   String next=decision.equals("APPROVE")?"APPROVED":"REJECTED";
+   String note=b.optText("note",240);
+   if(decision.equals("REJECT")&&note==null)throw BillingException.bad("reason_required");
+   UUID invoiceId=(UUID)r.get("invoice_id");
+   if(decision.equals("APPROVE")){
+    Map<String,Object> inv=lockInvoice(a,invoiceId);
+    String st=(String)inv.get("status");
+    if(!st.equals("DRAFT")&&!st.equals("ISSUED"))throw BillingException.conflict("invalid_state");
+    long busy=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
+     Long.class,a.cell(),a.facility(),invoiceId)
+     +core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('ALLOCATED','SETTLED')",Long.class,a.cell(),a.facility(),invoiceId);
+    if(busy>0)throw BillingException.conflict("invoice_has_settlement_activity");
+    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='POSTED',invoice_id=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status='INVOICED'",a.cell(),a.facility(),invoiceId);
+    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='CANCELLED',cancelled_by=?,cancelled_at=clock_timestamp(),cancel_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
+     a.actor(),r.get("reason"),a.cell(),a.facility(),invoiceId);
+    core.event(c,"INVOICE",invoiceId,"CANCELLED",st,"CANCELLED","m19.invoice.cancelled",Map.of("accountId",r.get("account_id").toString(),"cancellationRequestId",requestId.toString()));
+   }
+   core.jdbc.update("UPDATE medicuria_operations.m19_cancellation_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_id=?",
+    next,a.actor(),note,a.cell(),a.facility(),requestId);
+   core.event(c,"CANCELLATION_REQUEST",requestId,decision,"REQUESTED",next,"m19.cancellation."+next.toLowerCase(Locale.ROOT),Map.of("invoiceId",invoiceId.toString()));
+   clearance.recalculateInvoice(c,invoiceId);
+   return Map.of("requestId",requestId.toString(),"status",next,"invoiceId",invoiceId.toString(),"version",((Number)r.get("version")).longValue()+1);
+  });
+ }
+ /** Cancellation requests, newest first, with whether the caller may decide each one. */
+ public List<Map<String,Object>> cancellationRequests(OperationWorkflow.Actor a,String status){
+  a.require("m19:read");
+  if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED").contains(status))throw BillingException.bad("invalid_status");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
+   "FROM medicuria_operations.m19_cancellation_requests r JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
+ }
+ /**
+  * Fault 4 (V513): clear a SETTLED payer share out of PAYER_SETTLEMENT_CLEARING into the tender's ledger account
+  * (Dr tender / Cr clearing). The tender is the hospital's own configuration; a provider-confirmed (gateway) tender is
+  * refused here because its settlement is the provider's own file, never guessed. One clearing row per allocation.
+  */
+ public Map<String,Object> clearSettlement(Cmd c,UUID allocationId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
+  Body b=Body.of(raw,"tenderCode","settlementRef");
+  String tender=b.code("tenderCode"),ref=b.text("settlementRef",160);
+  return core.command(c,BillingCore.fingerprint("payer.clear_settlement","id",allocationId,"tender",tender,"ref",ref),()->{
+   Map<String,Object> al=lockAllocation(a,allocationId);
+   if(!"SETTLED".equals(al.get("status")))throw BillingException.conflict("allocation_not_settled");
+   List<Map<String,Object>> prior=core.jdbc.queryForList("SELECT clearing_id AS \"clearingId\",journal_id AS \"journalId\",tender_code AS \"tenderCode\" FROM medicuria_operations.m19_settlement_clearings WHERE cell_id=? AND facility_id=? AND allocation_id=?",a.cell(),a.facility(),allocationId);
+   if(!prior.isEmpty())return Map.of("allocationId",allocationId.toString(),"clearingId",String.valueOf(prior.getFirst().get("clearingId")),"journalId",String.valueOf(prior.getFirst().get("journalId")),"tenderCode",String.valueOf(prior.getFirst().get("tenderCode")),"alreadyCleared",true);
+   List<Map<String,Object>> tt=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",a.cell(),a.facility(),tender);
+   if(tt.isEmpty())throw BillingException.notConfigured("tender_not_configured");
+   if(Boolean.TRUE.equals(tt.getFirst().get("requires_gateway")))throw BillingException.conflict("clearing_tender_needs_gateway");
+   String tenderAccount=(String)tt.getFirst().get("ledger_account_code");
+   if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),tenderAccount)))
+    throw BillingException.notConfigured("ledger_account_not_active");
+   long amt=((Number)al.get("amount_minor")).longValue();
+   UUID clearingId=UUID.randomUUID();
+   UUID journal=core.post(a,"PAYER_SETTLEMENT_CLEARING","PAYER_ALLOCATION",allocationId,al.get("currency").toString().trim(),null,
+    List.of(new Line(tenderAccount,amt,0),new Line(core.systemAccount(a,"PAYER_SETTLEMENT_CLEARING"),0,amt)));
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_settlement_clearings(cell_id,facility_id,clearing_id,allocation_id,amount_minor,currency,tender_code,settlement_ref,journal_id,cleared_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),clearingId,allocationId,amt,al.get("currency"),tender,ref,journal,a.actor());
+   core.event(c,"PAYER_ALLOCATION",allocationId,"CLEARED","SETTLED","SETTLED","m19.payer_allocation.cleared",Map.of("invoiceId",al.get("invoice_id").toString(),"amountMinor",amt,"tenderCode",tender,"journalId",journal.toString()));
+   clearance.recalculateInvoice(c,(UUID)al.get("invoice_id"));
+   return Map.of("allocationId",allocationId.toString(),"clearingId",clearingId.toString(),"journalId",journal.toString(),"tenderCode",tender,"alreadyCleared",false);
+  });
+ }
+ /** Settlements still sitting in clearing (settled but not yet cleared to a tender account), oldest first. */
+ public List<Map<String,Object>> unclearedSettlements(OperationWorkflow.Actor a){
+  a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT al.allocation_id AS \"allocationId\",al.invoice_id AS \"invoiceId\",al.payer_ref AS \"payerRef\",al.claim_ref AS \"claimRef\",al.amount_minor AS \"amountMinor\",al.currency,al.settlement_ref AS \"settlementRef\",al.closed_at AS \"settledAt\" "+
+   "FROM medicuria_operations.m19_payer_allocations al WHERE al.cell_id=? AND al.facility_id=? AND al.status='SETTLED' "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_settlement_clearings k WHERE k.cell_id=al.cell_id AND k.facility_id=al.facility_id AND k.allocation_id=al.allocation_id) "+
+   "ORDER BY al.closed_at,al.allocation_id LIMIT 200",a.cell(),a.facility()));
+ }
+ /**
+  * Claim write-off (fault 12, M19 side): giving up on the insurer's share of an ALLOCATED payer allocation. The allocation is
+  * released back to the patient receivable (the reversing journal of the allocation), so the patient owes the amount again
+  * instead of the claim sitting allocated forever after a refusal. Distinct event so write-offs are countable.
+  */
+ public AllocationView writeOffAllocation(Cmd c,UUID allocationId,String reason){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
+  if(reason==null||reason.isBlank()||reason.length()>240)throw BillingException.bad("invalid_reason");
+  core.command(c,BillingCore.fingerprint("payer.writeoff","id",allocationId,"reason",reason),()->{
+   Map<String,Object> al=lockAllocation(a,allocationId);
+   if(!"ALLOCATED".equals(al.get("status")))throw BillingException.conflict("invalid_state");
+   UUID invoiceId=(UUID)al.get("invoice_id");lockInvoice(a,invoiceId);
+   long amt=((Number)al.get("amount_minor")).longValue();
+   core.post(a,"PAYER_ALLOCATION_RELEASE","PAYER_ALLOCATION",allocationId,al.get("currency").toString(),null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line(core.systemAccount(a,"PAYER_RECEIVABLE"),0,amt)));
+   core.jdbc.update("UPDATE medicuria_operations.m19_payer_allocations SET status='RELEASED',closed_by=?,closed_at=clock_timestamp(),release_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND allocation_id=?",
+    a.actor(),reason,a.cell(),a.facility(),allocationId);
+   core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET payer_allocated_minor=payer_allocated_minor-?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
+   core.event(c,"PAYER_ALLOCATION",allocationId,"WRITTEN_OFF","ALLOCATED","RELEASED","m19.payer_allocation.written_off",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt,"reason",reason));
    clearance.recalculateInvoice(c,invoiceId);
    return Map.of("allocationId",allocationId.toString());
   });

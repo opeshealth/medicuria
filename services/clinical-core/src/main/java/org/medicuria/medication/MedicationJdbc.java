@@ -426,6 +426,15 @@ public final class MedicationJdbc extends MedicationSupport {
    long rev=currentRevision(c,a,h.patientId());
    Map<String,Object> m=map("orderId",order.toString(),"patientId",h.patientId().toString(),"encounterId",h.encounterId().toString(),"status",h.status(),"version",(long)h.version(),"prescriberId",h.prescriberId().toString(),"authorizedBy",str(h.authorizedBy()),
     "currentRevision",rev,"assessedRevision",h.assessedPost(),"reviewRequired",Set.of("AUTHORIZED","HELD").contains(h.status())&&rev>(h.assessedPost()==null?0L:h.assessedPost()),"highAlert",x.highAlert(),"dose",x.in().dose().json());
+    // Additive display fields for the pharmacy prescription detail (same read, no decision use): sig, indication and the recorded weight.
+    m.put("route",MedicationSupport.map("system",x.in().route().system(),"code",x.in().route().code()));
+    m.put("frequency",MedicationSupport.map("system",x.in().frequency().system(),"code",x.in().frequency().code()));
+    m.put("duration",x.in().duration()==null?null:x.in().duration().json());
+    m.put("dispenseQuantity",x.in().dispense()==null?null:x.in().dispense().json());
+    m.put("asNeeded",x.in().asNeeded());
+    m.put("indicationText",x.in().indicationText());
+    m.put("indicationDiagnosisId",x.in().indicationDiagnosisId()==null?null:x.in().indicationDiagnosisId().toString());
+    m.put("weight",x.in().weight()==null?null:x.in().weight().json());
    m.put("fhir",MedicationModel.fhir(order,h.status(),x,h.prescriberId(),authored));
    m.put("independentCheck",SafetySql.one(c,"SELECT checked_by FROM medication_independent_checks WHERE tenant_id=? AND order_id=? AND order_version=?",r->r.getObject(1,UUID.class).toString(),a.tenantId(),order,h.version()).orElse(null));
    m.put("versions",SafetySql.query(c,"SELECT version,status,reason_code,effective_at,recorded_by,recorded_at FROM medication_order_versions WHERE tenant_id=? AND order_id=? ORDER BY version",r->{
@@ -493,6 +502,26 @@ public final class MedicationJdbc extends MedicationSupport {
    MedicationInteractions.enforce(s,a,ack,overrideReason);
    UUID id=MedicationInteractions.record(c,a,command,order,h.version(),patient,MedicationInteractions.STAGE_PHARMACY,s,overrideReason,now,auth);
    return finish(c,a,command,"medication.interaction.review",hash,auth,patient,map("screenId",id.toString(),"orderId",order.toString(),"orderVersion",(long)h.version(),"status",s.status()));
+  });
+ }
+
+ /**
+  * The ACTIVE approved interaction list for display (drawn pharmacy interaction list): its pairs of formulary entries with
+  * severity, reviewed code and action, and the version they were approved as. Display only: prescribing and pharmacy review
+  * repeat the screening under the patient lock, and this read changes no decision. With no ACTIVE content the status is
+  * NOT_CONFIGURED and the pairs list is empty (never read as "no interactions").
+  */
+ public Map<String,Object> interactionList(TrustedAccessContext a){
+  gate.authorizationRef();need(a,"medication:read");
+  return tx(c->{
+   var active=MedicationInteractions.active(c,a.tenantId());
+   Map<String,Object> m=new LinkedHashMap<>();
+   if(active.isEmpty()){m.put("status","NOT_CONFIGURED");m.put("contentVersion",null);m.put("pairs",List.of());m.put("overrideReasonCodes",List.of());return m;}
+   m.put("status","CONFIGURED");m.put("contentVersion",(long)active.get().version());
+   List<Object> pairs=new ArrayList<>();
+   for(var p:active.get().pairs())pairs.add(map("a",p.a().stream().map(UUID::toString).sorted().toList(),"b",p.b().stream().map(UUID::toString).sorted().toList(),"severity",p.severity(),"code",p.code(),"action",p.action()));
+   m.put("pairs",pairs);m.put("overrideReasonCodes",new ArrayList<Object>(active.get().overrideReasonCodes()));
+   return m;
   });
  }
 

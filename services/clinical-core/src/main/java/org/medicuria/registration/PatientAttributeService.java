@@ -301,6 +301,84 @@ public final class PatientAttributeService {
   if(refusal[0]!=null)throw no(refusal[0]);
   return out;
  }
+ /** Shared gate of every search mode: capability, configuration, per-actor rate limit and the append-only audit with the returned ids. */
+ private interface SearchBody{List<Map<String,Object>> run(Connection c,List<UUID> ids)throws SQLException;}
+ private List<Map<String,Object>> searched(TrustedAccessContext a,Instant now,SearchBody body){
+  if(a==null)throw no("permission_denied");
+  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
+  String[] refusal={null};List<UUID> ids=new ArrayList<>();
+  List<Map<String,Object>> out=tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
+   if(!cap){audit(c,a,"DENIED",List.of(),now);refusal[0]="permission_denied";return List.of();}
+   if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}
+   long recent;
+   try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
+   if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
+   List<Map<String,Object>> items=body.run(c,ids);
+   audit(c,a,"EXECUTED",ids,now);
+   return items;
+  });
+  if(refusal[0]!=null)throw no(refusal[0]);
+  return out;
+ }
+ private static String digitsOf(String v){
+  if(v==null)return "";
+  StringBuilder b=new StringBuilder();
+  for(int i=0;i<v.length();i++){char ch=v.charAt(i);if(Character.isDigit(ch))b.append(ch);}
+  return b.toString();
+ }
+ /**
+  * Search by a phone number held as a CONTACT attribute (the reception Patients page and M01-S01
+  * already send {phone}). Contact values are sealed, so there is no keyed index to reuse: this reads
+  * the facility's active contact attributes (bounded, newest first), decrypts each one inside the
+  * caller's scope and compares digit sequences (exact, or a 9+ digit suffix either way, so a local
+  * number matches its +country form). Same capability, rate limit and audit as name search; the
+  * searched number itself is never stored.
+  */
+ public List<Map<String,Object>> searchByPhone(TrustedAccessContext a,String phone,Instant now){
+  String digits=digitsOf(phone);
+  if(digits.length()<6||digits.length()>20)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision "+
+    "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND m.identity_status<>'MERGED' "+
+    "ORDER BY t.created_at DESC,t.attribute_id LIMIT 20000")){
+    bind(s,a.tenantId(),a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
+     UUID patient=r.getObject(1,UUID.class);if(ids.contains(patient))continue;
+     UUID id=r.getObject(2,UUID.class);String keyId=r.getString(3);
+     String stored;
+     try{byte[] clear=LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(4)),keys.envelope().resolve(keyId));
+      Object v=PatientRegistryHttpHandler.parse(clear).get("value");stored=digitsOf(v instanceof String str?str:null);}catch(RuntimeException undecryptable){continue;}
+     boolean suffix=digits.length()>=9&&stored.endsWith(digits)||stored.length()>=9&&digits.endsWith(stored);
+     if(stored.isEmpty()||!(stored.equals(digits)||suffix))continue;
+     ids.add(patient);Map<String,Object> m=new LinkedHashMap<>();
+     m.put("patientId",patient.toString());m.put("identityStatus",r.getString(5));m.put("revision",r.getLong(6));m.put("basis","PHONE_ATTRIBUTE");items.add(m);
+    }}
+   }
+   return items;
+  });
+ }
+ /**
+  * Search by the short record reference printed at reception (the first block of the patient
+  * reference, upper case on paper). The prefix is matched against the reference inside the actor's
+  * tenant and home facility; at most MAX_SEARCH_RESULTS rows, audited like every other search.
+  */
+ public List<Map<String,Object>> searchByRecordPrefix(TrustedAccessContext a,String prefix,Instant now){
+  if(prefix==null||!prefix.matches("[0-9a-fA-F]{8}"))throw no("invalid_lookup");
+  String like=prefix.toLowerCase(Locale.ROOT)+"%";
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT patient_id,identity_status,revision FROM patient_master_index "+
+    "WHERE tenant_id=? AND home_facility_id=? AND patient_id::text LIKE ? AND identity_status<>'MERGED' ORDER BY patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    bind(s,a.tenantId(),a.facilityId(),like);
+    try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();
+     m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","RECORD_REFERENCE_PREFIX");items.add(m);}}
+   }
+   return items;
+  });
+ }
  private static void audit(Connection c,TrustedAccessContext a,String outcome,List<UUID> ids,Instant now)throws SQLException{
   try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_search_audit(tenant_id,facility_id,audit_id,actor_id,searched_at,outcome,result_patient_ids) VALUES(?,?,?,?,?,?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,UUID.randomUUID());s.setObject(4,a.actorId());s.setTimestamp(5,Timestamp.from(now));s.setString(6,outcome);

@@ -94,8 +94,11 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
     var svc=services.apply(a);
     if(m.group(1)!=null){
      var index=autoIndex;if(index!=null)index.request(a,false);
-     allow(b,"legalName","dateOfBirth");String dob=text(b,"dateOfBirth");
-     var items=svc.search(a,text(b,"legalName"),dob==null?null:LocalDate.parse(dob),now);
+     allow(b,"legalName","dateOfBirth","phone","recordPrefix");String dob=text(b,"dateOfBirth");
+     String phone=text(b,"phone"),prefix=text(b,"recordPrefix"),name=text(b,"legalName");
+     if((phone!=null&&prefix!=null)||(name!=null&&(phone!=null||prefix!=null)))throw new IllegalArgumentException("search_mode");
+     var items=phone!=null?svc.searchByPhone(a,phone,now):prefix!=null?svc.searchByRecordPrefix(a,prefix,now)
+      :svc.search(a,name,dob==null?null:LocalDate.parse(dob),now);
      ClinicalResponse.send(x,200,json(Map.of("items",items)),rid);return;
     }
     if(m.group(3)!=null&&m.group(4)==null){

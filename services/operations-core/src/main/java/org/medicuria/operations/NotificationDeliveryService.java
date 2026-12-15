@@ -712,7 +712,7 @@ public final class NotificationDeliveryService {
   if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
-  return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
+  return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
    "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
    "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
@@ -733,6 +733,50 @@ public final class NotificationDeliveryService {
   return store.scoped(a,()->jdbc.queryForList("SELECT receipt_id,provider,provider_event_id,key_id,event_type,occurred_at,applied,received_at "+
    "FROM medicuria_operations.notification_receipts WHERE cell_id=? AND facility_id=? AND item_id=? "+
    "ORDER BY received_at DESC,receipt_id LIMIT ?",a.cell(),a.facility(),item,limit));
+ }
+
+ // ---------------------------------------------------------------- staff compose (reception Messages page)
+ /**
+  * Compose one internal staff message (the reception desk's New message / Reply). The sender needs
+  * {@code m37:create}, the same permission as creating a MESSAGE item through the generic operations
+  * API; this endpoint only adds the two things that path cannot do from the browser: choose a plain
+  * recipient reference (a staff member or an activated role) and make sure the neutral
+  * {@code staff-message} template the dispatcher renders for internal delivery exists and is active.
+  * The sender's own words are stored as the item description and read back by the recipient's inbox;
+  * they are never used as a template body (template governance stays with m37:approve/activate).
+  * One command id per intent: a retry replays the same item.
+  */
+ public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale){
+  a.require("m37:create");
+  if(commandId==null)throw new WorkflowViolation("idempotency_key_required");
+  String recipient=recipientRef==null?"":recipientRef.trim();
+  if(recipient.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))recipient="staff:"+recipient;
+  if(!STAFF.matcher(recipient).matches()&&roleKey(recipient)==null)throw new WorkflowViolation("invalid_recipient");
+  if(title==null||title.isBlank()||title.length()>200)throw new WorkflowViolation("invalid_title");
+  if(body==null||body.isBlank()||body.length()>2000)throw new WorkflowViolation("invalid_body");
+  String sev=(severity==null||severity.isBlank())?"MEDIUM":severity.trim().toUpperCase(Locale.ROOT);
+  if(!Set.of("LOW","MEDIUM","HIGH","CRITICAL").contains(sev))throw new WorkflowViolation("invalid_severity");
+  String loc="fr".equals(locale)?"fr":"en";
+  Map<String,Object> fields=new LinkedHashMap<>();
+  fields.put("title",title.trim());fields.put("recipientRef",recipient);fields.put("templateRef","staff-message");
+  fields.put("channel","internal");fields.put("description",body.trim());fields.put("severity",sev);
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|staff-message|"+loc);
+   Integer active=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_templates "+
+    "WHERE cell_id=? AND facility_id=? AND template_ref='staff-message' AND locale=? AND active",Integer.class,
+    a.cell(),a.facility(),loc);
+   if(active==null||active==0){
+    String neutral="fr".equals(loc)?"Vous avez un nouveau message. Référence {{reference}}.":
+     "You have a new message. Reference {{reference}}.";
+    NotificationTemplates.validateTemplateBody(neutral);
+    Integer v=jdbc.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM medicuria_operations.notification_templates "+
+     "WHERE cell_id=? AND facility_id=? AND template_ref='staff-message' AND locale=?",Integer.class,a.cell(),a.facility(),loc);
+    jdbc.update("INSERT INTO medicuria_operations.notification_templates(cell_id,facility_id,template_ref,version,locale,body,active,created_by) "+
+     "VALUES(?,?,?,?,?,?,true,?)",a.cell(),a.facility(),"staff-message",v,loc,neutral,a.actor());
+   }
+   return store.create(a,"M37",new OperationsApi.NewItem("MESSAGE",fields,commandId));
+  });
  }
 
  // ---------------------------------------------------------------- consent and template governance
@@ -760,7 +804,39 @@ public final class NotificationDeliveryService {
    optedIn&&allowRestricted,scope,locale,a.actor());
   });
  }
- private static boolean wellFormedRecipient(String ref){
+ // ---------------------------------------------------------------- per-type preferences (the bell settings of the staff drawings)
+  private static final List<String> NOTIFICATION_TYPES=List.of("RESULTS","IMAGING","PATIENTS","APPOINTMENTS","STOCK","TASKS","HANDOVER","MEDICINES","PATIENT_SAFETY","PRESCRIPTIONS","ARRIVALS","CLAIMS","PAYMENTS","APPROVALS","MESSAGES","SYSTEM","OTHER");
+  public Map<String,Object> typePreferences(OperationWorkflow.Actor a){
+   a.require("m37:inbox");
+   return store.scoped(a,()->typePreferencesView(a));
+  }
+  private Map<String,Object> typePreferencesView(OperationWorkflow.Actor a){
+   var rows=jdbc.queryForList("SELECT notification_type,enabled,revision FROM medicuria_operations.notification_type_preferences "+
+    "WHERE cell_id=? AND facility_id=? AND actor_id=?",a.cell(),a.facility(),a.actor());
+   Map<String,Boolean> stored=new HashMap<>();
+   long revision=0;
+   for(var r:rows){stored.put(String.valueOf(r.get("notification_type")),Boolean.TRUE.equals(r.get("enabled")));Object rev=r.get("revision");if(rev instanceof Number n)revision=Math.max(revision,n.longValue());}
+   List<Map<String,Object>> prefs=new ArrayList<>();
+   for(String t:NOTIFICATION_TYPES){Map<String,Object> row=new LinkedHashMap<>();row.put("type",t);row.put("enabled",stored.getOrDefault(t,true));row.put("alwaysOn",false);prefs.add(row);}
+   Map<String,Object> out=new LinkedHashMap<>();out.put("actorId",a.actor().toString());out.put("revision",revision);out.put("preferences",prefs);return out;
+  }
+  public Map<String,Object> setTypePreferences(OperationWorkflow.Actor a,List<NotificationDeliveryApi.TypePreferenceRequest> prefs){
+   a.require("m37:inbox");
+   if(prefs==null||prefs.isEmpty()||prefs.size()>32)throw new WorkflowViolation("invalid_preference");
+   return store.scoped(a,()->{
+    for(var p:prefs){
+     String type=p==null||p.type()==null?"":p.type().trim().toUpperCase(Locale.ROOT);
+     if(type.equals("CRITICAL")||type.equals("URGENT")){if(!p.enabled())throw new WorkflowViolation("always_on_notification_type");continue;}
+     if(!NOTIFICATION_TYPES.contains(type))throw new WorkflowViolation("invalid_notification_type");
+     jdbc.update("INSERT INTO medicuria_operations.notification_type_preferences(cell_id,facility_id,actor_id,notification_type,enabled,revision,updated_by) "+
+      "VALUES(?,?,?,?,?,1,?) ON CONFLICT(cell_id,facility_id,actor_id,notification_type) DO UPDATE SET enabled=EXCLUDED.enabled,"+
+      "revision=notification_type_preferences.revision+1,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()",
+      a.cell(),a.facility(),a.actor(),type,p.enabled(),a.actor());
+    }
+    return typePreferencesView(a);
+   });
+  }
+  private static boolean wellFormedRecipient(String ref){
   if(ref.startsWith("staff:")){try{UUID.fromString(ref.substring(6));return true;}catch(IllegalArgumentException e){return false;}}
   return ref.startsWith("patient:")&&ref.length()>8&&!ref.substring(8).isBlank();
  }

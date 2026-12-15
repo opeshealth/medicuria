@@ -3565,6 +3565,653 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/nursing/handovers": {
+   "get": {
+    "operationId": "ho_listScoped",
+    "summary": "Handover lists by scope (V515): ?scope=mine (sent by the caller) | history (decided handovers of the facility, optional ?wardId= ?from= ?to=) | unit (all handovers of the caller's facility, optional ?wardId= ?from= ?to=); ?limit=1..100 default 50. Needs nursing_handover:read. The per-encounter list and the receiver inbox keep their existing routes.",
+    "x-kind": "ho.listScoped",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "mine",
+        "history",
+        "unit"
+       ]
+      },
+      "description": "default mine"
+     },
+     {
+      "name": "wardId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/ward": {
+   "post": {
+    "operationId": "ho_submitWard",
+    "summary": "V515 whole-ward handover: creates one batch and one per-encounter SBAR handover record (mirroring ho.submit) for every occupied bed of the ward (M04 bed board through the read contract). Per-patient entries may override the ward summary. Needs nursing_handover:submit; sender and receiver must be on a published shift and differ; SBAR situation and recommendation are required per patient (patient entry or ward summary); one open handover per encounter still applies. Idempotent by commandId.",
+    "x-kind": "ho.submitWard",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "wardId",
+         "receiverId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "wardId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "receiverId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "shiftLabel": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "generalMessage": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "situation": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "background": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "assessment": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "recommendation": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "stability": {
+          "type": "string",
+          "enum": [
+           "STABLE",
+           "WATCH",
+           "UNSTABLE"
+          ]
+         },
+         "todos": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+           "type": "string",
+           "maxLength": 300
+          }
+         },
+         "waitingFor": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "questions": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+           "type": "string",
+           "maxLength": 500
+          }
+         },
+         "patients": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "encounterId",
+            "patientId",
+            "situation",
+            "recommendation"
+           ],
+           "properties": {
+            "encounterId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "patientId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "stability": {
+             "type": "string",
+             "enum": [
+              "STABLE",
+              "WATCH",
+              "UNSTABLE"
+             ]
+            },
+            "situation": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "background": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "assessment": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "recommendation": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "todos": {
+             "type": "array",
+             "maxItems": 20,
+             "items": {
+              "type": "string",
+              "maxLength": 300
+             }
+            },
+            "waitingFor": {
+             "type": "string",
+             "maxLength": 500
+            },
+            "outstandingTaskIds": {
+             "type": "array",
+             "maxItems": 50,
+             "items": {
+              "type": "string",
+              "format": "uuid"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/ward/{batchId}/acknowledge": {
+   "post": {
+    "operationId": "ho_ackWard",
+    "summary": "V515: the designated receiver acknowledges a whole-ward handover: every still-open per-patient record of the batch is acknowledged in the same transaction (open tasks move to the receiver, as in ho.ack). Needs nursing_handover:acknowledge and a published shift. Idempotent by commandId.",
+    "x-kind": "ho.ackWard",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handover-notes": {
+   "get": {
+    "operationId": "hoNote_list",
+    "summary": "V515 handover notes visible to the caller: ?scope=inbox (default; addressed to the caller or their note roles, still open) | mine (sent by the caller) | unit (every visible note). Visibility: sender, the named user, or a role the caller may read (capability nursing_handover_note:<role>:read, or the legacy nursing_handover:read for NURSE/CHARGE_NURSE notes). Needs nursing_handover_note:read or nursing_handover:read.",
+    "x-kind": "hoNote.list",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "inbox",
+        "mine",
+        "unit"
+       ]
+      },
+      "description": "default inbox"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "hoNote_create",
+    "summary": "V515: leave a handover note for a role or a person. Needs nursing_handover:submit or nursing_handover_note:write. Idempotent by commandId.",
+    "x-kind": "hoNote.create",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "toRole",
+         "body"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "toRole": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,31}$",
+          "description": "e.g. NURSE, DOCTOR, RECEPTION, CHARGE_NURSE"
+         },
+         "toUserId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "wardId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handover-notes/{noteId}/acknowledge": {
+   "post": {
+    "operationId": "hoNote_ack",
+    "summary": "V515: acknowledge a handover note. The acknowledger must be its addressee (the named user, or a holder of the note role's read capability for role notes) and never its sender. Idempotent by commandId.",
+    "x-kind": "hoNote.ack",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handover-settings": {
+   "get": {
+    "operationId": "hoSettings_get",
+    "summary": "V515 handover settings in force (version 0 = install default 12 hours). Needs nursing_handover:read or clinical:workflow_rules.",
+    "x-kind": "hoSettings.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "hoSettings_change",
+    "summary": "V515: change the handover settings (new append-only version; unacceptedEscalationHours stamps the escalation due time on ward batches and notes). Needs clinical:workflow_rules.",
+    "x-kind": "hoSettings.change",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "unacceptedEscalationHours",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "unacceptedEscalationHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
   }
  }
 }

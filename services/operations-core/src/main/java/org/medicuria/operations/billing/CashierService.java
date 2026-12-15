@@ -54,7 +54,10 @@ public class CashierService {
   // Deposit refunds paid out of this drawer in cash (DepositService, V511): only a cash refund carries a shift.
   long depositRefunds=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='SETTLED'",
    Long.class,a.cell(),a.facility(),shiftId);
-  return opening+in+deposits-out-depositRefunds;
+  // Cash handed to the bank from this drawer (V518) leaves the drawer: Dr bank / Cr cash.
+  long bankDeposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_treasury_transfers WHERE cell_id=? AND facility_id=? AND shift_id=? AND kind='BANK_DEPOSIT'",
+   Long.class,a.cell(),a.facility(),shiftId);
+  return opening+in+deposits-out-depositRefunds-bankDeposits;
  }
  /**
   * The cashier's own OPEN drawer, which must hold the currency of the cash moving in or out (one ISO 4217 currency per drawer; no conversion).
@@ -153,7 +156,7 @@ public class CashierService {
    if(t==null)throw BillingException.notConfigured("tender_not_configured");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),t.get("ledger_account_code"))))
     throw BillingException.notConfigured("ledger_account_not_active");
-   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-billing.pending(a,invoiceId);
+   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-billing.pending(a,invoiceId);
    if(amount>due)throw BillingException.conflict("amount_exceeds_balance");
    String kind=(String)t.get("kind");boolean gw=Boolean.TRUE.equals(t.get("requires_gateway"));
    UUID shift=null;
@@ -214,7 +217,7 @@ public class CashierService {
    long recorded=0;
    for(int n=1;n<=parts.size();n++)recorded+=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND business_key=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
     Long.class,a.cell(),a.facility(),key+"#"+n);
-   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-billing.pending(a,invoiceId);
+   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-billing.pending(a,invoiceId);
    // Parts of this intent already recorded are inside paid/pending: only a first attempt has to fit in the balance as a whole.
    if(recorded==0&&total>due)throw BillingException.conflict("amount_exceeds_balance");
    return 0;
@@ -303,8 +306,8 @@ public class CashierService {
   UUID invoiceId=(UUID)p.get("invoice_id");
   Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
   if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
-  long amount=((Number)p.get("amount_minor")).longValue(),total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue();
-  if(paid+al+amount>total)throw BillingException.conflict("amount_exceeds_balance");
+  long amount=((Number)p.get("amount_minor")).longValue(),total=((Number)inv.get("total_minor")).longValue(),paid=((Number)inv.get("paid_minor")).longValue(),al=((Number)inv.get("payer_allocated_minor")).longValue(),cr=((Number)inv.get("credited_minor")).longValue();
+  if(paid+al+cr+amount>total)throw BillingException.conflict("amount_exceeds_balance");
   Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
   String from=(String)p.get("status");
   long receipt=core.nextNumber(a,"RECEIPT");
@@ -329,8 +332,8 @@ public class CashierService {
   });
  }
  static final String PAYMENT_SQL="SELECT p.payment_id AS \"paymentId\",p.invoice_id AS \"invoiceId\",p.shift_id AS \"shiftId\",p.tender_code AS \"tenderCode\",p.amount_minor AS \"amountMinor\",p.currency,"+
-  "p.received_minor AS \"receivedMinor\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\" "+
-  "FROM medicuria_operations.m19_payments p ";
+  "p.received_minor AS \"receivedMinor\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\" "+
+  "FROM medicuria_operations.m19_payments p LEFT JOIN medicuria_operations.m19_payment_verifications v ON v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id ";
  public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND (?::uuid IS NULL OR p.invoice_id=?) AND (?::text IS NULL OR p.status=?) ORDER BY p.created_at DESC LIMIT 200",

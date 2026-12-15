@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.note.second_review_required",
+  "module": "M05",
+  "labelEn": "A second clinician must review a doctor's note before it is signed",
+  "labelFr": "Un second clinicien doit relire la note du médecin avant signature",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.second_review_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_note",
+  "basis": "Owner decision recorded 13 December 2026: the doctor's note second review becomes a setting, off by default (the drawing has the doctor sign alone). The decision is stamped on the note at creation, so changing it applies to the next note and never rewrites one already written. Trainees and students still need a senior: single signing also needs the separate note.single_sign capability, which their roles do not hold. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a clinician who may sign alone signs the note directly. On: a second person must review the note and mark it ready before its author can sign. The choice is stamped on each new note; trainees and students always need a senior review.",
+  "helpFr": "Désactivé (défaut) : un clinicien autorisé à signer seul signe la note directement. Activé : une seconde personne doit relire la note et la marquer prête avant que son auteur puisse signer. Le choix est inscrit sur chaque nouvelle note ; les stagiaires et étudiants ont toujours besoin d'une relecture par un senior.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_second_review_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.second_review_required"
+    }
+   }
+  }
+ }
+]

@@ -78,8 +78,61 @@ public final class PrintApi {
   return print.printDischargeReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
  }
  @PostMapping("/ledger/statements") public Map<String,Object> ledger(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  Body b=Body.of(body,"locale","view");
-  return print.printLedgerReport(cmd(jwt,k),b.optText("view",20),b.text("locale",2));
+  Body b=Body.of(body,"locale","view","currency","accountCode","from","until");
+  return print.printLedgerReport(cmd(jwt,k),b.optText("view",20),b.text("locale",2),b.optText("currency",3),b.optCode("accountCode"),b.optInstant("from"),b.optInstant("until"));
+ }
+ // ------------------------------------------------------------------ drawn catalogue (V515)
+ @PostMapping("/exit-passes/{id}") public Map<String,Object> exitPass(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printExitPass(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/proformas/{id}") public Map<String,Object> proforma(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printProforma(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/instalment-plans/{id}") public Map<String,Object> instalmentPlan(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printInstalmentPlan(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/exemption-certificates/{id}") public Map<String,Object> exemptionCertificate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printExemptionCertificate(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/eligibility-slips/{id}") public Map<String,Object> eligibilitySlip(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printEligibilitySlip(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/billetage/{id}") public Map<String,Object> billetage(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printBilletage(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/deposit-slips/{id}") public Map<String,Object> depositSlip(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printDepositSlip(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/cash-book") public Map<String,Object> cashBook(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","from","until");
+  return print.printCashBook(cmd(jwt,k),b.optInstant("from"),b.optInstant("until"),b.text("locale",2));
+ }
+ @PostMapping("/petty-cash-vouchers/{id}") public Map<String,Object> pettyCashVoucher(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printPettyCashVoucher(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/aged-balances") public Map<String,Object> agedBalance(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","currency");
+  return print.printAgedBalance(cmd(jwt,k),b.optText("currency",3),b.text("locale",2));
+ }
+ @PostMapping("/bank-reconciliation-statements/{id}") public Map<String,Object> bankReconciliation(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printBankReconciliation(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/insurer-batch-statements") public Map<String,Object> insurerBatch(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","payerRef");
+  return print.printInsurerBatch(cmd(jwt,k),b.text("payerRef",120),b.text("locale",2));
+ }
+ @PostMapping("/remittances") public Map<String,Object> remittance(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","payerRef");
+  return print.printRemittance(cmd(jwt,k),b.text("payerRef",120),b.text("locale",2));
+ }
+ @PostMapping("/price-lists") public Map<String,Object> priceList(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printPriceList(cmd(jwt,k),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/prior-authorizations/{id}") public Map<String,Object> priorAuthorization(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printPriorAuthorization(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/claim-forms/{id}") public Map<String,Object> claimForm(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printClaimForm(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
  }
  /** The expense screen sends no language; the voucher is then printed in French, the hospital's working language. */
  @PostMapping("/expenses/{id}") public Map<String,Object> expense(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){

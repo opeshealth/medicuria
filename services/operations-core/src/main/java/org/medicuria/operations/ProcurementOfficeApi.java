@@ -1,0 +1,91 @@
+package org.medicuria.operations;
+
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.medicuria.operations.domain.WorkflowViolation;
+
+/**
+ * Drawn buying lists of the stock office (procurement side): requisitions, orders, receipts,
+ * invoices, suppliers, quotations overview, contracts, supplier returns and statements, budgets
+ * (provisioning, V521), supplier categories and the three-way match read model.
+ * Contract: contracts/openapi/medicuria-m21-procurement-routes-v1.json (office section).
+ */
+@RestController
+@RequestMapping("/api/v1/operations/M21/procurement/office")
+public final class ProcurementOfficeApi {
+ private final WorkforceAdmission admission;
+ private final ProcurementOfficeService service;
+ public ProcurementOfficeApi(WorkforceAdmission admission, ProcurementOfficeService service) {
+  this.admission = admission; this.service = service;
+ }
+ private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
+
+ @GetMapping("/requisitions")
+ public List<Map<String, Object>> requisitions(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.requisitions(actor(jwt), limit);
+ }
+ @GetMapping("/orders")
+ public List<Map<String, Object>> orders(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.orders(actor(jwt), limit);
+ }
+ @GetMapping("/receipts")
+ public List<Map<String, Object>> receipts(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.receipts(actor(jwt), limit);
+ }
+ @GetMapping("/invoices")
+ public List<Map<String, Object>> invoices(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.invoices(actor(jwt), limit);
+ }
+ @GetMapping("/suppliers")
+ public List<Map<String, Object>> suppliers(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.suppliers(actor(jwt), limit);
+ }
+ @GetMapping("/quotations-overview")
+ public List<Map<String, Object>> quotations(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.quotationsOverview(actor(jwt), limit);
+ }
+ @GetMapping("/contracts")
+ public List<Map<String, Object>> contracts(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.contracts(actor(jwt), limit);
+ }
+ @GetMapping("/supplier-returns")
+ public List<Map<String, Object>> returns(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.supplierReturns(actor(jwt), limit);
+ }
+ @GetMapping("/supplier-statements")
+ public List<Map<String, Object>> statements(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.supplierStatements(actor(jwt), limit);
+ }
+ @GetMapping("/three-way")
+ public List<Map<String, Object>> threeWay(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.threeWay(actor(jwt), limit);
+ }
+ @GetMapping("/budgets")
+ public List<Map<String, Object>> budgets(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.budgets(actor(jwt), limit);
+ }
+ @PostMapping("/budgets") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> provisionBudget(@RequestBody ProcurementOfficeService.BudgetRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.provisionBudget(actor(jwt), r);
+ }
+ @GetMapping("/supplier-categories")
+ public List<Map<String, Object>> categories(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.supplierCategories(actor(jwt), limit);
+ }
+ @PostMapping("/supplier-categories") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> category(@RequestBody ProcurementOfficeService.SupplierCategoryRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.createSupplierCategory(actor(jwt), r);
+ }
+ @PostMapping("/supplier-categories/{categoryId}/state")
+ public Map<String, Object> categoryState(@PathVariable UUID categoryId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  Object v = body == null ? null : body.get("commandId");
+  if (v == null) throw new WorkflowViolation("invalid_supplier_category");
+  UUID command;
+  try { command = UUID.fromString(v.toString()); } catch (RuntimeException e) { throw new WorkflowViolation("invalid_supplier_category"); }
+  boolean retire = body.get("state") == null || "RETIRED".equals(String.valueOf(body.get("state")));
+  return service.retireSupplierCategory(actor(jwt), categoryId, retire, command);
+ }
+}

@@ -29,11 +29,32 @@ public final class ImagingJdbc {
   * contrast and radiation dose are recorded as stated, never computed. Dose values are decimal strings (the request JSON has integers only).
   */
  public record AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed,
-   Boolean contrastGiven,String contrastAgent,java.math.BigDecimal contrastVolumeMl,java.math.BigDecimal ctdiVolMgy,java.math.BigDecimal dlpMgyCm,java.math.BigDecimal dapGyCm2,Integer fluoroSeconds){
+   Boolean contrastGiven,String contrastAgent,java.math.BigDecimal contrastVolumeMl,java.math.BigDecimal ctdiVolMgy,java.math.BigDecimal dlpMgyCm,java.math.BigDecimal dapGyCm2,Integer fluoroSeconds,
+   Integer rejectedCount,String rejectReasonCode){
   public AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed){
-   this(studyInstanceUid,outcome,modalityCode,seriesCount,instanceCount,performedAt,identityConfirmed,null,null,null,null,null,null,null);
+   this(studyInstanceUid,outcome,modalityCode,seriesCount,instanceCount,performedAt,identityConfirmed,null,null,null,null,null,null,null,null,null);
+  }
+  public AcquisitionInput(String studyInstanceUid,String outcome,String modalityCode,int seriesCount,int instanceCount,Instant performedAt,boolean identityConfirmed,
+    Boolean contrastGiven,String contrastAgent,java.math.BigDecimal contrastVolumeMl,java.math.BigDecimal ctdiVolMgy,java.math.BigDecimal dlpMgyCm,java.math.BigDecimal dapGyCm2,Integer fluoroSeconds){
+   this(studyInstanceUid,outcome,modalityCode,seriesCount,instanceCount,performedAt,identityConfirmed,contrastGiven,contrastAgent,contrastVolumeMl,ctdiVolMgy,dlpMgyCm,dapGyCm2,fluoroSeconds,null,null);
   }
  }
+ /** V509 vetting decision: ACCEPT with a protocol (priority/contrast may be corrected), or RETURN to the doctor with a reason. */
+ public record VetInput(String decision,String protocol,String priority,Boolean contrastRequired,String reasonCode){}
+ /** V509 arrival and identity check at the department door. */
+ public record CheckInInput(boolean nameConfirmed,boolean dobConfirmed,boolean examConfirmed,String preparation){}
+ /** V509 release of a verified result: to the ordering doctor, optionally onward to the patient or a representative. */
+ public record ReleaseInput(String releasedToCode,String collectorName,boolean identityChecked){}
+ /** V509 imaging settings in force (imaging_settings, V509). Defaults are the facility catalogue: 30 minutes, no escalation role, vetting off. */
+ public record ImagingSettings(long version,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,UUID changedBy,Instant changedAt,String reasonCode){
+  public static final ImagingSettings DEFAULT=new ImagingSettings(0,30,null,false,null,null,null);
+ }
+ static final Set<String> ATTEMPT_METHODS=Set.of("PHONE","PAGER","IN_PERSON","SECURE_MESSAGE");
+ static final Set<String> ATTEMPT_OUTCOMES=Set.of("REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT");
+ static final Set<String> RELEASE_TARGETS=Set.of("ORDERING_DOCTOR","ORDERING_DOCTOR_AND_PATIENT","ORDERING_DOCTOR_AND_REPRESENTATIVE");
+ static final Set<String> PREPARATIONS=Set.of("YES","NO","NOT_NEEDED");
+ static final Pattern ESCALATE_ROLE=Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
+ static final Pattern MACHINE_CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$");
  /** Screening outcomes a requester may state. Anything but CLEARED is routed to an independent reviewer. */
  static final Set<String> SCREENING_OUTCOMES=Set.of("CLEARED","NOT_CLEARED","UNKNOWN","REFERRED_TO_REVIEWER");
  /**
@@ -66,7 +87,8 @@ public final class ImagingJdbc {
  private static final Set<String> PROC_SYSTEMS=Set.of("LOINC","SNOMED-CT","RADLEX","LOCAL");
  private static final Set<String> PRIORITIES=Set.of("ROUTINE","URGENT","ASAP","STAT");
  private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION","SCHEDULING_RESOURCE","PACS_CONNECTION");
- private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results","modality-worklist","patient-identifiers");
+ private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results","modality-worklist","patient-identifiers",
+   "dose-log","repeat-reject","staff-badges","contrast-stock","machines","maintenance-records","audit-trail");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$");
  private static final Pattern MODALITY=Pattern.compile("^[A-Z]{1,4}$");
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
@@ -110,6 +132,9 @@ public final class ImagingJdbc {
    return "conflict";
   }
   if(state.equals("23514")){
+   if(m.contains("vetting is required"))return "vetting_required";
+   if(m.contains("unacknowledged critical"))return "critical_unacknowledged";
+   if(m.contains("only while the alert is open"))return "alert_closed";
    if(m.contains("separation of duties")||m.contains("maker-checker"))return "separation_of_duties";
    if(m.contains("refuses to act on empty configuration")||m.contains("not an ACTIVE governed"))return "configuration_not_active";
    return "constraint_violation";
@@ -173,12 +198,15 @@ public final class ImagingJdbc {
   if(!a.actorId().equals(uid(r.get("actorId")))||(expectedRequest!=null&&!expectedRequest.equals(req)))throw new ImagingRefusal("command_id_reused");
   return req;
  }
- private record Req(UUID patientId,UUID requesterId,String lifecycle,String screening,int version,boolean cancelled,String modality,String accession){}
+ private record Req(UUID patientId,UUID requesterId,String lifecycle,String screening,int version,boolean cancelled,String modality,String accession,
+   String vettingState,boolean arrived,boolean released){}
  private Req lockRequest(Connection c,UUID id) throws SQLException {
-  var r=one(c,"SELECT patient_id,requester_id,lifecycle_state,screening_state,version,cancelled_at,modality_code,accession_number FROM imaging_requests WHERE request_id=? FOR UPDATE",id);
+  var r=one(c,"SELECT patient_id,requester_id,lifecycle_state,screening_state,version,cancelled_at,modality_code,accession_number,vetting_state,arrived_at,released_at FROM imaging_requests WHERE request_id=? FOR UPDATE",id);
   if(r==null)throw new ImagingRefusal("not_found");
-  return new Req(uid(r.get("patientId")),uid(r.get("requesterId")),str(r.get("lifecycleState")),str(r.get("screeningState")),((Number)r.get("version")).intValue(),r.get("cancelledAt")!=null,str(r.get("modalityCode")),str(r.get("accessionNumber")));
+  return new Req(uid(r.get("patientId")),uid(r.get("requesterId")),str(r.get("lifecycleState")),str(r.get("screeningState")),((Number)r.get("version")).intValue(),r.get("cancelledAt")!=null,str(r.get("modalityCode")),str(r.get("accessionNumber")),
+   str(r.get("vettingState")),r.get("arrivedAt")!=null,r.get("releasedAt")!=null);
  }
+ private static void needAny(TrustedAccessContext a,String... capabilities){for(String cap:capabilities)if(a.capabilities().contains(cap))return;throw new ImagingRefusal("permission_denied");}
  private static void versionMatches(Req r,Integer expected){if(expected==null||expected!=r.version())throw new ImagingRefusal("stale_version");}
  private static void liveRequest(Req r){if(r.cancelled())throw new ImagingRefusal("request_cancelled");}
  private void checkPatient(Connection c,UUID patient) throws SQLException {
@@ -322,6 +350,7 @@ public final class ImagingJdbc {
    liveRequest(r);versionMatches(r,expectedVersion);
    if(!Set.of("REQUESTED","SCHEDULED").contains(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    if(!Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening()))throw new ImagingRefusal(r.screening().equals("REVIEW_DECLINED")?"screening_declined":"screening_pending");
+   if(settingsCurrent(c).vettingRequired()&&!"VETTED".equals(r.vettingState()))throw new ImagingRefusal("vetting_required");
    var appt=scheduling.appointment(a,appointmentRef).orElseThrow(()->new ImagingRefusal("appointment_not_found"));
    if(!appt.active())throw new ImagingRefusal("appointment_not_active");
    if(!r.patientId().equals(appt.patientId()))throw new ImagingRefusal("appointment_patient_mismatch");
@@ -370,7 +399,8 @@ public final class ImagingJdbc {
      ||in.modalityCode()!=null&&!MODALITY.matcher(in.modalityCode()).matches()||in.seriesCount()<0||in.seriesCount()>10000||in.instanceCount()<0||in.instanceCount()>1000000
      ||in.performedAt()==null||in.performedAt().isAfter(now.plusSeconds(300))||!in.identityConfirmed())throw new ImagingRefusal("invalid_acquisition");
   // Contrast: an agent is named whenever contrast was given; volume and agent only then. Dose values are non-negative (recorded, never judged).
-  if(Boolean.TRUE.equals(in.contrastGiven())&&(in.contrastAgent()==null||in.contrastAgent().isBlank()||in.contrastAgent().strip().length()>120)
+  if((in.rejectedCount()==null)!=(in.rejectReasonCode()==null)||(in.rejectedCount()!=null&&(in.rejectedCount()<1||in.rejectedCount()>100000||!REASON.matcher(in.rejectReasonCode()).matches())))throw new ImagingRefusal("invalid_acquisition");
+   if(Boolean.TRUE.equals(in.contrastGiven())&&(in.contrastAgent()==null||in.contrastAgent().isBlank()||in.contrastAgent().strip().length()>120)
      ||!Boolean.TRUE.equals(in.contrastGiven())&&(in.contrastAgent()!=null||in.contrastVolumeMl()!=null)
      ||badNumber(in.contrastVolumeMl())||badNumber(in.ctdiVolMgy())||badNumber(in.dlpMgyCm())||badNumber(in.dapGyCm2())||in.fluoroSeconds()!=null&&(in.fluoroSeconds()<0||in.fluoroSeconds()>86400))throw new ImagingRefusal("invalid_acquisition");
   return tx((c,ref)->{
@@ -379,6 +409,7 @@ public final class ImagingJdbc {
    liveRequest(r);versionMatches(r,expectedVersion);
    // Walk-in (order-flow setting, V498; on unless the hospital turned it off): a request whose screening is cleared is performed without an appointment.
    boolean walkIn="REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())&&org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn();
+   if(walkIn&&settingsCurrent(c).vettingRequired()&&!"VETTED".equals(r.vettingState()))throw new ImagingRefusal("vetting_required");
    if(!walkIn&&"REQUESTED".equals(r.lifecycle())&&!Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening()))throw new ImagingRefusal(r.screening().equals("REVIEW_DECLINED")?"screening_declined":"screening_pending");
    if(!walkIn&&!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    checkPatient(c,r.patientId());
@@ -394,6 +425,7 @@ public final class ImagingJdbc {
     in.contrastGiven(),in.contrastAgent()==null?null:in.contrastAgent().strip(),in.contrastVolumeMl(),in.ctdiVolMgy(),in.dlpMgyCm(),in.dapGyCm2(),in.fluoroSeconds());
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
    if(!walkIn)want(c,a,requestId,"ABSENT",now); // a walk-in was never on the scanner worklist
+   if(in.rejectedCount()!=null)insertRepeat(c,a,ref,command,requestId,in.rejectReasonCode(),in.rejectedCount(),null,now);
    event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",study,"appointmentCheck",appointmentCheck));
    outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",study,"outcome",in.outcome()));
    return new Result(id,false);
@@ -500,6 +532,7 @@ public final class ImagingJdbc {
     event(c,a,ref,v.requestId(),null,"CRITICAL_FINDING_FLAGGED",now,m("versionId",versionId.toString(),"definitionId",v.criticalDefinition()==null?null:v.criticalDefinition().toString()));
     outbox(c,a,ref,versionId,rv,"imaging.critical_finding",command,m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),
      "definitionId",v.criticalDefinition()==null?null:v.criticalDefinition().toString(),"requestingClinicianId",r.requesterId().toString()));
+    createCriticalAlert(c,a,ref,versionId,v.requestId(),r.patientId(),r.requesterId(),command,now);
    }
    return new Result(versionId,false);
   });
@@ -707,8 +740,470 @@ public final class ImagingJdbc {
   });
  }
 
+ // ---- V509 imaging settings: acknowledgement minutes, escalation role, vetting required ---------------------------------------------
+ /** The settings validation that runs before any database access (the HTTP boundary refuses it with no database at all). */
+ static void validateSettingsInput(int ackMinutes,String escalateToRoleCode,String reasonCode){
+  if(ackMinutes<1||ackMinutes>1440||(escalateToRoleCode!=null&&!ESCALATE_ROLE.matcher(escalateToRoleCode).matches())||reasonCode==null||!REASON.matcher(reasonCode).matches())
+   throw new ImagingRefusal("invalid_settings");
+ }
+ private static ImagingSettings settingsCurrent(Connection c)throws SQLException{
+  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code FROM imaging_settings ORDER BY version DESC LIMIT 1");
+  if(r==null)return ImagingSettings.DEFAULT;
+  return new ImagingSettings(((Number)r.get("version")).longValue(),((Number)r.get("ackMinutes")).intValue(),str(r.get("escalateToRoleCode")),
+   Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")));
+ }
+ public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
+  need(a,"imaging:read");
+  return tx((c,ref)->{
+   ImagingSettings s=settingsCurrent(c);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("version",s.version());out.put("ackMinutes",s.ackMinutes());out.put("escalateToRoleCode",s.escalateToRoleCode());
+   out.put("vettingRequired",s.vettingRequired());out.put("changedBy",s.changedBy()==null?null:s.changedBy().toString());
+   out.put("changedAt",s.changedAt()==null?null:s.changedAt().toString());out.put("reasonCode",s.reasonCode());
+   out.put("imagingWalkIn",org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn());
+   return out;
+  });
+ }
+ /** Stores one new settings version. The same command with the same values is a replay; with other values it is command_id_reused. */
+ public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,Instant now){
+  need(a,"imaging:config-approve");validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
+  return tx((c,ref)->{
+   try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
+   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required FROM imaging_settings WHERE command_id=?",command);
+   if(done!=null){
+    if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired")))
+     throw new ImagingRefusal("command_id_reused");
+    return m("version",done.get("version"),"replayed",true);
+   }
+   var next=one(c,"SELECT COALESCE(max(version),0)+1 AS v FROM imaging_settings");
+   long v=((Number)next.get("v")).longValue();
+   exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now);
+   audit(c,a,null,"m12.settings.change",command,ref);
+   return m("version",v,"replayed",false);
+  });
+ }
+
+ // ---- V509 critical findings: the consumer of imaging.critical_finding ------------------------------------------------------------
+ /** Writes the alert for one critical report version in the submission transaction (the outbox event imaging.critical_finding is still
+  *  published for the notification relay; this row is what the requesting clinician's list reads). Idempotent per report version. */
+ private void createCriticalAlert(Connection c,TrustedAccessContext a,String ref,UUID versionId,UUID requestId,UUID patientId,UUID recipientId,UUID command,Instant at)throws SQLException{
+  ImagingSettings s=settingsCurrent(c);
+  exec(c,"INSERT INTO imaging_critical_alerts (tenant_id,facility_id,alert_id,raising_command_id,report_version_id,request_id,patient_id,recipient_id,status,version,raised_at,ack_minutes,due_at,escalate_to_role_code,authorization_ref)"
+   +" VALUES (?,?,?,?,?,?,?,?,'OPEN',1,?,?,?,?,?) ON CONFLICT (tenant_id, facility_id, report_version_id) DO NOTHING",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),command,versionId,requestId,patientId,recipientId,at,s.ackMinutes(),java.sql.Timestamp.from(at.plusSeconds(s.ackMinutes()*60L)),s.escalateToRoleCode(),ref);
+ }
+ /** Alerts for critical versions submitted before this consumer existed (and any missed by a path that flagged without creating one). */
+ private void backfillCriticalAlerts(Connection c,TrustedAccessContext a,String ref)throws SQLException{
+  ImagingSettings s=settingsCurrent(c);
+  exec(c,"INSERT INTO imaging_critical_alerts (tenant_id,facility_id,alert_id,raising_command_id,report_version_id,request_id,patient_id,recipient_id,status,version,raised_at,ack_minutes,due_at,escalate_to_role_code,authorization_ref)"
+   +" SELECT ?,?,gen_random_uuid(),NULL,v.version_id,v.request_id,r.patient_id,r.requester_id,'OPEN',1,v.submitted_at,?,?,v.submitted_at+(?::text||' minutes')::interval,?,?"
+   +" FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id"
+   +" WHERE v.critical_finding AND v.submitted_at IS NOT NULL"
+   +" ON CONFLICT (tenant_id, facility_id, report_version_id) DO NOTHING",
+   a.tenantId(),a.facilityId(),s.ackMinutes(),s.ackMinutes(),s.escalateToRoleCode(),ref);
+ }
+ private void outboxAlert(Connection c,TrustedAccessContext a,String ref,UUID alertId,long revision,String type,UUID correlation,Map<String,Object> payload)throws SQLException{
+  Map<String,Object> p=new LinkedHashMap<>(payload);p.put("authorizationRef",ref);
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'imaging_critical',?,?,?,1,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),alertId,revision,type,correlation,ImagingJson.render(p));
+ }
+ /** Records the escalation of every OPEN alert past its due time (the lab H05 pattern: timing escalates, never closes). Runs inside the
+  *  alert reads and commands, so escalation needs no separate worker to become visible; each alert escalates exactly once. */
+ private void escalateDueAlerts(Connection c,TrustedAccessContext a,String ref,Instant now)throws SQLException{
+  var due=rows(c,"SELECT alert_id,request_id,patient_id,recipient_id,version,escalate_to_role_code FROM imaging_critical_alerts WHERE status='OPEN' AND escalated_at IS NULL AND due_at<=? ORDER BY due_at,alert_id LIMIT 100 FOR UPDATE SKIP LOCKED",java.sql.Timestamp.from(now));
+  for(var d:due){
+   UUID alertId=uid(d.get("alertId"));
+   if(exec(c,"UPDATE imaging_critical_alerts SET escalated_at=?,version=? WHERE alert_id=? AND status='OPEN' AND escalated_at IS NULL AND version=?",
+     java.sql.Timestamp.from(now),((Number)d.get("version")).intValue()+1,alertId,((Number)d.get("version")).intValue())!=1)continue;
+   event(c,a,ref,uid(d.get("requestId")),null,"CRITICAL_FINDING_ESCALATED",now,m("alertId",alertId.toString(),"escalateToRoleCode",str(d.get("escalateToRoleCode"))));
+   outboxAlert(c,a,ref,alertId,((Number)d.get("version")).intValue()+1,"imaging.critical_finding_escalated",alertId,
+    m("alertId",alertId.toString(),"requestId",str(d.get("requestId")),"patientId",str(d.get("patientId")),"recipientId",str(d.get("recipientId")),"escalateToRoleCode",str(d.get("escalateToRoleCode"))));
+  }
+ }
+ private static boolean alertVisible(TrustedAccessContext a,UUID patient,UUID recipient,boolean escalated){
+  return a.actorId().equals(recipient)||a.permittedPatientIds().contains(patient)||(escalated&&a.capabilities().contains("imaging:verify"));
+ }
+ private static boolean alertCanAcknowledge(TrustedAccessContext a,UUID recipient,boolean escalated){
+  return a.actorId().equals(recipient)||(escalated&&a.capabilities().contains("imaging:verify"));
+ }
+ /** The alerts of one request as the detail and the critical list show them, attempts grouped per alert. */
+ private List<Map<String,Object>> alertRows(Connection c,List<Map<String,Object>> alerts,TrustedAccessContext a)throws SQLException{
+  if(alerts.isEmpty())return alerts;
+  Object[] ids=alerts.stream().map(r->uid(r.get("alertId"))).toArray();
+  var attempts=rows(c,"SELECT attempt_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id FROM imaging_critical_attempts WHERE alert_id=ANY(?) ORDER BY attempted_at,attempt_id",c.createArrayOf("uuid",ids));
+  Map<String,List<Map<String,Object>>> byAlert=new LinkedHashMap<>();
+  for(var t:attempts)byAlert.computeIfAbsent(str(t.get("alertId")),k->new ArrayList<>()).add(t);
+  for(var r:alerts){
+   boolean escalated=r.get("escalatedAt")!=null;
+   r.put("escalateToRole",str(r.get("escalateToRoleCode"))==null?"":str(r.get("escalateToRoleCode")));
+   r.put("recipientIsMe",a.actorId().equals(uid(r.get("recipientId"))));
+   r.put("canAcknowledge",alertCanAcknowledge(a,uid(r.get("recipientId")),escalated));
+   r.put("attempts",byAlert.getOrDefault(str(r.get("alertId")),List.of()));
+  }
+  return alerts;
+ }
+ private static final String ALERT_COLS="a.alert_id,a.report_version_id,a.request_id,a.patient_id,a.recipient_id,a.status,a.version,a.raised_at,a.due_at,a.ack_minutes,a.escalate_to_role_code,a.escalated_at,a.acknowledged_by,a.acknowledged_at,"
+   +"r.accession_number,r.procedure_display,r.modality_code,v.status AS report_status";
+ private static final String ALERT_JOIN=" FROM imaging_critical_alerts a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id"
+   +" JOIN imaging_report_versions v ON v.tenant_id=a.tenant_id AND v.facility_id=a.facility_id AND v.version_id=a.report_version_id";
+ /** Open (default) or all critical alerts visible to this actor: the recipient always, patients in scope, and after escalation holders of imaging:verify. */
+ public List<Map<String,Object>> listCriticalAlerts(TrustedAccessContext a,String state,Instant now){
+  need(a,"imaging:read");
+  if(!Set.of("open","all").contains(state))throw new ImagingRefusal("invalid_filter");
+  return tx((c,ref)->{
+   backfillCriticalAlerts(c,a,ref);escalateDueAlerts(c,a,ref,now);
+   String sql="SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE (a.recipient_id=? OR a.patient_id=ANY(?) OR (a.escalated_at IS NOT NULL AND ?))"
+    +("open".equals(state)?" AND a.status='OPEN'":"")+" ORDER BY a.raised_at,a.alert_id LIMIT 200";
+   var found=rows(c,sql,a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),a.capabilities().contains("imaging:verify"));
+   return alertRows(c,found,a);
+  });
+ }
+ /** The clinical acknowledgement: read-back confirmed, by the recipient (or, after escalation, a holder of imaging:verify). */
+ public Result acknowledgeCritical(TrustedAccessContext a,UUID command,UUID alertId,boolean readBackConfirmed,Integer expectedVersion,String note,Instant now){
+  need(a,"imaging:read");
+  if(!readBackConfirmed)throw new ImagingRefusal("read_back_required");
+  if(note!=null&&(note.isBlank()||note.length()>300))throw new ImagingRefusal("invalid_attempt");
+  if(expectedVersion==null||expectedVersion<1)throw new ImagingRefusal("stale_version");
+  return tx((c,ref)->{
+   var peek=one(c,"SELECT request_id FROM imaging_critical_alerts WHERE alert_id=?",alertId);
+   if(peek==null)throw new ImagingRefusal("not_found");
+   UUID requestId=uid(peek.get("requestId"));lockRequest(c,requestId);
+   if(seen(c,a,command,"CRITICAL_ACKNOWLEDGED",requestId)!=null)return new Result(alertId,true);
+   var al=one(c,"SELECT status,version,recipient_id,patient_id,escalated_at,report_version_id FROM imaging_critical_alerts WHERE alert_id=?",alertId);
+   if(al==null)throw new ImagingRefusal("not_found");
+   boolean escalated=al.get("escalatedAt")!=null;
+   if(!alertVisible(a,uid(al.get("patientId")),uid(al.get("recipientId")),escalated))throw new ImagingRefusal("not_found");
+   if(!"OPEN".equals(al.get("status")))throw new ImagingRefusal("alert_closed");
+   if(!alertCanAcknowledge(a,uid(al.get("recipientId")),escalated))throw new ImagingRefusal("not_recipient");
+   if(expectedVersion!=((Number)al.get("version")).intValue())throw new ImagingRefusal("stale_version");
+   if(exec(c,"UPDATE imaging_critical_alerts SET status='ACKNOWLEDGED',version=?,acknowledged_by=?,acknowledged_at=?,read_back_confirmed=true,ack_note=? WHERE alert_id=? AND status='OPEN' AND version=?",
+     expectedVersion+1,a.actorId(),java.sql.Timestamp.from(now),note,alertId,expectedVersion)!=1)throw new ImagingRefusal("alert_closed");
+   event(c,a,ref,requestId,command,"CRITICAL_ACKNOWLEDGED",now,m("alertId",alertId.toString(),"versionId",str(al.get("reportVersionId"))));
+   outboxAlert(c,a,ref,alertId,expectedVersion+1,"imaging.critical_finding_acknowledged",command,m("alertId",alertId.toString(),"requestId",requestId.toString(),"acknowledgedBy",a.actorId().toString()));
+   audit(c,a,uid(al.get("patientId")),"m12.critical_alert.acknowledge",command,ref);
+   return new Result(alertId,false);
+  });
+ }
+ /** One communication attempt (call, pager, in person, secure message), append-only; REACHED names the clinician who received it. */
+ public Result recordCriticalAttempt(TrustedAccessContext a,UUID command,UUID alertId,String methodCode,String outcomeCode,UUID reachedStaffId,Instant now){
+  needAny(a,"imaging:verify","imaging:acquire");
+  if(methodCode==null||!ATTEMPT_METHODS.contains(methodCode)||outcomeCode==null||!ATTEMPT_OUTCOMES.contains(outcomeCode))throw new ImagingRefusal("invalid_attempt");
+  if("REACHED".equals(outcomeCode)!=(reachedStaffId!=null))throw new ImagingRefusal("receiver_required");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT attempt_id,attempted_by,alert_id FROM imaging_critical_attempts WHERE command_id=?",command);
+   if(done!=null){
+    if(!a.actorId().equals(uid(done.get("attemptedBy")))||!alertId.equals(uid(done.get("alertId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("attemptId")),true);
+   }
+   var peek=one(c,"SELECT request_id FROM imaging_critical_alerts WHERE alert_id=?",alertId);
+   if(peek==null)throw new ImagingRefusal("not_found");
+   UUID requestId=uid(peek.get("requestId"));lockRequest(c,requestId);
+   var al=one(c,"SELECT status,patient_id,recipient_id,escalated_at FROM imaging_critical_alerts WHERE alert_id=?",alertId);
+   if(al==null||!alertVisible(a,uid(al.get("patientId")),uid(al.get("recipientId")),al.get("escalatedAt")!=null))throw new ImagingRefusal("not_found");
+   if(!"OPEN".equals(al.get("status")))throw new ImagingRefusal("alert_closed");
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_critical_attempts (tenant_id,facility_id,attempt_id,command_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,alertId,methodCode,outcomeCode,a.actorId(),java.sql.Timestamp.from(now),reachedStaffId,ref);
+   event(c,a,ref,requestId,command,"CRITICAL_ATTEMPT_LOGGED",now,m("alertId",alertId.toString(),"methodCode",methodCode,"outcomeCode",outcomeCode,"reachedStaffId",reachedStaffId==null?null:reachedStaffId.toString()));
+   outboxAlert(c,a,ref,alertId,1,"imaging.critical_finding_attempted",command,m("alertId",alertId.toString(),"requestId",requestId.toString(),"attemptId",id.toString()));
+   audit(c,a,uid(al.get("patientId")),"m12.critical_alert.attempt",command,ref);
+   return new Result(id,false);
+  });
+ }
+
+ // ---- V509 vetting, resend, arrival check-in, release and the repeat/reject log --------------------------------------------------
+ public Result vet(TrustedAccessContext a,UUID command,UUID requestId,VetInput in,Instant now){
+  need(a,"imaging:screening-review");
+  if(in==null||!("ACCEPT".equals(in.decision())||"RETURN".equals(in.decision())))throw new ImagingRefusal("invalid_vetting");
+  if("ACCEPT".equals(in.decision())){
+   if(in.protocol()==null||in.protocol().isBlank()||in.protocol().strip().length()>120||(in.priority()!=null&&!PRIORITIES.contains(in.priority())))throw new ImagingRefusal("invalid_vetting");
+  }else if(in.reasonCode()==null||!REASON.matcher(in.reasonCode()).matches())throw new ImagingRefusal("invalid_vetting");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   String eventType="ACCEPT".equals(in.decision())?"VET_ACCEPTED":"ORDER_RETURNED";
+   if(seen(c,a,command,eventType,requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);
+   if(!"REQUESTED".equals(r.lifecycle())||!"NEW".equals(r.vettingState()))throw new ImagingRefusal("illegal_state");
+   boolean accept="ACCEPT".equals(in.decision());
+   if(exec(c,"UPDATE imaging_requests SET vetting_state=?,vetting_protocol=?,vetted_by=?,vetted_at=?,vetting_return_reason_code=?,priority=COALESCE(?,priority),contrast_required=COALESCE(?,contrast_required),version=?,updated_at=? WHERE request_id=? AND version=?",
+     accept?"VETTED":"RETURNED",accept?in.protocol().strip():null,a.actorId(),java.sql.Timestamp.from(now),accept?null:in.reasonCode(),in.priority(),in.contrastRequired(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)
+    throw new ImagingRefusal("stale_version");
+   event(c,a,ref,requestId,command,eventType,now,m("protocol",accept?in.protocol().strip():null,"reasonCode",accept?null:in.reasonCode()));
+   outbox(c,a,ref,requestId,r.version()+1,accept?"imaging.vetted":"imaging.order_returned",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),accept?"protocol":"reasonCode",accept?in.protocol().strip():in.reasonCode()));
+   return new Result(requestId,false);
+  });
+ }
+ /** The requesting clinician answers a returned order; it goes back to the request queue as new vetting work. */
+ public Result resend(TrustedAccessContext a,UUID command,UUID requestId,String note,Instant now){
+  need(a,"imaging:request");
+  if(note!=null&&note.length()>500)throw new ImagingRefusal("invalid_vetting");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"ORDER_RESENT",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);
+   if(!a.actorId().equals(r.requesterId()))throw new ImagingRefusal("permission_denied");
+   if(!"RETURNED".equals(r.vettingState()))throw new ImagingRefusal("illegal_state");
+   if(exec(c,"UPDATE imaging_requests SET vetting_state='NEW',vetting_protocol=NULL,vetted_by=NULL,vetted_at=NULL,version=?,updated_at=? WHERE request_id=? AND version=?",
+     r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
+   event(c,a,ref,requestId,command,"ORDER_RESENT",now,m("note",note));
+   outbox(c,a,ref,requestId,r.version()+1,"imaging.order_resent",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString()));
+   return new Result(requestId,false);
+  });
+ }
+ /** Arrival and identity check at the door: the patient states their full name, date of birth or age matches, examination and side confirmed. */
+ public Result checkIn(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,CheckInInput in,Instant now){
+  need(a,"imaging:schedule");
+  if(in==null||!in.nameConfirmed()||!in.dobConfirmed()||!in.examConfirmed()||!PREPARATIONS.contains(in.preparation()))throw new ImagingRefusal("invalid_check_in");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"ARRIVED",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);versionMatches(r,expectedVersion);
+   if(r.arrived())throw new ImagingRefusal("already_arrived");
+   if(!"SCHEDULED".equals(r.lifecycle())&&!("REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())))throw new ImagingRefusal("illegal_state");
+   String checks=ImagingJson.render(m("nameConfirmed",true,"dobConfirmed",true,"examConfirmed",true));
+   if(exec(c,"UPDATE imaging_requests SET arrived_at=?,arrived_by=?,identity_checks=?::jsonb,preparation_code=?,version=?,updated_at=? WHERE request_id=? AND version=?",
+     java.sql.Timestamp.from(now),a.actorId(),checks,in.preparation(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
+   event(c,a,ref,requestId,command,"ARRIVED",now,m("preparation",in.preparation()));
+   outbox(c,a,ref,requestId,r.version()+1,"imaging.arrived",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString()));
+   return new Result(requestId,false);
+  });
+ }
+ /** Release of a verified result to the ordering doctor and, when named, to the patient or representative whose identity was checked. */
+ public Result release(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,ReleaseInput in,Instant now){
+  needAny(a,"imaging:schedule","imaging:verify");
+  if(in==null||!RELEASE_TARGETS.contains(in.releasedToCode())||!in.identityChecked()
+   ||(!"ORDERING_DOCTOR".equals(in.releasedToCode())&&(in.collectorName()==null||in.collectorName().isBlank()||in.collectorName().strip().length()>120))
+   ||(in.collectorName()!=null&&in.collectorName().strip().length()>120))throw new ImagingRefusal("invalid_release");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"RESULTS_RELEASED",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);versionMatches(r,expectedVersion);
+   if(!"VERIFIED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   if(r.released())throw new ImagingRefusal("already_released");
+   if(one(c,"SELECT 1 AS open FROM imaging_critical_alerts WHERE request_id=? AND status='OPEN'",requestId)!=null)throw new ImagingRefusal("critical_unacknowledged");
+   if(exec(c,"UPDATE imaging_requests SET released_at=?,released_by=?,released_to_code=?,release_collector_name=?,release_identity_checked=true,version=?,updated_at=? WHERE request_id=? AND version=?",
+     java.sql.Timestamp.from(now),a.actorId(),in.releasedToCode(),in.collectorName()==null?null:in.collectorName().strip(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)
+    throw new ImagingRefusal("stale_version");
+   event(c,a,ref,requestId,command,"RESULTS_RELEASED",now,m("releasedToCode",in.releasedToCode(),"collector",in.collectorName()));
+   outbox(c,a,ref,requestId,r.version()+1,"imaging.results_released",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"releasedToCode",in.releasedToCode()));
+   return new Result(requestId,false);
+  });
+ }
+ private UUID insertRepeat(Connection c,TrustedAccessContext a,String ref,UUID command,UUID requestId,String reasonCode,int count,String note,Instant now)throws SQLException{
+  UUID id=UUID.randomUUID();
+  exec(c,"INSERT INTO imaging_repeat_rejects (tenant_id,facility_id,repeat_id,command_id,request_id,reason_code,rejected_count,note,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,command,requestId,reasonCode,count,note,a.actorId(),java.sql.Timestamp.from(now),ref);
+  return id;
+ }
+ /** Log rejected or repeated images for an acquired examination, with the reason. Append-only register. */
+ public Result recordRepeat(TrustedAccessContext a,UUID command,UUID requestId,String reasonCode,Integer count,String note,Instant now){
+  need(a,"imaging:acquire");
+  if(reasonCode==null||!REASON.matcher(reasonCode).matches()||count==null||count<1||count>100000||(note!=null&&note.length()>500))throw new ImagingRefusal("invalid_repeat_reject");
+  return tx((c,ref)->{
+   lockRequest(c,requestId);
+   var done=one(c,"SELECT repeat_id,recorded_by,request_id FROM imaging_repeat_rejects WHERE command_id=?",command);
+   if(done!=null){
+    if(!a.actorId().equals(uid(done.get("recordedBy")))||!requestId.equals(uid(done.get("requestId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("repeatId")),true);
+   }
+   if(one(c,"SELECT 1 AS acq FROM imaging_acquisitions WHERE request_id=?",requestId)==null)throw new ImagingRefusal("illegal_state");
+   UUID id=insertRepeat(c,a,ref,command,requestId,reasonCode,count,note,now);
+   event(c,a,ref,requestId,command,"REPEAT_LOGGED",now,m("reasonCode",reasonCode,"count",count,"note",note));
+   return new Result(id,false);
+  });
+ }
+
+ // ---- V509 machine register, maintenance and QC ------------------------------------------------------------------------------------
+ public Result createMachine(TrustedAccessContext a,UUID command,String code,String name,String room,String modalityCode,String model,String serialNumber,String aeTitle,java.time.LocalDate nextServiceDate,Instant now){
+  need(a,"imaging:config-draft");
+  if(code==null||!MACHINE_CODE.matcher(code).matches()||name==null||name.isBlank()||name.strip().length()>120||room==null||room.isBlank()||room.strip().length()>80
+   ||modalityCode==null||!MODALITY.matcher(modalityCode).matches()
+   ||(model!=null&&(model.isBlank()||model.strip().length()>120))||(serialNumber!=null&&(serialNumber.isBlank()||serialNumber.strip().length()>80))
+   ||(aeTitle!=null&&(aeTitle.isBlank()||aeTitle.strip().length()>64)))throw new ImagingRefusal("invalid_machine");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT machine_id,code FROM imaging_machines WHERE command_id=?",command);
+   if(done!=null){
+    if(!code.equals(done.get("code")))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("machineId")),true);
+   }
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_machines (tenant_id,facility_id,machine_id,command_id,code,name,room,modality_code,model,serial_number,ae_title,state_code,next_service_date,version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,'IN_SERVICE',?,1,?)",
+    a.tenantId(),a.facilityId(),id,command,code,name.strip(),room.strip(),modalityCode,model==null?null:model.strip(),serialNumber==null?null:serialNumber.strip(),aeTitle==null?null:aeTitle.strip(),nextServiceDate,ref);
+   audit(c,a,null,"m12.machine.create",command,ref);
+   return new Result(id,false);
+  });
+ }
+ public Result changeMachineState(TrustedAccessContext a,UUID command,UUID machineId,String state,String reasonCode,Instant now){
+  need(a,"imaging:config-approve");
+  if(!Set.of("IN_SERVICE","RESTRICTED","OUT_OF_SERVICE").contains(state)||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_machine");
+  return tx((c,ref)->{
+   var mc=one(c,"SELECT state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
+   if(mc==null)throw new ImagingRefusal("not_found");
+   if(state.equals(mc.get("stateCode")))return new Result(machineId,true);
+   if(exec(c,"UPDATE imaging_machines SET state_code=?,version=? WHERE machine_id=? AND version=?",state,((Number)mc.get("version")).intValue()+1,machineId,((Number)mc.get("version")).intValue())!=1)
+    throw new ImagingRefusal("stale_version");
+   audit(c,a,null,"m12.machine.state",command,ref);
+   return new Result(machineId,false);
+  });
+ }
+ /** Report a fault (work order OPEN) or open a quality check (DUE); machineStateCode withdraws/restricts/restores the machine in the same transaction. */
+ public Result reportMaintenance(TrustedAccessContext a,UUID command,UUID machineId,String kind,String title,java.time.LocalDate dueDate,String resultValue,String note,String machineStateCode,Instant now){
+  needAny(a,"imaging:acquire","imaging:verify");
+  if(!Set.of("WORK_ORDER","QC_CHECK").contains(kind)||title==null||title.isBlank()||title.strip().length()>200
+   ||(resultValue!=null&&resultValue.length()>500)||(note!=null&&note.length()>1000)
+   ||(machineStateCode!=null&&!Set.of("IN_SERVICE","RESTRICTED","OUT_OF_SERVICE").contains(machineStateCode)))throw new ImagingRefusal("invalid_maintenance");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT record_id,machine_id FROM imaging_maintenance_records WHERE command_id=?",command);
+   if(done!=null){
+    if(!machineId.equals(uid(done.get("machineId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("recordId")),true);
+   }
+   var mc=one(c,"SELECT machine_id,state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
+   if(mc==null)throw new ImagingRefusal("not_found");
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_maintenance_records (tenant_id,facility_id,record_id,command_id,machine_id,kind,title,state_code,due_date,result_value,note,reported_by,reported_at,version,authorization_ref) VALUES (?,?,?,?,?,?,?, ?,?,?,?,?,?,1,?)",
+    a.tenantId(),a.facilityId(),id,command,machineId,kind,title.strip(),"WORK_ORDER".equals(kind)?"OPEN":"DUE",dueDate,resultValue,note,a.actorId(),java.sql.Timestamp.from(now),ref);
+   if(machineStateCode!=null&&!machineStateCode.equals(mc.get("stateCode")))
+    exec(c,"UPDATE imaging_machines SET state_code=?,version=? WHERE machine_id=? AND version=?",machineStateCode,((Number)mc.get("version")).intValue()+1,machineId,((Number)mc.get("version")).intValue());
+   audit(c,a,null,"m12.maintenance.report",command,ref);
+   return new Result(id,false);
+  });
+ }
+ /** Update a work order (OPEN/PLANNED/CLOSED) or record a QC result (PASSED/FAILED). A failed check restricts the machine when it is in service. */
+ public Result updateMaintenance(TrustedAccessContext a,UUID command,UUID recordId,String state,String resultValue,String note,Instant now){
+  needAny(a,"imaging:acquire","imaging:verify");
+  if(state==null||note==null||note.isBlank()||note.length()>1000||(resultValue!=null&&resultValue.length()>500))throw new ImagingRefusal("invalid_maintenance");
+  return tx((c,ref)->{
+   var rec=one(c,"SELECT machine_id,kind,state_code,version FROM imaging_maintenance_records WHERE record_id=? FOR UPDATE",recordId);
+   if(rec==null)throw new ImagingRefusal("not_found");
+   if(state.equals(rec.get("stateCode")))return new Result(recordId,true);
+   boolean workOrder="WORK_ORDER".equals(rec.get("kind"));
+   boolean legal=workOrder?Set.of("OPEN","PLANNED","CLOSED").contains(state):Set.of("PASSED","FAILED").contains(state);
+   if(!legal||Set.of("CLOSED","PASSED","FAILED").contains(rec.get("stateCode")))throw new ImagingRefusal("illegal_state");
+   if(!workOrder&&(resultValue==null||resultValue.isBlank()))throw new ImagingRefusal("invalid_maintenance");
+   if(exec(c,"UPDATE imaging_maintenance_records SET state_code=?,result_value=?,note=?,updated_by=?,updated_at=?,version=? WHERE record_id=? AND version=?",
+     state,resultValue,note.strip(),a.actorId(),java.sql.Timestamp.from(now),((Number)rec.get("version")).intValue()+1,recordId,((Number)rec.get("version")).intValue())!=1)
+    throw new ImagingRefusal("stale_version");
+   if(!workOrder&&"FAILED".equals(state)){
+    var mc=one(c,"SELECT state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",uid(rec.get("machineId")));
+    if(mc!=null&&"IN_SERVICE".equals(mc.get("stateCode")))
+     exec(c,"UPDATE imaging_machines SET state_code='RESTRICTED',version=? WHERE machine_id=? AND version=?",((Number)mc.get("version")).intValue()+1,uid(rec.get("machineId")),((Number)mc.get("version")).intValue());
+   }
+   audit(c,a,null,"m12.maintenance.update",command,ref);
+   return new Result(recordId,false);
+  });
+ }
+
+ // ---- V509 staff dose badges and contrast/consumable stock ------------------------------------------------------------------------
+ public Result enterBadge(TrustedAccessContext a,UUID command,UUID wearerId,String badgeCode,String periodLabel,java.math.BigDecimal monthMsv,java.math.BigDecimal yearMsv,Instant now){
+  need(a,"imaging:config-approve");
+  if(wearerId==null||badgeCode==null||!MACHINE_CODE.matcher(badgeCode).matches()||periodLabel==null||periodLabel.isBlank()||periodLabel.strip().length()>80
+   ||badNumber(monthMsv)||badNumber(yearMsv)||monthMsv==null||yearMsv==null)throw new ImagingRefusal("invalid_badge");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT badge_id,wearer_id FROM imaging_dose_badges WHERE command_id=?",command);
+   if(done!=null){
+    if(!wearerId.equals(uid(done.get("wearerId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("badgeId")),true);
+   }
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_dose_badges (tenant_id,facility_id,badge_id,command_id,wearer_id,badge_code,period_label,month_msv,year_msv,state_code,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,'WORN',?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,wearerId,badgeCode,periodLabel.strip(),monthMsv,yearMsv,a.actorId(),java.sql.Timestamp.from(now),ref);
+   audit(c,a,null,"m12.badge.enter",command,ref);
+   return new Result(id,false);
+  });
+ }
+ public Result sendBadgeForReading(TrustedAccessContext a,UUID command,UUID badgeId,Instant now){
+  need(a,"imaging:config-approve");
+  return tx((c,ref)->{
+   var b=one(c,"SELECT state_code FROM imaging_dose_badges WHERE badge_id=? FOR UPDATE",badgeId);
+   if(b==null)throw new ImagingRefusal("not_found");
+   if("SENT_FOR_READING".equals(b.get("stateCode")))return new Result(badgeId,true);
+   if(exec(c,"UPDATE imaging_dose_badges SET state_code='SENT_FOR_READING',sent_by=?,sent_at=? WHERE badge_id=? AND state_code='WORN'",a.actorId(),java.sql.Timestamp.from(now),badgeId)!=1)
+    throw new ImagingRefusal("illegal_state");
+   audit(c,a,null,"m12.badge.send_for_reading",command,ref);
+   return new Result(badgeId,false);
+  });
+ }
+ public Result createStockItem(TrustedAccessContext a,UUID command,String name,String kind,String lot,java.time.LocalDate expiryDate,int onHand,int minimum,Instant now){
+  need(a,"imaging:config-draft");
+  if(name==null||name.isBlank()||name.strip().length()>160||!Set.of("CONTRAST","CONSUMABLE").contains(kind)||lot==null||lot.isBlank()||lot.strip().length()>80||onHand<0||minimum<0)
+   throw new ImagingRefusal("invalid_stock");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT item_id,name,lot FROM imaging_stock_items WHERE command_id=?",command);
+   if(done!=null){
+    if(!name.strip().equals(done.get("name"))||!lot.strip().equals(done.get("lot")))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("itemId")),true);
+   }
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_stock_items (tenant_id,facility_id,item_id,command_id,name,kind,lot,expiry_date,on_hand,minimum,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,name.strip(),kind,lot.strip(),expiryDate,onHand,minimum,ref);
+   audit(c,a,null,"m12.stock.item_create",command,ref);
+   return new Result(id,false);
+  });
+ }
+ /** USED/WASTED subtract (never below zero); COUNTED sets the counted quantity. The movement row is the evidence. */
+ public Result recordStockMovement(TrustedAccessContext a,UUID command,UUID itemId,String movementKind,int quantity,String reference,Instant now){
+  need(a,"imaging:acquire");
+  if(!Set.of("USED","WASTED","COUNTED").contains(movementKind)||quantity<0||("COUNTED".equals(movementKind)?quantity<0:quantity<1)||(reference!=null&&reference.length()>200))
+   throw new ImagingRefusal("invalid_stock");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT movement_id,item_id FROM imaging_stock_movements WHERE command_id=?",command);
+   if(done!=null){
+    if(!itemId.equals(uid(done.get("itemId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("movementId")),true);
+   }
+   var item=one(c,"SELECT on_hand FROM imaging_stock_items WHERE item_id=? FOR UPDATE",itemId);
+   if(item==null)throw new ImagingRefusal("not_found");
+   int onHand=((Number)item.get("onHand")).intValue();
+   int updated;
+   if("COUNTED".equals(movementKind))updated=quantity;
+   else{
+    if(quantity>onHand)throw new ImagingRefusal("insufficient_stock");
+    updated=onHand-quantity;
+   }
+   exec(c,"UPDATE imaging_stock_items SET on_hand=? WHERE item_id=?",updated,itemId);
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_stock_movements (tenant_id,facility_id,movement_id,command_id,item_id,movement_kind,quantity,reference,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,itemId,movementKind,quantity,reference,a.actorId(),java.sql.Timestamp.from(now),ref);
+   audit(c,a,null,"m12.stock.movement",command,ref);
+   return new Result(id,false);
+  });
+ }
+
+ // ---- V509 room-by-time schedule ---------------------------------------------------------------------------------------------------
+ private static java.time.ZoneId scheduleZone(Connection c)throws SQLException{
+  var zone=one(c,"SELECT content->>'worklistZone' AS zone FROM imaging_config_items WHERE config_kind='PACS_CONNECTION' AND status='ACTIVE' ORDER BY version DESC LIMIT 1");
+  String z=zone==null?null:str(zone.get("zone"));
+  if(z!=null)try{return java.time.ZoneId.of(z);}catch(RuntimeException ignored){}
+  return java.time.ZoneId.of("Africa/Douala"); // the platform default time zone (AGENTS section 4) when no scanner zone is configured
+ }
+ /** One column per scheduling resource for a day: its active bookings, plus the requests still waiting to be scheduled. */
+ public Map<String,Object> scheduleGrid(TrustedAccessContext a,java.time.LocalDate day){
+  need(a,"imaging:read");
+  return tx((c,ref)->{
+   java.time.ZoneId zone=scheduleZone(c);
+   Instant from=day.atStartOfDay(zone).toInstant(),to=day.plusDays(1).atStartOfDay(zone).toInstant();
+   var resources=rows(c,"SELECT config_key AS resource_ref FROM imaging_config_items WHERE config_kind='SCHEDULING_RESOURCE' AND status='ACTIVE' ORDER BY config_key");
+   var bookings=rows(c,"SELECT b.resource_ref,b.starts_at,b.ends_at,b.booking_id,r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,r.lifecycle_state,r.vetting_state"
+    +" FROM imaging_bookings b JOIN imaging_requests r ON r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.request_id=b.request_id"
+    +" WHERE b.status='ACTIVE' AND b.starts_at>=? AND b.starts_at<? ORDER BY b.starts_at,b.resource_ref",java.sql.Timestamp.from(from),java.sql.Timestamp.from(to));
+   Map<String,List<Map<String,Object>>> byRoom=new LinkedHashMap<>();
+   for(var b:bookings)byRoom.computeIfAbsent(str(b.get("resourceRef")),k->new ArrayList<>()).add(b);
+   List<Map<String,Object>> rooms=new ArrayList<>();
+   Set<String> seen=new LinkedHashSet<>();
+   for(var r:resources){String key=str(r.get("resourceRef"));if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.getOrDefault(key,List.of())));}
+   for(String key:byRoom.keySet())if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.get(key)));
+   var unbooked=rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("day",day.toString());out.put("zone",zone.getId());out.put("rooms",rooms);out.put("unbooked",unbooked);
+   return out;
+  });
+ }
+
  // ---- reads (S01, S03, S04, S07) ---------------------------------------------------------------------------------------------------------------------
- private static final String REQ_COLS="request_id,accession_number,patient_id,encounter_id,requester_id,procedure_system,procedure_code,procedure_display,modality_code,priority,indication,contrast_required,screening_state,lifecycle_state,version,cancelled_at,cancel_reason_code,created_at,updated_at";
+ private static final String REQ_COLS="request_id,accession_number,patient_id,encounter_id,requester_id,procedure_system,procedure_code,procedure_display,modality_code,priority,indication,contrast_required,screening_state,lifecycle_state,version,cancelled_at,cancel_reason_code,created_at,updated_at"
+   +",vetting_state,vetting_protocol,vetted_by,vetted_at,vetting_return_reason_code,arrived_at,arrived_by,identity_checks,preparation_code,released_at,released_by,released_to_code,release_collector_name,release_identity_checked";
  public List<Map<String,Object>> list(TrustedAccessContext a,String name){
   need(a,"imaging:read");
   if(!LISTS.contains(name))throw new ImagingRefusal("not_found");
@@ -726,6 +1221,19 @@ public final class ImagingJdbc {
    // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
    case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
     org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn()));
+   case "dose-log"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,a.acquisition_id,a.performed_by,a.performed_at,a.outcome,a.number_of_series,a.number_of_instances,"
+     +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds"
+     +" FROM imaging_acquisitions a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id WHERE a.modality_code<>'US' ORDER BY a.performed_at DESC,r.accession_number LIMIT 200");
+   case "repeat-reject"->rows(c,"SELECT rr.repeat_id,rr.request_id,rr.reason_code,rr.rejected_count,rr.note,rr.recorded_by,rr.recorded_at,r.accession_number,r.patient_id,r.procedure_display,r.modality_code"
+     +" FROM imaging_repeat_rejects rr JOIN imaging_requests r ON r.tenant_id=rr.tenant_id AND r.facility_id=rr.facility_id AND r.request_id=rr.request_id ORDER BY rr.recorded_at DESC,rr.repeat_id LIMIT 200");
+   case "staff-badges"->rows(c,"SELECT badge_id,wearer_id,badge_code,period_label,month_msv::text AS month_msv,year_msv::text AS year_msv,state_code,recorded_by,recorded_at,sent_by,sent_at"
+     +" FROM imaging_dose_badges WHERE wearer_id=? OR ? ORDER BY recorded_at DESC,badge_id LIMIT 200",a.actorId(),a.capabilities().contains("imaging:verify"));
+   case "contrast-stock"->rows(c,"SELECT item_id,name,kind,lot,expiry_date,on_hand,minimum FROM imaging_stock_items ORDER BY kind,name,lot,item_id LIMIT 200");
+   case "machines"->rows(c,"SELECT machine_id,code,name,room,modality_code,model,serial_number,ae_title,state_code,next_service_date,version FROM imaging_machines ORDER BY room,name,machine_id LIMIT 200");
+   case "maintenance-records"->rows(c,"SELECT rec.record_id,rec.machine_id,rec.kind,rec.title,rec.state_code,rec.due_date,rec.result_value,rec.note,rec.reported_by,rec.reported_at,rec.updated_by,rec.updated_at,rec.version,"
+     +"m.name AS machine_name,m.code AS machine_code,m.room AS machine_room,m.state_code AS machine_state_code FROM imaging_maintenance_records rec JOIN imaging_machines m ON m.tenant_id=rec.tenant_id AND m.facility_id=rec.facility_id AND m.machine_id=rec.machine_id ORDER BY rec.reported_at DESC,rec.record_id LIMIT 200");
+   case "audit-trail"->rows(c,"SELECT e.seq,e.event_type,e.actor_id,e.occurred_at,e.request_id,e.command_id,e.detail,r.accession_number,r.patient_id"
+     +" FROM imaging_events e LEFT JOIN imaging_requests r ON r.tenant_id=e.tenant_id AND r.facility_id=e.facility_id AND r.request_id=e.request_id ORDER BY e.occurred_at DESC,e.seq DESC LIMIT 200");
    default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,r.patient_id,r.procedure_display,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
   });
  }
@@ -751,6 +1259,8 @@ public final class ImagingJdbc {
    out.put("screeningReview",one(c,"SELECT reviewer_id,decision,reason_code,reviewed_at FROM imaging_screening_reviews WHERE request_id=?",requestId));
    out.put("reports",rows(c,"SELECT version_id,version_no,kind,amends_version_id,amendment_reason_code,status,findings,impression,comparison,critical_finding,critical_definition_id,author_id,authored_at,submitted_at,verified_by,verified_at,returned_by,returned_at,return_reason_code,row_version FROM imaging_report_versions WHERE request_id=? ORDER BY version_no",requestId));
    out.put("events",rows(c,"SELECT seq,event_type,actor_id,authorization_ref,occurred_at,detail,encode(digest,'hex') AS digest FROM imaging_events WHERE request_id=? ORDER BY seq",requestId));
+   out.put("criticalAlerts",alertRows(c,rows(c,"SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE a.request_id=? ORDER BY a.raised_at,a.alert_id",requestId),a));
+   out.put("repeatRejects",rows(c,"SELECT repeat_id,reason_code,rejected_count,note,recorded_by,recorded_at FROM imaging_repeat_rejects WHERE request_id=? ORDER BY recorded_at",requestId));
    return out;
   });
  }

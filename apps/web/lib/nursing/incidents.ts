@@ -1,0 +1,78 @@
+"use client";
+/**
+ * Nurse incident reports, coded to the incidents service contract (agent 10 builds the backend):
+ *   POST /api/incidents/proxy/reports  {encounterId?, category, severity, description, commandId}
+ *   GET  /api/incidents/proxy/reports?scope=mine|unit   (the drawn open/closed tabs filter the unit list by status here)
+ * The browser never sends scope (tenant/facility/actor come from the session); a failed read is
+ * reported as failed, never as an empty list. Categories and severities are the drawn sets
+ * (3-nurse.html "<INC>"); the hospital can rename them through its incident settings, the codes stay.
+ */
+export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"OTHER";
+export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
+export type IncidentScope="open"|"mine"|"closed";
+export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null};
+export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
+
+export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
+ {code:"MEDICATION_ERROR",en:"Medication error",fr:"Erreur de médicament"},
+ {code:"PATIENT_FALL",en:"Patient fall",fr:"Chute du patient"},
+ {code:"WRONG_PATIENT_OR_RECORD",en:"Wrong patient or record",fr:"Mauvais patient ou dossier"},
+ {code:"NEEDLESTICK_INJURY",en:"Needlestick injury",fr:"Blessure par piqûre d’aiguille"},
+ {code:"EQUIPMENT_FAILURE",en:"Equipment failure",fr:"Panne d’équipement"},
+ {code:"MISSED_OR_DELAYED_CARE",en:"Missed or delayed care",fr:"Soin manqué ou retardé"},
+ {code:"VIOLENCE_OR_ABUSE",en:"Violence or abuse",fr:"Violence ou mauvais traitements"},
+ {code:"NEAR_MISS",en:"Near miss",fr:"Presque-accident"},
+ {code:"OTHER",en:"Other",fr:"Autre"},
+];
+export const INCIDENT_SEVERITIES:ReadonlyArray<{code:IncidentSeverity;en:string;fr:string}>=[
+ {code:"NO_HARM",en:"No harm",fr:"Aucun dommage"},
+ {code:"MINOR",en:"Minor",fr:"Mineur"},
+ {code:"MODERATE",en:"Moderate",fr:"Modéré"},
+ {code:"SEVERE",en:"Severe",fr:"Grave"},
+ {code:"DEATH",en:"Death",fr:"Décès"},
+];
+export const isIncidentCategory=(v:string):v is IncidentCategory=>INCIDENT_CATEGORIES.some(c=>c.code===v);
+export const isIncidentSeverity=(v:string):v is IncidentSeverity=>INCIDENT_SEVERITIES.some(c=>c.code===v);
+
+/** The create payload, or the first problem as a field name. Pure, so the screen and its test share it. */
+export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string},commandId:string):
+ {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
+ if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
+ if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
+ const description=input.description.trim().slice(0,2000);
+ if(description.length<10)return {ok:false,field:"description"};
+ return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description}};
+}
+
+function csrf(){
+ const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+}
+export async function incidentsCall(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<IncidentResult>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+ const headers:Record<string,string>={"Accept":"application/json"};
+ if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ try{
+  const res=await fetch("/api/incidents/proxy/"+route+(query?"?"+query:""),{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(body??{}):undefined});
+  let value:unknown;
+  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  const o=(value&&typeof value==="object"?value:{}) as Record<string,unknown>;
+  if(res.ok)return {ok:true,data:o,status:res.status};
+  return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
+ }catch{return {ok:false,error:"incidents_unavailable",status:0};}
+}
+export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean}>{
+ // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
+ const svcScope=scope==="mine"?"mine":"unit";
+ const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope);
+ if(!r.ok)return {rows:null,failed:true};
+ const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
+ if(!items)return {rows:null,failed:true};
+ const str=(v:unknown)=>typeof v==="string"?v:"";
+ const mapped=items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({
+  id:str(x.incidentId),category:str(x.category),severity:str(x.severity),description:str(x.description),
+  encounterId:typeof x.encounterId==="string"?x.encounterId:null,status:str(x.status),createdAt:typeof x.reportedAt==="string"?x.reportedAt:null,
+  patientId:typeof x.patientId==="string"?x.patientId:null})).filter(x=>x.id);
+ const rows=scope==="open"?mapped.filter(x=>x.status==="REPORTED"):scope==="closed"?mapped.filter(x=>x.status!=="REPORTED"):mapped;
+ return {rows,failed:false};
+}

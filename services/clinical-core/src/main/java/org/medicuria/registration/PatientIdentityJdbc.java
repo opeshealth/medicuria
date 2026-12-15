@@ -325,6 +325,35 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /**
+  * Aggregate counts for the reception Patients and Reports charts: every record of the actor's home
+  * facility by identity state (VERIFIED, PROVISIONAL, MERGED) and by recorded sex (female, male, or
+  * not recorded — never a third sex). Counts only; no patient leaves this read. Needs patient:read,
+  * the same capability as the patient page it summarises.
+  */
+ public Map<String,Object> counts(TrustedAccessContext a){
+  need(a,"patient:read");
+  return tx(c->{
+   Map<String,Long> byState=new LinkedHashMap<>(),bySex=new LinkedHashMap<>();
+   bySex.put("female",0L);bySex.put("male",0L);bySex.put("notRecorded",0L);
+   long total=0;
+   try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,d.administrative_sex,count(*) FROM patient_master_index m "+
+    "LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id AND d.facility_id=m.home_facility_id "+
+    "WHERE m.tenant_id=? AND m.home_facility_id=? GROUP BY m.identity_status,d.administrative_sex")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     String state=r.getString(1),sex=RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(2));
+     long n=r.getLong(3);total+=n;
+     byState.merge(state,n,Long::sum);
+     bySex.merge(sex==null?"notRecorded":sex,n,Long::sum);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("total",total);out.put("byState",byState);out.put("bySex",bySex);
+   return out;
+  });
+ }
+
  /** One patient in the actor's own facility: status, revision, current demographics and the superseded lineage. Demographics are null when none is recorded, as in the list. */
  public Map<String,Object> read(TrustedAccessContext a,UUID patient){
   need(a,"patient:read");

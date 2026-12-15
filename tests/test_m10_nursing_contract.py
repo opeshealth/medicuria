@@ -42,7 +42,7 @@ class Parity(unittest.TestCase):
     def test_routes_equal(self):
         got = {op['x-kind']: (method.upper(), re.sub(r'\{[A-Za-z]+\}', '{p}', path)) for path, method, op in self.ops()}
         self.assertEqual(got, java_routes())
-        self.assertEqual(len(got), 40)  # V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings
+        self.assertEqual(len(got), 48)  # V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings; V515: ho.listScoped, ho.submitWard, ho.ackWard, hoNote.list, hoNote.create, hoNote.ack, hoSettings.get, hoSettings.change
 
     def test_body_fields_equal_the_handler(self):
         checked = 0
@@ -57,7 +57,7 @@ class Parity(unittest.TestCase):
             self.assertEqual((required, props - required), jf, op['x-kind'])
             self.assertFalse(SCOPE_FIELDS & props, 'no scope or provenance field may be accepted: ' + op['x-kind'])
             checked += 1
-        self.assertEqual(checked, 25)  # V507: ward.addCheck, ward.entry, ward.changeSettings
+        self.assertEqual(checked, 30)  # V507: ward.addCheck, ward.entry, ward.changeSettings; V515: ho.submitWard, ho.ackWard, hoNote.create, hoNote.ack, hoSettings.change
 
     def test_security_and_refusals_everywhere(self):
         for path, method, op in self.ops():

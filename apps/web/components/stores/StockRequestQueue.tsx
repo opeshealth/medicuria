@@ -13,7 +13,7 @@ import {StateMessage} from "../dashboards/kit";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,type OfficeChip} from "../../lib/stock-requests/labels";
 import {LoadProblem,Pill,StatusPill,useDates,useStockText,type Loaded} from "../stock-requests/shared";
-import {Chips,Empty,Head,NotBuilt,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 
 export type QueueView="request"|"picking"|"mine"|"deliveries";
 export const OFFICE_BASE="/workforce/stores/requests";
@@ -102,6 +102,65 @@ export function StockRequestQueue({view}:{view:QueueView}){
      <Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={href(r)}>{label}</Link>]};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}
-  {view==="request"&&<div><NotBuilt icon={Zap} label={w.urgentIssue} why={w.notBuilt}/></div>}
+  {view==="request"&&<UrgentIssue lang={lang}/>}
+ </div>;
+}
+
+/**
+ * Urgent issue without a request (drawn, request queue): reserve then issue the chosen lot/bin
+ * through the existing M22 movements, then record the destination unit the same way the stores
+ * screens do. The server checks permission, released stock, expiry and quantity at both steps;
+ * its refusal is shown. If the reserve succeeds and the issue fails, the reservation stands and
+ * the message says so instead of repeating the step.
+ */
+function UrgentIssue({lang}:{lang:"en"|"fr"}){
+ const fr=lang==="fr";
+ const [open,setOpen]=useState(false);
+ const [items,setItems]=useState<{id:string;title:string;sku:string;version:number}[]|null>(null);
+ const [itemId,setItemId]=useState("");const [lots,setLots]=useState<{lot:string;bin:string;available:number;version:number}[]|null>(null);
+ const [slot,setSlot]=useState("");const [qty,setQty]=useState("");const [unit,setUnit]=useState("");const [reason,setReason]=useState("");
+ const [busy,setBusy]=useState(false);const [problem,setProblem]=useState<string|null>(null);const [done,setDone]=useState<string|null>(null);
+ const loadItems=useCallback(async()=>{try{const {call}=await import("../../lib/facility-configuration/api");
+  const rows=await call<{id:string;recordType:string;version:number;fields:Record<string,unknown>}[]>("M22/items?limit=100");
+  setItems(rows.filter(r=>r.recordType==="STOCK_ITEM").map(r=>({id:r.id,title:String(r.fields.title??""),sku:String(r.fields.sku??""),version:r.version})));}
+ catch{setItems([]);}},[]);
+ useEffect(()=>{if(open&&items===null)void loadItems();},[open,items,loadItems]);
+ const pickItem=async(id:string)=>{setItemId(id);setSlot("");setLots(null);
+  if(!id)return;try{const {call}=await import("../../lib/facility-configuration/api");
+   const bals=await call<{lot:string;bin:string;onHand:number;reserved:number;held:number;version:number}[]>("M22/items/"+id+"/balances");
+   setLots(bals.map(b=>({lot:b.lot,bin:b.bin,available:b.onHand-b.reserved-b.held,version:b.version})));}
+  catch{setProblem("operations_unavailable");}};
+ async function submit(){
+  const chosen=items?.find(i=>i.id===itemId);const lot=lots?.[Number(slot)];
+  if(!chosen||!lot||!/^\d+$/.test(qty.trim())||!unit.trim()||reason.trim().length<5)return;
+  const commandId=crypto.randomUUID();const ref="URG-"+commandId.slice(0,8).toUpperCase();
+  setBusy(true);setProblem(null);
+  try{
+   const {call}=await import("../../lib/facility-configuration/api");
+   await call("M22/items/"+itemId+"/movements",{method:"POST",body:{movement:"RESERVE",lot:lot.lot,bin:lot.bin,quantity:Number(qty),referenceCode:ref,expectedVersion:chosen.version,commandId}});
+   try{
+    await call("M22/items/"+itemId+"/movements",{method:"POST",body:{movement:"ISSUE",lot:lot.lot,bin:lot.bin,quantity:Number(qty),referenceCode:ref,expectedVersion:chosen.version+1,commandId:crypto.randomUUID()}});
+   }catch(e){setProblem(fr?"Réservé, mais la sortie a échoué : le stock reste réservé sous "+ref+". ":"Reserved, but the issue failed: stock stays reserved under "+ref+". "+(e instanceof Error?e.message:""));return;}
+   setDone(fr?"Sortie urgente "+ref+" enregistrée pour "+unit.trim()+". Le service destinataire doit confirmer la réception.":"Urgent issue "+ref+" recorded for "+unit.trim()+". The receiving unit must confirm receipt.");
+  }catch(e){setProblem(e instanceof Error?e.message:"operations_unavailable");}
+  finally{setBusy(false);}
+ }
+ return <div>
+  <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setOpen(o=>!o)}><Zap aria-hidden="true"/>{fr?"Sortie urgente sans demande":"Urgent issue without a request"}</button>
+  {open&&<section className={css.card} aria-label={fr?"Sortie urgente":"Urgent issue"}>
+   {problem&&<p className={css.crit} role="alert">{problem}</p>}
+   {done&&<p role="status">{done}</p>}
+   <div className={css.grid2}>
+    <label className={css.filter}>{fr?"Article":"Item"}<select className={css.select} value={itemId} onChange={e=>void pickItem(e.target.value)}>
+     <option value="">{fr?"Choisir":"Select"}</option>{(items??[]).map(i=><option key={i.id} value={i.id}>{i.title} · {i.sku}</option>)}</select></label>
+    <label className={css.filter}>{fr?"Lot et emplacement":"Batch and bin"}<select className={css.select} value={slot} onChange={e=>setSlot(e.target.value)} disabled={!lots}>
+     <option value="">{fr?"Choisir":"Select"}</option>{(lots??[]).map((l,i)=><option key={i} value={String(i)}>{l.lot} · {l.bin} · {l.available}</option>)}</select></label>
+    <label className={css.filter}>{fr?"Quantité":"Quantity"}<input className={css.select} type="number" min={1} value={qty} onChange={e=>setQty(e.target.value)}/></label>
+    <label className={css.filter}>{fr?"Service destinataire":"Receiving unit"}<input className={css.select} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
+    <label className={css.filter}>{fr?"Motif (5 caractères au moins)":"Reason (at least 5 characters)"}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   </div>
+   <p className={css.line}>{fr?"Le stock est réservé puis servi immédiatement ; la régularisation se fait ensuite par une demande.":"Stock is reserved then issued at once; regularise afterwards with a request."}</p>
+   <button type="button" className={cx("button-primary",css.btn)} disabled={busy||!itemId||slot===""||!/^\d+$/.test(qty.trim())||!unit.trim()||reason.trim().length<5} onClick={()=>void submit()}>{fr?"Servir":"Issue"}</button>
+  </section>}
  </div>;
 }

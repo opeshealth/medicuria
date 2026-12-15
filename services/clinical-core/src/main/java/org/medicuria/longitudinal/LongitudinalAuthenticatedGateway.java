@@ -29,12 +29,12 @@ public final class LongitudinalAuthenticatedGateway {
   }
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
- public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections) {}
+ public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections,boolean secondReviewRequired) {}
  /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
  public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation) {
   static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device,ObservationActions.interpretation(o));}
  }
-  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent) {}
+  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent,boolean secondReviewRequired) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
   private final Persistence persistence;
   private final ClinicalCaseCore core;
@@ -42,6 +42,19 @@ public final class LongitudinalAuthenticatedGateway {
   private final QuarantineSink quarantine;
   private final AlertSink alerts;
   private final NoteSigningPolicy signing;
+  /** The hospital's note second-review rule (V513), set by the composition root; null keeps the two-person route for every note. */
+  private org.medicuria.workflowrules.WorkflowRules.Reader secondReviewRules;
+  /** Wires the facility's workflow-rule reader, as the triage gateway is wired; without it no note is ever stamped exempt. */
+  public LongitudinalAuthenticatedGateway workflowRules(org.medicuria.workflowrules.WorkflowRules.Reader reader){
+    this.secondReviewRules=Objects.requireNonNull(reader);return this;
+  }
+  /** Whether a new draft by this author is stamped exempt from the second review: the rule is off at this facility AND the author
+   *  holds the separate single-sign capability (session and evidence intersection). An unreadable rule keeps the review. */
+  private boolean singleSignatureExempt(TrustedAccessContext identity,Actor actor){
+    if(secondReviewRules==null)return false;
+    if(org.medicuria.workflowrules.WorkflowRules.enforced(secondReviewRules,identity,org.medicuria.workflowrules.WorkflowRule.NOTE_SECOND_REVIEW_REQUIRED))return false;
+    return actor.capabilities().contains("note.single_sign");
+  }
   public LongitudinalAuthenticatedGateway(Persistence persistence){
     this(persistence,ObservationAdmissionGuard.unconfigured(),null,ObservationAlertJdbc::record);
   }
@@ -160,7 +173,7 @@ public final class LongitudinalAuthenticatedGateway {
       // Asked again where the revision is written, so a privilege withdrawn since the first check cannot sign.
       return NoteActions.run(core,scope,actor,command,operation,inputs,tx->{
         if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
-      });
+      },singleSignatureExempt(identity,actor));
     }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }
@@ -207,7 +220,7 @@ public final class LongitudinalAuthenticatedGateway {
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);
     if(n.confidential)authorize(caller,proof,scope,"note.read.confidential",now);
-    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,n.signer,n.signedAt,n.requiresCosign&&n.cosigner==null,Map.copyOf(n.sections));
+    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,n.signer,n.signedAt,n.requiresCosign&&n.cosigner==null,Map.copyOf(n.sections),n.secondReviewRequired);
   }
   /** Bounded note metadata listing; confidential notes must be omitted without explicit privilege. */
   public NoteIndexPage noteIndex(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
@@ -220,7 +233,7 @@ public final class LongitudinalAuthenticatedGateway {
       .filter(n->afterId==null||n.id.compareTo(afterId)>0).sorted(Comparator.comparing(n->n.id))
       .limit(limit+1L).toList();boolean more=candidates.size()>limit;
     List<Note> shown=more?candidates.subList(0,limit):candidates;
-    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent)).toList(),
+    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent,n.secondReviewRequired)).toList(),
       more?shown.get(shown.size()-1).id:null);
   }
   /** Patient-scoped correction history, including ancestors and descendants. No automatic interpretations. */

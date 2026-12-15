@@ -56,13 +56,16 @@ public final class ClinicalCaseCore {
         public UUID reviewer, signer, cosigner;
         public Instant signedAt, cosignedAt;
         public boolean requiresCosign=false, confidential=false;
+        /** Stamped at creation (V513): true when this note needs a second person's review before it can be signed.
+         *  A stamp read from a pre-V513 snapshot keeps the safe default true, so older notes never gain single signing. */
+        public boolean secondReviewRequired=true;
         public Note(UUID id,UUID author,UUID parent){this.id=id;this.author=author;this.parent=parent;}
         public Note(Note n) {this(n.id,n.author,n.parent);status=n.status;title=n.title;body=n.body;
             reviewComment=n.reviewComment;errorReason=n.errorReason;sections.putAll(n.sections);
             diagnosisCodes.addAll(n.diagnosisCodes);problemLabels.putAll(n.problemLabels);
             references.addAll(n.references);reviewer=n.reviewer;signer=n.signer;cosigner=n.cosigner;
             signedAt=n.signedAt;cosignedAt=n.cosignedAt;requiresCosign=n.requiresCosign;
-            confidential=n.confidential;}
+            confidential=n.confidential;secondReviewRequired=n.secondReviewRequired;}
         public boolean isImmutable(){return status==Status.SIGNED||status==Status.AMENDED||status==Status.ENTERED_IN_ERROR;}
     }
     public static final class Observation {
@@ -200,6 +203,9 @@ public final class ClinicalCaseCore {
         s.notes.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e->{Note n=e.getValue();
             encode(b,"note",n.id,n.author,n.parent,n.status,n.title,n.body,n.reviewComment,n.errorReason,
               n.reviewer,n.signer,n.cosigner,n.signedAt,n.cosignedAt,n.requiresCosign,n.confidential);
+            // V513 stamp, encoded only when the note is exempt: notes that still need a second review digest exactly as before,
+            // so audit chains written before the stamp existed stay valid and an exempt note can never alias a required one.
+            if(!n.secondReviewRequired)encode(b,"secondReviewExempt",n.id);
             new TreeMap<>(n.sections).forEach((k,v)->encode(b,"section",k,v));
             n.diagnosisCodes.stream().sorted().forEach(x->encode(b,"diagnosis",x));
             new TreeMap<>(n.problemLabels).forEach((k,v)->encode(b,"problem",k,v));

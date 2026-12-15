@@ -8,7 +8,7 @@ import {uuidV4} from "../../../lib/uuid";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
-import {recordNumber,sexShort} from "../../../lib/registry/patient-search";
+import {classifyQuery,recordNumber,sexShort} from "../../../lib/registry/patient-search";
 import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type GovernedCode} from "../../../lib/registry/attributes";
 import {identityCardPrintPath,appointmentSlipPrintPath} from "../../../lib/print-bound/source-links";
 import {api as scheduling} from "../../../lib/scheduling/client";
@@ -19,7 +19,14 @@ import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
-import {Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,postJson,reason,useRead,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
+import {Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
+import {call as privacyCall} from "../../../lib/privacy/client";
+import {toCode} from "../../privacy/people";
+import {nursingCall} from "../../../lib/nursing/client";
+import {facilityInputToIso} from "../kit";
+import {incidentBody,incidentsCall} from "../../../lib/nursing/incidents";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import {GateAttendance} from "../../hr/GateAttendance";
 import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,PrintPreview,SlotForm,VerifyForm,WaitForm,useDetail,useSlotBlock,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
@@ -37,7 +44,7 @@ export const RECEPTION_PAGES=["identify","register","appointments","queue","pati
 export type ReceptionPageId=(typeof RECEPTION_PAGES)[number]|"arrivals";
 type PointsState={kind:"loading"|"denied"|"failed"}|{kind:"ready";points:Point[];canManage?:boolean};
 type Appt={id?:unknown;patientId?:unknown;startsAt?:unknown;status?:unknown;resourceCode?:unknown};
-export type DeskCtx={lang:Lang;day:DayState;read:()=>Promise<void>;points:PointsState;loaded?:Loaded;why:string;dayLine:string;dayWords:string;now:Date;timeZone?:string|null;
+export type DeskCtx={lang:Lang;day:DayState;read:()=>Promise<void>;points:PointsState;loaded?:Loaded;why:string;dayLine:string;dayWords:string;now:Date;timeZone?:string|null;departmentName?:string|null;
  href:(screen:string)=>string|undefined;appts:{phase:string;rows:Appt[];left:number|null};params:{get(k:string):string|null};go:(href:string)=>void;
  charts:{byHour:ReactNode;byHow:ReactNode;byPoint:ReactNode;byWeek:ReactNode}};
 
@@ -78,7 +85,7 @@ const P={
   queue:"Today's queue",queueSub:"Numbers in order. Calling shows the number and door on the waiting room screen.",screen:"Waiting room screen",printQueue:"Print queue list",
   byService:"Queue by service",byServiceSub:"Waiting or called now",byStateTitle:"Where today's arrivals are",byStateSub:"By step",empty:"Nobody in the queue",
   patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",
-  phoneNotYet:"Search by phone or record number is not available yet.",healthId:"Health ID",verified:"Verified",provisional:"Provisional",merged:"Merged",linkedOhn:"Linked",proposed:"Proposed",notLinkedOhn:"Not linked",noPatient:"No patient found",
+  phoneNotYet:"Search by phone or record number is not available yet.",phoneReady:"Search also works by phone number or record number.",notRecorded:"Not recorded",healthId:"Health ID",verified:"Verified",provisional:"Provisional",merged:"Merged",linkedOhn:"Linked",proposed:"Proposed",notLinkedOhn:"Not linked",noPatient:"No patient found",
   byRecordState:"Records by state",byRecordSex:"Records by sex",everyRecord:"Every record",town2:"Town",kinShort:"Next of kin",healthIdOhn:"Health ID (OHN)",idDocument:"ID document",
   checkIn:"Check in today",bookFor:"Book appointment",correct:"Correct details",verify:"Verify identity",printCard:"Print patient card",printReg:"Print registration form",
   dups:"Possible duplicates",changes:"Change history",onRecord:"Open the record to see them.",
@@ -86,14 +93,20 @@ const P={
   docsTitle:"Documents to preview and print",docsSub:"“To be built” means the platform does not print it yet.",code:"Code",document:"Document",paper:"Paper",platform:"Platform",inPlatform:"In platform",toBuild:"To be built",preview:"Preview",
   printedToday:"Documents printed today",fromDesk:"From this desk",
   messages:"Messages",unread:"unread",newMessage:"New message",from:"From",subject:"Subject",read:"Read",unreadOne:"Unread",sent:"Sent",done:"Done",noMessages:"No message",reply:"Reply",
+  to:"To",message:"Message",send:"Send",msgSent:"Message sent.",msgRefused:"Message not sent: ",needTo:"Choose who receives it",needSubject:"Write a subject",needBody:"Write the message",replyNoSender:"The sender is not shown for this message, so it cannot be answered here.",noAccount:"This person has no account to receive a message.",staffFailed:"The staff list could not be read.",
   workday:"My workday",onDuty:"on duty",noShift:"no shift planned today",work:"Work",shift:"Planned shift",attendance:"Attendance",todo:"To do",markDay:"Mark done",dayProgress:"Day progress",stepsDone:"Steps done",nothingPlanned:"Nothing planned today",
+  gateNote:"Marking done is recorded at the gate: scan the gate QR code.",consentNeeded:"Choose the consent to keep this record",
   tasks:"Tasks",tasksSub:"Your tasks for today",addTask:"Add task",task:"Task",due:"Due",doing:"Doing",start:"Start",reopen:"Reopen",normal:"Normal",
+  whatTodo:"What to do",department:"Department",dueTodayOpt:"Today",dueTomorrow:"Tomorrow",dueWeek:"This week",high:"High",taskAdded:"Task added.",taskNeed:"Write what to do and choose the department.",taskNoPolicy:"Tasks cannot be added yet: the hospital has no active task category. An administrator sets this up.",taskPolicyDown:"The task categories could not be read. Try again later.",taskKind:"Kind of task",deptTasks:"Department tasks",noDeptTasks:"No task for this department yet.",
   tConfirm:"Confirm the identity of people who scanned the QR code",tRequested:"Confirm requested appointments for today",tProvisional:"Resolve provisional identities",
   handover:"Handover",handoverSub:"Read what the last shift left, and write for the next one.",addNote:"Add note",printHandover:"Print handover sheet",handoverNotYet:"Handover notes: not available yet.",
+  noteWritten:"Note saved for the next shift.",noteNeed:"Write the note first.",noHandover:"No handover note",svcNotYet:"This service is not available yet.",hoFailed:"Handover notes could not be read.",
   note:"Note",toRead:"To read",toHand:"To hand over",haveRead:"I have read it",
   incidents:"Incidents",incidentsSub:"Report anything that went wrong or nearly did.",report:"Report incident",incidentsNotYet:"Front-desk incident reports are not available yet.",kind:"Kind",severity:"Severity",
+  whatHappened:"What happened",incSentMsg:"Incident sent.",incNeed:"Choose the kind and severity, and write what happened (at least 10 characters).",incFailed:"Incidents could not be read.",printReport:"Print report",
+  kindWrongRecord:"Wrong record opened",kindFall:"Patient fell",kindAggression:"Aggression",kindEquipment:"Equipment fault",kindPrivacy:"Privacy breach",kindOther:"Other",sevLow:"Low",sevMedium:"Medium",sevHigh:"High",
   underReview:"Under review",closed:"Closed",byKind:"Incidents by kind",reportedHere:"Reported from this desk",itIncidents:"IT incidents",privacyIncidents:"Privacy incidents",
-  team:"Team & roster",teamSub:"Who works with you today",name:"Name",place:"Place",hours:"Hours",offDuty:"Off duty",onDutyS:"On duty",vacant:"Vacant",you:"You",sendMessage:"Send message",noTeam:"No published roster covers today",byJob:"By job",teamToday:"Team today",openRoster:"Open the roster",
+  team:"Team & roster",teamSub:"Who works with you today",name:"Name",place:"Place",hours:"Hours",offDuty:"Off duty",onDutyS:"On duty",vacant:"Vacant",you:"You",sendMessage:"Send message",noTeam:"No published roster covers today",byJob:"By job",byDepartment:"By department",teamToday:"Team today",openRoster:"Open the roster",
   reports:"Reports",reportsSub:"Today at the front desk, ",printDaily:"Print daily report",export:"Export",kArrivals:"Arrivals",goneInS:"gone in",kMissed:"Missed appointments",of:"of",
   kVerify:"To verify",records:"records",tQueue:"Queue",tReg:"Registration",week:"Arrivals, last 7 days",linkOhn:"Health ID link",fromOhn:"From OHN",
   help:"Help",helpSub:"How to do the common tasks",steps:"Steps"},
@@ -133,7 +146,7 @@ const P={
   queue:"File du jour",queueSub:"Numéros dans l’ordre. L’appel affiche le numéro et la porte sur l’écran de la salle d’attente.",screen:"Écran de la salle d’attente",printQueue:"Imprimer la liste de la file",
   byService:"File par service",byServiceSub:"En attente ou appelés maintenant",byStateTitle:"Où en sont les arrivées du jour",byStateSub:"Par étape",empty:"Personne dans la file",
   patients:"Patients",patientsSub:"Recherche par nom, téléphone, date de naissance ou numéro de dossier. Coordonnées et identité seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",
-  phoneNotYet:"La recherche par téléphone ou numéro de dossier n’est pas encore disponible.",healthId:"Identifiant de santé",verified:"Vérifié",provisional:"Provisoire",merged:"Fusionné",linkedOhn:"Lié",proposed:"Proposé",notLinkedOhn:"Non lié",noPatient:"Aucun patient trouvé",
+  phoneNotYet:"La recherche par téléphone ou numéro de dossier n’est pas encore disponible.",phoneReady:"La recherche fonctionne aussi par téléphone ou numéro de dossier.",notRecorded:"Non renseigné",healthId:"Identifiant de santé",verified:"Vérifié",provisional:"Provisoire",merged:"Fusionné",linkedOhn:"Lié",proposed:"Proposé",notLinkedOhn:"Non lié",noPatient:"Aucun patient trouvé",
   byRecordState:"Dossiers par état",byRecordSex:"Dossiers par sexe",everyRecord:"Tous les dossiers",town2:"Ville",kinShort:"Proche à prévenir",healthIdOhn:"Identifiant de santé (OHN)",idDocument:"Pièce d’identité",
   checkIn:"Accueillir aujourd’hui",bookFor:"Prendre rendez-vous",correct:"Corriger les informations",verify:"Vérifier l’identité",printCard:"Imprimer la carte du patient",printReg:"Imprimer la fiche d’enregistrement",
   dups:"Doublons possibles",changes:"Historique des modifications",onRecord:"Ouvrez le dossier pour les voir.",
@@ -141,14 +154,20 @@ const P={
   docsTitle:"Documents à prévisualiser et imprimer",docsSub:"« À construire » signifie que la plateforme ne l’imprime pas encore.",code:"Code",document:"Document",paper:"Papier",platform:"Plateforme",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu",
   printedToday:"Documents imprimés aujourd’hui",fromDesk:"Depuis cet accueil",
   messages:"Messages",unread:"non lu(s)",newMessage:"Nouveau message",from:"De",subject:"Objet",read:"Lu",unreadOne:"Non lu",sent:"Envoyé",done:"Fait",noMessages:"Aucun message",reply:"Répondre",
+  to:"À",message:"Message",send:"Envoyer",msgSent:"Message envoyé.",msgRefused:"Message non envoyé : ",needTo:"Choisissez le destinataire",needSubject:"Écrivez un objet",needBody:"Écrivez le message",replyNoSender:"L’expéditeur de ce message n’est pas affiché : impossible d’y répondre ici.",noAccount:"Cette personne n’a pas de compte pour recevoir un message.",staffFailed:"La liste du personnel n’a pas pu être lue.",
   workday:"Ma journée",onDuty:"de service",noShift:"aucun poste prévu aujourd’hui",work:"Travail",shift:"Poste prévu",attendance:"Présence",todo:"À faire",markDay:"Marquer fait",dayProgress:"Avancement de la journée",stepsDone:"Étapes faites",nothingPlanned:"Rien de prévu aujourd’hui",
+  gateNote:"Le fait de marquer fait se note à l’entrée : scannez le QR code du poste de garde.",consentNeeded:"Choisissez le consentement à garder ce dossier",
   tasks:"Tâches",tasksSub:"Vos tâches du jour",addTask:"Ajouter une tâche",task:"Tâche",due:"Échéance",doing:"En cours",start:"Commencer",reopen:"Rouvrir",normal:"Normale",
+  whatTodo:"À faire",department:"Service",dueTodayOpt:"Aujourd’hui",dueTomorrow:"Demain",dueWeek:"Cette semaine",high:"Élevée",taskAdded:"Tâche ajoutée.",taskNeed:"Écrivez ce qu’il faut faire et choisissez le service.",taskNoPolicy:"Impossible d’ajouter une tâche : l’hôpital n’a pas de type de tâche actif. Un administrateur le configure.",taskPolicyDown:"Les types de tâche n’ont pas pu être lus. Réessayez plus tard.",taskKind:"Type de tâche",deptTasks:"Tâches du service",noDeptTasks:"Aucune tâche pour ce service pour l’instant.",
   tConfirm:"Confirmer l’identité des personnes qui ont scanné le code QR",tRequested:"Confirmer les rendez-vous demandés pour aujourd’hui",tProvisional:"Régulariser les identités provisoires",
   handover:"Relève",handoverSub:"Lisez ce que l’équipe précédente a laissé et écrivez pour la suivante.",addNote:"Ajouter une note",printHandover:"Imprimer la feuille de relève",handoverNotYet:"Notes de relève : pas encore disponibles.",
+  noteWritten:"Note enregistrée pour l’équipe suivante.",noteNeed:"Écrivez d’abord la note.",noHandover:"Aucune note de relève",svcNotYet:"Ce service n’est pas encore disponible.",hoFailed:"Les notes de relève n’ont pas pu être lues.",
   note:"Note",toRead:"À lire",toHand:"À transmettre",haveRead:"Je l’ai lu",
   incidents:"Incidents",incidentsSub:"Signalez tout ce qui a mal tourné ou a failli mal tourner.",report:"Signaler un incident",incidentsNotYet:"Les signalements d’incident de l’accueil ne sont pas encore disponibles.",kind:"Type",severity:"Gravité",
+  whatHappened:"Que s’est-il passé",incSentMsg:"Incident signalé.",incNeed:"Choisissez le type et la gravité, et écrivez ce qui s’est passé (au moins 10 caractères).",incFailed:"Les incidents n’ont pas pu être lus.",printReport:"Imprimer le signalement",
+  kindWrongRecord:"Mauvais dossier ouvert",kindFall:"Chute du patient",kindAggression:"Agression",kindEquipment:"Panne d’équipement",kindPrivacy:"Atteinte à la confidentialité",kindOther:"Autre",sevLow:"Basse",sevMedium:"Moyenne",sevHigh:"Élevée",
   underReview:"En cours d’examen",closed:"Clos",byKind:"Incidents par type",reportedHere:"Signalés depuis cet accueil",itIncidents:"Incidents informatiques",privacyIncidents:"Incidents de confidentialité",
-  team:"Équipe et planning",teamSub:"Qui travaille avec vous aujourd’hui",name:"Nom",place:"Lieu",hours:"Horaires",offDuty:"Hors service",onDutyS:"De service",vacant:"Poste vacant",you:"Vous",sendMessage:"Envoyer un message",noTeam:"Aucun planning publié ne couvre aujourd’hui",byJob:"Par métier",teamToday:"Équipe du jour",openRoster:"Ouvrir le planning",
+  team:"Équipe et planning",teamSub:"Qui travaille avec vous aujourd’hui",name:"Nom",place:"Lieu",hours:"Horaires",offDuty:"Hors service",onDutyS:"De service",vacant:"Poste vacant",you:"Vous",sendMessage:"Envoyer un message",noTeam:"Aucun planning publié ne couvre aujourd’hui",byJob:"Par métier",byDepartment:"Par service",teamToday:"Équipe du jour",openRoster:"Ouvrir le planning",
   reports:"Rapports",reportsSub:"Aujourd’hui à l’accueil, ",printDaily:"Imprimer le rapport du jour",export:"Exporter",kArrivals:"Arrivées",goneInS:"entrés",kMissed:"Rendez-vous manqués",of:"sur",
   kVerify:"À vérifier",records:"dossiers",tQueue:"File",tReg:"Enregistrement",week:"Arrivées, 7 derniers jours",linkOhn:"Lien d’identifiant de santé",fromOhn:"Depuis OHN",
   help:"Aide",helpSub:"Comment faire les tâches courantes",steps:"Étapes"}
@@ -358,10 +377,28 @@ async function readMatch(id:string,status?:string|null):Promise<Match>{
  return {patientId:id,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null,sex:d.ok?d.data.administrativeSex??null:null,
   status:(d.ok?d.data.identityStatus:null)??status??null,phone:attr.ok&&Array.isArray(attr.data?.items)?phoneOf(attr.data.items):null};
 }
-async function searchRegistry(name:string,dob?:string):Promise<Match[]|null>{
- const r=await bff<{items:{patientId:string;identityStatus?:string}[]}>("registry","POST","search",{body:dob&&/^\d{4}-\d{2}-\d{2}$/.test(dob)?{legalName:name,dateOfBirth:dob}:{legalName:name}});
+async function postSearch(body:Record<string,string>):Promise<Match[]|null>{
+ const r=await bff<{items:{patientId:string;identityStatus?:string}[]}>("registry","POST","search",{body});
  if(!r.ok||!Array.isArray(r.data?.items))return null;
  return Promise.all(r.data.items.slice(0,25).map(h=>readMatch(h.patientId,h.identityStatus)));
+}
+async function searchRegistry(name:string,dob?:string):Promise<Match[]|null>{
+ return postSearch(dob&&/^\d{4}-\d{2}-\d{2}$/.test(dob)?{legalName:name,dateOfBirth:dob}:{legalName:name});
+}
+/**
+ * The Patients page search, by the words typed: a name (the keyed name index), a phone number (the
+ * sealed CONTACT attributes, compared by digits), the short record reference printed on paper (the
+ * first block of the reference), or a whole reference. One server search mode per query; the server
+ * keeps the patient:search capability, the rate limit and the audit for every mode.
+ */
+async function searchPatients(raw:string):Promise<Match[]|null>{
+ const words=raw.trim().replace(/\s+/g," ");
+ if(/^[0-9a-fA-F]{8}$/.test(words))return postSearch({recordPrefix:words.toLowerCase()});
+ const q=classifyQuery(words);
+ if(q.kind==="reference")return [await readMatch(q.patientId)];
+ if(q.kind==="phone")return postSearch({phone:q.phone});
+ if(q.kind==="name")return searchRegistry(q.legalName);
+ return [];
 }
 const dmy=(iso:string|null)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split("-").reverse().join("/"):iso||"—";
 function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
@@ -459,6 +496,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!v.fn.trim()||!v.gn.trim()){setError(t.needNames);return;}
   const dob=v.bk==="KNOWN"?isoOf(v.dob):null;
   if(!v.sex){setError(t.needSex);return;}
+  if(!v.cs){setError(t.consentNeeded);return;}
   if(v.bk==="KNOWN"&&!dob){setError(t.badDob);return;}
   if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130)){setError(t.badAge);return;}
   setBusy(true);
@@ -487,6 +525,15 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     const s=await bff("registry","POST","attributes/"+id,{body:{...body,commandId:uuidV4()}});
     if(!s.ok)missed.push(label);
    }
+   // The drawn consent choice becomes a consent directive for the new record (M32, as on the doctor
+   // Patients page), saved as a draft a second person verifies. "Not possible now" (emergency) records
+   // no directive; a refusal is reported with the other details that were not kept, never blocking registration.
+   if(v.cs==="given"||v.cs==="relative"){
+    const now=new Date(),until=new Date(now);until.setFullYear(until.getFullYear()+1);
+    const s=await privacyCall("POST","directives",{body:{subjectRef:id,purpose:toCode("keep this record"),recipient:toCode("hospital care team"),operation:toCode("keep record and provide care"),
+     effectiveAt:now.toISOString(),expiresAt:until.toISOString(),evidenceRef:(v.cs==="relative"?"Relative consent at the registration desk ":"Patient consent at the registration desk ")+now.toISOString().slice(0,10)}});
+    if(!s.ok)missed.push(t.consentShort);
+   }
    setV(REG0);setMsg("");
    setOk(fill(t.saved,{m:recordNumber(id)})+(missed.length?" "+t.partial+missed.join(", "):""));
    if(arrival)ctx.go(deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+id));
@@ -509,7 +556,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className={styles.rxFields}>
    <Field label={t.idDoc}><select className={styles.rxIn} value={v.idt} onChange={e=>set("idt")(e.target.value)}><option value="">{t.noneShown}</option>{idCodes.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {text("idn",t.docNumber)}{text("iss",t.issuedBy)}
-   <Field label={t.consent}><select className={styles.rxIn} disabled title={t.notYet} data-not-available><option>{t.choose}</option>{t.consents.map(c=><option key={c}>{c}</option>)}</select></Field>
+   <Field label={t.consent}><select className={styles.rxIn} value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option></select></Field>
   </div></Card>
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
@@ -668,8 +715,8 @@ function useSearch(){
  function search(q:string){
   if(timer.current)clearTimeout(timer.current);
   const words=q.trim();
-  if(words.length<2||/\d/.test(words)){setState(null);return;}
-  timer.current=setTimeout(()=>{const n=++run.current;setState("loading");void searchRegistry(words).then(m=>{if(n===run.current)setState(m??"failed");});},400);
+  if(words.length<2){setState(null);return;}
+  timer.current=setTimeout(()=>{const n=++run.current;setState("loading");void searchPatients(words).then(m=>{if(n===run.current)setState(m??"failed");});},400);
  }
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
  return {state,search};
@@ -682,6 +729,24 @@ function HealthIdCell({patientId,t}:{patientId:string;t:T}){
  if(state.phase!=="ready")return <span className={styles.rxG}>—</span>;
  const s=state.data.items.find(x=>x.status==="LINKED")?"LINKED":state.data.items.length?"PROPOSED":"NONE";
  return <Pill tone={s==="LINKED"?"ok":"warn"}>{s==="LINKED"?t.linkedOhn:s==="PROPOSED"?t.proposed:t.notLinkedOhn}</Pill>;
+}
+type CountsBody={total:number;byState:Record<string,number>;bySex:Record<string,number>};
+const isCounts=(v:unknown):v is CountsBody=>!!v&&typeof v==="object"&&typeof (v as {total?:unknown}).total==="number"
+ &&!!(v as CountsBody).byState&&!!(v as CountsBody).bySex;
+/** Records by state and by sex from the registry counts read (every record of this facility; counts only, no patient leaves). */
+function RegistryCounts({t,charts}:{t:T;charts:"state"|"sex"|"both"}){
+ const {state,read}=useRead<CountsBody>("/api/registry/proxy/counts",0,isCounts);
+ const problem=(title:string,sub:string)=><Chart key={title} title={title} sub={sub}><Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Chart>;
+ if(state.phase!=="ready")return charts==="state"?problem(t.byRecordState,t.everyRecord):charts==="sex"?problem(t.byRecordSex,t.everyRecord)
+  :<>{problem(t.byRecordState,t.everyRecord)}{problem(t.byRecordSex,t.everyRecord)}</>;
+ const d=state.data,order=["VERIFIED","PROVISIONAL","MERGED"];
+ const stateRows=[...order.filter(s=>d.byState[s]),...Object.keys(d.byState).filter(s=>!order.includes(s))]
+  .map(s=>[STATUS_WORD(t,s),d.byState[s]] as [string,number]).filter(x=>x[1]>0);
+ const sexRows:[string,number][]=[[t.female,d.bySex.female??0] as [string,number],[t.male,d.bySex.male??0] as [string,number],...(d.bySex.notRecorded?[[t.notRecorded,d.bySex.notRecorded] as [string,number]]:[])]
+  .filter(x=>x[1]>0);
+ const stateChart=<Chart key="s" title={t.byRecordState} sub={t.everyRecord}><Donut rows={stateRows} label={t.byRecordState} t={t}/></Chart>;
+ const sexChart=<Chart key="x" title={t.byRecordSex} sub={t.everyRecord}><Donut rows={sexRows} label={t.byRecordSex} t={t}/></Chart>;
+ return charts==="state"?stateChart:charts==="sex"?sexChart:<>{stateChart}{sexChart}</>;
 }
 function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=>void}){
  const lang=ctx.lang,w=workflowText(lang);
@@ -741,9 +806,9 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  return <>
   <Head icon={Folders} title={t.patients} sub={t.patientsSub} acts={<Go href={deskHref("register")} icon={UserPlus} primary>{t.register}</Go>}/>
   <List rows={rows} cols={cols} rowKey={p=>p.patientId} lang={lang} data="patients" onSearch={search} sel={sel} onSel={setSel} panel={p=><PatientPanel p={p} ctx={ctx} t={t} onChanged={reread}/>}
-   empty={state===null?t.searchFirst+" "+t.phoneNotYet:state==="loading"?t.loading:state==="failed"?t.searchFailed:t.noPatient} search={()=>""}
+   empty={state===null?t.searchFirst+" "+t.phoneReady:state==="loading"?t.loading:state==="failed"?t.searchFailed:t.noPatient} search={()=>""}
    chips={[["VERIFIED",t.verified],["PROVISIONAL",t.provisional],["MERGED",t.merged]]} chipOf={p=>p.status==="VERIFIED"||p.status==="MERGED"?p.status:"PROVISIONAL"}/>
-  {grid(<NotYetChart key="s" title={t.byRecordState} sub={t.everyRecord} icon={Folders} t={t}/>,<NotYetChart key="x" title={t.byRecordSex} sub={t.everyRecord} icon={Users} t={t}/>)}
+  {grid(<RegistryCounts key="c" t={t} charts="both"/>)}
  </>;
 }
 
@@ -803,12 +868,47 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
 }
 
 /* ---------------- Messages (M37 personal inbox) ---------------- */
-type Msg={item_id:string;title:string|null;severity?:string|null;state:string;local_escalated_at?:string|null;created_at:string;source?:string|null;body?:string|null};
+type Msg={item_id:string;title:string|null;severity?:string|null;state:string;local_escalated_at?:string|null;created_at:string;source?:string|null;body?:string|null;sender_ref?:string|null};
 const isMsgs=(v:unknown):v is Msg[]=>Array.isArray(v);
 const ackable=(m:Msg)=>m.state==="DELIVERED"||m.state==="ESCALATED"||(!!m.local_escalated_at&&m.state!=="ACKNOWLEDGED");
+/**
+ * New message and Reply, as drawn (Messages > New message: To, Subject, Message, Send), through the
+ * M37 compose command (POST connectors/M37/compose): one internal message to a staff member, one
+ * command id per set of words so a retry after a lost answer sends once. The service requires
+ * m37:create; a refusal is said in words. With `to` fixed (a reply, or the Team page) the person is shown, not re-chosen.
+ */
+function MessageCompose({ctx,t,to,subject,onDone,onClose}:{ctx:DeskCtx;t:T;to?:string;subject?:string;onDone:(m:string)=>void;onClose:()=>void}){
+ const staff=useStaffDirectory(),people=staff.entries.filter(e=>e.userRef);
+ const [dest,setDest]=useState(to??""),[subj,setSubj]=useState(subject??""),[body,setBody]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const key=useRef<{k:string;id:string}|null>(null);
+ async function sendMsg(){
+  if(!dest){setError(t.needTo);return;}
+  if(!subj.trim()){setError(t.needSubject);return;}
+  if(!body.trim()){setError(t.needBody);return;}
+  const payload={recipientRef:"staff:"+dest,title:subj.trim(),body:body.trim(),severity:"MEDIUM",locale:ctx.lang};
+  const ks=JSON.stringify(payload);if(key.current?.k!==ks)key.current={k:ks,id:uuidV4()};
+  setBusy(true);setError("");
+  const r=await postJson("/api/operations/proxy/connectors/M37/compose",{...payload,commandId:key.current.id},key.current.id);
+  setBusy(false);
+  if(!r.ok){setError(r.status===403?t.forbidden:t.msgRefused+r.error);return;}
+  onDone(t.msgSent);
+ }
+ return <Card data="compose"><FormCard title={t.newMessage} data="compose"
+  actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+   <button type="button" className="button-primary" disabled={busy} onClick={()=>void sendMsg()} data-reception-send-message><Send aria-hidden="true"/><span>{t.send}</span></button></>}>
+  <Field label={t.to}><select className={styles.rxIn} value={dest} disabled={!!to||staff.phase!=="ready"} onChange={e=>{setDest(e.target.value);setError("");}} data-reception-msg-to>
+   <option value="">{staff.phase==="failed"?t.staffFailed:t.choose}</option>
+   {(to&&!people.some(p=>p.userRef===to)?[{userRef:to,displayName:staff.find(to)?.displayName||to} as typeof people[number]]:people).map(p=><option key={String(p.userRef)} value={p.userRef??""}>{p.displayName}</option>)}
+  </select></Field>
+  <Field label={t.subject}><input className={styles.rxIn} value={subj} onChange={e=>{setSubj(e.target.value);setError("");}} autoComplete="off" data-reception-msg-subject/></Field>
+  <Field label={t.message} wide><textarea className={styles.rxIn} value={body} onChange={e=>{setBody(e.target.value);setError("");}} data-reception-msg-body/></Field>
+ </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}{staff.phase==="failed"&&<p className={styles.rxG} role="status">{t.staffFailed}</p>}</Card>;
+}
 function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {state,read}=useRead<Msg[]>("/api/operations/proxy/connectors/M37/inbox?limit=25",30000,isMsgs);
  const [sel,setSel]=useState<string|null>(null),[error,setError]=useState("");
+ const [compose,setCompose]=useState(false),[replyTo,setReplyTo]=useState<string|null>(null),[sentNote,setSentNote]=useState("");
  const keys=useMemo(()=>new Map<string,string>(),[]);
  // Opening a message marks it read, as drawn: the server's acknowledge, one key per message while it is retried.
  async function open(m:Msg|undefined){
@@ -829,12 +929,17 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.state,f:m=><Pill tone={m.state==="ACKNOWLEDGED"?"ok":"warn"}>{word(m)}</Pill>},
   {t:t.action,f:m=><button type="button" className="button-secondary" onClick={()=>void open(m)}><MailOpen aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>
-  <Head icon={MessagesSquare} title={t.messages} sub={state.phase==="ready"?`${unread} ${t.unread}`:why(t,state.phase)} acts={<NotYet icon={Send} label={t.newMessage} t={t} primary/>}/>
+  <Head icon={MessagesSquare} title={t.messages} sub={state.phase==="ready"?`${unread} ${t.unread}`:why(t,state.phase)} acts={<button type="button" className="button-primary" aria-expanded={compose} onClick={()=>{setCompose(!compose);setSentNote("");}} data-reception-new-message><Send aria-hidden="true"/><span>{t.newMessage}</span></button>}/>
+  {sentNote&&<Note icon={Check} tone="ok" role="status">{sentNote}</Note>}
+  {compose&&<MessageCompose ctx={ctx} t={t} onClose={()=>setCompose(false)} onDone={m=>{setCompose(false);setSentNote(m);void read();}}/>}
   {error&&<p className={styles.rxError} role="alert">{error}</p>}
   {state.phase!=="ready"?<Card><Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Card>
    :<List rows={rows} cols={cols} rowKey={m=>m.item_id} lang={ctx.lang} empty={t.noMessages} data="messages" search={m=>[from(m),m.title,m.body].join(" ")}
      sel={sel} onSel={k=>k?void open(rows.find(m=>m.item_id===k)):setSel(null)}
-     panel={m=><><h2>{m.title||"—"}</h2><small>{from(m)} · {time(m.created_at)}</small>{m.body&&<p>{m.body}</p>}<Row><NotYet icon={Send} label={t.reply} t={t} primary/></Row></>}
+     panel={m=><><h2>{m.title||"—"}</h2><small>{from(m)} · {time(m.created_at)}</small>{m.body&&<p>{m.body}</p>}
+     <Row>{m.sender_ref?<button type="button" className="button-primary" aria-expanded={replyTo===m.item_id} onClick={()=>setReplyTo(replyTo===m.item_id?null:m.item_id)} data-reception-reply><Send aria-hidden="true"/><span>{t.reply}</span></button>
+      :<button type="button" className="button-primary" disabled title={t.replyNoSender}><Send aria-hidden="true"/><span>{t.reply}</span><span className="visually-hidden"> ({t.replyNoSender})</span></button>}</Row>
+     {replyTo===m.item_id&&m.sender_ref&&<MessageCompose ctx={ctx} t={t} to={m.sender_ref} subject={m.title?`Re: ${m.title}`:undefined} onClose={()=>setReplyTo(null)} onDone={x=>{setReplyTo(null);setSentNote(x);void read();}}/>}</>}
      chips={[["unread",t.unreadOne],["read",t.read],["sent",t.sent]]} chipOf={m=>m.state==="ACKNOWLEDGED"?"read":"unread"}/>}
   {grid(<Chart key="m" title={t.messages} sub={t.byState}>{state.phase==="ready"?<Donut rows={countBy(rows,word)} label={t.messages} t={t}/>:<Problem text={why(t,state.phase)} t={t}/>}</Chart>)}
  </>;
@@ -847,6 +952,10 @@ const isWorkday=(v:unknown):v is Workday=>!!v&&Array.isArray((v as Workday).shif
 function WorkdayPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const date=facilityDay(ctx.now,ctx.timeZone)??"";
  const {state,read}=useRead<Workday>(date?"/api/hr/proxy/me/workday?date="+date:null,0,isWorkday);
+ const gate=useRead<{self?:boolean}>("/api/hr/proxy/gate/access",0,(v):v is {self?:boolean}=>!!v&&typeof v==="object");
+ const [showGate,setShowGate]=useState(false);
+ const canGate=gate.state.phase==="ready"&&gate.state.data.self===true;
+ const onSite=state.phase==="ready"&&state.data.attendance.some(s=>!s.endsAt);
  type R={k:string;from:string;to:string;kind:string;done:boolean};
  const nowIso=ctx.now.toISOString();
  const rows:R[]=state.phase==="ready"?[...state.data.shifts.map((s,i)=>({k:"s"+i,from:s.startsAt,to:s.endsAt,kind:t.shift,done:s.endsAt<=nowIso})),

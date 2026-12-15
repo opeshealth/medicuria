@@ -1,0 +1,236 @@
+package org.medicuria.incidents;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.medicuria.nursing.NursingDb;
+import org.medicuria.nursing.NursingDb.Refused;
+import org.medicuria.nursing.NursingHttpHandler;
+import org.medicuria.nursing.NursingJson;
+import org.medicuria.nursing.NursingModuleGate;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Patient-safety incident reports (V514/R514), M10 GATED BUILD (Issue #71): the shared Incidents pages of the staff drawings.
+ * A report is append-only: written once, never edited or deleted, audited on the M10 nursing audit chain and outboxed
+ * (nursing_incident.reported) in the SAME transaction. Categories and harms are the closed vocabularies of the drawings.
+ * The hospital's incident settings (review due hours; severities that alert the head of department at once) are versioned rows;
+ * the version in force is stamped on each report and V514's guard recomputes the due time and the alert flag from it.
+ * Capabilities: incident:report (write), incident:read (own list), incident:read_unit (facility list).
+ * Tenant, facility and actor come only from the verified bearer; R514 scopes every row to them.
+ */
+public final class IncidentJdbc {
+ /** Technical bound on device clock drift for occurredAt (not a hospital choice), as in the ward-round entries. */
+ static final long CLOCK_DRIFT_SECONDS=120;
+
+ public static final List<String> CATEGORIES=List.of("MEDICATION_ERROR","PATIENT_FALL","WRONG_PATIENT_OR_RECORD","NEEDLESTICK_INJURY","EQUIPMENT_FAILURE","MISSED_OR_DELAYED_CARE","VIOLENCE_OR_ABUSE","NEAR_MISS","OTHER");
+ public static final List<String> SEVERITIES=List.of("NO_HARM","MINOR","MODERATE","SEVERE","DEATH");
+ private static final Map<String,String> CATEGORY_LABELS=Map.ofEntries(
+  Map.entry("MEDICATION ERROR","MEDICATION_ERROR"),Map.entry("PATIENT FALL","PATIENT_FALL"),
+  Map.entry("WRONG PATIENT OR RECORD","WRONG_PATIENT_OR_RECORD"),Map.entry("NEEDLESTICK INJURY","NEEDLESTICK_INJURY"),
+  Map.entry("EQUIPMENT FAILURE","EQUIPMENT_FAILURE"),Map.entry("MISSED OR DELAYED CARE","MISSED_OR_DELAYED_CARE"),
+  Map.entry("VIOLENCE OR ABUSE","VIOLENCE_OR_ABUSE"),Map.entry("NEAR MISS","NEAR_MISS"),Map.entry("OTHER","OTHER"));
+ private static final Map<String,String> SEVERITY_LABELS=Map.ofEntries(
+  Map.entry("NO HARM","NO_HARM"),Map.entry("MINOR","MINOR"),Map.entry("MODERATE","MODERATE"),
+  Map.entry("SEVERE","SEVERE"),Map.entry("DEATH","DEATH"));
+
+ /** A category code, or the drawing's display label; anything else is refused. */
+ public static String category(String raw){
+  if(raw==null)throw new Refused("invalid_category");
+  String up=raw.strip().toUpperCase(Locale.ROOT);
+  if(CATEGORIES.contains(up))return up;
+  String byLabel=CATEGORY_LABELS.get(up);
+  if(byLabel!=null)return byLabel;
+  throw new Refused("invalid_category");
+ }
+ /** A harm level code, or the drawing's display label; anything else is refused. */
+ public static String severity(String raw){
+  if(raw==null)throw new Refused("invalid_severity");
+  String up=raw.strip().toUpperCase(Locale.ROOT);
+  if(SEVERITIES.contains(up))return up;
+  String byLabel=SEVERITY_LABELS.get(up);
+  if(byLabel!=null)return byLabel;
+  throw new Refused("invalid_severity");
+ }
+ static String text(String s,int max,boolean required){
+  if(s==null){if(required)throw new Refused("invalid_incident");return null;}
+  String t=s.strip();
+  if(t.isEmpty()||t.length()>max||t.chars().anyMatch(ch->ch<0x20||ch==0x7f))throw new Refused("invalid_incident");
+  return t;
+ }
+ private static void lock(Connection c,String key) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,key);s.execute();}
+ }
+
+ public record ReportInput(String category,String severity,String description,String immediateAction,String place,
+                           java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
+                           Instant occurredAt,String witness,boolean hideReporter){}
+ public record Result(Map<String,Object> body,boolean replayed){}
+
+ private final NursingHttpHandler.ScopedConnections connections;
+ private final String authRef;
+ public IncidentJdbc(NursingHttpHandler.ScopedConnections connections,String authorizationRef){
+  this.connections=Objects.requireNonNull(connections);
+  if(!NursingModuleGate.wellFormedRef(authorizationRef))throw new Refused("module_not_authorized");
+  this.authRef=authorizationRef;
+ }
+
+ record Settings(long version,int reviewDueHours,List<String> immediateAlertSeverities){}
+ static Settings settings(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT version,review_due_hours,immediate_alert_severities FROM incident_settings_current(?,?)")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next())throw new Refused("unavailable");
+    java.sql.Array arr=r.getArray(3);
+    List<String> severities=arr==null?List.of():List.of((String[])arr.getArray());
+    return new Settings(r.getLong(1),r.getInt(2),severities);
+   }
+  }
+ }
+ private Map<String,Object> settingsBody(Connection c,TrustedAccessContext a) throws SQLException {
+  Settings s=settings(c,a);
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("version",s.version());m.put("reviewDueHours",s.reviewDueHours());m.put("immediateAlertSeverities",s.immediateAlertSeverities());
+  m.put("changedBy",null);m.put("changedAt",null);m.put("reasonCode",null);
+  if(s.version()>0){
+   try(PreparedStatement p=c.prepareStatement("SELECT changed_by,changed_at,reason_code FROM incident_settings WHERE version=?")){
+    p.setQueryTimeout(5);p.setLong(1,s.version());
+    try(ResultSet r=p.executeQuery()){if(r.next()){m.put("changedBy",r.getString(1));m.put("changedAt",NursingDb.iso(r,2));m.put("reasonCode",r.getString(3));}}
+   }
+  }
+  return m;
+ }
+ public Map<String,Object> settings(TrustedAccessContext a){
+  if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report")
+    &&!a.capabilities().contains("clinical:workflow_rules"))throw new Refused("permission_denied");
+  return NursingDb.tx(connections.forActor(a),c->settingsBody(c,a));
+ }
+ public Result changeSettings(TrustedAccessContext a,java.util.UUID command,long expectedVersion,int reviewDueHours,List<String> severities,String reasonCode,Instant now){
+  NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
+  if(command==null)throw new Refused("invalid_request");
+  if(reviewDueHours<1||reviewDueHours>720)throw new Refused("invalid_settings");
+  if(severities==null||severities.isEmpty()||severities.size()>4||new java.util.HashSet<>(severities).size()!=severities.size()
+    ||severities.stream().anyMatch(s->!SEVERITIES.contains(s)))throw new Refused("invalid_settings");
+  String digest=NursingJson.sha256(reviewDueHours+"\n"+String.join(",",severities)+"\n"+reasonCode);
+  return NursingDb.tx(connections.forActor(a),c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT content_digest FROM incident_settings WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){if(!digest.equals(r.getString(1)))throw new Refused("command_id_reused");return new Result(settingsBody(c,a),true);}}
+   }
+   lock(c,"incident_settings:"+a.tenantId()+":"+a.facilityId());
+   long current=settings(c,a).version();
+   if(current!=expectedVersion)throw new Refused("version_conflict");
+   java.util.UUID id=java.util.UUID.randomUUID();
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_settings (tenant_id,facility_id,settings_id,version,command_id,review_due_hours,immediate_alert_severities,content_digest,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setLong(4,current+1);
+    s.setObject(5,command);s.setInt(6,reviewDueHours);s.setArray(7,c.createArrayOf("text",severities.toArray(new String[0])));
+    s.setString(8,digest);s.setString(9,reasonCode);s.setString(10,authRef);s.setObject(11,a.actorId());
+    s.setTimestamp(12,java.sql.Timestamp.from(now));s.executeUpdate();
+   }
+   NursingDb.outbox(c,a,"nursing_incident_settings",id,current+1,"nursing_incident_settings.changed",command,authRef,"\"version\":"+(current+1));
+   return new Result(settingsBody(c,a),false);
+  });
+ }
+
+ private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version";
+ private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
+  boolean hidden=r.getBoolean(14);
+  java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("incidentId",r.getString(1));m.put("category",r.getString(2));m.put("severity",r.getString(3));m.put("harm",r.getString(3));
+  m.put("description",r.getString(4));m.put("immediateAction",r.getString(5));m.put("place",r.getString(6));
+  m.put("unitId",r.getString(7));m.put("encounterId",r.getString(8));m.put("patientId",r.getString(9));m.put("patientRef",r.getString(10));
+  m.put("occurredAt",NursingDb.iso(r,11));m.put("reportedAt",NursingDb.iso(r,12));
+  m.put("reportedById",hidden?null:r.getString(13));m.put("reportedByMe",a.actorId().equals(reporter));m.put("hideReporter",hidden);
+  m.put("witness",r.getString(15));m.put("status",r.getString(16));m.put("reviewDueAt",NursingDb.iso(r,17));
+  m.put("immediateAlert",r.getBoolean(18));m.put("settingsVersion",r.getLong(19));
+  return m;
+ }
+ private Map<String,Object> reportBody(Connection c,java.util.UUID incidentId,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM incident_reports WHERE incident_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,incidentId);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return row(r,a);}
+  }
+ }
+
+ public Result report(TrustedAccessContext a,java.util.UUID command,ReportInput in,Instant now){
+  NursingDb.need(a,"incident:report");
+  if(command==null||in==null||now==null)throw new Refused("invalid_request");
+  String cat=category(in.category()),sev=severity(in.severity());
+  String description=text(in.description(),1000,true);
+  String immediate=text(in.immediateAction(),1000,false);
+  String place=text(in.place(),120,false);
+  String witness=text(in.witness(),200,false);
+  String patientRef=in.patientRef()==null?null:in.patientRef().strip();
+  if(patientRef!=null&&(patientRef.isEmpty()||patientRef.length()>64||patientRef.chars().anyMatch(ch->ch<0x20||ch==0x7f)))throw new Refused("invalid_incident");
+  if(in.patientId()!=null&&patientRef!=null&&!patientRef.equals(in.patientId().toString()))throw new Refused("invalid_incident");
+  Instant occurred=in.occurredAt()==null?now:in.occurredAt().truncatedTo(ChronoUnit.MICROS);
+  if(occurred.isAfter(now.plusSeconds(CLOCK_DRIFT_SECONDS)))throw new Refused("invalid_occurred_at");
+  final Instant at=occurred;
+  return NursingDb.tx(connections.forActor(a),c->{
+   // idempotent replay: the same command with the same content returns the same report
+   Map<String,Object> prior=null;
+   try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM incident_reports WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next())prior=row(r,a);}
+   }
+   if(prior!=null){
+    boolean same=cat.equals(prior.get("category"))&&sev.equals(prior.get("severity"))&&description.equals(prior.get("description"))
+     &&Objects.equals(immediate,prior.get("immediateAction"))&&Objects.equals(place,prior.get("place"))&&Objects.equals(witness,prior.get("witness"))
+     &&Objects.equals(in.unitId()==null?null:in.unitId().toString(),prior.get("unitId"))&&Objects.equals(in.encounterId()==null?null:in.encounterId().toString(),prior.get("encounterId"))
+     &&Objects.equals(in.patientId()==null?null:in.patientId().toString(),prior.get("patientId"))&&Objects.equals(patientRef,prior.get("patientRef"))
+     &&Objects.equals(at.toString(),prior.get("occurredAt"))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"));
+    if(!same)throw new Refused("command_id_reused");
+    return new Result(prior,true);
+   }
+   if(in.patientId()!=null)NursingDb.checkPatient(c,in.patientId());
+   Settings settings=settings(c,a);
+   Instant due=now.plusSeconds(settings.reviewDueHours()*3600L);
+   boolean alert=settings.immediateAlertSeverities().contains(sev);
+   java.util.UUID id=java.util.UUID.randomUUID();
+   // FK failures (unknown patient, unknown unit) surface as constraint_violation via NursingDb.map
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_reports (tenant_id,facility_id,incident_id,command_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,witness,occurred_at,reported_at,reported_by,hide_reporter,status,review_due_at,immediate_alert,settings_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+    s.setQueryTimeout(5);int i=1;
+    s.setObject(i++,a.tenantId());s.setObject(i++,a.facilityId());s.setObject(i++,id);s.setObject(i++,command);
+    s.setString(i++,cat);s.setString(i++,sev);s.setString(i++,description);s.setString(i++,immediate);s.setString(i++,place);
+    s.setObject(i++,in.unitId());s.setObject(i++,in.encounterId());s.setObject(i++,in.patientId());s.setString(i++,patientRef);
+    s.setString(i++,witness);s.setTimestamp(i++,java.sql.Timestamp.from(at));s.setTimestamp(i++,java.sql.Timestamp.from(now));
+    s.setObject(i++,a.actorId());s.setBoolean(i++,in.hideReporter());s.setString(i++,"REPORTED");
+    s.setTimestamp(i++,java.sql.Timestamp.from(due));s.setBoolean(i++,alert);s.setLong(i++,settings.version());s.setString(i++,authRef);
+    s.executeUpdate();
+   }
+   NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,
+    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert);
+   return new Result(reportBody(c,id,a),false);
+  });
+ }
+
+ /** scope=mine: the caller's own reports (incident:read or incident:report). scope=unit: every report of the caller's facility
+  *  (incident:read_unit). The facility scope comes from the session row scope, never from a client-sent id. */
+ public Map<String,Object> list(TrustedAccessContext a,String scope,int limit){
+  boolean unit="unit".equals(scope);
+  if(unit)NursingDb.need(a,"incident:read_unit");
+  else if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report"))throw new Refused("permission_denied");
+  if(limit<1||limit>100)throw new Refused("invalid_limit");
+  return NursingDb.tx(connections.forActor(a),c->{
+   List<Map<String,Object>> out=new java.util.ArrayList<>();
+   String sql=unit?"SELECT "+COLS+" FROM incident_reports ORDER BY reported_at DESC,incident_id DESC LIMIT ?"
+                  :"SELECT "+COLS+" FROM incident_reports WHERE reported_by=? ORDER BY reported_at DESC,incident_id DESC LIMIT ?";
+   try(PreparedStatement s=c.prepareStatement(sql)){
+    s.setQueryTimeout(5);
+    if(unit)s.setInt(1,limit);else{s.setObject(1,a.actorId());s.setInt(2,limit);}
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(row(r,a));}
+   }
+   Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":"mine");m.put("incidents",out);return m;
+  });
+ }
+}

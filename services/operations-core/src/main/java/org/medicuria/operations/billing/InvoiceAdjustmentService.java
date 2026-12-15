@@ -3,6 +3,7 @@ package org.medicuria.operations.billing;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.billing.BillingLedgerPort.AllocationView;
 
 /**
@@ -21,5 +22,57 @@ public class InvoiceAdjustmentService {
   c.actor().require("m19:payer");   // checked here too, before the body is read; allocatePayerShare checks it again
   Body b=Body.of(raw,"payerRef","claimRef","amountMinor");
   return billing.allocatePayerShare(c,invoiceId,b.text("payerRef",120),b.optText("claimRef",120),b.minor("amountMinor"),allocationKey(c));
+ }
+
+ /** Allocate a percentage of the invoice total to one payer (drawn "Payers" split): floor(total x percentBp / 10000),
+  *  then the ordinary allocation rules apply (balance, idempotency, journal). */
+ public AllocationView allocatePercent(Cmd c,UUID invoiceId,Map<String,Object> raw){
+  c.actor().require("m19:payer");
+  Body b=Body.of(raw,"payerRef","percentBp","claimRef");
+  long bp=b.minor("percentBp");
+  if(bp<=0||bp>10000)throw BillingException.bad("invalid_percentBp");
+  String payer=b.text("payerRef",120),claim=b.optText("claimRef",120);
+  var inv=billing.invoice(c.actor(),invoiceId);
+  long amount=inv.totalMinor()*bp/10000;
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  return billing.allocatePayerShare(c,invoiceId,payer,claim,amount,allocationKey(c)+"|pct"+bp+"|"+payer);
+ }
+ /** Settle one allocation from the invoice screen (drawn "Settle or release"). */
+ public AllocationView settle(Cmd c,UUID invoiceId,UUID allocationId,Map<String,Object> raw){
+  c.actor().require("m19:payer");
+  Body b=Body.of(raw,"settlementRef");
+  checkAllocation(c.actor(),invoiceId,allocationId);
+  return billing.settlePayerShare(c,allocationId,b.text("settlementRef",160));
+ }
+ /** Release one allocation back to the patient from the invoice screen. */
+ public AllocationView release(Cmd c,UUID invoiceId,UUID allocationId,Map<String,Object> raw){
+  c.actor().require("m19:payer");
+  Body b=Body.of(raw,"reason");
+  checkAllocation(c.actor(),invoiceId,allocationId);
+  return billing.releasePayerShare(c,allocationId,b.text("reason",240));
+ }
+ /** Write off one allocation (refused claim given up on the insurer; the amount returns to the patient receivable). */
+ public AllocationView writeOff(Cmd c,UUID invoiceId,UUID allocationId,Map<String,Object> raw){
+  c.actor().require("m19:payer");
+  Body b=Body.of(raw,"reason");
+  checkAllocation(c.actor(),invoiceId,allocationId);
+  return billing.writeOffAllocation(c,allocationId,b.text("reason",240));
+ }
+ /** Clear a settled allocation out of clearing into a tender account (fault 4). */
+ public Map<String,Object> clearSettlement(Cmd c,UUID invoiceId,UUID allocationId,Map<String,Object> raw){
+  c.actor().require("m19:payer");
+  Body b=Body.of(raw,"tenderCode","settlementRef");
+  checkAllocation(c.actor(),invoiceId,allocationId);
+  return billing.clearSettlement(c,allocationId,raw);
+ }
+ /** Credit note on an issued invoice (V517): reversing journal, credited total only grows. */
+ public Map<String,Object> creditNote(Cmd c,UUID invoiceId,Map<String,Object> raw){
+  c.actor().require("m19:cancel_invoice");
+  Body.of(raw,"amountMinor","reason");
+  return billing.creditNote(c,invoiceId,raw);
+ }
+ private void checkAllocation(OperationWorkflow.Actor actor,UUID invoiceId,UUID allocationId){
+  for(var v:billing.allocationsForInvoice(actor,invoiceId))if(v.allocationId().equals(allocationId))return;
+  throw BillingException.notFound("not_found");
  }
 }

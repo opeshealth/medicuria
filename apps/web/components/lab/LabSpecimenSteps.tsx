@@ -230,7 +230,12 @@ function useRanges(){
  return ranges;
 }
 export function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void}){
- const {t,lang,post,busy}=useLab();
+ const {t,lang,post,busy,get}=useLab();
+ // The drawn analyzer choice (V512): a registered analyzer whose control failed (or which is out of service) is refused by
+ // the laboratory service; "no analyzer" stays the manual path and never invents a machine.
+ const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzerCode,setAnalyzerCode]=useState("");
+ useEffect(()=>{let live=true;void get<{analyzers:Row[]}>("analyzers",true).then(r=>{if(live)setAnalyzers(r?rows(r.analyzers):[]);});return()=>{live=false;};},[get]);
+ const chosenAnalyzer=analyzers?.find(x=>s(x.analyzerCode)===analyzerCode);
  const testNames=useTestNames(),ranges=useRanges(),staff=useCurrentStaff();
  const orderId=s(order.orderId),specimens=rows(order.specimens),received=specimens.filter(x=>x.status==="RECEIVED");
  // The specimen handed over with the task is kept only when it belongs to this order.
@@ -262,7 +267,7 @@ export function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
   if(Object.keys(found).length)return;
   for(const line of todo){
    const d=draftOf(line);
-   const body={testCode:line.test,analyteCode:line.analyte,valueKind:d.kind,value:d.kind==="NOT_PERFORMED"?asCode(d.value):d.value.trim(),observedAt:new Date(at).toISOString(),...(d.kind==="QUANTITY"?{unit:d.unit.trim()}:{}),...(method.trim()?{methodCode:method.trim()}:{})};
+   const body={testCode:line.test,analyteCode:line.analyte,valueKind:d.kind,value:d.kind==="NOT_PERFORMED"?asCode(d.value):d.value.trim(),observedAt:new Date(at).toISOString(),...(d.kind==="QUANTITY"?{unit:d.unit.trim()}:{}),...(method.trim()?{methodCode:method.trim()}:{}),...(analyzerCode?{analyzerCode}:{})};
    const ok=line.current?await post("results/"+s(line.current.resultId)+"/supersede",body):await post("specimens/"+specimen+"/results",body);
    if(!ok)break;
    setDrafts(x=>{const rest={...x};delete rest[line.key];return rest;});
@@ -300,6 +305,12 @@ export function EntryForm({order,task,done}:{order:Row;task:OrderTask;done:()=>v
    <FormSection legend={t.measurement} columns={2}>
     <FacilityDateTimeInput id="le-at" label={t.observedAt} lang={lang} mode="iso" required value={at} onChange={setAt}/>
     <Field label={t.method} lang={lang}><input id="le-meth" value={method} maxLength={64} autoComplete="off" onChange={e=>setMethod(e.target.value)}/></Field>
+     <Field label={t.analyzer} lang={lang} hint={chosenAnalyzer?.qcFailed===true?t.analyzerQcFailed:chosenAnalyzer?.status==="OUT_OF_SERVICE"?t.analyzerOut:undefined}>
+      <select id="le-an" value={analyzerCode} onChange={e=>setAnalyzerCode(e.target.value)}>
+       <option value="">{t.noAnalyzer}</option>
+       {(analyzers??[]).map(x=><option key={s(x.analyzerId)} value={s(x.analyzerCode)}>{s(x.display)} · {s(x.analyzerCode)}{x.qcFailed===true?" — "+t.analyzerQcFailed:x.status==="OUT_OF_SERVICE"?" — "+t.analyzerOut:""}</option>)}
+      </select>
+     </Field>
    </FormSection>
    <FormError message={[errors.form,errors.at,Object.keys(errors).some(k=>k.includes("|"))?t.checkFields:""].filter(Boolean).join(" ")}/>
    <FormActions primary={t.submitResults} primaryClassName={css.primary} icon={<Send aria-hidden="true"/>} busy={busy}

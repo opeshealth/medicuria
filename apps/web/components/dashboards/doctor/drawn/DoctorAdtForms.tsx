@@ -1,0 +1,221 @@
+"use client";
+/**
+ * The drawn admission, transfer and discharge forms (2-doctor.html: "Admission assessment",
+ * "Transfer coordination" under Inpatients; "Discharge planning", "Discharge authorisation" under
+ * Follow-ups), wired to the M04 ADT commands the encounter workbenches use
+ * (POST /api/clinical/longitudinal/{patient}/{encounter}/adt-commands, fenced on the summary
+ * revision; see encounter-commands.ts). The service keeps the maker–checker rules: an admission is
+ * approved by a different person, a transfer is accepted by a different person, and a discharge is
+ * only authorised after a plan. Refusals are said in words.
+ *
+ * Fields the ADT commands do not carry are written into the text they do carry, under their own
+ * words (the same folding the nurse handover uses): the condition on admission and the plan go into
+ * the admission reason; the expected date, needs at home, follow-up and medicines to take home go
+ * into the discharge plan. The transfer reason and escort have no ADT field and are drawn disabled
+ * with that reason. The discharge summary is written as a note draft on the visit (M05) before the
+ * discharge is authorised.
+ */
+import {useEffect,useRef,useState} from "react";
+import {BedDouble,Check,ClipboardPlus,LogOut,Send,ShieldCheck,X} from "lucide-react";
+import {confirmAccessible} from "../../kit";
+import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
+import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
+import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
+
+const TEXT={
+ en:{admissionTitle:"Admission assessment",transferTitle:"Transfer coordination",planningTitle:"Discharge planning",authorTitle:"Discharge authorisation",
+  patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
+  admit:"Admit",approve:"Approve admission",proposeBed:"Propose bed",bed:"Bed",chooseBed:"Choose a free bed in this ward.",
+  from:"From",to:"To",transferReason:"Reason",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"The transfer service keeps only the destination ward; a reason and an escort cannot be sent with the request.",
+  requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
+  expectedDate:"Expected date",needsHome:"Needs at home",followVisit:"Follow-up visit",medsHome:"Medicines to take home",savePlan:"Save plan",
+  dischargeCondition:"Condition at discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",summary:"Summary",authority:"Authorised by (name and title)",
+  authorise:"Authorise discharge",planFirst:"Submit the discharge plan first; the discharge can only be authorised after it.",
+  needReason:"Enter the reason for admission.",needPlan:"Write the discharge plan.",needSummary:"Write the summary.",needAuthority:"Enter who authorises the discharge.",
+  needWard:"Choose the destination ward.",needBed:"Choose a ward and a free bed first.",
+  saved:"Saved.",requested:"Admission requested. It now waits for approval by a different person.",approved:"Admission approved.",bedProposed:"Bed proposed.",
+  transferRequested:"Transfer requested.",transferAccepted:"Transfer accepted.",transferRecorded:"Transfer recorded.",planSaved:"Discharge plan saved.",
+  authorised:"Discharge authorised. The visit has ended.",noteSaved:"The discharge summary was saved as a note on the visit.",
+  stage:"Visit stage:",pendingAdmission:"Admission requested, waiting for approval by a different person.",approvedAdmission:"Admission approved.",
+  pendingTransfer:"Transfer requested, waiting for acceptance by a different person.",acceptedTransfer:"Transfer accepted, waiting to be recorded.",
+  noAdmission:"No admission is requested for this visit.",noTransfer:"No transfer is requested for this visit.",confirmApprove:"Approve this admission? You must not be the person who requested it.",
+  confirmAccept:"Accept this transfer?",confirmCancel:"Cancel this transfer request?",confirmRecord:"Record that the patient has moved?",confirmAuthorise:"Authorise this discharge? Authorising ends the visit."},
+ fr:{admissionTitle:"Évaluation d’admission",transferTitle:"Coordination des transferts",planningTitle:"Préparation de la sortie",authorTitle:"Autorisation de sortie",
+  patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
+  admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
+  from:"De",to:"Vers",transferReason:"Motif",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Le service des transferts ne garde que le service de destination ; un motif et une escorte ne peuvent pas être envoyés avec la demande.",
+  requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
+  expectedDate:"Date prévue",needsHome:"Besoins à la maison",followVisit:"Visite de suivi",medsHome:"Médicaments à emporter",savePlan:"Enregistrer le plan",
+  dischargeCondition:"État à la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",summary:"Résumé",authority:"Autorisée par (nom et fonction)",
+  authorise:"Autoriser la sortie",planFirst:"Soumettez d’abord le plan de sortie ; la sortie ne peut être autorisée qu’ensuite.",
+  needReason:"Saisissez le motif d’admission.",needPlan:"Écrivez le plan de sortie.",needSummary:"Écrivez le résumé.",needAuthority:"Indiquez qui autorise la sortie.",
+  needWard:"Choisissez le service de destination.",needBed:"Choisissez d’abord un service et un lit libre.",
+  saved:"Enregistré.",requested:"Admission demandée. Elle attend l’approbation d’une autre personne.",approved:"Admission approuvée.",bedProposed:"Lit proposé.",
+  transferRequested:"Transfert demandé.",transferAccepted:"Transfert accepté.",transferRecorded:"Transfert enregistré.",planSaved:"Plan de sortie enregistré.",
+  authorised:"Sortie autorisée. La visite est terminée.",noteSaved:"Le résumé de sortie a été enregistré comme note sur la visite.",
+  stage:"Étape de la visite :",pendingAdmission:"Admission demandée, en attente d’approbation par une autre personne.",approvedAdmission:"Admission approuvée.",
+  pendingTransfer:"Transfert demandé, en attente d’acceptation par une autre personne.",acceptedTransfer:"Transfert accepté, en attente d’enregistrement.",
+  noAdmission:"Aucune admission n’est demandée pour cette visite.",noTransfer:"Aucun transfert n’est demandé pour cette visite.",confirmApprove:"Approuver cette admission ? Vous ne devez pas être la personne qui l’a demandée.",
+  confirmAccept:"Accepter ce transfert ?",confirmCancel:"Annuler cette demande de transfert ?",confirmRecord:"Enregistrer que le patient a rejoint le service ?",confirmAuthorise:"Autoriser cette sortie ? L’autorisation met fin à la visite."}
+} as const;
+type W=(typeof TEXT)[Lang];
+
+function useEncounterForms(lang:Lang){
+ const t=TEXT[lang];
+ const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
+ const [summary,setSummary]=useState<EncounterSummary|null>(null);
+ const [summaryError,setSummaryError]=useState("");
+ const [message,setMessage]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const ledger=useRef(commandLedger()).current;
+ useEffect(()=>{setSummary(null);setMessage("");setError("");
+  if(!patient||!encounter)return;
+  let live=true;
+  void readEncounterSummary(patient,encounter).then(r=>{if(!live)return;
+   if("revision" in r)setSummary(r);
+   else setSummaryError(refusedWords(r.code,lang));});
+  return()=>{live=false;};},[patient,encounter,lang]);
+ const pickPatient=(v:string)=>{setPatient(v);setEncounter("");};
+ const pickEncounter=(v:string)=>setEncounter(v);
+ const run=async(operation:string,inputs:Record<string,string>,okWords:string,confirm?:string)=>{
+  if(!patient||!encounter){setError(t.choosePatient);return;}
+  if(busy)return;
+  if(confirm&&!(await confirmAccessible(confirm,lang,{title:okWords,confirmLabel:okWords})))return;
+  setBusy(true);setError("");setMessage("");
+  const r=await adtCommand(patient,encounter,operation,inputs,ledger);
+  setBusy(false);
+  if(!r.ok){setError(refusedWords(r.code,lang));return;}
+  setMessage(okWords);
+  const fresh=await readEncounterSummary(patient,encounter);
+  if("revision" in fresh)setSummary(fresh);
+ };
+ const status=summary?.adt?.admissionRequested?(summary.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission):
+  summary?.adt?.transferRequested?(summary.adt.transferAccepted?t.acceptedTransfer:t.pendingTransfer):"";
+ const pickers=<>
+  <PatientPicker id="adt-patient" lang={lang} label={t.patient} value={patient} onChange={pickPatient}/>
+  {patient&&<EncounterPicker id="adt-encounter" lang={lang} label={t.encounter} patient={patient} value={encounter} onChange={pickEncounter}/>}
+  {summary&&<p role="status">{t.stage} {summary.stage}{status?" · "+status:""}</p>}
+  {summaryError&&<p role="alert">{summaryError}</p>}
+ </>;
+ return {t,patient,encounter,summary,ledger,pickers,message,error,busy,run,setError,setMessage};
+}
+
+/* ---------- Admission assessment ---------- */
+export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
+ const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const [reason,setReason]=useState(""),[ward,setWard]=useState(""),[bed,setBed]=useState(""),[condition,setCondition]=useState("Stable"),[plan,setPlan]=useState("");
+ const folded=[reason.trim(),t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():""].filter(Boolean).join("\n");
+ const active=e.summary&&e.summary.stage==="ACTIVE";
+ return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}void e.run("encounter.request_admission",{reason:folded},t.requested);}}>
+  {e.pickers}
+  <div className={cx.formGrid}>
+   <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={1000} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
+   <Field id="adm-condition" label={t.condition}><select id="adm-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Stable">{t.stable}</option><option value="Unstable">{t.unstable}</option></select></Field>
+   <div className={cx.full}><Field id="adm-plan" label={t.plan}><textarea id="adm-plan" className={cx.in} maxLength={1000} value={plan} onChange={ev=>setPlan(ev.target.value)}/></Field></div>
+  </div>
+  <p>{t.chooseBed}</p>
+  <WardBedFields lang={lang} ward={ward} setWard={v=>{setWard(v);setBed("");}} bed={bed} setBed={setBed}/>
+  {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
+  <Acts>
+   <Btn primary icon={ClipboardPlus} type="submit" busy={e.busy} why={!e.patient||!e.encounter?t.choosePatient:!active&&e.summary?t.stage+" "+e.summary.stage:null}>{t.admit}</Btn>
+   <Btn icon={Check} busy={e.busy} why={!e.summary||!e.summary.adt?.admissionRequested||e.summary.adt.admissionApproved?(e.summary?.adt?.admissionApproved?t.approvedAdmission:t.noAdmission):null}
+    onClick={()=>void e.run("encounter.approve_admission",{},t.approved,t.confirmApprove)}>{t.approve}</Btn>
+   <Btn icon={BedDouble} busy={e.busy} why={!bed?t.needBed:!e.summary?.adt?.admissionApproved||e.summary.adt.bedProposed?t.pendingAdmission:null}
+    onClick={()=>void e.run("encounter.propose_bed",{bedId:bed},t.bedProposed)}>{t.proposeBed}</Btn>
+  </Acts>
+ </form>;
+}
+
+function WardBedFields({lang,ward,setWard,bed,setBed}:{lang:Lang;ward:string;setWard:(v:string)=>void;bed:string;setBed:(v:string)=>void}){
+ return <div className={cx.formGrid}>
+  <WardField lang={lang} value={ward} onChange={setWard}/>
+  <BedPicker id="adm-bedpick" lang={lang} ward={ward} value={bed} onChange={setBed}/>
+ </div>;
+}
+function WardField({lang,value,onChange}:{lang:Lang;value:string;onChange:(v:string)=>void}){
+ return <WardPicker id="adm-wardpick" lang={lang} value={value} onChange={onChange}/>;
+}
+
+/* ---------- Transfer coordination ---------- */
+type Placement={ward:string|null;bed:string|null}|null|"unread";
+export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
+ const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const [ward,setWard]=useState(""),[place,setPlace]=useState<Placement>(null);
+ useEffect(()=>{
+  if(!e.encounter){setPlace(null);return;}
+  let live=true;setPlace("unread");
+  void fetch("/api/beds/proxy/placement/"+encodeURIComponent(e.encounter),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"})
+   .then(async r=>{if(!live)return;if(r.status===404){setPlace(null);return;}const b=r.status===200?await r.json() as Record<string,unknown>:null;
+    setPlace(b?{ward:typeof b.ward==="string"?b.ward:null,bed:typeof b.bed==="string"?b.bed:null}:"unread");})
+   .catch(()=>{if(live)setPlace("unread");});
+  return()=>{live=false;};},[e.encounter]);
+ const from=place==="unread"?"…":place&&typeof place==="object"?[place.ward,place.bed].filter(Boolean).join(" · ")||"—":"—";
+ return <form className={cx.card} aria-label={t.transferTitle} onSubmit={ev=>{ev.preventDefault();if(!ward){e.setError(t.needWard);return;}void e.run("encounter.request_transfer",{destinationId:ward},t.transferRequested);}}>
+  {e.pickers}
+  <div className={cx.formGrid}>
+   <Field id="trf-from" label={t.from}><input id="trf-from" className={cx.in} value={from} readOnly aria-describedby="trf-why"/></Field>
+   <div><WardPicker id="trf-to" lang={lang} label={t.to} value={ward} onChange={setWard}/></div>
+   <div className={cx.full}><Field id="trf-reason" label={t.transferReason}><textarea id="trf-reason" className={cx.in} disabled aria-describedby="trf-why"/></Field></div>
+   <Field id="trf-escort" label={t.escort}><select id="trf-escort" className={cx.in} disabled aria-describedby="trf-why"><option>{t.escortNo}</option><option>{t.escortYes}</option></select></Field>
+  </div>
+  <span id="trf-why" className={cx.why}>{t.transferWhy}</span>
+  {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
+  <Acts>
+   <Btn primary icon={Send} type="submit" busy={e.busy} why={!ward?t.needWard:e.summary?.adt?.transferRequested?t.pendingTransfer:null}>{t.requestTransfer}</Btn>
+   <Btn icon={Check} busy={e.busy} why={!e.summary?.adt?.transferRequested?t.noTransfer:e.summary.adt.transferAccepted?t.transferAccepted:null}
+    onClick={()=>void e.run("encounter.accept_transfer",{},t.transferAccepted,t.confirmAccept)}>{t.acceptTransfer}</Btn>
+   <Btn icon={BedDouble} busy={e.busy} why={!e.summary?.adt?.transferRequested||!e.summary.adt.transferAccepted?t.acceptedTransfer:null}
+    onClick={()=>void e.run("encounter.record_accepted_transfer",{},t.transferRecorded,t.confirmRecord)}>{t.recordTransfer}</Btn>
+   <Btn red icon={X} busy={e.busy} why={!e.summary?.adt?.transferRequested?t.noTransfer:null}
+    onClick={()=>void e.run("encounter.cancel_transfer",{},t.saved,t.confirmCancel)}>{t.cancelTransfer}</Btn>
+  </Acts>
+ </form>;
+}
+
+/* ---------- Discharge planning ---------- */
+export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
+ const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState("");
+ const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
+ return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded.slice(0,4096)},t.planSaved);}}>
+  {e.pickers}
+  <div className={cx.formGrid}>
+   <Field id="dp-date" label={t.expectedDate}><input id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
+   <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
+   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
+  </div>
+  {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
+  <Acts><Btn primary icon={Send} type="submit" busy={e.busy}>{t.savePlan}</Btn></Acts>
+ </form>;
+}
+
+/* ---------- Discharge authorisation ---------- */
+export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
+ const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const [condition,setCondition]=useState("Improved"),[summary,setSummary]=useState(""),[authority,setAuthority]=useState("");
+ const condWord=condition==="Improved"?t.improved:condition==="Unchanged"?t.unchanged:t.against;
+ const planned=e.summary?.stage==="DISCHARGE_PLANNED";
+ const submit=async()=>{
+  if(!e.patient||!e.encounter){e.setError(t.choosePatient);return;}
+  if(!summary.trim()){e.setError(t.needSummary);return;}
+  if(!authority.trim()){e.setError(t.needAuthority);return;}
+  if(!planned){e.setError(t.planFirst);return;}
+  if(!(await confirmAccessible(t.confirmAuthorise,lang,{title:t.authorise,confirmLabel:t.authorise,tone:"danger"})))return;
+  e.setError("");e.setMessage("");
+  const note=await createNoteDraft(e.patient,e.encounter,t.dischargeCondition+": "+condWord+"\n"+summary.trim().slice(0,4000),e.ledger);
+  if(!note.ok){e.setError(refusedWords(note.code,lang));return;}
+  await e.run("encounter.authorize_discharge",{authority:authority.trim()},t.noteSaved+" "+t.authorised);
+ };
+ return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
+  {e.pickers}
+  <div className={cx.formGrid}>
+   <div className={cx.full}><Field id="da-summary" label={t.summary}><textarea id="da-summary" className={cx.in} maxLength={4000} value={summary} onChange={ev=>setSummary(ev.target.value)}/></Field></div>
+   <Field id="da-condition" label={t.dischargeCondition}><select id="da-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
+   <Field id="da-authority" label={t.authority}><input id="da-authority" className={cx.in} maxLength={256} autoComplete="off" value={authority} onChange={ev=>setAuthority(ev.target.value)}/></Field>
+  </div>
+  {e.summary&&!planned&&<p role="note">{t.planFirst}</p>}
+  {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
+  <Acts><Btn primary icon={LogOut} type="submit" busy={e.busy}>{t.authorise}</Btn></Acts>
+ </form>;
+}
+export default AdmissionAssessmentDrawn;
