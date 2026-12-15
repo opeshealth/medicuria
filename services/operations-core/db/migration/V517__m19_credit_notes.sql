@@ -13,7 +13,7 @@ BEGIN
   WHERE conrelid='medicuria_operations.m19_journals'::regclass AND conname='m19_journals_kind_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
   SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),',')) WHERE def LIKE '{%}'
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
   UNION SELECT 'CREDIT_NOTE') s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('PAYMENT'=ANY(vals) AND 'MANUAL_JOURNAL'=ANY(vals) AND 'CHARGE_POST'=ANY(vals)) THEN RAISE EXCEPTION 'm19_journal_kinds_lost'; END IF;
  ALTER TABLE medicuria_operations.m19_journals DROP CONSTRAINT m19_journals_kind_check;
@@ -23,7 +23,7 @@ BEGIN
   WHERE conrelid='medicuria_operations.m19_counters'::regclass AND conname='m19_counters_kind_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
   SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),',')) WHERE def LIKE '{%}'
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
   UNION SELECT 'CREDIT_NOTE') s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('INVOICE'=ANY(vals) AND 'RECEIPT'=ANY(vals)) THEN RAISE EXCEPTION 'm19_counter_kinds_lost'; END IF;
  ALTER TABLE medicuria_operations.m19_counters DROP CONSTRAINT m19_counters_kind_check;

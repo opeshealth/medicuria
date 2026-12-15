@@ -181,13 +181,13 @@ ALTER TABLE imaging_requests
  ADD COLUMN released_to_code text CHECK (released_to_code IS NULL OR released_to_code IN ('ORDERING_DOCTOR', 'ORDERING_DOCTOR_AND_PATIENT', 'ORDERING_DOCTOR_AND_REPRESENTATIVE')),
  ADD COLUMN release_collector_name text CHECK (release_collector_name IS NULL OR length(btrim(release_collector_name)) BETWEEN 1 AND 120),
  ADD COLUMN release_identity_checked boolean NOT NULL DEFAULT false,
- CHECK ((vetted_by IS NULL) = (vetted_at IS NULL)),
- CHECK (vetting_state = 'NEW' OR vetted_by IS NOT NULL),
- CHECK (vetting_state <> 'RETURNED' OR vetting_return_reason_code IS NOT NULL),
- CHECK (vetting_state <> 'VETTED' OR (vetting_protocol IS NOT NULL AND vetting_return_reason_code IS NULL)),
- CHECK ((arrived_at IS NULL) = (arrived_by IS NULL) AND (arrived_at IS NULL) = (identity_checks IS NULL) AND (arrived_at IS NULL) = (preparation_code IS NULL)),
- CHECK (released_at IS NULL OR (released_by IS NOT NULL AND released_to_code IS NOT NULL AND release_identity_checked)),
- CHECK (released_at IS NULL OR released_to_code = 'ORDERING_DOCTOR' OR release_collector_name IS NOT NULL);
+ ADD CONSTRAINT imaging_requests_vetting_evidence_ck CHECK ((vetted_by IS NULL) = (vetted_at IS NULL)),
+ ADD CONSTRAINT imaging_requests_vetted_by_ck CHECK (vetting_state = 'NEW' OR vetted_by IS NOT NULL),
+ ADD CONSTRAINT imaging_requests_return_reason_ck CHECK (vetting_state <> 'RETURNED' OR vetting_return_reason_code IS NOT NULL),
+ ADD CONSTRAINT imaging_requests_vetted_protocol_ck CHECK (vetting_state <> 'VETTED' OR (vetting_protocol IS NOT NULL AND vetting_return_reason_code IS NULL)),
+ ADD CONSTRAINT imaging_requests_arrival_evidence_ck CHECK ((arrived_at IS NULL) = (arrived_by IS NULL) AND (arrived_at IS NULL) = (identity_checks IS NULL) AND (arrived_at IS NULL) = (preparation_code IS NULL)),
+ ADD CONSTRAINT imaging_requests_release_evidence_ck CHECK (released_at IS NULL OR (released_by IS NOT NULL AND released_to_code IS NOT NULL AND release_identity_checked)),
+ ADD CONSTRAINT imaging_requests_release_collector_ck CHECK (released_at IS NULL OR released_to_code = 'ORDERING_DOCTOR' OR release_collector_name IS NOT NULL);
 CREATE INDEX imaging_requests_vetting_idx ON imaging_requests(tenant_id, facility_id, vetting_state, created_at) WHERE lifecycle_state = 'REQUESTED' AND cancelled_at IS NULL;
 
 -- The request update guard of V498, extended: priority/contrast may be corrected only by the vetting acceptance itself; vetting moves

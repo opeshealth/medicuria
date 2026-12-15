@@ -25,9 +25,9 @@ BEGIN
  SELECT pg_get_constraintdef(oid) INTO def FROM pg_constraint
   WHERE conrelid='medicuria_operations.notification_settings_audit'::regclass AND conname='notification_settings_audit_event_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
-  SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),',')) s WHERE v IS NOT NULL AND v<>'') x
-  UNION VALUES('M37_TYPE_PREFERENCE_CHANGED');
+  SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z0-9_]+)''','g') AS r(m)
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
+  UNION SELECT 'M37_TYPE_PREFERENCE_CHANGED') s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('M37_SETTINGS_CHANGED'=ANY(vals) AND 'M37_TYPE_PREFERENCE_CHANGED'=ANY(vals)) THEN RAISE EXCEPTION 'm37_audit_events_lost'; END IF;
  ALTER TABLE medicuria_operations.notification_settings_audit DROP CONSTRAINT notification_settings_audit_event_check;
  EXECUTE format('ALTER TABLE medicuria_operations.notification_settings_audit ADD CONSTRAINT notification_settings_audit_event_check CHECK(event::text = ANY(%L::text[]))',vals);

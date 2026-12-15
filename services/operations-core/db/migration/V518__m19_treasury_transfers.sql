@@ -11,7 +11,7 @@ BEGIN
   WHERE conrelid='medicuria_operations.m19_journals'::regclass AND conname='m19_journals_kind_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
   SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),',')) WHERE def LIKE '{%}'
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
   UNION SELECT 'TREASURY_TRANSFER') s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('PAYMENT'=ANY(vals) AND 'MANUAL_JOURNAL'=ANY(vals)) THEN RAISE EXCEPTION 'm19_journal_kinds_lost'; END IF;
  ALTER TABLE medicuria_operations.m19_journals DROP CONSTRAINT m19_journals_kind_check;

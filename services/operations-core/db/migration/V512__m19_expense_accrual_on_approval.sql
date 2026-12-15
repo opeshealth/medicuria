@@ -16,7 +16,7 @@ BEGIN
   WHERE conrelid='medicuria_operations.m19_journals'::regclass AND conname='m19_journals_kind_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
   SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),',')) WHERE def LIKE '{%}'
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
   UNION SELECT 'EXPENSE_ACCRUAL') s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('PAYMENT'=ANY(vals) AND 'EXPENSE_PAYMENT'=ANY(vals) AND 'MANUAL_JOURNAL'=ANY(vals)) THEN RAISE EXCEPTION 'm19_journal_kinds_lost'; END IF;
  ALTER TABLE medicuria_operations.m19_journals DROP CONSTRAINT m19_journals_kind_check;
@@ -34,7 +34,7 @@ ALTER TABLE medicuria_operations.m19_expenses ADD CONSTRAINT m19_expense_shape C
  AND (status='PAID')=(paid_by IS NOT NULL) AND (paid_by IS NULL)=(paid_at IS NULL) AND (paid_by IS NULL)=(journal_id IS NULL)
  AND (paid_by IS NULL)=(paid_tender_code IS NULL) AND (paid_by IS NULL)=(payment_ref IS NULL)
  AND (accrual_journal_id IS NULL)=(accrued_by IS NULL) AND (accrued_by IS NULL)=(accrued_at IS NULL)
- AND (status='DRAFT')=(accrual_journal_id IS NULL));
+ AND (status<>'DRAFT' OR accrual_journal_id IS NULL));
 
 CREATE INDEX m19_expenses_accrual_journal ON medicuria_operations.m19_expenses(cell_id,facility_id,accrual_journal_id);
 
