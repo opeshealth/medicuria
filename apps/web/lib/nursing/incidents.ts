@@ -2,7 +2,7 @@
 /**
  * Nurse incident reports, coded to the incidents service contract (agent 10 builds the backend):
  *   POST /api/incidents/proxy/reports  {encounterId?, category, severity, description, commandId}
- *   GET  /api/incidents/proxy/reports?scope=open|mine|closed   (unit list for open/closed, own list for mine)
+ *   GET  /api/incidents/proxy/reports?scope=mine|unit   (the drawn open/closed tabs filter the unit list by status here)
  * The browser never sends scope (tenant/facility/actor come from the session); a failed read is
  * reported as failed, never as an empty list. Categories and severities are the drawn sets
  * (3-nurse.html "<INC>"); the hospital can rename them through its incident settings, the codes stay.
@@ -62,13 +62,17 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
  }catch{return {ok:false,error:"incidents_unavailable",status:0};}
 }
 export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean}>{
- const r=await incidentsCall("GET","reports",undefined,"scope="+scope);
+ // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
+ const svcScope=scope==="mine"?"mine":"unit";
+ const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope);
  if(!r.ok)return {rows:null,failed:true};
- const items=Array.isArray(r.data.items)?r.data.items:Array.isArray(r.data.reports)?r.data.reports:Array.isArray(r.data.rows)?r.data.rows:null;
+ const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
  if(!items)return {rows:null,failed:true};
  const str=(v:unknown)=>typeof v==="string"?v:"";
- return {rows:items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({
-  id:str(x.id)||str(x.reportId)||str(x.incidentId),category:str(x.category),severity:str(x.severity),description:str(x.description),
-  encounterId:typeof x.encounterId==="string"?x.encounterId:null,status:str(x.status),createdAt:typeof x.createdAt==="string"?x.createdAt:null,
-  patientId:typeof x.patientId==="string"?x.patientId:null})).filter(x=>x.id),failed:false};
+ const mapped=items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({
+  id:str(x.incidentId),category:str(x.category),severity:str(x.severity),description:str(x.description),
+  encounterId:typeof x.encounterId==="string"?x.encounterId:null,status:str(x.status),createdAt:typeof x.reportedAt==="string"?x.reportedAt:null,
+  patientId:typeof x.patientId==="string"?x.patientId:null})).filter(x=>x.id);
+ const rows=scope==="open"?mapped.filter(x=>x.status==="REPORTED"):scope==="closed"?mapped.filter(x=>x.status!=="REPORTED"):mapped;
+ return {rows,failed:false};
 }

@@ -340,7 +340,7 @@ public class LedgerReportService {
  public Map<String,Object> periods(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->Map.of("items",core.jdbc.queryForList(
-   "SELECT period,note,locked_by AS \\"lockedBy\\",locked_at::text AS \\"lockedAt\\" FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? ORDER BY period DESC LIMIT 120",
+   "SELECT period,note,locked_by AS \"lockedBy\",locked_at::text AS \"lockedAt\" FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? ORDER BY period DESC LIMIT 120",
    a.cell(),a.facility())));
  }
  /** Locks one month (YYYY-MM) for good: manual journals, reversals and transfers dated in it are refused from now on. */
@@ -426,7 +426,7 @@ public class LedgerReportService {
  public Map<String,Object> transfers(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->Map.of("items",core.jdbc.queryForList(
-   "SELECT transfer_id::text AS \\"transferId\\",kind,from_account_code AS \\"fromAccountCode\\",to_account_code AS \\"toAccountCode\\",amount_minor AS \\"amountMinor\\",currency,reference,shift_id::text AS \\"shiftId\\",journal_id::text AS \\"journalId\\",moved_at::text AS \\"movedAt\\" "+
+   "SELECT transfer_id::text AS \"transferId\",kind,from_account_code AS \"fromAccountCode\",to_account_code AS \"toAccountCode\",amount_minor AS \"amountMinor\",currency,reference,shift_id::text AS \"shiftId\",journal_id::text AS \"journalId\",moved_at::text AS \"movedAt\" "+
    "FROM "+S+"m19_treasury_transfers WHERE cell_id=? AND facility_id=? ORDER BY moved_at DESC,transfer_id LIMIT 200",a.cell(),a.facility())));
  }
 
@@ -445,26 +445,26 @@ public class LedgerReportService {
    if(cur==null){out.put("items",List.of());return out;}
    List<Map<String,Object>> rows=switch(kind){
     case "PATIENTS"->core.jdbc.queryForList(
-     "SELECT a.patient_ref::text AS \\"patientRef\\",l.display_name AS \\"patientName\\","+
-     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \\"invoicedMinor\\","+
-     "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \\"paidMinor\\","+
-     "coalesce(sum(i.payer_allocated_minor+i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \\"creditedMinor\\","+
-     "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \\"balanceMinor\\" "+
+     "SELECT a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\","+
+     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
+     "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"paidMinor\","+
+     "coalesce(sum(i.payer_allocated_minor+i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditedMinor\","+
+     "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"balanceMinor\" "+
      "FROM "+S+"m19_accounts a LEFT JOIN "+S+"m19_invoices i ON i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id "+
      "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
-     "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? GROUP BY a.patient_ref,l.display_name ORDER BY \\"balanceMinor\\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? GROUP BY a.patient_ref,l.display_name ORDER BY \"balanceMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
     case "INSURERS"->core.jdbc.queryForList(
-     "SELECT al.payer_ref AS \\"payerRef\\","+
-     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status IN('ALLOCATED','SETTLED')),0) AS \\"allocatedMinor\\","+
-     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='SETTLED'),0) AS \\"settledMinor\\","+
-     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='ALLOCATED'),0) AS \\"outstandingMinor\\",count(*) AS \\"allocations\\" "+
-     "FROM "+S+"m19_payer_allocations al WHERE al.cell_id=? AND al.facility_id=? AND al.currency=? GROUP BY al.payer_ref ORDER BY \\"outstandingMinor\\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "SELECT al.payer_ref AS \"payerRef\","+
+     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status IN('ALLOCATED','SETTLED')),0) AS \"allocatedMinor\","+
+     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='SETTLED'),0) AS \"settledMinor\","+
+     "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='ALLOCATED'),0) AS \"outstandingMinor\",count(*) AS \"allocations\" "+
+     "FROM "+S+"m19_payer_allocations al WHERE al.cell_id=? AND al.facility_id=? AND al.currency=? GROUP BY al.payer_ref ORDER BY \"outstandingMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
     default->core.jdbc.queryForList(
-     "SELECT e.vendor_name AS \\"vendorName\\","+
-     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='APPROVED'),0) AS \\"unpaidMinor\\","+
-     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='PAID'),0) AS \\"paidMinor\\","+
-     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='DRAFT'),0) AS \\"draftMinor\\",count(*) AS \\"bills\\" "+
-     "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.currency=? GROUP BY e.vendor_name ORDER BY \\"unpaidMinor\\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "SELECT e.vendor_name AS \"vendorName\","+
+     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='APPROVED'),0) AS \"unpaidMinor\","+
+     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='PAID'),0) AS \"paidMinor\","+
+     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='DRAFT'),0) AS \"draftMinor\",count(*) AS \"bills\" "+
+     "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.currency=? GROUP BY e.vendor_name ORDER BY \"unpaidMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
    };
    out.put("items",rows);
    return out;
@@ -482,7 +482,7 @@ public class LedgerReportService {
    Map<String,Object> out=new LinkedHashMap<>();out.put("currency",cur);
    if(cur==null){out.put("items",List.of());return out;}
    out.put("items",core.jdbc.queryForList(
-    "SELECT j.journal_id::text AS \\"journalId\\",j.posted_at::text AS \\"postedAt\\",j.kind,l.line_no AS \\"lineNo\\",l.account_code AS \\"accountCode\\",l.debit_minor AS \\"debitMinor\\",l.credit_minor AS \\"creditMinor\\" "+
+    "SELECT j.journal_id::text AS \"journalId\",j.posted_at::text AS \"postedAt\",j.kind,l.line_no AS \"lineNo\",l.account_code AS \"accountCode\",l.debit_minor AS \"debitMinor\",l.credit_minor AS \"creditMinor\" "+
     "FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? AND (?::date IS NULL OR (j.posted_at AT TIME ZONE 'UTC')::date>=?) AND (?::date IS NULL OR (j.posted_at AT TIME ZONE 'UTC')::date<=?) "+
     "ORDER BY j.posted_at,l.line_no LIMIT 5000",a.cell(),a.facility(),cur,f,f,t,t));

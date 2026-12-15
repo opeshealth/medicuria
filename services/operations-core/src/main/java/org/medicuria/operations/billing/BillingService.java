@@ -635,7 +635,7 @@ public class BillingService implements BillingLedgerPort {
     core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='PENDING',discount_requested_minor=?,discount_request_basis=?,discount_requested_by=?,"+
      "discount_requested_at=clock_timestamp(),discount_decided_by=NULL,discount_decided_at=NULL,discount_decision_note=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",
      share,basis,a.actor(),a.cell(),a.facility(),ch.get("charge_id"));
-    core.event(c,"CHARGE",ch.get("charge_id"),"DISCOUNT_REQUESTED","CALCULATED","CALCULATED","m19.charge.discount_requested",Map.of("discountMinor",share,"accountId",accountId.toString()));
+    core.event(c,"CHARGE",(UUID)ch.get("charge_id"),"DISCOUNT_REQUESTED","CALCULATED","CALCULATED","m19.charge.discount_requested",Map.of("discountMinor",share,"accountId",accountId.toString()));
     Map<String,Object> row=new LinkedHashMap<>();row.put("chargeId",ch.get("charge_id").toString());row.put("discountMinor",share);out.add(row);
    }
    if(out.isEmpty())throw BillingException.conflict("discount_exceeds_charge");

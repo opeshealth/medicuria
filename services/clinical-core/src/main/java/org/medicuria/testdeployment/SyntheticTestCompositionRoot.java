@@ -145,6 +145,7 @@ public final class SyntheticTestCompositionRoot {
     ?org.medicuria.nursing.M24PublishedRoster.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock)
     :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
   var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
   // M11 overdue critical-result escalation on a schedule, when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set (synthetic tenant only).
   if(peerTenant!=null){
@@ -161,6 +162,7 @@ public final class SyntheticTestCompositionRoot {
   var imaging=new org.medicuria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
     connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,imagingAppointments,new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
   routes.put("/api/v1/clinical/nursing/",marked(nursing));
+  routes.put("/api/v1/clinical/incidents",marked(incidents));
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));

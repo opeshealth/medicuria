@@ -334,7 +334,7 @@ public final class PatientIdentityJdbc {
  public Map<String,Object> counts(TrustedAccessContext a){
   need(a,"patient:read");
   return tx(c->{
-   Map<String,Object> byState=new LinkedHashMap<>(),bySex=new LinkedHashMap<>();
+   Map<String,Long> byState=new LinkedHashMap<>(),bySex=new LinkedHashMap<>();
    bySex.put("female",0L);bySex.put("male",0L);bySex.put("notRecorded",0L);
    long total=0;
    try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,d.administrative_sex,count(*) FROM patient_master_index m "+

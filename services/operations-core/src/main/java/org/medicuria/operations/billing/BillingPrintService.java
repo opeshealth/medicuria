@@ -493,77 +493,6 @@ public class BillingPrintService {
       case "REVENUE"->{line.put("amountMinor",-db);revenues.add(line);rev-=db;}
       case "EXPENSE"->{line.put("amountMinor",db);expenses.add(line);exp+=db;}
       case "ASSET"->{line.put("amountMinor",db);assets.add(line);act+=db;}
-      case "DOC-M19-17","DOC-M19-18","DOC-M20-01"->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"account",s.get("accountId"));
-     kv(h,l,"status",s.get("status"));kv(h,l,"limit",money(s.get("limitMinor"),dg,cur));kv(h,l,"validUntil",s.get("validUntil"));
-     kv(h,l,"reason",s.get("basisRef"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"outstanding",money(s.get("outstandingDebtMinor"),dg,cur));
-    }
-    case "DOC-M19-22"->{
-     kv(h,l,"reference",s.get("reference"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));
-     kv(h,l,"fromAccount",s.get("fromAccountCode"));kv(h,l,"toAccount",s.get("toAccountCode"));
-     h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
-     kv(h,l,"cashier",s.get("movedByRef"));kv(h,l,"date",s.get("movedAt"));kv(h,l,"journal",s.get("journalId"));h.append("</section>");
-    }
-    case "DOC-M19-24"->{
-     kv(h,l,"reference",s.get("reference"));kv(h,l,"account",s.get("accountCode"));kv(h,l,"status",s.get("status"));kv(h,l,"date",s.get("periodEnd"));
-     kv(h,l,"book",money(s.get("bookBalanceMinor"),dg,cur));kv(h,l,"statement",money(s.get("statementEndingMinor"),dg,cur));kv(h,l,"difference",money(s.get("differenceMinor"),dg,cur));
-     kv(h,l,"note",s.get("closeNote"));
-    }
-    case "DOC-M19-20","DOC-M19-26"->{
-     kv(h,l,"period",s.get("periodFrom")+" / "+s.get("periodUntil"));kv(h,l,"asOf",s.get("asOf"));
-     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("date")).append("</th><th>Cur.</th><th>").append(l.apply("journal")).append("</th><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("debit")).append("</th><th>").append(l.apply("credit")).append("</th></tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("accounts")))
-      h.append("<tr><td>").append(esc(r.get("posted_at"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("kind"))).append("</td><td>").append(esc(r.get("account_code"))).append("</td><td>").append(esc(rowMoney(names,r,"debit_minor"))).append("</td><td>").append(esc(rowMoney(names,r,"credit_minor"))).append("</td></tr>");
-     h.append("</tbody></table>");
-     if(Boolean.TRUE.equals(s.get("journalTruncated")))h.append("<p>").append(l.apply("truncated")).append("</p>");
-     h.append("</section>");
-    }
-    case "DOC-M19-23"->{
-     kv(h,l,"asOf",java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString());
-     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("invoiceNo")).append("</th><th>").append(l.apply("patient")).append("</th><th>Cur.</th><th>").append(l.apply("days")).append("</th><th>").append(l.apply("due")).append("</th><th>").append(l.apply("payerAllocated")).append("</th></tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("rows")))
-      h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("patient_ref"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("days"))).append("</td><td>").append(esc(money(r.get("patient_due_minor"),((Number)s.get("minorDigits")==null?0:((Number)s.get("minorDigits")).intValue()),shown(names,r.get("currency"))))).append("</td><td>").append(esc(money(r.get("insurer_due_minor"),((Number)s.get("minorDigits")==null?0:((Number)s.get("minorDigits")).intValue()),shown(names,r.get("currency"))))).append("</td></tr>");
-     h.append("</tbody></table>");
-     for(Map<String,Object> r:rows(s.get("totalsByCurrency")))
-      h.append("<p><span>").append(esc(shown(names,r.get("currency")))).append("</span>: <span>").append(esc(rowMoney(names,r,"patientDueMinor"))).append(" / ").append(esc(rowMoney(names,r,"insurerDueMinor"))).append("</span></p>");
-     h.append("</section>");
-    }
-    case "DOC-M19-25","DOC-M20-07"->{
-     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));
-     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("invoiceNo")).append("</th><th>").append(l.apply("claim")).append("</th><th>").append(l.apply("patient")).append("</th><th>").append(l.apply("amount")).append("</th><th>").append(l.apply("status")).append("</th></tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("allocations")))
-      h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("claim_ref"))).append("</td><td>").append(esc(r.get("patient_ref"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td><td>").append(esc(r.get("status"))).append("</td></tr>");
-     h.append("</tbody></table></section>");
-    }
-    case "DOC-M19-27","DOC-M19-28","DOC-M19-29"->{
-     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>Cur.</th>");
-     for(String k:new String[]{"accountCode","desc","accountType","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
-     h.append("</tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("accounts")))
-      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("account_code"))).append("</td><td>").append(esc(r.get("name"))).append("</td><td>").append(esc(r.get("account_type"))).append("</td><td>").append(esc(rowMoney(names,r,"debit_minor"))).append("</td><td>").append(esc(rowMoney(names,r,"credit_minor"))).append("</td></tr>");
-     h.append("</tbody></table></section><section><h2>").append(l.apply("total")).append("</h2><table><tbody>");
-     for(Map<String,Object> r:rows(s.get("totalsByCurrency")))
-      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"debitMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"creditMinor"))).append("</td><td>").append(l.apply(Boolean.TRUE.equals(r.get("balanced"))?"balanced":"unbalanced")).append("</td></tr>");
-     h.append("</tbody></table>");
-     if(s.get("assets")!=null){kv(h,l,"total",money(s.get("totalActifMinor"),dg,cur));kv(h,l,"net",money(s.get("netIncomeMinor"),dg,cur));}
-     h.append("</section>");
-    }
-    case "DOC-M19-30"->{
-     h.append("<section><h2>").append(l.apply("tarifs")).append("</h2><table><thead><tr><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("desc")).append("</th><th>Cur.</th><th>").append(l.apply("unit")).append("</th></tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("rows")))
-      h.append("<tr><td>").append(esc(r.get("charge_code"))).append("</td><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"unit_price_minor"))).append("</td></tr>");
-     h.append("</tbody></table></section>");
-    }
-    case "DOC-M20-02","DOC-M20-03"->{
-     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"claim",s.get("claimRef"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
-     kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));kv(h,l,"status",s.get("status"));
-     h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
-     for(String k:new String[]{"desc","qty","unit","net","tax"})h.append("<th>").append(l.apply(k)).append("</th>");
-     h.append("</tr></thead><tbody>");
-     for(Map<String,Object> r:rows(s.get("lines")))
-      h.append("<tr><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(r.get("quantity"))).append("</td><td>").append(esc(money(r.get("unit_price_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("net_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("tax_minor"),dg,cur))).append("</td></tr>");
-     h.append("</tbody></table></section>");
-    }
     default->{line.put("amountMinor",-db);passif.add(line);pas-=db;}
      }
     }
@@ -1204,6 +1133,77 @@ public class BillingPrintService {
      h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
      kv(h,l,"requestedBy",s.get("createdBy"));kv(h,l,"date",s.get("createdAt"));kv(h,l,"decidedBy",s.get("approvedBy"));kv(h,l,"confirmed",s.get("approvedAt"));
      kv(h,l,"settledBy",s.get("paidBy"));kv(h,l,"issuedAt",s.get("paidAt"));h.append("</section>");
+    }
+      case "DOC-M19-17","DOC-M19-18","DOC-M20-01"->{
+     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"account",s.get("accountId"));
+     kv(h,l,"status",s.get("status"));kv(h,l,"limit",money(s.get("limitMinor"),dg,cur));kv(h,l,"validUntil",s.get("validUntil"));
+     kv(h,l,"reason",s.get("basisRef"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"outstanding",money(s.get("outstandingDebtMinor"),dg,cur));
+    }
+    case "DOC-M19-22"->{
+     kv(h,l,"reference",s.get("reference"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));
+     kv(h,l,"fromAccount",s.get("fromAccountCode"));kv(h,l,"toAccount",s.get("toAccountCode"));
+     h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
+     kv(h,l,"cashier",s.get("movedByRef"));kv(h,l,"date",s.get("movedAt"));kv(h,l,"journal",s.get("journalId"));h.append("</section>");
+    }
+    case "DOC-M19-24"->{
+     kv(h,l,"reference",s.get("reference"));kv(h,l,"account",s.get("accountCode"));kv(h,l,"status",s.get("status"));kv(h,l,"date",s.get("periodEnd"));
+     kv(h,l,"book",money(s.get("bookBalanceMinor"),dg,cur));kv(h,l,"statement",money(s.get("statementEndingMinor"),dg,cur));kv(h,l,"difference",money(s.get("differenceMinor"),dg,cur));
+     kv(h,l,"note",s.get("closeNote"));
+    }
+    case "DOC-M19-20","DOC-M19-26"->{
+     kv(h,l,"period",s.get("periodFrom")+" / "+s.get("periodUntil"));kv(h,l,"asOf",s.get("asOf"));
+     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("date")).append("</th><th>Cur.</th><th>").append(l.apply("journal")).append("</th><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("debit")).append("</th><th>").append(l.apply("credit")).append("</th></tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("accounts")))
+      h.append("<tr><td>").append(esc(r.get("posted_at"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("kind"))).append("</td><td>").append(esc(r.get("account_code"))).append("</td><td>").append(esc(rowMoney(names,r,"debit_minor"))).append("</td><td>").append(esc(rowMoney(names,r,"credit_minor"))).append("</td></tr>");
+     h.append("</tbody></table>");
+     if(Boolean.TRUE.equals(s.get("journalTruncated")))h.append("<p>").append(l.apply("truncated")).append("</p>");
+     h.append("</section>");
+    }
+    case "DOC-M19-23"->{
+     kv(h,l,"asOf",java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString());
+     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("invoiceNo")).append("</th><th>").append(l.apply("patient")).append("</th><th>Cur.</th><th>").append(l.apply("days")).append("</th><th>").append(l.apply("due")).append("</th><th>").append(l.apply("payerAllocated")).append("</th></tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("rows")))
+      h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("patient_ref"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("days"))).append("</td><td>").append(esc(money(r.get("patient_due_minor"),((Number)s.get("minorDigits")==null?0:((Number)s.get("minorDigits")).intValue()),shown(names,r.get("currency"))))).append("</td><td>").append(esc(money(r.get("insurer_due_minor"),((Number)s.get("minorDigits")==null?0:((Number)s.get("minorDigits")).intValue()),shown(names,r.get("currency"))))).append("</td></tr>");
+     h.append("</tbody></table>");
+     for(Map<String,Object> r:rows(s.get("totalsByCurrency")))
+      h.append("<p><span>").append(esc(shown(names,r.get("currency")))).append("</span>: <span>").append(esc(rowMoney(names,r,"patientDueMinor"))).append(" / ").append(esc(rowMoney(names,r,"insurerDueMinor"))).append("</span></p>");
+     h.append("</section>");
+    }
+    case "DOC-M19-25","DOC-M20-07"->{
+     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));
+     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("invoiceNo")).append("</th><th>").append(l.apply("claim")).append("</th><th>").append(l.apply("patient")).append("</th><th>").append(l.apply("amount")).append("</th><th>").append(l.apply("status")).append("</th></tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("allocations")))
+      h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("claim_ref"))).append("</td><td>").append(esc(r.get("patient_ref"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td><td>").append(esc(r.get("status"))).append("</td></tr>");
+     h.append("</tbody></table></section>");
+    }
+    case "DOC-M19-27","DOC-M19-28","DOC-M19-29"->{
+     h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>Cur.</th>");
+     for(String k:new String[]{"accountCode","desc","accountType","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
+     h.append("</tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("accounts")))
+      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("account_code"))).append("</td><td>").append(esc(r.get("name"))).append("</td><td>").append(esc(r.get("account_type"))).append("</td><td>").append(esc(rowMoney(names,r,"debit_minor"))).append("</td><td>").append(esc(rowMoney(names,r,"credit_minor"))).append("</td></tr>");
+     h.append("</tbody></table></section><section><h2>").append(l.apply("total")).append("</h2><table><tbody>");
+     for(Map<String,Object> r:rows(s.get("totalsByCurrency")))
+      h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"debitMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"creditMinor"))).append("</td><td>").append(l.apply(Boolean.TRUE.equals(r.get("balanced"))?"balanced":"unbalanced")).append("</td></tr>");
+     h.append("</tbody></table>");
+     if(s.get("assets")!=null){kv(h,l,"total",money(s.get("totalActifMinor"),dg,cur));kv(h,l,"net",money(s.get("netIncomeMinor"),dg,cur));}
+     h.append("</section>");
+    }
+    case "DOC-M19-30"->{
+     h.append("<section><h2>").append(l.apply("tarifs")).append("</h2><table><thead><tr><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("desc")).append("</th><th>Cur.</th><th>").append(l.apply("unit")).append("</th></tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("rows")))
+      h.append("<tr><td>").append(esc(r.get("charge_code"))).append("</td><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"unit_price_minor"))).append("</td></tr>");
+     h.append("</tbody></table></section>");
+    }
+    case "DOC-M20-02","DOC-M20-03"->{
+     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"claim",s.get("claimRef"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));kv(h,l,"status",s.get("status"));
+     h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
+     for(String k:new String[]{"desc","qty","unit","net","tax"})h.append("<th>").append(l.apply(k)).append("</th>");
+     h.append("</tr></thead><tbody>");
+     for(Map<String,Object> r:rows(s.get("lines")))
+      h.append("<tr><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(r.get("quantity"))).append("</td><td>").append(esc(money(r.get("unit_price_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("net_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("tax_minor"),dg,cur))).append("</td></tr>");
+     h.append("</tbody></table></section>");
     }
     default->{
      kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));

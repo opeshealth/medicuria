@@ -52,7 +52,7 @@ final class NursingFixture {
  NursingContext ctx(TrustedAccessContext a){return new NursingContext.Placement(new BedOccupancyJdbc(scoped(a)));}
  CarePlanJdbc plans(TrustedAccessContext a){return new CarePlanJdbc(scoped(a),ctx(a),AUTH);}
  NursingTaskJdbc tasks(TrustedAccessContext a){return new NursingTaskJdbc(scoped(a),ctx(a),shifts,new BedOccupancyJdbc(scoped(a)),AUTH);}
- NursingHandoverJdbc handovers(TrustedAccessContext a){return new NursingHandoverJdbc(scoped(a),ctx(a),shifts,AUTH);}
+ NursingHandoverJdbc handovers(TrustedAccessContext a){return new NursingHandoverJdbc(scoped(a),ctx(a),shifts,new BedOccupancyJdbc(scoped(a)),AUTH);}
  NursingPolicyJdbc policies(TrustedAccessContext a){return new NursingPolicyJdbc(scoped(a),AUTH);}
 
  record Stay(UUID encounter,UUID patient,UUID ward){}
