@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-14T12:05:36+00:00",
-  "mainShaInspected": "20b550a50d59d731d53d47cefb6dabe7c4118e9d",
+  "generatedAtUtc": "2026-12-15T17:15:49+00:00",
+  "mainShaInspected": "7859d093828c952ed13afdc25e9869cffe137406",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -425,7 +425,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 14,
+      "codeSignals": 16,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -434,11 +434,11 @@
         "services/clinical-core/db/migration/V084__m10_nursing_audit_chain.sql",
         "services/clinical-core/db/migration/V496__m10_nursing_task_direction.sql",
         "services/clinical-core/db/migration/V497__m10_nursing_handover_carry_over.sql",
+        "services/clinical-core/db/migration/V515__m10_handover_ward_batches_and_notes.sql",
         "services/clinical-core/db/runtime-authority/R080__m10_nursing_task_policy_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R082__m10_nursing_tasks_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R083__m10_nursing_handovers_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R084__m10_nursing_audit_chain_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R083__m10_nursing_handovers_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -448,7 +448,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 19,
+      "codeSignals": 21,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -460,8 +460,8 @@
         "services/clinical-core/db/migration/V472__m11_lab_report_acknowledgements.sql",
         "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql",
         "services/clinical-core/db/migration/V483__m11_lab_patient_calls.sql",
-        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql"
+        "services/clinical-core/db/migration/V512__m11_lab_qc_equipment_settings.sql",
+        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -471,7 +471,7 @@
     },
     {
       "id": "M12",
-      "codeSignals": 19,
+      "codeSignals": 21,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
@@ -484,7 +484,7 @@
         "services/clinical-core/db/migration/V190__m12_external_patient_identifiers.sql",
         "services/clinical-core/db/migration/V209__m12_viewer_launch_patient_fk.sql",
         "services/clinical-core/db/migration/V473__m12_acquisition_contrast_and_dose.sql",
-        "services/clinical-core/db/runtime-authority/R100__m12_imaging_configuration_runtime_scope.sql"
+        "services/clinical-core/db/migration/V509__m12_critical_alerts_vetting_arrival_release_registers.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -494,7 +494,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 10,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -504,8 +504,10 @@
         "services/pharmacy-core/db/migration/V006__m13_stop_confirmations.sql",
         "services/pharmacy-core/db/migration/V008__m13_statistics_config_kind.sql",
         "services/pharmacy-core/db/migration/V009__m13_foreign_key_indexes.sql",
+        "services/pharmacy-core/db/migration/V010__m13_stock_counts_counselling.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
-        "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
+        "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql",
+        "services/pharmacy-core/db/runtime-authority/R003__m13_counts_counselling_authority.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -606,7 +608,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 29,
+      "codeSignals": 36,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql",
@@ -950,7 +952,7 @@
     },
     {
       "id": "M37",
-      "codeSignals": 10,
+      "codeSignals": 11,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
         "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
@@ -961,7 +963,8 @@
         "services/operations-core/db/migration/V193__m37_facility_delivery_limits.sql",
         "services/operations-core/db/migration/V194__m37_settings_audit_and_sweep_scopes.sql",
         "services/operations-core/db/migration/V202__m37_role_recipients.sql",
-        "services/operations-core/db/migration/V212__m37_dispatch_scopes.sql"
+        "services/operations-core/db/migration/V212__m37_dispatch_scopes.sql",
+        "services/operations-core/db/migration/V519__m37_notification_type_preferences.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",

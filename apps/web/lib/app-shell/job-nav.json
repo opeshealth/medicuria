@@ -74,7 +74,7 @@
    ]
   },
   "JOB-BILLINGANDINSURANCEOFFICER": {
-   "name": "Billing and insurance officer",
+   "name": "Billing officer",
    "groups": [
     {
      "en": "My work",
@@ -104,18 +104,6 @@
      ]
     },
     {
-     "en": "Payers and claims",
-     "fr": "Payeurs et demandes",
-     "ids": [
-      "M20-S01",
-      "M20-S02",
-      "M20-S03",
-      "M20-S04",
-      "M20-S05",
-      "M20-S06"
-     ]
-    },
-    {
      "en": "Procurement & payroll matching",
      "fr": "Rapprochement achats et paie",
      "ids": [
@@ -131,12 +119,37 @@
       "M28-S04",
       "M28-S05"
      ]
+    }
+   ]
+  },
+  "JOB-INSURANCEOFFICER": {
+   "name": "Insurance officer",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
     },
     {
      "en": "Insurance & claims",
      "fr": "Assurance et réclamations",
      "ids": [
+      "M20-S01",
+      "M20-S02",
+      "M20-S03",
+      "M20-S04",
+      "M20-S05",
+      "M20-S06",
       "M20-S07"
+     ]
+    },
+    {
+     "en": "Billing coordination",
+     "fr": "Facturation",
+     "ids": [
+      "M19-S01"
      ]
     }
    ]
@@ -737,18 +750,6 @@
      ]
     },
     {
-     "en": "Payers and claims",
-     "fr": "Payeurs et demandes",
-     "ids": [
-      "M20-S01",
-      "M20-S02",
-      "M20-S03",
-      "M20-S04",
-      "M20-S05",
-      "M20-S06"
-     ]
-    },
-    {
      "en": "Procurement & payroll matching",
      "fr": "Rapprochement achats et paie",
      "ids": [
@@ -813,6 +814,12 @@
      "en": "Insurance & claims",
      "fr": "Assurance et réclamations",
      "ids": [
+      "M20-S01",
+      "M20-S02",
+      "M20-S03",
+      "M20-S04",
+      "M20-S05",
+      "M20-S06",
       "M20-S07"
      ]
     },
@@ -4360,6 +4367,8 @@
   "jobanaesthetist2": "JOB-ANAESTHETIST",
   "jobbillingandinsuranceofficer": "JOB-BILLINGANDINSURANCEOFFICER",
   "jobbillingandinsuranceofficer2": "JOB-BILLINGANDINSURANCEOFFICER",
+  "jobinsuranceofficer": "JOB-INSURANCEOFFICER",
+  "jobinsuranceofficer2": "JOB-INSURANCEOFFICER",
   "jobbiomedicalandfacilitiestechnician": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
   "jobbiomedicalandfacilitiestechnician2": "JOB-BIOMEDICALANDFACILITIESTECHNICIAN",
   "jobbloodbankscientist": "JOB-BLOODBANKSCIENTIST",
@@ -4433,6 +4442,7 @@
   "JOB-ACCESSADMINISTRATOR": "M33",
   "JOB-ANAESTHETIST": "M14",
   "JOB-BILLINGANDINSURANCEOFFICER": "M19",
+  "JOB-INSURANCEOFFICER": "M20",
   "JOB-BIOMEDICALANDFACILITIESTECHNICIAN": "M23",
   "JOB-BLOODBANKSCIENTIST": "M15",
   "JOB-CASHIER": "M19",
@@ -4478,6 +4488,7 @@
   "JOB-ACCESSADMINISTRATOR": "R43",
   "JOB-ANAESTHETIST": "R21",
   "JOB-BILLINGANDINSURANCEOFFICER": "R26",
+  "JOB-INSURANCEOFFICER": "R27",
   "JOB-BIOMEDICALANDFACILITIESTECHNICIAN": "R30",
   "JOB-BLOODBANKSCIENTIST": "R23",
   "JOB-CASHIER": "R25",

@@ -17,7 +17,7 @@ const catalogKeys = readFileSync(`${init}/personas.catalog`, "utf8").split("\n")
 const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied"];
 
 test("37 jobs, each with a unique key and at least one member", () => {
-  assert.equal(rows.length, 37);
+  assert.equal(rows.length, 38);
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
   for (const r of rows) { assert.match(r.key, /^job[a-z]+$/); assert.ok(r.own.length > 0, r.key); assert.ok(r.label.length > 2); }
 });
