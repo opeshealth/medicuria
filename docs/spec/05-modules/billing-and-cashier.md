@@ -8,7 +8,7 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Billing and insurance officer, Cashier, Finance manager.
+- Jobs (approved job-roles mapping, 10 December): Billing officer, Cashier, Finance manager.
 - Users named in the source architecture: Cashier; billing officer; finance approver.
 - A person sees only the menu items, panels and records their job and assignment allow.
 

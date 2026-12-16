@@ -5,7 +5,7 @@ Decisions recorded from the owner on 10 December 2026.
 
 ## Objective
 
-Replace the 191 single-step accounts with 39 job roles. A person's **job** decides what they can do. Their **assignment**
+Replace the 191 single-step accounts with 40 job roles. A person's **job** decides what they can do. Their **assignment**
 (facility, department, ward, shift, care team) decides where and to whom. Each job has one home dashboard. Nobody sees a menu
 item, page, panel, count or record they are not allowed to see.
 
@@ -15,20 +15,23 @@ above the existing per-person grants (`medicuria_identity.workforce_grants`).
 ## Owner decisions
 
 1. Job plus assignment is the rule. The tick-box matrix is used only to define a job and to give a named person a dated exception.
-2. The 39 jobs below.
+2. The 40 jobs below.
 6. The clinical lead is two jobs: Medical director and Chief nursing officer.
 7. A ward manager never approves an admission they requested; emergency admission has its own route.
 3. Dashboards merge with the accounts: one home per job.
 4. A dashboard never shows what its viewer has no permission for.
 5. The Hospital director approves a statistics report before it leaves the hospital.
 
-## The 39 jobs
+## The 40 jobs
+
+Owner decision, 16 December 2026: insurance is its own job, split from billing.
+The billing officer keeps billing only; the insurance officer holds the payer and claims work.
 
 | Group | Jobs |
 |---|---|
 | Clinical (13) | Doctor; Specialist doctor; Surgeon; Anaesthetist; Nurse; Triage nurse; Theatre nurse; Midwife; Ward manager; Dietitian; Mortuary attendant; Medical director; Chief nursing officer |
 | Diagnostics and pharmacy (7) | Laboratory scientist; Laboratory manager; Radiographer; Radiologist; Pharmacy technician; Pharmacist; Blood bank scientist |
-| Front desk and money (6) | Receptionist; Cashier; Billing and insurance officer; Finance manager; Medical records officer; Statistician |
+| Front desk and money (7) | Receptionist; Cashier; Billing officer; Insurance officer; Finance manager; Medical records officer; Statistician |
 | Support (9) | Procurement officer; Storekeeper; Biomedical and facilities technician; Transport officer; Driver / ambulance crew; Kitchen staff; HR officer; Payroll officer; Gate attendant |
 | Management and system (4) | Hospital director; Access administrator; Privacy and audit officer; IT administrator |
 
@@ -53,7 +56,7 @@ The patient portal account is not a staff job. Queue displays are devices, not p
 
 ## Dashboards
 
-- One home per job (39). A person with two jobs gets one home holding both sets of work.
+- One home per job (40). A person with two jobs gets one home holding both sets of work.
 - Homes are composed from panels. Each panel declares the permission it needs. A panel whose permission the viewer lacks
   is not rendered and its data is not requested.
 - Merged, not stacked: where two old homes listed the same things, the merged home has one list.
@@ -133,13 +136,13 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M18 | `portaladmin` | M18 portal configuration admin | Medical records officer + department head |
 | M18 | `portalactivator` | M18 account activator (third person) | Medical records officer |
 | M19 | `cashier` | M19 cashier | Cashier |
-| M19 | `billingsupervisor` | M19 billing supervisor | Billing and insurance officer |
-| M19 | `billingconfigmaker` | M19 configuration maker | Billing and insurance officer |
+| M19 | `billingsupervisor` | M19 billing supervisor | Billing officer |
+| M19 | `billingconfigmaker` | M19 configuration maker | Billing officer |
 | M19 | `billingconfigchecker` | M19 configuration checker | Finance manager |
-| M20 | `insuranceclerk` | M20 insurance clerk | Billing and insurance officer |
-| M20 | `claimsadjudicator` | M20 claims adjudicator | Billing and insurance officer |
-| M20 | `adjudicationchecker` | M20 adjudication checker | Billing and insurance officer + department head |
-| M20 | `payeradmin` | M20 payer configuration maker | Billing and insurance officer |
+| M20 | `insuranceclerk` | M20 insurance clerk | Insurance officer |
+| M20 | `claimsadjudicator` | M20 claims adjudicator | Insurance officer |
+| M20 | `adjudicationchecker` | M20 adjudication checker | Insurance officer + department head |
+| M20 | `payeradmin` | M20 payer configuration maker | Insurance officer |
 | M20 | `payeractivator` | M20 payer activation checker | Finance manager |
 | M21 | `procurement` | procurement officer | Procurement officer |
 | M21 | `procurementapprover` | M21 procurement approver | Finance manager |
@@ -232,10 +235,10 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M19 | `billingapprover` | M19 billing approver | Finance manager |
 | M36 | `devicetech` | M36 device technician | Biomedical and facilities technician |
 | M36 | `deviceapprover` | M36 device approver | Biomedical and facilities technician + department head |
-| M20 | `claimsofficer` | M20 claims officer | Billing and insurance officer |
-| M20 | `claimsreviewer` | M20 adjudication reviewer | Billing and insurance officer + department head |
+| M20 | `claimsofficer` | M20 claims officer | Insurance officer |
+| M20 | `claimsreviewer` | M20 adjudication reviewer | Insurance officer + department head |
 | M17 | `specialtyconfig` | M17 configuration approver | Specialist doctor |
-| SHARED | `billing` | billing officer | Billing and insurance officer |
+| SHARED | `billing` | billing officer | Billing officer |
 | SHARED | `hrmanager` | HR manager | HR officer + department head |
 | SHARED | `facilities` | facilities technician | Biomedical and facilities technician |
 | SHARED | `driver` | transport driver | Driver / ambulance crew |
@@ -265,7 +268,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 - `tests/job_roles_postgres.test.mjs`: database tests.
 - `apps/web/components/access/`: job matrix, assignment form, exception list (M33 screens).
 - `apps/web/lib/dashboards/panels.mjs`: panel registry with required permissions; `tests/dashboard_panels.test.mjs`.
-- `deploy/synthetic/init/job-roles.catalog`: the 39 jobs for the demo, generated from the mapping above.
+- `deploy/synthetic/init/job-roles.catalog`: the 40 jobs for the demo, generated from the mapping above.
 
 ## Commands
 
@@ -275,7 +278,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 ## Success criteria
 
-1. The sign-in page of the demo offers 39 jobs, not 191 accounts.
+1. The sign-in page of the demo offers 40 jobs, not 191 accounts.
 2. For each of the 191 old accounts, the new job holds every permission the old account held, except where this spec says the power moved to the department head tick. Checked by a generated test.
 3. No job holds both halves of a maker-checker pair without the tick, and with the tick the same person still cannot approve their own item. One test per pair.
 4. For every job, every menu entry opens a page that loads, and every page not in the menu refuses with the standard "not available" state. Zero exceptions.
@@ -295,7 +298,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 1. Identity database on the demo (also needed for emergency access).
 2. Jobs and assignments in the database, with tests.
-3. Demo accounts regenerated as 39 jobs; the 191 stay available to the automated tests only.
+3. Demo accounts regenerated as 40 jobs; the 191 stay available to the automated tests only.
 4. Admin screens.
 5. Merged homes, one job group at a time, each checked in the browser.
 

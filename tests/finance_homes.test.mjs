@@ -88,12 +88,20 @@ test("cashier home: with categories in the read, the chart shows them",()=>{
  assert.match(html,/Consultation/);assert.match(html,/Laboratory/);assert.doesNotMatch(html,/does not say which service/);
 });
 
-test("billing officer home: drawn blocks; insurance figures say insurance is off when M20 is closed",()=>{
- const src={...cur,uninvoiced:R({items:[{status:"CALCULATED"},{status:"POSTED"}]}),drafts:R([{}]),disputes:R([{status:"OPEN"}]),debt:R({items:[{isAdmitted:true,outstandingDebtMinor:6000,currency:"XAF"}]}),
-  claims:{phase:"off"},auths:{phase:"off"},payers:{phase:"off"}};
- const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
- for(const k of ['data-finance-figure="post"','data-finance-card="claims"','data-finance-card="todo"','data-finance-chart="claimsbystate"','data-finance-chart="balanceowed"'])assert.match(html,new RegExp(k));
- assert.match(html,/Insurance is not switched on/);assert.match(html,/Inpatient/);assert.match(html,/1 waiting/);
+test("billing officer home: billing blocks only; no claims or permissions (owner decision, 16 Dec 2026)",()=>{
+ const src={...cur,uninvoiced:R({items:[{status:"CALCULATED"},{status:"POSTED"}]}),drafts:R([{}]),disputes:R([{status:"OPEN"}]),debt:R({items:[{isAdmitted:true,outstandingDebtMinor:6000,currency:"XAF"}]})};
+ const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:open,now:NOW,src,refresh(){}}));
+ for(const k of ['data-finance-figure="post"','data-finance-figure="drafts"','data-finance-card="todo"','data-finance-chart="balanceowed"'])assert.match(html,new RegExp(k));
+ for(const k of ['data-finance-card="claims"','data-finance-chart="claimsbystate"','data-finance-figure="insurers"','data-finance-figure="denied"','Permissions','claim'])assert.doesNotMatch(html,new RegExp(k));
+ assert.match(html,/Inpatient/);assert.match(html,/1 waiting/);
+});
+test("insurance officer home: claims blocks only; says insurance is off when M20 is closed",()=>{
+ assert.equal(financeJobFor("JOB-INSURANCEOFFICER"),"insurance");assert.equal(financeJobFor("R27"),"insurance");
+ const src={...cur,claims:{phase:"off"},auths:{phase:"off"},payers:{phase:"off"}};
+ const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{job:"insurance",lang:"en",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
+ for(const k of ['data-finance-card="claims"','data-finance-card="todo"','data-finance-chart="claimsbystate"'])assert.match(html,new RegExp(k));
+ for(const k of ['data-finance-figure="post"','data-finance-figure="drafts"','data-finance-chart="balanceowed"'])assert.doesNotMatch(html,new RegExp(k));
+ assert.match(html,/Insurance is not switched on/);
 });
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
  const src={...cur,payments,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
@@ -143,7 +151,7 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
  // Updated 2026-12-13 (exact pass): Stock requests is drawn below Help ("after", as on the other drawn menus); Price list, Reports, Help and
  // Stock requests open the drawn billing pages.
  const plan={R25:[["Cashier",["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help"]]],
-  R26:[["Billing",["Patient accounts","Charges","Invoices","Price list"]],["Insurance",["Cover & permission","Claims","Insurers & rules","Reports","Help"]]],
+  R26:[["Billing",["Patient accounts","Charges","Invoices","Price list","Reports","Help"]]],
   "JOB-FINANCEMANAGER":[["Finance",["Approvals"]],["Insurance",["Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules"]],
    ["Books",["Ledger","Expenses","Bank reconciliation","Reports","Billing setup","Help"]]]};
  const B="/workforce/billing/billing-account?tab=";
