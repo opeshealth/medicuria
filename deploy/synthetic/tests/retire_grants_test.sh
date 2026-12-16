@@ -57,5 +57,5 @@ check "the refusal names the source" "1" "$(grep -c 'pilot-roles.catalog still g
 mkdir -p "$T/e/issuer"; : > "$T/e/issuer/personas.txt"
 if sh "$INIT/retire-grants.sh" "$T/e" "$INIT/retired-grants.catalog" 2> "$T/err2"; then r=consistent; else r="contradiction: $(cat "$T/err2")"; fi
 check "shipped retired list agrees with the shipped catalogues" "consistent" "$r"
-check "shipped retired list has the 12 reviewed grants" "12" "$(grep -v '^#' "$INIT/retired-grants.catalog" | grep -c .)"
+check "shipped retired list has the 21 reviewed grants" "21" "$(grep -v '^#' "$INIT/retired-grants.catalog" | grep -c .)"
 [ "$fail" = 0 ] && echo "ALL PASSED" || { echo "FAILURES"; exit 1; }

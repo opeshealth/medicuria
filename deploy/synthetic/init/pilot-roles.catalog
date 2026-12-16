@@ -38,7 +38,6 @@ imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read
 imagingverifier|clinical||imaging:pacs-launch
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.
-billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
 # Hospital administrator: keeps the assigned report templates (see the end of this file). Recording that a report was sent and reopening it
 # belong to the separate statistics report submitter (statsubmitter), so the administrator's settings and account grants are not part of that job.
