@@ -29,7 +29,8 @@ import org.medicuria.security.TrustedAccessContext;
  * Staff (verified bearer):
  *   GET  /api/v1/triage/consultation-arrivals[?pointId=]                today's arrivals in number order (consultation:arrival, triage:intake, triage:queue, consultation:manage)
  *   POST /api/v1/triage/consultation-arrivals                           manual registration by the gate (consultation:arrival) or triage (triage:intake)
- *   POST /api/v1/triage/consultation-arrivals/{id}/identify             link the arrival to the M01 patient (triage:intake or patient:register, patient in care scope)
+ *   POST /api/v1/triage/consultation-arrivals/{id}/identify             link the arrival to the M01 patient and record this visit's
+ *                                                                      type and payment intent (V521) (triage:intake or patient:register, patient in care scope)
  *   POST /api/v1/triage/consultation-arrivals/{id}/cancel               {expectedRevision,reason}
  *   GET/POST /api/v1/triage/consultation-arrivals/questions[/{id}]      the facility's intake questions (read: arrival staff; write: consultation:manage)
  * A registered arrival is handed to the existing consultation queue gate (ConsultationEligibility), so self-registered and staff-registered patients
@@ -294,7 +295,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    return map("arrivalId",r.arrivalId(),"pointId",r.pointId(),"pointCode",r.pointCode(),"pointNameEn",r.pointNameEn(),"pointNameFr",r.pointNameFr(),
     "queueNumber",r.queueNumber(),"channel",r.channel(),"identified",r.patient()!=null,"patientId",visible?r.patient():null,
     "declaredName",r.declaredName(),"declaredPhone",r.declaredPhone(),"language",r.language(),"answers",r.answers(),
-    "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt());
+    "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
+     "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null);
   }).toList();
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
@@ -337,14 +339,21 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(patient!=null&&r.created())out.putAll(admit(a,store,r.arrivalId(),patient,point,channel,now));
   send(x,r.created()?201:200,out,rid);
  }
+ /** The drawn step 2 codes (V521), closed on the server: anything else is refused, never stored. */
+ private static final Set<String> VISIT_TYPES=Set.of("NEW_PROBLEM","FOLLOW_UP","EMERGENCY"),PAYMENT_INTENTS=Set.of("SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER");
  private void identify(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,"triage:intake","patient:register");
-  fields(b,Set.of("expectedRevision","patientId"));
+  fields(b,Set.of("expectedRevision","patientId"),"visitType","paymentIntent","payLaterReason");
   UUID patient=id(b,"patientId");
+   String visitType=optional(b,"visitType",40),paymentIntent=optional(b,"paymentIntent",40),payLaterReason=optional(b,"payLaterReason",200);
+   if(visitType!=null&&!VISIT_TYPES.contains(visitType))throw new IllegalArgumentException("visitType");
+   if(paymentIntent!=null&&!PAYMENT_INTENTS.contains(paymentIntent))throw new IllegalArgumentException("paymentIntent");
+   if("EMERGENCY_PAY_LATER".equals(paymentIntent)&&(payLaterReason==null||payLaterReason.isEmpty()))throw new IllegalArgumentException("payLaterReason");
+   if(payLaterReason!=null&&!"EMERGENCY_PAY_LATER".equals(paymentIntent))throw new IllegalArgumentException("payLaterReason");
   if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
   patients.requireActive(a,patient);
   var current=store.find(arrival);
-  int revision=store.identify(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),patient,now);
+  int revision=store.identify(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),patient,visitType,paymentIntent,payLaterReason,now);
   var out=map("arrivalId",arrival,"queueNumber",current.queueNumber(),"state","REGISTERED","revision",revision);
   out.putAll(admit(a,store,arrival,patient,current.pointId(),current.channel(),now));
   send(x,200,out,rid);

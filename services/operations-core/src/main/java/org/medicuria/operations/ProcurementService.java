@@ -25,9 +25,21 @@ public final class ProcurementService {
  public ProcurementService(OperationsStore store,JdbcTemplate jdbc){
   this.store=Objects.requireNonNull(store);this.jdbc=Objects.requireNonNull(jdbc);
  }
- public record LineInput(int lineNo,String description,long quantity,long unitPriceMinor){}
+ public record LineInput(int lineNo,String description,long quantity,long unitPriceMinor,
+  String itemCode,UUID stockItemId,String unit){
+  public LineInput(int lineNo,String description,long quantity,long unitPriceMinor){
+   this(lineNo,description,quantity,unitPriceMinor,null,null,null);
+  }
+ }
  public record LinesRequest(List<LineInput> lines,UUID commandId){}
- public record ReceiptLineInput(int lineNo,long quantityReceived,long quantityAccepted,String condition){}
+ public record ReceiptLineInput(int lineNo,long quantityReceived,long quantityAccepted,String condition,
+  UUID stockItemId,String lot,String bin,String expiryDate,Boolean purchaseUnits,Boolean quarantine,
+  Boolean packagingOk,Boolean labelOk,Boolean lotOk,Boolean expiryOk,Boolean temperatureOk,Boolean coaOk,
+  String shortDatedReason,UUID shortDatedApprovedBy){
+  public ReceiptLineInput(int lineNo,long quantityReceived,long quantityAccepted,String condition){
+   this(lineNo,quantityReceived,quantityAccepted,condition,null,null,null,null,null,null,null,null,null,null,null,null,null,null);
+  }
+ }
  public record ReceiptRequest(String receiptRef,List<ReceiptLineInput> lines,UUID commandId){}
  public record InvoiceRequest(String invoiceRef,long amountMinor,String currency,UUID commandId){}
 
@@ -72,10 +84,15 @@ public final class ProcurementService {
    throw new WorkflowViolation("invalid_lines");
   Set<Integer> seen=new HashSet<>();
   for(LineInput l:request.lines()){
-   if(l==null||l.lineNo()<1||l.lineNo()>200||!seen.add(l.lineNo())||l.description()==null||
-     l.description().isBlank()||l.description().length()>240||
-     l.description().chars().anyMatch(c->c<32)||l.quantity()<1||l.quantity()>1_000_000||
-     l.unitPriceMinor()<0||l.unitPriceMinor()>1_000_000_000_000L)
+   boolean noText=l.description()==null||l.description().isBlank();
+   // A line may name a catalogue item instead of free text (itemCode = SKU, or stockItemId);
+   // the title and unit are then resolved from the M22 item inside the transaction.
+   boolean catalogued=l.stockItemId()!=null||(l.itemCode()!=null&&!l.itemCode().isBlank());
+   if(l==null||l.lineNo()<1||l.lineNo()>200||!seen.add(l.lineNo())||(noText&&!catalogued)||
+     (l.description()!=null&&l.description().length()>240)||
+     (l.description()!=null&&l.description().chars().anyMatch(c->c<32))||l.quantity()<1||l.quantity()>1_000_000||
+     l.unitPriceMinor()<0||l.unitPriceMinor()>1_000_000_000_000L||
+     (l.itemCode()!=null&&l.itemCode().length()>160)||(l.unit()!=null&&l.unit().length()>40))
     throw new WorkflowViolation("invalid_lines");
   }
   return store.scoped(actor,()->{
@@ -83,30 +100,56 @@ public final class ProcurementService {
    if(!actor.actor().equals(req.createdBy()))throw new WorkflowViolation("requester_only");
    if(!"DRAFT".equals(req.status()))throw new WorkflowViolation("lines_frozen");
    for(LineInput l:request.lines()){
-    var existing=jdbc.queryForList("SELECT description,quantity,unit_price_minor "+
+    String description=l.description()==null?"":l.description().strip();
+    String unit=l.unit()==null||l.unit().isBlank()?null:l.unit().strip();
+    UUID stockItemId=l.stockItemId();
+    if(stockItemId!=null||(l.itemCode()!=null&&!l.itemCode().isBlank())){
+     var resolved=resolveStockItem(actor,l.itemCode(),stockItemId);
+     stockItemId=resolved.id();
+     if(description.isBlank())description=resolved.title();
+     if(unit==null)unit=resolved.unit();
+    }
+    if(description.isBlank())throw new WorkflowViolation("invalid_lines");
+    var existing=jdbc.queryForList("SELECT description,quantity,unit_price_minor,stock_item_id,unit "+
      "FROM medicuria_operations.procurement_lines WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",
      actor.cell(),actor.facility(),itemId,l.lineNo());
     if(!existing.isEmpty()){
      var e=existing.getFirst();
-     if(!l.description().equals(e.get("description"))||l.quantity()!=((Number)e.get("quantity")).longValue()||
-       l.unitPriceMinor()!=((Number)e.get("unit_price_minor")).longValue())
+     if(!description.equals(e.get("description"))||l.quantity()!=((Number)e.get("quantity")).longValue()||
+       l.unitPriceMinor()!=((Number)e.get("unit_price_minor")).longValue()||
+       !Objects.equals(stockItemId,e.get("stock_item_id"))||!Objects.equals(unit,e.get("unit")))
       throw new WorkflowViolation("line_conflict");
      continue;
     }
     jdbc.update("INSERT INTO medicuria_operations.procurement_lines "+
-     "(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) "+
-     "VALUES (?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),itemId,l.lineNo(),
-     l.description(),l.quantity(),l.unitPriceMinor(),actor.actor());
+     "(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by,stock_item_id,unit) "+
+     "VALUES (?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),itemId,l.lineNo(),
+     description,l.quantity(),l.unitPriceMinor(),actor.actor(),stockItemId,unit);
    }
    audit(actor,request.commandId(),itemId,req,"LINES_RECORDED",sha(request.lines().toString()));
    return lines(actor,itemId);
   });
  }
  private List<LineInput> lines(OperationWorkflow.Actor actor,UUID itemId){
-  return jdbc.query("SELECT line_no,description,quantity,unit_price_minor FROM medicuria_operations.procurement_lines "+
+  return jdbc.query("SELECT line_no,description,quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY line_no",
    (rs,i)->new LineInput(rs.getInt("line_no"),rs.getString("description"),rs.getLong("quantity"),
-    rs.getLong("unit_price_minor")),actor.cell(),actor.facility(),itemId);
+    rs.getLong("unit_price_minor"),null,rs.getObject("stock_item_id",UUID.class),rs.getString("unit")),actor.cell(),actor.facility(),itemId);
+ }
+ private record ResolvedItem(UUID id,String title,String unit){}
+ /** Catalogue resolution for a procurement line: by stock item id, or by SKU (item code) in the caller's M22 scope. */
+ private ResolvedItem resolveStockItem(OperationWorkflow.Actor actor,String itemCode,UUID stockItemId){
+  var rows=stockItemId!=null
+   ? jdbc.queryForList("SELECT id,fields->>'title' AS title,fields->>'unit' AS unit,fields->>'medication' AS med "
+    +"FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'",
+    actor.cell(),actor.facility(),stockItemId)
+   : jdbc.queryForList("SELECT id,fields->>'title' AS title,fields->>'unit' AS unit,fields->>'medication' AS med "
+    +"FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M22' AND record_type='STOCK_ITEM' "
+    +"AND fields->>'sku'=?",actor.cell(),actor.facility(),itemCode==null?"":itemCode.strip());
+  if(rows.size()!=1)throw new WorkflowViolation("stock_item_not_found");
+  var r=rows.getFirst();
+  if("true".equals(String.valueOf(r.get("med"))))throw new WorkflowViolation("m22_medication_item_refused");
+  return new ResolvedItem((UUID)r.get("id"),String.valueOf(r.get("title")),r.get("unit")==null?null:String.valueOf(r.get("unit")));
  }
 
  /** Goods receipt note against an ORDERED purchase order: no over-receipt, immutable, replay-safe by receiptRef. */
@@ -121,24 +164,40 @@ public final class ProcurementService {
   code(request.receiptRef());
   Set<Integer> seen=new HashSet<>();
   StringBuilder canonical=new StringBuilder(itemId+"|"+request.receiptRef());
+  StringBuilder legacy=new StringBuilder(itemId+"|"+request.receiptRef());
   for(ReceiptLineInput l:request.lines()){
    if(l==null||l.lineNo()<1||!seen.add(l.lineNo())||l.quantityReceived()<0||l.quantityReceived()>1_000_000||
      l.quantityAccepted()<0||l.quantityAccepted()>l.quantityReceived()||!CONDITIONS.contains(l.condition())||
      (l.quantityAccepted()<l.quantityReceived()&&"GOOD".equals(l.condition()))||
      (l.quantityAccepted()==l.quantityReceived()&&("DAMAGED".equals(l.condition())||"REJECTED".equals(l.condition()))))
     throw new WorkflowViolation("invalid_receipt");
+   if(l.lot()!=null)code(l.lot());
+   if(l.bin()!=null)code(l.bin());
+   if(l.expiryDate()!=null){
+    try{java.time.LocalDate.parse(l.expiryDate());}catch(RuntimeException e){throw new WorkflowViolation("invalid_receipt");}
+   }
+   if(l.shortDatedReason()!=null&&l.shortDatedReason().length()>500)throw new WorkflowViolation("invalid_receipt");
   }
-  request.lines().stream().sorted(Comparator.comparingInt(ReceiptLineInput::lineNo)).forEach(l->
+  request.lines().stream().sorted(Comparator.comparingInt(ReceiptLineInput::lineNo)).forEach(l->{
    canonical.append('|').append(l.lineNo()).append(':').append(l.quantityReceived()).append(':')
-    .append(l.quantityAccepted()).append(':').append(l.condition()));
+    .append(l.quantityAccepted()).append(':').append(l.condition())
+    .append(':').append(l.stockItemId()).append(':').append(l.lot()).append(':').append(l.bin())
+    .append(':').append(l.expiryDate()).append(':').append(l.purchaseUnits()).append(':').append(l.quarantine())
+    .append(':').append(l.packagingOk()).append(':').append(l.labelOk()).append(':').append(l.lotOk())
+    .append(':').append(l.expiryOk()).append(':').append(l.temperatureOk()).append(':').append(l.coaOk())
+    .append(':').append(l.shortDatedReason()).append(':').append(l.shortDatedApprovedBy());
+   legacy.append('|').append(l.lineNo()).append(':').append(l.quantityReceived()).append(':')
+    .append(l.quantityAccepted()).append(':').append(l.condition());
+  });
   String digest=sha(canonical.toString());
+  String legacyDigest=sha(legacy.toString());
   return store.scoped(actor,()->{
    Req req=requisition(actor,itemId);
    var prior=jdbc.queryForList("SELECT item_id,payload_digest FROM medicuria_operations.procurement_receipts "+
     "WHERE cell_id=? AND facility_id=? AND receipt_ref=?",actor.cell(),actor.facility(),request.receiptRef());
    if(!prior.isEmpty()){
     var p=prior.getFirst();
-    if(!itemId.equals(p.get("item_id"))||!digest.equals(p.get("payload_digest")))
+    if(!itemId.equals(p.get("item_id"))||(!digest.equals(p.get("payload_digest"))&&!legacyDigest.equals(p.get("payload_digest"))))
      throw new WorkflowViolation("receipt_ref_conflict");
     return summary(actor,itemId);
    }
@@ -147,23 +206,143 @@ public final class ProcurementService {
    jdbc.update("INSERT INTO medicuria_operations.procurement_receipts "+
     "(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES (?,?,?,?,?,?,?)",
     receipt,actor.cell(),actor.facility(),itemId,request.receiptRef(),digest,actor.actor());
+   var orderRow=jdbc.queryForList("SELECT supplier_ref,currency FROM medicuria_operations.procurement_orders "
+    +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),itemId);
+   String supplierRef=orderRow.isEmpty()?null:String.valueOf(orderRow.getFirst().get("supplier_ref"));
+   String orderCurrency=orderRow.isEmpty()?null:String.valueOf(orderRow.getFirst().get("currency")).trim();
+   UUID ordererId=null;
+   var orderAudit=jdbc.queryForList("SELECT actor_id FROM medicuria_operations.audit_events WHERE cell_id=? "
+    +"AND facility_id=? AND item_id=? AND action='ORDER' ORDER BY occurred_at LIMIT 1",
+    actor.cell(),actor.facility(),itemId);
+   if(!orderAudit.isEmpty())ordererId=(UUID)orderAudit.getFirst().get("actor_id");
+   boolean separationChecked=false;
    for(ReceiptLineInput l:request.lines()){
-    var ordered=jdbc.queryForList("SELECT quantity FROM medicuria_operations.procurement_lines "+
+    var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
     if(ordered.size()!=1)throw new WorkflowViolation("receipt_line_unknown");
     long orderedQty=((Number)ordered.getFirst().get("quantity")).longValue();
+    long linePrice=((Number)ordered.getFirst().get("unit_price_minor")).longValue();
+    UUID lineStockItem=(UUID)ordered.getFirst().get("stock_item_id");
     Long already=jdbc.queryForObject("SELECT coalesce(sum(quantity_received),0) FROM medicuria_operations.procurement_receipt_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",Long.class,
      actor.cell(),actor.facility(),itemId,l.lineNo());
     if(already+l.quantityReceived()>orderedQty)throw new WorkflowViolation("over_receipt");
-    jdbc.update("INSERT INTO medicuria_operations.procurement_receipt_lines "+
-     "(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code) "+
-     "VALUES (?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
-     l.quantityReceived(),l.quantityAccepted(),l.condition());
+    UUID stockItemId=l.stockItemId()!=null?l.stockItemId():lineStockItem;
+    boolean createsStock=l.quantityAccepted()>0&&stockItemId!=null;
+    if(createsStock){
+     if(l.lot()==null||l.bin()==null)throw new WorkflowViolation("invalid_receipt");
+     if(!separationChecked){
+      separationChecked=true;
+      StockControlService.requireNotFrozen(jdbc,actor);
+      if(actor.actor().equals(req.createdBy())||actor.actor().equals(ordererId))
+       throw new WorkflowViolation("receiver_is_orderer");
+     }
+    }
+    boolean quarantined=createsStock&&!Boolean.FALSE.equals(l.quarantine())
+     &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
+    java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
+    if(createsStock&&expiry!=null){
+     if(!expiry.isAfter(java.time.LocalDate.now()))throw new WorkflowViolation("lot_expired");
+     long warnDays=Math.max(FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","expiry_warning_days"),
+      FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_min_shelf_life_days"));
+     if(expiry.isBefore(java.time.LocalDate.now().plusDays(warnDays))){
+      String why=l.shortDatedReason()==null?"":l.shortDatedReason().strip();
+      if(why.length()<5||l.shortDatedApprovedBy()==null||l.shortDatedApprovedBy().equals(actor.actor()))
+       throw new WorkflowViolation("short_dated_receipt_refused");
+     }
+    }
+    jdbc.update("INSERT INTO medicuria_operations.procurement_receipt_lines "
+     +"(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code,"
+     +"stock_item_id,lot_code,bin_code,expiry_date,check_packaging,check_label,check_lot,check_expiry,"
+     +"check_temperature,check_coa,short_dated_reason,short_dated_approved_by,quarantined) "
+     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
+     l.quantityReceived(),l.quantityAccepted(),l.condition(),stockItemId,l.lot(),l.bin(),
+     expiry==null?null:java.sql.Date.valueOf(expiry),l.packagingOk(),l.labelOk(),l.lotOk(),l.expiryOk(),
+     l.temperatureOk(),l.coaOk(),
+     l.shortDatedReason()==null||l.shortDatedReason().isBlank()?null:l.shortDatedReason().strip(),
+     l.shortDatedApprovedBy(),quarantined);
+    if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,linePrice,supplierRef,orderCurrency,quarantined,expiry);
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
    return summary(actor,itemId);
   });
+ }
+
+ /**
+  * Creates the stock for one accepted GRN line in the same transaction: lot metadata (set-once),
+  * balance and RECEIVE movement, weighted-average cost, and — unless the receiver recorded no
+  * quarantine — an intake hold that keeps the quantity out of available stock until a second
+  * person releases or rejects it (StockOfficeService intake decision). Pack conversion: when the
+  * quantities were received in purchase units, the accepted quantity is multiplied by the item's
+  * pack factor and the unit cost divided, so stock is always held in issue units.
+  */
+ private void createReceiptStock(OperationWorkflow.Actor actor,UUID receiptId,ReceiptRequest request,
+   ReceiptLineInput l,UUID stockItemId,long linePriceMinor,String supplierRef,String currency,boolean quarantined,
+   java.time.LocalDate expiry){
+  var itemRows=jdbc.queryForList("SELECT fields->>'medication' AS med FROM medicuria_operations.items "
+   +"WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'",
+   actor.cell(),actor.facility(),stockItemId);
+  if(itemRows.size()!=1)throw new WorkflowViolation("stock_item_not_found");
+  if("true".equals(String.valueOf(itemRows.getFirst().get("med"))))throw new WorkflowViolation("m22_medication_item_refused");
+  BigDecimal factor=BigDecimal.ONE;
+  BigDecimal accepted=BigDecimal.valueOf(l.quantityAccepted());
+  if(Boolean.TRUE.equals(l.purchaseUnits())){
+   var prof=jdbc.queryForList("SELECT pack_factor FROM medicuria_operations.stock_item_profiles "
+    +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),stockItemId);
+   if(prof.isEmpty()||prof.getFirst().get("pack_factor")==null)throw new WorkflowViolation("pack_factor_missing");
+   factor=new BigDecimal(String.valueOf(prof.getFirst().get("pack_factor")));
+   accepted=accepted.multiply(factor);
+   if(accepted.stripTrailingZeros().scale()>0)throw new WorkflowViolation("invalid_receipt");
+  }
+  long stockQty=accepted.longValueExact();
+  BigDecimal unitCost=BigDecimal.valueOf(linePriceMinor).divide(factor,4,java.math.RoundingMode.HALF_UP);
+  long unitCostMinor=unitCost.setScale(0,java.math.RoundingMode.HALF_UP).longValue();
+  // Weighted average before this receipt (all bins of the item).
+  Long onHandBefore=jdbc.queryForObject("SELECT coalesce(sum(on_hand),0)::bigint FROM medicuria_operations.stock_balances "
+   +"WHERE cell_id=? AND facility_id=? AND item_id=?",Long.class,actor.cell(),actor.facility(),stockItemId);
+  long before=onHandBefore==null?0:onHandBefore;
+  var wacRows=jdbc.queryForList("SELECT weighted_avg_minor FROM medicuria_operations.stock_item_costs "
+   +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),stockItemId);
+  BigDecimal oldWac=wacRows.isEmpty()?BigDecimal.ZERO:new BigDecimal(String.valueOf(wacRows.getFirst().get("weighted_avg_minor")));
+  BigDecimal newWac=before+stockQty==0?unitCost
+   :oldWac.multiply(BigDecimal.valueOf(before)).add(unitCost.multiply(BigDecimal.valueOf(stockQty)))
+    .divide(BigDecimal.valueOf(before+stockQty),4,java.math.RoundingMode.HALF_UP);
+  // Lot metadata is set once; a different expiry for the same lot is refused, never rewritten.
+  jdbc.update("INSERT INTO medicuria_operations.stock_lots (cell_id,facility_id,item_id,lot_code,expiry_date,supplier_ref,"
+   +"recorded_by,unit_cost_minor,currency) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (cell_id,facility_id,item_id,lot_code) DO NOTHING",
+   actor.cell(),actor.facility(),stockItemId,l.lot(),expiry==null?null:java.sql.Date.valueOf(expiry),supplierRef,
+   actor.actor(),unitCostMinor,currency);
+  var lotRow=jdbc.queryForList("SELECT expiry_date::text AS exp FROM medicuria_operations.stock_lots "
+   +"WHERE item_id=? AND lot_code=?",stockItemId,l.lot());
+  String storedExpiry=lotRow.isEmpty()?null:lotRow.getFirst().get("exp")==null?null:String.valueOf(lotRow.getFirst().get("exp"));
+  if(expiry!=null&&storedExpiry!=null&&!expiry.toString().equals(storedExpiry))
+   throw new WorkflowViolation("lot_metadata_immutable");
+  jdbc.update("INSERT INTO medicuria_operations.stock_balances (cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "
+   +"VALUES (?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",
+   actor.cell(),actor.facility(),stockItemId,l.lot(),l.bin());
+  var bal=jdbc.queryForList("SELECT on_hand,held,version FROM medicuria_operations.stock_balances "
+   +"WHERE item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",stockItemId,l.lot(),l.bin());
+  if(bal.size()!=1)throw new WorkflowViolation("stock_balance_not_found");
+  long newOnHand=((Number)bal.getFirst().get("on_hand")).longValue()+stockQty;
+  long newHeld=((Number)bal.getFirst().get("held")).longValue()+(quarantined?stockQty:0);
+  if(jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=?,held=?,version=version+1 "
+   +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",
+   newOnHand,newHeld,stockItemId,l.lot(),l.bin(),((Number)bal.getFirst().get("version")).longValue())!=1)
+   throw new WorkflowViolation("stale_stock_balance");
+  jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"
+   +"movement,quantity,actor_id,command_id,reference_code,direction,unit_cost_minor) VALUES (?,?,?,?,?,?,'RECEIVE',?,?,?,?,?,'INCREASE',?)",
+   UUID.randomUUID(),actor.cell(),actor.facility(),stockItemId,l.lot(),l.bin(),stockQty,actor.actor(),
+   request.commandId()==null?UUID.randomUUID()
+    :UUID.nameUUIDFromBytes((request.commandId()+":GRN:"+l.lineNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+   request.receiptRef(),unitCostMinor);
+  if(quarantined)jdbc.update("INSERT INTO medicuria_operations.stock_intake_holds (hold_id,cell_id,facility_id,receipt_id,"
+   +"line_no,stock_item_id,lot_code,bin_code,quantity,received_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),actor.cell(),actor.facility(),receiptId,l.lineNo(),stockItemId,l.lot(),l.bin(),stockQty,
+   actor.actor(),request.commandId()==null?UUID.randomUUID():UUID.nameUUIDFromBytes((request.commandId()+":HOLD:"+l.lineNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  jdbc.update("INSERT INTO medicuria_operations.stock_item_costs (cell_id,facility_id,item_id,weighted_avg_minor,currency,updated_at) "
+   +"VALUES (?,?,?,?,?,clock_timestamp()) ON CONFLICT (cell_id,facility_id,item_id) DO UPDATE SET "
+   +"weighted_avg_minor=EXCLUDED.weighted_avg_minor,currency=EXCLUDED.currency,updated_at=clock_timestamp()",
+   actor.cell(),actor.facility(),stockItemId,newWac,currency);
  }
 
  /** Supplier invoice entry (procurement officer); one invoice per order, invoice numbers unique per facility. */
@@ -220,10 +399,15 @@ public final class ProcurementService {
   for(var l:lines)ordered=ordered.add(BigDecimal.valueOf(l.quantity()).multiply(BigDecimal.valueOf(l.unitPriceMinor())));
   out.put("orderedMinor",ordered.toPlainString());
   out.put("receipts",jdbc.queryForList(
-   "SELECT r.receipt_ref,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,l.condition_code "+
-   "FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "+
-   "ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? ORDER BY r.received_at,r.receipt_ref,l.line_no",
+   "SELECT r.receipt_ref,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,l.condition_code,"
+   +"l.stock_item_id::text AS stock_item_id,l.lot_code,l.bin_code,l.expiry_date::text AS expiry_date,"
+   +"l.check_packaging,l.check_label,l.check_lot,l.check_expiry,l.check_temperature,l.check_coa,"
+   +"l.short_dated_reason,l.short_dated_approved_by::text AS short_dated_approved_by,l.quarantined,"
+   +"ih.hold_id::text AS intake_hold_id,ih.state AS intake_state "
+   +"FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "
+   +"ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "
+   +"LEFT JOIN medicuria_operations.stock_intake_holds ih ON ih.receipt_id=r.receipt_id AND ih.line_no=l.line_no "
+   +"WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? ORDER BY r.received_at,r.receipt_ref,l.line_no",
    actor.cell(),actor.facility(),itemId));
   BigDecimal accepted=jdbc.queryForObject("SELECT coalesce(sum(r.quantity_accepted::numeric*l.unit_price_minor),0) "+
    "FROM medicuria_operations.procurement_receipt_lines r JOIN medicuria_operations.procurement_lines l "+
@@ -233,9 +417,17 @@ public final class ProcurementService {
   var invoice=jdbc.queryForList("SELECT invoice_ref,amount_minor,currency,recorded_at FROM medicuria_operations.procurement_invoices "+
    "WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),itemId);
   out.put("invoice",invoice.isEmpty()?null:invoice.getFirst());
-  boolean agrees=!invoice.isEmpty()&&accepted.signum()>0&&accepted.compareTo(ordered)<=0&&
-   accepted.compareTo(BigDecimal.valueOf(((Number)invoice.getFirst().get("amount_minor")).longValue()))==0;
+  long tolerance=FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M21","match_tolerance_percent");
+  BigDecimal invoiced=invoice.isEmpty()?null:BigDecimal.valueOf(((Number)invoice.getFirst().get("amount_minor")).longValue());
+  BigDecimal diff=invoiced==null?null:invoiced.subtract(accepted).abs();
+  boolean withinTolerance=invoiced!=null&&accepted.signum()>0&&accepted.compareTo(ordered)<=0
+   &&(ordered.signum()==0?diff.signum()==0:diff.multiply(BigDecimal.valueOf(100)).compareTo(ordered.multiply(BigDecimal.valueOf(tolerance)))<=0);
+  boolean agrees=!invoice.isEmpty()&&accepted.signum()>0&&accepted.compareTo(ordered)<=0
+   &&accepted.compareTo(invoiced)==0;
   out.put("threeWayAgrees",agrees);
+  out.put("withinTolerance",withinTolerance);
+  out.put("tolerancePercent",tolerance);
+  out.put("differenceMinor",diff==null?null:diff.toPlainString());
   var match=jdbc.queryForList("SELECT ordered_minor,accepted_minor,invoice_minor,currency,matched_at "+
    "FROM medicuria_operations.procurement_matches WHERE cell_id=? AND facility_id=? AND item_id=?",
    actor.cell(),actor.facility(),itemId);
@@ -256,57 +448,168 @@ public final class ProcurementService {
   */
  public Map<String,Object> document(OperationWorkflow.Actor actor,UUID itemId,String kind,String receiptRef){
   actor.require("m21:read");
-  if(!Set.of("PO","GRN").contains(kind))throw new WorkflowViolation("unknown_document");
+  if(!Set.of("PO","GRN","REQUISITION","RFQ").contains(kind))throw new WorkflowViolation("unknown_document");
   if(kind.equals("GRN"))code(receiptRef);
   return store.scoped(actor,()->{
    requisition(actor,itemId);
    var order=jdbc.queryForList("SELECT supplier_ref,purchase_ref,amount_minor,currency,state,ordered_at "+
     "FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=? AND item_id=?",
     actor.cell(),actor.facility(),itemId);
-   if(order.isEmpty())throw new WorkflowViolation("purchase_order_not_issued");
-   var o=order.getFirst();
+   boolean needsOrder=kind.equals("PO")||kind.equals("GRN");
+   if(needsOrder&&order.isEmpty())throw new WorkflowViolation("purchase_order_not_issued");
+   var o=order.isEmpty()?null:order.getFirst();
    var base=jdbc.queryForMap("SELECT created_by,fields->>'costCentre' AS cc,fields->>'title' AS title,fields->>'urgencyCode' AS urgency,fields->>'departmentCode' AS department,fields->>'deliveryNeedCode' AS delivery,fields->>'paymentTermsCode' AS payment "+
     "FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),itemId);
    Map<String,Object> doc=new LinkedHashMap<>();
-   doc.put("code",kind.equals("PO")?"P15":"P16");
-   doc.put("titleEn",kind.equals("PO")?"Purchase order":"Goods receipt note");
-   doc.put("titleFr",kind.equals("PO")?"Bon de commande":"Bon de réception des marchandises");
+   doc.put("code",switch(kind){case "PO"->"P15";case "GRN"->"P16";case "REQUISITION"->"P13";default->"P14";});
+   doc.put("titleEn",switch(kind){case "PO"->"Purchase order";case "GRN"->"Goods receipt note";case "REQUISITION"->"Purchase requisition";default->"Request for quotation";});
+   doc.put("titleFr",switch(kind){case "PO"->"Bon de commande";case "GRN"->"Bon de réception des marchandises";case "REQUISITION"->"Demande d'achat";default->"Demande de devis";});
    doc.put("templateStatus","BLANK_SPECIMEN_UNAPPROVED");
-   doc.put("contentStatus",kind.equals("PO")?"RECORDED_ORDER":"RECORDED_RECEIPT");
+   doc.put("contentStatus",switch(kind){case "PO"->"RECORDED_ORDER";case "GRN"->"RECORDED_RECEIPT";default->"RECORDED_REQUISITION";});
    doc.put("releaseStatus","NOT_APPROVED_FOR_RELEASE");
    doc.put("validAsOriginal",false);
    doc.put("itemId",itemId.toString());
-   doc.put("purchaseRef",o.get("purchase_ref"));
-   doc.put("supplierRef",o.get("supplier_ref"));
+   doc.put("purchaseRef",o==null?null:o.get("purchase_ref"));
+   doc.put("supplierRef",o==null?null:o.get("supplier_ref"));
    doc.put("costCentre",base.get("cc"));
    doc.put("urgencyCode",base.get("urgency"));doc.put("departmentCode",base.get("department"));
    doc.put("deliveryNeedCode",base.get("delivery"));doc.put("paymentTermsCode",base.get("payment"));
-   doc.put("currency",((String)o.get("currency")).trim());
+   doc.put("currency",o==null?null:((String)o.get("currency")).trim());
    doc.put("requesterId",base.get("created_by").toString());
+   var orderAudit=jdbc.queryForList("SELECT actor_id FROM medicuria_operations.audit_events WHERE cell_id=? AND "
+    +"facility_id=? AND item_id=? AND action='ORDER' ORDER BY occurred_at LIMIT 1",actor.cell(),actor.facility(),itemId);
+   doc.put("orderedBy",orderAudit.isEmpty()?null:orderAudit.getFirst().get("actor_id").toString());
    var approvals=jdbc.queryForList("SELECT actor_id FROM medicuria_operations.audit_events WHERE cell_id=? AND "+
     "facility_id=? AND item_id=? AND action='APPROVE' ORDER BY occurred_at LIMIT 1",actor.cell(),actor.facility(),itemId);
    doc.put("approverId",approvals.isEmpty()?null:approvals.getFirst().get("actor_id").toString());
-   if(kind.equals("PO")){
+   if(kind.equals("REQUISITION")||kind.equals("RFQ")){
+    doc.put("lines",lines(actor,itemId));
+    doc.put("requisitionTitle",base.get("title"));
+    if(kind.equals("RFQ"))doc.put("quotations",jdbc.queryForList(
+     "SELECT supplier_ref::text AS \"supplierRef\",quote_ref AS \"quoteRef\",amount_minor AS \"amountMinor\",currency,"
+     +"valid_until::text AS \"validUntil\" FROM medicuria_operations.procurement_quotations "
+     +"WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_id",
+     actor.cell(),actor.facility(),itemId));
+   }else if(kind.equals("PO")){
     doc.put("orderedAt",o.get("ordered_at").toString());
     doc.put("lines",lines(actor,itemId));
     doc.put("totalMinor",String.valueOf(((Number)o.get("amount_minor")).longValue()));
    }else{
-    var rows=jdbc.queryForList("SELECT r.received_by,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,"+
-     "l.condition_code FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "+
-     "ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "+
-     "WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? AND r.receipt_ref=? ORDER BY l.line_no",
+    var rows=jdbc.queryForList("SELECT r.received_by,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,"
+     +"l.condition_code,l.stock_item_id::text AS stock_item_id,l.lot_code,l.bin_code,l.expiry_date::text AS expiry_date,"
+     +"l.check_packaging,l.check_label,l.check_lot,l.check_expiry,l.check_temperature,l.check_coa,"
+     +"l.short_dated_reason,l.quarantined,ih.state AS intake_state "
+     +"FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "
+     +"ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "
+     +"LEFT JOIN medicuria_operations.stock_intake_holds ih ON ih.receipt_id=r.receipt_id AND ih.line_no=l.line_no "
+     +"WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? AND r.receipt_ref=? ORDER BY l.line_no",
      actor.cell(),actor.facility(),itemId,receiptRef);
     if(rows.isEmpty())throw new WorkflowViolation("not_found");
     doc.put("receiptRef",receiptRef);
     doc.put("receivedBy",rows.getFirst().get("received_by").toString());
     doc.put("receivedAt",rows.getFirst().get("received_at").toString());
     List<Map<String,Object>> receiptLines=new ArrayList<>();
-    for(var r:rows)receiptLines.add(Map.of("lineNo",r.get("line_no"),"quantityReceived",r.get("quantity_received"),
-     "quantityAccepted",r.get("quantity_accepted"),"condition",r.get("condition_code")));
+    for(var r:rows){
+     Map<String,Object> line=new LinkedHashMap<>();
+     line.put("lineNo",r.get("line_no"));line.put("quantityReceived",r.get("quantity_received"));
+     line.put("quantityAccepted",r.get("quantity_accepted"));line.put("condition",r.get("condition_code"));
+     line.put("stockItemId",r.get("stock_item_id"));line.put("lot",r.get("lot_code"));line.put("bin",r.get("bin_code"));
+     line.put("expiryDate",r.get("expiry_date"));
+     line.put("packagingOk",r.get("check_packaging"));line.put("labelOk",r.get("check_label"));
+     line.put("lotOk",r.get("check_lot"));line.put("expiryOk",r.get("check_expiry"));
+     line.put("temperatureOk",r.get("check_temperature"));line.put("coaOk",r.get("check_coa"));
+     line.put("shortDatedReason",r.get("short_dated_reason"));line.put("quarantined",r.get("quarantined"));
+     line.put("intakeState",r.get("intake_state"));
+     receiptLines.add(line);
+    }
     doc.put("lines",receiptLines);
    }
    doc.put("contentDigest",sha(doc.toString()));
    return doc;
   });
+ }
+
+ /** Supplier performance from recorded receipts only: completeness (accepted of received) and quality
+  *  issues (damaged/rejected/short lines). On-time cannot be computed — orders record no due date —
+  *  so it stays null with the reason named, never invented. */
+ public List<Map<String,Object>> supplierPerformance(OperationWorkflow.Actor actor,int limit){
+  actor.require("m21:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\",count(DISTINCT o.item_id) AS orders,"
+   +"min(o.currency) AS currency,"
+   +"COALESCE((SELECT sum(rl.quantity_received) FROM medicuria_operations.procurement_receipt_lines rl "
+   +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rl.cell_id AND o2.facility_id=rl.facility_id AND o2.item_id=rl.item_id "
+   +" WHERE rl.cell_id=o.cell_id AND rl.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref),0) AS received,"
+   +"COALESCE((SELECT sum(rl.quantity_accepted) FROM medicuria_operations.procurement_receipt_lines rl "
+   +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rl.cell_id AND o2.facility_id=rl.facility_id AND o2.item_id=rl.item_id "
+   +" WHERE rl.cell_id=o.cell_id AND rl.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref),0) AS accepted,"
+   +"COALESCE((SELECT count(*) FROM medicuria_operations.procurement_receipt_lines rl "
+   +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rl.cell_id AND o2.facility_id=rl.facility_id AND o2.item_id=rl.item_id "
+   +" WHERE rl.cell_id=o.cell_id AND rl.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref "
+   +" AND rl.condition_code IN('DAMAGED','REJECTED','SHORT')),0) AS \"qualityIssues\","
+   +"COALESCE((SELECT count(*) FROM medicuria_operations.procurement_returns rt "
+   +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rt.cell_id AND o2.facility_id=rt.facility_id AND o2.item_id=rt.item_id "
+   +" WHERE rt.cell_id=o.cell_id AND rt.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref),0) AS returns,"
+   +"NULL::numeric AS \"onTimePercent\",'NO_DUE_DATE_RECORDED' AS \"onTimeBasis\" "
+   +"FROM medicuria_operations.procurement_orders o "
+   +"LEFT JOIN medicuria_operations.items s ON s.cell_id=o.cell_id AND s.facility_id=o.facility_id "
+   +" AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER' "
+   +"WHERE o.cell_id=? AND o.facility_id=? GROUP BY o.supplier_ref,s.fields->>'title',o.cell_id,o.facility_id "
+   +"ORDER BY orders DESC,o.supplier_ref LIMIT ?",actor.cell(),actor.facility(),limit));
+ }
+
+ /** Supplier returns with their credit-note expectation (V524 tracking columns). */
+ public List<Map<String,Object>> supplierReturnsCredit(OperationWorkflow.Actor actor,int limit){
+  actor.require("m21:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT r.return_id::text AS \"returnId\",r.return_ref AS \"returnRef\",r.item_id::text AS \"itemId\","
+   +"o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
+   +"r.line_no AS \"lineNo\",r.quantity,r.reason_code AS \"reasonCode\",r.returned_at::text AS \"returnedAt\","
+   +"r.credit_note_ref AS \"creditNoteRef\",r.credit_state AS \"creditState\","
+   +"r.credit_recorded_by::text AS \"creditRecordedBy\",r.credit_recorded_at::text AS \"creditRecordedAt\" "
+   +"FROM medicuria_operations.procurement_returns r "
+   +"LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id "
+   +"LEFT JOIN medicuria_operations.items s ON s.cell_id=r.cell_id AND s.facility_id=r.facility_id "
+   +" AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER' "
+   +"WHERE r.cell_id=? AND r.facility_id=? ORDER BY r.returned_at DESC,r.return_ref LIMIT ?",
+   actor.cell(),actor.facility(),limit));
+ }
+
+ public record CreditNoteRequest(String creditNoteRef,String creditState,UUID commandId){}
+ /** Records the credit note (or replacement/waiver) expected for a supplier return. Append-only tracking:
+  *  the return itself never changes; finance stays unconnected, so this records the hospital's expectation. */
+ public Map<String,Object> recordCreditNote(OperationWorkflow.Actor actor,UUID returnId,CreditNoteRequest request){
+  actor.require("m21:match");
+  if(returnId==null||request==null||request.commandId()==null||request.creditState()==null
+   ||!Set.of("RECEIVED","REPLACED","WAIVED").contains(request.creditState()))
+   throw new WorkflowViolation("invalid_credit_note");
+  String ref=request.creditNoteRef()==null||request.creditNoteRef().isBlank()?null:request.creditNoteRef().strip();
+  if(ref!=null&&(ref.length()>160||ref.chars().anyMatch(c->c<32)))throw new WorkflowViolation("invalid_credit_note");
+  if(!"WAIVED".equals(request.creditState())&&ref==null)throw new WorkflowViolation("invalid_credit_note");
+  return store.scoped(actor,()->{
+   var rows=jdbc.queryForList("SELECT return_ref,item_id,credit_state,credit_note_ref FROM medicuria_operations.procurement_returns "
+    +"WHERE return_id=? FOR UPDATE",returnId);
+   if(rows.size()!=1)throw new WorkflowViolation("not_found");
+   var r=rows.getFirst();
+   if(!"EXPECTED".equals(r.get("credit_state"))){
+    if(request.creditState().equals(r.get("credit_state"))&&Objects.equals(ref,r.get("credit_note_ref")))
+     return creditView(returnId);
+    throw new WorkflowViolation("credit_already_recorded");
+   }
+   jdbc.update("UPDATE medicuria_operations.procurement_returns SET credit_note_ref=?,credit_state=?,"
+    +"credit_recorded_by=?,credit_recorded_at=clock_timestamp() WHERE return_id=?",
+    ref,request.creditState(),actor.actor(),returnId);
+   Req req=requisition(actor,(UUID)r.get("item_id"));
+   audit(actor,request.commandId(),(UUID)r.get("item_id"),req,"SUPPLIER_CREDIT_RECORDED",
+    sha(returnId+"|"+request.creditState()+"|"+ref));
+   return creditView(returnId);
+  });
+ }
+ private Map<String,Object> creditView(UUID returnId){
+  return jdbc.queryForMap("SELECT return_id::text AS \"returnId\",return_ref AS \"returnRef\",item_id::text AS \"itemId\","
+   +"credit_note_ref AS \"creditNoteRef\",credit_state AS \"creditState\",returned_at::text AS \"returnedAt\" "
+   +"FROM medicuria_operations.procurement_returns WHERE return_id=?",returnId);
  }
 }

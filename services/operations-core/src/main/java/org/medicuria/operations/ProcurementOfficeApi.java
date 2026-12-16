@@ -18,8 +18,9 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class ProcurementOfficeApi {
  private final WorkforceAdmission admission;
  private final ProcurementOfficeService service;
- public ProcurementOfficeApi(WorkforceAdmission admission, ProcurementOfficeService service) {
-  this.admission = admission; this.service = service;
+ private final ProcurementService procurementService;
+ public ProcurementOfficeApi(WorkforceAdmission admission, ProcurementOfficeService service, ProcurementService procurementService) {
+  this.admission = admission; this.service = service; this.procurementService = procurementService;
  }
  private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
@@ -87,5 +88,26 @@ public final class ProcurementOfficeApi {
   try { command = UUID.fromString(v.toString()); } catch (RuntimeException e) { throw new WorkflowViolation("invalid_supplier_category"); }
   boolean retire = body.get("state") == null || "RETIRED".equals(String.valueOf(body.get("state")));
   return service.retireSupplierCategory(actor(jwt), categoryId, retire, command);
+ }
+
+ @GetMapping("/supplier-performance")
+ public List<Map<String, Object>> supplierPerformance(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return procurementService.supplierPerformance(actor(jwt), limit);
+ }
+ @GetMapping("/supplier-returns-credit")
+ public List<Map<String, Object>> supplierReturnsCredit(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return procurementService.supplierReturnsCredit(actor(jwt), limit);
+ }
+ @GetMapping("/documents/{itemId}/purchase-requisition")
+ public Map<String, Object> requisitionDocument(@PathVariable UUID itemId, @AuthenticationPrincipal Jwt jwt) {
+  return procurementService.document(actor(jwt), itemId, "REQUISITION", null);
+ }
+ @GetMapping("/documents/{itemId}/request-for-quotation")
+ public Map<String, Object> rfqDocument(@PathVariable UUID itemId, @AuthenticationPrincipal Jwt jwt) {
+  return procurementService.document(actor(jwt), itemId, "RFQ", null);
+ }
+ @PostMapping("/supplier-returns/{returnId}/credit")
+ public Map<String, Object> recordCredit(@PathVariable UUID returnId, @RequestBody ProcurementService.CreditNoteRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return procurementService.recordCreditNote(actor(jwt), returnId, r);
  }
 }

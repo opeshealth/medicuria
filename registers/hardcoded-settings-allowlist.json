@@ -3874,9 +3874,9 @@
    "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java",
    "kind": "duration",
    "text": "plusMonths(1)",
-   "count": 2,
+   "count": 3,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic: the end of the calendar month being closed or signed, not a chosen duration."
+   "reason": "Calendar arithmetic: the end of the calendar month being closed or signed, or the next monthly count due date, not a chosen duration."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
@@ -3925,6 +3925,31 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Platform default time zone (AGENTS section 4) for day formatting when no facility zone is supplied."
-  }
+  }  ,
+   {
+    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
+    "kind": "duration",
+    "text": "days\":\"31",
+    "count": 1,
+    "category": "protocol_constant",
+    "reason": "Ageing bucket display label (31-60 days) mirroring the server statistics_ageing_days setting buckets; label text only, the boundaries themselves come from the setting."
+   },
+   {
+    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
+    "kind": "duration",
+    "text": "days\":\"61",
+    "count": 1,
+    "category": "protocol_constant",
+    "reason": "Ageing bucket display label (61-90 days) mirroring the server statistics_ageing_days setting buckets; label text only, the boundaries themselves come from the setting."
+   },
+   {
+    "file": "apps/web/components/stock-office/StockLivePages.tsx",
+    "kind": "duration",
+    "text": "withinDays=180",
+    "count": 1,
+    "category": "protocol_constant",
+    "reason": "Expiry report fetch window covering the drawn 30/90/180-day buckets; grouping of server data only, the warning threshold itself is the expiry_warning_days setting."
+   }
+
  ]
 }

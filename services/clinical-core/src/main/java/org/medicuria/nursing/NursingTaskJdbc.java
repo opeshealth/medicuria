@@ -29,9 +29,11 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class NursingTaskJdbc {
  public record Result(UUID taskId,String status,long version,boolean replayed){}
- public record Create(UUID encounter,UUID patient,UUID carePlanId,Coding category,String description,String priority,Instant dueAt,UUID ward,String instructions,UUID assignee){
+ public record Create(UUID encounter,UUID patient,UUID carePlanId,Coding category,String description,String priority,Instant dueAt,UUID ward,String instructions,UUID assignee,String repeatInterval,Integer repeatTotal){
   /** A patient task, unassigned and without instructions (the V082 shape). */
-  public Create(UUID encounter,UUID patient,UUID carePlanId,Coding category,String description,String priority,Instant dueAt){this(encounter,patient,carePlanId,category,description,priority,dueAt,null,null,null);}
+  public Create(UUID encounter,UUID patient,UUID carePlanId,Coding category,String description,String priority,Instant dueAt){this(encounter,patient,carePlanId,category,description,priority,dueAt,null,null,null,null,null);}
+  /** A one-off task (no repeating series). */
+  public Create(UUID encounter,UUID patient,UUID carePlanId,Coding category,String description,String priority,Instant dueAt,UUID ward,String instructions,UUID assignee){this(encounter,patient,carePlanId,category,description,priority,dueAt,ward,instructions,assignee,null,null);}
   boolean wardLevel(){return patient==null;}
  }
  static final String WARD_ASSIGN="nursing_task:ward_assign";
@@ -41,13 +43,13 @@ public final class NursingTaskJdbc {
   this.connections=Objects.requireNonNull(connections);this.context=Objects.requireNonNull(context);this.shifts=Objects.requireNonNull(shifts);this.beds=Objects.requireNonNull(beds);this.authRef=NursingDb.authRef(authorizationRef);
  }
 
- private record T(UUID patient,UUID encounter,String status,UUID assignedTo,long version,boolean requiresVerification,UUID outcomeBy,Instant dueAt,UUID ward,UUID acceptedBy){}
+ private record T(UUID patient,UUID encounter,String status,UUID assignedTo,long version,boolean requiresVerification,UUID outcomeBy,Instant dueAt,UUID ward,UUID acceptedBy,UUID createdBy,String repeatInterval,Integer repeatTotal,int repeatIndex,boolean repeatStopped,UUID seriesId){}
  private static T lock(Connection c,UUID id) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,status,assigned_to,version,requires_verification,outcome_by,due_at,ward_id,accepted_by FROM nursing_tasks WHERE task_id=? FOR UPDATE")){
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,status,assigned_to,version,requires_verification,outcome_by,due_at,ward_id,accepted_by,created_by,repeat_interval_code,repeat_total,repeat_index,repeat_stopped,series_id FROM nursing_tasks WHERE task_id=? FOR UPDATE")){
    s.setQueryTimeout(5);s.setObject(1,id);
    try(ResultSet r=s.executeQuery()){
     if(!r.next())throw new Refused("not_found");
-    return new T(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getObject(4,UUID.class),r.getLong(5),r.getBoolean(6),r.getObject(7,UUID.class),NursingDb.ts(r,8),r.getObject(9,UUID.class),r.getObject(10,UUID.class));
+    return new T(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getObject(4,UUID.class),r.getLong(5),r.getBoolean(6),r.getObject(7,UUID.class),NursingDb.ts(r,8),r.getObject(9,UUID.class),r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getObject(13,Integer.class),r.getInt(14),r.getBoolean(15),r.getObject(16,UUID.class));
    }
   }
  }
@@ -64,10 +66,13 @@ public final class NursingTaskJdbc {
   }
  }
  private void event(Connection c,TrustedAccessContext a,UUID task,UUID command,String type,Instant at,UUID shift,UUID target,String reason) throws SQLException {
+  eventNote(c,a,task,command,type,at,shift,target,reason,null);
+ }
+ private void eventNote(Connection c,TrustedAccessContext a,UUID task,UUID command,String type,Instant at,UUID shift,UUID target,String reason,String note) throws SQLException {
   int seq;
   try(PreparedStatement s=c.prepareStatement("SELECT COALESCE(max(seq),0)+1 FROM nursing_task_events WHERE task_id=?")){s.setQueryTimeout(5);s.setObject(1,task);try(ResultSet r=s.executeQuery()){r.next();seq=r.getInt(1);}}
-  NursingDb.exec(c,"INSERT INTO nursing_task_events (tenant_id,facility_id,task_id,seq,command_id,event_type,actor_id,occurred_at,shift_id,target_actor_id,reason_code,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-   a.tenantId(),a.facilityId(),task,seq,command,type,a.actorId(),at,shift,target,reason,authRef);
+  NursingDb.exec(c,"INSERT INTO nursing_task_events (tenant_id,facility_id,task_id,seq,command_id,event_type,actor_id,occurred_at,shift_id,target_actor_id,reason_code,authorization_ref,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),task,seq,command,type,a.actorId(),at,shift,target,reason,authRef,note);
  }
  private UUID shiftOf(UUID actor,Instant at,String refusal){
   return shifts.covering(actor,at).orElseThrow(()->new Refused(refusal)).shiftId();
@@ -99,14 +104,16 @@ public final class NursingTaskJdbc {
   if(in.category()==null||in.dueAt()==null||in.description()==null||in.description().isBlank()||in.description().length()>500||!PRIORITY.contains(in.priority()))throw new Refused("invalid_task");
   if(ward?(in.ward()==null||in.encounter()!=null||in.carePlanId()!=null):(in.encounter()==null||in.ward()!=null))throw new Refused("invalid_task");
   if(in.instructions()!=null&&(in.instructions().isBlank()||in.instructions().length()>2000))throw new Refused("invalid_instructions");
+  boolean repeating=in.repeatInterval()!=null;
+  if(repeating!=((in.repeatTotal()!=null))||(repeating&&(!Set.of("DAILY","WEEKLY").contains(in.repeatInterval())||in.repeatTotal()<2||in.repeatTotal()>366)))throw new Refused("invalid_task");
   final String instructions=in.instructions()==null?null:in.instructions().strip();
   final Instant due=in.dueAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   return NursingDb.tx(connections,c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT task_id,encounter_id,patient_id,category_system,category_code,description,due_at,ward_id,instructions FROM nursing_tasks WHERE command_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT task_id,encounter_id,patient_id,category_system,category_code,description,due_at,ward_id,instructions,repeat_interval_code,repeat_total FROM nursing_tasks WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
      if(!Objects.equals(in.encounter(),r.getObject(2,UUID.class))||!Objects.equals(in.patient(),r.getObject(3,UUID.class))||!in.category().system().equals(r.getString(4))||!in.category().code().equals(r.getString(5))
-        ||!in.description().strip().equals(r.getString(6))||!due.equals(NursingDb.ts(r,7))||!Objects.equals(in.ward(),r.getObject(8,UUID.class))||!Objects.equals(instructions,r.getString(9)))throw new Refused("command_id_reused");
+        ||!in.description().strip().equals(r.getString(6))||!due.equals(NursingDb.ts(r,7))||!Objects.equals(in.ward(),r.getObject(8,UUID.class))||!Objects.equals(instructions,r.getString(9))||!Objects.equals(repeating?in.repeatInterval():null,r.getString(10))||!Objects.equals(repeating?in.repeatTotal():null,r.getObject(11,Integer.class)))throw new Refused("command_id_reused");
      return now(c,r.getObject(1,UUID.class),true);
     }}
    }
@@ -126,9 +133,9 @@ public final class NursingTaskJdbc {
     }
    }
    UUID id=UUID.randomUUID();
-   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?)",
+   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,in.patient(),in.encounter(),in.carePlanId(),in.category().system(),in.category().code(),in.category().display().strip(),in.description().strip(),in.priority(),due,
-    pol.policyId(),pol.version(),pol.graceSeconds(),pol.critical(),pol.requiresVerification(),pol.escalateAfterSeconds(),authRef,a.actorId(),now,in.ward(),instructions);
+    pol.policyId(),pol.version(),pol.graceSeconds(),pol.critical(),pol.requiresVerification(),pol.escalateAfterSeconds(),authRef,a.actorId(),now,in.ward(),instructions,repeating?id:null,repeating?in.repeatInterval():null,repeating?in.repeatTotal():null,1);
    UUID created=UUID.randomUUID();event(c,a,id,created,"CREATED",now,null,null,null);
    NursingDb.outbox(c,a,"nursing_task",id,1,"nursing_task.created",command,authRef,"\"categoryCode\":"+NursingJson.quote(in.category().code())+(ward?",\"wardLevel\":true":""));
    if(in.assignee()==null)return new Result(id,"PLANNED",1,false);
@@ -217,6 +224,7 @@ public final class NursingTaskJdbc {
    bump(c,"status='PERFORMED',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_note=?",expectedVersion,taskId,a.actorId(),now,shift,note==null?null:note.strip());
    event(c,a,taskId,command,"PERFORMED",now,shift,null,null);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.performed",command,authRef,null);
+   spawnNext(c,a,command,t,taskId,now);
    return new Result(taskId,"PERFORMED",expectedVersion+1,false);
   });
  }
@@ -271,6 +279,94 @@ public final class NursingTaskJdbc {
   });
  }
 
+ /** Creates the next occurrence of a repeating task in the performer's transaction (drawn "How often /
+  *  Number of times"): same assignee, patient/visit and governed policy snapshot, due one interval after
+  *  this occurrence. The deterministic derived command id plus the series+index existence check make a
+  *  replayed perform harmless. The assignee shift is not re-checked for a future occurrence: the task
+  *  still needs accepting when its shift comes. */
+ private void spawnNext(Connection c,TrustedAccessContext a,UUID command,T t,UUID taskId,Instant now) throws SQLException {
+  if(t.repeatInterval==null||t.repeatStopped||t.repeatTotal==null||t.repeatIndex>=t.repeatTotal)return;
+  UUID series=t.seriesId!=null?t.seriesId:taskId;
+  try(PreparedStatement s=c.prepareStatement("SELECT task_id FROM nursing_tasks WHERE series_id=? AND repeat_index=?")){
+   s.setQueryTimeout(5);s.setObject(1,series);s.setInt(2,t.repeatIndex+1);
+   try(ResultSet r=s.executeQuery()){if(r.next())return;}
+  }
+  java.sql.Timestamp dueTs;UUID patient=null,encounter=null,carePlan=null,policy=null,ward=null,assignedTo=null,assignedBy=null,assignShift=null;
+  String catSys=null,catCode=null,catDisp=null,description=null,priority=null,instructions=null;
+  long polVer=0,grace=0,escAfter=0;boolean critical=false,requiresVerification=false;java.sql.Timestamp assignedAt=null;
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,instructions,ward_id,assigned_to,assigned_by,assigned_at,assignment_shift_id FROM nursing_tasks WHERE task_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,taskId);
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next())return;
+    patient=r.getObject(1,UUID.class);encounter=r.getObject(2,UUID.class);carePlan=r.getObject(3,UUID.class);
+    catSys=r.getString(4);catCode=r.getString(5);catDisp=r.getString(6);description=r.getString(7);priority=r.getString(8);
+    policy=r.getObject(9,UUID.class);polVer=r.getLong(10);grace=r.getLong(11);critical=r.getBoolean(12);requiresVerification=r.getBoolean(13);escAfter=r.getLong(14);
+    instructions=r.getString(15);ward=r.getObject(16,UUID.class);assignedTo=r.getObject(17,UUID.class);assignedBy=r.getObject(18,UUID.class);assignedAt=r.getTimestamp(19);assignShift=r.getObject(20,UUID.class);
+   }
+  }
+  UUID nextId=UUID.randomUUID();
+  UUID nextCommand=UUID.nameUUIDFromBytes((command+"|repeat|"+(t.repeatIndex+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  Instant nextDue=t.dueAt.plus("DAILY".equals(t.repeatInterval)?1:7,java.time.temporal.ChronoUnit.DAYS);
+  boolean assigned=assignedTo!=null;
+  NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'"+(assigned?"ASSIGNED":"PLANNED")+"',?,?,?,?,?,?,?,"+(assigned?"2":"1")+",?,?,?,?,?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),nextId,nextCommand,patient,encounter,carePlan,catSys,catCode,catDisp,description,priority,nextDue,
+   policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,assignedTo,assignedBy,assignedAt,assignShift);
+  event(c,a,nextId,nextCommand,"CREATED",now,null,null,null);
+  NursingDb.outbox(c,a,"nursing_task",nextId,1,"nursing_task.created",nextCommand,authRef,"\"categoryCode\":"+NursingJson.quote(catCode));
+  if(assigned){
+   event(c,a,nextId,UUID.randomUUID(),"ASSIGNED",now,assignShift,assignedTo,null);
+   NursingDb.outbox(c,a,"nursing_task",nextId,2,"nursing_task.assigned",nextCommand,authRef,null);
+  }
+ }
+
+ /** Stops a repeating series (drawn "Stop repeating"): future occurrences are no longer created; the current task keeps its state. */
+ public Result stopRepeating(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,Instant now){
+  NursingDb.need(a,"nursing_task:cancel");
+  return NursingDb.tx(connections,c->{
+   T t=lock(c,taskId);
+   if(replayed(c,command,taskId,Set.of("REPEAT_STOPPED")))return now(c,taskId,true);
+   if(t.repeatInterval==null)throw new Refused("not_repeating");
+   if(t.version()!=expectedVersion)throw new Refused("version_conflict");
+   UUID series=t.seriesId!=null?t.seriesId:taskId;
+   bump(c,"repeat_stopped=true",expectedVersion,taskId);
+   NursingDb.exec(c,"UPDATE nursing_tasks SET repeat_stopped=true WHERE series_id=? AND task_id<>?",series,taskId);
+   event(c,a,taskId,command,"REPEAT_STOPPED",now,null,null,null);
+   NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.repeat_stopped",command,authRef,null);
+   return new Result(taskId,t.status(),expectedVersion+1,false);
+  });
+ }
+
+ /** Adds a comment to the task's event log (drawn "Comments"): the assignee, the creator, or a ward-task director. */
+ public Result addComment(TrustedAccessContext a,UUID command,UUID taskId,String body,Instant now){
+  if(body==null||body.isBlank()||body.length()>1000)throw new Refused("invalid_comment");
+  String note=body.strip();
+  return NursingDb.tx(connections,c->{
+   T t=lock(c,taskId);
+   if(replayed(c,command,taskId,Set.of("COMMENT")))return now(c,taskId,true);
+   boolean allowed=a.actorId().equals(t.assignedTo)||a.actorId().equals(t.createdBy)||has(a,WARD_ASSIGN);
+   if(!allowed)throw new Refused("permission_denied");
+   UUID shift=null;
+   try{shift=shifts.covering(a.actorId(),now).map(s->s.shiftId()).orElse(null);}catch(RuntimeException ignored){shift=null;}
+   eventNote(c,a,taskId,command,"COMMENT",now,shift,null,null,note);
+   return new Result(taskId,t.status(),t.version(),false);
+  });
+ }
+
+ /** The task's comments, oldest first (visibility is the task read's own). */
+ public Map<String,Object> comments(TrustedAccessContext a,UUID taskId){
+  get(a,taskId);
+  return NursingDb.tx(connections,c->{
+   List<Object> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT seq,actor_id,occurred_at,note FROM nursing_task_events WHERE task_id=? AND event_type='COMMENT' ORDER BY seq")){
+    s.setQueryTimeout(5);s.setObject(1,taskId);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("seq",r.getInt(1));m.put("actorId",r.getString(2));m.put("at",NursingDb.iso(r,3));m.put("body",r.getString(4));items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);return out;
+  });
+ }
+
  /**
   * Escalation sweep: critical tasks still open past due + grace + escalation delay (all from the snapshotted governed policy, evaluated on the
   * DATABASE clock) get a set-once escalated_at and ONE outbox event for M37. SKIP LOCKED makes concurrent sweeps disjoint. Returns the task ids.
@@ -308,12 +404,13 @@ public final class NursingTaskJdbc {
   m.put("wardId",r.getString(19));m.put("instructions",r.getString(20));m.put("assignedBy",r.getString(21));m.put("assignedAt",NursingDb.iso(r,22));
   m.put("acceptedBy",r.getString(23));m.put("acceptedAt",NursingDb.iso(r,24));m.put("outcomeBy",r.getString(25));m.put("outcomeAt",NursingDb.iso(r,26));
   m.put("exceptionReasonCode",r.getString(27));m.put("outcomeNote",r.getString(28));m.put("handoverId",r.getString(29));
+  m.put("repeatInterval",r.getString(30));m.put("repeatTotal",r.getObject(31,Integer.class));m.put("repeatIndex",r.getInt(32));m.put("repeatStopped",r.getBoolean(33));m.put("seriesId",r.getString(34));
   return m;
  }
  private static final String COLS="task_id,encounter_id,patient_id,category_system,category_code,category_display,description,priority,status,due_at,grace_seconds,is_critical,requires_verification,assigned_to,version,escalated_at,"
   +"(status IN ('PLANNED','ASSIGNED') AND clock_timestamp() > due_at + make_interval(secs => grace_seconds)) AS overdue,"
   +"CASE WHEN status IN ('PLANNED','ASSIGNED') AND clock_timestamp() > due_at + make_interval(secs => grace_seconds) THEN floor(extract(epoch FROM clock_timestamp() - (due_at + make_interval(secs => grace_seconds))))::bigint END AS overdue_seconds,"
-  +"ward_id,instructions,assigned_by,assigned_at,accepted_by,accepted_at,outcome_by,outcome_at,exception_reason_code,outcome_note,handover_id";
+  +"ward_id,instructions,assigned_by,assigned_at,accepted_by,accepted_at,outcome_by,outcome_at,exception_reason_code,outcome_note,handover_id,repeat_interval_code,repeat_total,repeat_index,repeat_stopped,series_id";
 
  /** Ward worklist, assignee list or encounter list (M10-S01/S03): bounded keyset page ordered by due instant; overdue is computed on the database clock. */
  public Map<String,Object> worklist(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID after,int limit){
@@ -328,8 +425,20 @@ public final class NursingTaskJdbc {
   if(!has(a,"nursing_task:read")&&!has(a,WARD_ASSIGN))throw new Refused("permission_denied");
   return list(a,"assigned",null,null,null,a.actorId(),after,limit);
  }
+ /**
+  * V519: the tasks the caller completed (they recorded the outcome: status PERFORMED or REVIEWED
+  * and outcome_by is the caller), most recent due first. Read only; the caller never names another actor.
+  */
+ public Map<String,Object> completedByMe(TrustedAccessContext a,UUID after,int limit){
+  NursingDb.need(a,"nursing_task:read");
+  return list(a,"completed",null,null,null,null,after,limit,a.actorId());
+ }
  private Map<String,Object> list(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID assignedBy,UUID after,int limit){
-  if(!Set.of("open","verify","all","assigned").contains(view)||limit<1||limit>100)throw new Refused("invalid_filter");
+  return list(a,view,ward,encounter,assignedTo,assignedBy,after,limit,null);
+ }
+ private Map<String,Object> list(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID assignedBy,UUID after,int limit,UUID outcomeBy){
+  if(!Set.of("open","verify","all","assigned","completed").contains(view)||limit<1||limit>100)throw new Refused("invalid_filter");
+  if("completed".equals(view)&&outcomeBy==null)throw new Refused("filter_required");
   if("assigned".equals(view)&&assignedBy==null)throw new Refused("filter_required");
   if("all".equals(view)&&encounter==null)throw new Refused("filter_required");
   List<UUID> encounters=null;
@@ -340,16 +449,17 @@ public final class NursingTaskJdbc {
    if(encounter!=null){encounters.retainAll(List.of(encounter));}
   }else if(encounter!=null)encounters=List.of(encounter);
   final List<UUID> enc=encounters;final UUID wardTasks=encounter==null?ward:null;
-  final boolean desc="assigned".equals(view);
+  final boolean desc="assigned".equals(view)||"completed".equals(view);
   return NursingDb.tx(connections,c->{
    StringBuilder sql=new StringBuilder("SELECT "+COLS+" FROM nursing_tasks WHERE ");
-   sql.append(switch(view){case "open"->"status IN ('PLANNED','ASSIGNED')";case "verify"->"status='PERFORMED' AND requires_verification";default->"TRUE";});
+   sql.append(switch(view){case "open"->"status IN ('PLANNED','ASSIGNED')";case "verify"->"status='PERFORMED' AND requires_verification";case "completed"->"status IN ('PERFORMED','REVIEWED')";default->"TRUE";});
    List<Object> binds=new ArrayList<>();
    // a ward list holds the tasks of the stays in its beds AND the ward-level tasks of that ward (V496)
    if(enc!=null&&wardTasks!=null){sql.append(" AND (encounter_id = ANY(?) OR ward_id=?)");binds.add(c.createArrayOf("uuid",enc.toArray()));binds.add(wardTasks);}
    else if(enc!=null){sql.append(" AND encounter_id = ANY(?)");binds.add(c.createArrayOf("uuid",enc.toArray()));}
    if(assignedTo!=null){sql.append(" AND assigned_to=?");binds.add(assignedTo);}
    if(assignedBy!=null){sql.append(" AND assigned_by=?");binds.add(assignedBy);}
+   if(outcomeBy!=null){sql.append(" AND outcome_by=?");binds.add(outcomeBy);}
    if(after!=null){sql.append(desc?" AND (due_at,task_id) < (SELECT due_at,task_id FROM nursing_tasks WHERE task_id=?)":" AND (due_at,task_id) > (SELECT due_at,task_id FROM nursing_tasks WHERE task_id=?)");binds.add(after);}
    sql.append(desc?" ORDER BY due_at DESC,task_id DESC LIMIT ?":" ORDER BY due_at,task_id LIMIT ?");binds.add(limit);
    List<Map<String,Object>> rows=new ArrayList<>();

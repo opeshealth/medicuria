@@ -21,12 +21,12 @@ import org.medicuria.pharmacy.Domain.*;
 @Service
 public class CountsCounsellingService {
  public record StartCount(String productCode){}
- public record CountLineInput(UUID batchId,String locationCode,String countedQuantity,String reasonCode){}
+ public record CountLineInput(UUID batchId,String locationCode,String countedQuantity,String reasonCode,String reasonNote){}
  public record SubmitCount(List<CountLineInput> lines){}
  public record CountReasons(List<CountLineInput> lines){}
  public record DecideCount(boolean approve,String note){}
  public record NewCounselling(UUID patientRef,UUID dispenseId,String topic,String note){}
- public record DoneCounselling(String note){}
+ public record DoneCounselling(String note,boolean explainedBack){}
 
  private static final Pattern QTY_OR_ZERO=Pattern.compile("^[0-9]{1,14}([.][0-9]{1,4})?$");
  private static final String COUNT_REASON="COUNT_VARIANCE";
@@ -36,6 +36,19 @@ public class CountsCounsellingService {
  private static BigDecimal countedQty(String v){
   if(v==null||!QTY_OR_ZERO.matcher(v).matches())throw new Violation("invalid_quantity");
   return new BigDecimal(v);
+ }
+ /** A count reason code, checked against the hospital's COUNT_REASONS list when one is in use; with no list set, any well-formed code is recorded (the drawn list stays the screen's choice list). */
+ private void validateCountReason(String reason){
+  if(reason==null)return;
+  var cfg=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='COUNT_REASONS' AND config_key='DEFAULT' AND status='ACTIVE'");
+  if(cfg.size()==1){
+   Object codes=db.map(cfg.getFirst().get("body")).get("codes");
+   if(!(codes instanceof List<?> l)||!l.contains(reason))throw new Violation("reason_not_configured");
+  }
+ }
+ private static String optReasonNote(String v){
+  if(v==null||v.isBlank())return null;
+  return Domain.text(v.strip(),5,500,"invalid_text");
  }
  private static String optReason(String v){
   if(v==null||v.isBlank())return null;
@@ -82,7 +95,7 @@ public class CountsCounsellingService {
    // Blind counting: while COUNTING no expected, counted or variance value leaves the service.
    String cols=counting
     ?"batch_id,location_code,product_code,batch_no,expiry_date,unit"
-    :"batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand,counted_on_hand,variance,reason_code";
+    :"batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand,counted_on_hand,variance,reason_code,reason_note";
    head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines WHERE count_id=? ORDER BY product_code,expiry_date,location_code",id));
    return head;
   });
@@ -109,10 +122,10 @@ public class CountsCounsellingService {
     if(line==null||!seen.add(k))throw new Violation("count_lines_incomplete");
     BigDecimal counted=countedQty(in.countedQuantity());
     BigDecimal variance=counted.subtract(new BigDecimal(line.get("expectedOnHand").toString()));
-    String reason=optReason(in.reasonCode());
+    String reason=optReason(in.reasonCode());validateCountReason(reason);
     if(variance.signum()!=0&&reason==null)needsReasons=true;
-    db.jdbc.update("UPDATE "+S+"stock_count_lines SET counted_on_hand=?,variance=?,reason_code=? WHERE count_id=? AND batch_id=? AND location_code=?",
-     counted,variance,reason,id,in.batchId(),loc);
+    db.jdbc.update("UPDATE "+S+"stock_count_lines SET counted_on_hand=?,variance=?,reason_code=?,reason_note=? WHERE count_id=? AND batch_id=? AND location_code=?",
+     counted,variance,reason,optReasonNote(in.reasonNote()),id,in.batchId(),loc);
    }
    String to=needsReasons?"NEEDS_REASONS":"WAITING_APPROVAL";
    db.jdbc.update("UPDATE "+S+"stock_counts SET status=?,submitted_by=?,submitted_at=?,row_version=row_version+1 WHERE count_id=?",to,a.id(),db.ts(db.now()),id);
@@ -129,13 +142,16 @@ public class CountsCounsellingService {
    if(!"NEEDS_REASONS".equals(head.get("status")))throw new Violation("invalid_transition");
    if(!a.id().equals(Db.uuid(head.get("startedBy"))))throw new Violation("counter_must_be_starter");
    for(CountLineInput in:b.lines()){
-    String reason=optReason(in.reasonCode());
-    if(reason==null)continue;
+    String reason=optReason(in.reasonCode());validateCountReason(reason);
+    String note=optReasonNote(in.reasonNote());
+     if(reason==null&&in.batchId()==null)continue;
     if(in.batchId()==null)throw new Violation("malformed_request");
     String loc=Domain.code(in.locationCode(),"invalid_code");
     Map<String,Object> line=db.one("SELECT variance FROM "+S+"stock_count_lines WHERE count_id=? AND batch_id=? AND location_code=?",id,in.batchId(),loc);
-    if(line.get("variance")!=null&&new BigDecimal(line.get("variance").toString()).signum()!=0)
-     db.jdbc.update("UPDATE "+S+"stock_count_lines SET reason_code=? WHERE count_id=? AND batch_id=? AND location_code=?",reason,id,in.batchId(),loc);
+    if(line.get("variance")!=null&&new BigDecimal(line.get("variance").toString()).signum()!=0){
+     if(reason==null)throw new Violation("count_reason_required");
+     if(note==null)throw new Violation("invalid_text");
+     db.jdbc.update("UPDATE "+S+"stock_count_lines SET reason_code=?,reason_note=? WHERE count_id=? AND batch_id=? AND location_code=?",reason,note,id,in.batchId(),loc);}
    }
    long missing=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 AND reason_code IS NULL",Long.class,id);
    String to=missing==0?"WAITING_APPROVAL":"NEEDS_REASONS";
@@ -211,16 +227,17 @@ public class CountsCounsellingService {
 
  public List<Map<String,Object>> counselling(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT record_id,patient_ref,dispense_id,topic,note,status,recorded_by,recorded_at,done_by,done_at,done_note FROM "+S+"counselling_records ORDER BY (status='DONE'),recorded_at DESC LIMIT 200"));
+  return db.scoped(a,()->db.rows("SELECT record_id,patient_ref,dispense_id,topic,note,status,recorded_by,recorded_at,done_by,done_at,done_note,explained_back FROM "+S+"counselling_records ORDER BY (status='DONE'),recorded_at DESC LIMIT 200"));
  }
 
  public Reply doneCounselling(Actor a,UUID key,UUID id,DoneCounselling b){
   a.require(Perm.DISPENSE);
   if(b.note()!=null&&b.note().length()>1000)throw new Violation("invalid_text");
-  return db.command(a,key,"counselling.done",List.of(id,b),()->{
+  if(!b.explainedBack())throw new Violation("counselling_explained_back_required");
+   return db.command(a,key,"counselling.done",List.of(id,b),()->{
    Map<String,Object> r=db.one("SELECT status FROM "+S+"counselling_records WHERE record_id=? FOR UPDATE",id);
    if(!"WAITING".equals(r.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE "+S+"counselling_records SET status='DONE',done_by=?,done_at=?,done_note=?,row_version=row_version+1 WHERE record_id=?",a.id(),db.ts(db.now()),b.note(),id);
+   db.jdbc.update("UPDATE "+S+"counselling_records SET status='DONE',done_by=?,done_at=?,done_note=?,explained_back=true,row_version=row_version+1 WHERE record_id=?",a.id(),db.ts(db.now()),b.note(),id);
    db.audit(a,key,"COUNSELLING",id,"DONE","WAITING","DONE",m());
    return new Reply(200,m("recordId",id,"status","DONE"));
   });

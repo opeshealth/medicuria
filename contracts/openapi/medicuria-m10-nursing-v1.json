@@ -1640,6 +1640,27 @@
           "type": "string",
           "format": "uuid",
           "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+         },
+         "repeatInterval": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "DAILY",
+           "WEEKLY",
+           null
+          ],
+          "description": "Repeating series interval; absent or null is a one-off task"
+         },
+         "repeatTotal": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 2,
+          "maximum": 366,
+          "description": "Total occurrences including the first; required with repeatInterval"
          }
         }
        }
@@ -1835,6 +1856,27 @@
           "type": "string",
           "format": "uuid",
           "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+         },
+         "repeatInterval": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "DAILY",
+           "WEEKLY",
+           null
+          ],
+          "description": "Repeating series interval; absent or null is a one-off task"
+         },
+         "repeatTotal": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 2,
+          "maximum": 366,
+          "description": "Total occurrences including the first; required with repeatInterval"
          }
         }
        }
@@ -3097,6 +3139,65 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/my-completed-tasks": {
+   "get": {
+    "operationId": "listMyCompletedTasks",
+    "summary": "V519: tasks the caller completed (status PERFORMED or REVIEWED with outcome_by the caller), most recent due first. Needs nursing_task:read. Keyset paging with limit/after like the other task lists.",
+    "x-kind": "task.completedByMe",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/tasks-assigned-by-me": {
    "get": {
     "operationId": "listTasksAssignedByMe",
@@ -4176,6 +4277,208 @@
          "reasonCode": {
           "type": "string",
           "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/stop-repeating": {
+   "post": {
+    "operationId": "stopRepeatingNursingTask",
+    "summary": "Stop a repeating task series: no further occurrences are created",
+    "x-kind": "task.stopRepeating",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/comments": {
+   "get": {
+    "operationId": "listNursingTaskComments",
+    "summary": "Task with its append-only event ledger",
+    "x-kind": "task.comments",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "addNursingTaskComment",
+    "summary": "Add a comment to the task event log (assignee, creator or ward director)",
+    "x-kind": "task.addComment",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "body"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
          }
         }
        }

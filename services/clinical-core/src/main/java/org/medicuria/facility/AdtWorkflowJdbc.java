@@ -236,6 +236,60 @@ public final class AdtWorkflowJdbc {
    return null;
   });
  }
+ // ---------------------------------------------------------------- death confirmation (drawn doctor form)
+ public record DeathRequest(UUID patientId,UUID encounterId,boolean identityConfirmed,boolean examined,boolean noSignsOfLife,
+  String causeDirect,String causeDueTo,String causeUnderlying,String manner,boolean familyTold,String familyNextSteps,String witnessName){}
+ public record DeathConfirmation(UUID confirmationId,UUID encounterId,String status,boolean replayed){}
+ private static final Set<String> MANNERS=Set.of("NATURAL","ACCIDENT","VIOLENCE","UNKNOWN");
+ private static String deathText(String v,int max,boolean required){
+  if(v==null||v.isBlank()){if(required)throw new BedOccupancyJdbc.Refused("invalid_death_confirmation");return null;}
+  String clean=v.strip();
+  if(clean.length()>max||clean.chars().anyMatch(ch->ch<32))throw new BedOccupancyJdbc.Refused("invalid_death_confirmation");
+  return clean;
+ }
+ private static String sha256Hex(String s){
+  try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+  catch(java.security.NoSuchAlgorithmException e){throw new BedOccupancyJdbc.Refused("unavailable");}
+ }
+ /**
+  * The drawn death record (2-doctor.html): the doctor ticks identity/examination/no signs of life, records the
+  * direct, due-to and underlying causes, the manner, whether the family was told and what happens next, and the
+  * witness who was present; signing records the confirmation and frees the encounter's bed in the same
+  * transaction. The ADT DECEASED outcome (maker-checker) remains the administrative closure and ends any stay
+  * still open then. No witness PIN is taken or stored: the witness confirms in person and is named.
+  */
+ public DeathConfirmation confirmDeath(TrustedAccessContext a,UUID command,DeathRequest r,Instant now){
+  need(a,"encounter.discharge.authorize");
+  if(command==null||r==null||r.patientId()==null||r.encounterId()==null||!r.identityConfirmed()||!r.examined()||!r.noSignsOfLife()
+   ||r.manner()==null||!MANNERS.contains(r.manner()))throw new BedOccupancyJdbc.Refused("invalid_death_confirmation");
+  String direct=deathText(r.causeDirect(),500,true);
+  String dueTo=deathText(r.causeDueTo(),500,false);
+  String underlying=deathText(r.causeUnderlying(),500,false);
+  String nextSteps=deathText(r.familyNextSteps(),1000,false);
+  String witness=deathText(r.witnessName(),160,true);
+  if(witness.length()<2)throw new BedOccupancyJdbc.Refused("invalid_death_confirmation");
+  String digest=sha256Hex(String.join("|",r.patientId().toString(),r.encounterId().toString(),direct,String.valueOf(dueTo),String.valueOf(underlying),r.manner(),String.valueOf(r.familyTold()),String.valueOf(nextSteps),witness));
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,content_digest FROM death_confirmations WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet rs=s.executeQuery()){if(rs.next()){
+     if(!digest.equals(rs.getString(2)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return new DeathConfirmation(rs.getObject(1,UUID.class),r.encounterId(),"RECORDED",true);}}
+   }
+   patientUsable(c,a,r.patientId());
+   var f=facts(a,r.encounterId(),r.patientId());
+   if(f.stage()==Stage.DISCHARGED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO death_confirmations (tenant_id,facility_id,confirmation_id,command_id,patient_id,encounter_id,confirmed_by,confirmed_at,"
+    +"identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,cause_due_to,cause_underlying,manner_code,family_told,family_next_steps,witness_name,content_digest) "
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,r.patientId(),r.encounterId(),a.actorId(),now,
+    true,true,true,direct,dueTo,underlying,r.manner(),r.familyTold(),nextSteps,witness,digest);
+   beds.releaseEncounterStay(c,a,command,r.encounterId(),"DECEASED",now);
+   outbox(c,a,id,1,"death.confirmation.recorded",command);
+   return new DeathConfirmation(id,r.encounterId(),"RECORDED",false);
+  });
+ }
  /** Proposals still waiting for a second person, oldest first, so that the checker does not need to know an encounter id. Limited to outcome makers and checkers. */
  public Map<String,Object> pendingOutcomes(TrustedAccessContext a){
   if(!a.capabilities().contains("adt:outcome:propose"))need(a,"adt:outcome:confirm");

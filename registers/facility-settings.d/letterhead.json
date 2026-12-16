@@ -1,0 +1,48 @@
+[
+ {
+  "key": "m29.facilityProfile.taxNumber",
+  "module": "M29",
+  "labelEn": "Tax number (NIU) on prints",
+  "labelFr": "Numéro fiscal (NIU) sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): the tax number (NIU) is printed under the hospital name on every document, filled from the administration settings and never typed on a document. It ships empty (never printed) until the hospital enters its own NIU at installation. Saved with the facility profile (M29) and printed under the hospital name on every document; empty prints nothing.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.taxNumber"
+  },
+  "max": 120
+ },
+ {
+  "key": "m29.facilityProfile.authorisationNumber",
+  "module": "M29",
+  "labelEn": "Authorisation (licence) number on prints",
+  "labelFr": "Numéro d'autorisation sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): the authorisation (licence) number is printed beside the tax number (NIU) under the hospital name on every document, filled from the administration settings and never typed on a document. It ships empty (never printed) until the hospital enters its own number at installation. Saved with the facility profile (M29) and printed under the hospital name on every document; empty prints nothing.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.authorisationNumber"
+  },
+  "max": 120
+ }
+]

@@ -20,7 +20,7 @@ public class BillingService implements BillingLedgerPort {
 
  static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
-  "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\","+
+  "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\",i.due_date AS \"dueDate\",i.bill_to_payer_ref AS \"billToPayerRef\","+
   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.credited_minor AS \"creditedMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
   "i.drafted_by AS \"draftedBy\",i.issued_by AS \"issuedBy\",i.issued_at AS \"issuedAt\",i.settled_at AS \"settledAt\" "+
   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id ";
@@ -259,7 +259,8 @@ public class BillingService implements BillingLedgerPort {
 
  // ------------------------------------------------------------------ invoices
  /** Collect every POSTED, uninvoiced charge of the account into a DRAFT invoice (charges become INVOICED). */
- public Map<String,Object> draftInvoice(Cmd c,UUID accountId){
+ public Map<String,Object> draftInvoice(Cmd c,UUID accountId){return draftInvoice(c,accountId,null,null);}
+ public Map<String,Object> draftInvoice(Cmd c,UUID accountId,UUID billToPayerRef,java.sql.Date dueDate){
   OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
   return core.command(c,BillingCore.fingerprint("invoice.draft","id",accountId),()->{
    Map<String,Object> acc=account(a,accountId,true);
@@ -270,8 +271,8 @@ public class BillingService implements BillingLedgerPort {
    long sub=0,tax=0;for(Map<String,Object> ch:charges){sub+=((Number)ch.get("net_minor")).longValue();tax+=((Number)ch.get("tax_minor")).longValue();}
    UUID id=UUID.randomUUID();
    try{
-    core.jdbc.update("INSERT INTO medicuria_operations.m19_invoices(cell_id,facility_id,invoice_id,account_id,currency,subtotal_minor,tax_minor,total_minor,drafted_by) VALUES(?,?,?,?,?,?,?,?,?)",
-     a.cell(),a.facility(),id,accountId,acc.get("currency"),sub,tax,sub+tax,a.actor());
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_invoices(cell_id,facility_id,invoice_id,account_id,currency,subtotal_minor,tax_minor,total_minor,drafted_by,bill_to_payer_ref,due_date) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,accountId,acc.get("currency"),sub,tax,sub+tax,a.actor(),billToPayerRef,dueDate);
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("draft_invoice_exists");}
    int n=1;
    for(Map<String,Object> ch:charges){

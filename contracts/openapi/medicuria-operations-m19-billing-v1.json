@@ -2058,6 +2058,35 @@
       "description": "One key per intent: a retry of the same command reuses it."
      }
     ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "billToPayerRef": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid",
+          "description": "The M20 payer this draft is billed to; absent or null bills the patient."
+         },
+         "dueDate": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date",
+          "description": "When the draft falls due (YYYY-MM-DD); absent or null leaves it open."
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -4296,7 +4325,7 @@
     "x-java-controller": "PrintApi",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
-    "x-browser-reachable": true,
+    "x-browser-reachable": false,
     "x-java-service-method": "print.printReceipt",
     "x-required-permission": "m19:print",
     "parameters": [

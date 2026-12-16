@@ -1,5 +1,6 @@
 package org.medicuria.operations.billing;
 
+import org.medicuria.operations.api.FacilityBranding;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.*;
@@ -18,6 +19,14 @@ import org.medicuria.operations.domain.OperationWorkflow;
  * Structural field labels (the section/field names of the printable catalog) exist in EN and FR only.
  * Each generation is an immutable, digest-stamped copy; copies after the first are marked DUPLICATE. Drafts, cancelled invoices
  * and unconfirmed payments are never printable. Patient identity is the opaque reference supplied by the verified caller.
+ *
+ * Universal letterhead and footer (owner's drawing 0-letterhead.html): the hospital name, seal or logo, address, telephone and
+ * e-mail come from the M29 facility profile of the facility, the tax number (NIU) and authorisation number from the registered
+ * facility settings when set (see letterhead()), and only then from the approved template's free-text issuer fields, so existing
+ * templates keep working unchanged. A locale of "bi" renders one bilingual copy (structural labels in French and English, then
+ * an English and a French footer section); it is stored under its primary template locale because the locale column only allows
+ * en/fr. No QR library exists in the Java services, so the footer prints the verification code and its /verify address as text
+ * (see printedCode) instead of inventing a code picture.
  */
 @Service
 public class BillingPrintService {
@@ -84,13 +93,24 @@ public class BillingPrintService {
   return r.getFirst();
  }
  private Map<String,Object> activeTemplate(OperationWorkflow.Actor a,String docCode,String locale){
+  if("bi".equals(locale)){
+   // One bilingual copy: the French template is primary (the drawing's first language choice), English the other when approved.
+   Map<String,Object> t=templateRow(a,docCode,"fr").orElseGet(()->templateRow(a,docCode,"en").orElse(null));
+   if(t==null)throw BillingException.notConfigured("print_template_not_configured:"+docCode+":bi");
+   return t;
+  }
   return templateRow(a,docCode,locale).orElseThrow(()->BillingException.notConfigured("print_template_not_configured:"+docCode+":"+locale));
+ }
+ /** The ACTIVE template for a language, or (for "bi") the French one else the English one else empty (the receipt's not-official path). */
+ private Map<String,Object> templateAny(OperationWorkflow.Actor a,String docCode,String locale){
+  if("bi".equals(locale))return templateRow(a,docCode,"fr").orElseGet(()->templateRow(a,docCode,"en").orElse(Map.of()));
+  return templateRow(a,docCode,locale).orElse(Map.of());
  }
  private Optional<Map<String,Object>> templateRow(OperationWorkflow.Actor a,String docCode,String locale){
   return core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND doc_code=? AND locale=? AND status='ACTIVE'",a.cell(),a.facility(),docCode,locale).stream().findFirst();
  }
  private static String locale(String l){
-  if(!"en".equals(l)&&!"fr".equals(l))throw BillingException.bad("invalid_locale");
+  if(!"en".equals(l)&&!"fr".equals(l)&&!"bi".equals(l))throw BillingException.bad("invalid_locale");
   return l;
  }
  private int digits(OperationWorkflow.Actor a,String currency){
@@ -134,7 +154,7 @@ public class BillingPrintService {
    if(pr.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> p=pr.getFirst();
    if(!"CONFIRMED".equals(p.get("status")))throw BillingException.conflict("payment_not_printable");
-   Map<String,Object> t=templateRow(a,"P11",locale).orElse(Map.of());
+   Map<String,Object> t=templateAny(a,"P11",locale);
    String cur=p.get("currency").toString().trim();int dg=digits(a,cur);
    Map<String,Object> rc=core.jdbc.queryForMap("SELECT receipt_number,invoice_number,amount_minor,tender_code,received_minor,change_minor,balance_after_minor,issued_by,issued_at FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND payment_id=?",a.cell(),a.facility(),paymentId);
    List<UUID> journal=core.jdbc.queryForList("SELECT journal_id FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND kind='PAYMENT' AND source_id=?",UUID.class,a.cell(),a.facility(),paymentId);
@@ -830,15 +850,16 @@ public class BillingPrintService {
  }
 
  /**
-  * Staff check of a printed copy: the document number on the paper is the stored copy's id and the verification code is the first 16
-  * characters of its SHA-256 content digest (both are printed and carried in the QR code). With no document number, the most recent copies.
+  * Staff check of a printed copy: the document number on the paper is the stored copy's id. The printed verification code is
+  * printedCode of the stored copy (both are printed as text, with the /verify address, in the footer); the first 16 characters
+  * of its SHA-256 content digest are also accepted, as before. With no document number, the most recent copies.
   * Only the copy's own facts are returned (kind, copy number, when, digest); no patient detail. A code shorter than 16 characters is not accepted.
   */
  public Map<String,Object> verify(OperationWorkflow.Actor a,String doc,String code){
   a.require("m19:read");
   if(doc==null||doc.isBlank()){
    return core.scoped(a,()->{
-    List<Map<String,Object>> recent=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",copy_no AS \"copyNo\",official,"+
+    List<Map<String,Object>> recent=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
      "upper(substr(content_digest,1,16)) AS \"verificationCode\",generated_at AS \"generatedAt\",snapshot::text AS snapshot FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? "+
      "ORDER BY generated_at DESC,document_id LIMIT 20",a.cell(),a.facility());
     for(Map<String,Object> r:recent)enrichVerify(r);
@@ -850,7 +871,7 @@ public class BillingPrintService {
   String sig=code==null||code.isBlank()?null:code.strip().toLowerCase(Locale.ROOT);
   if(sig!=null&&!sig.matches("[0-9a-f]{16,64}"))throw BillingException.bad("invalid_signature");
   return core.scoped(a,()->{
-   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",copy_no AS \"copyNo\",official,"+
+   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
     "content_digest AS \"contentDigest\",generated_at AS \"generatedAt\",snapshot::text AS snapshot FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND document_id=?",a.cell(),a.facility(),id);
    Map<String,Object> out=new LinkedHashMap<>();
    if(r.isEmpty()){out.put("status","NOT_FOUND");out.put("documentId",id.toString());return out;}
@@ -858,13 +879,18 @@ public class BillingPrintService {
    String digest=((String)out.get("contentDigest")).trim();
    out.put("verificationCode",digest.substring(0,16).toUpperCase(Locale.ROOT));
    out.put("duplicate",((Number)out.get("copyNo")).intValue()>1);
-   out.put("status",sig==null?"FOUND":digest.startsWith(sig)?"VALID":"MISMATCH");
+   Object printed=out.get("printedVerificationCode");
+   out.put("status",sig==null?"FOUND":(digest.startsWith(sig)||printed!=null&&printed.toString().equalsIgnoreCase(sig))?"VALID":"MISMATCH");
    return out;
   });
  }
 
  /** Adds the copy's own facts (patient reference, amount, currency, invoice/receipt number) from its stored snapshot. */
  private void enrichVerify(Map<String,Object> row){
+  try{
+   if(row.get("documentId")!=null&&row.get("sourceId")!=null)
+    row.put("printedVerificationCode",printedCode(UUID.fromString(String.valueOf(row.get("documentId"))),String.valueOf(row.get("docCode")),String.valueOf(row.get("sourceType")),UUID.fromString(String.valueOf(row.get("sourceId"))),((Number)row.get("copyNo")).intValue()));
+  }catch(RuntimeException ignored){ /* older rows without a source id still verify by digest */ }
   Object snap=row.remove("snapshot");
   if(snap==null)return;
   try{
@@ -882,6 +908,31 @@ public class BillingPrintService {
   Long v=core.jdbc.queryForObject(sql,Long.class,a.cell(),a.facility(),key);return v==null?0:v;
  }
 
+ /**
+  * The verification code printed on the copy: the first 16 characters (upper case) of the SHA-256 of its stored identity
+  * (document id, code, source and copy number). The content digest itself is the SHA-256 of the finished HTML, so it cannot
+  * be printed inside that HTML; this code is recomputed from the stored columns by verify(), which accepts either code.
+  * No QR library exists in the Java services (no zxing/qrcode dependency in any service POM), so the footer prints this
+  * code and its /verify address as text rather than a drawn imitation of a QR code, pending a library decision.
+  */
+ static String printedCode(UUID id,String docCode,String sourceType,UUID sourceId,int copy){
+  return BillingCore.sha("m19-verify|"+id+"|"+docCode+"|"+sourceType+"|"+sourceId+"|"+copy).substring(0,16).toUpperCase(Locale.ROOT);
+ }
+
+ /**
+  * The drawn letterhead of this facility (0-letterhead.html), from the same sources the screens use: the M29 facility profile
+  * (hospital name, address, telephone, e-mail, seal or logo) and the registered tax-number/authorisation settings when a
+  * facility_settings row exists for them. The approved template's free-text issuer name, tax identifier and address remain as
+  * fallback only, so a facility with a template but no profile (and every existing template) prints exactly as before; a value
+  * set nowhere is simply not printed. A failure to read the optional profile or settings never blocks an official copy.
+  */
+private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,Object> t){
+   var b=FacilityBranding.read(core.jdbc,a.cell(),a.facility());
+   String tName=txt(t.get("issuer_name")),tTax=txt(t.get("issuer_tax_id")),tAddr=txt(t.get("issuer_address"));
+   String alt=b.name()!=null&&tName!=null&&!b.name().equals(tName)?tName:null;
+   return new PrintRender.Letterhead(b.name()!=null?b.name():tName,alt,b.address()!=null?b.address():tAddr,b.phone(),b.email(),b.taxNumber()!=null?b.taxNumber():tTax,b.authorisationNumber(),txt(t.get("series_label")),b.emblem());
+  }
+ private static String txt(Object o){if(o==null)return null;String s=String.valueOf(o).strip();return s.isEmpty()?null:s;}
  private Map<String,Object> store(Cmd c,OperationWorkflow.Actor a,String docCode,String sourceType,UUID sourceId,String locale,Map<String,Object> t,Map<String,Object> snapshot,
    Timestamp from,Timestamp until,int digits,String currency){
   Long prior=core.jdbc.queryForObject("SELECT GREATEST(count(*)+(SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE ?='P11' AND cell_id=? AND facility_id=? AND entity_type='RECEIPT' AND entity_id=? AND action='PRINTED'),COALESCE(max(copy_no),0)) "+
@@ -891,15 +942,21 @@ public class BillingPrintService {
   int copy=(int)(prior==null?0:prior)+1;
   UUID id=UUID.randomUUID();
   // The hospital's own name for each currency (governed setting, M19 currency_display_names), in the language of this print; the ISO code otherwise.
-  Map<String,String> names=PrintRender.currencyNames(org.medicuria.operations.FacilitySettings.stored(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names"),locale);
-  String html=PrintRender.html(docCode,locale,t,snapshot,copy,digits,currency,names);
+  boolean bi="bi".equals(locale);
+  String primary=bi?("en".equals(str(t.get("locale")))?"en":"fr"):locale;
+  String dbLocale=bi?primary:locale;
+  Map<String,String> names=PrintRender.currencyNames(org.medicuria.operations.FacilitySettings.stored(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names"),primary);
+  Map<String,Object> other=bi?templateRow(a,docCode,"fr".equals(primary)?"en":"fr").orElse(Map.of()):Map.of();
+  String vcode=printedCode(id,docCode,sourceType,sourceId,copy);
+  String html=PrintRender.html(docCode,locale,t,snapshot,copy,digits,currency,names,letterhead(a,t),new PrintRender.Verification(id.toString(),vcode),other,bi);
   String digest=BillingCore.sha(html);
   core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,official,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
-   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,locale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,dbLocale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());
   core.event(c,"PRINT_DOCUMENT",id,"GENERATED",null,null,null,Map.of("docCode",docCode,"copyNo",copy,"official",official,"digest",digest));
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("documentId",id.toString());out.put("docCode",docCode);out.put("locale",locale);out.put("copyNo",copy);out.put("duplicate",copy>1);out.put("official",official);
-  out.put("contentDigest",digest);out.put("html",html);
+  out.put("contentDigest",digest);out.put("verificationCode",vcode);out.put("pages",PrintRender.approxPages(docCode,snapshot));if(bi)out.put("bilingual",true);
+  out.put("html",html);
   return out;
  }
 
@@ -950,6 +1007,13 @@ public class BillingPrintService {
    put("payee","Payee","Bénéficiaire");put("expenseAccount","Expense account","Compte de charge");put("accounts","Accounts","Comptes");put("accountCode","Account code","Code du compte");
    put("accountType","Account type","Type de compte");put("debit","Debit","Débit");put("credit","Credit","Crédit");put("balanced","Balanced","Équilibrée");put("unbalanced","NOT BALANCED","NON ÉQUILIBRÉE");
    put("statementDue","Due on listed invoices","Dû sur les factures listées");put("date","Date","Date");put("confirmed","Confirmed","Confirmé");put("disputeOpen","Dispute open","Litige ouvert");
+    // Universal letterhead and footer (drawn 0-letterhead.html). The confidentiality lines are the drawn wording.
+    put("authorisation","Licence","Autorisation");put("telephone","Telephone","Téléphone");put("email","Email","E-mail");
+    put("confidential","Confidential: protected medical information.","Confidentiel : informations médicales protégées.");
+    put("scanVerify","Scan to verify","Scannez pour vérifier");put("verificationCode","Verification code","Code de vérification");
+    put("documentNo","Document number","Numéro du document");put("copyNo","Copy","Exemplaire");
+    put("preparedBy","Prepared by","Établi par");put("signatureStamp","Signature and stamp","Signature et cachet");
+    put("nameSignDate","Name, signature, date","Nom, signature, date");put("printedBy","Printed by","Imprimé par");put("page","Page","Page");
   }
   private static void put(String k,String en,String fr){L.put(k,new String[]{en,fr});}
   static String esc(Object o){
@@ -971,23 +1035,93 @@ public class BillingPrintService {
    return out;
   }
   private static String shown(Map<String,String> names,Object code){String c=code==null?"":String.valueOf(code).trim();return names.getOrDefault(c,c);}
-  static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur){return html(code,loc,t,s,copy,dg,cur,Map.of());}
+  /** The drawn letterhead values of one copy; null means "not set", and an unset value is not printed. */
+   record Letterhead(String name,String altName,String address,String phone,String email,String taxId,String authorisation,String series,String emblem){
+    static Letterhead fromTemplate(Map<String,Object> t){
+     return new Letterhead(txt(t.get("issuer_name")),null,txt(t.get("issuer_address")),null,null,txt(t.get("issuer_tax_id")),null,txt(t.get("series_label")),null);
+    }
+   }
+   /** The document number and printed verification code of a stored copy (see printedCode). Absent on a bare render. */
+   record Verification(String documentId,String code){}
+   /** Wide ledger and statement documents print A4 landscape (@page below); every other copy prints A4 portrait. */
+   static final Set<String> WIDE=Set.of("DOC-M19-07","DOC-M19-13","DOC-M19-20","DOC-M19-23","DOC-M19-24","DOC-M19-25","DOC-M19-26","DOC-M19-27","DOC-M19-28","DOC-M19-29","DOC-M19-30");
+   private static final String[] ROW_KEYS={"lines","charges","invoices","payments","refunds","deposits","accounts","paymentsByTender","shifts","allocations","rows","totalsByCurrency","invoicesIssued","netByCurrency"};
+   /** Approximate printed pages from the snapshot's table rows (25 a portrait page, 18 a landscape page); always at least 1. The @page counters print the true numbers. */
+   static int approxPages(String code,Map<String,Object> s){
+    int rows=0;for(String k:ROW_KEYS)rows+=rows(s.get(k)).size();
+    int per=WIDE.contains(code)?18:25;
+    return Math.max(1,(rows+per-1)/per);
+   }
+   /** One drawn contact line (pin, telephone or envelope icon, then the value); nothing is drawn for an unset value. */
+   private static void contact(StringBuilder h,String kind,String value){
+    if(value==null)return;
+    String svg=switch(kind){
+     case "tel"->"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2\"/></svg>";
+     case "mail"->"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3 7 9 6 9-6\"/></svg>";
+     default->"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>";};
+    h.append("<span>").append(svg).append(esc(value)).append("</span>");
+   }
+   /** One language's legal notice and footer text from its template, when the template carries them. */
+   private static void footerSection(StringBuilder h,Map<String,Object> t,String lang){
+    if(t==null||t.get("template_id")==null&&t.get("footer_text")==null&&t.get("legal_notice_text")==null)return;
+    if(t.get("legal_notice_text")!=null)h.append("<p lang=\"").append(lang).append("\">").append(esc(t.get("legal_notice_text"))).append("</p>");
+    if(t.get("footer_text")!=null)h.append("<p lang=\"").append(lang).append("\">").append(esc(t.get("footer_text"))).append("</p>");
+   }
+   static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur){return html(code,loc,t,s,copy,dg,cur,Map.of());}
   static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur,Map<String,String> names){
-   int i="fr".equals(loc)?1:0;
+    return html(code,loc,t,s,copy,dg,cur,names,Letterhead.fromTemplate(t),null,Map.of(),"bi".equals(loc));
+   }
+   static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur,Map<String,String> names,Letterhead lh,Verification v,Map<String,Object> otherT,boolean bi){
+    String primary=bi?("en".equals(txt(t.get("locale")))?"en":"fr"):loc;
+    int i="fr".equals(primary)?1:0;
    cur=cur==null||cur.isEmpty()?cur:shown(names,cur);
-   java.util.function.Function<String,String> l=k->esc(L.get(k)[i]);
+   java.util.function.Function<String,String> l=k->esc(bi?(L.get(k)[0].equals(L.get(k)[1])?L.get(k)[0]:L.get(k)[1]+" · "+L.get(k)[0]):L.get(k)[i]);
    StringBuilder h=new StringBuilder();
-   h.append("<!doctype html><html lang=\"").append(loc).append("\"><head><meta charset=\"utf-8\"><title>").append(l.apply(code)).append("</title></head><body>");
+   h.append("<!doctype html><html lang=\"").append(primary).append("\"><head><meta charset=\"utf-8\"><title>").append(l.apply(code)).append("</title><style>");
+    h.append("body{font-family:Inter,Arial,sans-serif;color:#17202A;font-size:12px;line-height:1.5;margin:0}");
+    h.append("table{border-collapse:collapse}th,td{border:1px solid #D9E0E7;padding:4px 6px;text-align:left}");
+    h.append(".lh-head{display:flex;gap:18px;align-items:center}.lh-head img{width:92px;height:92px;flex:none;object-fit:contain}");
+    h.append(".lh-nm{flex:1;min-width:0}.lh-name{margin:0;font-size:23px;line-height:1.3;font-weight:700;color:#073656;text-transform:uppercase}");
+    h.append(".lh-alt{margin:0 0 4px;font-size:13px;font-weight:600;color:#073656}.lh-ids{margin:4px 0 0;font-size:11px;color:#52606D}");
+    h.append(".lh-ct{font-style:normal;font-size:11px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;text-align:right}");
+    h.append(".lh-ct span{display:flex;gap:6px;align-items:center;flex-direction:row-reverse}");
+    h.append(".lh-ct svg{width:13px;height:13px;flex:none;fill:none;stroke:#073656;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}");
+    h.append(".lh-rule{height:3px;background:#073656;position:relative;margin:6px 0 5px}.lh-rule:after{content:\"\";position:absolute;left:0;right:0;top:4px;height:1px;background:#073656}");
+    h.append(".lh-title{border:1px solid #073656;border-left:6px solid #073656;padding:8px 14px;margin:14px 0 10px}.lh-title h1{margin:0;font-size:21px;line-height:1.28;color:#073656}");
+    h.append(".lh-mark{text-align:center;font-size:44px;font-weight:700;line-height:1.2;color:#B42318;opacity:.14;transform:rotate(-24deg);pointer-events:none}");
+    h.append(".lh-signs{display:flex;gap:20px;margin:18px 0}.lh-signs div{flex:1;border:1px solid #D9E0E7;padding:8px 12px;height:92px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px}");
+    h.append(".lh-signs b{color:#073656}.lh-signs span{color:#52606D;border-top:1px solid #D9E0E7;padding-top:4px}");
+    h.append(".lh-foot{border-top:1px solid #073656;padding-top:9px;display:flex;gap:12px;align-items:flex-start;font-size:11px;color:#52606D}");
+    h.append(".lh-foot .lh-m{flex:1;min-width:0}.lh-foot b{color:#073656}.lh-pg{text-align:right;white-space:nowrap}.lh-pg b{font-size:12px}");
+    h.append(".lh-band{display:flex;justify-content:space-between;gap:12px;background:#073656;color:#fff;font-size:11px;padding:5px 12px;margin-top:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}");
+    h.append(WIDE.contains(code)?"@page{size:A4 landscape;margin:12mm;":"@page{size:A4;margin:12mm;");
+    h.append("@bottom-right{content:\"Page \" counter(page) \" / \" counter(pages);font-family:Inter,sans-serif;font-size:11px;color:#073656}}");
+    h.append("</style></head><body>");
    // a fixed element repeats on every printed page
    if(t.get("template_id")==null)h.append("<p data-not-official=\"true\" style=\"position:fixed;top:0;left:0;right:0;margin:0;padding:4px;border:2px solid #000;background:#fff;text-align:center;font-weight:bold\">").append(l.apply("notOfficial")).append("</p><div style=\"height:36px\"></div>");
    h.append("<article data-doc=\"").append(esc(code)).append("\" data-copy=\"").append(copy).append("\">");
    if(copy>1)h.append("<p><strong>").append(l.apply("duplicate")).append(" ").append(copy).append("</strong></p>");
-   h.append("<h1>").append(l.apply(code)).append("</h1>");
-   h.append("<section><h2>").append(l.apply("issuer")).append("</h2><p>").append(esc(t.get("issuer_name")==null?L.get("notOfficial")[i]:t.get("issuer_name"))).append("</p>");
-   if(t.get("issuer_tax_id")!=null)h.append("<p>").append(l.apply("taxId")).append(": ").append(esc(t.get("issuer_tax_id"))).append("</p>");
-   if(t.get("issuer_address")!=null)h.append("<p>").append(esc(t.get("issuer_address"))).append("</p>");
-   if(t.get("series_label")!=null)h.append("<p>").append(l.apply("series")).append(": ").append(esc(t.get("series_label"))).append("</p>");
-   h.append("</section>");
+   Letterhead lh1=lh==null?Letterhead.fromTemplate(t):lh;
+    if(copy>1)h.append("<div class=\"lh-mark\" aria-hidden=\"true\">").append(esc(L.get("duplicate")[1])).append("<br>").append(esc(L.get("duplicate")[0])).append("</div>");
+    h.append("<header class=\"lh-head\">");
+    if(lh1.emblem()!=null)h.append("<img src=\"").append(esc(lh1.emblem())).append("\" width=\"92\" height=\"92\" alt=\"\">");
+    h.append("<div class=\"lh-nm\">");
+    h.append("<p class=\"lh-name\">").append(esc(lh1.name()!=null?lh1.name():L.get("notOfficial")[i])).append("</p>");
+    if(lh1.altName()!=null)h.append("<p class=\"lh-alt\">").append(esc(lh1.altName())).append("</p>");
+    String taxPart=lh1.taxId()==null?null:"NIU : "+lh1.taxId();
+    String authPart=lh1.authorisation()==null?null:(bi?L.get("authorisation")[1]+" · "+L.get("authorisation")[0]:"fr".equals(primary)?L.get("authorisation")[1]:L.get("authorisation")[0])+" : "+lh1.authorisation();
+    String ids=taxPart==null?authPart:(authPart==null?taxPart:taxPart+" "+authPart);
+    if(ids!=null)h.append("<p class=\"lh-ids\">").append(esc(ids)).append("</p>");
+    if(lh1.series()!=null)h.append("<p class=\"lh-ids\">").append(l.apply("series")).append(": ").append(esc(lh1.series())).append("</p>");
+    h.append("</div><address class=\"lh-ct\">");
+    contact(h,"pin",lh1.address());contact(h,"tel",lh1.phone());contact(h,"mail",lh1.email());
+    h.append("</address></header><div class=\"lh-rule\" aria-hidden=\"true\"></div>");
+    h.append("<div class=\"lh-title\"><h1>").append(l.apply(code)).append("</h1></div>");
+   // Issuer identity, tax identifier, address and series now print in the letterhead above.
+   // (tax identifier prints in the letterhead ids line above)
+   // (address prints in the letterhead contacts above)
+   // (series prints in the letterhead above)
+    // (the former issuer section ended here)
    switch(code){
     case "P10"->{
      kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"issuedAt",s.get("issuedAt"));kv(h,l,"status",s.get("status"));
@@ -1226,8 +1360,19 @@ public class BillingPrintService {
      kv(h,l,"payerAllocated",money(s.get("payerAllocatedMinor"),dg,cur));kv(h,l,"statementDue",money(s.get("statementDueMinor"),dg,cur));h.append("</section>");
     }
    }
-   if(t.get("legal_notice_text")!=null)h.append("<section><p>").append(esc(t.get("legal_notice_text"))).append("</p></section>");
-   if(t.get("footer_text")!=null)h.append("<footer><p>").append(esc(t.get("footer_text"))).append("</p></footer>");
+   h.append("<section class=\"lh-signs\"><div><b>").append(l.apply("preparedBy")).append("</b><span>").append(l.apply("nameSignDate")).append("</span></div><div><b>").append(l.apply("signatureStamp")).append("</b><span>").append(l.apply("nameSignDate")).append("</span></div></section>");
+    h.append("<footer class=\"lh-foot\">");
+    if(v!=null)h.append("<div><b>").append(l.apply("scanVerify")).append("</b><br>").append(l.apply("documentNo")).append(": ").append(esc(v.documentId())).append("<br>").append(l.apply("verificationCode")).append(": ").append(esc(v.code())).append("<br>/verify?doc=").append(esc(v.documentId())).append("&amp;code=").append(esc(v.code())).append("</div>");
+    h.append("<div class=\"lh-m\">");
+    if(bi){Map<String,Object> enT="en".equals(primary)?t:otherT,frT="fr".equals(primary)?t:otherT;footerSection(h,enT,"en");footerSection(h,frT,"fr");}
+    else footerSection(h,t,primary);
+    if(bi)h.append("<p lang=\"en\">").append(esc(L.get("confidential")[0])).append("</p><p lang=\"fr\">").append(esc(L.get("confidential")[1])).append("</p>");
+    else h.append("<p>").append(l.apply("confidential")).append("</p>");
+    h.append("<p>").append(l.apply("printedBy")).append(" ").append(esc(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))).append(" · ").append(l.apply("copyNo")).append(" ").append(copy).append("</p>");
+    h.append("</div><div class=\"lh-pg\"><b>").append(l.apply("page")).append(" 1 / ").append(approxPages(code,s)).append("</b><br>Medicuria</div></footer>");
+    String bandName=lh1.name()==null?"":lh1.name()+(lh1.address()==null?"":" · "+lh1.address());
+    if(!bandName.isEmpty()||lh1.phone()!=null)h.append("<div class=\"lh-band\"><span>").append(esc(bandName)).append("</span><span>").append(esc(lh1.phone()==null?"":lh1.phone())).append("</span></div>");
+   // (legal notice and footer text now print in the drawn footer above, per language)
    h.append("</article></body></html>");
    return h.toString();
   }

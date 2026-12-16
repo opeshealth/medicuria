@@ -21,12 +21,23 @@ public class DispenseService {
  public record OrderFeed(UUID patientRef,String patientLabel,long orderVersion,String productCode,String quantity,String unit,String unitSystem,String unitCode,String priority,String status,UUID sourceEventId){}
  public record NewSubstitution(String substituteProductCode,String reason){}
  public record Decide(boolean approve){}
- public record Reserve(UUID orderRef,String productCode,String quantity,String unit,String locationCode,UUID substitutionId){}
+ public record Reserve(UUID orderRef,String productCode,String quantity,String unit,String locationCode,UUID substitutionId,String partialReasonCode){
+  public Reserve(UUID orderRef,String productCode,String quantity,String unit,String locationCode,UUID substitutionId){this(orderRef,productCode,quantity,unit,locationCode,substitutionId,null);}
+ }
+ public record AskDoctor(String reasonCode,String message,UUID dispenseId){}
+ public record ReplyQuestion(String reply){}
+ public record HoldOrder(String reason,UUID dispenseId){}
+ public record ReleaseHold(String reason){}
+ public record SaveNote(String note){}
+ public record ReviewDecision(String decision,String note,UUID dispenseId){}
  public record Prepare(List<String> checks){}
  public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){}
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
 
   private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
+ /** The drawn give-less reasons (5-pharmacy.html: low stock, patient asked for part, doctor changed it, allergy doctor asked), as codes. */
+ private static final Set<String> PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
+ private static final Set<String> REVIEW_DECISIONS=Set.of("AUTHORIZE","HOLD","CANCEL","ASK");
  // The shapes M08 accepts for a Quantity (contract section 3). The code is capped at the width of the M13 unit column.
  private static final java.util.regex.Pattern UNIT_SYSTEM=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),UNIT_CODE=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-/%{}\\[\\]]{0,19}$");
  private final Db db;
@@ -139,9 +150,13 @@ public class DispenseService {
    if(!Objects.equals(rule.get("unit"),b.unit()))throw new Violation("unit_mismatch");
    if(q.compareTo(new BigDecimal((String)rule.get("maxDispenseQuantity")))>0)throw new Violation("dispense_limit_exceeded");
    BigDecimal used=db.jdbc.queryForObject("SELECT coalesce(sum(quantity),0) FROM "+S+"dispenses WHERE order_ref=? AND status NOT IN ('DENIED','RESERVATION_RELEASED')",BigDecimal.class,b.orderRef());
+   if(!db.rows("SELECT 1 FROM "+S+"order_holds WHERE order_ref=? AND status='ACTIVE'",b.orderRef()).isEmpty())throw new Violation("order_on_hold");
    if(used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))>0)throw new Violation("order_quantity_exceeded");
+   boolean partial=used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))<0;
+   String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
+   if(partial){if(partialReason==null)throw new Violation("partial_reason_required");if(!PARTIAL_REASONS.contains(partialReason))throw new Violation("invalid_code");}
    var fefo=db.rows("SELECT s.batch_id,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
-    "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
+    "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
    if(fefo.isEmpty())throw new Violation("no_eligible_stock");
    BigDecimal available=new BigDecimal(fefo.getFirst().get("available").toString());
    UUID batch=Db.uuid(fefo.getFirst().get("batchId"));
@@ -149,8 +164,8 @@ public class DispenseService {
    UUID id=UUID.randomUUID();
    UUID patient=Db.uuid(o.get("patientRef"));
    String digest=Db.sha(String.join("|",id.toString(),b.orderRef().toString(),Long.toString(orderVersion),patient.toString(),product,batch.toString(),q.toPlainString(),b.unit()));
-   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,reservation_digest,status,reserved_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?)",
-    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),digest,a.id());
+   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,reservation_digest,status,reserved_by,partial_reason_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?)",
+    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),digest,a.id(),partial?partialReason:null);
    ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
    db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",m("orderVersion",orderVersion));
    return new Reply(201,m("dispenseId",id,"batchId",batch,"status","RESERVED","reservationDigest",digest));
@@ -406,11 +421,144 @@ public class DispenseService {
  }
 
  // ------------------------------------------------------------------- reads
+ // ------------------------------------------------------------------- order care: questions, holds, notes, review decisions (drawn pages)
+ private Map<String,Object> orderLocked(UUID order){return db.one("SELECT order_ref,patient_ref,status FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);}
+ private void dispenseBelongs(UUID order,UUID dispense){
+  if(dispense==null)return;
+  Map<String,Object> d=db.one("SELECT order_ref FROM "+S+"dispenses WHERE dispense_id=?",dispense);
+  if(!order.equals(Db.uuid(d.get("orderRef"))))throw new Violation("dispense_order_mismatch");
+ }
+ public Reply askDoctor(Actor a,UUID key,UUID order,AskDoctor b){
+  a.require(Perm.DISPENSE);
+  String reason=Domain.code(b.reasonCode(),"invalid_code");Domain.text(b.message(),3,1000,"invalid_text");
+  return db.command(a,key,"order.ask",List.of(order,b),()->{
+   Map<String,Object> o=orderLocked(order);
+   if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
+   dispenseBelongs(order,b.dispenseId());
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"order_questions(question_id,cell_id,facility_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by) VALUES (?,?,?,?,?,?,?,?, 'OPEN',?)",
+    id,a.cell(),a.facility(),order,b.dispenseId(),Db.uuid(o.get("patientRef")),reason,b.message().strip(),a.id());
+   db.audit(a,key,"ORDER_QUESTION",id,"ASKED",null,"OPEN",m("reasonCode",reason,"dispenseId",b.dispenseId()==null?"":b.dispenseId().toString()));
+   return new Reply(201,m("questionId",id,"orderRef",order,"status","OPEN"));
+  });
+ }
+ /** The prescriber's reply, recorded by the prescribing service (FEED permission, not a browser route). The pharmacist reads it on the order. */
+ public Reply replyQuestion(Actor a,UUID key,UUID id,ReplyQuestion b){
+  a.require(Perm.FEED);
+  Domain.text(b.reply(),3,1000,"invalid_text");
+  return db.command(a,key,"order.reply",List.of(id,b),()->{
+   Map<String,Object> q=db.one("SELECT status FROM "+S+"order_questions WHERE question_id=? FOR UPDATE",id);
+   if(!"OPEN".equals(q.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"order_questions SET status='REPLIED',reply_text=?,replied_by=?,replied_at=?,row_version=row_version+1 WHERE question_id=?",b.reply().strip(),a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"ORDER_QUESTION",id,"REPLIED","OPEN","REPLIED",m());
+   return new Reply(200,m("questionId",id,"status","REPLIED"));
+  });
+ }
+ public List<Map<String,Object>> questionsOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=?",order);
+   return db.rows("SELECT question_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 100",order);});
+ }
+ public Reply putHold(Actor a,UUID key,UUID order,HoldOrder b){
+  a.require(Perm.DISPENSE);
+  Domain.text(b.reason(),3,400,"invalid_text");
+  return db.command(a,key,"order.hold",List.of(order,b),()->{
+   orderLocked(order);dispenseBelongs(order,b.dispenseId());
+   if(!db.rows("SELECT 1 FROM "+S+"order_holds WHERE order_ref=? AND status='ACTIVE' FOR UPDATE",order).isEmpty())throw new Violation("order_already_on_hold");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"order_holds(hold_id,cell_id,facility_id,order_ref,dispense_id,reason,status,held_by) VALUES (?,?,?,?,?,?, 'ACTIVE',?)",
+    id,a.cell(),a.facility(),order,b.dispenseId(),b.reason().strip(),a.id());
+   db.audit(a,key,"ORDER_HOLD",id,"HELD",null,"ACTIVE",m("dispenseId",b.dispenseId()==null?"":b.dispenseId().toString()));
+   return new Reply(201,m("holdId",id,"orderRef",order,"status","ACTIVE"));
+  });
+ }
+ public Reply releaseHold(Actor a,UUID key,UUID id,ReleaseHold b){
+  a.require(Perm.DISPENSE);
+  String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,400,"invalid_text");
+  return db.command(a,key,"order.hold.release",List.of(id,b),()->{
+   Map<String,Object> h=db.one("SELECT status,order_ref FROM "+S+"order_holds WHERE hold_id=? FOR UPDATE",id);
+   if(!"ACTIVE".equals(h.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"order_holds SET status='RELEASED',released_by=?,released_at=?,release_reason=?,row_version=row_version+1 WHERE hold_id=?",a.id(),db.ts(db.now()),reason,id);
+   db.audit(a,key,"ORDER_HOLD",id,"RELEASED","ACTIVE","RELEASED",m());
+   return new Reply(200,m("holdId",id,"orderRef",h.get("orderRef"),"status","RELEASED"));
+  });
+ }
+ public List<Map<String,Object>> holdsOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=?",order);
+   return db.rows("SELECT hold_id,order_ref,dispense_id,reason,status,held_by,held_at,released_by,released_at,release_reason FROM "+S+"order_holds WHERE order_ref=? ORDER BY held_at DESC LIMIT 100",order);});
+ }
+ /** A pharmacist note on the order, append only: notes are never edited or deleted (V011 trigger). */
+ public Reply saveNote(Actor a,UUID key,UUID order,SaveNote b){
+  a.require(Perm.DISPENSE);
+  Domain.text(b.note(),1,1000,"invalid_text");
+  return db.command(a,key,"order.note",List.of(order,b),()->{
+   Map<String,Object> o=orderLocked(order);
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"order_notes(note_id,cell_id,facility_id,order_ref,patient_ref,note,recorded_by) VALUES (?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),order,Db.uuid(o.get("patientRef")),b.note().strip(),a.id());
+   db.audit(a,key,"ORDER_NOTE",id,"SAVED",null,"SAVED",m());
+   return new Reply(201,m("noteId",id,"orderRef",order,"recordedAt",db.now().toString()));
+  });
+ }
+ public List<Map<String,Object>> notesOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=?",order);
+   return db.rows("SELECT note_id,order_ref,patient_ref,note,recorded_by,recorded_at FROM "+S+"order_notes WHERE order_ref=? ORDER BY recorded_at DESC LIMIT 100",order);});
+ }
+ /**
+  * The drawn Medication Review decision. AUTHORIZE records the pharmacist's review (the release consumption itself stays the second-check
+  * step in the dispense drawer); HOLD also puts the order on hold; CANCEL releases a releasable reservation; ASK also asks the prescriber.
+  * A note is required for every decision except AUTHORIZE, as drawn.
+  */
+ public Reply reviewDecision(Actor a,UUID key,UUID order,ReviewDecision b){
+  a.require(Perm.DISPENSE);
+  if(b.decision()==null||!REVIEW_DECISIONS.contains(b.decision()))throw new Violation("invalid_code");
+  String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,1000,"invalid_text");
+  if(!"AUTHORIZE".equals(b.decision()))Domain.text(note,3,1000,"invalid_text");
+  return db.command(a,key,"order.review",List.of(order,b),()->{
+   Map<String,Object> o=orderLocked(order);dispenseBelongs(order,b.dispenseId());
+   UUID review=UUID.randomUUID();
+   if("HOLD".equals(b.decision())){
+    if(!db.rows("SELECT 1 FROM "+S+"order_holds WHERE order_ref=? AND status='ACTIVE' FOR UPDATE",order).isEmpty())throw new Violation("order_already_on_hold");
+    db.jdbc.update("INSERT INTO "+S+"order_holds(hold_id,cell_id,facility_id,order_ref,dispense_id,reason,status,held_by) VALUES (?,?,?,?,?,?, 'ACTIVE',?)",
+     UUID.randomUUID(),a.cell(),a.facility(),order,b.dispenseId(),note,a.id());
+   }else if("CANCEL".equals(b.decision())&&b.dispenseId()!=null){
+    Map<String,Object> d=lock(b.dispenseId());
+    if(!RELEASABLE.contains((String)d.get("status")))throw new Violation("invalid_transition");
+    db.jdbc.update("UPDATE "+S+"release_tickets SET status='EXPIRED' WHERE dispense_id=? AND status='ISSUED'",b.dispenseId());
+    unreserve(a,d);move(b.dispenseId(),"RESERVATION_RELEASED");
+   }else if("ASK".equals(b.decision())){
+    db.jdbc.update("INSERT INTO "+S+"order_questions(question_id,cell_id,facility_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by) VALUES (?,?,?,?,?,?,?,?, 'OPEN',?)",
+     UUID.randomUUID(),a.cell(),a.facility(),order,b.dispenseId(),Db.uuid(o.get("patientRef")),"REVIEW",note,a.id());
+   }
+   db.jdbc.update("INSERT INTO "+S+"medication_review_decisions(review_id,cell_id,facility_id,order_ref,dispense_id,decision,note,decided_by) VALUES (?,?,?,?,?,?,?,?)",
+    review,a.cell(),a.facility(),order,b.dispenseId(),b.decision(),note,a.id());
+   db.audit(a,key,"ORDER_REVIEW",review,b.decision(),null,b.decision(),m("dispenseId",b.dispenseId()==null?"":b.dispenseId().toString()));
+   return new Reply(200,m("reviewId",review,"orderRef",order,"decision",b.decision(),"status",b.decision()));
+  });
+ }
+ public List<Map<String,Object>> reviewsOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=?",order);
+   return db.rows("SELECT review_id,order_ref,dispense_id,decision,note,decided_by,decided_at FROM "+S+"medication_review_decisions WHERE order_ref=? ORDER BY decided_at DESC LIMIT 100",order);});
+ }
+ /** Releases whose promised time (the issued ticket expiry) has passed while the dispense still waits for its second check. */
+ public List<Map<String,Object>> overdueReleases(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.patient_ref,d.product_code,d.quantity,d.unit,d.status,d.status_changed_at,t.expires_at AS promised_at,t.ticket_id FROM "+S+"dispenses d JOIN "+S+"release_tickets t ON t.cell_id=d.cell_id AND t.facility_id=d.facility_id AND t.dispense_id=d.dispense_id AND t.status='ISSUED' WHERE d.status IN ('RELEASE_REQUESTED','PREPARED') AND t.expires_at<=? ORDER BY t.expires_at LIMIT 200",db.ts(db.now())));
+ }
+
  public List<Map<String,Object>> queue(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
    "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
-   "latest.status AS latest_dispense_status,latest.dispense_id AS latest_dispense_id "+
+   "latest.status AS latest_dispense_status,latest.dispense_id AS latest_dispense_id,"+
+   "(SELECT h.hold_id FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_id,"+
+   "(SELECT h.status FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_status,"+
+   "(SELECT h.reason FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_reason,"+
+   "(SELECT q.status FROM "+S+"order_questions q WHERE q.cell_id=o.cell_id AND q.facility_id=o.facility_id AND q.order_ref=o.order_ref ORDER BY q.asked_at DESC LIMIT 1) AS question_status,"+
+   "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision "+
    "FROM "+S+"order_feed o LEFT JOIN LATERAL (SELECT d.status,d.dispense_id FROM "+S+"dispenses d "+
    "WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
    "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));
@@ -439,10 +587,15 @@ public class DispenseService {
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
    out.put("tickets",db.rows("SELECT ticket_id,safety_revision,order_version,expires_at,status,issued_at FROM "+S+"release_tickets WHERE dispense_id=? ORDER BY issued_at DESC",id));
    out.put("decision",db.rows("SELECT outcome,safety_revision,denial_code,recorded_by,recorded_at FROM "+S+"release_decisions WHERE dispense_id=?",id));
    out.put("handover",db.rows("SELECT source,recipient_ref,recipient_check_code,quantity,witness_id,actor_id,occurred_at FROM "+S+"handovers WHERE dispense_id=?",id));
+   UUID orderRef=Db.uuid(out.get("orderRef"));
+   out.put("holds",db.rows("SELECT hold_id,reason,status,held_by,held_at,released_by,released_at,release_reason FROM "+S+"order_holds WHERE order_ref=? ORDER BY held_at DESC LIMIT 20",orderRef));
+   out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",orderRef));
+   out.put("notes",db.rows("SELECT note_id,note,recorded_by,recorded_at FROM "+S+"order_notes WHERE order_ref=? ORDER BY recorded_at DESC LIMIT 20",orderRef));
+   out.put("reviews",db.rows("SELECT review_id,decision,note,decided_by,decided_at FROM "+S+"medication_review_decisions WHERE order_ref=? ORDER BY decided_at DESC LIMIT 20",orderRef));
    return out;
   });
  }

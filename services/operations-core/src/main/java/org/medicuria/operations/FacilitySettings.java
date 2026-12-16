@@ -78,7 +78,25 @@ public final class FacilitySettings {
    SettingSpec.number("cold_chain_min_celsius","Cold room lowest permitted temperature (°C)","Température la plus basse admise en chambre froide (°C)",2,-10,10),
    SettingSpec.number("cold_chain_max_celsius","Cold room highest permitted temperature (°C)","Température la plus haute admise en chambre froide (°C)",8,0,15),
    SettingSpec.number("cold_chain_freezer_celsius","Freezer must be at or below this temperature (°C)","Le congélateur doit être à cette température ou en dessous (°C)",-20,-40,0),
-   SettingSpec.number("donation_min_shelf_life_days","Minimum shelf life left when a donation is accepted (days)","Durée de vie restante minimale pour accepter un don (jours)",365,0,3650)));
+   SettingSpec.number("donation_min_shelf_life_days","Minimum shelf life left when a donation is accepted (days)","Durée de vie restante minimale pour accepter un don (jours)",365,0,3650),
+   // Receiving (drawn stock office): goods go to intake quarantine until inspected when the hospital keeps the check;
+   // short-dated deliveries inside the minimum shelf life need a reason and a second person's approval.
+   SettingSpec.number("receipt_quarantine_on_receipt","Received goods wait in intake quarantine until inspected (1 = yes, 0 = no: accepted lots go straight to their bin)","Les marchandises reçues attendent en quarantaine d'entrée jusqu'à inspection (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("receipt_min_shelf_life_days","Minimum shelf life left a delivery may arrive with without a reason and a second approval (days)","Durée de vie restante minimale à la livraison sans motif ni seconde approbation (jours)",90,0,3650),
+   // Cycle counting (drawn stock office): how often each ABC class is counted, and the variance that orders a recount.
+   SettingSpec.number("count_frequency_a_days","Count A-class items at least every this many days","Compter les articles de classe A au moins tous les 30 jours par défaut",30,1,366),
+   SettingSpec.number("count_frequency_b_days","Count B-class items at least every this many days","Compter les articles de classe B au moins tous les 90 jours par défaut",90,1,366),
+   SettingSpec.number("count_frequency_c_days","Count C-class items at least every this many days","Compter les articles de classe C au moins tous les 180 jours par défaut",180,1,730),
+   SettingSpec.number("recount_variance_percent","Count variance (percent) above which a recount is ordered","Écart de comptage (pour cent) au-delà duquel un recomptage est ordonné",2,0,100),
+    // Department stock requests (drawn stock office rules): whether the head of department approves a
+    // request before the stock office sees it, whether the stock office approves it at all, and whether
+    // the person who issued the stock may also confirm its receipt. Stamped on each request at submit.
+    SettingSpec.number("request_head_approval_required","Department head approves a stock request before the stock office sees it (1 = yes, 0 = no)",
+     "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
+    SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
+     "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+    SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
+     "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1)));
   m.put("M23",List.of(
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
