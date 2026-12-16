@@ -52,6 +52,9 @@ ALTER TABLE medicuria_operations.stock_movements
  ADD COLUMN cost_centre varchar(160);
 
 -- ---------------------------------------------------------------- receiving: checks and intake quarantine
+ALTER TABLE medicuria_operations.procurement_receipt_lines
+ ADD CONSTRAINT procurement_receipt_lines_scope_uq UNIQUE(cell_id,facility_id,receipt_id,line_no);
+
 CREATE TABLE medicuria_operations.stock_intake_holds(
  hold_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL, facility_id uuid NOT NULL,
