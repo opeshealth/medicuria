@@ -13,17 +13,18 @@ import {decimalsFromCurrencyList,type DecimalsMap} from "../../../lib/billing-an
 import {facilityDay} from "../../../lib/facility-format";
 
 export type Lang="en"|"fr";
-export type Job="cashier"|"billing"|"finance";
+export type Job="cashier"|"billing"|"insurance"|"finance";
 export type Row=Record<string,unknown>;
 export type Statuses=Record<string,string|undefined>|undefined;
 export type Who={name:string|null;job:string|null;department:string|null};
 
 /**
- * Which drawn home a confirmed role or job opens (ShellState.roleProfile). The cashier, the billing and insurance officer and the finance
+ * Which drawn home a confirmed role or job opens (ShellState.roleProfile). The cashier, the billing officer, the insurance officer and the finance
  * manager share the billing work area (M19/M20); an unknown profile keeps the existing billing board. Chooses a page, grants nothing.
  */
 const JOBS:Record<string,Job>={"JOB-CASHIER":"cashier",R25:"cashier",cashier:"cashier",
  "JOB-BILLINGANDINSURANCEOFFICER":"billing",R26:"billing",billing:"billing",billingconfigmaker:"billing",
+ "JOB-INSURANCEOFFICER":"insurance",R27:"insurance",insuranceclerk:"insurance",claimsofficer:"insurance",
  "JOB-FINANCEMANAGER":"finance",R54:"finance",financemaker:"finance",financechecker:"finance",billingapprover:"finance",billingsupervisor:"finance"};
 export function financeJobFor(profile:string|null|undefined):Job|null{return typeof profile==="string"&&Object.hasOwn(JOBS,profile)?JOBS[profile]:null;}
 
@@ -47,7 +48,9 @@ const SOURCES:Record<Job,Source[]>={
  cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("shifts","shifts"),
   B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:100}),
-  B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100}),INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
+  B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100})],
+ insurance:[B("currencies","config/currencies"),B("settings","settings"),
+  INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
  finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),
   B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
   B("trial","ledger/trial-balance"),B("disputes","disputes"),B("tariffs","config/tariff-prices"),B("serviceTariffs","config/service-tariffs"),
@@ -137,7 +140,7 @@ export const initials=(n:string)=>n.split(/\s+/).filter(Boolean).map(w=>w[0]).sl
 export const TEXT={
  en:{welcome:"Welcome back,",myWork:"My work",actions:"Page actions",figures:"Figures",viewAll:"View all",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
   retry:"Try again",allDone:"All done",nothingFollow:"Nothing to follow up",nothingYet:"Nothing yet",notYet:"Not available yet",
-  cashier:"Cashier",cashierDept:"Cashier and billing",billingOfficer:"Billing and insurance",finance:"Finance",
+  cashier:"Cashier",cashierDept:"Cashier and billing",billingOfficer:"Billing",insuranceOfficer:"Insurance",finance:"Finance",
   takeNext:"Take next payment",findPayment:"Find payment",resumePayment:"Resume payment",attendClaim:"Attend next claim",findAccount:"Find account",resumeClaim:"Resume claim",
   decideNext:"Decide next request",findDocument:"Find document",resumeRec:"Resume reconciliation",resumeSoon:"Not available yet: resuming where you stopped is to be built.",
   waitingToPay:"Waiting to pay",bills:"{n} bills",receivedToday:"Received today",receipts:"{n} receipts",toCollect:"To collect",fromPatients:"from {n} patients",
@@ -161,7 +164,7 @@ export const TEXT={
   nEmergency:"{n} emergency",emergency:"Emergency",emergencyWaiting:"{n} emergency patients waiting",emergencyWaitingOne:"1 emergency patient waiting",treatFirst:"Treat first, pay after"},
  fr:{welcome:"Bon retour,",myWork:"Mon travail",actions:"Actions de la page",figures:"Chiffres",viewAll:"Tout voir",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   retry:"Réessayer",allDone:"Tout est fait",nothingFollow:"Rien à suivre",nothingYet:"Rien pour l’instant",notYet:"Pas encore disponible",
-  cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation et assurance",finance:"Finances",
+  cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation",insuranceOfficer:"Assurance",finance:"Finances",
   takeNext:"Encaisser le suivant",findPayment:"Trouver un paiement",resumePayment:"Reprendre le paiement",attendClaim:"Traiter la demande suivante",findAccount:"Trouver un compte",resumeClaim:"Reprendre la demande",
   decideNext:"Décider la demande suivante",findDocument:"Trouver un document",resumeRec:"Reprendre le rapprochement",resumeSoon:"Pas encore disponible : reprendre là où vous vous êtes arrêté est à construire.",
   waitingToPay:"En attente de paiement",bills:"{n} factures",receivedToday:"Encaissé aujourd’hui",receipts:"{n} reçus",toCollect:"À encaisser",fromPatients:"de {n} patients",

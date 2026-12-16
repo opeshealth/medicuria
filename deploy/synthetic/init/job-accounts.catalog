@@ -8,7 +8,8 @@
 # small hospital's radiologist can scan (ultrasound) and report; a report is still verified by a second person (imaging service refuses self-verify).
 jobaccessadministrator|Access administrator|identityreviewer;
 jobanaesthetist|Anaesthetist|anaesthetist;
-jobbillingandinsuranceofficer|Billing and insurance officer|billingsupervisor,billingconfigmaker,insuranceclerk,claimsadjudicator,payeradmin,claimsofficer,billing;adjudicationchecker,claimsreviewer
+jobbillingandinsuranceofficer|Billing officer|billingsupervisor,billingconfigmaker,billing;
+jobinsuranceofficer|Insurance officer|insuranceclerk,claimsadjudicator,payeradmin,claimsofficer;adjudicationchecker,claimsreviewer
 jobbiomedicalandfacilitiestechnician|Biomedical and facilities technician|biomedtech,iomtenrolment,devicetech,facilities,assetofficer;assetmanager,iomtreviewer,deviceapprover
 jobbloodbankscientist|Blood bank scientist|bloodtech,bloodbanktech;bloodscreenreviewer,bloodbankreview
 jobcashier|Cashier|cashier;

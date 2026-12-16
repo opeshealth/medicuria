@@ -8,7 +8,7 @@ import fs from "node:fs";
 const NAV="apps/web/lib/app-shell/role-nav.json",JOBNAV="apps/web/lib/app-shell/job-nav.json",CARDS="apps/web/lib/job-cards.json",CATALOG="deploy/synthetic/init/job-accounts.catalog";
 // French name, and the member card the job takes its home, dashboard, icon and sign-in tab from (default: the first member card).
 const JOBS={
- jobaccessadministrator:["Administrateur des accès"],jobanaesthetist:["Anesthésiste"],jobbillingandinsuranceofficer:["Agent de facturation et d’assurance"],
+ jobaccessadministrator:["Administrateur des accès"],jobanaesthetist:["Anesthésiste"],jobbillingandinsuranceofficer:["Agent de facturation"],jobinsuranceofficer:["Agent d’assurance","insurance-clerk"],
  jobbiomedicalandfacilitiestechnician:["Technicien biomédical et des installations"],jobbloodbankscientist:["Technicien de la banque de sang"],jobcashier:["Caissier ou caissière"],
  jobdietitian:["Diététicien ou diététicienne"],jobdoctor:["Médecin","doctor"],jobdriverambulancecrew:["Chauffeur ou ambulancier"],jobfinancemanager:["Responsable financier","billing-approver"],
  jobgateattendant:["Agent de portail"],jobhrofficer:["Agent des ressources humaines","hr-officer"],jobhospitaldirector:["Directeur de l’hôpital","hospital-director"],

@@ -1852,18 +1852,6 @@
      ]
     },
     {
-     "en": "Payers and claims",
-     "fr": "Payeurs et demandes",
-     "ids": [
-      "M20-S01",
-      "M20-S02",
-      "M20-S03",
-      "M20-S04",
-      "M20-S05",
-      "M20-S06"
-     ]
-    },
-    {
      "en": "Procurement & payroll matching",
      "fr": "Rapprochement achats et paie",
      "ids": [
@@ -5343,8 +5331,8 @@
     "icon": "House"
    },
    "place": {
-    "en": "Billing and insurance",
-    "fr": "Facturation et assurance"
+    "en": "Billing",
+    "fr": "Facturation"
    },
    "help": false,
    "sections": [
@@ -5382,40 +5370,6 @@
        "icon": "Tags",
        "href": "/workforce/billing/billing-account?tab=prices",
        "area": "M19"
-      }
-     ]
-    },
-    {
-     "en": "Insurance",
-     "fr": "Assurance",
-     "items": [
-      {
-       "en": "Cover & permission",
-       "fr": "Couverture et accord",
-       "icon": "ShieldCheck",
-       "ids": [
-        "M20-S01",
-        "M20-S02",
-        "M20-S03"
-       ]
-      },
-      {
-       "en": "Claims",
-       "fr": "Demandes de remboursement",
-       "icon": "FileBadge",
-       "ids": [
-        "M20-S04",
-        "M20-S05",
-        "M20-S06"
-       ]
-      },
-      {
-       "en": "Insurers & rules",
-       "fr": "Assureurs et règles",
-       "icon": "Building2",
-       "ids": [
-        "M20-S07"
-       ]
       },
       {
        "en": "Reports",

@@ -24,7 +24,7 @@ const PEOPLE = [
   ["nursechecker", "SYND-013", "Nursing Checker"], ["nurseplanner", "SYND-014", "Nurse Planner"], ["admissionapprover", "SYND-015", "Admission Approver"],
   ["wardclerk", "SYND-016", "Ward Clerk"], ["pharmtech", "SYND-017", "Pharmacy Technician"], ["dietitian", "SYND-018", "Dietitian"],
   // The hospital jobs (init/job-accounts.catalog): one staff record per job account, so the people who sign in by job have a name, a staff number and a shift.
-  ["jobaccessadministrator", "SYNK-001", "Access administrator"], ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing and insurance officer"],
+  ["jobaccessadministrator", "SYNK-001", "Access administrator"], ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing officer"],
   ["jobbiomedicalandfacilitiestechnician", "SYNK-004", "Biomedical and facilities technician"], ["jobbloodbankscientist", "SYNK-005", "Blood bank scientist"], ["jobcashier", "SYNK-006", "Cashier"],
   ["jobdietitian", "SYNK-007", "Dietitian"], ["jobdoctor", "SYNK-008", "Doctor"], ["jobdriverambulancecrew", "SYNK-009", "Driver / ambulance crew"],
   ["jobfinancemanager", "SYNK-010", "Finance manager"], ["jobgateattendant", "SYNK-011", "Gate attendant"], ["jobhrofficer", "SYNK-012", "HR officer"],
@@ -38,6 +38,7 @@ const PEOPLE = [
   ["jobtheatrenurse", "SYNK-034", "Theatre nurse"], ["jobtransportofficer", "SYNK-035", "Transport officer"], ["jobtriagenurse", "SYNK-036", "Triage nurse"],
   ["jobwardmanager", "SYNK-037", "Ward manager"], ["jobdoctor2", "SYNK-038", "Doctor Colleague"], ["joblaboratoryscientist2", "SYNK-039", "Laboratory scientist Colleague"],
   ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
+  ["jobinsuranceofficer", "SYNK-043", "Insurance officer"], ["jobinsuranceofficer2", "SYNK-044", "Insurance officer Head"],
 ].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "SYNTHETIC", family}));
 
 let failed = 0;

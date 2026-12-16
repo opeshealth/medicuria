@@ -8,8 +8,8 @@ Checks insurance eligibility, requests prior authorisation, prepares and submits
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Billing and insurance officer, Finance manager.
-- The department-head tick adds this module's approval powers for: Billing and insurance officer.
+- Jobs (approved job-roles mapping, 10 December): Insurance officer, Finance manager.
+- The department-head tick adds this module's approval powers for: Insurance officer.
 - Users named in the source architecture: Claims officer; payer liaison.
 - A person sees only the menu items, panels and records their job and assignment allow.
 

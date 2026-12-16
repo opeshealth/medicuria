@@ -272,6 +272,9 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // Without insurance switched on, its drawn items are not shown (a menu grants nothing).
  const noInsurance=drawnItems(sidebar(render({statuses:{M19:"available"},extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
  assert.ok(noInsurance.includes("Charges")&&!noInsurance.includes("Claims"),noInsurance.join());
+ // Owner decision, 16 Dec 2026: the billing officer has no claims work even when insurance is on; the insurance officer has it.
+ const billingRail=drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
+ assert.deepEqual(billingRail,["Patient accounts","Charges","Invoices","Price list","Reports","Help","Stock requests"]);
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());
@@ -309,7 +312,7 @@ test("top bar: lock-screen button (PIN screen lock, session-lock fallback), seal
 });
 // Added 2026-12-13 (side-by-side check against 1-cashier-billing-finance.html): under the hospital and its seal the bar shows the drawn line of each finance job.
 test("cashier, billing officer and finance manager bars: the hospital seal and name over the drawn line, in English and French",()=>{
- for(const [profile,en,fr] of [["R25","Cashier","Caisse"],["JOB-CASHIER","Cashier","Caisse"],["R26","Billing and insurance","Facturation et assurance"],["JOB-BILLINGANDINSURANCEOFFICER","Billing and insurance","Facturation et assurance"],["JOB-FINANCEMANAGER","Finance","Finances"]]){
+ for(const [profile,en,fr] of [["R25","Cashier","Caisse"],["JOB-CASHIER","Cashier","Caisse"],["R26","Billing","Facturation"],["JOB-BILLINGANDINSURANCEOFFICER","Billing","Facturation"],["JOB-FINANCEMANAGER","Finance","Finances"]]){
   for(const [language,line] of [["en",en],["fr",fr]]){
    const bar=render({language,statuses:allAvailable(),extra:{roleProfile:profile}}).match(/<header[\s\S]*?<\/header>/)[0];
    assert.match(bar,new RegExp('data-shell-place="true"><img class="placeSeal"[^>]*><span><strong>Synthetic facility</strong><span data-shell-department="true">'+line+'</span>'),profile+" "+language);

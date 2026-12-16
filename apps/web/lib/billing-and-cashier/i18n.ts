@@ -334,7 +334,7 @@ const en = {
  "dw.st.all": "All", "dw.st.draft": "Draft", "dw.st.submitted": "Submitted", "dw.st.approved": "Approved",
  "dw.st.picking": "Picking", "dw.st.issued": "Issued", "dw.st.part": "Part issued", "dw.st.received": "Received",
  "dw.st.rejected": "Rejected", "dw.st.cancelled": "Cancelled",
- "dw.jobC": "Cashier", "dw.jobB": "Billing and insurance", "dw.jobF": "Finance",
+ "dw.jobC": "Cashier", "dw.jobB": "Billing", "dw.jobF": "Finance",
 };
 const fr: Record<keyof typeof en, string> = {
  "app.title": "Facturation et caisse", 
@@ -670,7 +670,7 @@ const fr: Record<keyof typeof en, string> = {
  "dw.st.all": "Toutes", "dw.st.draft": "Brouillon", "dw.st.submitted": "Envoyée", "dw.st.approved": "Approuvée",
  "dw.st.picking": "En préparation", "dw.st.issued": "Délivrée", "dw.st.part": "Délivrée en partie", "dw.st.received": "Reçue",
  "dw.st.rejected": "Rejetée", "dw.st.cancelled": "Annulée",
- "dw.jobC": "Caisse", "dw.jobB": "Facturation et assurance", "dw.jobF": "Finances",
+ "dw.jobC": "Caisse", "dw.jobB": "Facturation", "dw.jobF": "Finances",
 };
 export type Key = keyof typeof en;
 export const dictionaries: Record<Lang, Record<string, string>> = { en, fr };

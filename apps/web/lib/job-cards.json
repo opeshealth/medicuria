@@ -44,8 +44,8 @@
   "persona": "jobbillingandinsuranceofficer",
   "area": "M19",
   "menu": "JOB-BILLINGANDINSURANCEOFFICER",
-  "en": "Billing and insurance officer",
-  "fr": "Agent de facturation et d’assurance",
+  "en": "Billing officer",
+  "fr": "Agent de facturation",
   "like": "accountant",
   "second": false
  },
@@ -54,9 +54,29 @@
   "persona": "jobbillingandinsuranceofficer2",
   "area": "M19",
   "menu": "JOB-BILLINGANDINSURANCEOFFICER",
-  "en": "Billing and insurance officer, department head",
-  "fr": "Agent de facturation et d’assurance, chef de service",
+  "en": "Billing officer, colleague",
+  "fr": "Agent de facturation, collègue",
   "like": "accountant",
+  "second": true
+ },
+ {
+  "id": "job-insuranceofficer",
+  "persona": "jobinsuranceofficer",
+  "area": "M20",
+  "menu": "JOB-INSURANCEOFFICER",
+  "en": "Insurance officer",
+  "fr": "Agent d’assurance",
+  "like": "insurance-clerk",
+  "second": false
+ },
+ {
+  "id": "job-insuranceofficer-2",
+  "persona": "jobinsuranceofficer2",
+  "area": "M20",
+  "menu": "JOB-INSURANCEOFFICER",
+  "en": "Insurance officer, department head",
+  "fr": "Agent d’assurance, chef de service",
+  "like": "insurance-clerk",
   "second": true
  },
  {
