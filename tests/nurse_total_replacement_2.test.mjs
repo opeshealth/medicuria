@@ -30,20 +30,14 @@ test("identity profile reads the registry only, shows no phone number and keeps 
  assert.match(s,/bff<\{items:Attr\[\]\}>\("registry","GET","attributes\/"\+id\)/);
  assert.doesNotMatch(s,/fields\.(phone|number|value)/,"the phone number itself is never shown");
  for(const w of ["Patient identity profile","Profil d’identité du patient","View history","Voir l’historique"])assert.ok(s.includes(w),w);
- assert.match(s,/<NotConnectedButton lang=\{lang\} icon=\{MoreVertical\} ariaLabel=\{t\.more\}/);
+ assert.match(s,/data-more-attrs/);assert.match(s,/PatientAttributesPanel/,"More opens the real attribute-correction panel");
 });
 
-test("stock requests: M22 records through the proxy, command id kept for retries, unbuilt states on, saying they are not connected",()=>{
+test("stock requests: the nurse page is the shared department client (DEPT_REQUEST) with real states",()=>{
  const s=read("apps/web/components/nursing/NurseStockRequests.tsx");
- assert.match(s,/const API="\/api\/operations\/proxy\/";/);
- assert.match(s,/recordType:"STOCK_REQUEST",fields,commandId:s0\.commandId/);
- assert.match(s,/if\(s0\?\.done\)\{ok\+\+;continue;\}/,"a line already sent is never sent again");
- assert.match(s,/action:"CANCEL_REQUEST",expectedVersion:i\.version/);
- assert.match(s,/aria-pressed=\{tab===k\} aria-describedby=\{real\?undefined:"sr-state-why"\}/);assert.match(s,/data-stock-state-not-connected/);
- assert.match(s,/aria-describedby="sr-draft-why" onClick=\{\(\)=>setNote\(\{kind:"err",text:NOT_CONNECTED\[L\]/);
- for(const w of ["No stock requests yet. Use New request to ask the stock office for items.","Aucune demande de stock.","Submit to stock office","Envoyer au magasin"])assert.ok(s.includes(w),w);
- const css=read("apps/web/components/nursing/nurse-stock.module.css");
- assert.doesNotMatch(css,/#[0-9a-f]{3,6}\b|box-shadow|gradient/i,"colours through tokens only, flat");
+ assert.match(s,/StockRequestList/,"thin wrapper over the shared department pages");
+ assert.match(s,/DEPT_REQUEST/);assert.match(s,/data-total-nurse-2/);
+ assert.doesNotMatch(s,/NOT_CONNECTED|NotConnectedButton/,"no drawn state is left saying it is not connected");
  const g=read("apps/web/app/globals.css");
  for(const t of ["--ds-canvas","--ds-text","--ds-rule","--ds-pill-fg","--ds-warn-fg","--ds-alert-fg","--ds-danger-line"])assert.ok(g.includes(t+":"),t);
 });

@@ -22,6 +22,7 @@ import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {ConsentDrawer,EmergencyDrawer,RecordDrawer,RegisterDrawer} from "./PatientActions";
+import {PatientIdentityPanel} from "../../../registry/PatientIdentityPanel";
 import {patientLabel} from "../../../shared-pickers/pickers";
 import {Btn,Ic,Links,Page,PatientWho,Pill,Table,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
 
@@ -44,7 +45,7 @@ const TEXT={
 } as const;
 export const PATIENT_SCREENS:readonly GenericScreen[]=[
  {en:"Patient search",fr:"Recherche de patient",lineEn:"Find by name, MRN or phone",lineFr:"Trouver par nom, n° de dossier ou téléphone",icon:User},
- {en:"Patient identity profile",fr:"Profil d’identité du patient",lineEn:"Who the patient is, from registration",lineFr:"Qui est le patient, d’après l’enregistrement",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Field",fr:"Champ"},{en:"Value",fr:"Valeur"},{en:"Source",fr:"Source"},{en:"State",fr:"État"}]}},
+ {en:"Patient identity profile",fr:"Profil d’identité du patient",lineEn:"Who the patient is, from registration",lineFr:"Qui est le patient, d’après l’enregistrement",icon:User},
 ];
 
 export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
@@ -84,6 +85,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
   <Links label={t.buttons}><Btn icon={Signature} onClick={()=>setOpen("consent")}>{t.consent}</Btn></Links>
   <Links label={t.buttons}><Btn icon={UserPlus} onClick={()=>setOpen("register")}>{t.register}</Btn><Btn icon={FileHeart} onClick={()=>setOpen("record")}>{t.record}</Btn><Btn icon={LockOpen} onClick={()=>setOpen("emergency")}>{t.emergency}</Btn></Links>
   <GenericDrawn item={{en:"Patients",fr:"Patients"}} icon={User} screens={PATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang}>
+   {sub===1?<PatientIdentityPanel screen="M01-S03"/>:
    <section className={cx.card} aria-labelledby="pt-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="pt-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={User}/></span>{fill(t.list,{n:rows.length})}</h2>
      <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} aria-label={t.search}/>
@@ -99,7 +101,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
       <td><span data-row-actions=""><PatientTaskLink screen="M01-S03" patient={r.id} className={cx.sm+" "+cx.p}><Ic icon={Plus}/>{t.open}</PatientTaskLink></span></td>
      </tr>)}
     </Table>}
-   </section>
+   </section>}
   </GenericDrawn>
   <div className={cx.end}/>
   {open==="consent"&&<ConsentDrawer lang={lang} patients={choices} onClose={()=>setOpen(null)} onDone={say}/>}

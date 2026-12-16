@@ -55,6 +55,13 @@ const finishText={
   finishNoReply:"La réponse n’est pas arrivée\u00a0: on ne sait pas encore si la consultation a été terminée. Réessayez\u00a0: elle n’est jamais enregistrée deux fois.",
   signIn:"Se connecter"}
 } as const;
+/** The drawn Finish-step gates (2-doctor.html journey: "No tests needed", acknowledge critical results before signing):
+ *  finishing is blocked until the visit's real lab/imaging orders are read and either ticked as ordered or marked
+ *  "No tests needed", and no critical laboratory notification for this patient is still open. A failed read blocks too. */
+const gateText={
+ en:{title:"Before you finish",testsOrdered:"Tests were ordered for this visit",testsNone:"No tests needed",testsCount:"Tests ordered for this visit: {n}",criticalOk:"No critical result is waiting for your acknowledgement",criticalBlocked:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing.",testsBlocked:"Tick “No tests needed” or order the tests this visit needs before finishing.",unread:"This visit's tests and critical results could not be read, so finishing is blocked. Try again.",continueBtn:"Continue",cancelGate:"Cancel",readingGate:"Reading this visit's tests and critical results.",openResults:"Open Results inbox",retryGate:"Try again"},
+ fr:{title:"Avant de terminer",testsOrdered:"Des examens ont été demandés pour cette consultation",testsNone:"Aucun examen nécessaire",testsCount:"Examens demandés pour cette consultation : {n}",criticalOk:"Aucun résultat critique n’attend votre acquittement",criticalBlocked:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer.",testsBlocked:"Cochez « Aucun examen nécessaire » ou demandez les examens dont cette consultation a besoin avant de terminer.",unread:"Les examens et résultats critiques de cette consultation n’ont pas pu être lus : la clôture est bloquée. Réessayez.",continueBtn:"Continuer",cancelGate:"Annuler",readingGate:"Lecture des examens et résultats critiques de cette consultation.",openResults:"Ouvrir la boîte des résultats",retryGate:"Réessayer"},
+} as const;
 const text={
  en:{intro:"History, vitals, notes, diagnoses, orders and follow-up for one visit.",loading:"Opening the visit.",login:"Your session has ended. Sign in again.",
   denied:"This visit is not in your care, or your role cannot open it. Choose another patient or ask the ward to assign you.",
@@ -133,6 +140,30 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const who=usePatientIdentities(visit.patient?[visit.patient]:[]);
  const patientName=patientLabel(who[visit.patient],lang);
  const [confirmFinish,setConfirmFinish]=useState(false),[finish,setFinish]=useState<Finish>("idle");
+ const [gateOpen,setGateOpen]=useState(false),[gateNoTests,setGateNoTests]=useState(false),[gateRetry,setGateRetry]=useState(0);
+ const [gate,setGate]=useState<{phase:"reading"|"ready"|"failed";tests:number;criticalOpen:number}>({phase:"reading",tests:0,criticalOpen:0});
+ useEffect(()=>{setGateNoTests(false);setGateOpen(false);},[visit.patient,visit.encounter]);
+ useEffect(()=>{if(!gateOpen||!uuid.test(visit.patient)||!uuid.test(visit.encounter))return;
+  const c=new AbortController();setGate({phase:"reading",tests:0,criticalOpen:0});
+  void (async()=>{
+   const get=async(u:string)=>{try{const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});return r.status===200?await r.json() as Record<string,unknown>:null;}catch{return null;}};
+   const [lab,img,crit]=await Promise.all([
+    get("/api/lab/proxy/patients/"+visit.patient+"/orders"),
+    get("/api/imaging/proxy/worklists/requests"),
+    get("/api/lab/proxy/critical/open")]);
+   if(c.signal.aborted)return;
+   const enc=visit.encounter.toLowerCase(),pat=visit.patient.toLowerCase();
+   const rows=(b:Record<string,unknown>|null,k:string)=>b&&Array.isArray(b[k])?(b[k] as Record<string,unknown>[]).filter(x=>!!x&&typeof x==="object"):[];
+   const labRows=rows(lab,"orders").length?rows(lab,"orders"):rows(lab,"items");
+   const labTests=labRows.filter(o=>{const e=typeof o.encounterId==="string"?o.encounterId.toLowerCase():typeof o.encounter==="string"?o.encounter.toLowerCase():null;return e===enc||e===null;}).length;
+   const imgRows=rows(img,"items").filter(o=>typeof o.patientId==="string"&&(o.patientId as string).toLowerCase()===pat&&(typeof o.encounterId!=="string"||(o.encounterId as string).toLowerCase()===enc));
+   const critRows=rows(crit,"notifications").filter(n=>typeof n.patientId==="string"&&(n.patientId as string).toLowerCase()===pat&&!["ACKNOWLEDGED","RESOLVED","CLOSED"].includes(String(n.status??"").toUpperCase()));
+   if(!lab&&!img&&!crit){setGate({phase:"failed",tests:0,criticalOpen:0});return;}
+   setGate({phase:"ready",tests:labTests+imgRows.length,criticalOpen:critRows.length});
+  })();
+  return()=>c.abort();},[gateOpen,gateRetry,visit.patient,visit.encounter]);
+ const g=gateText[lang];
+ const gateBlocked=gate.phase==="failed"?g.unread:gate.phase==="ready"&&gate.criticalOpen>0?g.criticalBlocked:gate.phase==="ready"&&gate.tests===0&&!gateNoTests?g.testsBlocked:null;
  // "Finish consultation" is offered whenever the open visit belongs to a ticket in consultation that this clinician started:
  // the ticket the queue handed over, or (after a reload, or when the visit was opened from a list) the one the server returned.
  const ticketId=screen!=="M05-S01"?null:ticket&&ticket.patient===visit.patient?ticket.entry:ticketForVisit(own.own,visit.patient,visit.encounter)?.entryId??null;
@@ -142,7 +173,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  useEffect(()=>{setFinish("idle");setConfirmFinish(false);},[visit.patient,visit.encounter]);
  const forgetOwn=own.forget;
  const finishConsultation=useCallback(async()=>{
-  if(!ticketId||finish==="busy")return;
+  if(!ticketId||finish==="busy"||gateBlocked)return;
   setFinish("busy");
   try{
    let command=keptFinish.current?.entryId===ticketId?keptFinish.current:null;
@@ -178,7 +209,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    setFinish("idle");setTriage(null);setTicket(null);forgetOwn(ticketId);
    router.push(QUEUE_HOME);
   }catch{setConfirmFinish(false);setFinish("refused");}
- },[ticketId,finish,router,forgetOwn]);
+ },[ticketId,finish,router,forgetOwn,gateBlocked]);
  // An ended session always comes with the way back in: the sign-in page.
  const signIn=<a className="button-secondary" href="/login"><LogIn className="icon-md" aria-hidden="true"/>{f.signIn}</a>;
  // No patient open on the clinical workspace: the drawn Consultations page (own consultations, the queue, Continue), then the patient picker.
@@ -199,7 +230,25 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     {finish==="no-reply"&&<StateMessage kind="error" message={f.finishNoReply} onRetry={()=>void finishConsultation()} lang={lang}/>}
    </div>
   </header>
-  <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
+  {gateOpen&&screen==="M05-S01"&&<section aria-labelledby="cw-gate-h" data-finish-gates="">
+    <h2 id="cw-gate-h">{g.title}</h2>
+    {gate.phase==="reading"&&<StateMessage kind="loading" message={g.readingGate}/>}
+    {gate.phase==="failed"&&<><StateMessage kind="error" message={g.unread} onRetry={()=>setGateRetry(n=>n+1)} lang={lang}/></>}
+    {gate.phase==="ready"&&<>
+     {gate.tests>0?<p role="status">✓ {g.testsCount.replace("{n}",String(gate.tests))}</p>
+     :<label><input type="checkbox" checked={gateNoTests} onChange={e=>setGateNoTests(e.target.checked)}/> {g.testsNone}</label>}
+     <div className={workspace.context}>{gate.criticalOpen>0
+      ?<><p role="alert">{g.criticalBlocked}</p><PatientTaskLink screen="M11-S08" patient={visit.patient} encounter={visit.encounter} className="button-secondary"><FileText className="icon-md" aria-hidden="true"/>{g.openResults}</PatientTaskLink></>
+      :<p role="status">✓ {g.criticalOk}</p>}</div>
+     {gateBlocked&&gate.tests===0&&gate.criticalOpen===0&&<p role="alert">{g.testsBlocked}</p>}
+    </>}
+    <div className={workspace.context}>
+     <button type="button" className="button-secondary" onClick={()=>setGateOpen(false)}>{g.cancelGate}</button>{" "}
+     <button type="button" className="button-primary" disabled={gateBlocked!==null||gate.phase!=="ready"} aria-describedby={gateBlocked?"cw-gate-why":undefined} onClick={()=>{setGateOpen(false);setConfirmFinish(true);}}><CheckCheck className="icon-md" aria-hidden="true"/>{g.continueBtn}</button>
+     {gateBlocked&&<span id="cw-gate-why" className="visually-hidden">{gateBlocked}</span>}
+    </div>
+   </section>}
+   <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
   {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={openOwn} queueHref={QUEUE_HOME}/>}
   {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
@@ -221,7 +270,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      <li className="cvw-step"><CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang} className="cvw-secondary"/></li>
      {sidebar.includes(screenPath("M31-S04"))&&<li className="cvw-step"><PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>{t.documents}</PatientTaskLink></li>}
     </>:undefined}
-    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={()=>setConfirmFinish(true)}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
+    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={()=>setGateOpen(true)}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
     triageReason={triage&&triage.patient===visit.patient
      ?<QueueTriageRecord key={"re"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang} part="reason"/>
      :<QueueTriageRecord key={"rv"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang} part="reason"/>}

@@ -19,7 +19,9 @@ import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
 import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {QUEUE_API} from "../../../lib/consultation/queue-client";
+import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
 import styles from "./office.module.css";
 
@@ -44,7 +46,7 @@ const TEXT={
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
-  confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",register:"Register patient",
+  confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",register:"Register patient",
   nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",
   block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",
   byHour:"Arrivals by hour",byHourSub:"Today",byHow:"How they came",byHowSub:"Today's arrivals",byPoint:"Queue by service",byPointSub:"Waiting or called now",
@@ -59,7 +61,7 @@ const TEXT={
   department:"Department",state:"State",place:"Place",notSet:"Not set",staff:"Staff at this point",noStaff:"Nobody assigned",
   points:"Check-in points",pointsSub:"Each point has its own QR code, a poster for the wall and a card for the door.",point:"Point",doctorNurse:"Doctor and nurse",noDoctor:"No doctor",
   screen:"Waiting room screen",phone:"Patient phone",noQr:"No QR code yet",all:"All",search:"Search",searchLabel:"Search this list",of:"of",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",
-  handoverNotYet:"Handover notes: not available yet.",
+  handoverNotYet:"Handover notes: not available yet.",handoverToRead:"handover notes to read.",
   phoneSub:"What the patient sees after scanning. No account, no password.",phoneFrame:"The patient check-in page of this point",pickPoint:"Check-in point",noPhone:"No open check-in point has a QR code yet.",
   screenSub:"Numbers and rooms only: no names, no reasons for visit.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Open full screen",
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
@@ -69,7 +71,7 @@ const TEXT={
   toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
   desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
-  confirm:"Confirmer l’identité",cashierConfirmed:"Caisse confirmée",register:"Enregistrer un patient",
+  confirm:"Confirmer l’identité",cashierConfirmed:"Caisse confirmée",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
   nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Fermé",
   block:"Bloc",door:"Porte",floor:"Étage",SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",
   byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Comment ils sont venus",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelés maintenant",
@@ -84,7 +86,7 @@ const TEXT={
   department:"Service",state:"État",place:"Emplacement",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Personne n’est affecté",
   points:"Points d’enregistrement",pointsSub:"Chaque point a son code QR, une affiche murale et une carte de porte.",point:"Point",doctorNurse:"Médecin et infirmier",noDoctor:"Pas de médecin",
   screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de code QR",all:"Tous",search:"Rechercher",searchLabel:"Rechercher dans cette liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",
-  handoverNotYet:"Notes de relève : pas encore disponibles.",
+  handoverNotYet:"Notes de relève : pas encore disponibles.",handoverToRead:"notes de relève à lire.",
   phoneSub:"Ce que voit le patient après avoir scanné. Sans compte, sans mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de code QR.",
   screenSub:"Numéros et salles seulement : ni noms, ni motifs de visite.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Ouvrir en plein écran",
   openHandover:"Ouvrir la relève",newPoint:"Nouveau point",poster:"Affiche",doorCard:"Carte de porte",edit:"Modifier",closePoint:"Fermer",openPoint:"Ouvrir",scans:"Scans et arrivées à l’accueil",scansSub:"Aujourd’hui",
@@ -180,6 +182,13 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const t=TEXT[lang];
  const {state:day,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
+ /* The queue tickets' payment states (the billing answer the gate holds): the drawn Cashier confirmed is this read, never a reception write. */
+ const queueRead=useRead<{entries:QEntry[]}>(arrivals?QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
+ /* The drawn yellow handover note: the count of open handover notes for this desk (M10 inbox read); unread shows the old honest note. */
+ const [hoCount,setHoCount]=useState<number|null>(null);
+ useEffect(()=>{if(!arrivals)return;let live=true;
+  void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(live&&r.ok&&Array.isArray(r.data.notes))setHoCount(r.data.notes.length);});
+  return()=>{live=false;};},[arrivals]);
  const appts=dayAppointments(loaded);
  const list=useMemo(()=>day.kind==="ready"?day.day.arrivals:[],[day]);
  const stage=(a:Arrival)=>String(arrivalStage(a));
@@ -243,9 +252,14 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
    <TriangleAlert aria-hidden="true"/><span className={styles.rxGrow}>{t.emergency}</span>
    <NotYet icon={Ambulance} label={t.alertNurse} t={t} data="alert-nurse"/>
   </div>
-  {/* The drawn handover note: reception shift handover has no service yet, so the note says so in the drawn place (no count is invented). */}
+  {/* The drawn handover note: with the inbox read answered, the drawn count (shown only when notes wait);
+       until it answers, the note stays in its drawn place saying so (no count is invented). */}
+   {hoCount===null?<>
   <div className={styles.rxNote+" "+styles.rxWarn} role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
-   <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
+   <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
+    :hoCount>0?<div className={styles.rxNote+" "+styles.rxWarn} role="note" data-reception-handover><Info aria-hidden="true"/>
+    <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
+    :null}
   <ul className={styles.rxKpis} aria-label={t.counts} data-reception-counts>
    <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>
    <Kpi n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} href={receptionViewHref("arrivals")}/>
@@ -267,7 +281,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
-        :<NotYet icon={Banknote} label={t.cashierConfirmed} t={t} data="cashier-confirmed" primary/>}</td>
+        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t}/>}</td>
       </tr>)}</tbody></table>}
    </Box>
    <div className={styles.rxStack}>
@@ -306,6 +320,22 @@ function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:Rea
   <div className={styles.rxBetween}><h2 id={id}>{title}</h2>{acts&&<div className={styles.rxActs}>{acts}</div>}</div>
   {children}
  </section>;
+}
+type QEntry={patientId:string;pointId:string;paymentState:string|null};
+const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
+const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
+/**
+ * The drawn "Cashier confirmed" on the home desk, as a real read: the queue entry's paymentState (the
+ * billing answer the gate holds) says whether the cashier has cleared this ticket. Cleared shows the drawn
+ * confirmed state; anything else stays drawn and switched off, saying what is awaited. No write is invented:
+ * the gate re-checks payment itself once billing clears.
+ */
+function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
+ const e=a.patientId?entries?.find(x=>x.patientId===a.patientId&&x.pointId===a.pointId)??null:null;
+ const state=e?.paymentState??null;
+ if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
+ const words=state?payWords(state):t.cashierPending;
+ return <button type="button" className="button-primary" disabled title={words} data-reception-action="cashier-confirmed"><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
 }
 /** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
 function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){

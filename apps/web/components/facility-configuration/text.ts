@@ -140,7 +140,7 @@ export const SECTIONS:SectionKey[]=["profile","structure","identity","clinical",
 export const PROFILE_FIELDS:Partial<Record<SectionKey,(keyof ProfileValues)[]>>={
  profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],
  billing:["defaultCurrency"],
- documents:["address","phone","email","city","logoMediaType","logoBase64","sealMediaType","sealBase64"]
+ documents:["address","phone","email","city","logoMediaType","logoBase64","sealMediaType","sealBase64","taxNumber","authorisationNumber"]
 };
 
 /** Plain names of the stored fields of a department, ward, room or service. */
@@ -149,7 +149,7 @@ const FIELD_WORDS:Record<string,[string,string]>={
  schemaVersion:["Format version","Version du format"],changeImpact:["Effect of the change","Effet de la modification"],parentRef:["Belongs to","Rattaché à"],
  effectiveAt:["In effect from","En vigueur depuis"],retiredReason:["Reason for retiring","Motif du retrait"],description:["Notes","Notes"],supersedesRef:["Replaces","Remplace"],
  hospitalName:["Hospital name","Nom de l'hôpital"],defaultCurrency:["Currency","Devise"],defaultLanguage:["Language","Langue"],dateFormat:["Date format","Format de date"],timeFormat:["Time format","Format de l'heure"],
- address:["Address on prints","Adresse sur les impressions"],phone:["Telephone on prints","Téléphone sur les impressions"],email:["Email on prints","E-mail sur les impressions"],city:["City on the seal","Ville sur le sceau"],
+ address:["Address on prints","Adresse sur les impressions"],phone:["Telephone on prints","Téléphone sur les impressions"],email:["Email on prints","E-mail sur les impressions"],city:["City on the seal","Ville sur le sceau"],taxNumber:["Tax number (NIU)","Numéro fiscal (NIU)"],authorisationNumber:["Authorisation number","Numéro d'autorisation"],
  logoMediaType:["Logo","Logo"],logoBase64:["Logo","Logo"],sealMediaType:["Seal","Sceau"],sealBase64:["Seal","Sceau"]
 };
 export function fieldWord(name:string,locale:Locale):string{

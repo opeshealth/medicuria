@@ -1,5 +1,9 @@
 /** M13 settings: the exact body pharmacy-core ConfigService.validate accepts; null when out of bounds. Shared by the M13-S03 form and its tests. */
-export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","STATISTICS"] as const;
+export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","COUNT_REASONS","STATISTICS"] as const;
+/** The drawing's count reason codes (5-pharmacy.html REASONS), shown on the count screen until the hospital sets its own COUNT_REASONS list under pharmacy settings. Labels in English and French. */
+export const COUNT_REASON_FALLBACK:[string,string,string][]=[
+ ["COUNT_VARIANCE","Count variance","Écart de comptage"],["DAMAGED","Damaged","Endommagé"],["EXPIRED_WRITE_OFF","Expired write-off","Sortie pour péremption"],
+ ["LOST","Lost","Perdu"],["FOUND","Found","Retrouvé"],["DATA_CORRECTION","Data correction","Correction de données"]];
 /** Keys of kind STATISTICS (V008): two hospital lists, and the hours after which a dispense counts as stuck in release (default 24) or a stock movement request as waiting too long (default 168). */
 export const STATISTICS_KEYS=["TRACER_MEDICINES","LOSS_REASONS","RELEASE_WAIT_HOURS","MOVEMENT_WAIT_HOURS"] as const;
 export type PharmacySettingKind=(typeof PHARMACY_SETTING_KINDS)[number];

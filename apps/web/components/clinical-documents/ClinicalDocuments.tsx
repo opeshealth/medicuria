@@ -6,12 +6,13 @@
  * The patient travels in memory, never in an address.
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,ListTree,LogOut,Lock,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,type LucideIcon} from "lucide-react";
+import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {bff,uuid} from "../../lib/clinical-bff";
+import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
+import {uuidV4} from "../../lib/uuid";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {labPrintPath} from "../../lib/lab/events";
 import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
@@ -31,6 +32,7 @@ import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
+import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
 
 type Lang="en"|"fr";
 type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
@@ -66,6 +68,7 @@ const TEXT={
   medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes",
   newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",newNursingNote:"New nursing note",newCarePlan:"New care plan",newTransferNote:"New transfer note",newDischargeInstructions:"New discharge instructions",notBuilt:"Not built yet",nurseNotYet:"Not built yet: nursing notes, transfer notes and discharge instructions have no service to write them to.",
   newNotYet:"Not available yet: sick certificates and medical reports have no service to write them to.",search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  sickDays:"Days of sick leave *",sickReason:"Reason *",docTitle:"Title",docBody:"Text *",saveDraftDoc:"Save draft",savingDoc:"Saving…",savedDraftDoc:"Draft saved. Open it in the note editor to review and sign.",eDays:"Enter the days of sick leave (whole number)",eReasonDoc:"Write the reason",eBodyDoc:"Write the text",docRefused:"Not saved: the note service did not accept it. Check the text and try again.",docLost:"The answer did not arrive. Press Save draft again: nothing is written twice.",docConflict:"The visit changed while writing. Press Save draft again.",docNoVisits:"This patient has no visit to write on yet.",docLoadFailed:"The visits of this patient could not be read. Try again.",docSession:"Your session has ended. Sign in again.",docDenied:"Your role cannot write this document for this patient.",cancelDoc:"Cancel",closeDoc:"Close",visitDoc:"Visit",chooseVisitDoc:"Choose the visit",
   charts:"Document charts",chartState:"Signed and draft",chartKind:"By kind",signed:"Signed",draft:"Draft",other:"Other",chartEmpty:"No document read yet.",
   ofN:"{a} of {b}",nurseIntro:"Certificates, summaries and letters. A signed document cannot be changed, only amended.",number:"Number",patient:"Patient",state:"State",action:"Action",
   oneDraft:"Draft",oneSigned:"Signed",stateTabs:"Document state",stateChips:"Show",noNumber:"No document number is sent yet",
@@ -91,6 +94,7 @@ const TEXT={
   medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui",
   newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",newNursingNote:"Nouvelle note infirmière",newCarePlan:"Nouveau plan de soins",newTransferNote:"Nouvelle note de transfert",newDischargeInstructions:"Nouvelles consignes de sortie",notBuilt:"Pas encore construit",nurseNotYet:"Pas encore construit : aucun service n'enregistre encore les notes infirmières, les notes de transfert et les consignes de sortie.",
   newNotYet:"Pas encore disponible : aucun service n'enregistre encore les certificats d'arrêt de travail et les rapports médicaux.",search:"Rechercher dans cette liste",showing:"Affichage {a}–{b} sur {n}",
+  sickDays:"Jours d’arrêt de travail *",sickReason:"Motif *",docTitle:"Titre",docBody:"Texte *",saveDraftDoc:"Enregistrer le brouillon",savingDoc:"Enregistrement…",savedDraftDoc:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",eDays:"Indiquez le nombre de jours d’arrêt (nombre entier)",eReasonDoc:"Écrivez le motif",eBodyDoc:"Écrivez le texte",docRefused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",docLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer le brouillon : rien n’est écrit deux fois.",docConflict:"La consultation a changé pendant l’écriture. Appuyez de nouveau sur Enregistrer le brouillon.",docNoVisits:"Ce patient n’a pas encore de consultation où écrire.",docLoadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",docSession:"Votre session a pris fin. Reconnectez-vous.",docDenied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",cancelDoc:"Annuler",closeDoc:"Fermer",visitDoc:"Consultation",chooseVisitDoc:"Choisir la consultation",
   charts:"Graphiques des documents",chartState:"Signés et brouillons",chartKind:"Par type",signed:"Signés",draft:"Brouillons",other:"Autres",chartEmpty:"Aucun document lu pour l'instant.",
   ofN:"{a} sur {b}",nurseIntro:"Certificats, comptes rendus et lettres. Un document signé ne se modifie pas, il s'amende.",number:"Numéro",patient:"Patient",state:"État",action:"Action",
   oneDraft:"Brouillon",oneSigned:"Signé",stateTabs:"État du document",stateChips:"Afficher",noNumber:"Le numéro du document n'est pas encore transmis",
@@ -174,6 +178,19 @@ async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
  }
  return {type:"referral",state:"limited",docs};
 }
+/** Imaging reports, patient-scoped through the imaging request worklist the Orders page already reads: the worklist rows
+ *  carry the patient, procedure and lifecycle state; there is no per-patient report read yet, so the row is the document. */
+async function readImaging(patient:string,signal:AbortSignal):Promise<Source>{
+ const r=await getJson("/api/imaging/proxy/worklists/requests",signal);
+ if(r.status!==200)return failedSource("imaging",r.status);
+ const items=r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:null;
+ if(!items)return failedSource("imaging",502);
+ const docs:Doc[]=items.filter(x=>typeof x.patientId==="string"&&(x.patientId as string).toLowerCase()===patient.toLowerCase()&&typeof x.requestId==="string")
+  .map(x=>({key:"imaging:"+String(x.requestId),type:"imaging" as const,id:String(x.requestId),encounterId:typeof x.encounterId==="string"?x.encounterId:null,
+   title:typeof x.procedureDisplay==="string"?x.procedureDisplay:typeof x.modalityCode==="string"?x.modalityCode:"",
+   status:typeof x.lifecycleState==="string"?x.lifecycleState:"",at:typeof x.requestedAt==="string"?x.requestedAt:typeof x.createdAt==="string"?x.createdAt:null,data:{}}));
+ return {type:"imaging",state:"ready",docs};
+}
 async function readPrescriptions(patient:string,signal:AbortSignal):Promise<Source>{
  const r=await getJson("/api/medication/proxy/patientOrders/"+patient,signal);
  if(r.status!==200)return failedSource("prescription",r.status);
@@ -207,6 +224,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
  const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
+ const [doctorKind,setDoctorKind]=useState<"sick"|"report"|null>(null);
+ const [carePlanOpen,setCarePlanOpen]=useState(false);
  const printable=useRef<HTMLDivElement>(null);
  // Nurse drawing (3-nurse.html): the list is split by state (All, Draft, Signed), with the same three chips over the rows.
  const nurse=role==="nurse";
@@ -229,9 +248,9 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
     const visits=visitsToRead(all,patient) as EncounterRow[];
     return visits.length?readVisits(patient,visits,signal):[{type:"note",state:"ready",docs:[]},{type:"discharge",state:"ready",docs:[]}];
    })();
-   const read=await Promise.all([visitRead,readLab(patient,signal),readReferrals(patient,signal),readPrescriptions(patient,signal)]);
+   const read=await Promise.all([visitRead,readLab(patient,signal),readReferrals(patient,signal),readPrescriptions(patient,signal),readImaging(patient,signal)]);
    if(signal.aborted)return;
-   setSources([...read[0],read[1],read[2],read[3],{type:"imaging",state:"unavailable",docs:[]}]);
+   setSources([...read[0],read[1],read[2],read[3],read[4]]);
   })();
   return()=>controller.abort();
  },[patient,reload]);
@@ -261,7 +280,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const stateCounts={signed:docs.filter(r=>SIGNED_STATES.has(r.status)).length,draft:docs.filter(r=>DRAFT_STATES.has(r.status)).length};
  const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):"";
  const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>;
- const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
+ const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"&&p.state==="unavailable"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
  const problems=(merged?.problems??[]).filter(p=>filter==="all"||p.type===filter);
  // Every source that can be read failed: one error message, never "no documents".
  const allFailed=!!sources&&!docs.length&&sources.every(x=>x.type==="imaging"||x.state==="failed"||x.state==="login"||x.state==="denied");
@@ -276,23 +295,25 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
   <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
    <button type="button" className={styles.newButton} aria-expanded={createKind==="nursing"} onClick={()=>setCreateKind(k=>k==="nursing"?null:"nursing")} data-nurse-new-note="nursing"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}</span></button>
-   <Link className={styles.newButton} href={screenPath("M10-S02")}><ClipboardList aria-hidden="true"/>{t.newCarePlan}</Link>
+   <button type="button" className={styles.newButton} aria-expanded={carePlanOpen} onClick={()=>setCarePlanOpen(v=>!v)} data-nurse-new-note="careplan"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newCarePlan}</span></button>
    <button type="button" className={styles.newButton} aria-expanded={createKind==="transfer"} onClick={()=>setCreateKind(k=>k==="transfer"?null:"transfer")} data-nurse-new-note="transfer"><Send aria-hidden="true"/><span className={styles.newText}>{t.newTransferNote}</span></button>
    <button type="button" className={styles.newButton} aria-expanded={createKind==="discharge"} onClick={()=>setCreateKind(k=>k==="discharge"?null:"discharge")} data-nurse-new-note="discharge"><LogOut aria-hidden="true"/><span className={styles.newText}>{t.newDischargeInstructions}</span></button>
   </div>
   :<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
-   <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}<small>{t.notYet}</small></span></button>
+   <button type="button" className={styles.newButton} aria-expanded={doctorKind==="sick"} onClick={()=>setDoctorKind(k=>k==="sick"?null:"sick")} data-doctor-new-note="sick"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}</span></button>
    <Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
    <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link>
-   <button type="button" className={styles.newButton} disabled aria-describedby="cd-new-not-yet" data-phase="not-connected"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}<small>{t.notYet}</small></span></button>
+   <button type="button" className={styles.newButton} aria-expanded={doctorKind==="report"} onClick={()=>setDoctorKind(k=>k==="report"?null:"report")} data-doctor-new-note="report"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}</span></button>
    <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
   </div>}
   {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {role==="nurse"&&carePlanOpen&&<NurseCarePlanRoute/>}
+  {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
    tabs={[{key:"all",label:t.all,icon:Files,count:docs.length},{key:"draft",label:t.oneDraft,icon:PenLine,count:stateCounts.draft},{key:"signed",label:t.oneSigned,icon:FileSignature,count:stateCounts.signed}]}/>}
   {!nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
-   tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],icon:TAB_ICON[key],count:key==="imaging"?undefined:counts[key]}))}/>}
+   tabs={(["all",...TYPES] as Filter[]).map(key=>({key,label:t[key],icon:TAB_ICON[key],count:counts[key]}))}/>}
   {uuid.test(patient)&&<DrawnCard icon={FileText} title={t.list} titleId="cd-list-h" className={styles.list}>
    <div aria-live="polite" className={styles.notices}>
     {state&&<StateMessage {...state} lang={lang as Lang}/>}
@@ -388,6 +409,11 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
      {fact(t.proposed,when(data.proposedAt))}{fact(t.proposedBy,who(data.proposedBy),!!data.proposedBy)}
      {fact(t.confirmed,when(data.confirmedAt))}{fact(t.confirmedBy,who(data.confirmedBy),!!data.confirmedBy)}
     </dl>}
+    {d.type==="imaging"&&<dl className={styles.facts}>
+     {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
+     {fact(t.tests,d.title||"—")}
+     {fact(t.visit,d.visitAt?t.visitOn+" "+when(d.visitAt):t.notStarted)}
+    </dl>}
     {d.type==="lab"&&<>
      <dl className={styles.facts}>
       {fact(t.status,<Badge tone={TONE[d.status]}>{word(d.status)}</Badge>)}
@@ -430,4 +456,95 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
    </div>}
   </DetailPanel>
  </section>;
+}
+
+/** New sick certificate / medical report (doctor kinds), as drawn: written through the visit note service the note editor
+ *  already uses (create_draft, title, body — the same commands NurseDocumentCreate sends), saved as a draft note of the visit
+ *  with its kind in the title; review and signing stay in the note editor. Sick-leave days and reason are folded into the text
+ *  under their own words, like the nurse kinds. One command id per step per intent. */
+function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:string;kind:"sick"|"report";lang:Lang;onClose:()=>void;onSaved?:()=>void}){
+ const t=TEXT[lang];
+ const [visits,setVisits]=useState<{phase:"loading"|"ready"|"failed";rows:{encounterId:string;stage:string;startedAt:string|null}[]}>({phase:"loading",rows:[]});
+ const [encounter,setEncounter]=useState(""),[title,setTitle]=useState<string>(kind==="sick"?t.newSick:t.newReport),[days,setDays]=useState(""),[reason,setReason]=useState(""),[body,setBody]=useState("");
+ const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState(""),[savedNote,setSavedNote]=useState<string|null>(null);
+ const intent=useRef<{key:string;noteId:string;ids:string[];next:number;revision:number|null}|null>(null);
+ const alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{let live=true;setVisits({phase:"loading",rows:[]});
+  void bff<{items?:Array<Record<string,unknown>>}>("beds","GET","encounter-worklist-patient/"+patientId.toLowerCase()).then(r=>{
+   if(!live)return;
+   const rows=r.ok&&Array.isArray(r.data.items)?r.data.items.filter(x=>typeof x.encounterId==="string").map(x=>({encounterId:x.encounterId as string,stage:typeof x.stage==="string"?x.stage:"",startedAt:typeof x.startedAt==="string"?x.startedAt:null})):[];
+   if(!r.ok){setVisits({phase:"failed",rows:[]});return;}
+   setVisits({phase:"ready",rows});
+   const active=rows.find(x=>x.stage==="ACTIVE")??rows.find(x=>x.stage==="DISCHARGE_PLANNED")??[...rows].sort((a,b)=>String(b.startedAt??"").localeCompare(String(a.startedAt??"")))[0];
+   if(active)setEncounter(active.encounterId);});
+  return()=>{live=false;};},[patientId]);
+ const runStep=async(op:string,inputs:Record<string,string>,cmd:{ids:string[];next:number;revision:number|null},base:string):Promise<number|null>=>{
+  const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+   body:JSON.stringify({commandId:cmd.ids[cmd.next],expectedRevision:cmd.revision,operation:op,inputs})});
+  if(r.status===401){if(alive.current)setToast(t.docSession);return null;}
+  if(r.status===403||r.status===404){if(alive.current)setToast(t.docDenied);return null;}
+  if(r.status===409){if(alive.current)setToast(t.docConflict);return null;}
+  if(r.status!==200){if(alive.current)setToast(r.status>=500?t.docLost:t.docRefused);return null;}
+  const j=await r.json() as {revision?:number};
+  if(!Number.isSafeInteger(j.revision)||j.revision!==cmd.revision!+1){if(alive.current)setToast(t.docLost);return null;}
+  cmd.revision=j.revision as number;cmd.next+=1;return j.revision as number;};
+ const save=async()=>{
+  if(busy)return;
+  if(!encounter){setBad("visit");setToast(t.chooseVisitDoc);return;}
+  if(kind==="sick"){
+   if(!/^\d{1,3}$/.test(days.trim())||Number(days)<1){setBad("days");setToast(t.eDays);document.getElementById("ddc-days")?.focus();return;}
+   if(!reason.trim()){setBad("reason");setToast(t.eReasonDoc);document.getElementById("ddc-reason")?.focus();return;}
+  }
+  if(!body.trim()){setBad("body");setToast(t.eBodyDoc);document.getElementById("ddc-body")?.focus();return;}
+  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickReason.replace(" *","")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
+  const key=JSON.stringify([patientId,encounter,kind,title,text]);
+  if(!intent.current||intent.current.key!==key)intent.current={key,noteId:uuidV4(),ids:[uuidV4(),uuidV4(),uuidV4()],next:0,revision:null};
+  const cmd=intent.current;
+  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
+  setBusy(true);setToast("");setBad("");
+  try{
+   if(cmd.revision===null){
+    const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    if(r.status===401){setToast(t.docSession);return;}
+    if(r.status===403||r.status===404){setToast(t.docDenied);return;}
+    const j=r.status===200?await r.json() as {patientId?:string;encounterId?:string;data?:{revision?:number}}:null;
+    if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.docLoadFailed);return;}
+    cmd.revision=j.data!.revision as number;
+   }
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,200)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   for(let i=cmd.next;i<steps.length;i++){
+    const rev=await runStep(steps[i][0],steps[i][1],cmd,base);
+    if(rev===null){if(!toast.includes(t.docLost))for(let k=i;k<cmd.ids.length;k++)cmd.ids[k]=uuidV4();return;}
+   }
+   setSavedNote(cmd.noteId);intent.current=null;onSaved?.();
+  }catch{setToast(t.docLost);}
+  finally{if(alive.current)setBusy(false);}
+ };
+ return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-doctor-document-create={kind}>
+  <h3><FileBadge aria-hidden="true"/>{kind==="sick"?t.newSick:t.newReport}</h3>
+  {visits.phase==="failed"?<p role="alert">{t.docLoadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.docNoVisits}</p>:null}
+  <div className={styles.field}><label htmlFor="ddc-visit">{t.visitDoc}</label>
+   <select id="ddc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
+    <option value="">{t.chooseVisitDoc}</option>
+    {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage,v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
+   </select></div>
+  <div className={styles.field}><label htmlFor="ddc-title">{t.docTitle}</label>
+   <input id="ddc-title" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></div>
+  {kind==="sick"&&<>
+   <div className={styles.field}><label htmlFor="ddc-days">{t.sickDays}</label>
+    <input id="ddc-days" inputMode="numeric" maxLength={3} value={days} aria-invalid={bad==="days"||undefined} aria-required="true" onChange={e=>setDays(e.target.value)}/></div>
+   <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
+    <input id="ddc-reason" maxLength={500} value={reason} aria-invalid={bad==="reason"||undefined} aria-required="true" onChange={e=>setReason(e.target.value)}/></div>
+  </>}
+  <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
+   <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
+  {savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}
+  <p role="status" aria-live="polite">{toast}</p>
+  <div className={styles.createActs}>
+   <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.closeDoc:t.cancelDoc}</button>
+   {!savedNote&&<button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.savingDoc:t.saveDraftDoc}</button>}
+  </div>
+ </form>;
 }

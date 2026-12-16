@@ -7,7 +7,8 @@
  * Reads (M10, through /api/nursing/proxy): my-tasks (open tasks given to me), tasks-to-verify, tasks-assigned-by-me (every status).
  * "From / to" is the task's own assignedBy and assignedTo, named from the staff directory. Accept, Done and Cannot do are the task's own
  * commands (one command id per intent, kept while the answer is unknown; the version is sent back). Nothing is counted that was not read:
- * a list that failed shows "—" and says so. The list of tasks I completed has no read yet, so Completed says so.
+ * a list that failed shows "—" and says so. Completed reads my-completed-tasks (V519: tasks whose
+ * outcome the caller recorded, PERFORMED or REVIEWED).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlarmClock,Ban,Check,CheckCheck,CircleCheck,ClipboardCheck,Send,UserRound} from "lucide-react";
@@ -80,7 +81,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const [sort,setSort]=useState<{key:"patient"|"task"|"from"|"due"|"state";dir:1|-1}>({key:"due",dir:1});
  const [busy,setBusy]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [notDone,setNotDone]=useState<{task:Json;reason:string;note:string;error:string;busy:boolean}|null>(null);
- const all=useMemo(()=>[...(mine.rows??[]),...(verify.rows??[]),...(byMe.rows??[])],[mine.rows,verify.rows,byMe.rows]);
+ const all=useMemo(()=>[...(mine.rows??[]),...(verify.rows??[]),...(byMe.rows??[]),...(completed.rows??[])],[mine.rows,verify.rows,byMe.rows,completed.rows]);
  const who=usePatientIdentities(all.map(x=>str(x.patientId)).filter(isId));
  const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
  const patientName=(x:Json)=>isId(x.patientId)?(who[str(x.patientId).toLowerCase()]?.loading?"…":who[str(x.patientId).toLowerCase()]?.name??t.someone):t.wardLevel;
@@ -113,7 +114,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  };
  const fig=(r:ListRead,n:number)=>r.rows?n:"—";
  const tiles:[string,string|number,typeof UserRound,string][]=[[t.forMe,fig(mine,myOpen.length),UserRound,""],[t.toVerify,fig(verify,verify.rows?.length??0),CheckCheck,"warn"],
-  [t.missed,fig(mine,missedMine.length),AlarmClock,"urg"],[t.completed,"—",CircleCheck,"ok"]];
+  [t.missed,fig(mine,missedMine.length),AlarmClock,"urg"],[t.completed,fig(completed,completed.rows?.length??0),CircleCheck,"ok"]];
  // Tasks by state: every task read once (my tasks, to verify, the ones I gave), by its state; Tasks by person: open tasks per assignee.
  const seen=new Map<string,Json>();for(const x of all)if(isId(x.taskId))seen.set(str(x.taskId),x);
  const stateRows=[...[...seen.values()].reduce((m,x)=>{const k=kindWord(kindOf(x));return m.set(k,(m.get(k)??0)+1);},new Map<string,number>())] as ChartRow[];
@@ -132,8 +133,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
   <section id="nt-panel" role="tabpanel" aria-labelledby={"nt-tab-"+tab} className={drawnStyles.listCard} data-drawn-list="">
    <p role="status" aria-live="polite" className={d2.notice}>{notice}</p>
    {error&&<p role="alert" className={d2.alert}>{error}</p>}
-   {base===null?(tab==="completed"?<p className={d2.quiet} role="status">{t.completedNotYet}</p>
-    :read.failed?<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button>}/>
+   {base===null?(read.failed?<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button>}/>
     :<StateMessage kind="loading" message={t.loading}/>):<>
     <ListTools lang={lang} query={query} onQuery={setQuery} shown={shown.length} total={base.length} label={t.search} chip={chip} onChip={k=>setChip(k as Chip)}
      chips={[{id:"all",label:t.all,count:counts.all},{id:"assigned",label:t.sAssigned,count:counts.assigned},{id:"accepted",label:t.sAccepted,count:counts.accepted},{id:"missed",label:t.sMissed,count:counts.missed}]}/>
@@ -159,7 +159,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
    <ListFoot/>
   </section>
   <ChartGrid data-nursing-charts="">
-   <ChartCard title={t.byState}>{all.length||mine.rows||verify.rows||byMe.rows?<Ring rows={stateRows} label={t.tasksWord} empty={t.none} missing={[{label:t.completed,words:<><span aria-hidden="true">—</span><span className="visually-hidden">{t.completedNotYet}</span></>}]}/>:<p className={d2.quiet}>{t.loading}</p>}</ChartCard>
+   <ChartCard title={t.byState}>{all.length||mine.rows||verify.rows||byMe.rows||completed.rows?<Ring rows={stateRows} label={t.tasksWord} empty={t.none}/>:<p className={d2.quiet}>{t.loading}</p>}</ChartCard>
    <ChartCard title={t.byPerson}><Bars rows={personRows} empty={t.none}/></ChartCard>
   </ChartGrid>
   <InFrontDialog open={notDone!==null} onClose={()=>setNotDone(null)} title={t.notDoneTitle} icon={Ban} lang={lang} busy={notDone?.busy} size="simple"

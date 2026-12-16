@@ -27,6 +27,7 @@ export type DirectedForm={
  categoryDisplay:string;description:string;instructions:string;priority:string;
  /** ISO instant from the facility date-time input, "" when not set. */
  dueAt:string;
+ repeatInterval?:string;repeatTotal?:number;
  assignee:string;
 };
 export type DirectedRequest={ok:true;route:string;body:Json}|{ok:false;missing:(keyof DirectedForm)[]};
@@ -43,10 +44,15 @@ export function directedTaskRequest(f:DirectedForm):DirectedRequest{
  if(!PRIORITIES.some(p=>p.code===f.priority))missing.push("priority");
  if(!f.dueAt||Number.isNaN(Date.parse(f.dueAt)))missing.push("dueAt");
  if(!isId(f.assignee))missing.push("assignee");
+ if(f.repeatInterval!==undefined||f.repeatTotal!==undefined){
+  if(f.repeatInterval!=="DAILY"&&f.repeatInterval!=="WEEKLY")missing.push("repeatInterval");
+  if(!Number.isInteger(f.repeatTotal)||(f.repeatTotal as number)<2||(f.repeatTotal as number)>366)missing.push("repeatTotal");
+ }
  if(missing.length)return {ok:false,missing};
  const body:Json={categorySystem:f.policy!.categorySystem,categoryCode:f.policy!.categoryCode,categoryDisplay:f.categoryDisplay.trim(),
   description:f.description.trim(),priority:f.priority,dueAt:new Date(f.dueAt).toISOString(),assigneeId:f.assignee.toLowerCase()};
  if(f.instructions.trim())body.instructions=f.instructions.trim();
+ if(f.repeatInterval){body.repeatInterval=f.repeatInterval;body.repeatTotal=f.repeatTotal;}
  if(f.scope==="ward")return {ok:true,route:"wards/"+f.ward.toLowerCase()+"/tasks",body};
  body.patientId=f.patient.toLowerCase();
  return {ok:true,route:"encounters/"+f.encounter.toLowerCase()+"/tasks",body};

@@ -12,7 +12,11 @@ import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {handOffActivePatient} from "../../../lib/patient-context/active-patient";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {handOff as handOffDose} from "../../../lib/dose-administration/task-context";
-import {csrfHeader} from "../../../lib/clinical-bff";
+import {bff,csrfHeader} from "../../../lib/clinical-bff";
+import {nursingCall} from "../../../lib/nursing/client";
+import {medicationCall} from "../../../lib/medication/client";
+import {listIncidents} from "../../../lib/nursing/incidents";
+import {useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -50,7 +54,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 // <total-nurse-3> begin: the nurse's drawn Record vital signs form, Doctor's orders and Samples (3-nurse.html, 13 Dec 2026)
 import {NurseVitalsRecord,takeVitalsFlash} from "../../nursing/NurseVitalsRecord";
-import {NurseDoctorOrders} from "../../nursing/NurseDoctorOrders";
+import {DOCTOR_POSITION,NurseDoctorOrders} from "../../nursing/NurseDoctorOrders";
 import {NurseSamples} from "../../nursing/NurseSamples";
 import tri from "../../nursing/nurse-triage.module.css";
 // <total-nurse-3> end
@@ -349,6 +353,35 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const [recording,setRecording]=useState<{patientId:string;encounterId:string;where:string}|null>(null);
  const [recordPatient,setRecordPatient]=useState<{patientId:string;encounterId:string}|null>(null);
  const [incReload,setIncReload]=useState(0);
+ // Home tile counts from the same reads their pages use: Doctor's orders due (doctor-given tasks in
+ // my-tasks plus authorised medicine orders, as NurseDoctorOrders counts them) and samples to collect
+ // (laboratory orders ACCEPTED or RECOLLECT_REQUIRED, as NurseSamples lists them). A failed read keeps
+ // its tile saying so; nothing here counts a list that was not read.
+ const [dueCounts,setDueCounts]=useState<{orders:number|null;ordersFailed:boolean;samples:number|null;samplesFailed:boolean}>({orders:null,ordersFailed:false,samples:null,samplesFailed:false});
+ const handoverSheet=useNurseSheet(lang);
+ useEffect(()=>{let live=true;void (async()=>{
+  const doctor=(ref:unknown)=>{const e=typeof ref==="string"?directory.find(ref):null;return !!e&&DOCTOR_POSITION.test(e.role);};
+  const [tasksRes,medsRes,samplesRes]=await Promise.all([
+   nursingCall("GET","my-tasks",undefined,"limit=100"),
+   medicationCall<{items?:unknown[]}>("GET","worklist"),
+   bff<{orders?:unknown}>("lab","GET","orders"),
+  ]);
+  if(!live)return;
+  const taskRows=tasksRes.ok&&Array.isArray(tasksRes.data.tasks)?tasksRes.data.tasks.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  const medRows=medsRes.ok&&Array.isArray(medsRes.data.items)?medsRes.data.items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  const ordersOk=tasksRes.ok&&medsRes.ok&&directory.phase==="ready";
+  const orders=taskRows.filter(x=>x.status==="ASSIGNED"&&doctor(x.assignedBy)).length+medRows.filter(x=>x.status==="AUTHORIZED").length;
+  const sampleRows=samplesRes.ok&&Array.isArray(samplesRes.data.orders)?samplesRes.data.orders.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  setDueCounts({orders:ordersOk?orders:null,ordersFailed:!ordersOk&&directory.phase!=="loading",samples:samplesRes.ok?sampleRows.filter(x=>["ACCEPTED","RECOLLECT_REQUIRED"].includes(String(x.status??""))).length:null,samplesFailed:!samplesRes.ok});
+ })();return()=>{live=false;};},[directory.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+ // Incidents home tiles (Open / Reported by me / With harm) from the incidents lists themselves.
+ const [incCounts,setIncCounts]=useState<{open:number|null;mine:number|null;harm:number|null;failed:boolean}>({open:null,mine:null,harm:null,failed:false});
+ useEffect(()=>{if(page!=="incidents")return;let live=true;void (async()=>{
+  const [open,mine]=await Promise.all([listIncidents("open"),listIncidents("mine")]);
+  if(!live)return;
+  if(open.failed||mine.failed){setIncCounts({open:null,mine:null,harm:null,failed:true});return;}
+  setIncCounts({open:open.rows?.length??0,mine:mine.rows?.length??0,harm:(open.rows??[]).filter(r=>r.severity!=="NO_HARM").length,failed:false});
+ })();return()=>{live=false;};},[page,incReload]);
  const [vitalsToast,setVitalsToast]=useState("");
  useEffect(()=>{const m=takeVitalsFlash();if(m)setVitalsToast(m);},[]);
  useEffect(()=>{if(!vitalsToast)return;const h=setTimeout(()=>setVitalsToast(""),6000);return()=>clearTimeout(h);},[vitalsToast]);
@@ -621,8 +654,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {key:"triage",label:h.toTriage,Icon:Users,tone:"warn",value:waitingTriage.length,href:screenRoute("M03-S01"),state:stateFor(triageRead)},
   {key:"meds",label:h.medsDue,Icon:Pill,tone:"warn",value:loaded.doses?.total??doses.length,href:screenRoute(SCREENS.doses),state:stateFor(loaded.doses)},
   {key:"vitals",label:h.vitalsDue,Icon:HeartPulse,value:overdueRoundsCount,href:screenRoute(SCREENS.capture),state:vitalsState},
-  {key:"orders",label:h.ordersDue,Icon:ClipboardList,pending:h.ordersNotYet},
-  {key:"samples",label:h.samplesTitle,Icon:TestTube,pending:h.samplesNotYet},
+  {key:"orders",label:h.ordersDue,Icon:ClipboardList,value:dueCounts.orders??undefined,href:dueCounts.orders!==null?"/workforce/nurse?view=orders":undefined,state:dueCounts.ordersFailed?{kind:"unavailable",message:t.unavailable}:undefined,pending:dueCounts.orders===null&&!dueCounts.ordersFailed?h.ordersNotYet:undefined},
+  {key:"samples",label:h.samplesTitle,Icon:TestTube,value:dueCounts.samples??undefined,href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined,state:dueCounts.samplesFailed?{kind:"unavailable",message:t.unavailable}:undefined,pending:dueCounts.samples===null&&!dueCounts.samplesFailed?h.samplesNotYet:undefined},
   {key:"inpatients",label:h.inpatients,Icon:BedDouble,value:inpatients,href:screenRoute(SCREENS.board),state:stateFor(loaded.occupancy)},
  ];
  const today=useMemo(()=>{
@@ -702,7 +735,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    :doses.slice(0,MED_ROWS).map((d,i)=>{const tone=d.overdue?"urg":undefined;
     const body=<><span className={styles.tileIco}><Pill aria-hidden="true"/></span><span className={styles.tileText}><b>{nameOnly(d.patientId)} · {d.medication||"—"}</b><small>{clock(d.scheduledAt)} · {d.overdue?h.overdue:h.due}</small></span><ChevronRight className={styles.tileGo} aria-hidden="true"/></>;
     return <li key={d.doseId} id={i===0?"nurse-meds-next":undefined} data-nurse-meds-next={i===0?"true":undefined}><Go screen="M09-S02" patientId={d.patientId} encounterId={d.patientId?encounterByPatient.get(d.patientId):undefined} doseId={d.doseId} className={styles.tile} tone={tone} showArrow={false}>{body}</Go></li>;})}
-  {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:h.notConnected,kind:"none"})}
+  {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:dueCounts.samplesFailed?t.unavailable:dueCounts.samples!==null?String(dueCounts.samples):h.notConnected,kind:dueCounts.samplesFailed?"unavailable":dueCounts.samples!==null?undefined:"none",href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined})}
   {sideTile({id:"nurse-handover-next",data:"data-nurse-handover-next",Icon:ArrowLeftRight,title:h.handoverTitle,
    sub:handoverState?handoverState.message:handovers.length?h.toAccept.replace("{n}",String(handovers.length)):h.allRead,kind:handoverState?.kind,href:handoverState?undefined:screenRoute(SCREENS.handovers)})}
   {sideTile({id:"nurse-tasks-next",Icon:ListChecks,title:h.tasksTitle,sub:myOpen===null?stateOf(loaded.myTasks?.phase,t).message:h.openForMe.replace("{n}",String(myOpen)),kind:myOpen===null?stateOf(loaded.myTasks?.phase,t).kind:undefined,href:myOpen===null?undefined:screenRoute(SCREENS.tasks)})}
@@ -717,8 +750,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?showTime(d.scheduledAt as string,{part:"time"}):h.whenNeeded,n:0};m[k].n++;return m;},{}))
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  // "Work still open" by kind: the home's ring, drawn again on My workday.
- const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[[h.kindTriage,stateFor(triageRead)?0:waitingTriage.length],[h.kindMeds,stateFor(loaded.doses)?0:doses.length],[h.kindVitals,vitalsState?0:overdueRoundsCount]]}
-  missing={[h.kindOrders,h.kindSamples].map(label=>({label,words:<><span aria-hidden="true">—</span><span className={styles.srOnly}>{h.notConnected}</span></>}))}/>;
+ const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[[h.kindTriage,stateFor(triageRead)?0:waitingTriage.length],[h.kindMeds,stateFor(loaded.doses)?0:doses.length],[h.kindVitals,vitalsState?0:overdueRoundsCount],...(dueCounts.orders!==null?[[h.kindOrders,dueCounts.orders] as ChartRow]:[]),...(dueCounts.samples!==null?[[h.kindSamples,dueCounts.samples] as ChartRow]:[])]}
+  missing={[...(dueCounts.orders===null?[{label:h.kindOrders,words:<><span aria-hidden="true">—</span><span className={styles.srOnly}>{h.notConnected}</span></>}]:[]),...(dueCounts.samples===null?[{label:h.kindSamples,words:<><span aria-hidden="true">—</span><span className={styles.srOnly}>{h.notConnected}</span></>}]:[])]}/>;
  const chartState=(read:{phase:Phase}|undefined)=>{const s=stateFor(read);return s?<div className={styles.cardState}><StateMessage {...s} action={canRetry(s)?retry:undefined}/></div>:null;};
  const charts=<div className={styles.grid2} data-nurse-charts>
   <section className={styles.card} aria-labelledby="nurse-chart-wait"><h2 id="nurse-chart-wait">{h.waitTitle}</h2><small>{h.waitSub}</small>{chartState(triageRead)??<Bars rows={waitRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</section>
@@ -872,8 +905,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    body=<>
     <DrawnHead icon={LayoutGrid} title={<span id={id}>{w.incidents}</span>} sub={w.incidentsSub}><IncidentReportForm lang={lang} onReported={()=>setIncReload(n=>n+1)}/></DrawnHead>
     <ul className={styles.kpis} aria-label={w.incidents}>
-     {[pend("open",w.open,FolderOpen),pend("mine",w.reportedByMe,User),pend("harm",w.withHarm,TriangleAlert),
-       {key:"missed",label:w.missedNow,Icon:Clock,value:missed.length,state:missedState} as KpiProps].map(x=><Kpi {...x} key={x.key}/>)}
+     {([{key:"open",label:w.open,Icon:FolderOpen,value:incCounts.open??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.open===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"mine",label:w.reportedByMe,Icon:User,value:incCounts.mine??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.mine===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"harm",label:w.withHarm,Icon:TriangleAlert,value:incCounts.harm??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.harm===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"missed",label:w.missedNow,Icon:Clock,value:missed.length,state:missedState}] as KpiProps[]).map(x=><Kpi {...x} key={x.key}/>)}
     </ul>
     <MoreCard icon={Clock} title={w.missedTitle} id="nurse-missed" data-nurse-missed="">
      {missedState?<StateMessage {...missedState} action={canRetry(missedState)?retry:undefined}/>
@@ -907,22 +942,24 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const nameOfShift=(x:Shift)=>x.familyName?.trim()||x.staffNumber||"—";
    const hours=(x:Shift)=>x.startsAt&&x.endsAt?`${showTime(x.startsAt,{part:"time"})}–${showTime(x.endsAt,{part:"time"})}`:"—";
    const phone=<span className={styles.whyNone} title={w.phoneNotSent}>—</span>;
+    // The staff directory sends no phone today (id, name, role, department only); show one only if a read ever sends it.
+    const phoneOf=(x:unknown)=>{const v=(x as {phone?:string;workPhone?:string})?.phone??(x as {workPhone?:string})?.workPhone;return v?<a href={"tel:"+v.replace(/[^+0-9]/g,"")}>{v}</a>:phone;};
    const assign=<Link className="button-secondary" href={screenRoute(SCREENS.tasks)} onClick={e=>workspaceNavigationIntent(e,screenRoute(SCREENS.tasks))}><ListChecks aria-hidden="true"/><span>{w.assignTask}</span></Link>;
    const areaRows:ChartRow[]=[...on.reduce((m,x)=>m.set(x.department||"—",(m.get(x.department||"—")??0)+1),new Map<string,number>()).entries()];
    const head=(cols:string[])=><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>;
    const panel=teamTab==="on"?(staffState?<StateMessage {...staffState} action={canRetry(staffState)?retry:undefined}/>:!on.length?<p className={styles.quietEmpty} role="status">{st.phase==="empty"?w.noWeek:w.noOnDuty}</p>
      :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.shiftToday,w.phone,h.action])}
       <tbody>{on.map((x,k)=><tr key={x.id||k}><td data-label={w.staff}><b>{nameOfShift(x)}</b>{x.staffNumber&&<small className={styles.cardSub}>{x.staffNumber}</small>}</td><td data-label={w.area}>{x.department||"—"}</td>
-       <td data-label={w.shiftToday}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.phone}>{phone}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
+       <td data-label={w.shiftToday}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
     :teamTab==="week"?(staffState?<StateMessage {...staffState}/>:!all.length?<p className={styles.quietEmpty} role="status">{w.noWeek}</p>
      :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.day,w.shift,w.area])}
       <tbody>{all.map((x,k)=><tr key={x.id||k}><td data-label={w.staff}><b>{nameOfShift(x)}</b></td><td data-label={w.day}>{x.startsAt?showTime(x.startsAt,{part:"date"}):"—"}</td><td data-label={w.shift}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.area}>{x.department||"—"}</td></tr>)}</tbody></table>)
     :teamTab==="all"?(directory.phase==="loading"?<StateMessage kind="loading" message={t.loading}/>:directory.phase==="failed"?<StateMessage kind="unavailable" message={t.unavailable}/>:!directory.entries.length?<p className={styles.quietEmpty} role="status">{w.noStaff}</p>
      :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.phone,h.action])}
-      <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small className={styles.cardSub}>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phone}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
+      <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small className={styles.cardSub}>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
     :<p className={styles.quietEmpty} role="status">{w.swapsNotYet}</p>;
    body=<>
-    <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><NotBuiltButton lang={lang} label={w.messages} icon={MessagesSquare} id="nurse-messages-why"/></DrawnHead>
+    <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><Link className="button-secondary" href={screenRoute("M37-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M37-S01"))} data-nurse-messages=""><MessagesSquare aria-hidden="true"/>{w.messages}</Link></DrawnHead>
     <MoreTabs idPrefix="nurse-team" label={w.team} active={teamTab} onChange={setTeamTab} tabs={[
      {key:"on",label:w.onDutyNow,icon:Users,count:st.phase==="ready"||st.phase==="empty"?on.length:null},{key:"week",label:w.weekRoster,icon:CalendarClock},
      {key:"all",label:w.allStaff,icon:UsersRound,count:directory.phase==="ready"?directory.entries.length:null},{key:"swaps",label:w.coverSwaps,icon:ArrowLeftRight}]}/>
@@ -1073,7 +1110,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
       <td data-label={h.action} data-action><div className={styles.rowActs}>
        <button type="button" className="button-primary" onClick={()=>selectPatient(r.patientId)}><BedDouble aria-hidden="true"/><span>{h.openBtn}</span></button>
         {r.encounterId&&<button type="button" className="button-secondary" onClick={()=>{handOffActivePatient({patient:r.patientId,encounter:r.encounterId,target:"M31-S04"});setRecordPatient({patientId:r.patientId,encounterId:r.encounterId as string});setPage("patientrecord");window.scrollTo(0,0);}}><FileText aria-hidden="true"/><span>{h.recordBtn}</span></button>}
-       <Go screen="M04-S02" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
+       <Go screen="M04-S03" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
       </div></td>
      </tr>)}</tbody></table>}</>}
  </section>;
@@ -1081,7 +1118,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const inpatientsMore=<>
   {!inpatientsState&&hasRows(home.board)&&<p className={styles.freeLine} data-nurse-free-beds=""><b>{ip.freeBeds}</b> {freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p>}
   {!inpatientsState&&<InpatientCarePlans lang={lang} stays={inRows.filter(r=>!!r.encounterId).map(r=>({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}))} nameOf={id=>nameOnly(id)} refOf={id=>patientRef(id)} initials={initials}/>}
-  <div className={styles.printRow}>{notBuiltButton(h.printHandoverSheet,Printer,"nurse-inpatients-print-why")}</div>
+  <div className={styles.printRow}><button type="button" className="button-secondary" disabled={!handovers.length} onClick={()=>handoverSheet.print(h.printHandoverSheet)} data-nurse-inpatients-print=""><Printer aria-hidden="true"/>{h.printHandoverSheet}</button></div>
+  {handoverSheet.sheet(h.printHandoverSheet,<table><thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.handoverTitle}</th><th scope="col">{t.state}</th></tr></thead>
+   <tbody>{handovers.map(x=><tr key={x.handoverId}><td>{x.patientId?nameOnly(x.patientId):"—"}</td><td>{(x as {situation?:string}).situation||"—"}</td><td>{x.submittedAt?showTime(x.submittedAt):"—"} · {stateLabel(x.status,lang)}</td></tr>)}</tbody></table>)}
  </>;
  const inpatientsCharts=<ChartGrid data-nurse-inpatients-charts="">
   <ChartCard title={h.warningScore} sub={h.scoreChartSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>

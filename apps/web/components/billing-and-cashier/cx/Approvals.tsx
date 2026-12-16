@@ -3,8 +3,8 @@
  * Approvals, as drawn (PAGES["Approvals"]): "Discounts, credit, exemptions, cancellations and refunds"; the requests list (Request, Patient,
  * Amount, Reason, Asked by, State; chips Waiting, Approved, Refused) and the chosen request's panel with Decide (Decision, Note; a refusal
  * needs a note). The person who asked can never decide: the billing service refuses it, and the panel says so before anyone tries.
- * The requests the service records are refunds of a payment and refunds of a deposit; discounts, credit, exemptions and cancellations
- * reach this list when the service records them (backend).
+ * The requests come from the service's own reads: refunds of a payment and of a deposit, discount requests, credit and
+ * exemption (coverage) requests and invoice cancellation requests, each decided through its own service route.
  */
 import {useEffect,useState} from "react";
 import {CheckCheck,Clock,FileText,Flag,Settings,ShieldCheck,Tags} from "lucide-react";
@@ -12,44 +12,54 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {useBillingFlow} from "../ui";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,c,useToast} from "./Kit";
 import {SETUP_TABS} from "./Setup";
 import type {Act,Col} from "./Kit";
-import {listOf,numv,stateWord,str,useFmt,useGet} from "./data";
+import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {useW} from "./words";
 
-type Req=R&{kind:"Refund"|"Deposit refund"|"Discount";path:string};
+type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption";path:string};
 export function Approvals(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
  const a=useGet<R[]>("refunds",undefined,[tick]);const b=useGet<R[]>("deposit-refunds",undefined,[tick]);
  const d=useGet<R[]>(flow.can("m19:discount_approve")?"worklists/discount-requests":null,undefined,[tick]);
+ const cxReq=useGet<R[]>("worklists/cancellation-requests",undefined,[tick]);
+ const covR=useGet<R[]>(flow.can("m19:coverage_approve")?"worklists/coverage-requests":null,undefined,[tick]);
+ const invAll=useGet<R[]>("invoices",{limit:100},[tick]);const invById=new Map(listOf(invAll.data).map(x=>[str(x.invoiceId),x]));
   // The drawn shortcut row (PAGES["Approvals"], after the head): shifts counted, draft invoices, disputes, price changes and setup proposals, each counted from its own read and opening its page. A count that could not be read shows a dash, never a number.
   const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);
   const tp=useGet<R[]>("config/tariff-prices",undefined,[tick]);const sv=useGet<R[]>("config/service-tariffs",undefined,[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);
   useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>call("GET",k==="print-templates"?"print/templates":"config/"+k)));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;n+=listOf(r.value.data).filter(x=>str(x.status)==="DRAFT").length;}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames(listOf(d.data).map(x=>str(x.patientRef)));
+ const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].map(x=>str(x.patientRef)));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
-  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"}))];
+  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
+  ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
+  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)}))];
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
  const asker=(r:R)=>r.requestedByMe===true||r.capturedByMe===true?w("You"):dir.find(str(r.requestedBy))?.displayName?.trim()||"—";
  const cols:Col<Req>[]=[{t:w("Request"),f:r=><><b>{w(r.kind)}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></>,sort:r=>r.kind},
-  {t:w("Patient"),f:r=>str(r.patientName)?<Who n={str(r.patientName)}/>:"—"},{t:w("Amount"),num:true,f:r=>f.money(r.amountMinor,r.currency),sort:r=>numv(r.amountMinor)},
+  {t:w("Patient"),f:r=>str(r.patientName)?<Who n={str(r.patientName)}/>:"—"},{t:w("Amount"),num:true,f:r=>r.amountMinor==null?"—":f.money(r.amountMinor,r.currency),sort:r=>numv(r.amountMinor)},
   {t:w("Reason"),f:r=>str(r.reason)||"—"},{t:w("Asked by"),f:r=>asker(r)},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
- const panel=(r:Req)=>{const mine=r.requestedByMe===true||r.capturedByMe===true;const perm=r.kind==="Discount"?"m19:discount_approve":"m19:refund_approve";
-  const dec:Act={id:"dec",label:w("Decide"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:mine?w("You asked for it: another person decides."):flow.can(perm)?undefined:w("Your job does not decide refunds."),
+ const panel=(r:Req)=>{const mine=r.requestedByMe===true||r.capturedByMe===true;const perm=r.kind==="Discount"?"m19:discount_approve":r.kind==="Credit"||r.kind==="Exemption"?"m19:coverage_approve":"m19:refund_approve";
+  const noPerm=r.kind==="Credit"||r.kind==="Exemption"?w("Your job does not decide credit or exemptions."):w("Your job does not decide refunds.");
+  const dec:Act={id:"dec",label:w("Decide"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:mine?w("You asked for it: another person decides."):flow.can(perm)?undefined:noPerm,
    form:{title:w("Decide"),ok:w("Save decision"),info:w("The person who asked can never decide."),icon:<ShieldCheck aria-hidden="true"/>,
     fields:[{k:"d",label:w("Decision"),type:"select",options:[{v:"APPROVE",l:w("Approve")},{v:"REJECT",l:w("Refuse")}]},{k:"n",label:w("Note"),type:"area",optional:true}],
-    run:async v=>{if(v.d==="REJECT"&&!v.n?.trim())return w("Give the reason for refusing");const x=await call("POST",r.path+"/decision",{body:{decision:v.d,note:v.n?.trim()||undefined,...(r.kind==="Discount"?{expectedVersion:r.version}:{})}});
+    run:async v=>{if(v.d==="REJECT"&&!v.n?.trim())return w("Give the reason for refusing");const x=await call("POST",r.path+"/decision",{body:{decision:v.d,note:v.n?.trim()||undefined,...(r.kind!=="Refund"&&r.kind!=="Deposit refund"?{expectedVersion:r.version}:{})}});
      if(!x.ok)return refusal(w,x.code);setTick(t=>t+1);return "";}}};
+  const revoke:Act={id:"revoke",label:w("Revoke"),icon:<CheckCheck aria-hidden="true"/>,disabled:mine?w("You asked for it: another person decides."):flow.can("m19:coverage_approve")?undefined:w("Your job does not decide credit or exemptions."),
+   form:{title:w("Revoke this credit or exemption"),ok:w("Revoke"),info:w("The coverage stops. The debt is owed again from the account figures."),
+    fields:[{k:"n",label:w("Reason"),type:"area"}],
+    run:async v=>{const x=await call("POST",r.path+"/revoke",{body:{reason:v.n.trim(),expectedVersion:r.version}});if(!x.ok)return refusal(w,x.code);setTick(t=>t+1);return "";}}};
   return <>
    <Who n={str(r.patientName)||w(r.kind)} sub={str(r.refundId).slice(0,8).toUpperCase()+" · "+w(r.kind)}/>
-   <Amount label={w(r.kind)}>{f.money(r.amountMinor,r.currency)}</Amount>
+   <Amount label={w(r.kind)}>{r.amountMinor==null?"—":f.money(r.amountMinor,r.currency)}</Amount>
    <KV rows={[[w("Reason"),str(r.reason)||"—"],[w("Asked by"),asker(r)],[w("State"),<Badge key="s" s={st(r)}/>],...(str(r.decisionNote)?[[w("Note"),str(r.decisionNote)] as [string,string]]:[])]}/>
-   <Actions items={[st(r)==="Waiting"&&dec]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
+   <Actions items={[st(r)==="Waiting"&&dec,(r.kind==="Credit"||r.kind==="Exemption")&&st(r)==="Approved"&&revoke]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
   </>;};
  const withN=(label:string,n:number|null)=>label+": "+(n===null?"—":n);
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
@@ -68,11 +78,30 @@ export function Approvals(){
   {(a.failure||b.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   <List label={w("Approvals")} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
-  <Card title={w("Mobile money, card and bank payments to check")}><p style={{color:"var(--muted)"}}>{w("Not available yet: the payments list does not say which payments still need a supervisor's check. Check one from its receipt on Receipts & refunds.")}</p></Card>
+  <MobileCheckCard tick={tick} done={m=>{setTick(t=>t+1);toast.show(m);}}/>
   <Grid2 insight>
    <Chart title={w("Requests by kind")} sub={w("Number")}><HBars rows={Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=w(r.kind);m[k]=(m[k]??0)+1;return m;},{}))} fmt={String} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Amount asked, by state")} sub={str(rows[0]?.currency)}><Donut rows={Object.entries(rows.filter(r=>str(r.currency)===str(rows[0]?.currency)).reduce<Record<string,number>>((m,r)=>{const k=w(st(r));m[k]=(m[k]??0)+numv(r.amountMinor);return m;},{}))} label={w("Requests by state")} fmt={n=>f.money(n,str(rows[0]?.currency))} short={n=>f.short(n,str(rows[0]?.currency))} unit={str(rows[0]?.currency)} none={w("Nothing yet")}/></Chart>
   </Grid2>
   {toast.node}
  </Page>;
+}
+
+/** Payments still waiting for a supervisor's check: the payments read marks each one verified or not (cash and gateway-confirmed payments are already verified by the service). Checking records the evidence reference; the service refuses the payment's own creator. */
+function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();
+ const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
+ const rows=listOf(pays.data).filter(p=>p.verified===false);
+ const check=async(p:R)=>{const ref=str(p.externalRef)||str(p.receiptNumber);const r=await call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:ref}});
+  done(r.ok?w("Saved"):refusal(w,r.code));};
+ return <Card title={w("Mobile money, card and bank payments to check")}>
+  {pays.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
+   :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
+   :<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Mobile money, card and bank payments to check")}</caption>
+    <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Amount")}</th><th scope="col">{w("Reference")}</th><th scope="col"><span className={c.sr}>{w("Action")}</span></th></tr></thead>
+    <tbody>{rows.map(p=><tr key={str(p.paymentId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
+     <td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td><td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td>
+     <td><Btn label={w("Supervisor: payment checked")} icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}
+ </Card>;
 }

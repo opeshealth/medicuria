@@ -1,7 +1,7 @@
 "use client";
 /**
- * Nurse incident reports, coded to the incidents service contract (agent 10 builds the backend):
- *   POST /api/incidents/proxy/reports  {encounterId?, category, severity, description, commandId}
+ * Nurse incident reports, coded to the incidents service contract:
+ *   POST /api/incidents/proxy/reports  {encounterId?, category, severity, description, immediateAction?, place?, occurredAt?, witness?, hideReporter?, commandId}
  *   GET  /api/incidents/proxy/reports?scope=mine|unit   (the drawn open/closed tabs filter the unit list by status here)
  * The browser never sends scope (tenant/facility/actor come from the session); a failed read is
  * reported as failed, never as an empty list. Categories and severities are the drawn sets
@@ -10,7 +10,8 @@
 export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"OTHER";
 export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
 export type IncidentScope="open"|"mine"|"closed";
-export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null};
+export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null;
+ immediateAction:string|null;place:string|null;occurredAt:string|null;witness:string|null;whyItHappened:string|null;hideReporter:boolean;reportedById:string|null;reportedByMe:boolean;reviewDueAt:string|null;immediateAlert:boolean};
 export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
@@ -35,13 +36,20 @@ export const isIncidentCategory=(v:string):v is IncidentCategory=>INCIDENT_CATEG
 export const isIncidentSeverity=(v:string):v is IncidentSeverity=>INCIDENT_SEVERITIES.some(c=>c.code===v);
 
 /** The create payload, or the first problem as a field name. Pure, so the screen and its test share it. */
-export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string},commandId:string):
+export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean},commandId:string):
  {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
  if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
  const description=input.description.trim().slice(0,2000);
  if(description.length<10)return {ok:false,field:"description"};
- return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description}};
+ const opt=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.trim().slice(0,max):undefined;
+ return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description,
+  ...(opt(input.immediateAction,1000)?{immediateAction:opt(input.immediateAction,1000)}:{}),
+  ...(opt(input.place,120)?{place:opt(input.place,120)}:{}),
+  ...(input.occurredAt&&Number.isFinite(Date.parse(input.occurredAt))?{occurredAt:input.occurredAt}:{}),
+  ...(opt(input.witness,200)?{witness:opt(input.witness,200)}:{}),
+   ...(opt(input.whyItHappened,1000)?{whyItHappened:opt(input.whyItHappened,1000)}:{}),
+  ...(input.hideReporter?{hideReporter:true}:{})}};
 }
 
 function csrf(){
@@ -72,7 +80,11 @@ export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentR
  const mapped=items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({
   id:str(x.incidentId),category:str(x.category),severity:str(x.severity),description:str(x.description),
   encounterId:typeof x.encounterId==="string"?x.encounterId:null,status:str(x.status),createdAt:typeof x.reportedAt==="string"?x.reportedAt:null,
-  patientId:typeof x.patientId==="string"?x.patientId:null})).filter(x=>x.id);
+  patientId:typeof x.patientId==="string"?x.patientId:null,
+   immediateAction:typeof x.immediateAction==="string"?x.immediateAction:null,whyItHappened:typeof x.whyItHappened==="string"?x.whyItHappened:null,place:typeof x.place==="string"?x.place:null,
+   occurredAt:typeof x.occurredAt==="string"?x.occurredAt:null,witness:typeof x.witness==="string"?x.witness:null,
+   hideReporter:x.hideReporter===true,reportedById:typeof x.reportedById==="string"?x.reportedById:null,reportedByMe:x.reportedByMe===true,
+   reviewDueAt:typeof x.reviewDueAt==="string"?x.reviewDueAt:null,immediateAlert:x.immediateAlert===true})).filter(x=>x.id);
  const rows=scope==="open"?mapped.filter(x=>x.status==="REPORTED"):scope==="closed"?mapped.filter(x=>x.status!=="REPORTED"):mapped;
  return {rows,failed:false};
 }

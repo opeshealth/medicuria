@@ -14,7 +14,7 @@ export async function dispenseInOne(io,x){
  let id=String(x.dispenseId||"").toLowerCase();
  const stop=(stoppedAt,reason)=>({done:false,dispenseId:id,stoppedAt,reason});
  if(!id){
-  if(!await io.post("dispenses",{orderRef:x.orderRef,productCode:x.productCode,quantity:x.quantity,unit:x.unit,locationCode:x.locationCode,substitutionId:null}))return stop("dispenses","refused");
+  if(!await io.post("dispenses",{orderRef:x.orderRef,productCode:x.productCode,quantity:x.quantity,unit:x.unit,locationCode:x.locationCode,substitutionId:null,partialReasonCode:x.partialReasonCode?String(x.partialReasonCode):null}))return stop("dispenses","refused");
   const list=await io.get("orders/"+x.orderRef+"/dispenses");
   // Newest first: the reservation just made.
   id=String((Array.isArray(list)?list:[]).find(d=>d.status==="RESERVED")?.dispenseId??"").toLowerCase();

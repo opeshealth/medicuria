@@ -14,11 +14,13 @@ import {AlertTriangle,ArrowLeft,ArrowUpCircle,CalendarClock,ChevronLeft,ChevronR
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {COUNT_REASON_FALLBACK} from "../../lib/pharmacy/settings";
 import {medicationCall} from "../../lib/medication/client";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
 import {bff} from "../../lib/clinical-bff";
+import {getCatalogue,type CatalogueEntry} from "../../lib/stock-requests/api";
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
 import type {DocId} from "./drawn/prints-data";
@@ -48,7 +50,7 @@ export const PHARMACY_STOCK_TEXT={
   holdBatch:"Quarantine or recall",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
   medicine:"Medicine",expiry:"Expiry",daysLeft:"Days left",expiredAgo:(n:number)=>`Expired ${n} days ago`,quantity:"Quantity",location:"Location",
   cameFrom:"Where it came from",supplier:"Supplier",received:"Date received",status:"Status",reason:"Reason",batchWord:"batch",
-  waiting:"Waiting for a second person",approveReject:"Approve or reject",
+  waiting:"Waiting for a second person",approveReject:"Approve or reject",removeUseFirst:"Remove use first",proposeReturn:"Propose return",fillReturn:"Fill the quantity, supplier, reason code and reason (at least 3 letters).",markedUseFirst:"Marked to be used first",useFirstRemoved:"Use-first mark removed",returnProposed:"Return proposed, waiting for a second person",sameGroupNone:"none",reasonCodePh:"Reason code",
   movements:"Movements",moveCols:["Date","Movement","Quantity","Source or person"],
   dispensedTo:"Dispensed to (trace and recall)",dispensedCols:["Time","Patient","Quantity","Given to","By"],
   traceGap:"The pharmacy cannot yet list the dispenses of one batch.",batchUnreadable:"This batch could not be read.",
@@ -57,13 +59,13 @@ export const PHARMACY_STOCK_TEXT={
   outFoot:"A substitute needs a second person. A medicine that was never received is listed only when a prescription waits for it.",
   startCount:"Start a count",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted.",allStock:"All stock",scopeProduct:"One medicine",counted:"Counted",expected:"Expected",variance:"Variance",submitCount:"Submit count",giveReasons:"Record reasons",approveCount:"Approve count",rejectCount:"Reject count",openCount:"Open count",fillCounted:"Enter every counted quantity (0 is allowed).",countStarted:"Count started.",countSaved:"Saved.",decisionSaved:"Decision recorded.",countSheet:"Count sheet",varianceReport:"Variance report",chooseScope:"Choose the count scope",
   countCols:["Count","Scope","Started","Counted by","Batches","Differences","State",""],
-  countGap:"Approval by a different person applies each difference through an approved stock movement.",
+  countGap:"Approval by a different person applies each difference through an approved stock movement.",reasonCode:"Reason code",narrative:"What happened (5 to 500 letters)",fillReasons:"Choose a reason code for every difference and write what happened (at least 5 letters).",
   proposePair:"Propose a pair",noList:"No approved list: the app answers Not configured and asks for acknowledgement.",
   pairCols:["Pair","Severity","Action","Advice","Source","Version","State",""],
   pairsGap:"No approved pair can be read: with no approved list the app answers Not configured and asks for acknowledgement. The list is checked when the doctor prescribes and when you dispense.",
   versions:"Versions (the whole list is approved as one)",version:"Version",evidence:"evidence",proposedBy:"Proposed by",approvedBy:"approved by",
   noVersion:"No version has been proposed.",anotherApproves:"Another person approves",approveVersion:"Approve this version",retireList:"Retire the list",
-  ixFoot:"Versions are proposed and approved in Medication settings. A different person approves.",
+  ixFoot:"Versions are proposed and approved here. A different person approves.",pairFirst:"First medicine",pairSecond:"Second medicine",pairSeverity:"Severity",pairAction:"Action",pairCode:"Code",pairEvidence:"Evidence reference (at least 6 letters)",fillPair:"Choose two different medicines, a severity, an action, a code and an evidence reference.",pairProposed:"Proposed as a new version. Another person approves.",removalProposed:"Removal proposed as a new version",versionApproved:"Version approved",listRetired:"List retired",retirePair:"Retire this pair",
   state:{ACTIVE:"Active",PROPOSED:"Draft",RETIRED:"Retired",REJECTED:"Rejected"} as Record<string,string>,
   batchState:{ACTIVE:"Active",QUARANTINED:"Quarantined",RECALLED:"Recalled",expired:"Expired"} as Record<string,string>},
  fr:{expiryTitle:"Péremptions",batchTitle:"Fiche du lot",outTitle:"Ruptures de stock",stockTitle:"Stock et péremptions",countTitle:"Inventaire",ixTitle:"Liste des interactions",
@@ -79,7 +81,7 @@ export const PHARMACY_STOCK_TEXT={
   holdBatch:"Quarantaine ou rappel",releaseBatch:"Lever la quarantaine",rts:"Retourner au fournisseur",writeOff:"Sortir du stock",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
   medicine:"Médicament",expiry:"Péremption",daysLeft:"Jours restants",expiredAgo:(n:number)=>`Périmé depuis ${n} jours`,quantity:"Quantité",location:"Emplacement",
   cameFrom:"Provenance",supplier:"Fournisseur",received:"Date de réception",status:"État",reason:"Motif",batchWord:"lot",
-  waiting:"En attente d’une deuxième personne",approveReject:"Approuver ou refuser",
+  waiting:"En attente d’une deuxième personne",approveReject:"Approuver ou refuser",removeUseFirst:"Retirer « à utiliser en premier »",proposeReturn:"Proposer le retour",fillReturn:"Remplissez la quantité, le fournisseur, le code motif et le motif (au moins 3 lettres).",markedUseFirst:"Marqué à utiliser en premier",useFirstRemoved:"Marque retirée",returnProposed:"Retour proposé, en attente d’une seconde personne",sameGroupNone:"aucun",reasonCodePh:"Code motif",
   movements:"Mouvements",moveCols:["Date","Mouvement","Quantité","Origine ou personne"],
   dispensedTo:"Dispensé à (traçabilité et rappel)",dispensedCols:["Heure","Patient","Quantité","Remis à","Par"],
   traceGap:"La pharmacie ne peut pas encore lister les dispensations d’un lot.",batchUnreadable:"Ce lot n’a pas pu être lu.",
@@ -88,13 +90,13 @@ export const PHARMACY_STOCK_TEXT={
   outFoot:"Une substitution demande une deuxième personne. Un médicament jamais reçu n’apparaît que si une ordonnance l’attend.",
   startCount:"Démarrer un inventaire",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage.",allStock:"Tout le stock",scopeProduct:"Un médicament",counted:"Compté",expected:"Attendu",variance:"Écart",submitCount:"Envoyer le comptage",giveReasons:"Enregistrer les motifs",approveCount:"Approuver l’inventaire",rejectCount:"Refuser l’inventaire",openCount:"Ouvrir l’inventaire",fillCounted:"Saisissez chaque quantité comptée (0 est admis).",countStarted:"Inventaire démarré.",countSaved:"Enregistré.",decisionSaved:"Décision enregistrée.",countSheet:"Fiche d’inventaire",varianceReport:"Rapport des écarts",chooseScope:"Choisissez le périmètre",
   countCols:["Inventaire","Périmètre","Commencé","Compté par","Lots","Écarts","État",""],
-  countGap:"L’approbation par une autre personne applique chaque écart par un mouvement de stock approuvé.",
+  countGap:"L’approbation par une autre personne applique chaque écart par un mouvement de stock approuvé.",reasonCode:"Code motif",narrative:"Ce qui s’est passé (5 à 500 lettres)",fillReasons:"Choisissez un code motif pour chaque écart et écrivez ce qui s’est passé (au moins 5 lettres).",
   proposePair:"Proposer une paire",noList:"Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.",
   pairCols:["Paire","Gravité","Action","Conseil","Source","Version","État",""],
   pairsGap:"Aucune paire approuvée ne peut être lue : sans liste approuvée, l’application répond Non configuré. La liste est contrôlée à la prescription et à la dispensation.",
   versions:"Versions (la liste entière est approuvée d’un bloc)",version:"Version",evidence:"référence",proposedBy:"Proposée par",approvedBy:"approuvée par",
   noVersion:"Aucune version n’a été proposée.",anotherApproves:"Une autre personne approuve",approveVersion:"Approuver cette version",retireList:"Retirer la liste",
-  ixFoot:"Les versions sont proposées et approuvées dans les paramètres des médicaments. Une autre personne approuve.",
+  ixFoot:"Les versions sont proposées et approuvées ici. Une autre personne approuve.",pairFirst:"Premier médicament",pairSecond:"Second médicament",pairSeverity:"Gravité",pairAction:"Action",pairCode:"Code",pairEvidence:"Référence de la preuve (au moins 6 lettres)",fillPair:"Choisissez deux médicaments différents, une gravité, une action, un code et une référence de preuve.",pairProposed:"Proposé comme nouvelle version. Une autre personne approuve.",removalProposed:"Retrait proposé comme nouvelle version",versionApproved:"Version approuvée",listRetired:"Liste retirée",retirePair:"Retirer cette paire",
   state:{ACTIVE:"Active",PROPOSED:"Brouillon",RETIRED:"Retirée",REJECTED:"Refusée"} as Record<string,string>,
   batchState:{ACTIVE:"Actif",QUARANTINED:"En quarantaine",RECALLED:"Rappelé",expired:"Périmé"} as Record<string,string>},
 };
@@ -183,6 +185,10 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
  const [doc,setDoc]=useState<DocId|null>(null);
+ const [showReturn,setShowReturn]=useState(false),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[useWhy,setUseWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
+ const adjOutCfg=useRead<Row[]>(get,"config/MOVEMENT_REASONS",tick);
+ const intents=useRef<Record<string,string>>({});
+ const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(serverMessage(r.error,lang));return false;}setFormErr("");return true;};
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const patientNames=usePatientNames(list(batchDisp||[]).map(d=>s(d.patientRef)));
  const today=facilityToday();
@@ -206,12 +212,22 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   {n!==null&&n<0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&n<=90?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
   <div className={css.bar}>
    {status!=="RECALLED"&&<Btn x={x} primary icon={Lock} label={status==="QUARANTINED"?y.releaseBatch:y.holdBatch} href={screenPath("M13-S06")}/>}
-   <Btn x={x} icon={Truck} label={y.rts}/>
+   {status!=="RECALLED"&&<Btn x={x} icon={Truck} label={y.rts} onClick={()=>setShowReturn(v=>!v)}/>}
    <Btn x={x} icon={Trash2} label={y.writeOff} href={screenPath("M13-S07")} off={!hasStock}/>
-   <Btn x={x} icon={ArrowUpCircle} label={y.useFirst}/>
+   {status==="ACTIVE"&&<Btn x={x} icon={ArrowUpCircle} label={Boolean(batch.useFirst)?y.removeUseFirst:y.useFirst} onClick={()=>void (async()=>{const marking=!Boolean(batch.useFirst);if(marking&&useWhy.trim().length<3)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/use-first",{useFirst:marking,reason:useWhy.trim()})){setFormNotice(marking?y.markedUseFirst:y.useFirstRemoved);setTick(n=>n+1);}})()}/>}
    <Btn x={x} icon={TagIcon} label={y.shelfLabel} onClick={()=>setDoc("shelf")}/>
    <Btn x={x} icon={Printer} label={y.printExpiry} onClick={()=>setDoc("expiry")}/>
   </div>
+  {status==="ACTIVE"&&<div className={css.bar}><label className={css.g}>{y.reason} ({y.useFirst})<input className={css.q} aria-label={y.reason} value={useWhy} onChange={e=>setUseWhy(e.target.value)}/></label></div>}
+  {formNotice&&<p role="status">{formNotice}</p>}{formErr&&<p className={css.g} role="alert">{formErr}</p>}
+  {showReturn&&status!=="RECALLED"&&<Card title={y.rts}>
+   <div className={css.bar}><label className={css.g}>{y.quantity}<input className={css.q} inputMode="decimal" aria-label={y.quantity} value={supQty} placeholder={qty} onChange={e=>setSupQty(e.target.value)}/></label>
+   <label className={css.g}>{y.location}<select className={css.q} aria-label={y.location} value={supLoc||s(balances[0]?.locationCode)} onChange={e=>setSupLoc(e.target.value)}>{balances.map(b=><option key={s(b.locationCode)} value={s(b.locationCode)}>{s(b.locationCode)}</option>)}</select></label>
+   <label className={css.g}>{y.supplier}<input className={css.q} aria-label={y.supplier} value={supplier} onChange={e=>setSupplier(e.target.value)}/></label>
+   <label className={css.g}>{y.reasonCodePh}<select className={css.q} aria-label={y.reasonCodePh} value={supCode} onChange={e=>setSupCode(e.target.value)}><option value="">{y.reasonCodePh}…</option>{(()=>{const active=list(adjOutCfg||[]).find(r=>s(r.status)==="ACTIVE"&&s(r.configKey)==="ADJUST_OUT");try{const b=active?(typeof active.body==="string"?JSON.parse(active.body):active.body) as Row:null;return Array.isArray(b?.codes)?(b.codes as unknown[]).map(c=>String(c)):[];}catch{return[];}})().map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></label></div>
+   <label className={css.g} style={{display:"block"}}>{y.reason}<textarea className={css.q} style={{width:"100%"}} rows={2} aria-label={y.reason} value={supWhy} onChange={e=>setSupWhy(e.target.value)}/></label>
+   <div className={css.bar}><Btn x={x} primary icon={Truck} label={y.proposeReturn} onClick={()=>void (async()=>{const qv=(supQty||qty).trim(),loc=supLoc||s(balances[0]?.locationCode);if(!/^[0-9]+(\.[0-9]+)?$/.test(qv)||Number(qv)<=0||!supplier.trim()||!supCode||supWhy.trim().length<3||!loc)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/return-to-supplier",{quantity:qv,locationCode:loc,supplierRef:supplier.trim(),reasonCode:supCode,reason:supWhy.trim()})){setFormNotice(y.returnProposed);setShowReturn(false);setTick(n=>n+1);}})()}/></div>
+  </Card>}
   <Two a={<Card title={name+" · "+y.batchWord+" "+(s(batch.batchNo)||"—")}><Kv items={[
     [y.medicine,medTo?<Link className={css.med} href={medTo}>{name}</Link>:name],[y.expiry,showDay(batch.expiryDate,profile.values.dateFormat)||"—"],
     [y.daysLeft,n===null?"—":n<0?y.expiredAgo(-n):String(n)],[y.quantity,qty+(unit?" "+unit:"")],[y.location,locations],[y.valueAtRisk.replace(/ ?:$/,""),notYet("v")]]}/></Card>}
@@ -245,6 +261,9 @@ export function outOfStock(stock:unknown,queue:unknown,today:string):OutRow[]{
 }
 export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];useFacilityProfile();
+ const [catalogue,setCatalogue]=useState<CatalogueEntry[]|null>(null);
+ useEffect(()=>{let live=true;void getCatalogue().then(c=>{if(live)setCatalogue(c);}).catch(()=>{if(live)setCatalogue([]);});return()=>{live=false;};},[]);
+ const sameGroup=(code:string):string[]=>{if(!catalogue?.length)return[];const name=medicine(code).toLowerCase();const self=catalogue.find(c=>c.title.toLowerCase().includes(name)||name.includes(c.title.toLowerCase()));if(!self)return[];return catalogue.filter(c=>c.stockClass===self.stockClass&&c.available>0&&c.stockItemId!==self.stockItemId).map(c=>c.title);}
  const [tick,setTick]=useState(0);
  const stock=useRead<Row[]>(get,"stock",tick),queue=useRead<Row[]>(get,"queue",tick);
  const today=facilityToday();
@@ -267,8 +286,8 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
    <Table caption={y.outTitle} head={y.outCols} none={y.nothing} rows={shown.map(r=>{const m=medicineHref(r.code);return [
     m?<Link key="m" className={css.med} href={m}>{medicine(r.code)}</Link>:<b key="m">{medicine(r.code)}</b>,y.why[r.why],
     r.waiting.length?<span key="w">{r.waiting.map((w,i)=>{const h=prescriptionHref(w.orderRef);return <span key={i}>{i>0&&<br/>}{h?<Link className={css.med} href={h}>{person(w)}</Link>:<b>{person(w)}</b>} × {s(w.quantity)} {s(w.unit)}</span>;})}</span>:y.nobody,
-    <span key="a">{r.waiting.length>0&&<Btn x={x} icon={Replace} label={y.substitute} href={screenPath("M13-S02")} onGo={()=>stashOrder(r.waiting[0])}/>} <Btn x={x} icon={ShoppingCart} label={y.request}/>
-     <br/><span className={css.g}>{y.sameGroup} <NotYet x={x}/></span></span>];})}/>
+    <span key="a">{r.waiting.length>0&&<Btn x={x} icon={Replace} label={y.substitute} href={screenPath("M13-S02")} onGo={()=>stashOrder(r.waiting[0])}/>} <Btn x={x} icon={ShoppingCart} label={y.request} href="/workforce/stock-requests"/>
+     <br/><span className={css.g}>{y.sameGroup} {catalogue===null?"…":sameGroup(r.code).length?sameGroup(r.code).join(", "):y.sameGroupNone}</span></span>];})}/>
    <p className={css.g+" "+css.note}>{y.outFoot}</p>
   </>}
  </div>;
@@ -287,6 +306,9 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const detail=useRead<Row>(get,openId?"counts/"+openId:null,tick);
  const [values,setValues]=useState<Record<string,string>>({});
  const [reasons,setReasons]=useState<Record<string,string>>({});
+ const [narrative,setNarrative]=useState("");
+ const reasonCfg=useRead<Row[]>(get,"config/COUNT_REASONS",tick);
+ const reasonCodes: {code:string;label:string}[] = (()=>{const active=list(reasonCfg||[]).find(r=>s(r.status)==="ACTIVE"&&s(r.configKey)==="DEFAULT");if(active){try{const b=(typeof active.body==="string"?JSON.parse(active.body):active.body) as Row;if(Array.isArray(b?.codes)&&b.codes.length)return b.codes.map(c=>({code:String(c),label:stateLabel(String(c),lang)}));}catch{}}return COUNT_REASON_FALLBACK.map(([code,en,fr])=>({code,label:lang==="fr"?fr:en}));})();
  const [err,setErr]=useState(""),[notice,setNotice]=useState("");
  const [doc,setDoc]=useState<DocId|null>(null);
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
@@ -315,8 +337,10 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   if(await post("counts/"+openId+"/submit",body)){setNotice(y.countSaved);setTick(n=>n+1);}
  };
  const giveReasons=async()=>{
-  const body={lines:lines.filter(l=>Number(s(l.variance)||0)!==0).map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:s(l.countedOnHand),reasonCode:(reasons[lineKey(l)]||s(l.reasonCode)).trim()||null}))};
-  if(body.lines.some(l=>!l.reasonCode))return setErr(y.fillCounted);
+  const diffs=lines.filter(l=>Number(s(l.variance)||0)!==0);
+  const body={lines:diffs.map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:s(l.countedOnHand),reasonCode:(reasons[lineKey(l)]||s(l.reasonCode)).trim()||null,reasonNote:narrative.trim()||null}))};
+  if(diffs.length&&narrative.trim().length<5||narrative.length>500)return setErr(y.fillReasons);
+  if(body.lines.some(l=>!l.reasonCode))return setErr(y.fillReasons);
   if(await post("counts/"+openId+"/reasons",body)){setNotice(y.countSaved);setTick(n=>n+1);}
  };
  const decide=async(approve:boolean)=>{
@@ -336,7 +360,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
   <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),s(r.scopeLabel),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
    <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Urgent":"Pending"}>{statusWord(s(r.status))}</Tag>,
-   <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});}}/>])}/>
+   <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});setNarrative("");}}/>])}/>
   {openId&&detailRow&&<Card title={`${y.countTitle} ${openId.slice(0,8).toUpperCase()} · ${statusWord(dstatus)}`}>
    <div className={css.bar}>
     <Btn x={x} icon={Printer} label={y.countSheet} onClick={()=>setDoc("countsheet")}/>
@@ -346,9 +370,9 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
    <Table caption={y.countTitle} head={dstatus==="COUNTING"?[y.medicine,y.batchWord==="batch"?"Lot":"Lot",y.location,y.expiry,y.counted]:[y.medicine,"Lot",y.location,y.expiry,y.expected,y.counted,y.variance,dstatus==="NEEDS_REASONS"?y.reason:""]}
     none={x.none} rows={lines.map(l=>dstatus==="COUNTING"
      ?[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),<input key="c" className={css.q} inputMode="decimal" aria-label={y.counted} value={values[lineKey(l)]??""} onChange={e=>setValues(v=>({...v,[lineKey(l)]:e.target.value}))}/>]
-     :[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),s(l.expectedOnHand),s(l.countedOnHand),s(l.variance),dstatus==="NEEDS_REASONS"&&Number(s(l.variance)||0)!==0?<input key="r" className={css.q} aria-label={y.reason} value={reasons[lineKey(l)]??s(l.reasonCode)??""} onChange={e=>setReasons(v=>({...v,[lineKey(l)]:e.target.value}))}/>:s(l.reasonCode)||"—"])}/>
+     :[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),s(l.expectedOnHand),s(l.countedOnHand),s(l.variance),dstatus==="NEEDS_REASONS"&&Number(s(l.variance)||0)!==0?<select key="r" className={css.q} aria-label={y.reasonCode} value={reasons[lineKey(l)]??s(l.reasonCode)??""} onChange={e=>setReasons(v=>({...v,[lineKey(l)]:e.target.value}))}><option value="">{y.reasonCode}…</option>{reasonCodes.map(c=><option key={c.code} value={c.code}>{c.label}</option>)}</select>:s(l.reasonCode)||"—"])}/>
    {dstatus==="COUNTING"&&<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.submitCount} onClick={()=>void submit()}/></div>}
-   {dstatus==="NEEDS_REASONS"&&<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.giveReasons} onClick={()=>void giveReasons()}/></div>}
+   {dstatus==="NEEDS_REASONS"&&<><label className={css.g}>{y.narrative}<textarea className={css.q} rows={3} style={{width:"100%"}} aria-label={y.narrative} value={narrative} onChange={e=>setNarrative(e.target.value)}/></label><div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.giveReasons} onClick={()=>void giveReasons()}/></div></>}
   </Card>}
   {doc&&detail&&typeof detail==="object"&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{count:detail as Row,med:medicine,person:v=>who(v),today}}/>}
  </div>;
@@ -384,22 +408,39 @@ export function InteractionListPage({lang}:{lang:Lang}){
   }catch{}})();
   return()=>{live=false;};},[]);
  const entryName=(id:string)=>pairNames[id.toLowerCase()]||id.slice(0,8).toUpperCase();
- const settings=screenPath("M08-S04");
+ const [showPropose,setShowPropose]=useState(false),[pairA,setPairA]=useState(""),[pairB,setPairB]=useState(""),[pairSev,setPairSev]=useState("MAJOR"),[pairAct,setPairAct]=useState("INFORM"),[pairCode,setPairCode]=useState(""),[pairEv,setPairEv]=useState(""),[ixNotice,setIxNotice]=useState("");
+ const entryIds=Object.keys(pairNames);
+ const [retireTarget,setRetireTarget]=useState<Pair|null>(null);
+ const proposePairs=async(next:Pair[])=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:next,overrideReasonCodes:[]},evidenceRef:pairEv.trim()});if(r.ok){setIxNotice(y.pairProposed);setShowPropose(false);setTick(n=>n+1);}else setIxNotice(serverMessage(r.error,lang));};
+ const submitPropose=()=>{if(!pairA||!pairB||pairA===pairB||!/^[A-Z][A-Z0-9_]{2,63}$/.test(pairCode.trim())||pairEv.trim().length<6){setIxNotice(y.fillPair);return;}void proposePairs([...(pairs??[]),{a:[pairA],b:[pairB],severity:pairSev,code:pairCode.trim(),action:pairAct}]);};
+ const retirePair=(p:Pair)=>{if(pairEv.trim().length<6){setIxNotice(y.pairEvidence);return;}void (async()=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:(pairs??[]).filter(q=>!(q.a.join()===p.a.join()&&q.b.join()===p.b.join())),overrideReasonCodes:[]},evidenceRef:pairEv.trim()});setRetireTarget(null);setIxNotice(r.ok?y.removalProposed:serverMessage(r.error,lang));if(r.ok)setTick(n=>n+1);})();};
+ const decideVersion=async(v:Version,approve:boolean)=>{const subject="interactions-"+v.version;const r=approve?await medicationCall("POST","configApprove/"+subject,{}):await medicationCall("POST","configRetire/"+subject,{});setIxNotice(r.ok?(approve?y.versionApproved:y.listRetired):serverMessage(r.error,lang));if(r.ok)setTick(n=>n+1);};
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} href={settings} off={!!draft}/></div>
+  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} onClick={()=>setShowPropose(v=>!v)} off={!!draft}/></div>
+  {ixNotice&&<p role="status">{ixNotice}</p>}
+  {(showPropose||retireTarget)&&<Card title={retireTarget?y.retirePair:y.proposePair}>
+   {!retireTarget&&<><label className={css.g}>{y.pairFirst}<select className={css.q} aria-label={y.pairFirst} value={pairA} onChange={e=>setPairA(e.target.value)}><option value="">{y.pairFirst}…</option>{entryIds.map(id=><option key={id} value={id}>{entryName(id)}</option>)}</select></label>
+   <label className={css.g}>{y.pairSecond}<select className={css.q} aria-label={y.pairSecond} value={pairB} onChange={e=>setPairB(e.target.value)}><option value="">{y.pairSecond}…</option>{entryIds.map(id=><option key={id} value={id}>{entryName(id)}</option>)}</select></label>
+   <label className={css.g}>{y.pairSeverity}<select className={css.q} aria-label={y.pairSeverity} value={pairSev} onChange={e=>setPairSev(e.target.value)}>{["CONTRAINDICATED","MAJOR","MODERATE","MINOR"].map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+   <label className={css.g}>{y.pairAction}<select className={css.q} aria-label={y.pairAction} value={pairAct} onChange={e=>setPairAct(e.target.value)}>{["BLOCK","OVERRIDE_REQUIRED","INFORM"].map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+   <label className={css.g}>{y.pairCode}<input className={css.q} aria-label={y.pairCode} value={pairCode} onChange={e=>setPairCode(e.target.value)}/></label></>}
+   {retireTarget&&<p><b>{[...retireTarget.a,...retireTarget.b].map(entryName).join(" + ")}</b></p>}
+   <label className={css.g}>{y.pairEvidence}<input className={css.q} aria-label={y.pairEvidence} value={pairEv} onChange={e=>setPairEv(e.target.value)}/></label>
+   <div className={css.bar}>{retireTarget?<Btn x={x} primary icon={List} label={y.retirePair} onClick={()=>retirePair(retireTarget)}/>:<Btn x={x} primary icon={Plus} label={y.proposePair} onClick={submitPropose}/>}</div>
+  </Card>}
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
    {!error&&!active&&<Note tone="r" icon={AlertTriangle}>{y.noList}</Note>}
    <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:x.none} rows={(pairs??[]).slice(0,200).map(p=>[`${(p.a??[]).map(entryName).join(" + ")} + ${(p.b??[]).map(entryName).join(" + ")}`,
     <Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"}>{p.severity}</Tag>,
     p.action,p.code,active?active.evidenceRef||"—":"—",active?y.version+" "+active.version:"—",
-    <Tag key="t" tone="Given">{y.state.ACTIVE}</Tag>,""])}/>
+    <Tag key="t" tone="Given">{y.state.ACTIVE}</Tag>,<Btn key="r" x={x} icon={List} label={y.retirePair} off={!!draft} onClick={()=>{setRetireTarget(p);setShowPropose(false);}}/>])}/>
    {pairs!==null&&pairs.length===0&&<p className={css.g+" "+css.note}>{y.pairsGap}</p>}
    <Card title={y.versions}>{rows.length?rows.map(v=><div key={v.version} className={css.line}>
     <span><b>{y.version} {v.version}</b> · {y.state[v.status]??v.status} · {y.evidence} {v.evidenceRef||"—"}<br/><span className={css.g}>{y.proposedBy} {who(v.proposedBy)}{v.approvedBy?" · "+y.approvedBy+" "+who(v.approvedBy):""}</span></span>
-    <span>{v.status==="ACTIVE"?<Link className={css.b+" "+css.row} href={settings}><List aria-hidden="true"/><span>{y.retireList}</span></Link>
-     :v.status!=="RETIRED"&&v.status!=="REJECTED"?<Link className={css.b+" "+css.row} href={settings}><Users aria-hidden="true"/><span>{y.approveVersion}</span></Link>:null}</span></div>)
+    <span>{v.status==="ACTIVE"?<Btn x={x} icon={List} label={y.retireList} onClick={()=>void decideVersion(v,false)}/>
+     :v.status!=="RETIRED"&&v.status!=="REJECTED"?<Btn x={x} primary icon={Users} label={y.approveVersion} onClick={()=>void decideVersion(v,true)}/>:null}</span></div>)
     :<p className={css.g}>{y.noVersion}</p>}</Card>
    <p className={css.g+" "+css.foot}>{y.ixFoot}</p>
   </>}

@@ -17,7 +17,7 @@ import {s,urgentFirst,useLab,useTestNames,type LabList} from "./lab-kit";
 import css from "./lab-workspace.module.css";
 import "./lab-print.css";
 
-export function PrintWorklist({list}:{list:LabList}){
+export function PrintWorklist({list,className}:{list:LabList;className?:string}){
  const {t,lang}=useLab();
  const model=usePrintLetterhead(lang);
  const testNames=useTestNames();
@@ -34,7 +34,7 @@ export function PrintWorklist({list}:{list:LabList}){
  },[printedAt]);
  const head=[t.accession,t.patient,t.tests,t.specimenType,t.priority,t.received,t.status];
  return <>
-  <button type="button" className={css.secondary} disabled={!all.length||!!printedAt} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.bar.print}</button>
+  <button type="button" className={className??css.secondary} disabled={!all.length||!!printedAt} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.bar.print}</button>
   {printedAt&&typeof document!=="undefined"&&createPortal(<div className="lab-print-root" lang={lang} aria-hidden="true">
    <article className="lab-print-sheet mc-lh-paper">
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={t.bar.printTitle} lang={lang} date={showTime(printedAt)}/>

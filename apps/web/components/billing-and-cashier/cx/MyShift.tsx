@@ -23,6 +23,8 @@ export function MyShift(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [doc,setDoc]=useState<{d:PrintedDoc;title:string}|null>(null);const [err,setErr]=useState("");
  const shifts=useGet<R[]>("shifts",undefined,[tick]);
+ const ledgers=useGet<R[]>("config/ledger-accounts",undefined,[tick]);
+ const acctOpts=listOf(ledgers.data).filter(x=>str(x.status)==="ACTIVE").map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.name)}));
  const currencies=useGet<R[]>("config/currencies");
  const settings=useGet<{settings?:R[]}>("settings");
  const all=listOf(shifts.data);
@@ -52,6 +54,21 @@ export function MyShift(){
    run:async v=>{const t=counted(v);if(t===null||(den&&t===0))return w("Count the drawer first");const diff=t-exp;
     if(diff&&!v.why?.trim())return w("Expected")+" "+f.money(exp,cur)+". "+w("Give the reason for")+" "+f.money(Math.abs(diff),cur)+" "+(diff>0?w("over"):w("short"))+".";
     const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+ const transferForm=(kindDef:string)=>({title:w(kindDef==="BANK_DEPOSIT"?"Deposit to bank":"Move money"),ok:w("Record"),icon:<Landmark aria-hidden="true"/>,
+   info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
+   fields:[...(kindDef==="BANK_DEPOSIT"?[]:[{k:"kind",label:w("Kind"),type:"select" as const,options:[{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")},{v:"BANK_DEPOSIT",l:w("Deposit to bank")}],def:"INTERNAL_TRANSFER"}]),
+    {k:"from",label:w("From account"),type:"select" as const,options:acctOpts},{k:"to",label:w("To account"),type:"select" as const,options:acctOpts},
+    {k:"cur",label:w("Currency"),type:"select" as const,options:Object.keys(digits).map(x=>({v:x,l:x})),def:cur||(Object.keys(digits).length===1?Object.keys(digits)[0]:undefined)},
+    {k:"amt",label:w("Amount"),type:"money" as const},{k:"ref",label:w("Reference"),type:"text" as const}],
+   run:async(o:Record<string,string>)=>{const kind=o.kind||kindDef;const m=toMinor(o.amt,decimalsFor(digits,o.cur));
+    if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
+    const shiftId=kind==="BANK_DEPOSIT"&&current?.mine===true&&str(current.status)==="OPEN"?str(current.shiftId):undefined;
+    const r=await call("POST","ledger/transfers",{body:{kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:m.minor,currency:o.cur,reference:o.ref.trim(),...(shiftId?{shiftId}:{})}});
+    if(!r.ok)return refusal(w,r.code);done(w("Saved"));
+    if(kind==="BANK_DEPOSIT"&&shiftId)await print("print/deposit-slips/"+shiftId,{},w("Bank or mobile money deposit slip"));
+    return "";}});
+ const depositBank:Act={id:"depbank",label:w("Deposit to bank"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("BANK_DEPOSIT")};
+ const moveMoney:Act={id:"movemoney",label:w("Move money"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("INTERNAL_TRANSFER")};
  const period:Act={id:"period",label:w("Daily cash report"),icon:<Calendar aria-hidden="true"/>,
   form:{title:w("Daily cash report for a period"),ok:w("Print"),icon:<Printer aria-hidden="true"/>,fields:[{k:"a",label:w("From"),type:"datetime"},{k:"b",label:w("Until"),type:"datetime"}],
    run:async v=>{if(Date.parse(v.b)<=Date.parse(v.a))return w("The end is before the start");await print("print/daily-reports",{from:new Date(v.a).toISOString(),until:new Date(v.b).toISOString()},w("Daily cashier report"));return "";}}};
@@ -77,7 +94,7 @@ export function MyShift(){
     {!current.mine&&<><Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("The cashier has not handed over. A supervisor may count and close.")}</Note><Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/></>}
     {current.mine&&<Actions items={[current.canSubmit!==false&&hand]} open={open} setOpen={setOpen} onDone={done}/>}
     <Row><Btn label={w("Print daily cashier report")} icon={<Printer aria-hidden="true"/>} onClick={()=>{const a=str(current.openedAt);void print("print/daily-reports",{from:a,until:new Date().toISOString()},w("Daily cashier report"));}}/>
-     <Btn label={w("Deposit to bank (not built yet)")} icon={<Landmark aria-hidden="true"/>} disabled reason={w("Not available yet: the billing service does not record a deposit to the bank.")}/></Row>
+     </Row><Actions items={[depositBank,moveMoney]} open={open} setOpen={setOpen} onDone={done}/>
    </>}
   </Card>}
   {err&&<Note tone="urg">{err}</Note>}

@@ -22,7 +22,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityDay} from "../../lib/facility-format";
-import {NotConnectedButton} from "./NurseNotConnected"; // enable-nurse-2
+import {useNurseSheet} from "./NursePrintSheet";
+import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
@@ -94,6 +95,7 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
  const ownNames=usePatientNames(givenNameOf?[]:list.map(b=>b.patientId));
  const nameOf=givenNameOf??ownNames;
  const [plans,setPlan]=usePlans(list);
+ const roundSheet=useNurseSheet(lang);
  const [open,setOpen]=useState<string|null>(null);
  const opened=useRef(false);
  useEffect(()=>{if(!opened.current&&initialPatient&&list.some(b=>b.patientId===initialPatient)){opened.current=true;setOpen(initialPatient);}},[initialPatient,list]);
@@ -146,8 +148,14 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
    </>}
   </div>
   {list.length>0&&<>
-   {/* Drawn "Print round sheet": the platform has no round sheet document yet, so the button is on and, pressed, says nothing was saved. */}
-   <div className={styles.printRow}>{/* >>> enable-nurse-2: on; pressed, it says nothing was saved */}<NotConnectedButton lang={lang} label={t.printSheet} icon={Printer} className={cx("button-secondary",styles.printBtn)} data="ward-round-print"/>{/* <<< enable-nurse-2 */}</div>
+   {/* Drawn "Print round sheet": printed on the universal letterhead from the round just read (NursePrintSheet). */}
+   <div className={styles.printRow}><button type="button" className={cx("button-secondary",styles.printBtn)} onClick={()=>roundSheet.print(t.title)} data-ward-round-print=""><Printer aria-hidden="true"/>{t.printSheet}</button></div>
+   {roundSheet.sheet(t.title,<table><thead><tr><th scope="col">{t.wardAndBed}</th><th scope="col">{t.patient}</th><th scope="col">{t.inFor}</th><th scope="col">{t.toCheck}</th><th scope="col">{t.lastEntry}</th></tr></thead>
+    <tbody>{list.map(b=>{const p=plans.get(b.encounterId);const due=p&&p.phase==="ready"?toCheckToday(p):null;
+     return <tr key={b.bedId}><td>{where(b)}</td><td>{nameOf(b.patientId)}</td>
+      <td>{!p?"…":p.phase==="ready"?(p.admissionReason??"—"):<span className={styles.g}>{t.planUnread}</span>}</td>
+      <td>{!p?"…":due===null?<span className={styles.g}>{t.planUnread}</span>:due.length?due.map(c=>t["check_"+c.kind]).join(", "):t.nothingListed}</td>
+      <td>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td></tr>;})}</tbody></table>)}
    <div className={styles.charts} data-ward-round-charts>
     <section className={styles.chartCard} aria-labelledby="ward-round-checks"><h2 id="ward-round-checks">{t.checksLeft}</h2><small className={styles.small}>{t.byBed}</small>
      <RoundBars rows={list.map(b=>{const p=plans.get(b.encounterId);return [nameOf(b.patientId),p&&p.phase==="ready"?toCheckToday(p).length:null] as [string,number|null];})} unread={t.planUnread}/></section>
@@ -181,6 +189,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const [told,setTold]=useState<Told>("idle");
  const [saved,setSaved]=useState<Saved[]>([]);
  const [adding,setAdding]=useState(false);
+ const [showTx,setShowTx]=useState(false);
  const [addKind,setAddKind]=useState("");
  const [addReason,setAddReason]=useState("");
  const [addBusy,setAddBusy]=useState(false);
@@ -350,6 +359,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
      return <button key={k} type="button" className={cx(styles.sm,kind===k&&styles.p)} aria-pressed={kind===k} onClick={()=>choose(k)}><I aria-hidden="true"/>{text}</button>;})}
     <button type="button" className={styles.sm} aria-expanded={adding} onClick={()=>{setAdding(a=>!a);setKind(null);setAddMsg(null);}}><Plus aria-hidden="true"/>{t.addCheck}</button>
     {role==="nurse"&&<PatientTaskLink screen="M09-S01" patient={pid} encounter={enc} className={styles.sm}><Pill aria-hidden="true"/>{t.medicines}</PatientTaskLink>}
+    {role==="nurse"&&<button type="button" className={cx(styles.sm,showTx&&styles.p)} aria-expanded={showTx} onClick={()=>setShowTx(v=>!v)} data-nurse-tx-open=""><Droplet aria-hidden="true"/>{lang==="fr"?"Transfusion":"Transfusion"}</button>}
    </div>
    {adding&&<form className={styles.addRow} onSubmit={e=>{e.preventDefault();void add();}} noValidate>
     <div className={styles.addKind}><label htmlFor="w_new" className={styles.label}><ClipboardPlus aria-hidden="true"/>{t.addKind}</label>
@@ -361,6 +371,8 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    </form>}
    <span className={styles.sr} role="status">{status}</span>
   </div>
+
+  {role==="nurse"&&showTx&&<NurseTransfusion patientId={pid} encounterId={enc}/>}
 
   {check&&kind&&check.record!=="notes"&&<form className={styles.card} aria-labelledby="ward-round-form" noValidate onSubmit={e=>{e.preventDefault();void save();}} data-check={kind}>
    <b id="ward-round-form" className={styles.cardTitle}>{label("check_"+kind)}</b>
@@ -399,6 +411,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
 export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{lang:Lang;role?:Role;initialWard?:string|null;heading?:Heading}){
  const t=WARD_ROUND_TEXT[lang] as T;
  const [tick,setTick]=useState(0);
+ const [showOffline,setShowOffline]=useState(false);
  const [wards,setWards]=useState<Read<any>|null>(null);
  const [ward,setWard]=useState<string>("");
  const [board,setBoard]=useState<Read<any>|null>(null);
@@ -435,8 +448,10 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
  const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
   <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
- // Drawn "Use without connection": the round cannot be kept offline yet, so the button is on and, pressed, says nothing was saved.
- const offline=<>{/* >>> enable-nurse-2 */}<NotConnectedButton lang={lang} label={t.useOffline} icon={CloudOff} className="button-secondary" data="ward-round-offline"/>{/* <<< enable-nurse-2 */}</>;
+ // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside
+ // capture keeps its draft only on this screen), so the button honestly says what still works without a connection.
+ const offline=<><button type="button" className="button-secondary" aria-expanded={showOffline} aria-controls="ward-round-offline-note" onClick={()=>setShowOffline(v=>!v)} data-ward-round-offline=""><CloudOff aria-hidden="true"/>{t.useOffline}</button>
+  {showOffline&&<p id="ward-round-offline-note" className={styles.empty} role="status">{t.offlineLater}</p>}</>;
  const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head></>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>

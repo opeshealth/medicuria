@@ -11,7 +11,7 @@
  * screens that already do the work under the service's checks; an action with no service is shown disabled with the same words.
  */
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,ArrowLeft,Circle,CircleCheck,CircleDashed,FileText,FolderOpen,Hand,Info,MessageCircleQuestion,PauseCircle,Pill,Plus,Printer,Replace,ShieldAlert,ShoppingCart,SlidersHorizontal,Truck,Undo2,Users,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
@@ -21,6 +21,9 @@ import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {medicationCall} from "../../lib/medication/client";
+import {bff} from "../../lib/clinical-bff";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {uuidV4} from "../../lib/uuid";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {DocPreview} from "./drawn/prints";
 import type {DocId} from "./drawn/prints-data";
@@ -51,6 +54,7 @@ export const PHARMACY_DETAIL_TEXT={
   independent:"Independent check: a second person must check this medicine before hand over.",
   pay:"Payment and cover",insurance:"Insurance",payment:"Payment",amount:"Amount",payGap:"The pharmacy receives no payment or cover state today.",
   timeline:"Timeline and history",noEvents:"Nothing recorded yet.",doctorOnly:"Only the doctor authorizes, discontinues or cancels a prescription.",
+  askTitle:"Ask the doctor",holdTitle:"Put on hold",unhold:"Remove hold",reasonLbl:"Reason",messageLbl:"Question for the doctor",send:"Send",questionSent:"Question sent to the doctor",holdPlaced:"Prescription on hold",holdReleased:"Hold removed",onHoldNote:"On hold at the pharmacy:",questionReply:"Doctor replied:",noteWord:"Note",
   dispensed:"Dispense",exception:"Exception",substitution:"Substitution",
   priority:{STAT:"Urgent",ASAP:"Urgent",URGENT:"Urgent",ROUTINE:"Normal"} as Record<string,string>,
   status:{verify:"Pending",release:"Verifying",handover:"Ready",given:"Given",denied:"Denied",stop:"Stop"},
@@ -85,6 +89,7 @@ export const PHARMACY_DETAIL_TEXT={
   independent:"Double contrôle : une deuxième personne doit contrôler ce médicament avant la remise.",
   pay:"Paiement et prise en charge",insurance:"Assurance",payment:"Paiement",amount:"Montant",payGap:"La pharmacie ne reçoit encore aucun état de paiement ou de prise en charge.",
   timeline:"Chronologie et historique",noEvents:"Rien d’enregistré pour l’instant.",doctorOnly:"Seul le médecin autorise, arrête ou annule une ordonnance.",
+  askTitle:"Demander au médecin",holdTitle:"Mettre en attente",unhold:"Lever l’attente",reasonLbl:"Motif",messageLbl:"Question pour le médecin",send:"Envoyer",questionSent:"Question envoyée au médecin",holdPlaced:"Ordonnance mise en attente",holdReleased:"Attente levée",onHoldNote:"En attente à la pharmacie :",questionReply:"Le médecin a répondu :",noteWord:"Note",
   dispensed:"Dispensation",exception:"Exception",substitution:"Substitution",
   priority:{STAT:"Urgente",ASAP:"Urgente",URGENT:"Urgente",ROUTINE:"Normale"} as Record<string,string>,
   status:{verify:"En attente",release:"En vérification",handover:"Prête",given:"Remise",denied:"Refusée",stop:"Arrêt"},
@@ -142,6 +147,16 @@ const isUrgent=(p:unknown)=>["STAT","ASAP","URGENT"].includes(s(p).toUpperCase()
 const at=(v:unknown,part?:"date"|"time")=>{const t=s(v);if(!t)return "—";try{return showTime(t,part?{part}:{});}catch{return t;}};
 export const Retry=({x,lang,onRetry}:{x:X;lang:Lang;onRetry:()=>void})=><StateMessage kind="error" message={x.failed} lang={lang} action={<button type="button" className={css.b} onClick={onRetry}>{x.retry}</button>}/>;
 
+/** Append a pharmacist note on this prescription (never edited afterwards). The dashboard queue aside uses the same endpoint. */
+function NoteSaveForm({orderRef,lang,x,onSaved}:{orderRef:string;lang:Lang;x:X;onSaved:()=>void}){
+ const [note,setNote]=useState(""),[err,setErr]=useState("");const intents=useRef<Record<string,string>>({});
+ return <div className={css.bar}>
+  <label className={css.g}>{x.noteWord}<textarea className={css.q} rows={2} style={{minWidth:280}} aria-label={x.noteWord} value={note} onChange={e=>{setNote(e.target.value);setErr("");}}/></label>
+  <Btn x={x} icon={FileText} label={x.send} onClick={()=>void (async()=>{if(!note.trim()||note.length>1000)return setErr(x.noteWord);const intent="notes/"+orderRef+" "+note.trim();const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST","orders/"+orderRef+"/notes",{body:{note:note.trim()},idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok)return setErr(serverMessage(r.error,lang));setNote("");onSaved();})()}/>
+  {err&&<span role="alert">{err}</span>}
+ </div>;
+}
+
 // ---------------- Prescription detail ----------------
 export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{orderRef:string;lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string;stateWord:(status:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang];useFacilityProfile();
@@ -151,6 +166,12 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const exceptions=useRead<Row[]>(get,"exceptions",tick);
  const stock=useRead<Row[]>(get,"stock",tick);
  const substitutions=useRead<Row[]>(get,"orders/"+orderRef+"/substitutions",tick);
+ const orderNotes=useRead<Row[]>(get,"orders/"+orderRef+"/notes",tick);
+ const orderQuestions=useRead<Row[]>(get,"orders/"+orderRef+"/questions",tick);
+ const orderHolds=useRead<Row[]>(get,"orders/"+orderRef+"/holds",tick);
+ const [care,setCare]=useState<""|"ask"|"hold">(""),[careMsg,setCareMsg]=useState(""),[careCode,setCareCode]=useState("OTHER"),[careErr,setCareErr]=useState(""),[careNotice,setCareNotice]=useState("");
+ const intents=useRef<Record<string,string>>({});
+ const postCare=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setCareErr(serverMessage(r.error,lang));return false;}setCareErr("");return true;};
  const order=queue?list(queue).find(r=>s(r.orderRef).toLowerCase()===orderRef):undefined;
  const mine=list(dispenses||[]),ids=new Set(mine.map(d=>s(d.dispenseId).toLowerCase()));
  const ex=list(exceptions||[]).filter(e=>ids.has(s(e.dispenseId).toLowerCase()));
@@ -170,6 +191,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const labelDispense=useRead<Row>(get,doc==="label"&&dispenseIdOf(latest)?"dispenses/"+dispenseIdOf(latest):null,tick);
  // A doctor's stop reaches the pharmacy on the dispense (stopRequested) and as a STOP_REQUESTED exception.
  const stopped=mine.some(d=>d.stopRequested===true)||ex.some(e=>e.kind==="STOP_REQUESTED"&&e.status!=="RESOLVED");
+ const holds=list(orderHolds||[]);const activeHold=holds.find(h=>s(h.status)==="ACTIVE");
  const status=s(order?.latestDispenseStatus??latest?.status);
  const day=facilityToday();
  const product=s(order?.productCode??latest?.productCode);
@@ -205,6 +227,9 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
   ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
   ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.proposedAt??v.createdAt),at(v.proposedAt??v.createdAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
+  ...list(orderNotes||[]).map((n):[string,string,ReactNode]=>[s(n.recordedAt),at(n.recordedAt),<>{x.noteWord}: {s(n.note)}</>]),
+  ...list(orderQuestions||[]).map((q):[string,string,ReactNode]=>[s(q.askedAt),at(q.askedAt),<>{x.askTitle}: {s(q.message)}{s(q.replyText)?<> · {x.questionReply} {s(q.replyText)}</>:null}</>]),
+  ...holds.map((h):[string,string,ReactNode]=>[s(h.heldAt),at(h.heldAt),<>{x.onHoldNote} {s(h.reason)} · {stateWord(h.status)}</>]),
  ];
  events.sort((a,b)=>a[0].localeCompare(b[0]));
  const priorityWord=x.priority[s(order?.priority).toUpperCase()]??s(order?.priority);
@@ -234,16 +259,28 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    {!done&&<>
     <Btn x={x} icon={CircleDashed} label={x.act.part} href={workbench} onGo={toWorkbench} off={!!status&&status!=="RESERVED"&&status!=="RESERVATION_RELEASED"}/>
     <Btn x={x} icon={Replace} label={x.act.subst} href={workbench} onGo={toWorkbench}/>
-    <Btn x={x} icon={PauseCircle} label={x.act.hold}/>
+    <Btn x={x} icon={PauseCircle} label={activeHold?x.unhold:x.act.hold} onClick={()=>{setCare(care==="hold"?"":"hold");setCareErr("");}}/>
     {(status==="AUTHORIZED"||status==="RESERVED"||second)&&<Btn x={x} icon={Undo2} label={x.act.release} href={workbench} onGo={toWorkbench}/>}
     {stopped&&hasDispense&&stage!=="stop"&&<Btn x={x} icon={Hand} label={x.act.stop} href={screenPath("M13-S05")} onGo={open(dispenseId)}/>}
    </>}
-   <Btn x={x} icon={MessageCircleQuestion} label={x.act.ask}/>
+   <Btn x={x} icon={MessageCircleQuestion} label={x.act.ask} onClick={()=>{setCare(care==="ask"?"":"ask");setCareErr("");}}/>
    {!done&&<Btn x={x} icon={Printer} label={x.act.labelPreview} onClick={()=>setDoc("label")}/>}
    <Btn x={x} icon={FileText} label={x.act.slip} onClick={()=>setDoc("slip")}/>
    <Btn x={x} icon={Printer} label={x.act.sheet} onClick={()=>setDoc("rxsheet")}/>
   </div>
-  <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,notYet("n")],[x.ageSex,ageSexText||notYet("a")],[x.weight,weightText||notYet("w")],
+  {careNotice&&<p role="status">{careNotice}</p>}
+  {care===""&&activeHold&&<Note tone="n" icon={PauseCircle}><b>{x.onHoldNote}</b> {s(activeHold.reason)}</Note>}
+  {care==="ask"&&<div className={css.bar}>
+   <label className={css.g}>{x.reasonLbl}<select className={css.q} aria-label={x.reasonLbl} value={careCode} onChange={e=>setCareCode(e.target.value)}>{[["ALLERGY","Allergy","Allergie"],["INTERACTION","Interaction","Interaction"],["DOSE","Dose","Dose"],["QUANTITY","Quantity","Quantité"],["OTHER","Other","Autre"]].map(([v,en,fr])=><option key={v} value={v}>{lang==="fr"?fr:en}</option>)}</select></label>
+   <label className={css.g}>{x.messageLbl}<textarea className={css.q} rows={2} style={{minWidth:280}} aria-label={x.messageLbl} value={careMsg} onChange={e=>{setCareMsg(e.target.value);setCareErr("");}}/></label>
+   <Btn x={x} primary icon={MessageCircleQuestion} label={x.send} onClick={()=>void (async()=>{if(careMsg.trim().length<3||careMsg.length>1000)return setCareErr(x.messageLbl);if(await postCare("orders/"+orderRef+"/questions",{reasonCode:careCode,message:careMsg.trim(),dispenseId:hasDispense?dispenseId:null})){setCareNotice(x.questionSent);setCare("");setCareMsg("");retry();}})()}/>
+  </div>}
+  {care==="hold"&&<div className={css.bar}>
+   <label className={css.g}>{x.reasonLbl}<textarea className={css.q} rows={2} style={{minWidth:280}} aria-label={x.reasonLbl} value={careMsg} onChange={e=>{setCareMsg(e.target.value);setCareErr("");}}/></label>
+   <Btn x={x} primary icon={PauseCircle} label={activeHold?x.unhold:x.act.hold} onClick={()=>void (async()=>{if(!activeHold&&careMsg.trim().length<3)return setCareErr(x.reasonLbl);if(activeHold&&careMsg.trim().length>0&&careMsg.trim().length<3)return setCareErr(x.reasonLbl);const ok=activeHold?await postCare("holds/"+s(activeHold.holdId).toLowerCase()+"/release",{reason:careMsg.trim()}):await postCare("orders/"+orderRef+"/holds",{reason:careMsg.trim(),dispenseId:hasDispense?dispenseId:null});if(ok){setCareNotice(activeHold?x.holdReleased:x.holdPlaced);setCare("");setCareMsg("");retry();}})()}/>
+  </div>}
+  {careErr&&<p className={css.g} role="alert">{careErr}</p>}
+  <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,patientRef?patientRef.slice(0,8).toUpperCase():notYet("n")],[x.ageSex,ageSexText||notYet("a")],[x.weight,weightText||notYet("w")],
     [x.allergies,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown]]}/></Card>}
    b={<Card title={x.rx}><Kv items={[[x.rxNumber,order?.orderVersion!=null?x.version+" "+s(order.orderVersion):"—"],[x.prescriber,prescriberText||notYet("p")],[x.typePriority,priorityWord||"—"],
     [x.prescribed,prescribedText?at(prescribedText):notYet("d")],[x.authorized,authorizedText?at(authorizedText):notYet("u")],[x.validUntil,notYet("v")],[x.indication,indicationText||notYet("i")]]}/></Card>}/>
@@ -264,7 +301,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    b={<Card title={x.pay}><Kv items={[[x.insurance,notYet("i")],[x.payment,notYet("p")],[x.amount,notYet("a")]]}/>
     <p className={css.g+" "+css.note}>{x.payGap} <NotYet x={x}/></p></Card>}/>
   <Card title={x.timeline}>{events.length?events.map(([k,when,what],i)=><div key={k+i} className={css.line}><span>{what}</span><span className={css.g}>{when}</span></div>)
-   :<p className={css.g}>{x.noEvents}</p>}</Card>
+   :<p className={css.g}>{x.noEvents}</p>}
+   <NoteSaveForm orderRef={orderRef} lang={lang} x={x} onSaved={()=>{setCareNotice(x.noteWord+" · "+x.send);retry();}}/></Card>
   <p className={css.g+" "+css.foot}>{x.doctorOnly}</p>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:`${patientName} · ${ageSexText}`,prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown,items:rxItems}}}/>}
  </div>;
@@ -325,7 +363,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
    <Btn x={x} primary icon={Truck} label={x.receive} href={moveScreen}/>
    <Btn x={x} icon={SlidersHorizontal} label={x.adjust} href={moveScreen}/>
    <Btn x={x} icon={Plus} label={x.register} href={stockScreen}/>
-   <Btn x={x} icon={ShoppingCart} label={x.request}/>
+   <Btn x={x} icon={ShoppingCart} label={x.request} href="/workforce/stock-requests"/>
    <Btn x={x} icon={Printer} label={x.drugSheet} onClick={()=>setDoc("drugsheet")}/>
   </div>
   <Two a={<Card title={entry===null?x.loading:name}><Kv items={[

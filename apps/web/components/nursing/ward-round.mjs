@@ -380,8 +380,8 @@ export const WARD_ROUND_TEXT=Object.freeze({
  en:{
   title:"Ward round",intro:"Bed by bed. Record what you find; it goes on the patient's chart under your name.",
   wardAndBed:"Ward and bed",bed:"Bed",patient:"Patient",inFor:"In for",dayN:"day {n}",toCheck:"To check today",lastEntry:"Last entry",action:"Action",
-  useOffline:"Use without connection",offlineLater:"Not built yet: the ward round cannot yet be kept on this device for use without a connection.",
-  searchList:"Search this list",shownOf:"{n} of {t}",noMatch:"No bed matches this search.",printSheet:"Print round sheet",printLater:"Not available yet: the platform has no round sheet document.",
+  useOffline:"Use without connection",offlineLater:"Without a connection you can still read the round on this screen, but checks cannot be recorded until you are connected again. Nothing is kept on this device.",
+  searchList:"Search this list",shownOf:"{n} of {t}",noMatch:"No bed matches this search.",printSheet:"Print round sheet",printLater:"The round sheet is printed from the round you have read.",
   checksLeft:"Checks still to do",byBed:"By bed",warningScore:"Warning score",
   seePatient:"See patient",back:"Ward round",nextBed:"Next bed",noBeds:"No occupied beds with a stay on this ward.",
   nothingYet:"Nothing yet",nothingListed:"Nothing listed",overdue:"overdue",planUnread:"Could not be read",notListed:"Not recorded",
@@ -451,8 +451,8 @@ export const WARD_ROUND_TEXT=Object.freeze({
  fr:{
   title:"Tournée du service",intro:"Lit par lit. Notez ce que vous constatez ; cela va dans le dossier du patient, sous votre nom.",
   wardAndBed:"Service et lit",bed:"Lit",patient:"Patient",inFor:"Motif",dayN:"jour {n}",toCheck:"À contrôler",lastEntry:"Dernière saisie",action:"Action",
-  useOffline:"Utiliser sans connexion",offlineLater:"Pas encore construit : la tournée ne peut pas encore être gardée sur cet appareil pour être utilisée sans connexion.",
-  searchList:"Chercher dans la liste",shownOf:"{n} sur {t}",noMatch:"Aucun lit ne correspond à cette recherche.",printSheet:"Imprimer la feuille de tour",printLater:"Pas encore disponible : la plateforme n’a pas de document de feuille de tournée.",
+  useOffline:"Utiliser sans connexion",offlineLater:"Sans connexion, vous pouvez encore lire la tournée sur cet écran, mais les contrôles ne peuvent pas être enregistrés avant le retour de la connexion. Rien n’est gardé sur cet appareil.",
+  searchList:"Chercher dans la liste",shownOf:"{n} sur {t}",noMatch:"Aucun lit ne correspond à cette recherche.",printSheet:"Imprimer la feuille de tour",printLater:"La feuille de tournée est imprimée depuis la tournée que vous avez lue.",
   checksLeft:"Contrôles restants",byBed:"Par lit",warningScore:"Score d’alerte",
   seePatient:"Voir le patient",back:"Tournée du service",nextBed:"Lit suivant",noBeds:"Aucun lit occupé avec un séjour dans ce service.",
   nothingYet:"Rien pour l’instant",nothingListed:"Rien de prévu",overdue:"en retard",planUnread:"Lecture impossible",notListed:"Non renseigné",

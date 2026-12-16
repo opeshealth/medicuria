@@ -374,9 +374,10 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
    assert.doesNotMatch(e,/>0 unread</);
   }
   globalThis.__officeSearch=new URLSearchParams("desk=handover");
-  assert.match(text(render(board,all,loaded)),/Handover notes: not available yet\./);
+  assert.match(text(render(board,all,loaded)),/Read what the last shift left, and write for the next one\./);
+  assert.match(text(render(board,all,loaded)),/Add note/);
   globalThis.__officeSearch=new URLSearchParams("desk=incidents");
-  assert.match(text(render(board,all,loaded,"fr")),/Les signalements d’incident de l’accueil ne sont pas encore disponibles\./);
+  assert.match(text(render(board,all,loaded,"fr")),/Signalez tout ce qui a mal tourné ou a failli mal tourner\./);
   globalThis.__officeSearch=new URLSearchParams("desk=patients");
   const pt=text(render(board,all,loaded));assert.match(pt,/Search by name to see records\./);assert.match(pt,/Search also works by phone number or record number\./);
   globalThis.__officeSearch=new URLSearchParams("desk=help");
@@ -400,7 +401,8 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  }finally{delete globalThis.__officeSearch;}
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionPages.tsx"),"utf8");
  // Confirm identity is the arrivals desk's own command with the ticket's revision; sex is shown only when recorded (male or female).
- assert.match(src,/call\("\/"\+arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked\}\)/);
+ assert.match(src,/arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked/);
+ assert.match(src,/visitType\?\{\s*visitType\s*\}/);
  // Calling and removing a ticket are the consultation queue's own commands (one command key kept across a retry); removal needs a reason.
  assert.match(src,/sendQueueCommand\(command,body=>postQueueAction\(e\.entryId,body\)\)/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.

@@ -50,6 +50,6 @@ test("the drawn page is the only UI on its route for the drawn jobs; the old Pri
 });
 test("a drawn control without a backend stays drawn, disabled, with its reason for screen readers",()=>{
  const kit=read("Kit.tsx");assert.match(kit,/aria-describedby/);
- assert.match(read("CashierDesk.tsx"),/Not available yet: the billing service takes a discount request on one charge only/);
- assert.match(read("MyShift.tsx"),/Not available yet: the billing service does not record a deposit to the bank\./);
+ assert.match(read("CashierDesk.tsx"),/discount-requests/,"whole-bill discount is wired to the billing service");
+ assert.match(read("MyShift.tsx"),/BANK_DEPOSIT/,"deposit to bank is wired to the ledger transfers");
 });

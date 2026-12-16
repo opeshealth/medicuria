@@ -41,10 +41,12 @@ export const TRIAGE_AGAIN_TEXT={
  en:{repeat:"repeat triage",save:"Save new triage",saving:"Saving…",rationale:"Repeat triage by the nurse",reading:"Readings",
   ok:"New triage saved.",okPriority:" The priority was changed.",priorityKept:" A clinician with the priority right changes the priority; yours is in the triage note.",
   unreadable:"This patient's triage record could not be read. Try again.",noSendTo:"A repeat triage does not move the patient: the doctor's queue keeps the patient where they are.",
+  readingsNote:"The readings are written in the reassessment note: the triage service takes observations only during the first assessment, not on a repeat triage.",
   news:"NEWS2 {n}"},
  fr:{repeat:"nouveau triage",save:"Enregistrer le nouveau triage",saving:"Enregistrement…",rationale:"Nouveau triage par l’infirmière",reading:"Mesures",
   ok:"Nouveau triage enregistré.",okPriority:" La priorité a été modifiée.",priorityKept:" Un clinicien qui a le droit de priorité change la priorité ; la vôtre figure dans la note de triage.",
   unreadable:"Le dossier de triage de ce patient n’a pas pu être lu. Réessayez.",noSendTo:"Un nouveau triage ne déplace pas le patient : la file du médecin le garde à sa place.",
+  readingsNote:"Les mesures sont écrites dans la note de réévaluation : le service de triage ne prend les observations que pendant la première évaluation, pas lors d’un nouveau triage.",
   news:"NEWS2 {n}"},
 } as const;
 
@@ -151,6 +153,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
     {fld("wt",t.weight,Scale,{inputMode:"decimal"})}
    </div>
    <div className={s.row}>{VITALS.map(v=>fld(v.id,t[v.label],v.icon,{inputMode:"decimal"}))}{fld("pain",t.pain,Smile,{inputMode:"numeric"})}</div>
+   <p className={s.g} role="note">{a.readingsNote}</p>
    <div role="alert" aria-live="polite">
     {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}
     {news&&(news.response==="urgent"||news.response==="emergency")?<div className={c.news}><CriticalAlerts label={a.news.replace("{n}",String(news.total))}><CriticalAlert id="nurse-triage-again-news2" title={a.news.replace("{n}",String(news.total))} detail={NEWS_RESPONSE[news.response][L]}/></CriticalAlerts></div>:null}

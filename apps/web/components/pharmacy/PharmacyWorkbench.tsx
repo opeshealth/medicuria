@@ -444,6 +444,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
 function Queue({t,get,post,busy,setNotice,notice}:Props){
  const lang=langOfT(t);
  const [dispensing,setDispensing]=useState<Row|null>(null);
+ const [scanOpen,setScanOpen]=useState(false),[scanCode,setScanCode]=useState(""),[scanErr,setScanErr]=useState("");
  const reads=useContext(ListReadContext);
  const [rows,setRows]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  const [query,setQuery]=useState(""),[tab,setTab]=useState<Stage>("verify");
@@ -481,7 +482,7 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  return <>
   {failed&&!outage&&<StateMessage kind="error" message={t.queueStale} action={retry}/>}
   <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp},
-   {icon:Barcode,en:"Scan barcode",fr:"Scanner le code-barres"}]}/>
+   {icon:Barcode,en:"Scan barcode",fr:"Scanner le code-barres",onClick:()=>setScanOpen(true)}]}/>
   <div className={styles.search}><Field lang={lang} label={t.queueSearch}><input id="pq-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/></Field></div>
   <TabList idPrefix="pharmacy-queue" label={t.names["M13-S01"]} active={tab} onChange={setTab} tabs={STAGES.map(k=>({key:k,label:t.stages[k],count:count(k),urgent:k==="exception"&&count(k)>0}))}/>
   <TabPanel idPrefix="pharmacy-queue" tabKey={tab} active>
@@ -493,17 +494,30 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
    {icon:FileText,en:"Daily dispensing report",fr:"Rapport quotidien de dispensation"}]}/>
   {dispensing&&<DispenseDialog key={s(dispensing.orderRef)} t={t} get={get} post={post} busy={busy} setNotice={setNotice} notice={notice} row={dispensing} patient={orderName(dispensing,patientName)} medicine={med(dispensing.productCode)}
    onClose={()=>{setDispensing(null);void load();}} onDone={()=>{setDispensing(null);setNotice(ONE[lang].done);void load();}}/>}
+  {scanOpen&&<InFrontDialog open onClose={()=>setScanOpen(false)} lang={lang} busy={busy} icon={Barcode} title={lang==="fr"?"Scanner le code-barres":"Scan barcode"} description={lang==="fr"?"Tapez le code de l’étiquette de l’ordonnance, de la dispensation ou du médicament.":"Type the code from the prescription, dispense or medicine label."}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const c=scanCode.trim().toLowerCase();if(c.length<4){setScanErr(lang==="fr"?"Tapez un code d’au moins 4 lettres.":"Type a code of at least 4 letters.");return;}
+    const hit=(rows??[]).find(r=>s(r.orderRef).toLowerCase().startsWith(c)||s(r.latestDispenseId).toLowerCase().startsWith(c)||s(r.orderRef).slice(0,8).toLowerCase()===c);
+    if(hit){setScanOpen(false);location.assign(prescriptionHref(hit.orderRef)??"#");return;}
+    const medHit=(rows??[]).find(r=>s(r.productCode).toLowerCase()===c);
+    if(medHit){setScanOpen(false);location.assign(medicineHref(medHit.productCode)??"#");return;}
+    setScanErr(lang==="fr"?"Aucun élément ne correspond à ce code.":"Nothing matches this code.");}}>
+    <Input t={t} id="pq-scan" label={lang==="fr"?"Code-barres ou code":"Barcode or code"} value={scanCode} onChange={v=>{setScanCode(v);setScanErr("");}}/>
+    {scanErr&&<p role="alert">{scanErr}</p>}
+    <FormActions primary={lang==="fr"?"Rechercher":"Look up"} icon={<Barcode {...I}/>} disabled={busy}/>
+   </form>
+  </InFrontDialog>}
  </>;
 }
 /**
  * A bar of the drawing's buttons. A drawn action that a screen of the app already does links there; one with no service yet is shown at
  * its drawn size, disabled, with the drawing's "to be built" tag saying "Not available yet" (owner: "Not available yet" at drawn size).
  */
-type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;primary?:boolean;off?:boolean};
+type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;onClick?:()=>void;primary?:boolean;off?:boolean};
 function DrawnBar({lang,items}:{lang:Locale;items:Drawn[]}){
  const notYet=lang==="fr"?"Pas encore disponible":"Not available yet";
  return <div className={drawn.bar+" "+drawn.barDrawn} data-drawn-bar="">{items.map(a=>{const cls=drawn.b+(a.primary?" "+drawn.p:""),text=lang==="fr"?a.fr:a.en,Icon=a.icon;
   return a.href&&!a.off?<Link key={a.en} className={cls} href={a.href} onClick={a.onGo}><Icon aria-hidden="true"/><span>{text}</span></Link>
+   :a.onClick&&!a.off?<button key={a.en} type="button" className={cls} onClick={a.onClick}><Icon aria-hidden="true"/><span>{text}</span></button>
    :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{!a.off&&<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
 }
 /** A name that opens its record page (the drawing's prescription and drug detail pages); plain text when the reference is not valid. */

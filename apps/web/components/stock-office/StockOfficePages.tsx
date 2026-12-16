@@ -14,7 +14,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {StateMessage} from "../dashboards/kit";
+import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
@@ -86,7 +86,7 @@ const HOME={
   tabs:{storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
   cards:{storekeeper:["Stock value by category","Issued to departments, FCFA"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
-  nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open"},
+  nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital item out of stock: ${t}`},
  fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Rechercher",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
   storekeeper:"Magasinier",procurement:"Responsable des achats",record:"Dossier",state:"État",when:"Quand",who:"Qui",what:"Objet",alerts:"Alertes",latest:"Activité récente",
   kpis:{storekeeper:[["À préparer","demandes approuvées"],["À servir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmés ou bientôt","lots"]],
@@ -94,7 +94,7 @@ const HOME={
   tabs:{storekeeper:["File des demandes","File de préparation","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
   cards:{storekeeper:["Valeur du stock par catégorie","Servi aux services, FCFA"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
-  nothing:"Rien en attente.",pick:"Préparer",issue:"Servir",open:"Ouvrir"},
+  nothing:"Rien en attente.",pick:"Préparer",issue:"Servir",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
 };
 const KPI_ICONS:Record<HomeRole,Icon[]>={storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 
@@ -107,21 +107,42 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
  const [tab,setTab]=useState(0);
  // Alerts and latest activity from the recorded reads (reorder/expiry for stores, orders/three-way
  // for buying, audit trail for both). A failed read shows the honest line, never a zero figure.
- const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,activity:null}));
+ const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,vitalOut:null,stockValue:null,stockValueCurrency:"",activity:null}));
  useEffect(()=>{let live=true;(async()=>{
   const {call}=await import("../../lib/facility-configuration/api");
   const get=async(p:string)=>{try{return await call<Record<string,unknown>[]>(p);}catch{return null;}};
-  const [reorder,expiry,orders,threeWay,audit]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5")]
-   :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),null,null,get("M22/stores/office/audit?limit=5")];
-  const [r,e,o,t,a]=await Promise.all([reorder,expiry,orders,threeWay,audit]);
+  const [reorder,expiry,orders,threeWay,audit,adj,held,temps,items]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5"),null,null,null,null]
+   :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),null,null,get("M22/stores/office/audit?limit=5"),
+     get("M22/stores/adjustments?state=PENDING&limit=100"),get("M22/stores/office/held-batches?limit=100"),
+     get("M22/stores/office/temperature?limit=100"),get("M22/stores/office/items-overview?limit=100")];
+  const [r,e,o,t,a,adjRows,heldRows,tempRows,itemRows]=await Promise.all([reorder,expiry,orders,threeWay,audit,adj,held,temps,items]);
   if(!live)return;
+  const vitalOut=itemRows?itemRows.filter(x=>x.venClass==="V"&&Number(x.available??0)===0).map(x=>({itemId:String(x.itemId??""),title:String(x.title??x.sku??"")})):null;
+  let stockValue:string|null=null,stockValueCurrency="";
+  if(itemRows){
+   const priced=itemRows.filter(x=>x.stockValueMinor!=null&&x.stockValueMinor!==""&&Number(x.stockValueMinor)>0);
+   if(priced.length){stockValue=String(priced.reduce((s,x)=>s+Number(x.stockValueMinor),0));stockValueCurrency=String(priced.find(x=>x.costCurrency)?.costCurrency??"");}
+  }
   setExtra({low:r?r.filter(x=>x.belowReorderPoint===true).length:null,expiring:e?e.length:null,
    orders:o?o.filter(x=>x.state==="ORDERED").length:null,waiting:t?t.filter(x=>x.state==="WAITING").length:null,
+   adjPending:adjRows?adjRows.length:null,quarantine:heldRows?heldRows.length:null,
+   coldAlarms:tempRows?tempRows.filter(x=>x.result==="ALARM").length:null,
+   vitalOut,stockValue,stockValueCurrency,
    activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??"").slice(0,8),what:String(x.action??"")})):null});
  })();return ()=>{live=false;};},[role]);
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Douala"}).format(new Date()),[lang]);
- const toPick=rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null,toIssue=rows?rows.filter(r=>r.status==="PICKED"):null;
- const open=rows?rows.filter(r=>r.status==="SUBMITTED"||r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):null;
+ const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
+ const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
+ const toPick=urgentFirst(rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null),toIssue=urgentFirst(rows?rows.filter(r=>r.status==="PICKED"):null);
+ const open=urgentFirst(rows?rows.filter(r=>r.status==="SUBMITTED"||r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):null);
+ const waitingText=(iso:string)=>{const ms=Date.now()-new Date(iso).getTime();if(!Number.isFinite(ms)||ms<0)return "—";
+  const mins=Math.floor(ms/60000),h=Math.floor(mins/60),d=Math.floor(h/24);
+  if(d>0)return lang==="fr"?`${d} j ${h%24} h`:`${d}d ${h%24}h`;
+  if(h>0)return lang==="fr"?`${h} h ${mins%60} min`:`${h}h ${mins%60}m`;
+  return lang==="fr"?`${mins} min`:`${mins}m`;};
+ const stockValueText=extra.stockValue!==null?(()=>{const n=Number(extra.stockValue);
+  if(/^[A-Z]{3}$/.test(extra.stockValueCurrency)){try{return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency:extra.stockValueCurrency,currencyDisplay:"code"}).format(n);}catch{/* plain */}}
+  return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(n);})():null;
  const next=(toPick??[])[0]??(toIssue??[])[0];
  const value=(n:StockRequestSummary[]|null|undefined)=>n?n.length:"—";
  const kpis=w.kpis[role].map(([label,sub],i)=>({key:label,icon:KPI_ICONS[role][i],label,
@@ -140,6 +161,7 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
    <Link className={cx("button-secondary",css.big)} href={stockHref("scan")}><Search aria-hidden="true"/>{w.find}</Link>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={w.resumeNone}><RotateCcw aria-hidden="true"/>{w.resume}</button>
   </div>
+  {role==="storekeeper"&&extra.vitalOut&&extra.vitalOut.length>0&&<CriticalAlerts label={w.alerts}>{extra.vitalOut.slice(0,3).map(v=><CriticalAlert key={v.itemId} id={"vital-"+v.itemId} title={w.vitalOut(v.title)} href={stockHref("items")} actionLabel={w.open}/>)}</CriticalAlerts>}
   <Kpis label={w[role]} items={kpis}/>
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>
@@ -148,20 +170,23 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
      :rows===null?<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty."} onRetry={load}/>
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>
      :list.length===0?<Empty>{w.nothing}</Empty>
-     :<Table caption={w.tabs[role][tab]} cols={[w.record,w.state,""]} rows={list.slice(0,8).map(r=>({key:r.requestNo,cells:[
-      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode}</small></span>,
-      OFFICE_STATUS[lang][r.status],
+     :<Table caption={w.tabs[role][tab]} cols={[w.record,w.state,w.waitingTime,""]} rows={list.slice(0,8).map(r=>({key:r.requestNo,cells:[
+      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode}{r.priority!=="ROUTINE"?" · "+r.priority:""}</small></span>,
+      OFFICE_STATUS[lang][r.status],waitingText(r.createdAt),
       <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={OFFICE_BASE+"/"+r.requestNo} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick}/>]}))}/>}
    </section>
    <Card id="stock-home-alerts" title={w.alerts}>{role==="storekeeper"&&extra.low!==null&&extra.low>0?<Line>{lang==="fr"?`${extra.low} article(s) au seuil de commande ou en dessous.`:`${extra.low} item(s) at or below reorder.`}</Line>:null}
     {role==="storekeeper"&&extra.expiring!==null&&extra.expiring>0?<Line>{lang==="fr"?`${extra.expiring} lot(s) périmé(s) ou bientôt périmé(s).`:`${extra.expiring} batch(es) expired or expiring.`}</Line>:null}
+    {role==="storekeeper"&&extra.adjPending!==null&&extra.adjPending>0?<Line><Link className={css.link} href={stockHref("adjustments")}>{w.adjQ(extra.adjPending)}</Link></Line>:null}
+    {role==="storekeeper"&&extra.quarantine!==null&&extra.quarantine>0?<Line><Link className={css.link} href={stockHref("recall-and-quarantine")}>{w.quarQ(extra.quarantine)}</Link></Line>:null}
+    {role==="storekeeper"&&extra.coldAlarms!==null&&extra.coldAlarms>0?<Line><Link className={css.link} href={stockHref("cold-chain")}>{w.coldQ(extra.coldAlarms)}</Link></Line>:null}
     {role==="procurement"&&extra.waiting!==null&&extra.waiting>0?<Line>{lang==="fr"?`${extra.waiting} commande(s) en attente de facture.`:`${extra.waiting} order(s) waiting for an invoice.`}</Line>:null}
     {((role==="storekeeper"&&extra.low===null)||(role==="procurement"&&extra.waiting===null))&&<Line>{w.missing+w.noAlerts}</Line>}
     {(extra.low===0&&extra.expiring===0)||(role==="procurement"&&extra.waiting===0&&extra.orders===0)?<Line>{w.nothing}</Line>:null}</Card>
   </div>
   <div className={css.grid}>
-   {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}><Line>{w.missing+w.noFigure}</Line></Card>)}
+   {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}>{role==="storekeeper"&&i===0&&stockValueText?<Line>{stockValueText}</Line>:<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.missing+w.noActivity}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
     <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[a.at.slice(0,10),a.who,a.what]}))}/>}</Card>
   </div>

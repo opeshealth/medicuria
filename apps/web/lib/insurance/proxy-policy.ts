@@ -5,7 +5,7 @@ export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPE
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
 const reads=new RegExp("^(rules|eligibility|authorization|auth-history|claim|claim-history)/"+uuid+"$");
 const plainReads=new Set(["payers","coverages","authorizations","claims"]);
-const idWrites=new RegExp("^(payer-status|rule-add|rule-retire|auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
+const idWrites=new RegExp("^(payer-status|rule-add|rule-retire|auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|claim-writeoff|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
 const closeWrite=new RegExp("^auth-close/"+uuid+"/(cancel|expire)$");
 const plainWrites=new Set(["payer-create","coverage-create","eligibility-record","auth-create","claim-prepare"]);
 export function validSegments(parts:unknown):parts is string[]{
@@ -17,7 +17,7 @@ export function policy(method:"GET"|"POST",route:string){
 }
 const base="/api/v1/insurance";
 const postMap:Record<string,string>={"payer-status":"/payers/#/status","rule-add":"/payers/#/rules","rule-retire":"/rules/#/retire","auth-submit":"/authorizations/#/submit","auth-decision":"/authorizations/#/decision","claim-revise":"/claims/#/revise",
- "claim-validate":"/claims/#/validate","claim-submit":"/claims/#/submit","claim-cancel":"/claims/#/cancel","coverage-end":"/coverages/#/end",
+ "claim-validate":"/claims/#/validate","claim-submit":"/claims/#/submit","claim-cancel":"/claims/#/cancel","claim-writeoff":"/claims/#/write-off","coverage-end":"/coverages/#/end",
  "appeal":"/claims/#/appeals","settlement":"/claims/#/settlement","adjudication":"/claims/#/adjudications",
  "adjudication-confirm":"/adjudications/#/confirm","appeal-decision":"/appeals/#/decision"};
 const getMap:Record<string,string>={"rules":"/payers/#/rules","eligibility":"/coverages/#/eligibility","authorization":"/authorizations/#",

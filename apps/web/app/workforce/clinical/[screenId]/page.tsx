@@ -148,6 +148,10 @@ const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/d
 const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
 const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
 const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
+// S6 (drawn doctor completion): the doctor's Messages page (M37 inbox + compose) rides M37-S03 for physicians, and the drawn
+// "All workflows" catalogue rides G-S05 for physicians; both are physician-only branches below — other roles keep their screens.
+const DoctorMessages=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorMessages").then(m=>m.DoctorMessages));
+const DoctorAllWorkflows=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/AllWorkflows").then(m=>m.AllWorkflows));
 // Doctor "Stock requests" (below Help in 2-doctor.html) renders DepartmentStockRequests above, with the other drawn roles.
 // end doctor-total-replacement imports
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
@@ -317,8 +321,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   "M02-S01":<DoctorAppointments/>,"M02-S03":<DoctorAppointments initialSub={1}/>,
   "M02-S04":<DoctorFollowUps/>,"M16-S05":<DoctorFollowUps/>,"M04-S06":<DoctorFollowUps initialSub={1}/>,"M04-S07":<DoctorFollowUps initialSub={2}/>,
   "M04-S02":<DoctorInpatients/>,"M04-S04":<DoctorInpatients initialTab="beds"/>,"M04-S03":<DoctorInpatients initialSub={3}/>,"M04-S05":<DoctorInpatients initialSub={4}/>,
-  "M01-S01":<DoctorPatients/>,
-  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,
+  "M01-S01":<DoctorPatients/>,"M16-S01":<DoctorReferralsPage/>,
+  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,"M37-S03":<DoctorMessages/>,"G-S05":<DoctorAllWorkflows/>,
   "M10-S03":<DoctorTasks/>,"M10-S02":<DoctorTasks/>,"M10-S05":<DoctorTasks/>,
   "M24-S03":<DoctorTeam/>,"M24-S01":<DoctorTeam initialTab="all"/>,"M24-S04":<DoctorTeam initialTab="cover"/>,
   "M28-S04":<DoctorReports/>,"M28-S05":<DoctorReports/>,

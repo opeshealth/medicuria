@@ -83,6 +83,7 @@
 /* AGENTS.md section 6 control sizes */
 .app .bar .b{height:44px}
 .app td .b{height:32px}
+.rowActions{display:inline-flex;gap:8px;white-space:nowrap;align-items:center}
 @media(max-width:1199px){
  .canvas{width:auto;height:auto}
  .page{position:static;width:auto;height:auto;overflow:visible}

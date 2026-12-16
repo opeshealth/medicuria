@@ -12,13 +12,14 @@
  */
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
-import {ArrowLeftRight,BadgeCheck,Banknote,CalendarDays,FileSignature,History,IdCard,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,Save,ShieldCheck,Smartphone,User,UserRound,Users} from "lucide-react";
+import {ArrowLeftRight,BadgeCheck,Banknote,CalendarDays,FileSignature,History,IdCard,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,ShieldCheck,Smartphone,User,UserRound,Users} from "lucide-react";
 import {call,hasActiveLicence,type Result} from "../../../../lib/hr/client";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {ContactsForm} from "../../../profile/MyProfile";
 import type {Pay} from "../../../profile/MyPay";
 import {DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule} from "./ProfileTabs";
+import {NotificationPrefs} from "./NotificationPrefs";
 import {COPY,day,label,LoadFailure,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import {useJsonRead} from "../DrawnMore";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
@@ -44,7 +45,7 @@ const T={
   signatureWhy:"Not connected yet: storing your signature and stamp images for printed documents has no service.",activityWhy:"Not connected yet: a list of your own recent actions has no read for staff.",
   prefsTitle:"Preferences",language:"Language",startPage:"Start page",myWork:"My work",queue:"Patient queue",textSize:"Text size",standard:"Standard",large:"Large",
   notify:"Notify me of results",all:"All",critical:"Critical only",save:"Save",
-  prefsWhy:"Not connected yet: the start page, text size and result notices must be kept with your account, and no service keeps them. Language changes at once.",
+  prefsWhy:"Not connected yet: the start page and text size must be kept with your account, and no service keeps them. Language changes at once; notification choices below are saved with your account.",
   securityTitle:"Security",signin:"Sign-in",signinValue:"Staff ID and PIN",sessionsWhy:"Not connected yet: your last sign-in and signed-in devices have no read.",
   notLinked:"Your account is not yet linked to a staff record. Human resources link it; My profile shows the request.",reading:"Reading your staff record…",
   editTitle:"My contact details",saved:"Saved."},
@@ -62,7 +63,7 @@ const T={
   signatureWhy:"Pas encore relié : l’enregistrement des images de votre signature et de votre cachet n’a pas de service.",activityWhy:"Pas encore relié : la liste de vos propres actions récentes n’a pas de lecture pour le personnel.",
   prefsTitle:"Préférences",language:"Langue",startPage:"Page d’accueil",myWork:"Mon travail",queue:"File des patients",textSize:"Taille du texte",standard:"Normale",large:"Grande",
   notify:"Me signaler les résultats",all:"Tous",critical:"Critiques seulement",save:"Enregistrer",
-  prefsWhy:"Pas encore relié : la page d’accueil, la taille du texte et les avis de résultats doivent être gardés avec votre compte, et aucun service ne les garde. La langue change aussitôt.",
+  prefsWhy:"Pas encore relié : la page d’accueil et la taille du texte doivent être gardées avec votre compte, et aucun service ne les garde. La langue change aussitôt ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
   securityTitle:"Sécurité",signin:"Connexion",signinValue:"Matricule et code PIN",sessionsWhy:"Pas encore relié : votre dernière connexion et les appareils connectés n’ont pas de lecture.",
   notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Les ressources humaines l’associent ; Mon profil montre la demande.",reading:"Lecture de votre dossier du personnel…",
   editTitle:"Mes coordonnées",saved:"Enregistré."}
@@ -146,14 +147,15 @@ export function DoctorProfile(){
   privileges:<Sheet icon={ShieldCheck} title={t.tabs.privileges} id="dp-privileges"><Missing why={t.privilegesWhy}/></Sheet>,
   signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><Missing why={t.signatureWhy}/></Sheet>,
   activity:<Sheet icon={History} title={t.tabs.activity} id="dp-activity"><Missing why={t.activityWhy}/></Sheet>,
-  preferences:<Sheet icon={ArrowLeftRight} title={t.prefsTitle} id="dp-prefs" actions={<Btn primary icon={Save} why={t.prefsWhy}>{t.save}</Btn>}>
+  preferences:<Sheet icon={ArrowLeftRight} title={t.prefsTitle} id="dp-prefs">
    <div className={p.prefs}>
     <span id="dp-lang">{t.language}</span><div className={p.choice} role="group" aria-labelledby="dp-lang">{choose(L==="en","English",()=>setLang("en"))}{choose(L==="fr","Français",()=>setLang("fr"))}</div>
     <span id="dp-start">{t.startPage}</span><div className={p.choice} role="group" aria-labelledby="dp-start">{choose(false,t.myWork,undefined,t.prefsWhy)}{choose(false,t.queue,undefined,t.prefsWhy)}</div>
     <span id="dp-size">{t.textSize}</span><div className={p.choice} role="group" aria-labelledby="dp-size">{choose(false,t.standard,undefined,t.prefsWhy)}{choose(false,t.large,undefined,t.prefsWhy)}</div>
-    <span id="dp-notify">{t.notify}</span><div className={p.choice} role="group" aria-labelledby="dp-notify">{choose(false,t.all,undefined,t.prefsWhy)}{choose(false,t.critical,undefined,t.prefsWhy)}</div>
    </div>
    <p className={p.note} id="dp-prefs-why">{t.prefsWhy}</p>
+   <div className={p.prefs}><span id="dp-notify">{t.notify}</span></div>
+   <NotificationPrefs lang={L}/>
   </Sheet>,
   security:<Sheet icon={KeyRound} title={t.securityTitle} id="dp-security">
    <Facts t={t} rows={[[t.signin,t.signinValue]]}/>

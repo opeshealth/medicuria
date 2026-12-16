@@ -14,6 +14,10 @@ import {recordNumber} from "../../../lib/registry/patient-search";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {labPrintPath} from "../../../lib/lab/events";
+import {bff} from "../../../lib/clinical-bff";
+import {serverMessage} from "../../../lib/clinical/server-message";
+import {uuidV4} from "../../../lib/uuid";
+import {useLabStock} from "../../lab/lab-drawn-bits";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
@@ -324,6 +328,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
  const [filterOpen,setFilterOpen]=useState(false);
  const [picked,setPicked]=useState("");
  const [tab,setTab]=useState<"rx"|"history"|"allergies"|"notes">("rx");
+ const [noteText,setNoteText]=useState(""),[noteErr,setNoteErr]=useState(""),[orderNotes,setOrderNotes]=useState<Row[]|null>(null),[notesFailed,setNotesFailed]=useState(false),[noteTick,setNoteTick]=useState(0);
+ const noteIntents=useRef<Record<string,string>>({});
+ const [scanOpen,setScanOpen]=useState(false),[scanCode,setScanCode]=useState(""),[scanMsg,setScanMsg]=useState(""),[scanLink,setScanLink]=useState<string|null>(null);
  const [ticked,setTicked]=useState<ReadonlySet<string>>(new Set());
  const [find,setFind]=useState("");
  const root=useRef<HTMLDivElement>(null);
@@ -340,6 +347,28 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
  const chosenAt=chosen?rows.indexOf(chosen):0;
  const allergy=usePatientAllergyStatus(typeof chosen?.patientRef==="string"?chosen.patientRef:null,lang);
  const allergyCount=allergy.status==="present"?Math.max(1,allergy.summary.split(", ").filter(Boolean).length):allergy.status==="none"?0:null;
+ // Notes tab: the prescription's own pharmacist notes (append-only, V011), read and written through the pharmacy BFF.
+ const chosenRef2=chosen&&UUID_RE.test(String(chosen.orderRef??""))?String(chosen.orderRef):"";
+ useEffect(()=>{setOrderNotes(null);setNotesFailed(false);setNoteText("");setNoteErr("");
+  if(!chosenRef2)return;let live=true;
+  void bff<Row[]>("pharmacy","GET","orders/"+chosenRef2+"/notes").then(r=>{if(!live)return;if(r.ok&&Array.isArray(r.data)){setOrderNotes(r.data);setNotesFailed(false);}else{setOrderNotes([]);setNotesFailed(true);}});
+  return ()=>{live=false;};
+ },[chosenRef2,noteTick]);
+ const saveNote=async()=>{
+  const text=noteText.trim();if(!chosenRef2||!text||text.length>1000){setNoteErr(w("Write a note first","Écrire d’abord une note"));return;}
+  const intent="notes/"+chosenRef2+" "+text;const key=noteIntents.current[intent]??(noteIntents.current[intent]=uuidV4());
+  const r=await bff<Row>("pharmacy","POST","orders/"+chosenRef2+"/notes",{body:{note:text},idempotencyKey:key});
+  if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete noteIntents.current[intent];
+  if(!r.ok){setNoteErr(serverMessage(r.error,lang));return;}
+  setNoteText("");setNoteErr("");setNoteTick(n=>n+1);};
+ // Typed code lookup (the drawing's scan, without a camera): a prescription in the queue is picked; a medicine code opens its page.
+ const scanSubmit=()=>{
+  const code=scanCode.trim();if(!code)return;
+  const hit=v.queue.find(r=>show(r.orderRef)===code||show(r.orderRef).toLowerCase()===code.toLowerCase());
+  if(hit){setSearch("");setFilter("");setPicked(show(hit.orderRef));setTab("rx");setScanOpen(false);setScanMsg("");setScanLink(null);return;}
+  const med=medicineHref(code);
+  if(med){setScanLink(med);setScanMsg("");return;}
+  setScanLink(null);setScanMsg(w("No prescription or medicine matches that code.","Aucune ordonnance ni aucun médicament ne correspond à ce code."));};
  // The drawn age and sex under the name: the patient registry read (the server decides whether this role may read it); "—" when it cannot be read.
  const chosenRef=typeof chosen?.patientRef==="string"&&UUID_RE.test(chosen.patientRef)?chosen.patientRef:"";
  const identity=usePatientIdentities(chosenRef?[chosenRef]:[])[chosenRef];
@@ -398,7 +427,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
   ...v.lowStock.map(r=>({key:"l"+show(r.itemId),name:show(r.title??r.sku),units:show(r.usableAvailable),word:w("Low","Bas"),cls:ph.Urgent,to:g.stores})),
   ...v.nearExpiry.map(r=>({key:"n"+[r.itemId,r.lot,r.bin].map(show).join("|"),name:show(r.title??r.sku),units:show(r.daysToExpiry)+w(" d"," j"),word:w("Expiring","Expire"),cls:ph.Pending,to:g.stores})),
   ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:show(r.onHand),word:w("Held","Bloqué"),cls:ph.Pending,to:g.stock,href:medicineHref(r.productCode)}))];
- // Quick actions as drawn, with their keys (F2 to F5). Scan has no scanner connection yet, so it is a disabled tile.
+ // Quick actions as drawn, with their keys (F2 to F5). Scan opens the drawn typed code lookup (camera scanning is not drawn).
  const quick:[Icon,string,string|null,string,(()=>void)|undefined][]=[[ScanBarcode,w("Scan Prescription","Scanner l’ordonnance"),null,"F2",undefined],[User,w("Find Patient","Trouver un patient"),"M01-S01","F3",undefined],
   [Pill,w("Dispense","Dispenser"),g.workbench,"F4",chosen&&!stopped(chosen)?()=>stashOrder(chosen):undefined],[MessageCircle,w("Patient Counselling","Conseil au patient"),g.handover,"F5",undefined]];
  useEffect(()=>{
@@ -510,22 +539,32 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
        :<div className={ph.w+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span>{w("Allergies not recorded for this patient.","Allergies non renseignées pour ce patient.")}</span></div>)
       :tab==="history"?(!known(dPhase)?<p className={ph.phNote}>{dShort(dPhase)}</p>:history.length===0?<p className={ph.phNote}>{w("No dispensing recorded for this patient.","Aucune dispensation enregistrée pour ce patient.")}</p>
        :<ul className={ph.phHistory}>{history.map(d=><li key={show(d.dispenseId)} className={ph.m}><b>{when(lang,d.reservedAt,true)}</b><br/>{medicine(d.productCode)} × {show(d.quantity)} {show(d.unit)} · {dispenseWord(d.status)}</li>)}</ul>)
-      :<><textarea className={ph.phNotes} aria-label={w("Note","Note")} placeholder={w("Write a note for this prescription","Écrire une note pour cette ordonnance")} disabled/>
-       <div className={ph.phNoteBar}><button type="button" className={ph.b+" "+ph.bp} disabled>{w("Save note","Enregistrer la note")}</button><span className={ph.phNew}>{notYet}</span></div></>}
+      :<>{notesFailed?<p className={ph.phNote}>{w("Notes could not be read.","Les notes n’ont pas pu être lues.")}</p>
+       :orderNotes&&orderNotes.length>0&&<ul className={ph.phHistory}>{orderNotes.map((n,oi)=><li key={oi} className={ph.m}><b>{n.recordedAt?when(lang,String(n.recordedAt),true):""}</b><br/>{show(n.note)}</li>)}</ul>}
+       <textarea className={ph.phNotes} aria-label={w("Note","Note")} placeholder={w("Write a note for this prescription","Écrire une note pour cette ordonnance")} value={noteText} onChange={e=>{setNoteText(e.target.value);setNoteErr("");}}/>
+       <div className={ph.phNoteBar}><button type="button" className={ph.b+" "+ph.bp} disabled={!noteText.trim()} onClick={()=>void saveNote()}>{w("Save note","Enregistrer la note")}</button>{noteErr&&<span role="alert">{noteErr}</span>}</div></>}
      </div>
      <div className={ph.phFoot}><span aria-hidden="true"><User/></span><p title={notYet}><span className={ph.g}>{w("Prescriber","Prescripteur")}</span><br/><b>—</b><br/><span className={ph.g}>—</span></p><i aria-hidden="true"/>
       <span aria-hidden="true"><FileText/></span><p title={notYet}><span className={ph.g}>{w("Prescription Type","Type d’ordonnance")}</span><br/><b>—</b><br/><span className={ph.g}>{w("Valid until: —","Valable jusqu’au : —")}</span></p></div></>}
     </section>
    </div>
    <nav className={ph.phCard+" "+ph.phQuick} aria-label={w("Quick Actions","Actions rapides")} data-home-actions><h2 className={ph.phH}>{w("Quick Actions","Actions rapides")}</h2><div>
-    {quick.map(([I,label,screen,key,before])=>{const to=screen?go(screen):undefined;
+    {quick.map(([I,label,screen,key,before],k)=>{const to=screen?go(screen):undefined;
      const body=<><I aria-hidden="true"/><span>{label}</span><small aria-hidden="true">{key}</small></>;
      return to?<Link key={label} href={to} className={ph.phQTile} data-key={key} aria-keyshortcuts={key} onClick={e=>{before?.();nav(e,to);}}>{body}</Link>
+      :k===0?<button key={label} type="button" className={ph.phQTile} data-key={key} aria-keyshortcuts={key} aria-expanded={scanOpen} aria-controls="ph-scan-form" onClick={()=>{setScanOpen(o=>!o);setScanMsg("");setScanLink(null);}}>{body}</button>
       :<button key={label} type="button" className={ph.phQTile} disabled data-key={key} title={notYet}>{body}</button>;})}
-   </div></nav>
+   </div>
+    {scanOpen&&<form id="ph-scan-form" className={ph.phNoteBar} onSubmit={e=>{e.preventDefault();scanSubmit();}}>
+     <label className={ph.phSearch}><Barcode aria-hidden="true"/><input type="search" value={scanCode} onChange={e=>{setScanCode(e.target.value);setScanMsg("");setScanLink(null);}} placeholder={w("Prescription or medicine code","Code ordonnance ou médicament")} aria-label={w("Prescription or medicine code","Code ordonnance ou médicament")} autoComplete="off" autoFocus/></label>
+     <button type="submit" className={ph.b+" "+ph.bp}>{w("Find","Rechercher")}</button>
+     {scanLink&&<Link href={scanLink} className={ph.phLink} onClick={e=>nav(e,scanLink)}>{w("Open","Ouvrir")}</Link>}
+     {scanMsg&&<span role="alert">{scanMsg}</span>}
+    </form>}
+   </nav>
    <section className={ph.phCard+" "+ph.phCommon} aria-labelledby="ph-common-title"><h2 id="ph-common-title" className={ph.phH}>{w("Common Medicines","Médicaments courants")}</h2>
     <label className={ph.phFind}><Search aria-hidden="true"/><input type="search" value={find} onChange={e=>setFind(e.target.value)} placeholder={w("Search medicine...","Rechercher un médicament...")} aria-label={w("Search medicine","Rechercher un médicament")} autoComplete="off"/></label>
-    <button type="button" className={ph.phScan} disabled title={notYet} aria-label={w("Scan medicine","Scanner un médicament")+" · "+notYet}><Barcode aria-hidden="true"/></button>
+    <button type="button" className={ph.phScan} aria-expanded={scanOpen} aria-controls="ph-scan-form" aria-label={w("Scan medicine","Scanner un médicament")} onClick={()=>{setScanOpen(o=>!o);setScanMsg("");setScanLink(null);}}><Barcode aria-hidden="true"/></button>
     {drugInfo&&<Link href={drugInfo} className={ph.phLink+" "+ph.phCommonAll} onClick={e=>nav(e,drugInfo)}>{w("View All","Tout voir")}</Link>}
     {!known(dPhase)?<p className={ph.phMsg}>{dShort(dPhase)}</p>:commonTiles.length===0?<p className={ph.phMsg}>{find.trim()?w("No medicine matches.","Aucun médicament ne correspond."):w("No medicine handed over yet in the dispenses that could be read.","Aucun médicament remis dans les dispensations lues.")}</p>
     :<ul className={ph.phTiles} aria-label={w("Medicines handed over most often","Médicaments les plus remis")}>{commonTiles.map(m=>{const to=medicineHref(m.code);
@@ -628,6 +667,11 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
  const facility=useFacilityProfile() as {name?:string|null};
  const [filter,setFilter]=useState<""|"ROUTINE"|"URGENT"|"STAT">("");
  const [opened,setOpened]=useState("");
+ const [analyzers,setAnalyzers]=useState<Row[]|null>(null);
+ useEffect(()=>{let live=true;void bff<{analyzers:Row[]}>("lab","GET","analyzers").then(r=>{if(live)setAnalyzers(r.ok&&Array.isArray(r.data?.analyzers)?r.data.analyzers:null);});return()=>{live=false;};},[]);
+ const labStock=useLabStock();
+ const stockCount=(f:(l:NonNullable<typeof labStock.lots>[number])=>boolean)=>labStock.lots?new Set(labStock.lots.filter(f).map(l=>l.itemId)).size:null;
+ const stockFigures=[stockCount(()=>true),stockCount(l=>l.low),stockCount(l=>l.statusWord==="EXPIRED"),stockCount(l=>l.statusWord==="EXPIRING")];
  const ordersOf=(status:string)=>{const r=reads[("orders-"+status) as keyof Reads] as Read|undefined;return r&&"rows" in r&&Array.isArray(r.rows)?r.rows as Row[]:[];};
  const recent=[...ordersOf("PROCESSED"),...ordersOf("VERIFIED")].sort((a,b)=>String(b.requestedAt??"").localeCompare(String(a.requestedAt??""))).slice(0,5);
  const values=useResultValues(recent.map(r=>String(r.orderId??"")).filter(x=>UUID_RE.test(x)));
@@ -682,7 +726,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:count(["VERIFIED"]),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (délai)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:lab.lhWarn,to:g.orders}];
- const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S02"],[IconQrcode,w("Scan Barcode","Scanner"),null],[IconListDetails,w("View Worklist","File de travail"),g.bench],
+ const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer"),"M11-S02"],[IconQrcode,w("Scan Barcode","Scanner"),g.bench],[IconListDetails,w("View Worklist","File de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir"),"M11-S06"],[IconCircleCheck,w("Validate Results","Valider"),"M11-S07"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Contrôle qualité"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  const alerts=urgentItems("laboratory",reads,now);
@@ -738,7 +782,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
     <span><b>{total}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
-  <section className={lab.lhEquipment}><header><h2 className={lab.lhH}>{w("Equipment status","État des équipements")}</h2>{viewAll(LAB_PAGE_ROUTES.equipment)}</header>{notConnected(w("Not available yet: the laboratory analyzers are not connected to the maintenance records.","Pas encore disponible : les analyseurs du laboratoire ne sont pas reliés à la maintenance."))}</section>
+  <section className={lab.lhEquipment}><header><h2 className={lab.lhH}>{w("Equipment status","État des équipements")}</h2>{viewAll(LAB_PAGE_ROUTES.equipment)}</header>{analyzers===null?notConnected(w("Analyzers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analyzers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhStockRows}>{analyzers.slice(0,5).map(a=><li key={String(a.analyzerId??a.analyzerCode)}><span>{String(a.display??a.analyzerCode??"—")}</span><b>{plainCode(String(a.status??""),lang)}{a.qcFailed===true?" · "+w("QC failed","CQ échoué"):""}</b></li>)}</ul>}</section>
 
   <section className={lab.lhRecent}><header><h2 className={lab.lhH}>{w("Recent results","Résultats récents")}</h2>{viewAll(LAB_PAGE_ROUTES.results)}</header>
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
@@ -751,9 +795,9 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
 
   <section className={lab.lhStock}><header><h2 className={lab.lhH}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
    {/* The drawn four lines; laboratory reagents are not read from the stores yet, so each figure is a dash, never a number. */}
-   <ul className={lab.lhStockRows} title={w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin.")}>
-    {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmés")],[IconCalendarClock,lab.lhAmber,w("Expiring within 30 days","Périment dans 30 jours")]] as [Icon,string,string][]).map(([I,tone,label])=>{const to=target(LAB_PAGE_ROUTES.reagents);
-     const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>—</b></>;
+   <ul className={lab.lhStockRows} title={labStock.lots?undefined:w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin.")}>
+    {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmés")],[IconCalendarClock,lab.lhAmber,w("Expiring within 30 days","Périment dans 30 jours")]] as [Icon,string,string][]).map(([I,tone,label],fi)=>{const to=target(LAB_PAGE_ROUTES.reagents);
+     const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>{stockFigures[fi]??"—"}</b></>;
      return <li key={label}>{to?<Link href={to} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span>{body}</span>}</li>;})}</ul></section>
 
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2 className={lab.lhH}>{w("Alerts & notifications","Alertes et notifications")}</h2>{viewAll(g.critical)}</header><h3 className="visually-hidden">{t.urgentTitle}</h3>

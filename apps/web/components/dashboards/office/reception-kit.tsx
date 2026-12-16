@@ -52,7 +52,9 @@ export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v
 /* The day's arrivals (M03): the read the home and the drawn arrival pages share. */
 export type Answer={questionId:string;value:string;valueEn?:string;valueFr?:string};
 export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE";identified:boolean;patientId:string|null;
- declaredName:string|null;declaredPhone?:string|null;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string};
+ declaredName:string|null;declaredPhone?:string|null;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;
+ /** The drawn step 2 of Confirm identity (V521): recorded with the ticket when staff confirm who the person is. */
+ visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null};
 /** The active points the arrivals read names (registration needs no point administration rights). */
 export type ActivePoint={pointId:string;nameEn:string;nameFr:string;department?:string|null};
 export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[]};

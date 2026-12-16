@@ -259,6 +259,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   is_recon_SUBMITTED:"waiting for confirmation",is_recon_CONFIRMED:"confirmed",is_recon_REJECTED:"rejected",is_line_CONTINUE:"continue",is_line_CHANGE:"change",is_line_STOP:"stop",is_line_UNRESOLVED:"unresolved",
   birthInfo:"Birth information:",is_birth_KNOWN:"date of birth recorded",is_birth_ESTIMATED_AGE:"age estimated",is_birth_UNKNOWN:"unknown",
   preferredLanguage:"Preferred language:",interpreterUnknown:"interpreter need not recorded",facility:"Facility",noFacility:"No hospital profile is saved in the facility settings",
+   confidentiality:"Confidential: protected medical information.",taxNumberLabel:"Tax number (NIU)",authorisationLabel:"Licence",
   print:"Print preview",lang:"Français"},
  fr:{ribbon:"APERÇU - NON DÉLIVRÉ NI VALIDE",note:"Aperçu en lecture seule du dossier. Il n'est ni signé ni délivré et ne peut pas être publié depuis cet écran.",gate:"Statut de délivrance : bloqué",blockers:"Conditions de délivrance non remplies",
   loading:"Chargement du dossier",badRef:"Ouvrez ce document depuis un dossier : sa référence est absente ou invalide.",
@@ -283,17 +284,34 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   is_recon_SUBMITTED:"en attente de confirmation",is_recon_CONFIRMED:"confirmée",is_recon_REJECTED:"rejetée",is_line_CONTINUE:"poursuivre",is_line_CHANGE:"modifier",is_line_STOP:"arrêter",is_line_UNRESOLVED:"non résolu",
   birthInfo:"Information de naissance :",is_birth_KNOWN:"date de naissance enregistrée",is_birth_ESTIMATED_AGE:"âge estimé",is_birth_UNKNOWN:"inconnue",
   preferredLanguage:"Langue souhaitée :",interpreterUnknown:"besoin d'interprète non enregistré",facility:"Établissement",noFacility:"Aucun profil d'hôpital n'est enregistré dans les paramètres de l'établissement",
+   confidentiality:"Confidentiel : informations médicales protégées.",taxNumberLabel:"Numéro fiscal (NIU)",authorisationLabel:"Autorisation",
   print:"Imprimer l'aperçu",lang:"English"}
 };
 
-/** Letterhead of every bound print. Name, logo and contacts come only from the M29 hospital profile of the signed-in facility; the M31 print branding
- * may give the French name and the footers. Nothing is invented: with no profile saved the letterhead says so. */
-export type Letterhead={name:string|null;logo:string|null;lines:string[];footer:string|null};
+/** Letterhead of every bound print (owner's drawn universal letterhead, 0-letterhead.html). Name in both languages, seal or logo,
+ * address, telephone, e-mail, tax number (NIU) and authorisation number when set, and the footers in both languages come only from
+ * the M29 hospital profile of the signed-in facility and the M31 print branding; nothing is invented and an unset value is null
+ * (never printed). The verification code, its payload and the copy number are present only when the caller supplies a real one
+ * through the branding record: no code is drawn without a payload behind it. */
+export type Letterhead={name:string|null;altName:string|null;logo:string|null;seal:string|null;lines:string[];footer:string|null;footerEn:string|null;footerFr:string|null;
+ taxNumber:string|null;authorisationNumber:string|null;confidentiality:string;verificationCode:string|null;verificationPayload:string|null;copyNumber:number|null};
 export function letterhead(profile:{configured?:boolean;values?:Record<string,unknown>}|null,branding:Record<string,unknown>,locale:Locale):Letterhead{
- const v=obj(profile?.values),b=obj(branding);
- const name=(locale==="fr"?s(b.nameFr):"")||s(v.hospitalName)||s(b.nameEn)||null;
+ const v=obj(profile?.values),b=obj(branding),t=STRINGS[locale];
+ const localName=s(v.hospitalName)||s(b.nameEn),frenchName=s(b.nameFr);
+ const name=(locale==="fr"?frenchName||localName:localName||frenchName)||null;
+ const other=locale==="fr"?localName:frenchName;
+ const altName=other&&other!==name?other:null;
  const type=s(v.logoMediaType),data=s(v.logoBase64);
  const logo=(type==="image/png"||type==="image/jpeg")&&/^[A-Za-z0-9+/]+=*$/.test(data)?"data:"+type+";base64,"+data:null;
- const lines=[s(v.address)||s(b.address),join(v.phone,v.email)||s(b.contact)].filter(Boolean);
- return {name,logo,lines,footer:s(locale==="fr"?b.footerFr:b.footerEn)||null};
+ const sealType=s(v.sealMediaType),sealData=s(v.sealBase64);
+ const seal=sealType==="image/png"&&/^[A-Za-z0-9+/]+=*$/.test(sealData)?"data:"+sealType+";base64,"+sealData:null;
+ const lines=[s(v.address)||s(b.address),s(v.phone),s(v.email)||s(b.contact)].filter(Boolean);
+ const verificationCode=s(b.verificationCode)||null;
+ const verificationPayload=s(b.verificationPayload)||null;
+ const copyRaw=b.copyNumber;
+ return {name,altName,logo,seal,lines,footer:s(locale==="fr"?b.footerFr:b.footerEn)||null,footerEn:s(b.footerEn)||null,footerFr:s(b.footerFr)||null,
+  taxNumber:s(v.taxNumber)||s(v.issuerTaxId)||s(b.taxNumber)||null,
+  authorisationNumber:s(v.authorisationNumber)||s(v.issuerAuthorisationNo)||s(b.authorisationNumber)||null,
+  confidentiality:t.confidentiality,verificationCode,verificationPayload,
+  copyNumber:typeof copyRaw==="number"&&Number.isFinite(copyRaw)?copyRaw:null};
 }

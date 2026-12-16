@@ -38,10 +38,12 @@ test("each drawn laboratory page has its plain-word address, a server refusal an
 
 test("no made-up figure: pages without a read keep the drawn place and say so",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
- for(const k of ["qcEmpty","eqEmpty","reagentsEmpty","sectionsEmpty","teamEmpty","stockEmpty"])assert.ok(pages.includes("t."+k),k);
+ const qc=read(web+"components/lab/drawn/LabQualityEquipment.tsx"),rr=read(web+"components/lab/drawn/LabReagentsReports.tsx"),team=read(web+"components/lab/drawn/LabTeamSettings.tsx");
+ assert.match(qc,/qc-runs/,"quality control reads and records real runs");assert.match(qc,/analyzers/,"equipment reads the analyzer register");
+ assert.match(rr,/reports\//,"reports read the laboratory aggregates");assert.match(team,/rosters\//,"team reads the published roster");
  assert.equal((text.match(/Not available yet:/g)||[]).length,7);assert.equal((text.match(/Pas encore disponible :/g)||[]).length,7);
- assert.doesNotMatch(pages,/localStorage|sessionStorage|Math\.random/);
- assert.match(pages,/<b>—<\/b>/,"a drawn tile without a source shows a dash, never a number");
+ assert.doesNotMatch(pages+qc+rr+team,/localStorage|sessionStorage|Math\.random/);
+ assert.match(pages+rr,/—/,"a drawn tile without a source shows a dash, never a number");
 });
 
 test("the laboratory pages style sheet: flat, drawn tokens only, every selector names a module class",()=>{
@@ -62,7 +64,8 @@ test("Results: the drawn chips filter on what the laboratory service returns, an
  assert.ok(text.includes('resultTabs:{validate:"To validate",release:"To release",released:"Released",critical:"Critical"}'));
  assert.ok(text.includes('resultTabs:{validate:"À valider",release:"À libérer",released:"Libérés",critical:"Critiques"}'));
  const results=pages.slice(pages.indexOf("function Results"),pages.indexOf("function Patients"));
- assert.doesNotMatch(results,/\bpost\b/,"the results page only reads");
+ assert.match(results,/ExpectedResultWorklist/,"awaited follow-up sits in the drawn Results page");
+ assert.match(results,/critical\/sweep/,"escalate overdue posts the sweep command");
 });
 
 test("Patients: the patients of the laboratory's own orders, opened in the drawn patient panel",()=>{
@@ -106,9 +109,10 @@ test("exact drawing: test catalog, reports and team toolbars and words",()=>{
  assert.ok(text.includes('catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",'),"drawn tab order first");
  assert.ok(text.includes('catalog:"Tests the laboratory offers, the sample needed, price and expected time."'));
  assert.ok(text.includes('reports:"What the laboratory did, by section, priority and time taken."'));
- assert.match(pages,/\{t\.addTest\}/);assert.doesNotMatch(pages,/aria-label=\{t\.findTest\}/,"the drawing has no search on the catalog");
- assert.match(pages,/<NotYet t=\{t\} icon=\{<Download aria-hidden="true"\/>\}>\{t\.export\}<\/NotYet>/);assert.match(pages,/<Tiles labels=\{t\.reportTiles\}\/>/);
- assert.match(pages,/tab==="timetable"&&<div className=\{css\.bar\}><NotYet t=\{t\} icon=\{<CalendarPlus aria-hidden="true"\/>\}>\{t\.setShift\}/);
+ assert.match(pages,/\{t\.addTest\}/);assert.match(pages,/aria-label=\{t\.findTest\}/,"catalog search filters tests and ranges");
+ const rr=read(web+"components/lab/drawn/LabReagentsReports.tsx"),team=read(web+"components/lab/drawn/LabTeamSettings.tsx");
+ assert.match(rr,/reports\//,"reports read real aggregates for the period");assert.match(rr,/t\.reportTiles\[0\]/,"report tiles are drawn from the read totals");
+ assert.match(team,/aria-label=\{t\.setShift\}/,"set-a-shift is a working form on the draft roster");
 });
 test("exact drawing: the laboratory wordmark MEDICURIA LAB with its round icon",()=>{
  const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json"));

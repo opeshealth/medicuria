@@ -198,7 +198,9 @@ export function Claims(){
    fields:[{k:"d",label:w("Outcome"),type:"select",options:["OVERTURNED","PARTIAL","UPHELD"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount now approved"),type:"money"},{k:"r",label:w("Reference"),type:"text"},fileField("f",w("Answer file"),setSha)],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount now approved");if(!sha)return w("Fill in:")+" "+w("Answer file");const ap=appeals[appeals.length-1];if(!ap)return insuranceRefusal("not_found",lang);
     const r=await post("appeal-decision/"+str(ap.id),{...v,claimId:id,outcome:o.d,approvedMinor:m.minor,decisionRef:o.r.trim(),decisionSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const writeoff:Act={id:"writeoff",label:w("Write off (to build)"),icon:<Eraser aria-hidden="true"/>,disabled:w("Not available yet: the server part is not built")};
+  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off this claim"),ok:w("Write off"),icon:<Eraser aria-hidden="true"/>,info:w("The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up."),
+   fields:[{k:"why",label:w("Reason"),type:"area"}],
+   run:async o=>{const r=await post("claim-writeoff/"+id,{expectedVersion:numv(cl.version),reason:o.why.trim()});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const at=FLOW.indexOf(s);
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
    <ol className={c["cx-steps"]}>{FLOW.map((x,k)=><li key={x} className={k<at?c.done:k===at?c.now:undefined}>{lbl(x,lang)}</li>)}</ol>

@@ -36,12 +36,16 @@ const T={
   evidence:"Where the signed consent is filed",interpreter:"Interpreter reference (when used)",withdrawal:"Withdrawal information reference",save:"Save consent",
   consentNote:"The consent is saved as a draft; a second authorised person verifies it against its proof before it applies.",invalid:"Check the fields marked as required.",
   consentDone:"Consent recorded as a draft. It applies once verified.",window:"The end must be after the start.",
+  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained",languageUsed:"Language used",langEn:"English",langFr:"French",
+  noField:"Not stored yet: the consent record has no place for this yet, so it is written on the signed form filed as evidence.",
+  refusalNote:"A refusal is not saved by this form yet: the consent record has no decision field. Record the refusal on the signed form and file it as evidence; a second person verifies signed consents as drafts above.",
+  recorded:"Recorded for this patient",recordedNone:"No consent recorded for this patient yet.",recordedFailed:"The recorded consents could not be read.",statusWord:"State",expiresWord:"Valid until",
   registerTitle:"Register a patient",name:"Full legal name",birth:"Birth information",known:"Known",estimated:"Estimated age",unknownB:"Unknown",dob:"Date of birth",age:"Estimated age (years)",
   sex:"Sex",male:"Male",female:"Female",sexNeeded:"Select the patient's sex: male or female.",language:"Preferred language",english:"English",french:"French",
   dupTitle:"Duplicate check",dupNote:"Before a new record is created, the name and date of birth are compared with the patients already registered.",check:"Check for duplicates",
   checking:"Checking…",dupFailed:"The patient list could not be read. Nothing was registered.",dupNone:"No registered patient matches.",dupName:"Type the full name first (at least 2 letters, no digits).",
   cleared:"None of these is the same person",clearedNone:"I have asked the patient and they are not registered yet",register:"Register",
-  registered:"Patient registered. Add identity documents, contacts and address on the patient identity profile.",openProfile:"Open identity profile",refused:"Not registered: ",
+  registered:"Patient registered. Add identity documents, contacts and address on the patient identity profile.",openProfile:"Open identity profile",notRegistered:"Not registered: ",
   required:"Required",badDate:"Enter a past date.",badAge:"Enter a whole number of years (0 to 130).",
   recordTitle:"Open the health record",openRecord:"Open health record",recordNote:"The care chart opens on this patient. The address carries no identifier.",
   emergencyTitle:"Emergency access",perms:"Access needed",noPerms:"Your account may not ask for emergency access at this hospital.",permsFailed:"The emergency permissions could not be read.",
@@ -53,12 +57,16 @@ const T={
   evidence:"Où le consentement signé est classé",interpreter:"Référence de l’interprète (le cas échéant)",withdrawal:"Référence de l’information sur le retrait",save:"Enregistrer le consentement",
   consentNote:"Le consentement est enregistré comme brouillon ; une seconde personne habilitée le vérifie avec sa preuve avant qu’il s’applique.",invalid:"Vérifiez les champs obligatoires.",
   consentDone:"Consentement enregistré comme brouillon. Il s’applique une fois vérifié.",window:"La fin doit être après le début.",
+  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
+  noField:"Pas encore enregistré : le dossier de consentement n’a pas encore de place pour ceci ; il s’écrit sur le formulaire signé classé comme preuve.",
+  refusalNote:"Un refus n’est pas encore enregistré par ce formulaire : le dossier de consentement n’a pas de champ de décision. Inscrivez le refus sur le formulaire signé et classez-le comme preuve ; une seconde personne vérifie les consentements signés comme brouillons ci-dessus.",
+  recorded:"Enregistrés pour ce patient",recordedNone:"Aucun consentement enregistré pour ce patient pour l’instant.",recordedFailed:"Les consentements enregistrés n’ont pas pu être lus.",statusWord:"État",expiresWord:"Valable jusqu’au",
   registerTitle:"Enregistrer un patient",name:"Nom légal complet",birth:"Naissance",known:"Connue",estimated:"Âge estimé",unknownB:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
   sex:"Sexe",male:"Masculin",female:"Féminin",sexNeeded:"Sélectionnez le sexe du patient : masculin ou féminin.",language:"Langue préférée",english:"Anglais",french:"Français",
   dupTitle:"Contrôle des doublons",dupNote:"Avant de créer un dossier, le nom et la date de naissance sont comparés aux patients déjà enregistrés.",check:"Rechercher les doublons",
   checking:"Recherche…",dupFailed:"La liste des patients n’a pas pu être lue. Rien n’a été enregistré.",dupNone:"Aucun patient enregistré ne correspond.",dupName:"Saisissez d’abord le nom complet (au moins 2 lettres, sans chiffres).",
   cleared:"Aucun de ces patients n’est la même personne",clearedNone:"J’ai demandé au patient : il n’est pas encore enregistré",register:"Enregistrer",
-  registered:"Patient enregistré. Ajoutez les pièces d’identité, contacts et adresse sur le profil d’identité du patient.",openProfile:"Ouvrir le profil d’identité",refused:"Non enregistré : ",
+  registered:"Patient enregistré. Ajoutez les pièces d’identité, contacts et adresse sur le profil d’identité du patient.",openProfile:"Ouvrir le profil d’identité",notRegistered:"Non enregistré : ",
   required:"Obligatoire",badDate:"Saisissez une date passée.",badAge:"Saisissez un nombre entier d’années (0 à 130).",
   recordTitle:"Ouvrir le dossier de santé",openRecord:"Ouvrir le dossier de santé",recordNote:"Le dossier de soins s’ouvre sur ce patient. L’adresse ne contient aucun identifiant.",
   emergencyTitle:"Accès d’urgence",perms:"Accès nécessaire",noPerms:"Votre compte ne peut pas demander d’accès d’urgence dans cet hôpital.",permsFailed:"Les autorisations d’urgence n’ont pas pu être lues.",
@@ -79,12 +87,21 @@ const Err=({text}:{text:string|null|undefined})=>text?<p role="alert">{text}</p>
 export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients:readonly Choice[];onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
  const [f,setF]=useState({patient:"",purpose:"",recipient:"",operation:"",from:"",until:"",evidence:"",interpreter:"",withdrawal:""});
+ const [decision,setDecision]=useState<"SIGNED"|"REFUSED">("SIGNED");
+ const [recorded,setRecorded]=useState<{phase:"idle"|"reading"|"ready"|"failed";rows:{purpose?:string;recipient?:string;operation?:string;status:string;expires_at?:string}[]}>({phase:"idle",rows:[]});
+ useEffect(()=>{if(!f.patient){setRecorded({phase:"idle",rows:[]});return;}
+  let live=true;setRecorded({phase:"reading",rows:[]});
+  void privacyCall<{subject_ref?:string;purpose?:string;recipient?:string;operation?:string;status:string;expires_at?:string}[]>("GET","directives",{query:{limit:100}}).then(r=>{
+   if(!live)return;
+   if(!r.ok||!Array.isArray(r.data)){setRecorded({phase:"failed",rows:[]});return;}
+   setRecorded({phase:"ready",rows:r.data.filter(x=>typeof x.subject_ref==="string"&&x.subject_ref.toLowerCase()===f.patient.toLowerCase())});});
+  return()=>{live=false;};},[f.patient]);
  const [tried,setTried]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(e:{target:{value:string}})=>setF(s=>({...s,[k]:e.target.value}));
  const windowOk=!!f.from&&!!f.until&&Date.parse(f.until)>Date.parse(f.from);
  const ref=(v:string)=>!v.trim()||v.trim().length>=3&&v.length<=160;
  const ok=!!f.patient&&[f.purpose,f.recipient,f.operation].every(w=>CODE.test(toCode(w)))&&windowOk&&ref(f.evidence)&&ref(f.interpreter)&&ref(f.withdrawal);
- const save=async()=>{setTried(true);if(!ok){setError(t.invalid);return;}
+ const save=async()=>{setTried(true);if(decision==="REFUSED"){setError(t.refusalNote);return;}if(!ok){setError(t.invalid);return;}
   setBusy(true);setError("");
   const r=await privacyCall<{id:string;status:string}>("POST","directives",{body:{subjectRef:f.patient,purpose:toCode(f.purpose),recipient:toCode(f.recipient),operation:toCode(f.operation),
    effectiveAt:new Date(f.from).toISOString(),expiresAt:new Date(f.until).toISOString(),evidenceRef:f.evidence.trim()||undefined,interpreterRef:f.interpreter.trim()||undefined,withdrawalRef:f.withdrawal.trim()||undefined}});
@@ -103,6 +120,19 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
    <div className={cx.full}><Field label={t.evidence} id="pa-c-ev"><input id="pa-c-ev" className={cx.in} maxLength={160} value={f.evidence} onChange={set("evidence")}/></Field></div>
    <Field label={t.interpreter} id="pa-c-int"><input id="pa-c-int" className={cx.in} maxLength={160} value={f.interpreter} onChange={set("interpreter")}/></Field>
    <Field label={t.withdrawal} id="pa-c-wd"><input id="pa-c-wd" className={cx.in} maxLength={160} value={f.withdrawal} onChange={set("withdrawal")}/></Field>
+   <Field label={t.decision} id="pa-c-decision"><select id="pa-c-decision" className={cx.in} value={decision} onChange={e=>setDecision(e.target.value as typeof decision)}>
+    <option value="SIGNED">{t.signed}</option><option value="REFUSED">{t.refused}</option></select></Field>
+   <Field label={t.givenBy} id="pa-c-givenby"><input id="pa-c-givenby" className={cx.in} disabled aria-describedby="pa-c-nofield"/></Field>
+   <Field label={t.witness} id="pa-c-witness"><input id="pa-c-witness" className={cx.in} disabled aria-describedby="pa-c-nofield"/></Field>
+   <div className={cx.full}><Field label={t.explained} id="pa-c-explained"><textarea id="pa-c-explained" className={cx.in} disabled aria-describedby="pa-c-nofield"/></Field></div>
+   <Field label={t.languageUsed} id="pa-c-lang"><select id="pa-c-lang" className={cx.in} disabled aria-describedby="pa-c-nofield"><option>{t.langEn}</option><option>{t.langFr}</option></select></Field>
+   <span id="pa-c-nofield" className={cx.why}>{t.noField}</span>
+   {decision==="REFUSED"&&<p className={cx.full} role="note">{t.refusalNote}</p>}
+   {f.patient&&<div className={cx.full}><h3>{t.recorded}</h3>
+    {recorded.phase==="reading"&&<p role="status">…</p>}
+    {recorded.phase==="failed"&&<p role="alert">{t.recordedFailed}</p>}
+    {recorded.phase==="ready"&&(recorded.rows.length===0?<p>{t.recordedNone}</p>:<ul>{recorded.rows.map((r,i)=><li key={i}>{r.purpose??"—"} · {r.recipient??"—"} · {r.operation??"—"} · {r.status}{r.expires_at?" · "+t.expiresWord+": "+r.expires_at.slice(0,10):""}</li>)}</ul>)}
+   </div>}
    <p className={cx.full}>{t.consentNote}</p>
    <div className={cx.full}><Err text={error}/><Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn><Btn primary type="submit" icon={Signature} busy={busy}>{t.save}</Btn></Acts></div>
   </form>
@@ -140,7 +170,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   setBusy(true);setFailure("");
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
   setBusy(false);
-  if(!r.ok){if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else setFailure(t.refused+r.error);return;}
+  if(!r.ok){if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else setFailure(t.notRegistered+r.error);return;}
   setDone(r.data.patientId);onDone(t.registered);};
  return <Drawer title={t.registerTitle} onClose={onClose} lang={lang}>
   {done?<><p role="status">{t.registered}</p><Acts>

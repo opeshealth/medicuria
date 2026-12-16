@@ -17,7 +17,8 @@ import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allerg
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
-import {reason,uuid} from "../../../lib/clinical-bff";
+import {bff,reason,uuid} from "../../../lib/clinical-bff";
+import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {useStaffNames} from "../../notes/use-staff-names";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
@@ -25,6 +26,7 @@ import {canCallPatient,labStepFor,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
 import {useSteps} from "./LabDrawnFrame";
+import {PrintWorklist} from "../LabWorklistPrint";
 import pages from "../lab-pages.module.css";
 import f from "./lab-flow.module.css";
 
@@ -65,7 +67,20 @@ const SAMPLE_CHIPS:Chip[]=[{key:"all",en:"All",fr:"Tous",match:r=>["REQUESTED","
  {key:"collect",en:"To collect",fr:"À prélever",match:r=>r.status==="ACCEPTED"||r.status==="RECOLLECT_REQUIRED"},{key:"receive",en:"To receive",fr:"À réceptionner",match:r=>r.status==="COLLECTED"},
  {key:"received",en:"Received",fr:"Reçus",match:r=>["RECEIVED","PROCESSED","VERIFIED"].includes(s(r.status))}];
 export function Samples(){
- const {lang,t}=useLab();const say=L(lang);const {openOrder,openRegister,changed}=useSteps();
+ const {lang,t,get}=useLab();const say=L(lang);const {openOrder,openRegister,changed}=useSteps();
+ const [scanOpen,setScanOpen]=useState(false),[scanCode,setScanCode]=useState(""),[scanErr,setScanErr]=useState(""),[scanning,setScanning]=useState(false);
+ const findSample=async()=>{
+  const wanted=scanCode.trim().toUpperCase();if(!wanted)return;
+  setScanning(true);setScanErr("");
+  const bench=await get<{specimens:Row[]}>("worklist",true);
+  const hit=rows(bench?.specimens).find(x=>s(x.accessionNo).toUpperCase()===wanted);
+  if(hit&&s(hit.orderId)){setScanning(false);openOrder(s(hit.orderId));return;}
+  const all=await get<{orders:Row[]}>("orders",true);
+  const ord=rows(all?.orders).find(o=>rows(o.specimens).some(x=>s(x.accessionNo).toUpperCase()===wanted));
+  setScanning(false);
+  if(ord&&s(ord.orderId))openOrder(s(ord.orderId));
+  else setScanErr(say("No sample with this number was found.","Aucun échantillon avec ce numéro n’a été trouvé."));
+ };
  const orders=useLabList("orders","orders");const testNames=useTestNames();
  const name=usePatientNames((orders.rows??[]).map(r=>s(r.patientId)));
  const [chip,setChip]=useState("all");
@@ -73,9 +88,18 @@ export function Samples(){
  const list=(orders.rows??[]).filter(SAMPLE_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"requestedAt"));
  return <div className={pages.page}>
   <div className={pages.bar}>{SAMPLE_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
-   <span className={pages.spacer}/><NotYet icon={<QrCode aria-hidden="true"/>}>{say("Scan","Scanner")}</NotYet>
+   <span className={pages.spacer}/><button type="button" className={pages.chip} aria-pressed={scanOpen} onClick={()=>{setScanOpen(o=>!o);setScanErr("");}}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
    <button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={openRegister}><Plus aria-hidden="true"/>{say("Register sample","Enregistrer un échantillon")}</button></div>
-  <NotYetReason/><Flow now={1}/>
+  {scanOpen&&<div className={pages.formBox} aria-label={say("Scan barcode","Scanner le code-barres")}>
+   <div className={pages.m} style={{textAlign:"center" }}><QrCode aria-hidden="true" style={{width:64,height:64}}/></div>
+   <label htmlFor="sc-code">{say("Or type the sample number","Ou saisissez le numéro de l’échantillon")}</label>
+   <input id="sc-code" className={pages.input} value={scanCode} autoComplete="off" spellCheck={false} onChange={e=>setScanCode(e.target.value)}
+    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void findSample();}}}/>
+   {scanErr&&<p className={pages.err} role="alert">{scanErr}</p>}
+   <div className={pages.bar} style={{marginTop:12}}>
+    <button type="button" className={pages.chip+" "+pages.chipPrimary} disabled={scanning||!scanCode.trim()} onClick={()=>void findSample()}><QrCode aria-hidden="true"/>{say("Find sample","Trouver l’échantillon")}</button>
+   </div></div>}
+  <Flow now={1}/>
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>
    :list.length?list.map(r=>{const st=STAGE[s(r.status)]?.[0]??6,rej=r.status==="RECOLLECT_REQUIRED";return <Row5 key={s(r.orderId)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} name={name(r.patientId)} sub={recordNumber(s(r.patientId))}/>,
@@ -99,8 +123,8 @@ export function Worklist(){
  const list=(bench.rows??[]).filter(BENCH_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"receivedAt"));
  return <div className={pages.page}>
   <div className={pages.bar}>{BENCH_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({bench.rows?bench.rows.filter(c.match).length:"—"})</button>)}
-   <span className={pages.spacer}/><NotYet icon={<Printer aria-hidden="true"/>}>{say("Print worklist","Imprimer la liste")}</NotYet></div>
-  <NotYetReason/><Flow now={3}/>
+   <span className={pages.spacer}/><PrintWorklist list={bench} className={pages.chip}/></div>
+  <Flow now={3}/>
   {!bench.rows?<p className={pages.empty} role="status">{bench.failed?t.listFailedTitle:t.loading}</p>
    :list.length?list.map(r=><Row5 key={s(r.specimenId)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} name={name(r.patientId)} sub={s(r.accessionNo)||recordNumber(s(r.patientId))}/>,
@@ -260,6 +284,8 @@ function Enter({order,results,problem}:P){
  const lines=useLines(order,results,specimen);
  const [vals,setVals]=useState<Record<string,{value:string;unit:string}>>({}),[kind,setKind]=useState("QUANTITY"),[method,setMethod]=useState(""),[at,setAt]=useState(nowLocal),[err,setErr]=useState("");
  const [ranges,setRanges]=useState<Record<string,Row>>({});
+ const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzer,setAnalyzer]=useState("");
+ useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>setAnalyzers(r?rows(r.analyzers):[]));},[get]);
  useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE")m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
  const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?s(l.current.value):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
  const submit=async()=>{
@@ -270,7 +296,7 @@ function Enter({order,results,problem}:P){
   if(kind==="QUANTITY"&&todo.some(l=>!val(l).unit.trim()))return setErr(say("Give the unit of each number.","Indiquez l’unité de chaque nombre."));
   setErr("");
   for(const l of todo){const v=val(l);
-   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):v.value.trim(),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:v.unit.trim()}:{}),...(method.trim()?{methodCode:method.trim()}:{})};
+   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):v.value.trim(),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:v.unit.trim()}:{}),...(method.trim()?{methodCode:method.trim()}:{}),...(analyzer?{analyzerCode:analyzer}:{})};
    if(!await(l.current?post("results/"+s(l.current.resultId)+"/supersede",body):post("specimens/"+specimen+"/results",body)))return;
   }
   toast(say("Result saved, waiting for a second person","Résultat enregistré, en attente d’une seconde personne"));
@@ -281,7 +307,10 @@ function Enter({order,results,problem}:P){
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
     {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
   {!lines.length&&<p className={pages.empty}>{say("The tests of this order list no result line.","Les analyses de cette demande n’ont aucune ligne de résultat.")}</p>}
-  <label htmlFor="le-an">{say("Analyzer","Analyseur")} <span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></label><select id="le-an" className={f.in} disabled><option>—</option></select>
+  <label htmlFor="le-an">{say("Analyzer","Analyseur")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
+   <option value="">{analyzers===null?say("Loading…","Chargement…"):say("No analyzer (manual result)","Aucun analyseur (résultat manuel)")}</option>
+   {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)})</option>)}</select>
+  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyzer is registered yet. Register one on the Equipment page, or enter the result with no analyzer.","Aucun analyseur n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou saisissez le résultat sans analyseur.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
   <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><input id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
@@ -380,7 +409,14 @@ export function CriticalPanel({id,problem}:{id:string;problem:string}){
 
 /** The drawn patient panel: allergy, today's laboratory orders of this patient with their step. Earlier results have no read here yet. */
 export function PatientPanel({id}:{id:string}){
- const {lang,t}=useLab();const say=L(lang);const {openOrder}=useSteps();const testNames=useTestNames();
+ const {lang,t,get}=useLab();const say=L(lang);const {openOrder}=useSteps();const testNames=useTestNames();
+ const [earlier,setEarlier]=useState<Row[]|null>(null),[earlierFailed,setEarlierFailed]=useState(false);
+ useEffect(()=>{let live=true;
+  void get<{orders:Row[]}>("patients/"+id+"/orders",true).then(r=>{
+   if(!live)return;
+   if(r&&Array.isArray(r.orders)){setEarlier(r.orders);setEarlierFailed(false);}else setEarlierFailed(true);
+  });
+  return()=>{live=false;};},[get,id]);
  const orders=useLabList("orders","orders");const allergy=usePatientAllergyStatus(uuid.test(id)?id:null,lang);
  const mine=(orders.rows??[]).filter(r=>s(r.patientId).toLowerCase()===id).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
  return <><h3 id="lab-step-title">{say("Patient","Patient")}</h3><Ident patientId={id} detail={say("Laboratory","Laboratoire")}/>
@@ -388,23 +424,62 @@ export function PatientPanel({id}:{id:string}){
   <b>{say("Today","Aujourd’hui")}</b>
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={r.status}/>
    {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>):<p className={pages.empty}>{say("No laboratory order.","Aucune demande de laboratoire.")}</p>}
-  <b>{say("Earlier results","Résultats antérieurs")} <span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></b></>;
+  <b>{say("Earlier results","Résultats antérieurs")}</b>
+  {earlierFailed?<p className={pages.empty} role="alert">{t.listFailedTitle}</p>
+   :earlier===null?<p className={pages.empty} role="status">{t.loading}</p>
+   :(()=>{const mineIds=new Set(mine.map(r=>s(r.orderId)));
+    const past=[...earlier].filter(r=>!mineIds.has(s(r.orderId))).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
+    return past.length?past.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={r.status}/>
+     {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>)
+    :<p className={pages.empty}>{say("No earlier laboratory order.","Aucune demande de laboratoire antérieure.")}</p>;})()}</>;
 }
 
 /** The drawn "Register sample" panel: a walk-in or paper request for the patient open in the workspace, sent to the laboratory service. */
 export function RegisterPanel({problem}:{problem:string}){
  const {lang,get,post}=useLab();const say=L(lang);const {toast,close}=useSteps();const active=useActivePatient();const patient=usePatientLabel(active.patient);
  const [catalog,setCatalog]=useState<Row[]|null>(null),[test,setTest]=useState(""),[priority,setPriority]=useState("ROUTINE"),[err,setErr]=useState("");
+ const [query,setQuery]=useState(""),[hits,setHits]=useState<{patientId:string;name:string|null}[]|null>(null),[chosenPatient,setChosenPatient]=useState<{patientId:string;name:string|null}|null>(null),[searchErr,setSearchErr]=useState("");
+ const patientId=(chosenPatient?.patientId??active.patient).toLowerCase();
+ const encounterId=chosenPatient&&chosenPatient.patientId.toLowerCase()!==active.patient.toLowerCase()?"":active.encounter.toLowerCase();
+ const runSearch=async()=>{
+  const q=classifyQuery(query);
+  if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, ou un téléphone de 6 chiffres ou plus."));return;}
+  setSearchErr("");setHits(null);
+  try{
+   if(q.kind==="reference"){
+    const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+q.patientId);
+    setHits(d.ok&&d.data.patientId===q.patientId?[{patientId:q.patientId,name:d.data.legalName}]:[]);
+    return;
+   }
+   const body=q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
+   const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
+   if(!r.ok||!Array.isArray(r.data.items)){setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));return;}
+   const reads=await Promise.all(r.data.items.slice(0,10).map(async h=>{
+    const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+h.patientId);
+    return {patientId:h.patientId,name:d.ok?d.data.legalName:null};
+   }));
+   setHits(reads);
+  }catch{setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));}
+ };
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(rows(r?.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0)));},[get]);
  const chosen=catalog?.find(c=>s(c.testCode)===test);
  const submit=async()=>{
-  if(!uuid.test(active.patient)||!uuid.test(active.encounter))return setErr(say("Open the patient and the visit first, from the search at the top.","Ouvrez d’abord le patient et la visite, depuis la recherche en haut."));
+  if(!uuid.test(patientId)||!uuid.test(encounterId))return setErr(chosen
+   ?say("Open this patient's visit first, from the search at the top, then register the sample.","Ouvrez d’abord la consultation de ce patient, depuis la recherche en haut, puis enregistrez l’échantillon.")
+   :say("Open the patient and the visit first, from the search at the top.","Ouvrez d’abord le patient et la visite, depuis la recherche en haut."));
   if(!chosen)return setErr(say("Choose the test.","Choisissez l’analyse."));
   setErr("");
-  if(await post("orders",{patientId:active.patient.toLowerCase(),encounterId:active.encounter.toLowerCase(),priority,tests:[test]})){announceQueueChanged();toast(say("Sample registered. Print the label when it is collected.","Échantillon enregistré. Imprimez l’étiquette au prélèvement."));close();}
+  if(await post("orders",{patientId,encounterId,priority,tests:[test]})){announceQueueChanged();toast(say("Sample registered. Print the label when it is collected.","Échantillon enregistré. Imprimez l’étiquette au prélèvement."));close();}
  };
  return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
-  <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
+  <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={chosenPatient?chosenPatient.name??recordNumber(chosenPatient.patientId):uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
+  <label htmlFor="rg-q">{say("Find a patient","Trouver un patient")}</label>
+  <div className={f.f} style={{gap:8}}><input id="rg-q" className={f.in} value={query} autoComplete="off" spellCheck={false} placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")} onChange={e=>setQuery(e.target.value)}
+   onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void runSearch();}}}/>
+   <button type="button" className={pages.chip} disabled={!query.trim()} onClick={()=>void runSearch()}>{say("Search","Rechercher")}</button></div>
+  {searchErr&&<p className={f.err} role="alert">{searchErr}</p>}
+  {hits!==null&&!hits.length&&!searchErr&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}
+  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>setChosenPatient(h)}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}
   <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
   <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>
   <label htmlFor="rg-st">{say("Sample type","Type d’échantillon")}</label><input id="rg-st" className={f.in} readOnly value={chosen?plainCode(s(chosen.specimenTypeCode),lang):""}/>
