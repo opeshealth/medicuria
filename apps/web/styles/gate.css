@@ -89,3 +89,6 @@
 .dw-2 #gate.gx .gform a.sm.gx-forgot{background:transparent;color:var(--sidebar-fg);font-size:var(--type-helper);font-weight:600;height:auto;min-height:var(--control-height)}
 .dw-2 #gate.gx .gform a.sm.gx-forgot:hover{background:var(--nav-hover);filter:none}
 .dw-2 #gate.gx .gform .gx-lockout{display:block;margin-top:var(--space-2);color:var(--sidebar-muted)}
+/* The tagline is longer than the drawing's two-line hospital name: keep it left of, and above, the anatomy figure. */
+.dw-2 #gate.gx .gbrand>div{position:relative;z-index:1}
+@media(min-width:901px){.dw-2 #gate.gx .gbrand h1{max-width:9.5em}}

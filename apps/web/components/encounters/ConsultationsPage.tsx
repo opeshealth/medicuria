@@ -22,7 +22,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
-import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
 import type {OwnPhase} from "./OwnConsultations";
 
 type Lang="en"|"fr";
@@ -77,7 +77,7 @@ const TEXT={
 /** The consultations menu's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
 export const CONSULTATION_SCREENS=Object.freeze(["M04-S02","M05-S02","M05-S04","M05-S05","M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03","M17-S01","M17-S02","M17-S03","M17-S04"]);
 
-/** The drawn groups of the closed "More screens" list (2-doctor.html mc-more). */
+/** The drawn groups of the former "More screens" list (2-doctor.html mc-more); since 18 Dec 2026 shown in the patient record (PatientRecord.tsx). */
 export const CONSULTATION_GROUPS=Object.freeze([
  {en:"Notes and visits",fr:"Notes et visites",ids:["M04-S02","M05-S02","M05-S04","M05-S05"]},
  {en:"Specialty care",fr:"Soins spécialisés",ids:["M17-S01","M17-S02","M17-S03","M17-S04"]},
@@ -165,7 +165,8 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
    </table></div>}
    {historyIds.length>0&&<p className={drawnMore.none}>{t.historyNote}</p>}
   </DrawnCard>
-  <OtherScreens label={t.other} ids={CONSULTATION_SCREENS} lang={lang} groups={CONSULTATION_GROUPS}/>
+  {/* 18 Dec 2026 (owner): every screen of the former "More screens" list is for one patient, so it opens from the patient record
+      (PatientRecord.tsx, Summary tab, "More for this patient") with that patient handed over; none is left here. */}
   <DrawnCharts label={t.charts}>
    <DrawnChart icon={BarChart3} title={t.today} data-chart="today">
     {ownReady&&queueReady?<CountRows label={t.today} rows={[{key:"open",label:t.inProgress,value:mine.length,tone:"blue"},{key:"waiting",label:t.waiting,value:waiting.length,tone:"grey"}]}/>:null}
