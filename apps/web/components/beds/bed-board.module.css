@@ -153,3 +153,6 @@
 /* CSS-03: the bed board is a bedside screen, so its filters and controls are the bedside height (48 px) at every width, not only on touch screens. */
 .bedFilters>button,.viewBtn,.subtleBtn,.bedSelectBtn,.bedsideChip,.bedsideFields .in,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate{min-height:var(--control-height-bedside)}
 .roundCheckItem input,.roundEscalate input{width:var(--icon-lg);height:var(--icon-lg)}
+/* 14-P8: drawing 14 sets .fsel controls to 36px; AGENTS §6 needs 44px desktop and 48px phone (the drawing's own 900px rule already gives 48px). */
+.fselControl.fselControl:global(.fsel) select{min-block-size:44px;max-inline-size:100%}
+@media (max-width:900px){.fselControl.fselControl:global(.fsel) select{min-block-size:48px}}

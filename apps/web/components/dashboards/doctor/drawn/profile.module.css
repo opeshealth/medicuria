@@ -43,7 +43,7 @@
 
 /* Staff ID card (drawn face(): 340 x 540, radius 20, a gold inner rule 6px in; front band, photo, name, role band, three chips). */
 .cards{display:flex;gap:30px;justify-content:center;flex-wrap:wrap;padding:8px 0}
-.face{position:relative;width:340px;height:540px;border:1px solid var(--control-border);border-radius:20px;overflow:hidden;background:var(--paper);color:var(--text)}
+.face{position:relative;width:340px;max-width:100%;height:540px;border:1px solid var(--control-border);border-radius:20px;overflow:hidden;background:var(--paper);color:var(--text)}
 .face::after{content:"";position:absolute;inset:6px;border:1px solid var(--card-gold);border-radius:15px;pointer-events:none}
 .band{position:relative;height:146px;padding-top:30px;text-align:center;color:var(--paper);background:var(--card-deep);border-bottom:16px solid var(--card-teal);border-radius:0 0 50% 50% / 0 0 22px 22px}
 .band svg{width:22px;height:22px}

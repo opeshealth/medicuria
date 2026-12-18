@@ -18,14 +18,14 @@ export type AssignableBed={bedId:string;bed:string};
 type Assignment={assignmentId:string;bedId:string|null;bed:string|null;nurseId:string;shiftStart:string;shiftEnd:string;running:boolean};
 
 const TEXT={
- en:{nurse:"Nurse",choose:"Choose a nurse",bed:"Beds",wholeWard:"Whole ward",start:"Shift starts",end:"Shift ends",assign:"Assign nurse",assigning:"Assigning…",
+ en:{shift:"Shift",action:"Action",nurse:"Nurse",choose:"Choose a nurse",bed:"Beds",wholeWard:"Whole ward",start:"Shift starts",end:"Shift ends",assign:"Assign nurse",assigning:"Assigning…",
   now:"On shift now",next:"Planned",none:"No nurse is assigned to this ward yet.",loading:"Reading the ward's nurse assignments…",
   denied:"Assigning nurses needs the nurse assignment permission (ward manager or head of department).",failed:"The nurse assignments could not be read.",retry:"Try again",
   endEarly:"End assignment",reason:"Reason for ending",confirmEnd:"Confirm end",cancel:"Cancel",staffDown:"The staff list could not be read, so a nurse cannot be chosen.",
   done:"Nurse assigned. The patients of those beds now show under the nurse's \"My patients\".",ended:"Assignment ended.",unknownNurse:"Nurse (not in the staff list)",
   alreadyAssigned:"This nurse is already assigned to the same beds for an overlapping shift.",window:"The shift must end after it starts, last at most 24 hours, not be over, and start within 14 days.",
   reasonShort:"Give a reason of at least 3 characters.",to:"to"},
- fr:{nurse:"Infirmier ou infirmière",choose:"Choisir un infirmier ou une infirmière",bed:"Lits",wholeWard:"Tout le service",start:"Début du poste",end:"Fin du poste",assign:"Attribuer",assigning:"Attribution…",
+ fr:{shift:"Poste",action:"Action",nurse:"Infirmier ou infirmière",choose:"Choisir un infirmier ou une infirmière",bed:"Lits",wholeWard:"Tout le service",start:"Début du poste",end:"Fin du poste",assign:"Attribuer",assigning:"Attribution…",
   now:"En poste maintenant",next:"Prévu",none:"Aucun infirmier n'est encore attribué à ce service.",loading:"Lecture des attributions du service…",
   denied:"Attribuer les infirmiers demande la permission d'attribution (responsable de service ou chef de service).",failed:"Les attributions n'ont pas pu être lues.",retry:"Réessayer",
   endEarly:"Terminer l'attribution",reason:"Motif de fin",confirmEnd:"Confirmer la fin",cancel:"Annuler",staffDown:"La liste du personnel n'a pas pu être lue ; impossible de choisir un infirmier.",
@@ -92,25 +92,28 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
  };
 
  if(list.phase==="denied")return <StateMessage kind="denied" message={t.denied} lang={lang}/>;
- const row=(a:Assignment)=><li key={a.assignmentId} className={styles.row} data-nurse-assignment>
-  <span className={styles.who}><UserCheck aria-hidden="true"/><strong>{nameOf(a.nurseId)}</strong></span>
-  <span className={styles.where}>{bedName(a)}</span>
-  <span className={styles.when}><CalendarClock aria-hidden="true"/>{when(a)}</span>
+ const row=(a:Assignment)=><tr key={a.assignmentId} data-nurse-assignment>
+  <td data-primary><span className={styles.who}><UserCheck aria-hidden="true"/>{nameOf(a.nurseId)}</span></td>
+  <td>{bedName(a)}</td>
+  <td data-time><span className={styles.when}><CalendarClock aria-hidden="true"/>{when(a)}</span></td>
   {ending===a.assignmentId
-   ?<span className={styles.endForm}>
+   ?<td><span className={styles.endForm}>
      <Field label={t.reason} lang={lang} required><input id={"na-reason-"+a.assignmentId} value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></Field>
      <button type="button" className="button-primary" disabled={busy} onClick={()=>void finish(a)}><UserMinus aria-hidden="true"/>{t.confirmEnd}</button>
      <button type="button" className="button-secondary" onClick={()=>{setEnding(null);setReason("");}}>{t.cancel}</button>
-    </span>
-   :<button type="button" className={"button-secondary "+styles.endButton} onClick={()=>{setEnding(a.assignmentId);setReason("");}}><UserMinus aria-hidden="true"/>{t.endEarly}</button>}
- </li>;
+    </span></td>
+   :<td data-action><button type="button" className={"button-secondary b "+styles.endButton} onClick={()=>{setEnding(a.assignmentId);setReason("");}}><UserMinus aria-hidden="true"/><span>{t.endEarly}</span></button></td>}
+ </tr>;
+ const table=(rows:Assignment[],label:string)=><div className="list-rows-wrap"><table className="list-rows" aria-label={label}>
+  <thead><tr><th scope="col">{t.nurse}</th><th scope="col">{t.bed}</th><th scope="col">{t.shift}</th><th scope="col"><span className="visually-hidden">{t.action}</span></th></tr></thead>
+  <tbody>{rows.map(row)}</tbody></table></div>;
 
  return <div className="cx-card" data-nurse-assignments>
   {list.phase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {list.phase==="failed"&&<div className={styles.failed}><StateMessage kind="unavailable" message={t.failed} lang={lang}/><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
   {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.none} lang={lang}/>:<>
-   {running.length>0&&<><h3 className={styles.heading}>{t.now}</h3><ul className={styles.list} aria-label={t.now}>{running.map(row)}</ul></>}
-   {planned.length>0&&<><h3 className={styles.heading}>{t.next}</h3><ul className={styles.list} aria-label={t.next}>{planned.map(row)}</ul></>}
+   {running.length>0&&<><h3 className={styles.heading}>{t.now}</h3>{table(running,t.now)}</>}
+   {planned.length>0&&<><h3 className={styles.heading}>{t.next}</h3>{table(planned,t.next)}</>}
   </>)}
   {notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.error:styles.ok}>{notice.text}</p>}
   {list.phase!=="failed"&&<form className={styles.form} onSubmit={e=>void assign(e)} aria-label={t.assign}>

@@ -38,7 +38,7 @@
 .urgent li[data-critical-alert]{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 16px;background:var(--danger-bg);border:1px solid var(--danger-border);border-radius:7px;line-height:normal}
 .urgent li[data-critical-alert]>strong{display:flex;align-items:center;gap:14px;flex:none;min-width:0;font-size:16px;font-weight:700;color:var(--danger)}
 .urgent li[data-critical-alert]>strong>svg{width:26px;height:26px;flex:none}
-.urgent li[data-critical-alert]>span{flex:1;min-width:240px;padding:0;border:0;font-size:15px;color:var(--text)}
+.urgent li[data-critical-alert]>span{flex:1;min-width:min(240px,100%);padding:0;border:0;font-size:15px;color:var(--text)}
 .urgent li[data-critical-alert]>a{flex:none;margin-left:0;min-height:0;height:33px;padding:0 16px;gap:7px;border:1px solid var(--danger);border-radius:5px;background:var(--surface);color:var(--danger);font-size:13.5px;font-weight:600;white-space:nowrap}
 .urgent li[data-critical-alert]>a:hover{background:var(--surface-subtle)}
 .urgent li[data-critical-alert]>a svg{width:13.5px;height:13.5px}
@@ -186,7 +186,7 @@
  /* The drawing hides the header line of its lists on a phone. */
  .activityTable{display:none}
 }
-@media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
+@media(max-width:767px){.root.root .bigActions .bigAction{white-space:normal;overflow-wrap:anywhere;padding:6px 10px}.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
 @media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn.expandBtn[aria-pressed="true"]{border-color:Highlight}}
 
 /* total-doctor-pages: the drawn charts' inner parts and the closing line (2-doctor.html, home), as written; colours through tokens.

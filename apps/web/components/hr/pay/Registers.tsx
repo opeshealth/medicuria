@@ -3,12 +3,15 @@
  * The payroll registers that no service holds yet: salary structures, allowances, overtime, advances and court deductions, part-month pay,
  * final settlement calculation, bank file layouts and pay questions. Each list and each record page is drawn in full (columns, buttons, forms,
  * documents) so a service can be connected without changing the screen. Nothing is shown as data and nothing is saved: every list says
- * "Not connected" with the reason, and its forms keep Save off.
+ * "Not connected" with the reason, and its forms keep Save off. Print opens the paper preview of the record's own fields (values blank until a service holds them).
+ * Drawing 11 gives allowances, overtime, advances and questions no edit form (record pages show only their decision actions, Print or Answer), so none is added.
  */
 import {Check,CircleHelp,CalendarRange,Calculator,Gift,Landmark,Layers,MessageCircleQuestion,Paperclip,Pencil,Plus,Printer,Scale,Send,AlarmClockPlus,X,Undo2,FileText} from "lucide-react";
 import Link from "next/link";
 import {useState} from "react";
 import {DwCard,DwEmpty,DwKv,DwTable} from "../dw/Dw";
+import {usePreview} from "../../drawn-support/DualPreview";
+import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
 import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
@@ -16,13 +19,13 @@ import type {LucideIcon} from "lucide-react";
 import type {PayKey} from "../../../lib/hr/pay-i18n";
 
 type RegKey="structures"|"allowances"|"overtime"|"advances"|"part-month"|"settlement"|"bank-layouts"|"questions";
-type Action={en:string;fr:string;icon:LucideIcon;kind?:"p"|"s";form?:NcKind;off?:PayKey};
+type Action={en:string;fr:string;icon:LucideIcon;kind?:"p"|"s";form?:NcKind;off?:PayKey;print?:1};
 type Reg={slug:PaySlug;icon:LucideIcon;titleKey:"structures.title"|"allowances.title"|"overtime.title"|"advances.title"|"partMonth.title"|"settlement.title"|"bank.title"|"questions.title";
  sub:[string,string];cols:[string,string][];create:Action[];nc:PayKey;
  record:{en:string;fr:string;fields:[string,string][];acts:Action[];kind:"request"|"grade"|"register"|"question";extra?:"schedule"|"steps"}};
 const f=(en:string,fr:string):[string,string]=>[en,fr];
 const approveRefuse:Action[]=[{en:"Approve",fr:"Approuver",icon:Check,kind:"p",off:"nc.formOff" as const},{en:"Refuse",fr:"Refuser",icon:X,off:"nc.formOff" as const}];
-const printAct:Action={en:"Print",fr:"Imprimer",icon:Printer,off:"nc.doc" as const};
+const printAct:Action={en:"Print",fr:"Imprimer",icon:Printer,print:1};
 const registerActs:Action[]=[{en:"Correct details",fr:"Corriger",icon:Pencil,form:"partCorrect"},printAct,{en:"Attach",fr:"Joindre",icon:Paperclip,form:"attach"}];
 
 const REGS:Record<RegKey,Reg>={
@@ -81,11 +84,23 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
  const r=REGS[reg];
  const [form,setForm]=useState<NcKind|null>(null);
  const rec=r.record;
+ const {lang}=usePay();
+ const prev=usePreview(lang);
  const title=id==="layout"?l(rec.en,rec.fr):`${l(rec.en,rec.fr)} ${id}`;
+ /* Paper preview of this record: its own drawn fields, values shown as a dash until the payroll service holds the record (never sample data). */
+ const paper=():PaperSection[]=>{
+  const blank=(rows:[string,string][])=>rows.map(([en,fr])=>[l(en,fr),null] as [string,string|null]);
+  const main:PaperSection=rec.kind==="question"?{heading:l("Question","Question"),rows:blank([f("Employee","Employé"),f("Month","Mois"),f("Question","Question"),f("Answer","Réponse")])}
+   :rec.kind==="grade"?{heading:l("Steps","Échelons"),rows:blank([f("Step","Échelon"),f("Monthly base","Base mensuelle")])}
+   :{heading:rec.kind==="register"?l("Details","Détails"):l("Request","Demande"),rows:blank(rec.fields)};
+  const out=[main];
+  if(rec.extra==="schedule")out.push({heading:l("Repayment schedule","Échéancier"),rows:blank([f("Month","Mois"),f("Taken","Retenu"),f("Left","Reste")])});
+  return out;
+ };
  return <>
   <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={id==="layout"?"—":id}/>
   <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.map(a=>
-   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off?t(a.off):undefined} onClick={a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
+   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off?t(a.off):undefined} onClick={a.print?()=>prev.open({title,sections:paper(),warning:t(r.nc)}):a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
   <NotConnected reason={t(r.nc)}/>
   {rec.kind==="question"?<><DwCard title={l("Question","Question")}><DwEmpty>—</DwEmpty></DwCard><DwCard title={l("Answer","Réponse")}><DwEmpty>{l("Not answered yet.","Pas encore de réponse.")}</DwEmpty></DwCard></>
    :rec.kind==="grade"?<>
@@ -96,6 +111,7 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
   {rec.kind==="register"&&<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>}
   <DwCard title={rec.kind==="register"?l("History (added to, never edited)","Historique (ajouts seulement)"):l("History","Historique")}><DwEmpty>{l("Nothing recorded.","Rien d’enregistré.")}</DwEmpty></DwCard>
   {form&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
+  {prev.node}
  </>;
 }
 export const NC_REGISTERS:RegKey[]=["structures","allowances","overtime","advances","part-month","settlement","bank-layouts","questions"];

@@ -39,6 +39,10 @@ const T = {
   close: "Close search",
   searching: "Searching patients…",
   hint: "Use ↑ ↓ to navigate, Enter to open, Esc to close",
+  findTitle: "Find a patient or order",
+  findPlaceholder: "Name, patient number or order number",
+  ordersLabel: "Orders",
+  ordersNotConnected: "Not connected: order search",
  },
  fr: {
   title: "Recherche rapide",
@@ -51,6 +55,10 @@ const T = {
   close: "Fermer la recherche",
   searching: "Recherche de patients…",
   hint: "Utilisez ↑ ↓ pour naviguer, Entrée pour ouvrir, Échap pour fermer",
+  findTitle: "Trouver un patient ou une demande",
+  findPlaceholder: "Nom, numéro de patient ou numéro de demande",
+  ordersLabel: "Demandes",
+  ordersNotConnected: "Non connecté : recherche de demandes",
  },
 } as const;
 
@@ -61,6 +69,7 @@ export function GlobalSearchModal({
  patientSearchHref,
  canSearchPatients,
  lang,
+ drawnFind = false,
 }: {
  open: boolean;
  onClose: () => void;
@@ -68,6 +77,8 @@ export function GlobalSearchModal({
  patientSearchHref: string | null;
  canSearchPatients: boolean;
  lang: "en" | "fr";
+ /** Drawing 8 (8-F13): titled "Find a patient or order" dialog from the drawn top-bar search. */
+ drawnFind?: boolean;
 }) {
  const t = T[lang];
  const router = useRouter();
@@ -228,7 +239,7 @@ export function GlobalSearchModal({
   >
    <div className={styles.searchDialogHeader}>
     <Search size={20} aria-hidden="true" />
-    <h2 id={titleId} className="visually-hidden">{t.title}</h2>
+    <h2 id={titleId} className={drawnFind ? styles.searchDialogTitle : "visually-hidden"}>{drawnFind ? t.findTitle : t.title}</h2>
     <input
      ref={inputRef}
      type="search"
@@ -240,8 +251,8 @@ export function GlobalSearchModal({
      value={query}
      onChange={(e) => setQuery(e.target.value)}
      onKeyDown={onKeyDown}
-     placeholder={t.placeholder}
-     aria-label={t.placeholder}
+     placeholder={drawnFind ? t.findPlaceholder : t.placeholder}
+     aria-label={drawnFind ? t.findPlaceholder : t.placeholder}
      className={styles.searchDialogInput}
     />
     <button type="button" onClick={onClose} className={styles.searchDialogClose} aria-label={t.close}>
@@ -249,6 +260,7 @@ export function GlobalSearchModal({
     </button>
    </div>
    <div className={styles.searchDialogBody}>
+    {drawnFind && <p className={styles.searchDialogMeta} data-order-search="not-connected"><strong>{t.ordersLabel}:</strong> {t.ordersNotConnected}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
     {allResults.length > 0 && (
      <div id="global-search-listbox" role="listbox" aria-label={t.title}>

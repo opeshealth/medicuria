@@ -18,6 +18,6 @@
 .root .settingsRow small{display:block;color:var(--muted)}
 .root .settingsVal{color:var(--muted);font-size:13px;text-align:end}
 .root .secNav{display:flex;flex-direction:column;gap:6px}
-.root .settingsGrid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:start}
+.root .settingsGrid{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:12px;align-items:start}
 @media(max-width:767px){.root .settingsGrid{grid-template-columns:minmax(0,1fr)}.root .settingsRow{grid-template-columns:minmax(0,1fr)}.root .settingsVal{text-align:start}}
 .root .noscroll{overflow-x:visible}
