@@ -26,6 +26,7 @@ import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StateMessage} from "../../kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
+import {Dw2Page} from "../Dw2Page";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead} from "../DrawnMore";
 import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,TopButtons,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
@@ -108,7 +109,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const sexes={female:0,male:0,none:0},ages:Record<string,number>=Object.fromEntries(AGE_BANDS.map(b=>[b,0]));
  for(const p of today){const w=who[p.id];if(!w||w.loading)continue;sexes[sexKey(w.sex)??"none"]++;const b=ageBand(w.age);if(b)ages[b]++;}
  const lastVisit=(at:string|null)=>{if(!at)return "—";try{return showDate(at,lang);}catch{return "—";}};
- return <div className={drawnMore.page} data-drawn-patients="">
+ return <Dw2Page data-drawn-patients="">
   <TopButtons items={nurse?NURSE_TOP:PATIENT_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<TodayChip lang={lang}/>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
@@ -143,6 +144,6 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
     ...(sexes.none?[{key:"none",label:t.notRecorded,value:sexes.none,tone:"grey" as const}]:[])]}/></DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byAge} data-chart="age"><CountRows label={t.byAge} rows={AGE_BANDS.map(b=>({key:b,label:b,value:ages[b]??0,tone:"blue" as const}))}/></DrawnChart>
   </DrawnCharts>}
- </div>;
+ </Dw2Page>;
 }
 export default PatientsPage;

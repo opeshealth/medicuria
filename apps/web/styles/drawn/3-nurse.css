@@ -199,7 +199,7 @@
 .dw-3 .g4 .in:not(textarea){min-height:38px}
 
 
-.dw-3 #gate{display:grid!important;grid-template-columns:minmax(0,1fr) 440px;gap:64px;padding:48px 7vw!important;align-items:center!important;overflow:auto;background:radial-gradient(1100px 800px at 82% 45%,#0E4D78 0,transparent 70%),linear-gradient(160deg,#062A45,#031725)!important;color:#fff}
+.dw-3 #gate{display:grid!important;grid-template-columns:minmax(0,1fr) 440px;gap:64px;padding:48px 7vw!important;align-items:center!important;overflow:auto;background:#031725!important;color:#fff}
 .dw-3 #gate .gecg{position:fixed;left:0;right:0;bottom:11vh;width:100%;height:170px;pointer-events:none;opacity:.55}
 .dw-3 #gate .gbrand{position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;gap:40px;text-align:left}
 .dw-3 #gate .gseal{width:112px;height:112px;border-radius:50%;background:#fff;padding:5px}

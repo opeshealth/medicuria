@@ -26,7 +26,7 @@ import {WardPicker} from "../../shared-pickers/pickers";
 import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,EmptyLine,fromLocal} from "../lab-drawn-bits";
-import css from "../lab-pages.module.css";
+import {pages as css} from "../lab-classes";
 
 const weekMonday=(iso:string):string=>{
  const d=new Date(iso+"T12:00:00Z");if(Number.isNaN(d.getTime()))return iso;
@@ -151,7 +151,7 @@ export function Team({t}:{t:LabPageText}){
    {assigning&&<div className={css.formBox} aria-label={t.assignTask}>
     <h3 className={css.secTitle}>{t.assignTask}</h3>
     <div className={css.formGrid}>
-     <div><WardPicker id="tm-ward" value={ward} onChange={setWard} lang={lang} label={t.teamWard}/></div>
+     <div className={css.pick}><WardPicker id="tm-ward" value={ward} onChange={setWard} lang={lang} label={t.teamWard}/></div>
      <div><label htmlFor="tm-policy">{t.teamCategory}</label>
       <select id="tm-policy" className={css.input} value={policyId} onChange={e=>setPolicyId(e.target.value)}>
        <option value="">{policies?lang==="fr"?"Choisir…":"Choose…":lt.loading}</option>

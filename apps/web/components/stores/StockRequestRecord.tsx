@@ -13,6 +13,7 @@ import {StateMessage} from "../dashboards/kit";
 import {approveRequest,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
+import {StockShell} from "../stock-office/StockShell";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {OFFICE_BASE} from "./StockRequestQueue";
 
@@ -34,10 +35,10 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  const [done,setDone]=useState<string|null>(null);
 
  const back=<Link className={cx("button-secondary",css.btn)} href={"/workforce/stores/request-queue"}><ArrowLeft aria-hidden="true"/>{t.requestQueue}</Link>;
- if(req.state!=="ok")return <div className={css.page}>
+ if(req.state!=="ok")return <StockShell>
   <PageHead icon={ClipboardList} title={requestNo}>{back}</PageHead>
   {req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}
- </div>;
+ </StockShell>;
  const r=req.value;
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("record");setNote("");setDone(message);}};
  const backOrder=r.lines.reduce((n,l)=>n+(l.quantityIssued>0||r.status==="PART_ISSUED"?Math.max(0,(l.quantityApproved??0)-l.quantityIssued):0),0);
@@ -81,7 +82,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   ...(r.cancelReason?[[t.kv.cancelled,r.cancelReason] as [string,string]]:[]),
  ];
 
- return <div className={css.page}>
+ return <StockShell>
   <PageHead icon={ClipboardList} title={r.requestNo} sub={`${r.unitCode} · ${requester} · ${t.neededBy.toLowerCase()} ${day(r.neededBy)}`}>
    {r.status==="SUBMITTED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>{setNote("");setView("reject");}}><X aria-hidden="true"/>{t.reject}</button></>}
@@ -186,5 +187,5 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
      <span className={css.cellSub}>{when(h.at)} · {h.actorName??t.unknownPerson}</span>{h.note&&<p>{h.note}</p>}</li>)}</ol>:<p className={css.hint}>{t.noHistory}</p>}
    </section>
   </div>
- </div>;
+ </StockShell>;
 }

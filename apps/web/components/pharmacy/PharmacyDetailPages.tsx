@@ -30,7 +30,7 @@ import {NotConnected} from "./drawn/NotConnected";
 import type {DocId} from "./drawn/prints-data";
 import {stashDispense,stashOrder} from "./task-context";
 import {batchHref,interactionListHref,medicineHref} from "./detail-links";
-import css from "./pharmacy-detail.module.css";
+import {css} from "./drawn/dw-classes";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;

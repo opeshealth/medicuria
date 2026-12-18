@@ -14,7 +14,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
-import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,c,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,isToday,listOf,numv,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row} from "./data";
@@ -42,7 +42,7 @@ export function CashierDesk(){
  const cols:Col<Row>[]=[
   {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||str(r.invoiceNumber)}/>,sort:r=>nameOf(r)},
   {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.time(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
-  {t:w("Bill by category"),f:r=>{const k=catOf(r.orderCategory);return <span className={c["cx-cat"]}>{CAT_ICON[k]}{w(k)}<b>{f.bare(r.patientDueMinor,r.currency)}</b></span>;}},
+  {t:w("Bill by category"),f:r=>{const k=catOf(r.orderCategory);return <span className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(r.patientDueMinor,r.currency)}</b></span>;}},
   {t:w("Balance"),num:true,f:r=><b>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=rows.find(r=>str(r.invoiceId)===sel);
@@ -60,7 +60,7 @@ export function CashierDesk(){
    sel={sel} onSel={k=>{setSel(k);setOpen(null);if(k)flow.ackQueueAlerts(k);}} empty={w("Nobody is waiting to pay")}
    panel={r=><DeskPanel key={str(r.invoiceId)} r={r} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
-  {selected===undefined&&sel&&!unpaid.loading&&<span className={c.sr} role="status">{w("Nothing matches")}</span>}
+  {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {toast.node}
  </Page>;
@@ -89,7 +89,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;sh
    {k:"amt",label:w("Amount (part payment allowed)"),type:"money",def:dueText},
    ...(how==="TWO"?[{k:"got",label:w("Cash part"),type:"money" as const},{k:"second",label:w("Rest paid by"),type:"select" as const,options:tenders.active.filter(x=>str(x.kind)!=="CASH").map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number"),type:"text" as const}]
     :isCash?[{k:"got",label:w("Cash received"),type:"money" as const}]:how?[{k:"ref",label:w("Transaction number"),type:"text" as const,optional:!!tt?.requiresGateway}]:[])],
-  live:v=>{if(!isCash)return null;const g=minor(v.got??""),a=minor(v.amt??"");return <p className={c["cx-big"]} aria-live="polite">{g===null||a===null?w("Change to give: —"):g<a?w("Still short:")+" "+f.money(a-g,cur):w("Change to give:")+" "+f.money(g-a,cur)}</p>;},
+  live:v=>{if(!isCash)return null;const g=minor(v.got??""),a=minor(v.amt??"");return <p className="cx-big" aria-live="polite">{g===null||a===null?w("Change to give: —"):g<a?w("Still short:")+" "+f.money(a-g,cur):w("Change to give:")+" "+f.money(g-a,cur)}</p>;},
   run:async v=>{
    const x=minor(v.amt);if(x===null||x<=0||x>due)return w("The amount cannot be more than")+" "+f.money(due,cur);
    if(isCash&&!shift)return w("Open a shift first. A drawer already handed over takes no more money.");
@@ -145,10 +145,10 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;sh
   <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),w(str(r.visitKind)||"")].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
   <Amount label={w("Balance to pay")}>{f.money(due,cur)}</Amount>
-  <div className={c["cx-group"]}><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(d.totalMinor??due,cur)}</b></div>
-  {lines.map(l=><div key={str(l.lineNo)} className={c["cx-line"]}><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(l.netMinor,cur)}</b></div>)}
-  {numv(d.payerAllocatedMinor)>0&&<div className={c["cx-line"]}><span>{w("Insurance pays")}</span><b>− {f.money(d.payerAllocatedMinor,cur)}</b></div>}
-  {numv(d.totalMinor)>due&&<div className={c["cx-line"]}><span>{w("Already paid")}</span><b>− {f.money(numv(d.totalMinor)-numv(d.payerAllocatedMinor)-due,cur)}</b></div>}
+  <div className="cx-group"><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(d.totalMinor??due,cur)}</b></div>
+  {lines.map(l=><div key={str(l.lineNo)} className="cx-line"><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(l.netMinor,cur)}</b></div>)}
+  {numv(d.payerAllocatedMinor)>0&&<div className="cx-line"><span>{w("Insurance pays")}</span><b>− {f.money(d.payerAllocatedMinor,cur)}</b></div>}
+  {numv(d.totalMinor)>due&&<div className="cx-line"><span>{w("Already paid")}</span><b>− {f.money(numv(d.totalMinor)-numv(d.payerAllocatedMinor)-due,cur)}</b></div>}
   {!shift&&<Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note>}
   <Actions items={[pay,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
  </>;
@@ -197,8 +197,8 @@ function DeskExtras({rows,allRead,shiftOpen,done}:{rows:Row[];allRead:boolean;sh
  const cur=str(rows[0]?.currency);
  return <>
   {flow.newQueueIds.length>0&&<Note tone="warn" icon={<Bell aria-hidden="true"/>}>{w("New since you last looked:")} {flow.newQueueIds.length} {w("patients sent to pay.")} <Btn label={w("Mark seen")} icon={<Eye aria-hidden="true"/>} onClick={()=>flow.ackQueueAlerts()}/></Note>}
-  <Card title={w("Discharge clearance")}>{beds.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Discharge clearance")}</caption>
-   <thead><tr>{["Patient","Ward and bed","Not yet billed (4181)","Billed, due (4111)","Outstanding",""].map(h=><th key={h} scope="col">{h?w(h):<span className={c.sr}>{w("Action")}</span>}</th>)}</tr></thead>
+  <Card title={w("Discharge clearance")}>{beds.length?<table className="list-rows cx-tb"><caption className="sr">{w("Discharge clearance")}</caption>
+   <thead><tr>{["Patient","Ward and bed","Not yet billed (4181)","Billed, due (4111)","Outstanding",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
    <tbody>{beds.map(a=>{const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));return <tr key={str(a.accountId)}>
     <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
     <td data-l={w("Not yet billed (4181)")}>{f.money(a.unbilledWipMinor,a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b></td>

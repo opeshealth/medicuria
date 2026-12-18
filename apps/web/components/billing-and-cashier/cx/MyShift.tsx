@@ -10,7 +10,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../PrintPreview";
-import {Actions,Badge,Btn,Card,Chart,Cols,Grid2,Head,Line,List,Note,Page,Row,c,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Chart,Cols,Grid2,Head,Line,List,Note,Page,Row,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
@@ -50,7 +50,7 @@ export function MyShift(){
   disabled:current?.canClose===true?undefined:w("A different person counts and closes the shift."),
   form:{title:w("Count and close (not the cashier)"),ok:w("Close shift"),icon:<Lock aria-hidden="true"/>,
    fields:[...(den&&dec!==null?den.map(d=>({k:"d"+d,label:f.money(d,cur)+" × "+w("how many"),type:"text" as const,optional:true})):[{k:"total",label:w("Counted"),type:"money" as const}]),{k:"why",label:w("Variance reason, if different"),type:"area",optional:true}],
-   live:v=>{const t=counted(v);return <p className={c["cx-big"]} aria-live="polite">{w("Counted:")} {t===null?"—":f.money(t,cur)}</p>;},
+   live:v=>{const t=counted(v);return <p className="cx-big" aria-live="polite">{w("Counted:")} {t===null?"—":f.money(t,cur)}</p>;},
    run:async v=>{const t=counted(v);if(t===null||(den&&t===0))return w("Count the drawer first");const diff=t-exp;
     if(diff&&!v.why?.trim())return w("Expected")+" "+f.money(exp,cur)+". "+w("Give the reason for")+" "+f.money(Math.abs(diff),cur)+" "+(diff>0?w("over"):w("short"))+".";
     const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
@@ -80,7 +80,7 @@ export function MyShift(){
   <Head icon={<Clock/>} title={w("My shift")} sub={w("Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
-  :<Card><div className={c["cx-row"]+" "+c.between}><h2>{shiftNo(current)} · {current.mine?w("You"):str(current.cashierLabel)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
+  :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {current.mine?w("You"):str(current.cashierLabel)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
    <Line a={w("Opened")} b={f.time(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>
    <Line a={w("Cash taken, less cash refunds")} b={current.openingFloatMinor==null?"—":f.money(exp-numv(current.openingFloatMinor),cur)}/>
@@ -98,11 +98,11 @@ export function MyShift(){
    </>}
   </Card>}
   {err&&<Note tone="urg">{err}</Note>}
-  <h2 className={c["cx-h"]}>{w("Earlier shifts")}</h2>
+  <h2 className="cx-h">{w("Earlier shifts")}</h2>
   <List label={w("Earlier shifts")} rows={all} cols={cols} rowKey={s=>str(s.shiftId)} search={s=>shiftNo(s)+" "+str(s.cashierLabel)}/>
   <Card title={w("Reports and reprints")}>
    <Actions items={[period]} open={open} setOpen={setOpen} onDone={done}/>
-   {closed.length>0&&<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Reports and reprints")}</caption><thead><tr><th scope="col">{w("Shift")}</th><th scope="col">{w("Closed by")}</th><th scope="col">{w("Difference")}</th><th scope="col"></th></tr></thead>
+   {closed.length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Reports and reprints")}</caption><thead><tr><th scope="col">{w("Shift")}</th><th scope="col">{w("Closed by")}</th><th scope="col">{w("Difference")}</th><th scope="col"></th></tr></thead>
     <tbody>{closed.map(s=><tr key={str(s.shiftId)}><td data-l={w("Shift")}>{shiftNo(s)} · {s.mine?w("You"):str(s.cashierLabel)}</td><td data-l={w("Closed by")}>{str(s.closedByLabel)||"—"}</td>
      <td data-l={w("Difference")}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</td>
      <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}

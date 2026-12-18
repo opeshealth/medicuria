@@ -14,6 +14,7 @@ import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,saveDraft,
  type CatalogueEntry,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
 import {PRIORITY} from "../../lib/stock-requests/labels";
 import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useStockText,type Loaded} from "./shared";
+import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
 
 type Line={stockItemId:string;sku:string;title:string;unit:string|null;quantity:number};
@@ -80,13 +81,13 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
   <Link className={cx("button-secondary",css.btn)} href={requestNo?DEPT_BASE+"/"+requestNo:DEPT_BASE}><ArrowLeft aria-hidden="true"/>{t.backToRequests}</Link>
  </PageHead>;
 
- if(units.state==="failed")return <div className={css.page}>{head}<LoadProblem f={units.f} lang={lang} t={t}/></div>;
- if(units.state==="ok"&&units.value.length===0)return <div className={css.page}>{head}<StateMessage kind="denied" lang={lang} message={t.noUnit}/></div>;
- if(source.state==="failed")return <div className={css.page}>{head}<LoadProblem f={source.f} lang={lang} t={t}/></div>;
- if(units.state==="loading"||source.state==="loading")return <div className={css.page}>{head}<StateMessage kind="loading" lang={lang} message={t.loading}/></div>;
+ if(units.state==="failed")return <StockShell>{head}<LoadProblem f={units.f} lang={lang} t={t}/></StockShell>;
+ if(units.state==="ok"&&units.value.length===0)return <StockShell>{head}<StateMessage kind="denied" lang={lang} message={t.noUnit}/></StockShell>;
+ if(source.state==="failed")return <StockShell>{head}<LoadProblem f={source.f} lang={lang} t={t}/></StockShell>;
+ if(units.state==="loading"||source.state==="loading")return <StockShell>{head}<StateMessage kind="loading" lang={lang} message={t.loading}/></StockShell>;
  const notDraft=requestNo&&source.value&&source.value.status!=="DRAFT";
 
- return <div className={css.page}>
+ return <StockShell>
   {head}
   {from&&!requestNo&&<p className={css.note}>{t.reorderOf(from)}</p>}
   {local&&<p className={css.note} role="alert">{local}</p>}
@@ -130,5 +131,5 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
     </div>
    </section>
   </div>}
- </div>;
+ </StockShell>;
 }

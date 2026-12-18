@@ -1,10 +1,11 @@
 "use client";
-import {useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
+import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Frown,Info,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import styles from "./office.module.css";
+import {Dw4} from "../../drawn/Dw4";
+import "./reception-overrides.css";
 
 /**
  * The reception drawing's kit (4-reception.html, 13 December 2026): page head, list with search, chips, sortable columns, pages and the
@@ -76,55 +77,59 @@ export function reason(a:Arrival,lang:Lang){
 }
 export const initials=(n:string)=>n.split(/\s+/).filter(w=>/^\p{L}/u.test(w)).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
+/** The reception screen: the drawing's own sheet (Dw4 loads 4-reception.css and emits .dw-4 > .cx) around one `.cx-home` page. */
+export function Home({children,className,...rest}:{children:ReactNode;className?:string;style?:CSSProperties;[k:`data-${string}`]:string|undefined}){
+ return <Dw4><div className={"cx-home"+(className?" "+className:"")} {...rest}>{children}</div></Dw4>;
+}
 export function Head({icon:I,title,sub,acts}:{icon:LucideIcon;title:string;sub:string;acts?:ReactNode}){
- return <div className={styles.rxHead}><div className={styles.rxTitle}><span className={styles.rxMark}><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div>
-  {acts&&<div className={styles.rxActs}>{acts}</div>}</div>;
+ return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div>
+  {acts&&<div className="cx-acts">{acts}</div>}</div>;
 }
 export function Card({children,data}:{children:ReactNode;data?:string}){
- return <section className={styles.rxCard} data-reception-card={data}>{children}</section>;
+ return <section className="cx-card" data-reception-card={data}>{children}</section>;
 }
 export function Chart({title,sub,children}:{title:string;sub:string;children:ReactNode}){
- return <section className={styles.rxCard}><h2>{title}</h2><small>{sub}</small>{children}</section>;
+ return <section className="cx-card"><h2>{title}</h2><small>{sub}</small>{children}</section>;
 }
 export function Problem({text,retry,t}:{text:string;retry?:()=>void;t:KitText}){
- return <p className={styles.rxG} role="status">{text}{retry&&<> · <button type="button" className={styles.rxRetry} onClick={retry}>{t.retry}</button></>}</p>;
+ return <p className="g" role="status">{text}{retry&&<> · <button type="button" className="button-quiet" onClick={retry}>{t.retry}</button></>}</p>;
 }
 export function Empty({icon:I,title,sub}:{icon:LucideIcon;title:string;sub?:string}){
- return <div className={styles.rxEmpty}><I aria-hidden="true"/><b>{title}</b>{sub&&<span>{sub}</span>}</div>;
+ return <div className="cx-empty"><I aria-hidden="true"/><b>{title}</b>{sub&&<span>{sub}</span>}</div>;
 }
 /** The drawing's note(): an icon and a sentence, in the plain, warning, urgent or done tone. */
 export function Note({icon:I=Info,tone,children,role="note"}:{icon?:LucideIcon;tone?:"warn"|"urg"|"ok";children:ReactNode;role?:"note"|"status"|"alert"}){
- return <div className={styles.rxNote+(tone==="warn"?" "+styles.rxWarn:tone==="urg"?" "+styles.rxUrg:tone==="ok"?" "+styles.rxOk:"")} role={role}><I aria-hidden="true"/><span>{children}</span></div>;
+ return <div className={"cx-note"+(tone==="warn"?" warn":tone==="urg"?" urg":tone==="ok"?" ok":"")} role={role}><I aria-hidden="true"/><span>{children}</span></div>;
 }
 /** The drawing's kv(): labels on the left, values on the right. */
 export function Kv({rows}:{rows:[string,ReactNode][]}){
- return <dl className={styles.rxKv}>{rows.map(([k,v])=><div key={k} className={styles.rxKvRow}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+ return <dl className="cx-kv">{rows.map(([k,v])=><Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>;
 }
 /** The drawing's row() and end(): a wrapping line of buttons. */
 export function Row({children,end}:{children:ReactNode;end?:boolean}){
- return <div className={styles.rxRow+(end?" "+styles.rxRowEnd:"")}>{children}</div>;
+ return <div className={"cx-row"+(end?" end":"")}>{children}</div>;
 }
 /** The drawing's form(): a navy-bordered card, a title, an optional note, a grid of fields and Cancel / the main action at the end. */
 export function FormCard({title,info,children,actions,data}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string}){
- return <div className={styles.rxForm} data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className={styles.rxFields}>{children}</div><Row end>{actions}</Row></div>;
+ return <div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div>;
 }
 /** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). */
 export function Field({label,children,wide,check}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean}){
- return <label className={(wide?styles.rxWide+" ":"")+(check?styles.rxCheck:"")}>{check?<>{children}{label}</>:<>{label}{children}</>}</label>;
+ return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<>{label}{children}</>}</label>;
 }
 export function Who({name,sub}:{name:string;sub:string}){
- return <div className={styles.rxWho}><span className={styles.rxAv} aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
+ return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
 }
 export function Pill({tone,children}:{tone:"ok"|"warn"|"urg"|"crit"|"info"|"off";children:ReactNode}){
- return <span className={styles.rxPill} data-tone={tone}>{children}</span>;
+ return <span className={"pill "+tone} data-tone={tone}>{children}</span>;
 }
 /** The drawing's tabs(): one line of tabs, the chosen one underlined. */
 export function Tabs<K extends string>({tabs,value,onChange}:{tabs:[K,string][];value:K;onChange:(k:K)=>void}){
- return <div className={styles.rxTabs} role="tablist">{tabs.map(([k,label])=><button key={k} type="button" role="tab" aria-selected={value===k} onClick={()=>onChange(k)}>{label}</button>)}</div>;
+ return <div className="cx-tabs" role="tablist">{tabs.map(([k,label])=><button key={k} type="button" role="tab" aria-selected={value===k} onClick={()=>onChange(k)}>{label}</button>)}</div>;
 }
 export function Columns({rows,label}:{rows:[string,number][];label:string}){
  const m=Math.max(1,...rows.map(x=>x[1]));
- return <div className={styles.rxCols} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}>{rows.map(([n,v],k)=><div key={n} data-now={k===rows.length-1||undefined}>
+ return <div className="cx-cols" role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}>{rows.map(([n,v],k)=><div key={n} className={k===rows.length-1?"now":undefined} data-now={k===rows.length-1||undefined}>
   <em>{v||""}</em><i><b style={{height:Math.round(v/m*100)+"%"} as CSSProperties}/></i><span>{n}</span></div>)}</div>;
 }
 const PALETTE=["var(--navy)","var(--chart-steel-blue)","var(--chart-sky)","var(--success)","var(--warning)","var(--control-border)"];
@@ -132,13 +137,13 @@ export function Donut({rows,label,t}:{rows:[string,number][];label:string;t:KitT
  const total=rows.reduce((s,x)=>s+x[1],0);
  if(!total)return <Empty icon={PieChart} title={t.nothing}/>;
  let at=0;const stops=rows.map(([,v],k)=>{const a=at;at+=v/total*100;return `${PALETTE[k%6]} ${a}% ${at}%`;}).join(",");
- return <div className={styles.rxDonut}><div className={styles.rxRing} style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}><div><b>{total}</b><small>{t.total}</small></div></div>
+ return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}><div><b>{total}</b><small>{t.total}</small></div></div>
   <ul>{rows.map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k%6]}}/><span>{n}</span><b>{v}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
 }
 export function HBars({rows,t}:{rows:[string,number][];t:KitText}){
  const m=Math.max(1,...rows.map(x=>x[1]));
- if(!rows.length)return <p className={styles.rxG}>{t.nothing}</p>;
- return <>{rows.map(([n,v],k)=><div key={n+k} className={styles.rxBar2}><span>{n}</span><i><b style={{width:Math.round(v/m*100)+"%"}}/></i><em>{v}</em></div>)}</>;
+ if(!rows.length)return <p className="g">{t.nothing}</p>;
+ return <>{rows.map(([n,v],k)=><div key={n+k} className="cx-bar2"><span>{n}</span><i><b style={{width:Math.round(v/m*100)+"%"}}/></i><em>{v}</em></div>)}</>;
 }
 /** Counts of a list by a key, in first-seen order: the drawing's count(). */
 export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
@@ -167,22 +172,22 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,
  const picked=panel&&chosen?rows.find(r=>rowKey(r)===chosen):undefined;
  const open=(r:R)=>{if(panel)choose(rowKey(r));};
  const key=(e:KeyboardEvent<HTMLTableRowElement>,r:R)=>{if(e.key==="Enter"&&e.target===e.currentTarget){e.preventDefault();open(r);}};
- return <div className={styles.rxSplit} data-two={picked?true:undefined}>
-  <div className={styles.rxCard+" "+styles.rxList} data-reception-list={data}>
-   <div className={styles.rxBar}><label className={styles.rxSearch}><Search aria-hidden="true"/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);onSearch?.(e.target.value);}} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
-    <span className={styles.rxCount}>{shown.length} {t.of} {total??rows.length}</span></div>
-   {chips&&chipOf&&<div className={styles.rxChips}>{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{label}<em>{n(c)}</em></button>)}</div>}
-   {part.length===0?<div className={styles.rxEmpty}><Frown aria-hidden="true"/><b>{rows.length?t.noMatch:empty}</b>{rows.length>0&&<span>{t.changeSearch}</span>}</div>
-    :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr>{cols.map((c,k)=><th key={c.t} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
-     ?<button type="button" className={styles.rxSort} onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
-     <tbody>{part.map(r=><tr key={rowKey(r)} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel?rowKey(r):undefined} tabIndex={panel?0:undefined}
+ return <div className={"cx-split"+(picked?" two":"")} data-two={picked?true:undefined}>
+  <div className="cx-card cx-list" data-reception-list={data}>
+   <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);onSearch?.(e.target.value);}} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
+    <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
+   {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{label}<em>{n(c)}</em></button>)}</div>}
+   {part.length===0?<div className="cx-empty"><Frown aria-hidden="true"/><b>{rows.length?t.noMatch:empty}</b>{rows.length>0&&<span>{t.changeSearch}</span>}</div>
+    :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
+     ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
+     <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel?rowKey(r):undefined} tabIndex={panel?0:undefined}
       onClick={panel?e=>{if(!(e.target as HTMLElement).closest("a,button,input,select,label"))open(r);}:undefined} onKeyDown={panel?e=>key(e,r):undefined}>
       {cols.map(c=><td key={c.t} data-label={c.t}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
-   {pages>1&&<div className={styles.rxPages}><button type="button" className="button-secondary" disabled={at===0} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/><span>{t.prev}</span></button>
+   {pages>1&&<div className="cx-pages"><button type="button" className="button-secondary" disabled={at===0} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/><span>{t.prev}</span></button>
     <span>{t.page} {at+1} {t.of} {pages}</span><button type="button" className="button-secondary" disabled={at>=pages-1} onClick={()=>setPage(at+1)}><ChevronRight aria-hidden="true"/><span>{t.next}</span></button></div>}
   </div>
-  {picked&&panel&&<aside className={styles.rxCard+" "+styles.rxPanel} data-reception-panel>
-   <button type="button" className={"button-secondary "+styles.rxX} onClick={()=>choose(null)}><X aria-hidden="true"/><span>{t.close}</span></button>
+  {picked&&panel&&<aside className="cx-card cx-panel" data-reception-panel>
+   <button type="button" className="button-secondary cx-x" onClick={()=>choose(null)}><X aria-hidden="true"/><span>{t.close}</span></button>
    {panel(picked)}</aside>}
  </div>;
 }

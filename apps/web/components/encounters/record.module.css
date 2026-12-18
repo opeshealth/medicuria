@@ -16,9 +16,9 @@
 .notConnected{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:13.5px;line-height:1.35;color:var(--muted)}
 .notConnected svg{width:16px;height:16px;flex:none;margin-top:1px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--navy);margin:0;padding:0;list-style:none}
-.tab{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:8px 8px 0 0;background:var(--surface);color:var(--navy);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tab.tab{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:8px 8px 0 0;background:var(--surface);color:var(--navy);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .tab svg{width:15px;height:15px;flex:none}
-.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
 .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .sheet{display:grid;gap:10px;padding:16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-size:14px}
 .sheet h3{margin:12px 0 4px;font-size:14px;color:var(--navy)}
@@ -29,4 +29,4 @@
 .off{position:absolute;inset-inline-start:-9999px;inline-size:800px}
 @media(max-width:900px){.two{grid-template-columns:1fr}.dl{grid-template-columns:1fr}.dl dd{margin-bottom:6px}.acts button,.acts a{flex:1}}
 @media(max-width:767px){.tab{min-height:48px}}
-@media(forced-colors:active){.box,.sheet,.tab{border-color:CanvasText}.tab[aria-selected="true"]{border:2px solid Highlight}}
+@media(forced-colors:active){.box,.sheet,.tab{border-color:CanvasText}.tab.tab[aria-selected="true"]{border:2px solid Highlight}}

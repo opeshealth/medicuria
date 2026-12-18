@@ -22,8 +22,8 @@ import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
-import colours from "./drawn-colours.module.css";
+import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {StockShell} from "./StockShell";
 import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -80,7 +80,7 @@ type Cfg = {
  secondList?: {path: string; titleKey?: string; cells: (r: Row, w: Words, lang: Lang) => ReactNode[]; cols: (lang: Lang) => string[]};
 };
 const rk = (r: Row, i: number) => str(r.itemId) + str(r.requestNo) + str(r.receiptRef) + str(r.invoiceRef) + str(r.donationId) + str(r.loanId) + str(r.complaintId) + str(r.inspectionId) + str(r.disposalId) + str(r.recallId) + str(r.parId) + str(r.kitId) + str(r.movementId) + str(r.countId) + str(r.purchaseRef) + str(r.contractRef) + str(r.returnRef) + i;
-const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={cx(colours.pill, tone === "ok" ? colours.done : tone === "warn" ? colours.waiting : tone === "urg" ? colours.urgent : tone === "crit" ? colours.critical : colours.info)}>{text}</span>;
+const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={pillClass(tone === "ok" ? "done" : tone === "warn" ? "waiting" : tone === "urg" ? "urgent" : tone === "crit" ? "critical" : "info")}>{text}</span>;
 const statePill = (text: string, good: boolean | null) => pill(text, good === true ? "ok" : good === false ? "urg" : "warn");
 
 const CFG: Partial<Record<StockSpecPage, Cfg>> = {
@@ -429,7 +429,7 @@ function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang;
   <div className={css.cardHead}><h2>{lang === "fr" ? "Nouvel enregistrement" : "New record"}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {problem && <p className={css.crit} role="alert">{problem}</p>}
-  <div className={css.grid2}>{form.fields.map(f => <label key={f.key} className={css.filter}>{f.label[lang === "fr" ? 1 : 0]}
+  <div className={css.fields}>{form.fields.map(f => <label key={f.key} className={cx(f.wide && "w", f.kind === "check" && "c")}>{f.label[lang === "fr" ? 1 : 0]}
    {f.kind === "check" ? <input type="checkbox" checked={vals[f.key] === "true"} onChange={set(f.key)}/>
     : f.kind === "select" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}>{(f.options ?? []).map(o => <option key={o[0]} value={o[0]}>{o[lang === "fr" ? 1 : 0]}</option>)}</select>
     : f.kind === "items" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{w.all}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select>
@@ -503,7 +503,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  };
  const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
  const actionButtons = spec.actions?.length ? spec.actions.map(a => <span key={a} className={css.line}>{a}</span>) : undefined;
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <button type="button" className={cx("button-secondary", css.btn)} disabled title={lang === "fr" ? "Le raccordement financier externe n’est pas connecté." : "External finance is not connected."}>{spec.actions?.[0]}</button> : actionButtons}/>
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {((page === "items" && !rows.some(r => (num(r.stockValueMinor) ?? 0) > 0)) || page === "reports") && <p className={css.line} role="status">{w.noValue}</p>}
@@ -567,7 +567,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "reports" && <KpiPanel lang={lang}/>}
   <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>
   {spec.cards?.map((c, i) => <p key={c} className={css.line} role="status">{c}: {page === "reports" ? w.noValue : w.partial}</p>)}
- </div>;
+ </StockShell>;
 }
 
 function DecisionButtons({label, path, lang, onDone}: {label: string; path: string; lang: Lang; onDone: () => void}) {
@@ -609,13 +609,13 @@ function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: La
  const L = lang === "fr" ? {unit: "Service de retour", cond: "État constaté", outcome: "Décision", ref: "Référence", narr: "Motif (5 caractères au moins)", record: "Enregistrer l’état", decide: "Décider"} : {unit: "Returning unit", cond: "Condition found", outcome: "Decision", ref: "Reference", narr: "Reason (at least 5 characters)", record: "Record condition", decide: "Decide"};
  return <div>{done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {problem && <p className={css.crit} role="alert">{problem}</p>}
-  <div className={css.grid2}>
-   <label className={css.filter}>{L.unit}<input className={css.select} value={unit} onChange={e => setUnit(e.target.value)}/></label>
-   <label className={css.filter}>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{["SERVICEABLE", "DAMAGED", "EXPIRED", "RECALLED", "OPENED_OR_USED", "QUARANTINE_REVIEW"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+  <div className={css.fields}>
+   <label>{L.unit}<input className={css.select} value={unit} onChange={e => setUnit(e.target.value)}/></label>
+   <label>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{["SERVICEABLE", "DAMAGED", "EXPIRED", "RECALLED", "OPENED_OR_USED", "QUARANTINE_REVIEW"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
    <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={!unit.trim()} onClick={() => void run(() => post("M22/stores/movements/" + movementId + "/custody", {unitRef: unit.trim(), conditionCode: cond, note: null, commandId: uuidV4()}))}>{L.record}</button>
-   <label className={css.filter}>{L.outcome}<select className={css.select} value={outcome} onChange={e => setOutcome(e.target.value)}>{["RESTOCK", "DISPOSE", "RETURN_TO_SUPPLIER"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-   <label className={css.filter}>{L.ref}<input className={css.select} value={ref} onChange={e => setRef(e.target.value)}/></label>
-   <label className={css.filter}>{L.narr}<input className={css.select} value={narr} onChange={e => setNarr(e.target.value)}/></label>
+   <label>{L.outcome}<select className={css.select} value={outcome} onChange={e => setOutcome(e.target.value)}>{["RESTOCK", "DISPOSE", "RETURN_TO_SUPPLIER"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+   <label>{L.ref}<input className={css.select} value={ref} onChange={e => setRef(e.target.value)}/></label>
+   <label>{L.narr}<input className={css.select} value={narr} onChange={e => setNarr(e.target.value)}/></label>
    <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!ref.trim() || narr.trim().length < 5} onClick={() => void run(() => post("M22/stores/returns/" + movementId + "/disposition", {outcome, referenceCode: ref.trim(), narrative: narr.trim(), commandId: uuidV4()}))}>{L.decide}</button>
   </div></div>;
 }
@@ -823,7 +823,7 @@ function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
   } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
  };
  const fld = (key: string, label: string, kind?: "number" | "date" | "check" | "select", options?: [string, string][]) =>
-  <label key={key} className={css.filter}>{label}
+  <label key={key} className={kind === "check" ? "c" : undefined}>{label}
    {kind === "check" ? <input type="checkbox" checked={vals[key] === "true"} onChange={set(key)}/>
     : kind === "select" ? <select className={css.select} value={vals[key] ?? (options?.[0]?.[0] ?? "")} onChange={set(key)}>{(options ?? []).map(o => <option key={o[0]} value={o[0]}>{o[fr ? 1 : 0]}</option>)}</select>
     : <input className={css.select} type={kind === "date" ? "date" : kind === "number" ? "number" : "text"} value={vals[key] ?? ""} onChange={set(key)}/>}</label>;
@@ -831,12 +831,12 @@ function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
   <div className={css.cardHead}><h2>{L.title}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Enregistré." : "Recorded."}</p>}
   {problem && <p className={css.crit} role="alert">{problem}</p>}
-  <div className={css.grid2}>
-   <label className={css.filter}>{L.order}<select className={css.select} value={vals.order ?? ""} onChange={set("order")}>
+  <div className={css.fields}>
+   <label>{L.order}<select className={css.select} value={vals.order ?? ""} onChange={set("order")}>
     <option value="">{fr ? "Choisir" : "Choose"}</option>{orders.map(o => <option key={str(o.itemId)} value={str(o.itemId)}>{str(o.purchaseRef)} · {str(o.supplierTitle) || str(o.supplierRef)}</option>)}</select></label>
    {fld("receiptRef", L.ref)}{fld("lineNo", L.line, "number")}{fld("received", L.received, "number")}{fld("accepted", L.accepted, "number")}
    {fld("condition", L.condition, "select", [["GOOD", "Good · Bon"], ["DAMAGED", "Damaged · Endommagé"], ["SHORT", "Short · Manquant"], ["REJECTED", "Rejected · Rejeté"]])}
-   <label className={css.filter}>{L.item}<select className={css.select} value={vals.itemId ?? ""} onChange={set("itemId")}>
+   <label>{L.item}<select className={css.select} value={vals.itemId ?? ""} onChange={set("itemId")}>
     <option value="">{fr ? "Sans création de stock" : "No stock creation"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select></label>
    {fld("lot", L.lot)}{fld("bin", L.bin)}{fld("expiry", L.expiry, "date")}
    {fld("purchaseUnits", L.purchaseUnits, "check")}{fld("quarantine", L.quarantine, "check")}

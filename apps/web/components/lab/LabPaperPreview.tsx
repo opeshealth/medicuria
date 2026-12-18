@@ -5,6 +5,7 @@
  * app without letterhead or footer. Print uses the browser's own print on the copy the caller keeps directly under <body>; nothing is looked up here.
  */
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {Printer,X} from "lucide-react";
 import "./lab-print.css";
 
@@ -27,7 +28,8 @@ export function LabPaperPreview({title,lang,paper,screen,onPrint,onClose,printDi
   return()=>{removeEventListener("keydown",key);back?.focus?.();};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- return <div className="lab-preview-veil" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+ // Over the whole page, outside the drawing's scope, so the drawing's resets do not reach the paper.
+ return createPortal(<div className="lab-preview-veil" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div ref={box} className="lab-preview-box" role="dialog" aria-modal="true" aria-label={title} lang={lang}>
    <div className="lab-preview-head">
     <h2>{title}</h2>
@@ -40,5 +42,5 @@ export function LabPaperPreview({title,lang,paper,screen,onPrint,onClose,printDi
    </div>
    {view==="screen"?<div className="lab-preview-screen">{screen}</div>:<div className="lab-preview-stage"><article className="lab-preview-paper mc-lh-paper">{paper}</article></div>}
   </div>
- </div>;
+ </div>,document.body);
 }

@@ -1,0 +1,9 @@
+/* The drawing's sheet (styles/drawn/3-nurse.css, loaded by Dw3) styles the drawing's classes and resets every button, table and label of the
+   page it wraps. This file is imported after it: the wrapper takes no canvas of its own (the shell's main area is the page), the drawing's
+   fixed 1381 x 838 page box becomes the page, and the app's focus ring (AGENTS.md section 6) replaces the drawing's thin one. */
+.root.root{overflow:visible;background:none}
+.root.root .pg{position:static;width:auto;height:auto;overflow:visible;min-width:0}
+.root.root :focus,.root.root :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+.root.root a:global(.sm),.root.root a:global(.btn){color:var(--text);text-decoration:none}
+.root.root a:global(.sm.p),.root.root a:global(.btn.p){color:var(--surface)}
+.root.root button:hover{filter:none}

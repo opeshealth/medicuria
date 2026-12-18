@@ -8,6 +8,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {TEXT,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Bars,Card,Chart,Hero,Kpis,Person,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles} from "./FinanceHomeParts";
+import {Dw1} from "../../drawn/Dw1";
 
 const OPEN_CLAIM=(c:Row)=>!["SETTLED","CANCELLED"].includes(str(c.status));
 /** A claim the insurer did not pay in full (adjudicated below the amount claimed): to revise or appeal. */
@@ -37,7 +38,7 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
   .map(([n,l])=>[n,l.reduce((s,r)=>s+num(r.outstandingDebtMinor),0)] as [string,number]).filter(x=>x[1]);
  const claimsHref=screenHref(statuses,"M20-S05"),chargesHref=screenHref(statuses,"M19-S02"),invoicesHref=screenHref(statuses,"M19-S03");
 
- return <div className={styles.home} data-finance-home="billing">
+ return <Dw1><div className={styles.home} data-finance-home="billing">
   <Hero who={who} job={ins?t.insuranceOfficer:t.billingOfficer} dept="" day={dayWords(now??new Date(),lang,profile?.timeZone)} lang={lang} t={t} actions={ins?[
    {key:"next",label:t.attendClaim,icon:Play,href:screenHref(statuses,"M20-S04"),primary:true,title:t.insuranceOff},
    {key:"resume",label:t.resumeClaim,icon:History,title:t.resumeSoon}]:[
@@ -75,5 +76,5 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
     {src.debt?.phase==="ready"&&<Ring list={byVisit} label={t.balanceOwed} show={v=>money.one(v,dcur)} short={money.short(byVisit.reduce((s,x)=>s+x[1],0),dcur)} unit={money.name(dcur)} t={t}/>}
    </Chart>}
   </div>
- </div>;
+ </div></Dw1>;
 }

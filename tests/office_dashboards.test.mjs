@@ -319,7 +319,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  assert.equal((html.match(/data-not-available/g)||[]).length,3,"Alert emergency nurse, last 7 days, handover notes");
  assert.match(t,/Not available yet/);assert.match(t,/Handover notes: not available yet\./);
  // Before the arrivals read answers, no count is printed as zero.
- assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/li>).)*<b>0<\/b>/s);
+ assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/(?:a|div|button|li)>).)*<b>0<\/b>/s);
  assert.match(html,/href="\/workforce\?desk=patients"[^>]*data-reception-action="find"|data-reception-action="find"[^>]*href="\/workforce\?desk=patients"/,"Find patient opens the drawn Patients search");
  assert.match(html,/data-reception-handover[^>]*>(?:(?!<\/div>).)*href="\/workforce\?desk=handover"(?:(?!<\/div>).)*Open handover/s,"the drawn yellow note opens Handover");
  assert.match(html,/href="\/workforce\?desk=points"/,"Self check-in opens the drawn check-in points page");
@@ -347,10 +347,11 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
   assert.match(render(board,all,loaded),/data-reception-counts/,"an unknown page is the home");
  }finally{delete globalThis.__officeSearch;}
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/office.module.css"),"utf8");
- assert.match(css,/\.rxPage:has\(> \.rxHome\[data-reception-view\]\) > :not\(\.rxHome\)\{display:none\}/);
- // Fluid as drawn: fr columns, never a fixed 1382px frame.
- assert.match(css,/\.rxGrid3\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(0,1fr\)/);
- assert.doesNotMatch(css,/1382px/);
+  assert.match(css,/\.rxPage:has\(> :global\(\.dw-4\) \[data-reception-view\]\) > :not\(:global\(\.dw-4\)\)\{display:none\}/);
+  // Fluid as drawn (the drawing's own sheet, through Dw4): fr columns, never a fixed 1382px frame.
+  const sheet=readFileSync(path.join(root,"apps/web/styles/drawn/4-reception.css"),"utf8");
+  assert.match(sheet,/\.dw-4 \.cx-grid3\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(0,1fr\)/);
+  assert.doesNotMatch(css,/1382px/);
  const desk=load("apps/web/components/dashboards/office/ReceptionDesk.tsx");
  assert.deepEqual(desk.pointLinks({pointId:"p 1",qrToken:"a".repeat(43)},"fr"),{screen:"/queue-display?point=p%201&lang=fr",phone:"/check-in?point="+"a".repeat(43)+"&lang=fr"});
  assert.equal(desk.pointLinks({pointId:"p",qrToken:"short"},"en").phone,null,"no usable QR token, no phone link");
@@ -408,9 +409,9 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  // The duplicate check reads the register before a record is made; a failed read stops the save.
  assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
- const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/office.module.css"),"utf8");
- assert.match(css,/\.rxTb td :is\(a,button\)\{--control-height:var\(--control-height-row\);min-height:var\(--control-height-row\)/);
- assert.match(css,/@media\(max-width:767px\)\{\.rxTb td :is\(a,button\)\{--control-height:var\(--control-height-bedside\)/);
+  const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
+  assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
+  assert.match(css,/@media \(max-width:700px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
  assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);

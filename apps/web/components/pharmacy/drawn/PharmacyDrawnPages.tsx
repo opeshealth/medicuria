@@ -16,7 +16,8 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../detail-links";
-import {B,Bar,Card,Check,Field,Lead,Line,List,Note,Ok,PharmacyFrame,Table2,Tabs,Tag,Todo,css,isId,rowsOf,s,useDrawer,useIo,useRead,useSay,NOT_YET,type Col,type Row} from "./kit";
+import {Dw5} from "../../drawn/Dw5";
+import {B,Bar,Card,Check,Field,Lead,Line,List,Note,Ok,PharmacyFrame,Table2,Tabs,Tag,Todo,css,drawnOverrides,isId,rowsOf,s,useDrawer,useIo,useRead,useSay,NOT_YET,type Col,type Row} from "./kit";
 import {actWord,daysTo,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {DispenseDrawer,codesOf,drawerTitle} from "./dispense";
 import {DocPreview} from "./prints";
@@ -596,14 +597,14 @@ export function PharmacyStockRequests(){
  const tabKey:string=({All:"All",Draft:"DRAFT",Submitted:"SUBMITTED",Approved:"APPROVED",Picking:"PICKED",Issued:"ISSUED","Part issued":"PART_ISSUED",Received:"RECEIVED",Rejected:"REJECTED",Cancelled:"CANCELLED"} as Record<string,string>)[tab]??tab;
  const shown=(rows??[]).filter(r=>(tabKey==="All"||r.status===tabKey)&&(!q||(r.requestNo+" "+r.status).toLowerCase().includes(q.toLowerCase())));
  const statusFr:Record<string,string>={DRAFT:"Brouillon",HEAD_APPROVAL:"Approbation du responsable",SUBMITTED:"Envoyée",APPROVED:"Approuvée",REJECTED:"Rejetée",PICKED:"En préparation",ISSUED:"Délivrée",PART_ISSUED:"Délivrée en partie",RECEIVED:"Reçue",CANCELLED:"Annulée"};
- return <div className={css.ds} lang={lang} data-pharmacy-page="stockreq"><div className={css.dsPage}>
+ return <Dw5 className={drawnOverrides.host}><div id="ds-root" lang={lang} data-pharmacy-page="stockreq"><div className={css.dsPage}>
   <div className={css.dsHead}><div><h1>{say("Stock requests","Demandes de stock")}</h1><p>{say("Pharmacy · requests sent to the stock office","Pharmacie · demandes envoyées au magasin")}</p></div>
    <div className={css.dsActions}><a className={`${css.dsB} ${css.p}`} href="/workforce/stock-requests"><Plus className={css.dsI} aria-hidden="true"/>{say("New request","Nouvelle demande")}</a></div></div>
   <div className={css.dsTabs} role="group" aria-label={say("Status","État")}>{DS_STATUS.map(([en,fr])=>{const keyMap:Record<string,string>={All:"All",Draft:"DRAFT",Submitted:"SUBMITTED",Approved:"APPROVED",Picking:"PICKED",Issued:"ISSUED","Part issued":"PART_ISSUED",Received:"RECEIVED",Rejected:"REJECTED",Cancelled:"CANCELLED"};const key=keyMap[en]??en;const count=key==="All"?(rows?.length??0):(rows??[]).filter(r=>r.status===key).length;return <button key={en} type="button" className={`${css.dsTab} ${tab===en?css.on:""}`} aria-pressed={tab===en} onClick={()=>setTab(en)}>{say(en,fr)} <b>{rows===null?"—":count}</b></button>;})}</div>
   <input className={`${css.dsIn} ${css.dsSearch}`} value={q} onChange={e=>setQ(e.target.value)} placeholder={say("Search number, item or reason","Rechercher un numéro, un article ou un motif")} aria-label={say("Search requests","Rechercher des demandes")}/>
   {fail&&<div className={`${css.dsCard}`} role="alert">{fail}</div>}
   {rows===null?<div className={`${css.dsCard} ${css.dsEmpty}`} role="status">{say("Loading…","Chargement…")}</div>
-   :shown.length?<div className={css.dsCard}><table className="list-rows" aria-label={say("Stock requests","Demandes de stock")}><thead><tr><th scope="col">{say("Request","Demande")}</th><th scope="col">{say("Items","Articles")}</th><th scope="col">{say("State","État")}</th><th scope="col">{say("Needed by","Pour le")}</th></tr></thead><tbody>{shown.map(r=><tr key={r.requestNo}><td data-label={say("Request","Demande")}>{r.requestNo}</td><td data-label={say("Items","Articles")}>{r.lineCount}</td><td data-label={say("State","État")}>{lang==="fr"?statusFr[r.status]??r.status:r.status}</td><td data-label={say("Needed by","Pour le")}>{s(r.neededBy).slice(0,10)}</td></tr>)}</tbody></table></div>
+   :shown.length?<div className={css.dsCard}><table className={"list-rows ds-t "+css.tbl} aria-label={say("Stock requests","Demandes de stock")}><thead><tr><th scope="col">{say("Request","Demande")}</th><th scope="col">{say("Items","Articles")}</th><th scope="col">{say("State","État")}</th><th scope="col">{say("Needed by","Pour le")}</th></tr></thead><tbody>{shown.map(r=><tr key={r.requestNo}><td data-label={say("Request","Demande")}>{r.requestNo}</td><td data-label={say("Items","Articles")}>{r.lineCount}</td><td data-label={say("State","État")}>{lang==="fr"?statusFr[r.status]??r.status:r.status}</td><td data-label={say("Needed by","Pour le")}>{s(r.neededBy).slice(0,10)}</td></tr>)}</tbody></table></div>
    :<div className={`${css.dsCard} ${css.dsEmpty}`} role="status">{say("No stock requests yet. Use New request to ask the stock office for items.","Aucune demande de stock. Utilisez Nouvelle demande pour demander des articles au magasin.")}</div>}
- </div></div>;
+ </div></div></Dw5>;
 }

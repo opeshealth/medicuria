@@ -414,3 +414,38 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .shell[data-drawn-role="laboratory"] .sidebar svg{width:25px;height:25px}
 }
 /* </total-pharmacy-lab> */
+/* Drawings 9 to 21 (18 December 2026): the shell of 9-hr to 21-records-corrections.html, values copied from their style sheets (header.top and nav#side, e.g.
+   12-director.theme.css): a 68px bar with 24px sides, the wordmark at 27px (-.5px) with a 1px divider after a 210px box, hospital over department 20px on, a search
+   box 44px high (470px at most, 30px in), the server chip on #E8F5EC (7px radius, 7px by 14px) pushed right, the bell, and a 34px person (14px name, 12px title);
+   a 254px navy sidebar with 11px sides, rows 34px high with no gap, 6px radius, 12px in, 14px between icon and label, 14.5px/500 labels, 20px icons, the current
+   row bold on #14667F, section titles 11.5px bold capitals with .8px spacing. Desktop only (from 1280px); the rail and the phone drawer keep their own sizes. */
+@media(min-width:1280px){
+ .shell[data-drawn-set="b"] .top{padding:0 24px}
+ .shell[data-drawn-set="b"] .wordmark{margin-top:0;font-size:27px;line-height:32px;letter-spacing:-.5px}
+ .shell[data-drawn-set="b"] .brand{width:210px}
+ .shell[data-drawn-set="b"] .brand+.barRule{margin-left:0;height:33px}
+ .shell[data-drawn-set="b"] .place{margin-left:20px;gap:8px}
+ .shell[data-drawn-set="b"] .placeSeal{width:40px;height:40px}
+ .shell[data-drawn-set="b"] .place strong{font-size:14px;line-height:1.35}
+ .shell[data-drawn-set="b"] .place span span{font-size:13px;line-height:1.35}
+ .shell[data-drawn-set="b"] .search{flex:1 1 auto;max-width:470px;height:44px;margin-left:30px;padding:0 12px;gap:12px;border-color:var(--border-strong)}
+ .shell[data-drawn-set="b"] .search>span{font-size:14px}
+ .shell[data-drawn-set="b"] .online{width:auto;height:auto;margin-left:auto;padding:7px 14px;gap:9px;border-radius:7px;font-size:14px}
+ .shell[data-drawn-set="b"] .tools{margin-left:20px;padding-left:0;gap:20px}
+ .shell[data-drawn-set="b"] .barRule+.profile{margin-left:0}
+ .shell[data-drawn-set="b"] .afterBell{display:none}
+ .shell[data-drawn-set="b"] .avatar{width:34px;height:34px}
+ .shell[data-drawn-set="b"] .avatar svg{width:26px;height:26px}
+ .shell[data-drawn-set="b"] .profileText{margin-left:10px}
+ .shell[data-drawn-set="b"] .profileText>*{line-height:18px}
+ .shell[data-drawn-set="b"] .profileName{font-size:14px}
+ .shell[data-drawn-set="b"] .profileTitle{font-size:12px;color:var(--muted)}
+ .shell[data-drawn-set="b"] .sidebar{padding:6px 11px 10px}
+ .shell[data-drawn-set="b"] .sidebar ul{gap:0}
+ .shell[data-drawn-set="b"] .sidebar a{height:auto;min-height:34px;padding:0 12px;gap:14px;font-size:14.5px;line-height:19px;white-space:normal}
+ .shell[data-drawn-set="b"] .sidebar a span{line-height:1.2}
+ .shell[data-drawn-set="b"] .sidebar svg{width:20px;height:20px}
+ .shell[data-drawn-set="b"] .sideLabel{width:auto;margin:9px 8px 2px;font-size:11.5px;letter-spacing:.8px}
+ .shell[data-drawn-set="b"] .sidebar [data-menu-section]{margin-top:0}
+ .shell[data-drawn-set="b"] .navBadge{left:auto;inset-inline-end:10px}
+}

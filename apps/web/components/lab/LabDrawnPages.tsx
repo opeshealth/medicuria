@@ -8,7 +8,6 @@
  */
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ClipboardCheck,FileText,History,Phone,Plus,X} from "lucide-react";
-import {DetailPanel} from "../ui/DetailPanel";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -23,9 +22,8 @@ import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
-import {ExpectedResultWorklist} from "./ExpectedResultWorklist";
-import css from "./lab-pages.module.css";
-import work from "./lab-workspace.module.css";
+import {pages as css,f as flow} from "./lab-classes";
+import {SidePanel} from "./drawn/SidePanel";
 
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */
@@ -199,7 +197,7 @@ function TestCatalog({t}:{t:LabPageText}){
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setProposeKind(null)}>{t.cancel}</button>
    </div>
   </div>}
-  <DetailPanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
+  <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
     <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: — ({t.priceFromBilling})</small></div>
     <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen]}>{analyteRows.map(x=><tr key={x[0]}>{x.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</Table>
@@ -212,7 +210,7 @@ function TestCatalog({t}:{t:LabPageText}){
       <button type="button" className={css.chip} disabled={busy} onClick={()=>void retireChosen()}>{t.proposeRetire}</button>
      </div>
    </>}
-  </DetailPanel>
+  </SidePanel>
  </div>;
 }
 
@@ -275,7 +273,7 @@ function Results({t}:{t:LabPageText}){
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.results}>{(Object.keys(t.resultTabs) as ResultTab[]).map(k=>{const n=byTab[k];
    return <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
-  {tab==="critical"&&<><p className={work.drawnWarn} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>
+  {tab==="critical"&&<><p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>
    <div className={css.bar}><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div></>}
   {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
@@ -286,10 +284,6 @@ function Results({t}:{t:LabPageText}){
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>
    :<Empty>{t.noRows}</Empty>}
   {failed&&list&&<Empty>{lt.refreshFailed}</Empty>}
-  <section aria-label={t.awaited}>
-   <h3 className={css.secTitle}>{t.awaited}</h3>
-   <ExpectedResultWorklist lang={lang}/>
-  </section>
  </div>;
 }
 

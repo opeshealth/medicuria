@@ -4224,7 +4224,7 @@
   ]
  },
  "drawn": {
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it.",
   "R01": {
    "home": {
     "en": "My work",
@@ -6590,6 +6590,3996 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/stock-requests"
+    }
+   ]
+  },
+  "R31": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Waiting for me",
+       "fr": "En attente",
+       "icon": "Inbox",
+       "ids": [
+        "M24-S04",
+        "M24-S06",
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Staff",
+       "fr": "Personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01",
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Recruitment",
+       "fr": "Recrutement",
+       "icon": "UserPlus",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Contracts and letters",
+       "fr": "Contrats et courriers",
+       "icon": "FileBadge",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Time and rosters",
+       "fr": "Temps et plannings",
+       "icon": "CalendarClock",
+       "ids": [
+        "M24-S03"
+       ]
+      },
+      {
+       "en": "Leave",
+       "fr": "Congés",
+       "icon": "Umbrella",
+       "ids": [
+        "M24-S04"
+       ]
+      },
+      {
+       "en": "Pay and benefits",
+       "fr": "Paie et avantages",
+       "icon": "Banknote",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Training and performance",
+       "fr": "Formation et évaluation",
+       "icon": "GraduationCap",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Conduct and relations",
+       "fr": "Discipline et relations",
+       "icon": "Gavel",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Health and safety",
+       "fr": "Santé et sécurité",
+       "icon": "HeartPulse",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Exit",
+       "fr": "Départs",
+       "icon": "DoorOpen",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Access and requests",
+       "fr": "Accès et demandes",
+       "icon": "KeyRound",
+       "ids": [
+        "M33-S01",
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R31R": "@R31",
+  "R58": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Waiting for me",
+       "fr": "En attente",
+       "icon": "Inbox",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Staff",
+       "fr": "Personnel",
+       "icon": "Users",
+       "href": "/workforce/my-profile"
+      },
+      {
+       "en": "Contracts and letters",
+       "fr": "Contrats et courriers",
+       "icon": "FileBadge",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Time and rosters",
+       "fr": "Temps et plannings",
+       "icon": "CalendarClock",
+       "ids": [
+        "M24-S03"
+       ]
+      },
+      {
+       "en": "Leave",
+       "fr": "Congés",
+       "icon": "Umbrella",
+       "ids": [
+        "M24-S04"
+       ]
+      },
+      {
+       "en": "Pay and benefits",
+       "fr": "Paie et avantages",
+       "icon": "Banknote",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Training and performance",
+       "fr": "Formation et évaluation",
+       "icon": "GraduationCap",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Conduct and relations",
+       "fr": "Discipline et relations",
+       "icon": "Gavel",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Health and safety",
+       "fr": "Santé et sécurité",
+       "icon": "HeartPulse",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Exit",
+       "fr": "Départs",
+       "icon": "DoorOpen",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Access and requests",
+       "fr": "Accès et demandes",
+       "icon": "KeyRound",
+       "ids": [
+        "M33-S01",
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R04": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Emergency patients",
+       "fr": "Patients des urgences",
+       "icon": "Users",
+       "href": "/workforce/emergency?view=patients",
+       "area": "M03"
+      },
+      {
+       "en": "Resuscitation",
+       "fr": "Réanimation",
+       "icon": "HeartPulse",
+       "href": "/workforce/emergency?view=resus",
+       "area": "M03"
+      },
+      {
+       "en": "Observation beds",
+       "fr": "Lits d’observation",
+       "icon": "Bed",
+       "href": "/workforce/emergency?view=obs",
+       "area": "M03"
+      },
+      {
+       "en": "Leaving the department",
+       "fr": "Sorties du service",
+       "icon": "DoorOpen",
+       "href": "/workforce/emergency?view=leaving",
+       "area": "M03"
+      },
+      {
+       "en": "Shift handover",
+       "fr": "Relève",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/emergency?view=handover",
+       "area": "M03"
+      },
+      {
+       "en": "Mass casualty",
+       "fr": "Afflux massif",
+       "icon": "Siren",
+       "href": "/workforce/emergency?view=mass",
+       "area": "M03"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/emergency?view=help",
+       "area": "M03"
+      }
+     ]
+    }
+   ]
+  },
+  "R05": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "New arrival",
+       "fr": "Nouvelle arrivée",
+       "icon": "UserPlus",
+       "href": "/workforce/emergency?view=arrival",
+       "area": "M03"
+      },
+      {
+       "en": "Emergency patients",
+       "fr": "Patients des urgences",
+       "icon": "Users",
+       "href": "/workforce/emergency?view=patients",
+       "area": "M03"
+      },
+      {
+       "en": "Shift handover",
+       "fr": "Relève",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/emergency?view=handover",
+       "area": "M03"
+      },
+      {
+       "en": "Mass casualty",
+       "fr": "Afflux massif",
+       "icon": "Siren",
+       "href": "/workforce/emergency?view=mass",
+       "area": "M03"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/emergency?view=help",
+       "area": "M03"
+      }
+     ]
+    }
+   ]
+  },
+  "R32": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Monthly payroll",
+       "fr": "Paie mensuelle",
+       "icon": "CalendarDays",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "ids": [
+        "M24-S06"
+       ]
+      },
+      {
+       "en": "Staff pay files",
+       "fr": "Dossiers de paie",
+       "icon": "Users",
+       "ids": [
+        "M24-S02",
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Salary structures",
+       "fr": "Grilles salariales",
+       "icon": "Layers",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Allowances",
+       "fr": "Primes",
+       "icon": "Gift",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Overtime",
+       "fr": "Heures supplémentaires",
+       "icon": "AlarmClockPlus",
+       "ids": [
+        "M24-S04"
+       ]
+      },
+      {
+       "en": "Changes this month",
+       "fr": "Éléments du mois",
+       "icon": "SlidersHorizontal",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Advances and court",
+       "fr": "Avances et saisies",
+       "icon": "Scale",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Statutory deductions",
+       "fr": "Retenues légales",
+       "icon": "Landmark",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Payment files",
+       "fr": "Fichiers de paiement",
+       "icon": "CreditCard",
+       "ids": [
+        "M24-S06"
+       ]
+      },
+      {
+       "en": "Account changes",
+       "fr": "Changements de compte",
+       "icon": "IdCard",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Payslips",
+       "fr": "Bulletins",
+       "icon": "Receipt",
+       "ids": [
+        "M24-S06"
+       ]
+      },
+      {
+       "en": "Declarations and entries",
+       "fr": "Déclarations",
+       "icon": "FileBadge",
+       "ids": [
+        "M24-S06"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Pay questions",
+       "fr": "Questions de paie",
+       "icon": "MessageCircleQuestion",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Part-month pay",
+       "fr": "Paie au prorata",
+       "icon": "CalendarRange",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Final settlement calculation",
+       "fr": "Calcul du solde de tout compte",
+       "icon": "Calculator",
+       "ids": [
+        "M24-S05"
+       ]
+      },
+      {
+       "en": "Bank file layouts",
+       "fr": "Formats des fichiers bancaires",
+       "icon": "Landmark",
+       "ids": [
+        "M24-S06"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R38": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "href": "/workforce/analytics/director?view=approvals",
+       "area": "M28"
+      },
+      {
+       "en": "Money",
+       "fr": "Finances",
+       "icon": "Banknote",
+       "href": "/workforce/analytics/director?view=money",
+       "area": "M28"
+      },
+      {
+       "en": "Hospital activity",
+       "fr": "Activité",
+       "icon": "Activity",
+       "href": "/workforce/analytics/director?view=activity",
+       "area": "M28"
+      },
+      {
+       "en": "Departments",
+       "fr": "Services",
+       "icon": "Hospital",
+       "href": "/workforce/analytics/director?view=departments",
+       "area": "M28"
+      },
+      {
+       "en": "Staff",
+       "fr": "Personnel",
+       "icon": "Users",
+       "href": "/workforce/analytics/director?view=staff",
+       "area": "M28"
+      },
+      {
+       "en": "Supplies",
+       "fr": "Approvisionnement",
+       "icon": "Package",
+       "href": "/workforce/analytics/director?view=supplies",
+       "area": "M28"
+      },
+      {
+       "en": "Quality and safety",
+       "fr": "Qualité et sécurité",
+       "icon": "Shield",
+       "href": "/workforce/analytics/director?view=quality",
+       "area": "M28"
+      },
+      {
+       "en": "Action follow-up",
+       "fr": "Suivi des actions",
+       "icon": "ListChecks",
+       "href": "/workforce/analytics/director?view=followup",
+       "area": "M28"
+      },
+      {
+       "en": "Announcements",
+       "fr": "Annonces",
+       "icon": "Megaphone",
+       "href": "/workforce/analytics/director?view=announce",
+       "area": "M28"
+      },
+      {
+       "en": "Delegation",
+       "fr": "Délégation",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/analytics/director?view=delegation",
+       "area": "M28"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/analytics/director?view=reports",
+       "area": "M28"
+      },
+      {
+       "en": "Hospital settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/analytics/director?view=settings",
+       "area": "M28"
+      },
+      {
+       "en": "Director’s account",
+       "fr": "Compte du directeur",
+       "icon": "Wallet",
+       "href": "/workforce/analytics/director?view=account",
+       "area": "M28"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "href": "/workforce/analytics/director?view=notices",
+       "area": "M28"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/analytics/director?view=help",
+       "area": "M28"
+      }
+     ]
+    }
+   ]
+  },
+  "R22": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ]
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Réveil",
+       "icon": "Bed",
+       "ids": [
+        "M14-S06"
+       ]
+      },
+      {
+       "en": "Instrument sets",
+       "fr": "Boîtes",
+       "icon": "Box"
+      },
+      {
+       "en": "Steriliser cycles",
+       "fr": "Cycles",
+       "icon": "Flame"
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "href": "/workforce/stock-requests"
+      },
+      {
+       "en": "Anaesthesia chart",
+       "fr": "Feuille d’anesthésie",
+       "icon": "ChartLine",
+       "ids": [
+        "M14-S04"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R20": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ]
+      },
+      {
+       "en": "Book a procedure",
+       "fr": "Programmer",
+       "icon": "CalendarPlus",
+       "ids": [
+        "M14-S02"
+       ]
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Réveil",
+       "icon": "Bed",
+       "ids": [
+        "M14-S06"
+       ]
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Theatre settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "area": "M14"
+      },
+      {
+       "en": "Anaesthesia chart",
+       "fr": "Feuille d’anesthésie",
+       "icon": "ChartLine",
+       "ids": [
+        "M14-S04"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R20C": "@R20",
+  "R21": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ]
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Réveil",
+       "icon": "Bed",
+       "ids": [
+        "M14-S06"
+       ]
+      },
+      {
+       "en": "Theatre settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "area": "M14"
+      },
+      {
+       "en": "Anaesthesia chart",
+       "fr": "Feuille d’anesthésie",
+       "icon": "ChartLine",
+       "ids": [
+        "M14-S04"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R20B": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ]
+      },
+      {
+       "en": "Book a procedure",
+       "fr": "Programmer",
+       "icon": "CalendarPlus",
+       "ids": [
+        "M14-S02"
+       ]
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R20E": "@R20B",
+  "R07": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Users",
+       "ids": [
+        "M04-S01",
+        "M04-S02"
+       ]
+      },
+      {
+       "en": "Admissions",
+       "fr": "Admissions",
+       "icon": "UserPlus",
+       "ids": [
+        "M04-S03"
+       ]
+      },
+      {
+       "en": "Bed board",
+       "fr": "Lits",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Nurse assignments",
+       "fr": "Affectations",
+       "icon": "UserCheck",
+       "ids": [
+        "M10-S01"
+       ]
+      },
+      {
+       "en": "Transfers",
+       "fr": "Transferts",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M04-S05"
+       ]
+      },
+      {
+       "en": "Discharges",
+       "fr": "Sorties",
+       "icon": "DoorOpen",
+       "ids": [
+        "M04-S06",
+        "M04-S07"
+       ]
+      },
+      {
+       "en": "Ward handover",
+       "fr": "Relève",
+       "icon": "NotebookText",
+       "ids": [
+        "M10-S04"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "href": "/workforce/stock-requests"
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Ward settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Tests, imaging and blood",
+       "fr": "Examens, imagerie et sang",
+       "icon": "FlaskConical",
+       "ids": [
+        "M11-S01",
+        "M12-S01",
+        "M15-S03"
+       ]
+      },
+      {
+       "en": "Newborn records",
+       "fr": "Dossiers des nouveau-nés",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity#mat-reg",
+       "area": "M04"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R03": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Users",
+       "ids": [
+        "M04-S01",
+        "M04-S02"
+       ]
+      },
+      {
+       "en": "Admissions",
+       "fr": "Admissions",
+       "icon": "UserPlus",
+       "ids": [
+        "M04-S03"
+       ]
+      },
+      {
+       "en": "Bed board",
+       "fr": "Lits",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Transfers",
+       "fr": "Transferts",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M04-S05"
+       ]
+      },
+      {
+       "en": "Discharges",
+       "fr": "Sorties",
+       "icon": "DoorOpen",
+       "ids": [
+        "M04-S06",
+        "M04-S07"
+       ]
+      },
+      {
+       "en": "Antenatal care",
+       "fr": "Prénatal",
+       "icon": "Heart",
+       "href": "/workforce/wards/maternity#mat-anc",
+       "area": "M04"
+      },
+      {
+       "en": "Labour ward",
+       "fr": "Salle de travail",
+       "icon": "HeartPulse",
+       "href": "/workforce/wards/maternity#mat-labour",
+       "area": "M04"
+      },
+      {
+       "en": "Births and newborns",
+       "fr": "Naissances",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity#mat-births",
+       "area": "M04"
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Ward settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Tests, imaging and blood",
+       "fr": "Examens, imagerie et sang",
+       "icon": "FlaskConical",
+       "ids": [
+        "M11-S01",
+        "M12-S01",
+        "M15-S03"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R57": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Users",
+       "ids": [
+        "M04-S01",
+        "M04-S02"
+       ]
+      },
+      {
+       "en": "Antenatal care",
+       "fr": "Prénatal",
+       "icon": "Heart",
+       "href": "/workforce/wards/maternity#mat-anc",
+       "area": "M04"
+      },
+      {
+       "en": "Labour ward",
+       "fr": "Salle de travail",
+       "icon": "HeartPulse",
+       "href": "/workforce/wards/maternity#mat-labour",
+       "area": "M04"
+      },
+      {
+       "en": "Births and newborns",
+       "fr": "Naissances",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity#mat-births",
+       "area": "M04"
+      },
+      {
+       "en": "Admissions",
+       "fr": "Admissions",
+       "icon": "UserPlus",
+       "ids": [
+        "M04-S03"
+       ]
+      },
+      {
+       "en": "Bed board",
+       "fr": "Lits",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Ward handover",
+       "fr": "Relève",
+       "icon": "NotebookText",
+       "ids": [
+        "M10-S04"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "href": "/workforce/stock-requests"
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Tests, imaging and blood",
+       "fr": "Examens, imagerie et sang",
+       "icon": "FlaskConical",
+       "ids": [
+        "M11-S01",
+        "M12-S01",
+        "M15-S03"
+       ]
+      },
+      {
+       "en": "Newborn records",
+       "fr": "Dossiers des nouveau-nés",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity#mat-reg",
+       "area": "M04"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R10": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Admissions",
+       "fr": "Admissions",
+       "icon": "UserPlus",
+       "ids": [
+        "M04-S03"
+       ]
+      },
+      {
+       "en": "Bed board",
+       "fr": "Lits",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Inpatients",
+       "fr": "Hospitalisés",
+       "icon": "Users",
+       "ids": [
+        "M04-S01",
+        "M04-S02"
+       ]
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Newborn records",
+       "fr": "Dossiers des nouveau-nés",
+       "icon": "Baby",
+       "href": "/workforce/wards/maternity#mat-reg",
+       "area": "M04"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R39": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Staff accounts",
+       "fr": "Comptes du personnel",
+       "icon": "Users",
+       "ids": [
+        "M33-S01"
+       ]
+      },
+      {
+       "en": "Onboarding and verification",
+       "fr": "Intégration et vérification",
+       "icon": "UserCheck",
+       "ids": [
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Roles and permissions",
+       "fr": "Rôles et permissions",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S03"
+       ]
+      },
+      {
+       "en": "Clinical privileges",
+       "fr": "Privilèges cliniques",
+       "icon": "Award",
+       "ids": [
+        "M33-S04"
+       ]
+      },
+      {
+       "en": "Module competency",
+       "fr": "Habilitations par module",
+       "icon": "Award",
+       "ids": [
+        "M33-S04"
+       ]
+      },
+      {
+       "en": "Access reviews",
+       "fr": "Revues d’accès",
+       "icon": "ListChecks",
+       "ids": [
+        "M33-S05"
+       ]
+      },
+      {
+       "en": "Sessions and devices signed in",
+       "fr": "Sessions ouvertes",
+       "icon": "MonitorSmartphone",
+       "ids": [
+        "M33-S06"
+       ]
+      },
+      {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "Siren",
+       "ids": [
+        "M33-S07"
+       ]
+      },
+      {
+       "en": "Access requests",
+       "fr": "Demandes d’accès",
+       "icon": "KeyRound",
+       "ids": [
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Facility hierarchy",
+       "fr": "Organisation",
+       "icon": "Hospital",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Locations",
+       "fr": "Lieux",
+       "icon": "MapPin",
+       "ids": [
+        "M29-S02"
+       ]
+      },
+      {
+       "en": "Service catalogue",
+       "fr": "Catalogue des services",
+       "icon": "List",
+       "ids": [
+        "M29-S03"
+       ]
+      },
+      {
+       "en": "Configuration changes",
+       "fr": "Publication des paramètres",
+       "icon": "Rocket",
+       "ids": [
+        "M29-S04"
+       ]
+      },
+      {
+       "en": "Forms and document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S01",
+        "M31-S02",
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R43": "@R39",
+  "R43C": "@R39",
+  "R41": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Audit search",
+       "fr": "Journal d’audit",
+       "icon": "History",
+       "ids": [
+        "M34-S01",
+        "M34-S02"
+       ]
+      },
+      {
+       "en": "Clinical record history",
+       "fr": "Historique clinique",
+       "icon": "Waypoints",
+       "ids": [
+        "M34-S03"
+       ]
+      },
+      {
+       "en": "Audit evidence exports",
+       "fr": "Exports de preuves",
+       "icon": "FileOutput",
+       "ids": [
+        "M34-S04"
+       ]
+      },
+      {
+       "en": "Retention, holds and disposal",
+       "fr": "Conservation et destruction",
+       "icon": "Archive",
+       "ids": [
+        "M34-S05"
+       ]
+      },
+      {
+       "en": "Consent directives",
+       "fr": "Consentements",
+       "icon": "PenLine",
+       "ids": [
+        "M32-S02",
+        "M32-S03"
+       ]
+      },
+      {
+       "en": "Disclosure requests",
+       "fr": "Demandes de communication",
+       "icon": "Share2",
+       "ids": [
+        "M32-S04"
+       ]
+      },
+      {
+       "en": "Privacy requests and incidents",
+       "fr": "Droits et incidents",
+       "icon": "CircleAlert",
+       "ids": [
+        "M32-S05",
+        "M32-S01"
+       ]
+      },
+      {
+       "en": "Data erasure requests",
+       "fr": "Demandes d’effacement",
+       "icon": "UserX",
+       "ids": [
+        "M32-S05"
+       ]
+      },
+      {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "Siren",
+       "ids": [
+        "M33-S07"
+       ]
+      },
+      {
+       "en": "Access reviews",
+       "fr": "Revues d’accès",
+       "icon": "ListChecks",
+       "ids": [
+        "M33-S05"
+       ]
+      },
+      {
+       "en": "Sessions and devices signed in",
+       "fr": "Sessions ouvertes",
+       "icon": "MonitorSmartphone",
+       "ids": [
+        "M33-S06"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R42": "@R41",
+  "R40": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Terminology",
+       "fr": "Terminologie",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S01"
+       ]
+      },
+      {
+       "en": "Formulary",
+       "fr": "Formulaire",
+       "icon": "Pill",
+       "ids": [
+        "M30-S02"
+       ]
+      },
+      {
+       "en": "Clinical rule packages",
+       "fr": "Règles cliniques",
+       "icon": "Brain",
+       "ids": [
+        "M30-S03"
+       ]
+      },
+      {
+       "en": "Content validation",
+       "fr": "Validation du contenu",
+       "icon": "TestTube",
+       "ids": [
+        "M30-S04",
+        "M30-S05"
+       ]
+      },
+      {
+       "en": "Forms and document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S01",
+        "M31-S02",
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "Message templates and routing",
+       "fr": "Modèles de messages",
+       "icon": "MessageSquare",
+       "ids": [
+        "M37-S03"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R44": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Devices and gateways",
+       "fr": "Appareils et passerelles",
+       "icon": "HeartPulse",
+       "ids": [
+        "M36-S01",
+        "M36-S05"
+       ]
+      },
+      {
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement des appareils",
+       "icon": "Plug",
+       "ids": [
+        "M36-S02"
+       ]
+      },
+      {
+       "en": "Patient and device links",
+       "fr": "Patient et appareil",
+       "icon": "Link",
+       "ids": [
+        "M36-S03"
+       ]
+      },
+      {
+       "en": "Device data held back",
+       "fr": "Données retenues",
+       "icon": "DatabaseZap",
+       "ids": [
+        "M36-S04"
+       ]
+      },
+      {
+       "en": "Partner integrations",
+       "fr": "Partenaires",
+       "icon": "Network",
+       "ids": [
+        "M35-S01"
+       ]
+      },
+      {
+       "en": "Developer applications",
+       "fr": "Applications externes",
+       "icon": "KeyRound",
+       "ids": [
+        "M35-S03",
+        "M35-S02"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Mapping and contract checks",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "ids": [
+        "M35-S05"
+       ]
+      },
+      {
+       "en": "Held messages and replay",
+       "fr": "Rejeu des messages",
+       "icon": "Repeat",
+       "ids": [
+        "M35-S06"
+       ]
+      },
+      {
+       "en": "Offline and pending changes",
+       "fr": "Hors ligne et file d’envoi",
+       "icon": "RefreshCw",
+       "ids": [
+        "M38-S02",
+        "M38-S01"
+       ]
+      },
+      {
+       "en": "Sync conflicts",
+       "fr": "Conflits",
+       "icon": "GitMerge",
+       "ids": [
+        "M38-S03"
+       ]
+      },
+      {
+       "en": "Ownership transfer and history",
+       "fr": "Transfert de site",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M38-S04"
+       ]
+      },
+      {
+       "en": "Service interruptions",
+       "fr": "Interruptions",
+       "icon": "WifiOff",
+       "ids": [
+        "M38-S05"
+       ]
+      },
+      {
+       "en": "Service health",
+       "fr": "Santé des services",
+       "icon": "HeartPulse",
+       "ids": [
+        "M40-S01"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Sites and cells",
+       "fr": "Sites et cellules",
+       "icon": "Server",
+       "ids": [
+        "M39-S01"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      },
+      {
+       "en": "Version rollout",
+       "fr": "Déploiement des versions",
+       "icon": "CloudUpload",
+       "ids": [
+        "M39-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R45": "@R44",
+  "R47": "@R44",
+  "R48": "@R44",
+  "R60": "@R44",
+  "R23": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Donors and collection",
+       "fr": "Donneurs et collecte",
+       "icon": "HeartHandshake",
+       "href": "/workforce/blood-bank/donors-and-collection",
+       "area": "M15"
+      },
+      {
+       "en": "Unit intake and screening",
+       "fr": "Réception et dépistage",
+       "icon": "FlaskConical",
+       "ids": [
+        "M15-S02"
+       ]
+      },
+      {
+       "en": "Blood unit inventory",
+       "fr": "Stock de sang",
+       "icon": "Droplet",
+       "ids": [
+        "M15-S01"
+       ]
+      },
+      {
+       "en": "Blood requests",
+       "fr": "Demandes de sang",
+       "icon": "Clipboard",
+       "href": "/workforce/blood-bank/blood-requests",
+       "area": "M15"
+      },
+      {
+       "en": "Compatibility and reservation",
+       "fr": "Compatibilité et réservation",
+       "icon": "TestTube",
+       "ids": [
+        "M15-S03"
+       ]
+      },
+      {
+       "en": "Issue and return",
+       "fr": "Délivrance et retour",
+       "icon": "Send",
+       "ids": [
+        "M15-S04"
+       ]
+      },
+      {
+       "en": "Transfusion reactions",
+       "fr": "Réactions transfusionnelles",
+       "icon": "TriangleAlert",
+       "href": "/workforce/blood-bank/transfusion-reactions",
+       "area": "M15"
+      },
+      {
+       "en": "Discard register",
+       "fr": "Registre des destructions",
+       "icon": "Trash2",
+       "href": "/workforce/blood-bank/discard-register",
+       "area": "M15"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R36": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Mortuary register",
+       "fr": "Registre de la morgue",
+       "icon": "BookOpen",
+       "ids": [
+        "M27-S01"
+       ]
+      },
+      {
+       "en": "Mortuary intake",
+       "fr": "Admission à la morgue",
+       "icon": "FilePlus",
+       "ids": [
+        "M27-S02"
+       ]
+      },
+      {
+       "en": "Storage and custody transfer",
+       "fr": "Conservation et transferts",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M27-S03"
+       ]
+      },
+      {
+       "en": "Release review",
+       "fr": "Autorisation de sortie",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M27-S04"
+       ]
+      },
+      {
+       "en": "Handover record",
+       "fr": "Remise du corps",
+       "icon": "FileBadge",
+       "ids": [
+        "M27-S05"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R27": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Payers and plans",
+       "fr": "Assureurs et régimes",
+       "icon": "Landmark",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Eligibility",
+       "fr": "Vérification des droits",
+       "icon": "IdCard",
+       "ids": [
+        "M20-S01"
+       ]
+      },
+      {
+       "en": "Authorisation requests",
+       "fr": "Demandes de prise en charge",
+       "icon": "FileCheck",
+       "ids": [
+        "M20-S02"
+       ]
+      },
+      {
+       "en": "Authorisation tracking",
+       "fr": "Suivi des accords",
+       "icon": "Clock",
+       "ids": [
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "Claim preparation",
+       "fr": "Préparation des factures assurance",
+       "icon": "Receipt",
+       "ids": [
+        "M20-S04"
+       ]
+      },
+      {
+       "en": "Submission and answers",
+       "fr": "Envois et réponses",
+       "icon": "Send",
+       "ids": [
+        "M20-S05"
+       ]
+      },
+      {
+       "en": "Appeals and settlement",
+       "fr": "Recours et règlement",
+       "icon": "Gavel",
+       "ids": [
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R24": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Referral worklist",
+       "fr": "Références à traiter",
+       "icon": "ListChecks",
+       "ids": [
+        "M16-S01"
+       ]
+      },
+      {
+       "en": "Referral preparation",
+       "fr": "Préparer une référence",
+       "icon": "FileText",
+       "ids": [
+        "M16-S02"
+       ]
+      },
+      {
+       "en": "Acceptance",
+       "fr": "Acceptation",
+       "icon": "Check",
+       "ids": [
+        "M16-S03"
+       ]
+      },
+      {
+       "en": "Transition handover",
+       "fr": "Transmission au départ",
+       "icon": "Ambulance",
+       "ids": [
+        "M16-S04"
+       ]
+      },
+      {
+       "en": "Follow-up and closure",
+       "fr": "Suivi et clôture",
+       "icon": "RefreshCw",
+       "ids": [
+        "M16-S05"
+       ]
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "ids": [
+        "M25-S02"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R33": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Dispatch board",
+       "fr": "Tableau de régulation",
+       "icon": "Map",
+       "ids": [
+        "M25-S01"
+       ]
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "ids": [
+        "M25-S02"
+       ]
+      },
+      {
+       "en": "Dispatch assignment",
+       "fr": "Affectation",
+       "icon": "Route",
+       "ids": [
+        "M25-S03"
+       ]
+      },
+      {
+       "en": "Trips and handover",
+       "fr": "Trajets et remise",
+       "icon": "Truck",
+       "ids": [
+        "M25-S04"
+       ]
+      },
+      {
+       "en": "Delays and exceptions",
+       "fr": "Retards et incidents",
+       "icon": "TriangleAlert",
+       "ids": [
+        "M25-S05"
+       ]
+      },
+      {
+       "en": "Fleet",
+       "fr": "Parc automobile",
+       "icon": "Car",
+       "ids": [
+        "M23-S01"
+       ]
+      },
+      {
+       "en": "Trip costs",
+       "fr": "Coûts des trajets",
+       "icon": "Banknote",
+       "ids": [
+        "M25-S05"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R49": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Dispatch board",
+       "fr": "Tableau de régulation",
+       "icon": "Map",
+       "ids": [
+        "M25-S01"
+       ]
+      },
+      {
+       "en": "Trips and handover",
+       "fr": "Trajets et remise",
+       "icon": "Truck",
+       "ids": [
+        "M25-S04"
+       ]
+      },
+      {
+       "en": "Delays and exceptions",
+       "fr": "Retards et incidents",
+       "icon": "TriangleAlert",
+       "ids": [
+        "M25-S05"
+       ]
+      },
+      {
+       "en": "Vehicle checks",
+       "fr": "Contrôles du véhicule",
+       "icon": "ListChecks",
+       "ids": [
+        "M25-S04"
+       ]
+      },
+      {
+       "en": "Trip costs",
+       "fr": "Coûts des trajets",
+       "icon": "Banknote",
+       "ids": [
+        "M25-S05"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R34": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Patients and diets",
+       "fr": "Patients et régimes",
+       "icon": "Users",
+       "ids": [
+        "M26-S01"
+       ]
+      },
+      {
+       "en": "Diet orders",
+       "fr": "Prescriptions de régime",
+       "icon": "Clipboard",
+       "ids": [
+        "M26-S02"
+       ]
+      },
+      {
+       "en": "Meal production",
+       "fr": "Production des repas",
+       "icon": "ChefHat",
+       "ids": [
+        "M26-S03"
+       ]
+      },
+      {
+       "en": "Meal delivery",
+       "fr": "Distribution",
+       "icon": "Utensils",
+       "ids": [
+        "M26-S04"
+       ]
+      },
+      {
+       "en": "Meal substitutions",
+       "fr": "Remplacements de repas",
+       "icon": "Replace",
+       "ids": [
+        "M26-S02"
+       ]
+      },
+      {
+       "en": "Kitchen incidents",
+       "fr": "Incidents de cuisine",
+       "icon": "CircleAlert",
+       "ids": [
+        "M26-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R35": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Meal production",
+       "fr": "Production des repas",
+       "icon": "ChefHat",
+       "ids": [
+        "M26-S03"
+       ]
+      },
+      {
+       "en": "Meal delivery",
+       "fr": "Distribution",
+       "icon": "Utensils",
+       "ids": [
+        "M26-S04"
+       ]
+      },
+      {
+       "en": "Meal substitutions",
+       "fr": "Remplacements de repas",
+       "icon": "Replace",
+       "ids": [
+        "M26-S02"
+       ]
+      },
+      {
+       "en": "Kitchen incidents",
+       "fr": "Incidents de cuisine",
+       "icon": "CircleAlert",
+       "ids": [
+        "M26-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R30": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Equipment register",
+       "fr": "Registre des équipements",
+       "icon": "Monitor",
+       "ids": [
+        "M23-S01"
+       ]
+      },
+      {
+       "en": "Commissioning",
+       "fr": "Mise en service",
+       "icon": "Award",
+       "ids": [
+        "M23-S02"
+       ]
+      },
+      {
+       "en": "Work orders",
+       "fr": "Ordres de travail",
+       "icon": "Wrench",
+       "ids": [
+        "M23-S03"
+       ]
+      },
+      {
+       "en": "Maintenance records",
+       "fr": "Comptes rendus",
+       "icon": "ListChecks",
+       "ids": [
+        "M23-S04"
+       ]
+      },
+      {
+       "en": "Return to service or retirement",
+       "fr": "Retour ou réforme",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M23-S05"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R02": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Obstetrics and gynaecology",
+       "fr": "Gynéco-obstétrique",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P01-S01",
+        "M17-P01-S02",
+        "M17-P01-S03"
+       ]
+      },
+      {
+       "en": "Paediatrics and neonatology",
+       "fr": "Pédiatrie et néonatologie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P02-S01",
+        "M17-P02-S02",
+        "M17-P02-S03"
+       ]
+      },
+      {
+       "en": "Cardiology",
+       "fr": "Cardiologie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P03-S01",
+        "M17-P03-S02",
+        "M17-P03-S03"
+       ]
+      },
+      {
+       "en": "Dentistry",
+       "fr": "Dentisterie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P04-S01",
+        "M17-P04-S02",
+        "M17-P04-S03"
+       ]
+      },
+      {
+       "en": "Dermatology",
+       "fr": "Dermatologie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P05-S01",
+        "M17-P05-S02",
+        "M17-P05-S03"
+       ]
+      },
+      {
+       "en": "Chronic disease and endocrinology",
+       "fr": "Maladies chroniques et endocrinologie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P06-S01",
+        "M17-P06-S02",
+        "M17-P06-S03"
+       ]
+      },
+      {
+       "en": "Oncology",
+       "fr": "Oncologie",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P07-S01",
+        "M17-P07-S02",
+        "M17-P07-S03"
+       ]
+      },
+      {
+       "en": "Rehabilitation",
+       "fr": "Rééducation",
+       "icon": "Stethoscope",
+       "ids": [
+        "M17-P08-S01",
+        "M17-P08-S02",
+        "M17-P08-S03"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R38S": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Hospital operations",
+       "fr": "Activité de l’hôpital",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S01"
+       ]
+      },
+      {
+       "en": "Clinical analytics",
+       "fr": "Analyses cliniques",
+       "icon": "ChartScatter",
+       "ids": [
+        "M28-S02"
+       ]
+      },
+      {
+       "en": "Financial analytics",
+       "fr": "Analyses financières",
+       "icon": "Banknote",
+       "ids": [
+        "M28-S03"
+       ]
+      },
+      {
+       "en": "Indicators",
+       "fr": "Indicateurs",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S01"
+       ]
+      },
+      {
+       "en": "Report schedules",
+       "fr": "Envois programmés",
+       "icon": "Calendar",
+       "ids": [
+        "M28-S04"
+       ]
+      },
+      {
+       "en": "Report catalogue",
+       "fr": "Catalogue des rapports",
+       "icon": "FileChartColumn",
+       "ids": [
+        "M28-S04"
+       ]
+      },
+      {
+       "en": "Report exports",
+       "fr": "Exports",
+       "icon": "FileOutput",
+       "ids": [
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Reporting areas",
+       "fr": "Domaines de déclaration",
+       "icon": "LayoutGrid",
+       "ids": [
+        "M28-S22"
+       ]
+      },
+      {
+       "en": "Data needing attention",
+       "fr": "Données à vérifier",
+       "icon": "CircleAlert",
+       "ids": [
+        "M28-S23"
+       ]
+      },
+      {
+       "en": "Prepare and submit reports",
+       "fr": "Préparer et transmettre",
+       "icon": "Send",
+       "ids": [
+        "M28-S24"
+       ]
+      },
+      {
+       "en": "Report archive",
+       "fr": "Archives",
+       "icon": "Archive",
+       "ids": [
+        "M28-S25"
+       ]
+      },
+      {
+       "en": "Report forms",
+       "fr": "Formulaires de rapport",
+       "icon": "TextCursorInput",
+       "ids": [
+        "M28-S27"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R38E": "@R38S",
+  "R52": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Malaria overview",
+       "fr": "Vue paludisme",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/malaria/dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Fever screening",
+       "fr": "Dépistage de la fièvre",
+       "icon": "Thermometer",
+       "href": "/workforce/programmes/malaria/screening",
+       "area": "programmes"
+      },
+      {
+       "en": "Malaria test and result",
+       "fr": "Test paludisme",
+       "icon": "TestTube",
+       "href": "/workforce/programmes/malaria/orders",
+       "area": "programmes"
+      },
+      {
+       "en": "Malaria case register",
+       "fr": "Registre des cas",
+       "icon": "Folder",
+       "href": "/workforce/programmes/malaria/cases",
+       "area": "programmes"
+      },
+      {
+       "en": "Case classification",
+       "fr": "Classification",
+       "icon": "Tags",
+       "href": "/workforce/programmes/malaria/case-review",
+       "area": "programmes"
+      },
+      {
+       "en": "Treatment and care plan",
+       "fr": "Plan de traitement",
+       "icon": "Pill",
+       "href": "/workforce/programmes/malaria/care",
+       "area": "programmes"
+      },
+      {
+       "en": "Severe case admission",
+       "fr": "Admission cas grave",
+       "icon": "Ambulance",
+       "href": "/workforce/programmes/malaria/admission",
+       "area": "programmes"
+      },
+      {
+       "en": "Outcome and follow-up",
+       "fr": "Issue et suivi",
+       "icon": "Flag",
+       "href": "/workforce/programmes/malaria/outcomes",
+       "area": "programmes"
+      },
+      {
+       "en": "Malaria prevention in pregnancy",
+       "fr": "Prévention grossesse",
+       "icon": "Heart",
+       "href": "/workforce/programmes/malaria/maternal",
+       "area": "programmes"
+      },
+      {
+       "en": "Malaria vaccine",
+       "fr": "Vaccin paludisme",
+       "icon": "Syringe",
+       "href": "/workforce/programmes/malaria/vaccination",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/malaria/report",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R51": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Disease surveillance",
+       "fr": "Surveillance",
+       "icon": "Activity",
+       "href": "/workforce/programmes/surveillance/signals",
+       "area": "programmes"
+      },
+      {
+       "en": "Case signals",
+       "fr": "Signaux",
+       "icon": "BellRing",
+       "href": "/workforce/programmes/surveillance/signals",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifiable case",
+       "fr": "Déclaration obligatoire",
+       "icon": "Send",
+       "href": "/workforce/programmes/surveillance/notification",
+       "area": "programmes"
+      },
+      {
+       "en": "Case list",
+       "fr": "Liste des cas",
+       "icon": "List",
+       "href": "/workforce/programmes/surveillance/line-list",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifiable laboratory results",
+       "fr": "Résultats à déclarer",
+       "icon": "Microscope",
+       "href": "/workforce/programmes/malaria/results",
+       "area": "programmes"
+      },
+      {
+       "en": "Investigation and assignment",
+       "fr": "Enquête",
+       "icon": "Search",
+       "href": "/workforce/programmes/surveillance/line-list",
+       "area": "programmes"
+      },
+      {
+       "en": "Contacts and exposure",
+       "fr": "Contacts",
+       "icon": "Users",
+       "href": "/workforce/programmes/surveillance/line-list",
+       "area": "programmes"
+      },
+      {
+       "en": "Outcome, death and referral link",
+       "fr": "Issue liée",
+       "icon": "Link",
+       "href": "/workforce/programmes/surveillance/line-list",
+       "area": "programmes"
+      },
+      {
+       "en": "Weekly and zero reporting",
+       "fr": "Rapport hebdomadaire",
+       "icon": "FileChartColumn",
+       "href": "/workforce/programmes/surveillance/zero-report",
+       "area": "programmes"
+      },
+      {
+       "en": "Facility malaria report",
+       "fr": "Rapport paludisme",
+       "icon": "FileText",
+       "href": "/workforce/programmes/malaria/report",
+       "area": "programmes"
+      },
+      {
+       "en": "District feedback",
+       "fr": "Retour du district",
+       "icon": "MessageSquare",
+       "href": "/workforce/programmes/exchange/inbox",
+       "area": "programmes"
+      },
+      {
+       "en": "Test and medicine stock",
+       "fr": "Stock tests et médicaments",
+       "icon": "Package",
+       "href": "/workforce/programmes/malaria/stock",
+       "area": "programmes"
+      },
+      {
+       "en": "Malaria case register",
+       "fr": "Registre des cas",
+       "icon": "Folder",
+       "href": "/workforce/programmes/malaria/cases",
+       "area": "programmes"
+      },
+      {
+       "en": "Case classification",
+       "fr": "Classification",
+       "icon": "Tags",
+       "href": "/workforce/programmes/malaria/case-review",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/surveillance/zero-report",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R53": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Coverage dashboard",
+       "fr": "Couverture santé",
+       "icon": "LayoutDashboard",
+       "href": "/workforce/programmes/universal-health-coverage/dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Health ID and coverage lookup",
+       "fr": "Recherche identifiant",
+       "icon": "IdCard",
+       "href": "/workforce/programmes/universal-health-coverage/beneficiary-search",
+       "area": "programmes"
+      },
+      {
+       "en": "Assisted enrolment",
+       "fr": "Inscription assistée",
+       "icon": "UserPlus",
+       "href": "/workforce/programmes/universal-health-coverage/enrolment",
+       "area": "programmes"
+      },
+      {
+       "en": "Coverage on service date",
+       "fr": "Droits à la date",
+       "icon": "ShieldCheck",
+       "href": "/workforce/programmes/universal-health-coverage/eligibility",
+       "area": "programmes"
+      },
+      {
+       "en": "Benefit estimate",
+       "fr": "Estimation",
+       "icon": "Calculator",
+       "href": "/workforce/programmes/universal-health-coverage/benefits",
+       "area": "programmes"
+      },
+      {
+       "en": "Pre-authorisation and reservation",
+       "fr": "Réservation de droits",
+       "icon": "Lock",
+       "href": "/workforce/programmes/universal-health-coverage/preauthorization",
+       "area": "programmes"
+      },
+      {
+       "en": "Check-in coverage exceptions",
+       "fr": "Exceptions à l’accueil",
+       "icon": "LogIn",
+       "href": "/workforce/programmes/universal-health-coverage/care-access",
+       "area": "programmes"
+      },
+      {
+       "en": "Covered services used",
+       "fr": "Prestations consommées",
+       "icon": "ListChecks",
+       "href": "/workforce/programmes/universal-health-coverage/consumption",
+       "area": "programmes"
+      },
+      {
+       "en": "Waiver and social support",
+       "fr": "Exonération et aide",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes/universal-health-coverage/subsidy",
+       "area": "programmes"
+      },
+      {
+       "en": "Membership and renewal",
+       "fr": "Cotisation",
+       "icon": "RefreshCw",
+       "href": "/workforce/programmes/universal-health-coverage/contributions",
+       "area": "programmes"
+      },
+      {
+       "en": "Coverage complaints and appeals",
+       "fr": "Réclamations",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/programmes/universal-health-coverage/grievances",
+       "area": "programmes"
+      },
+      {
+       "en": "Use and access report",
+       "fr": "Rapport d’accès",
+       "icon": "ChartPie",
+       "href": "/workforce/programmes/universal-health-coverage/reports",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/universal-health-coverage/reports",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R54": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Charges, invoices and claims",
+       "fr": "Actes et factures",
+       "icon": "ReceiptText",
+       "href": "/workforce/programmes/health-financing/claims",
+       "area": "programmes"
+      },
+      {
+       "en": "Cover tariffs",
+       "fr": "Tarifs de couverture",
+       "icon": "Banknote",
+       "ids": [
+        "M20-S07",
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Payer and revenue dashboard",
+       "fr": "Payeurs et recettes",
+       "icon": "Landmark",
+       "href": "/workforce/programmes/health-financing/dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Receivables and ageing",
+       "fr": "Créances",
+       "icon": "Clock",
+       "href": "/workforce/programmes/health-financing/receivables",
+       "area": "programmes"
+      },
+      {
+       "en": "Remittance matching",
+       "fr": "Rapprochement",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/programmes/health-financing/remittance",
+       "area": "programmes"
+      },
+      {
+       "en": "Credit notes and recoveries",
+       "fr": "Avoirs et recouvrements",
+       "icon": "Undo2",
+       "href": "/workforce/programmes/health-financing/refunds",
+       "area": "programmes"
+      },
+      {
+       "en": "Cost centres and service costing",
+       "fr": "Coûts",
+       "icon": "Network",
+       "href": "/workforce/programmes/health-financing/cost-centres",
+       "area": "programmes"
+      },
+      {
+       "en": "Financing and spending report",
+       "fr": "Financement et dépenses",
+       "icon": "Banknote",
+       "href": "/workforce/programmes/health-financing/report",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/health-financing/report",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R55": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Malaria overview",
+       "fr": "Vue paludisme",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/malaria/dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Disease surveillance",
+       "fr": "Surveillance",
+       "icon": "Activity",
+       "href": "/workforce/programmes/surveillance/signals",
+       "area": "programmes"
+      },
+      {
+       "en": "Coverage dashboard",
+       "fr": "Couverture santé",
+       "icon": "LayoutDashboard",
+       "href": "/workforce/programmes/universal-health-coverage/dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Cover tariffs",
+       "fr": "Tarifs de couverture",
+       "icon": "Banknote",
+       "ids": [
+        "M20-S07",
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Waiver and social support",
+       "fr": "Exonération et aide",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes/universal-health-coverage/subsidy",
+       "area": "programmes"
+      },
+      {
+       "en": "Receivables and ageing",
+       "fr": "Créances",
+       "icon": "Clock",
+       "href": "/workforce/programmes/health-financing/receivables",
+       "area": "programmes"
+      },
+      {
+       "en": "National exchange connection",
+       "fr": "Connexion nationale",
+       "icon": "Plug",
+       "href": "/workforce/programmes/exchange/connection",
+       "area": "programmes"
+      },
+      {
+       "en": "Data sharing and consent",
+       "fr": "Partage des données",
+       "icon": "FileBadge",
+       "href": "/workforce/programmes/exchange/policy",
+       "area": "programmes"
+      },
+      {
+       "en": "Code and national mappings",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "href": "/workforce/programmes/exchange/mapping",
+       "area": "programmes"
+      },
+      {
+       "en": "Outgoing messages and receipts",
+       "fr": "File d’envoi",
+       "icon": "Send",
+       "href": "/workforce/programmes/exchange/outbox",
+       "area": "programmes"
+      },
+      {
+       "en": "Exchange errors",
+       "fr": "Erreurs d’échange",
+       "icon": "OctagonAlert",
+       "href": "/workforce/programmes/exchange/exceptions",
+       "area": "programmes"
+      },
+      {
+       "en": "National feedback and policy updates",
+       "fr": "Retours nationaux",
+       "icon": "MessagesSquare",
+       "href": "/workforce/programmes/exchange/inbox",
+       "area": "programmes"
+      },
+      {
+       "en": "Exchange reconciliation and ownership",
+       "fr": "Rapprochement des échanges",
+       "icon": "Scale",
+       "href": "/workforce/programmes/exchange/reconciliation",
+       "area": "programmes"
+      },
+      {
+       "en": "Patient linkage and merge review",
+       "fr": "Rapprochement patients",
+       "icon": "GitMerge",
+       "href": "/workforce/programmes/exchange/identity",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/programmes/exchange/connection",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R18P": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Portal invitations",
+       "fr": "Invitations portail",
+       "icon": "MailPlus",
+       "ids": [
+        "M18-S07"
+       ]
+      },
+      {
+       "en": "Family access",
+       "fr": "Accès des proches",
+       "icon": "Users",
+       "ids": [
+        "M18-S07"
+       ]
+      },
+      {
+       "en": "Installer",
+       "fr": "Assistant d’installation",
+       "icon": "Rocket"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R37": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Possible duplicate patients",
+       "fr": "Doublons possibles",
+       "icon": "Users",
+       "ids": [
+        "M01-S05"
+       ]
+      },
+      {
+       "en": "Merge approval and history",
+       "fr": "Fusion et traçabilité",
+       "icon": "GitMerge",
+       "ids": [
+        "M01-S06"
+       ]
+      },
+      {
+       "en": "Document workbench",
+       "fr": "Atelier de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S04"
+       ]
+      },
+      {
+       "en": "Signature and amendment",
+       "fr": "Signature et amendement",
+       "icon": "Signature",
+       "ids": [
+        "M31-S05"
+       ]
+      },
+      {
+       "en": "Document archive and print",
+       "fr": "Archives et impression",
+       "icon": "Archive",
+       "ids": [
+        "M31-S06"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "JOB-MEDICALRECORDSOFFICER": "@R37",
+  "R09": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Doctor and room availability",
+       "fr": "Disponibilités",
+       "icon": "CalendarClock",
+       "ids": [
+        "M02-S05"
+       ]
+      },
+      {
+       "en": "Waiting list and moves",
+       "fr": "Liste d’attente",
+       "icon": "Hourglass",
+       "ids": [
+        "M02-S04"
+       ]
+      },
+      {
+       "en": "Possible duplicate patients",
+       "fr": "Doublons possibles",
+       "icon": "Users",
+       "ids": [
+        "M01-S05"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
     }
    ]
   }

@@ -21,6 +21,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {CountRing,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
 import type {OwnPhase} from "./OwnConsultations";
 
@@ -95,7 +96,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
   {w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span>;};
  const queueState=queue.phase==="reading"?<StateMessage kind="loading" message={t.reading}/>:queue.phase==="denied"||queue.phase==="off"?<NotConnected>{t.queueDenied}</NotConnected>
   :queue.phase!=="ready"?<StateMessage kind="unavailable" message={t.queueFailed}/>:null;
- return <div className={drawnMore.page} data-drawn-consultations="">
+ return <Dw2Page data-drawn-consultations="">
   <DrawnHead icon={Stethoscope} title={t.title} line={t.line} id="consultations-title"
    actions={<Link className={"button-primary "+drawn.headAction} href={queueHref} prefetch={false}><Stethoscope aria-hidden="true"/>{t.attend}</Link>}/>
   <DrawnStrip label={t.strip} tiles={[
@@ -166,6 +167,6 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
    <DrawnChart icon={BarChart3} title={t.diagnoses} data-chart="diagnoses"><NotConnected>{t.diagnosesNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={CalendarDays} title={t.week} data-chart="week"><NotConnected>{t.weekNotYet}</NotConnected></DrawnChart>
   </DrawnCharts>
- </div>;
+ </Dw2Page>;
 }
 export default ConsultationsPage;

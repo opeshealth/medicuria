@@ -15,6 +15,7 @@ import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,type OfficeChip} from "../../lib/stock-re
 import {LoadProblem,useDates,useStockText,type Loaded} from "../stock-requests/shared";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {StockShell} from "../stock-office/StockShell";
 
 export type QueueView="request"|"picking"|"mine"|"deliveries";
 export const OFFICE_BASE="/workforce/stores/requests";
@@ -77,7 +78,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
   :OFFICE_CHIPS.map(c=>({key:c,label:OFFICE_CHIP_LABEL[lang][c],count:rows.state==="ok"&&c!=="PART_RECEIVED"?base.filter(r=>inChip(r,c)).length:undefined}));
  const cols=view==="picking"?w.pickCols:w.cols;
 
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={icon} title={title} sub={sub||undefined}
    actions={view==="mine"?<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><ArrowRight aria-hidden="true"/>{w.newRequest}</Link>:undefined}/>
   {rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
@@ -104,7 +105,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}
   {view==="request"&&<UrgentIssue lang={lang}/>}
- </div>;
+ </StockShell>;
 }
 
 /**
@@ -151,14 +152,14 @@ function UrgentIssue({lang}:{lang:"en"|"fr"}){
   {open&&<section className={css.card} aria-label={fr?"Sortie urgente":"Urgent issue"}>
    {problem&&<p className={css.crit} role="alert">{problem}</p>}
    {done&&<p role="status">{done}</p>}
-   <div className={css.grid2}>
-    <label className={css.filter}>{fr?"Article":"Item"}<select className={css.select} value={itemId} onChange={e=>void pickItem(e.target.value)}>
+   <div className={css.fields}>
+    <label>{fr?"Article":"Item"}<select className={css.select} value={itemId} onChange={e=>void pickItem(e.target.value)}>
      <option value="">{fr?"Choisir":"Select"}</option>{(items??[]).map(i=><option key={i.id} value={i.id}>{i.title} · {i.sku}</option>)}</select></label>
-    <label className={css.filter}>{fr?"Lot et emplacement":"Batch and bin"}<select className={css.select} value={slot} onChange={e=>setSlot(e.target.value)} disabled={!lots}>
+    <label>{fr?"Lot et emplacement":"Batch and bin"}<select className={css.select} value={slot} onChange={e=>setSlot(e.target.value)} disabled={!lots}>
      <option value="">{fr?"Choisir":"Select"}</option>{(lots??[]).map((l,i)=><option key={i} value={String(i)}>{l.lot} · {l.bin} · {l.available}</option>)}</select></label>
-    <label className={css.filter}>{fr?"Quantité":"Quantity"}<input className={css.select} type="number" min={1} value={qty} onChange={e=>setQty(e.target.value)}/></label>
-    <label className={css.filter}>{fr?"Service destinataire":"Receiving unit"}<input className={css.select} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
-    <label className={css.filter}>{fr?"Motif (5 caractères au moins)":"Reason (at least 5 characters)"}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <label>{fr?"Quantité":"Quantity"}<input className={css.select} type="number" min={1} value={qty} onChange={e=>setQty(e.target.value)}/></label>
+    <label>{fr?"Service destinataire":"Receiving unit"}<input className={css.select} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
+    <label>{fr?"Motif (5 caractères au moins)":"Reason (at least 5 characters)"}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
    </div>
    <p className={css.line}>{fr?"Le stock est réservé puis servi immédiatement ; la régularisation se fait ensuite par une demande.":"Stock is reserved then issued at once; regularise afterwards with a request."}</p>
    <button type="button" className={cx("button-primary",css.btn)} disabled={busy||!itemId||slot===""||!/^\d+$/.test(qty.trim())||!unit.trim()||reason.trim().length<5} onClick={()=>void submit()}>{fr?"Servir":"Issue"}</button>

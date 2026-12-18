@@ -299,7 +299,7 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.match(html,/type="date"[^>]*value="2026-12-04"/,"the date control shows the hospital's day");
  const actions=html.slice(html.indexOf("data-doctor-actions"),html.indexOf("</nav>",html.indexOf("data-doctor-actions")));
  assert.ok(actions.indexOf("Consult next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
- assert.match(actions,/class="button-primary bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Consult next patient is the primary and is enabled");
+ assert.match(actions,/class="btn p bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Consult next patient is the primary and is enabled");
  assert.match(actions,/Next: Name not available|Next: patient No\. 7/,"the next patient is said before pressing");
  assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));

@@ -37,6 +37,7 @@ import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "..
 import {readWardChecks,ordersOf,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
+import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -163,7 +164,7 @@ export function NurseDoctorOrders(){
  const loading=tasks.rows===null&&!tasks.failed||meds.rows===null&&!meds.failed;
  const openRows=rows.filter(r=>r.state==="due");
  const byDoctor=[...rows.reduce((m,r)=>m.set(name(r.by),(m.get(name(r.by))??0)+1),new Map<string,number>())].sort((a,b)=>b[1]-a[1]) as ChartRow[];
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M08-S05" data-nurse-orders="">
+ return <Dw3Page className={drawnStyles.page+" "+s.page} data-real-screen-id="M08-S05" data-nurse-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} sub={t.sub}/>
   {why?<section className={s.card} aria-labelledby="no-why-title" data-nurse-orders-why="">
    <b id="no-why-title" className={c.b}>{why.row.order} · {pname(why.row.patientId)}</b>
@@ -213,6 +214,6 @@ export function NurseDoctorOrders(){
    <ChartCard title={t.byDoctor}><Bars rows={byDoctor} empty={t.none}/></ChartCard>
   </ChartGrid>
   <p className={s.toast} role="status" aria-live="polite" data-nurse-orders-toast="">{toast}</p>
- </div>;
+ </Dw3Page>;
 }
 export default NurseDoctorOrders;

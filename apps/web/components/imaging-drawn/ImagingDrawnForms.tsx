@@ -15,9 +15,8 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {call} from "../../lib/billing-and-cashier/client";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {useStaffNames} from "../notes/use-staff-names";
-import {cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import type {ImagingText} from "./imaging-drawn-text";
-import fcss from "./imaging-drawn-forms.module.css";
 
 /** Staff write a reason in their own words; the service stores it as a code (the old imaging screens' conversion). */
 export const reasonCode=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[_0-9]+|_+$/g,"").slice(0,64);

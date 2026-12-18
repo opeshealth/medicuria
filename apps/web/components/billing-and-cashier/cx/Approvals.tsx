@@ -12,7 +12,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {useBillingFlow} from "../ui";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,c,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
 import {SETUP_TABS} from "./Setup";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
@@ -98,8 +98,8 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
   {pays.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
-   :<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Mobile money, card and bank payments to check")}</caption>
-    <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Amount")}</th><th scope="col">{w("Reference")}</th><th scope="col"><span className={c.sr}>{w("Action")}</span></th></tr></thead>
+   :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>
+    <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Amount")}</th><th scope="col">{w("Reference")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
     <tbody>{rows.map(p=><tr key={str(p.paymentId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
      <td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td><td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td>
      <td><Btn label={w("Supervisor: payment checked")} icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}

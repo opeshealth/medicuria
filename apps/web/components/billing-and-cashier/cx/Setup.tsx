@@ -10,7 +10,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {CONFIG_FIELDS,buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
-import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Row,Tabs,c,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
 import {listOf,str,useGet} from "./data";
 import type {Row as R} from "./data";
@@ -60,13 +60,13 @@ export function BillingSetup(){
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
   <Card title={w("Services charged automatically")}>
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
-   :listOf(auto.data).length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
+   :listOf(auto.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
     <tbody>{listOf(auto.data).map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code></td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
   </Card>
   <Card title={w("Receipt and invoice templates")}>
    {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
-   :listOf(tpl.data).length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>
+   :listOf(tpl.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>
     <tbody>{listOf(tpl.data).map(r=><tr key={str(r.templateId)}><td data-l={w("Document")}>{opt(str(r.docCode))}</td><td data-l={w("Language")}>{opt(str(r.locale))}</td><td data-l={w("Issuer")}>{str(r.issuerName??"—")}</td>
      <td data-l={w("Tax ID, address, legal notice")}>{r.issuerTaxId||r.issuerAddress||r.legalNoticeText?w("Set by hospital"):"—"}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}

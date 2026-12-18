@@ -32,6 +32,7 @@ import {printLabel} from "../lab/specimen-label";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,drawnStyles,listClass,matches,printButton} from "./NursePage";
+import {Dw3Page} from "./Dw3Page";
 import {useNurseSheet} from "./NursePrintSheet";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -166,7 +167,7 @@ export function NurseSamples(){
   const fld=(id:"readback"|"container"|"at",key:string,label:string,Icon:typeof Clock,extra:Record<string,string>={},cls="")=><div className={s.field}>
    <label className={s.label} htmlFor={"ns-"+key}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in+(cls?" "+cls:"")} id={"ns-"+key} autoComplete="off" value={f[id]} aria-invalid={bad===key||undefined} onChange={e=>{setBad("");const v=e.target.value;setF(x=>({...x,[id]:id==="readback"?v.trim().toUpperCase():v}));}} {...extra}/></div>;
-  return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="collect" data-order-id={str(order.orderId)}>
+  return <Dw3Page className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="collect" data-order-id={str(order.orderId)}>
    <DrawnHead icon={TestTube} title={t.collectTitle} sub={pname(pid)+" · "+tests(order)}/>
    <section className={s.card} aria-label={pname(pid)} data-nurse-samples-banner="">
     <b className={s.who}>{pname(pid)}</b>{demo?<div className={s.g}>{demo}</div>:null}
@@ -193,12 +194,12 @@ export function NurseSamples(){
     </div>
    </form>
    {toastEl}
-  </div>;
+  </Dw3Page>;
  }
  // ---- the list ----
  const heads=[t.patient,t.tests,t.tube,t.state];
  const tubes=[...waiting.reduce((m,o)=>{const k=tubeOf(o);return k==="…"?m:m.set(k,(m.get(k)??0)+1);},new Map<string,number>())] as ChartRow[];
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="list">
+ return <Dw3Page className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="list">
   <DrawnHead icon={TestTube} title={t.title} sub={t.sub}/>
   <section className={drawnStyles.listCard} aria-label={t.title} data-nurse-samples-list="">
    {blockedEl}
@@ -235,6 +236,6 @@ export function NurseSamples(){
    <ChartCard title={t.tubesNeeded}><Bars rows={tubes} empty={t.none}/></ChartCard>
   </ChartGrid>
   {toastEl}
- </div>;
+ </Dw3Page>;
 }
 export default NurseSamples;

@@ -1,0 +1,363 @@
+/*
+ * Reception pages: what the app adds to the drawing's own sheet (styles/drawn/4-reception.css, loaded by components/drawn/Dw4). Everything the
+ * drawing draws comes from that sheet through its own class names (.cx-head, .cx-card, table.list-rows .cx-tb, .pill, .cx-tabs, .cx-kpis,
+ * .cx-chips, #cx-preview ...); only the differences are here:
+ *   - AGENTS section 6: controls 44px desktop and 48px phone, row controls 32px (48px phone), Lucide icon sizes, one layering scale, flat, focus ring;
+ *   - the 17 December 2026 deltas (dual preview .mcv, status tones .pill.crit/.info/.off, urgent row edge, home seal and glass);
+ *   - the few pieces the reception pages have that the drawing's sheet does not style (rc-*): phone frame, waiting-room screen, point
+ *     picker, identity search row, row actions.
+ * Selectors are the drawing's, under .dw-4. Tokens are the app's own (app/globals.css).
+ */
+.dw-4 .cx {
+    display: block;
+    padding: 0;
+    background: none;
+    border: 0
+}
+.dw-4 .cx-mark svg {
+    width: 24px;
+    height: 24px
+}
+.dw-4 .cx-kpi>span svg {
+    width: 21px;
+    height: 21px
+}
+.dw-4 .cx-search input {
+    min-height: 44px
+}
+.dw-4 .cx-chips button {
+    min-height: 44px
+}
+.dw-4 .cx-chips button svg {
+    width: 16px;
+    height: 16px
+}
+.dw-4 .cx-empty svg {
+    width: 34px;
+    height: 34px
+}
+.dw-4 .cx-x {
+    --control-height: 44px
+}
+.dw-4 .cx-note svg {
+    width: 18px;
+    height: 18px;
+    flex: none
+}
+.dw-4 .cx-fields label.c {
+    min-height: 44px
+}
+.dw-4 .cx-fields .in {
+    min-height: 44px
+}
+.dw-4 .cx-tabs button {
+    min-height: 44px
+}
+.dw-4 .cx-steps li {
+    padding: 4px 8px;
+    background: var(--surface-subtle)
+}
+.dw-4 .cx-steps li.done {
+    background: var(--success-bg)
+}
+.dw-4 .cx-steps li.now {
+    background: var(--navy)
+}
+.dw-4 .cx-receipt {
+    max-width: 380px;
+    border: 1px dashed var(--paper-edge)
+}
+.dw-4 .cx-charts {
+    margin: 20px 0 8px
+}
+.dw-4 .cx-homepage {
+    background: none;
+    border: 0;
+    padding: 0
+}
+.dw-4 .cx-tb td .button-primary, .dw-4 .cx-tb td .button-secondary {
+    --control-height: 32px;
+    min-height: var(--control-height)
+}
+.dw-4 .cx-tb th svg {
+    display: none
+}
+.dw-4 .cx-tb th button svg {
+    width: 14px;
+    height: 14px
+}
+.dw-4 #cx-preview {
+    z-index: var(--layer-modal)
+}
+.dw-4 #cx-preview select {
+    min-height: 44px
+}
+.dw-4 #cx-preview button {
+    min-height: 44px
+}
+.dw-4 .pv-frame {
+    display: block;
+    width: 100%;
+    min-height: 1000px;
+    border: 0;
+    background: var(--surface)
+}
+.dw-4 .in {
+    height: 44px
+}
+.dw-4 .pill svg {
+    width: 16px;
+    height: 16px
+}
+.dw-4 .pill.ok {
+    background: var(--success-bg);
+    color: var(--success)
+}
+.dw-4 .pill.warn {
+    background: var(--warning-bg);
+    color: var(--warning)
+}
+.dw-4 .pill.urg {
+    background: var(--danger-bg);
+    color: var(--danger)
+}
+.dw-4 .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: var(--surface);
+    padding: 11px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: var(--layer-toast)
+}
+.dw-4 .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0
+}
+@media (max-width:700px) {
+.dw-4 .in {
+        height: 48px
+    }
+.dw-4 .cx-search input {
+        min-height: 46px
+    }
+.dw-4 .cx-x {
+        --control-height: 48px
+    }
+.dw-4 .cx-tb td .button-primary, .dw-4 .cx-tb td .button-secondary {
+        --control-height: 48px;
+        min-height: 48px
+    }
+}
+.dw-4 .cx-three a, .dw-4 .cx-three button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    font-size: 16px;
+    width: 100%;
+    text-decoration: none
+}
+.dw-4 .mcv-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 8px auto 12px;
+    width: 100%
+}
+.dw-4 .mcv-bar button {
+    min-height: 44px;
+    min-width: 140px;
+    padding: 0 16px;
+    border: 1px solid var(--navy);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--navy);
+    font: 600 14px var(--font-ui);
+    cursor: pointer
+}
+.dw-4 .mcv-bar button[aria-pressed=true] {
+    background: var(--navy);
+    color: var(--surface)
+}
+.dw-4 .mcv {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border-drawn);
+    border-radius: 8px;
+    color: var(--paper-ink);
+    text-align: left;
+    overflow: auto
+}
+.dw-4 .mcv * {
+    box-sizing: border-box;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    transform: none !important;
+    font-family: var(--font-ui) !important;
+    font-size: 15px !important;
+    line-height: 1.45 !important
+}
+.dw-4 .mcv h1, .dw-4 .mcv h2, .dw-4 .mcv h3, .dw-4 .mcv .lh-title, .dw-4 .mcv .lh-title * {
+    font-size: 18px !important;
+    color: var(--navy) !important
+}
+.dw-4 .mcv table {
+    width: 100% !important;
+    border-collapse: collapse;
+    margin: 10px 0
+}
+.dw-4 .mcv th, .dw-4 .mcv td {
+    padding: 9px 8px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--border-drawn) !important;
+    text-align: left;
+    vertical-align: top
+}
+.dw-4 .mcv th {
+    background: var(--surface-subtle) !important;
+    color: var(--navy) !important
+}
+.dw-4 .mcv .lh-title {
+    background: var(--surface) !important;
+    border-left: 1px solid var(--navy);
+    padding: 6px 10px
+}
+.dw-4 .pv-hide {
+    position: absolute !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    margin: 0 !important
+}
+@media (max-width:700px) {
+    .dw-4 .mcv-bar button {
+        min-height: 48px
+    }
+}
+@media print {
+    .dw-4 .mcv, .dw-4 .mcv-bar {
+        display: none !important
+    }
+}
+.dw-4 .pill.crit {
+    background: var(--danger);
+    color: var(--on-danger)
+}
+.dw-4 .pill.info {
+    background: var(--info-bg);
+    color: var(--info)
+}
+.dw-4 .pill.off {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg)
+}
+.dw-4 .cx-tb tr.rurg td {
+    border-top-color: var(--danger);
+    border-bottom-color: var(--danger)
+}
+.dw-4 .cx-tb tr.rurg td:first-child {
+    border-left: 1.5px solid var(--danger)
+}
+.dw-4 .cx-tb tr.rurg td:last-child {
+    border-right-color: var(--danger)
+}
+.dw-4 .mc-glass {
+    position: relative;
+    isolation: isolate
+}
+.dw-4 .mc-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--hospital-seal) no-repeat center 190px/min(640px,72%);
+    opacity: .16;
+    pointer-events: none
+}
+.dw-4 .mc-glass .cx-card, .dw-4 .mc-glass .cx-kpi {
+    background-color: rgba(255,255,255,.55)
+}
+.dw-4 .mc-glass table td, .dw-4 .mc-glass table th {
+    background-color: transparent
+}
+@media (max-width:700px) {
+    .dw-4 .cx-tb tr.rurg {
+        border: 1.5px solid var(--danger)
+    }
+}
+@media print {
+    .dw-4 .mc-glass::before {
+        display: none
+    }
+}
+
+/* print: only a printed sheet (the app shell around the page is hidden) */
+@media print{body *{visibility:hidden!important}.dw-4 .rsheet,.dw-4 .rsheet *{visibility:visible!important}.dw-4 .rsheet{position:fixed;left:0;top:0}}
+
+/* focus: a visible 2px ring (the drawing's 1px outline is too thin for AGENTS section 6) */
+.dw-4 :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+.dw-4 .cx-tb tr[data-row]:focus-visible{outline-offset:-2px}
+
+/* links drawn as rows and buttons */
+.dw-4 a.cx-line,.dw-4 button.cx-line{width:100%;color:inherit;text-decoration:none;cursor:pointer;border-radius:0}
+.dw-4 a.cx-line:hover,.dw-4 button.cx-line:hover{background:var(--surface-hover)}
+.dw-4 .cx-line>b{display:inline-flex;align-items:center;flex:none}
+.dw-4 .button-quiet{display:inline;min-height:0;padding:0;color:var(--navy);text-decoration:underline}
+
+/* reception pieces without a drawn rule */
+.dw-4 .rc-grow{flex:1}
+.dw-4 .rc-note-act{margin-inline-start:4px;vertical-align:middle;text-decoration:none}
+.dw-4 .rc-stack{min-width:0}
+.dw-4 .rc-cols-empty{height:210px;margin-top:12px;display:flex;align-items:center;justify-content:center}
+.dw-4 .rc-row-acts{display:flex;gap:6px;flex-wrap:wrap}
+.dw-4 .rc-row-acts>a{text-decoration:none}
+.dw-4 .rc-only-poster figure:has([data-sheet="card"]),.dw-4 .rc-only-card figure:has([data-sheet="poster"]){display:none}
+.dw-4 .rc-tick{display:flex;gap:10px;align-items:center;min-height:var(--control-height);font-size:14px;font-weight:600}
+.dw-4 .rc-tick input{width:20px;height:20px}
+.dw-4 .rc-id-other{display:grid;gap:10px;margin-top:12px;max-width:640px}
+.dw-4 .rc-find{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.dw-4 .rc-find label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin:0}
+.dw-4 .rc-find input{min-height:var(--control-height);width:100%}
+.dw-4 .rc-pick-field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;min-width:0}
+.dw-4 .rc-pick{display:flex;flex-direction:column;gap:4px;max-width:360px;margin:0 auto 12px;font-size:13px;font-weight:700}
+.dw-4 .rc-pick select{min-height:var(--control-height);font:inherit;font-weight:400}
+.dw-4 .rc-phone{max-width:360px;margin:0 auto;border:8px solid var(--text);border-radius:28px;background:var(--canvas);padding:14px;box-sizing:border-box}
+.dw-4 .rc-phone .rc-phone-card{padding:0;margin:0;overflow:hidden}
+.dw-4 .rc-phone-frame{display:block;width:100%;height:560px;border:0;background:var(--surface)}
+.dw-4 .rc-screen{background:var(--navy);color:var(--on-action);border-radius:8px;padding:28px;text-align:center;print-color-adjust:exact}
+.dw-4 .rc-screen-head{font-size:22px}
+.dw-4 .rc-screen-call{font-size:clamp(34px,8vw,64px);font-weight:700}
+.dw-4 .rc-screen-where{font-size:20px}
+.dw-4 .rc-screen-next{margin-top:18px;font-size:18px}
+.dw-4 .rc-screen-earlier{margin-top:8px;font-size:15px;color:var(--sidebar-muted)}
+.dw-4 .rc-screen-links{margin-top:12px}
+.dw-4 .rc-pv-note{margin:0 auto;text-align:center;color:var(--text)}
+.dw-4 .rc-sheet-host{display:contents}
+.dw-4 .pv-paper table{border-collapse:collapse;width:100%}
+.dw-4 .pv-paper th,.dw-4 .pv-paper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+@media(max-width:767px){.dw-4 .rc-find{grid-template-columns:1fr}.dw-4 .rc-screen{padding:18px}.dw-4 .rc-phone-frame{height:520px}}
+.dw-4 .mc-glass .cx-greet,.dw-4 .mc-glass .cx-line{background-color:rgba(255,255,255,.55)}
+
+/* the drawing greys every button on hover; a disabled primary keeps its own look */
+.dw-4 .button-primary:disabled:hover{background-color:var(--action);color:var(--on-action)}
+.dw-4 .button-secondary:disabled:hover{background-color:var(--surface)}

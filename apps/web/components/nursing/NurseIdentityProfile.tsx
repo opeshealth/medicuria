@@ -23,6 +23,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {StateMessage,type StateProps} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {drawnMore} from "../dashboards/doctor/DrawnMore";
 import {GroupTabs,Pill,TodayChip,TopButtons,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
 import {PATIENT_TABS,PATIENT_TOP} from "../dashboards/doctor/pages/PatientsPage";
@@ -111,7 +112,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const lq=listQ.trim().toLocaleLowerCase(lang);
  const shown=rows.filter(r=>(chip==="all"||r.state===chip)&&(!lq||[r.field,r.value,r.source,r.stateWord].join(" ").toLocaleLowerCase(lang).includes(lq)));
  const searching=query.length>=2;
- return <div className={drawnMore.page} data-drawn-patients="identity" data-total-nurse-2="">
+ return <Dw2Page data-drawn-patients="identity" data-total-nurse-2="">
   <TopButtons items={NURSE_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<TodayChip lang={lang}/>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S03" lang={lang} label={t.tabs}/>
@@ -153,6 +154,6 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
     </section>}
    </>}
   </DrawnCard>
- </div>;
+ </Dw2Page>;
 }
 export default NurseIdentityProfile;

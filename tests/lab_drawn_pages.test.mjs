@@ -46,12 +46,12 @@ test("no made-up figure: pages without a read keep the drawn place and say so",(
  assert.match(pages+rr,/—/,"a drawn tile without a source shows a dash, never a number");
 });
 
-test("the laboratory pages style sheet: flat, drawn tokens only, every selector names a module class",()=>{
- const css=read(web+"components/lab/lab-pages.module.css").replace(/\/\*[\s\S]*?\*\//g,"");
+test("the laboratory overrides sheet (after the drawing's own, Dw6): flat, tokens only, every selector names a module class",()=>{
+ const css=read(web+"components/lab/lab-drawn-overrides.module.css").replace(/\/\*[\s\S]*?\*\//g,"");
  assert.doesNotMatch(css,/shadow|gradient|#[0-9a-fA-F]{3,6}\b/);
  for(const rule of css.replace(/@media[^{]*\{/g,"").split("}")){
   const selectors=rule.split("{")[0].trim();if(!selectors)continue;
-  for(const sel of selectors.split(","))assert.match(sel.trim(),/\.[A-Za-z]/,"pure selector: "+sel);
+  for(const sel of selectors.split(/,(?![^(]*\))/))assert.match(sel.trim(),/\.[A-Za-z]/,"pure selector: "+sel);
  }
 });
 
@@ -64,7 +64,7 @@ test("Results: the drawn chips filter on what the laboratory service returns, an
  assert.ok(text.includes('resultTabs:{validate:"To validate",release:"To release",released:"Released",critical:"Critical"}'));
  assert.ok(text.includes('resultTabs:{validate:"À valider",release:"À libérer",released:"Libérés",critical:"Critiques"}'));
  const results=pages.slice(pages.indexOf("function Results"),pages.indexOf("function Patients"));
- assert.match(results,/ExpectedResultWorklist/,"awaited follow-up sits in the drawn Results page");
+ assert.match(read(web+"components/lab/drawn/LabDrawnFrame.tsx"),/<\/Dw6>\s*\{page==="results"&&!blocked&&<section[^>]*><h3>[^<]*<\/h3>[^<]*<ExpectedResultWorklist lang=\{lang\}\/>/,"awaited follow-up sits under the drawn Results page, outside the drawing's scope (the drawing has no such list)");
  assert.match(results,/critical\/sweep/,"escalate overdue posts the sweep command");
 });
 

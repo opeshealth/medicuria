@@ -11,7 +11,7 @@ import {FileText,List,Plus,Printer,ScanLine} from "lucide-react";
 import {useLab} from "../lab-kit";
 import {DrawnTable} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
-import css from "../lab-pages.module.css";
+import {pages as css} from "../lab-classes";
 
 const WORDS={
  en:{later:"Not connected",

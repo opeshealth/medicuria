@@ -9,7 +9,7 @@ import {useState,type ReactNode} from "react";
 import {Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} from "../../print/Letterhead";
 import {docMeta,docTable,shelfLines,type DocData,type DocId} from "./prints-data";
-import css from "./pharmacy-pages.module.css";
+import {css} from "./kit";
 
 const copies=new Map<string,number>();
 const sizeOf=(paper:string)=>paper==="A4"?"A4":paper==="A5"?"A5":paper==="80mm"?"r80":"label";

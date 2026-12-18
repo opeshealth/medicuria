@@ -9,7 +9,7 @@
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
 import {s,rows,type Row} from "./lab-kit";
 import {call} from "../../lib/facility-configuration/api";
-import css from "./lab-pages.module.css";
+import {pages as css} from "./lab-classes";
 
 export const cols=(c:string)=>({"--cols":c} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */

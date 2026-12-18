@@ -18,10 +18,10 @@
 /* Drawn tabs: 6px apart, 8px above the list; each 35px, 0 16px, radius 6, 14px medium, a 1px border; the selected one navy, white, bold.
    The stethoscope and the report icons are 1.15em, 6px before the words. */
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-width:0}
-.tab{display:inline-flex;align-items:center;gap:0;height:35px;min-height:0;padding:0 16px;border:1px solid var(--border);border-radius:6px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:500;line-height:normal;white-space:nowrap;cursor:pointer}
-.tab:hover{background:var(--surface-subtle)}
-.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
-.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
+.tab.tab{display:inline-flex;align-items:center;gap:0;height:35px;min-height:0;padding:0 16px;border:1px solid var(--border);border-radius:6px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:500;line-height:normal;white-space:nowrap;cursor:pointer}
+.tab.tab:hover{background:var(--surface-subtle)}
+.tab.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
 .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .tabIcon{width:1.15em;height:1.15em;flex:none;margin-right:6px}
 .panel{display:grid;gap:0;min-width:0}

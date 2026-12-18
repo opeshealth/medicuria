@@ -10,6 +10,7 @@ import {StateMessage} from "../dashboards/kit";
 import {failure,getRequestUnits,listRequests,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TABS} from "../../lib/stock-requests/labels";
 import {LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,useDates,useStockText,type Loaded} from "./shared";
+import {StockShell} from "../stock-office/StockShell";
 
 const PER_PAGE=10;
 export const DEPT_BASE="/workforce/stock-requests";
@@ -43,7 +44,7 @@ export function StockRequestList(){
  const tabs=DEPT_TABS.filter(s=>s!=="HEAD_APPROVAL"||all.some(r=>r.status===s));
  const subUnit=unit?unitName(unit):units.state==="ok"&&units.value.length===1?units.value[0][lang]:t.allUnits;
 
- return <div className={css.page}>
+ return <StockShell>
   <PageHead icon={ClipboardList} title={t.stockRequests} sub={t.deptSub(subUnit)}>
    {units.state==="ok"&&units.value.length>1&&<label className={css.field}><span className="visually-hidden">{t.unit}</span>
     <select className={css.select} value={unit} onChange={e=>{setUnit(e.target.value);setPage(1);}} aria-label={t.unit}>
@@ -79,5 +80,5 @@ export function StockRequestList(){
     {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" className={cx("button-secondary",css.btn)} aria-current={at===i+1?"page":undefined} aria-label={t.page(i+1,pages)} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
    </>}
   </>}
- </div>;
+ </StockShell>;
 }

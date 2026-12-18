@@ -13,7 +13,7 @@ import {journalItems,toJournalEntry,netOnAccount} from "../../../lib/billing-and
 import type {JournalEntry} from "../../../lib/billing-and-cashier/journal";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {proposeForm} from "./Setup";
-import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,c,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
@@ -79,20 +79,20 @@ export function Ledger(){
   const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
   const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[x.postedAt,x.kind,x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
- const period=<div className={c["cx-period"]}><label>{w("From")}<input type="date" className="in" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>{w("To")}<input type="date" className="in" value={to} onChange={e=>setTo(e.target.value)}/></label></div>;
- const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
+ const period=<div className="cx-period"><label>{w("From")}<input type="date" className="in" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>{w("To")}<input type="date" className="in" value={to} onChange={e=>setTo(e.target.value)}/></label></div>;
+ const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className="list-rows cx-tb"><caption className="sr">{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j} data-l={w(head[j])}>{x}</td>)}</tr>)}</tbody></table>;
  let body:React.ReactNode=null;
  if(tab==="General ledger"){const a=acc||str(accounts[0]?.code);let run=0;
   const moves=entries.filter(e=>inRange(e)&&e.lines.some(l=>l.accountCode===a)).sort((x,y)=>day(x.postedAt).localeCompare(day(y.postedAt)));
   const before=entries.filter(e=>from&&day(e.postedAt)<from).reduce((s,e)=>s+netOnAccount(e,a),0);run=before;
-  body=<Card><div className={c["cx-period"]}><label>{w("Account")}<select className="in" value={a} onChange={e=>setAcc(e.target.value)}>{accOpts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select></label></div>{period}
+  body=<Card><div className="cx-period"><label>{w("Account")}<select className="in" value={a} onChange={e=>setAcc(e.target.value)}>{accOpts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select></label></div>{period}
    {grid(["Date","Entry","Journal","Label","Debit","Credit","Balance"],[["",<b key="b">{w("Brought forward")}</b>,"","","","",m(before)],...moves.map(e=>{const d=e.lines.filter(l=>l.accountCode===a).reduce((s,l)=>s+l.debitMinor,0),cr=e.lines.filter(l=>l.accountCode===a).reduce((s,l)=>s+l.creditMinor,0);run+=d-cr;
     return [day(e.postedAt),e.entryNumber||e.entryId.slice(0,8),e.journalCode,e.label,amt(d),amt(cr),m(run)];})],w("General ledger"))}
    <Line a={w("Closing balance")} b={m(run)} t/><Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void printSt("gl",w("General ledger"))}/></Row></Card>;}
  else if(tab==="Trial balance"){const rows=tb.filter(r=>cls==="All"||r.cls===cls);const S=(k:(r:typeof tb[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   const cd=S(r=>Math.max(0,r.d-r.c)),cc=S(r=>Math.max(0,r.c-r.d));
-  body=<Card>{period}<div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Trial balance")}>{["All","1","4","5","6","7"].map(k=><button key={k} type="button" aria-pressed={cls===k} onClick={()=>setCls(k)}>{k==="All"?w("All classes"):w("Class")+" "+k}</button>)}</div>
+  body=<Card>{period}<div className="cx-chips bare" role="group" aria-label={w("Trial balance")}>{["All","1","4","5","6","7"].map(k=><button key={k} type="button" aria-pressed={cls===k} onClick={()=>setCls(k)}>{k==="All"?w("All classes"):w("Class")+" "+k}</button>)}</div>
    {grid(["Account","Opening debit","Opening credit","Debit","Credit","Closing debit","Closing credit"],[...rows.map(r=>[r.code+" "+r.name,"","",amt(r.d),amt(r.c),amt(Math.max(0,r.d-r.c)),amt(Math.max(0,r.c-r.d))]),
     [<b key="t">{w("Total")}</b>,"","",m(S(r=>r.d)),m(S(r=>r.c)),m(cd),m(cc)]],w("Trial balance"))}
    {cls==="All"&&tb.length>0&&<Note tone={cd===cc?"ok":"urg"}>{cd===cc?w("Balanced"):w("Not balanced: difference")+" "+m(Math.abs(cd-cc))}</Note>}
@@ -100,7 +100,7 @@ export function Ledger(){
  else if(tab==="Journals"){const rows=entries.filter(e=>(jr==="All"||e.journalCode===jr)&&inRange(e)).reverse();
   const cols:Col<JournalEntry>[]=[{t:w("Entry"),f:e=><><b>{e.entryNumber||e.entryId.slice(0,8)}</b><small>{day(e.postedAt)}</small></>,sort:e=>day(e.postedAt)},{t:w("Journal"),f:e=>e.journalCode},{t:w("Label"),f:e=>e.label},
    {t:w("Amount"),num:true,f:e=>m(e.lines.reduce((s,l)=>s+l.debitMinor,0)),sort:e=>e.lines.reduce((s,l)=>s+l.debitMinor,0)},{t:w("By"),f:e=>str(e.postedByName??e.createdByName)||"—"}];
-  body=<><Card>{period}<div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Journals")}>{["All",...JOURNALS].map(k=><button key={k} type="button" aria-pressed={jr===k} onClick={()=>setJr(k)}>{k==="All"?w("All"):k}</button>)}</div>
+  body=<><Card>{period}<div className="cx-chips bare" role="group" aria-label={w("Journals")}>{["All",...JOURNALS].map(k=><button key={k} type="button" aria-pressed={jr===k} onClick={()=>setJr(k)}>{k==="All"?w("All"):k}</button>)}</div>
    <Actions items={[entry,opening]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Journals")} rows={rows} cols={cols} rowKey={e=>e.entryId} search={e=>e.entryNumber+" "+e.label+" "+e.lines.map(l=>l.accountCode).join(" ")} empty={w("No entry")} sel={sel} onSel={setSel}
     panel={e=>{const rev:Act={id:"rev",label:w("Reverse entry"),icon:<Undo2 aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),form:{title:w("Reverse this entry"),ok:w("Reverse entry"),info:w("A mirror entry is posted today. The original never changes."),fields:[{k:"why",label:w("Reason"),type:"area"}],run:async o=>{const r=await call("POST","ledger/journals/"+e.entryId+"/reverse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};return <><h2>{e.entryNumber||e.entryId.slice(0,8)}</h2><KV rows={[[w("Date"),day(e.postedAt)],[w("Journal"),e.journalCode],[w("Label"),e.label],[w("Reference"),e.reference||"—"]]}/>
@@ -114,7 +114,7 @@ export function Ledger(){
   body=<><Card><Actions items={[newAcc]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Chart of accounts")} rows={accounts} cols={cols} per={30} rowKey={a=>str(a.code)} search={a=>str(a.code)+" "+str(a.name)} chips={["1","4","5","6","7"].map(k=>({key:"Class "+k,label:w("Class")+" "+k}))} chipOf={a=>["Class "+str(a.code).slice(0,1)]}/></>;}
  else if(tab==="Patients, insurers, suppliers"){const rows=listOf(sub.data?.items);const sum=(k:string)=>rows.reduce((s,r)=>s+numv(r[k]),0);
-  body=<Card><div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
+  body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
    {sub.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :sub.loading&&sub.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :subKind==="INSURERS"?grid(["Payer","Allocated","Settled","Outstanding","Allocations"],[...rows.map(r=>[str(r.payerRef),m(numv(r.allocatedMinor)),m(numv(r.settledMinor)),<b key="b">{m(numv(r.outstandingMinor))}</b>,str(r.allocations)]),
@@ -236,7 +236,7 @@ export function BankReconciliation(){
  const start:Act={id:"newrec",label:w("New"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not reconcile the bank."),
   form:{title:w("Start a reconciliation"),ok:w("Close reconciliation"),info:w("A difference needs a written explanation. Once closed it cannot change."),
    onChange:(k,v)=>{if(k==="a")setAcct(v);},
-   live:v=><p className={c["cx-big"]} aria-live="polite">{w("Ticked as cleared:")} {f.money(ents.filter((_,i)=>v["l"+i]==="true").reduce((s,x)=>s+x.net,0),cur)}</p>,
+   live:v=><p className="cx-big" aria-live="polite">{w("Ticked as cleared:")} {f.money(ents.filter((_,i)=>v["l"+i]==="true").reduce((s,x)=>s+x.net,0),cur)}</p>,
    fields:[{k:"a",label:w("Account"),type:"select",options:accts.map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}))},{k:"s",label:w("Statement ending balance"),type:"money"},
     {k:"n",label:w("Explanation of any difference"),type:"area",optional:true},{k:"per",label:w("Period label"),type:"text"},
     ...ents.slice(0,40).map((x,i)=>({k:"l"+i,label:w("Cleared:")+" "+(x.e.entryNumber||x.e.entryId.slice(0,8))+" · "+x.e.label+" · "+f.money(x.net,cur),type:"check" as const,optional:true}))],

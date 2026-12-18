@@ -10,7 +10,7 @@ import {createPortal} from "react-dom";
 import {Eye,Printer} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {showTime} from "../../lib/facility-profile";
-import {cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
 import type {Lang} from "../drawn-work/DrawnWork";
 import "./imaging-drawn-print.css";
 

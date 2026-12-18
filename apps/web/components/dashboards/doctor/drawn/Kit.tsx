@@ -1,7 +1,7 @@
 "use client";
 /**
  * The doctor's drawn pages (2-doctor.html, 13 Dec 2026), built from the drawing's own helpers, one component each, in the drawing's
- * markup order so the copied CSS (drawn.module.css) applies as drawn:
+ * markup order so the drawing's sheet (styles/drawn/2-doctor.css, through Dw2) applies as drawn; drawn.module.css holds only the inline values and the AGENTS.md section 6 overrides:
  *   headW -> Head, tilesW -> Tiles, tabsW -> Tabs, card()/listW -> Card, tbl -> Table, the list toolbar -> ListBar, btn -> Btn,
  *   pill -> Pill, the progress circles -> Steps, more() -> More, the chart helpers -> Charts/Chart/Ring/Bars/Cols, side() -> Drawer,
  *   fld -> Field, acts -> Acts, toast() -> useToast, face() -> Face.
@@ -14,7 +14,12 @@ import {X} from "lucide-react";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {patientLabel,type PatientIdentity} from "../../../shared-pickers/pickers";
-import s from "./drawn.module.css";
+import {Dw2} from "../../../drawn/Dw2";
+import m from "./drawn.module.css";
+
+/** The drawing's own class names for everything its sheet styles (.f .g .sm .p .pill .tb .tab .in the g4 head); the rest are this page's module classes. */
+const s:Record<string,string>={...m,f:"f",g:"g",sm:"sm",p:"p",r:"r",pill:"pill",urg:"urg",rou:"rou",ok:"ok",warn:"warn",h2:"h2",tb:"tb",tabs:"tabs",tab:"tab",in:"in",n:"n",
+ head:"g4head",headTile:"g4tile",headText:"g4t",cardHead:m.cardHead+" g4card"};
 
 export type Lang="en"|"fr";
 export type Icon=ComponentType<SVGProps<SVGSVGElement>>;
@@ -30,8 +35,8 @@ export function useLang(asked?:Lang):Lang{const [shell]=useShellLanguage();retur
 /** A Lucide icon in the box of the drawing's Tabler glyph (1em of the text around it). */
 export function Ic({icon:I}:{icon:Icon}){return <I className={s.i} aria-hidden="true"/>;}
 
-/** The page (.page.g4). */
-export function Page({children,...rest}:{children:ReactNode}&Record<`data-${string}`,string>){return <div className={s.page} {...rest}>{children}</div>;}
+/** The page (.page.g4) inside the drawing's wrapper (.dw-2 > .cx), which loads the drawing's sheet. */
+export function Page({children,...rest}:{children:ReactNode}&Record<`data-${string}`,string>){return <Dw2 className={m.root}><div className={"page cx g4 "+m.pg} {...rest}>{children}</div></Dw2>;}
 
 /** The page buttons the drawing puts above the head card, at the right. */
 export function Links({label,children}:{label:string;children:ReactNode}){return <nav className={s.links} aria-label={label}>{children}</nav>;}
@@ -177,7 +182,7 @@ export type ChartRow={key:string;label:string;value:number;tone:"navy"|"blue"|"g
 export function Ring({rows,word,label}:{rows:readonly ChartRow[];word:string;label:string}){
  // 17 Dec: no pie or ring charts. The same rows as a short table, the total under it with its word.
  const total=rows.reduce((n,r)=>n+r.value,0),[shell]=useShellLanguage();
- return <table className={s.sum+" list-rows"} aria-label={label}>
+ return <table className={s.sum} aria-label={label}>
   <thead><tr><th scope="col">{shell==="fr"?"Libellé":"Item"}</th><th scope="col">{shell==="fr"?"Nombre":"Number"}</th></tr></thead>
   <tbody>{rows.map(r=><tr key={r.key}><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody>
   <tfoot><tr><th scope="row">{"Total · "+word}</th><td>{total}</td></tr></tfoot>

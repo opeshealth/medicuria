@@ -120,9 +120,9 @@ test("the billing homes are wired only from the finance branch of the office hom
  assert.match(src,/Cashier desk[\s\S]*Patient accounts[\s\S]*Invoices[\s\S]*Receipts & refunds[\s\S]*if\(board\.id==="finance"&&job\)/);
  // a profile with no drawn job keeps the billing board (workbench, discharge clearance) in full
  assert.match(src,/\{board\.id==="finance"&&<FinanceDischargeClearance /);assert.match(src,/<BillingWorkbench initial="S04" embed\/>/);
- // total-cashier: the homes use the drawing's own CSS (cx.module.css); cashier-home.module.css is deleted by owner order.
+ // total-cashier: the homes use the drawing's own sheet through Dw1 (cx-overrides.css holds the app's additions); cashier-home.module.css is deleted by owner order.
  assert.ok(!existsSync(path.join(dir,"cashier-home.module.css")),"the old home CSS is deleted");
- const css=readFileSync(path.join(root,"apps/web/components/billing-and-cashier/cx/cx.module.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
+ const css=readFileSync(path.join(root,"apps/web/components/billing-and-cashier/cx/cx-overrides.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|gradient|box-shadow/);
 });
 test("cashier home: next to pay is one row per patient with the drawn service chips; emergencies only when the read says so",()=>{

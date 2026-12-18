@@ -2,7 +2,7 @@
 /**
  * The stock pages added to the owner's pharmacy drawing (5-pharmacy.html, 13 December 2026, approved): the expiry list, one batch's
  * expiry page, out of stock, the stock count and the interaction list, copied block for block with the same drawn rules as the
- * prescription and drug pages (pharmacy-detail.module.css).
+ * prescription and drug pages (drawn/pharmacy-drawn-overrides.module.css).
  * Every figure is a real read under the pharmacist's own sign-in: the pharmacy service's stock, batch, movements and queue, and the
  * medication service's list of interaction-list versions. What no service gives yet keeps its drawn place and says "Not available yet":
  * prices and value at risk, supplier, return to supplier, use-first marks, the dispensing of one batch, pharmacy stock counts, and the
@@ -29,7 +29,7 @@ import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "./detail-links";
 import {Btn,Card,Kv,Note,NotYet,PHARMACY_DETAIL_TEXT,Retry,Table,Tag,Two,useRead,type PharmacyGet,type Tone} from "./PharmacyDetailPages";
-import css from "./pharmacy-detail.module.css";
+import {css} from "./drawn/dw-classes";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;

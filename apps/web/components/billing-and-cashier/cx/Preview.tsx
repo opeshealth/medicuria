@@ -24,7 +24,7 @@ import {Download,Printer,X} from "lucide-react";
 import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
 import {useOnScreenCopy} from "../../../lib/billing-and-cashier/on-screen";
 import type {PrintedDoc} from "../PrintPreview";
-import {c,cx} from "./Kit";
+import {cx} from "./Kit";
 import {useW} from "./words";
 
 const PAPERS=["A4","A4 landscape","A5","80mm"] as const;
@@ -51,24 +51,24 @@ export function Preview({doc,title,paper:p0="A4",onClose,onLanguage}:{doc:Printe
   setLangBusy(false);
   if(err)setLangErr(w("The billing service refused this")+": "+err);
  };
- return <div className={c["cx-preview"]} role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box}>
-  <div className={c["pv-bar"]}><b>{title}</b><span className={c["pv-tag"]}>{doc.docCode?doc.docCode+" · "+w("in platform"):w("in platform")}</span>
-   {pages!=null&&<span className={c["pv-tag"]}>{w("Page")} 1 / {pages}</span>}
+ return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box}>
+  <div className="pv-bar"><b>{title}</b><span className="pv-tag">{doc.docCode?doc.docCode+" · "+w("in platform"):w("in platform")}</span>
+   {pages!=null&&<span className="pv-tag">{w("Page")} 1 / {pages}</span>}
    <label>{w("Paper")}<select value={paper} onChange={e=>setPaper(e.target.value as Paper)}>{PAPERS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-   <label>{w("Language")}<select value={lang} disabled={!onLanguage||langBusy} aria-describedby={onLanguage?undefined:"cxpv-lang"} onChange={e=>void chooseLang(e.target.value as PrintLang)}><option value="bi">FR + EN</option><option value="fr">FR</option><option value="en">EN</option></select>{!onLanguage&&<span id="cxpv-lang" className={c.sr}>{w("The language was chosen when the copy was made; print again in the other language from the page.")}</span>}</label>
+   <label>{w("Language")}<select value={lang} disabled={!onLanguage||langBusy} aria-describedby={onLanguage?undefined:"cxpv-lang"} onChange={e=>void chooseLang(e.target.value as PrintLang)}><option value="bi">FR + EN</option><option value="fr">FR</option><option value="en">EN</option></select>{!onLanguage&&<span id="cxpv-lang" className="sr">{w("The language was chosen when the copy was made; print again in the other language from the page.")}</span>}</label>
    <button type="button" className="button-primary" onClick={()=>frame.current?.contentWindow?.print()}><Printer aria-hidden="true"/>{w("Print")}</button>
-   <button type="button" disabled aria-describedby="cxpv-xls"><Download aria-hidden="true"/>Excel<span id="cxpv-xls" className={c.sr}>{w("Not available yet: the billing service does not export its printed copies as a spreadsheet.")}</span></button>
+   <button type="button" disabled aria-describedby="cxpv-xls"><Download aria-hidden="true"/>Excel<span id="cxpv-xls" className="sr">{w("Not available yet: the billing service does not export its printed copies as a spreadsheet.")}</span></button>
    <button type="button" onClick={onClose}><X aria-hidden="true"/>{w("Close")}</button></div>
-  {langErr&&<p role="alert" className={c["pv-tag"]}>{langErr}</p>}
-  <div className={c["pv-stage"]}>
-    <div className={c["mcv-bar"]} role="group">
+  {langErr&&<p role="alert" className="pv-tag">{langErr}</p>}
+  <div className="pv-stage">
+    <div className="mcv-bar" role="group">
      <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{w("On screen")}</button>
      <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{w("Print preview")}</button>
     </div>
-    {view==="screen"&&(onScreen.failed?<p role="alert" className={c["pv-tag"]}>{w("The on-screen copy could not be read.")}</p>:onScreen.html==null?<p className={c["pv-tag"]} role="status">{w("Working…")}</p>:<div className={c.mcv} dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
+    {view==="screen"&&(onScreen.failed?<p role="alert" className="pv-tag">{w("The on-screen copy could not be read.")}</p>:onScreen.html==null?<p className="pv-tag" role="status">{w("Working…")}</p>:<div className="mcv" dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
     <article className={cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt",view==="screen"&&"pv-hide")}>
-   {doc.duplicate&&<div className={c["pv-mark"]} aria-hidden="true">DUPLICATA · DUPLICATE</div>}
-   <iframe ref={frame} key={String(doc.documentId)} title={title} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(doc.documentId))} className={c["pv-frame"]}/>
+   {doc.duplicate&&<div className="pv-mark" aria-hidden="true">DUPLICATA · DUPLICATE</div>}
+   <iframe ref={frame} key={String(doc.documentId)} title={title} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(doc.documentId))} className="pv-frame"/>
   </article></div>
  </div>;
 }

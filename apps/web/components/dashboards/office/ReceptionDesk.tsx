@@ -20,11 +20,10 @@ import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
 import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
 import {QUEUE_API} from "../../../lib/consultation/queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
-import styles from "./office.module.css";
 
 type Lang="en"|"fr";
 type Statuses=Record<string,string|undefined>|undefined;
@@ -214,68 +213,68 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const byHour=<Chart title={t.byHour} sub={t.byHourSub}>{day.kind==="ready"?<Columns rows={arrivalsByHour(list.map(a=>hourAt(a.recordedAt,timeZone)))} label={t.byHour}/>:notRead}</Chart>;
  const byHow=<Chart title={t.byHow} sub={t.byHowSub}>{day.kind==="ready"?<Donut rows={how} label={t.byHow} t={t}/>:notRead}</Chart>;
  const byPoint=<Chart title={t.byPoint} sub={t.byPointSub}>{day.kind!=="ready"?notRead:points.kind!=="ready"?<Problem text={pointsWhy} t={t}/>:<HBars rows={queueByPoint} t={t}/>}</Chart>;
- const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}><div className={styles.rxColsEmpty} data-not-available><Empty icon={PieChart} title={t.notYet}/></div></Chart>;
+ const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}><div className="rc-cols-empty" data-not-available><Empty icon={PieChart} title={t.notYet}/></div></Chart>;
  const scans=<Chart title={t.scans} sub={t.scansSub}>{day.kind==="ready"?<Donut rows={how} label={t.scans} t={t}/>:notRead}</Chart>;
  const activity=[...list].sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt)).slice(0,6);
 
  const ctx={lang,day,read,points,loaded,why,dayLine:line,dayWords:words,now:now??new Date(),timeZone,
   href:(id:string)=>id.startsWith("G-")?routes.get(id):navigable(statuses?.[id.split("-")[0]])?routes.get(id):undefined,
   appts,params:{get:(k:string)=>params?.get(k)??null},go,charts:{byHour,byHow,byPoint,byWeek}};
- if(view&&view!=="points"&&view!=="phone"&&view!=="screen")return <div className={styles.rxHome} data-reception-home data-reception-view={view}>
+ if(view&&view!=="points"&&view!=="phone"&&view!=="screen")return <Home data-reception-home data-reception-view={view}>
   <ReceptionPage key={view+(params?.get("arrival")??"")} page={view as ReceptionPageId} ctx={ctx}/>
- </div>;
+ </Home>;
  if(view==="points"){
-  return <PointsPage points={points} load={loadPoints} lang={lang} charts={<div className={styles.rxGrid2}>{byPoint}{scans}</div>}/>;
+  return <PointsPage points={points} load={loadPoints} lang={lang} charts={<div className="cx-grid2">{byPoint}{scans}</div>}/>;
  }
- if(view==="phone")return <div className={styles.rxHome} data-reception-home data-reception-view="phone">
+ if(view==="phone")return <Home data-reception-home data-reception-view="phone">
   <Head icon={Smartphone} title={t.phone} sub={t.phoneSub}/>
   <PhonePreview state={points} retry={loadPoints} lang={lang}/>
- </div>;
- if(view==="screen")return <div className={styles.rxHome} data-reception-home data-reception-view="screen">
+ </Home>;
+ if(view==="screen")return <Home data-reception-home data-reception-view="screen">
   <RoomScreen day={day} points={points} lang={lang} why={why}/>
- </div>;
+ </Home>;
 
  const take=()=>{if(toConfirm[0])go(identifyHref(toConfirm[0]));};
- return <div className={styles.rxHome+(seal.on?" "+styles.rxGlass:"")} style={seal.style} data-reception-home>
-  <div className={styles.rxTop}>
-   <header className={styles.rxGreet} data-reception-welcome>
+ return <Home className={seal.on?"mc-glass cx-homepage":undefined} style={seal.style} data-reception-home>
+  <div className="cx-top">
+   <header className="cx-greet" data-reception-welcome>
     <span>{t.welcome}</span>
     <b>{who?.name||"—"}</b>
-    <span className={styles.rxM} suppressHydrationWarning>{line}</span>
+    <span className="m" suppressHydrationWarning>{line}</span>
    </header>
-   <nav className={styles.rxThree} aria-label={t.actions} data-home-actions data-reception-actions>
+   <nav className="cx-three" aria-label={t.actions} data-home-actions data-reception-actions>
     <button type="button" className="button-primary" data-reception-next data-primary="true" disabled={!canIdentify||!toConfirm.length} onClick={take}><Play aria-hidden="true"/><span>{t.takeNext}</span></button>
     <ActionLink href={receptionViewHref("patients")} icon={Search} data="find">{t.find}</ActionLink>
     <ResumeButton label={t.resume}/>
    </nav>
   </div>
 
-  <div className={styles.rxNote+" "+styles.rxUrg} role="note" data-reception-emergency>
-   <TriangleAlert aria-hidden="true"/><span className={styles.rxGrow}>{t.emergency}</span>
+  <div className="cx-note urg" role="note" data-reception-emergency>
+   <TriangleAlert aria-hidden="true"/><span className="rc-grow">{t.emergency}</span>
    <NotYet icon={Ambulance} label={t.alertNurse} t={t} data="alert-nurse"/>
   </div>
   {/* The drawn handover note: with the inbox read answered, the drawn count (shown only when notes wait);
        until it answers, the note stays in its drawn place saying so (no count is invented). */}
    {hoCount===null?<>
-  <div className={styles.rxNote+" "+styles.rxWarn} role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
-   <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
-    :hoCount>0?<div className={styles.rxNote+" "+styles.rxWarn} role="note" data-reception-handover><Info aria-hidden="true"/>
-    <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className={"button-secondary "+styles.rxNoteAct} onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
+  <div className="cx-note warn" role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
+   <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
+    :hoCount>0?<div className="cx-note warn" role="note" data-reception-handover><Info aria-hidden="true"/>
+    <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
     :null}
-  <ul className={styles.rxKpis} aria-label={t.counts} data-reception-counts>
+  <div className="cx-kpis" role="group" aria-label={t.counts} data-reception-counts>
    <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>
    <Kpi n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} href={receptionViewHref("arrivals")}/>
    <Kpi n={3} icon={Users} label={t.inQueue} value={count(list.filter(a=>WAITING_STAGES.has(stage(a))).length)} sub={`${called} ${t.called}`} why={why} href={receptionViewHref("queue")}/>
    <Kpi n={4} icon={Calendar} label={t.apptsLeft} value={appts.phase==="ready"?appts.left:null} sub={t.today} why={apptWhy} href={receptionViewHref("appointments")}/>
    <Kpi n={5} tone="ok" icon={CheckCheck} label={t.arrivalsToday} value={count(list.filter(a=>a.state!=="CANCELLED").length)} sub={`${list.filter(a=>stage(a)==="COMPLETED").length} ${t.seen}`} why={why} href={receptionViewHref("reports")}/>
-  </ul>
+  </div>
 
-  <div className={styles.rxGrid3}>
+  <div className="cx-grid3">
    <Box title={t.desk} id="reception-desk-title" min="desk" data={{"data-reception-arrivals":day.kind}}
     acts={<Link href={receptionViewHref("arrivals")} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("arrivals"))} data-reception-desk-all><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
     {day.kind!=="ready"?<Problem text={why} retry={day.kind==="failed"?()=>void read():undefined} t={t}/>
      :atDesk.length===0?<Empty icon={CircleCheck} title={t.nobody}/>
-     :<table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.number}</th><th>{t.person}</th><th>{t.cameBy}</th><th>{t.action}</th></tr></thead>
+     :<table className="list-rows cx-tb"><thead><tr><th>{t.number}</th><th>{t.person}</th><th>{t.cameBy}</th><th>{t.action}</th></tr></thead>
       <tbody>{atDesk.slice(0,6).map(a=><tr key={a.arrivalId} data-arrival={a.arrivalId}>
        <td data-label={t.number}><b>{a.queueNumber}</b></td>
        <td data-label={t.person}><Who name={a.declaredName||"—"} sub={reason(a,lang)}/></td>
@@ -286,11 +285,11 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
         :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t}/>}</td>
       </tr>)}</tbody></table>}
    </Box>
-   <div className={styles.rxStack}>
+   <div className="rc-stack">
     <Box title={t.nextAppts} id="reception-appts-title" min="appts" data={{"data-reception-appointments":appts.phase}}
      acts={<Link href={receptionViewHref("appointments")} className="button-secondary" data-reception-action="appointments" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("appointments"))}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
      {appts.phase!=="ready"?<Problem text={apptWhy} t={t}/>
-      :appts.rows.length===0?<p className={styles.rxG}>{t.noAppts}</p>
+      :appts.rows.length===0?<p className="g">{t.noAppts}</p>
       :appts.rows.slice(0,3).map((a,k)=>{
        const pid=typeof a.patientId==="string"?a.patientId:null;
        const name=(pid&&resolvePatientName?resolvePatientName(pid):null)||"—";
@@ -302,24 +301,24 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
     <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
      acts={<Link href={receptionViewHref("points")} className="button-secondary" data-reception-action="points" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("points"))}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
      {points.kind!=="ready"?<Problem text={pointsWhy} retry={points.kind==="failed"?()=>void loadPoints():undefined} t={t}/>
-      :points.points.length===0?<p className={styles.rxG}>{t.noPoints}</p>
+      :points.points.length===0?<p className="g">{t.noPoints}</p>
       :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}
     </Box>
    </div>
   </div>
 
-  <div className={styles.rxGrid2}>{byHour}{byHow}{byPoint}{byWeek}</div>
+  <div className="cx-grid2">{byHour}{byHow}{byPoint}{byWeek}</div>
   <Box title={t.activity} id="reception-activity-title" data={{"data-reception-activity":day.kind}}>
    {day.kind!=="ready"?notRead
-    :activity.length===0?<p className={styles.rxG}>{t.nothing}</p>
-    :activity.map(a=><div key={a.arrivalId} className={styles.rxLine}><span>{`${a.declaredName||t.no+" "+a.queueNumber} ${t.arrived} (${t.no} ${a.queueNumber}, ${t[a.channel]??a.channel})`}</span><b>{showTime(a.recordedAt,{part:"time"})}</b></div>)}
+    :activity.length===0?<p className="g">{t.nothing}</p>
+    :activity.map(a=><div key={a.arrivalId} className="cx-line"><span>{`${a.declaredName||t.no+" "+a.queueNumber} ${t.arrived} (${t.no} ${a.queueNumber}, ${t[a.channel]??a.channel})`}</span><b>{showTime(a.recordedAt,{part:"time"})}</b></div>)}
   </Box>
- </div>;
+ </Home>;
 }
 
 function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:ReactNode;data?:Record<string,string>;min?:"desk"|"appts"|"points";children:ReactNode}){
- return <section className={styles.rxCard} data-min={min} aria-labelledby={id} {...data}>
-  <div className={styles.rxBetween}><h2 id={id}>{title}</h2>{acts&&<div className={styles.rxActs}>{acts}</div>}</div>
+ return <section className="cx-card" data-min={min} aria-labelledby={id} {...data}>
+  <div className="cx-row between"><h2 id={id}>{title}</h2>{acts&&<div className="cx-acts">{acts}</div>}</div>
   {children}
  </section>;
 }
@@ -346,9 +345,9 @@ function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;
 }
 function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:ReactNode;href?:string;onOpen?:()=>void}){
  const body=<><span>{title}<small>{sub}</small></span><b>{right}</b></>;
- if(href)return <Link href={href} className={styles.rxLine} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>;
- if(onOpen)return <button type="button" className={styles.rxLine} onClick={onOpen}>{body}</button>;
- return <div className={styles.rxLine}>{body}</div>;
+ if(href)return <Link href={href} className="cx-line" onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>;
+ if(onOpen)return <button type="button" className="cx-line" onClick={onOpen}>{body}</button>;
+ return <div className="cx-line">{body}</div>;
 }
 function ActionLink({href,icon:I,data,children}:{href?:string;icon:LucideIcon;data:string;children:ReactNode}){
  if(!href)return <button type="button" className="button-secondary" disabled data-reception-action={data}><I aria-hidden="true"/><span>{children}</span></button>;
@@ -356,11 +355,11 @@ function ActionLink({href,icon:I,data,children}:{href?:string;icon:LucideIcon;da
 }
 /** One count tile as drawn (kpis()): round icon, label over the number over a note. An unknown count shows "—" and why, never 0. */
 function Kpi({n,tone,icon:I,label,value,sub,why,href,onOpen}:{n:number;tone?:"ok"|"warn";icon:LucideIcon;label:string;value:number|null;sub:string;why:string;href?:string;onOpen?:()=>void}){
- const body=<><span className={styles.rxKpiIcon}><I aria-hidden="true"/></span>
-  <span className={styles.rxKpiText}><small>{label}</small><b>{value===null?"—":value}</b><small>{value===null?why:sub}</small></span></>;
- const p={className:styles.rxKpi,"data-tone":tone,"data-reception-count":n};
- return <li className={styles.rxKpiSlot}>{href?<Link href={href} {...p} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>
-  :onOpen?<button type="button" {...p} onClick={onOpen}>{body}</button>:<div {...p}>{body}</div>}</li>;
+ const body=<><span aria-hidden="true"><I/></span>
+  <div><small>{label}</small><b>{value===null?"—":value}</b><small>{value===null?why:sub}</small></div></>;
+ const p={className:"cx-kpi"+(tone?" "+tone:""),"data-tone":tone,"data-reception-count":n};
+ return <>{href?<Link href={href} {...p} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>
+  :onOpen?<button type="button" {...p} onClick={onOpen}>{body}</button>:<div {...p}>{body}</div>}</>;
 }
 
 function placeWords(t:T,place:{block?:string|null;floor?:string|null;door?:string|null}|null|undefined){
@@ -391,35 +390,35 @@ function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promi
   await load();
  }
  const off=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return <button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.denied})</span></button>;};
- if(mode&&manage)return <div className={styles.rxHome} data-reception-home data-reception-view="points">
+ if(mode&&manage)return <Home data-reception-home data-reception-view="points">
   <Head icon={QrCode} title={mode.edit?w.editPoint:w.newPoint} sub={mode.edit?(lang==="fr"?mode.edit.nameFr:mode.edit.nameEn):w.fiveSteps}
    acts={<button type="button" className="button-secondary" onClick={()=>setMode(null)}><X aria-hidden="true"/><span>{w.cancel}</span></button>}/>
   <PointWizard key={mode.edit?.pointId??"new"} point={mode.edit} points={points.kind==="ready"?points.points:[]} lang={lang} t={w} onDone={m=>{setMode(null);if(m)setSaved(m);void load();}}/>
- </div>;
+ </Home>;
  const list=points.kind==="ready"?points.points:[];
  const found=list.filter(p=>!q||[p.nameEn,p.nameFr,p.department,...(p.staff??[]).map(s=>s.displayName)].join(" ").toLowerCase().includes(q.toLowerCase()));
  const n=(c:typeof chip)=>c==="all"?found.length:found.filter(p=>p.active===(c==="open")).length;
  const shown=chip==="all"?found:found.filter(p=>p.active===(chip==="open"));
- return <div className={styles.rxHome} data-reception-home data-reception-view="points">
+ return <Home data-reception-home data-reception-view="points">
   <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={manage?<button type="button" className="button-primary" onClick={()=>{setSaved("");setMode({});}} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>
    :<button type="button" className="button-primary" disabled title={t.denied} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span><span className="visually-hidden"> ({t.denied})</span></button>}/>
   {saved&&<Note icon={Check} tone="ok" role="status">{saved}</Note>}
-  {error&&<p className={styles.rxError} role="alert">{error}</p>}
-  {points.kind!=="ready"?<section className={styles.rxCard}><Problem text={points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied} retry={points.kind==="failed"?()=>void load():undefined} t={t}/></section>
-   :<div className={styles.rxCard+" "+styles.rxList} data-reception-points-page>
-    <div className={styles.rxBar}><label className={styles.rxSearch}><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
-     <span className={styles.rxCount}>{shown.length} {t.of} {list.length}</span></div>
-    <div className={styles.rxChips}>{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
-    {shown.length===0?<div className={styles.rxEmpty}><Search aria-hidden="true"/><b>{list.length?t.noMatch:t.noPoints}</b>{list.length>0&&<span>{t.changeSearch}</span>}</div>
-     :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
+  {points.kind!=="ready"?<section className="cx-card"><Problem text={points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied} retry={points.kind==="failed"?()=>void load():undefined} t={t}/></section>
+   :<div className="cx-card cx-list" data-reception-points-page>
+    <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
+     <span className="cx-count">{shown.length} {t.of} {list.length}</span></div>
+    <div className="cx-chips">{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
+    {shown.length===0?<div className="cx-empty"><Search aria-hidden="true"/><b>{list.length?t.noMatch:t.noPoints}</b>{list.length>0&&<span>{t.changeSearch}</span>}</div>
+     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
       <tbody>{shown.map(p=>{const printable=p.active&&!!p.qrToken,why=p.qrToken?t.inactivePrint:t.noQr;
        const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
        return <tr key={p.pointId} data-point={p.pointId}>
-        <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small className={styles.rxSmall}>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
+        <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
         <td data-label={t.place}><PlaceCell point={p} t={t}/></td>
-        <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small className={styles.rxSmall}>{others.join(", ")||t.noStaff}</small></>:<Pill tone="urg">{t.noDoctor}</Pill>}</td>
+        <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="urg">{t.noDoctor}</Pill>}</td>
         <td data-label={t.state}><Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></td>
-        <td data-label={t.action}><div className={styles.rxRowActs}>
+        <td data-label={t.action}><div className="rc-row-acts">
          <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:why} onClick={()=>setPrint({point:p,sheet:"poster"})} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span>{!printable&&<span className="visually-hidden"> ({why})</span>}</button>
          <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:why} onClick={()=>setPrint({point:p,sheet:"card"})} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span>{!printable&&<span className="visually-hidden"> ({why})</span>}</button>
          {manage?<button type="button" className="button-secondary" onClick={()=>{setSaved("");setMode({edit:p});}} data-point-admin="edit"><Pencil aria-hidden="true"/><span>{t.edit}</span></button>:off(Pencil,t.edit,"edit")}
@@ -430,7 +429,7 @@ function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promi
    </div>}
   {charts}
   {print&&<PosterPreview point={print.point} sheet={print.sheet} lang={lang} onClose={()=>setPrint(null)}/>}
- </div>;
+ </Home>;
 }
 function PlaceCell({point:p,t}:{point:Point;t:T}){return <>{placeWords(t,usePointPlace(p.pointId,p.revision))||t.notSet}</>;}
 /** Poster or Door card in the drawn print preview: the point's real sheet, from its real QR code (the configured web address and the point's token). */
@@ -442,9 +441,9 @@ function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|
  const url=checkInUrl(origin??null,p.qrToken);
  const image=useMemo(()=>{if(!url)return "";const qr=qrcode(0,"M");qr.addData(url);qr.make();return qr.createDataURL(8,32);},[url]);
  return <PrintPreview title={sheet==="poster"?t.posterSheet:t.doorCard} paper={sheet==="poster"?"A4":"A5"} t={w} onClose={onClose}>
-  {origin===undefined?<p className={styles.rxG} role="status">{t.loading}</p>
-   :!url?<p className={styles.rxG} role="status">{t.noOrigin}</p>
-   :<div className={sheet==="poster"?styles.rxOnlyPoster:styles.rxOnlyCard}><PointPosters point={{...p,block:place?.block??null,floor:place?.floor??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
+  {origin===undefined?<p className="g" role="status">{t.loading}</p>
+   :!url?<p className="g" role="status">{t.noOrigin}</p>
+   :<div className={sheet==="poster"?"rc-only-poster":"rc-only-card"}><PointPosters point={{...p,block:place?.block??null,floor:place?.floor??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
  </PrintPreview>;
 }
 /** The point's waiting room screen (/queue-display?point=<id>) and its patient phone page (/check-in?point=<QR token>). */
@@ -461,11 +460,11 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
   ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
   :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
  return <tr data-point={p.pointId}>
-  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small className={styles.rxSmall}>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
+  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
   <td data-label={t.place}>{where||t.notSet}</td>
-  <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small className={styles.rxSmall}>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
+  <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
   <td data-label={t.state}><Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></td>
-  <td data-label={t.action}><div className={styles.rxRowActs}>
+  <td data-label={t.action}><div className="rc-row-acts">
    <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:p.qrToken?t.inactivePrint:t.noQr} onClick={onPrint} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span></button>
    <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:p.qrToken?t.inactivePrint:t.noQr} onClick={onPrint} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span></button>
    {adminAct(Pencil,t.edit,"edit")}
@@ -481,18 +480,18 @@ function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<vo
  const profile=useFacilityProfile() as {values?:{hospitalName?:string|null}}|undefined;
  const [pick,setPick]=useState("");
  const [shown,setShown]=useState<Lang>(lang);
- if(state.kind!=="ready")return <section className={styles.rxCard}><Problem text={state.kind==="loading"?t.loading:state.kind==="failed"?t.failed:t.denied} retry={state.kind==="failed"?()=>void retry():undefined} t={t}/></section>;
+ if(state.kind!=="ready")return <section className="cx-card"><Problem text={state.kind==="loading"?t.loading:state.kind==="failed"?t.failed:t.denied} retry={state.kind==="failed"?()=>void retry():undefined} t={t}/></section>;
  const usable=state.points.filter(p=>p.active&&pointLinks(p,shown).phone);
  const point=usable.find(p=>p.pointId===pick)??usable[0];
  const phone=point?pointLinks(point,shown).phone:null;
  const other:Lang=shown==="en"?"fr":"en";
  return <>
-  {usable.length>1&&<label className={styles.rxPick}><span>{t.pickPoint}</span><select value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
+  {usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
    {usable.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></label>}
-  <div className={styles.rxPhone} data-reception-phone>
-   <div className={styles.rxBetween}><b>{profile?.values?.hospitalName||"—"}</b>
+  <div className="rc-phone" data-reception-phone>
+   <div className="cx-row between"><b>{profile?.values?.hospitalName||"—"}</b>
     <button type="button" className="button-secondary" onClick={()=>setShown(other)} lang={other} data-reception-phone-lang><Languages aria-hidden="true"/><span>{other==="fr"?"Français":"English"}</span></button></div>
-   <section className={styles.rxCard+" "+styles.rxPhoneCard}>{phone?<iframe key={phone} className={styles.rxPhoneFrame} src={phone} title={t.phoneFrame}/>:<Empty icon={Smartphone} title={t.noPhone}/>}</section>
+   <section className="cx-card rc-phone-card">{phone?<iframe key={phone} className="rc-phone-frame" src={phone} title={t.phoneFrame}/>:<Empty icon={Smartphone} title={t.noPhone}/>}</section>
   </div>
  </>;
 }
@@ -520,12 +519,12 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
   <Head icon={Tv} title={t.screen} sub={t.screenSub} acts={<>
    <button type="button" className="button-secondary" disabled={!speakable||!called.length} title={!called.length?t.nobodyCalled:!speakable?t.notYet:undefined} onClick={play} data-reception-announce><Volume2 aria-hidden="true"/><span>{t.play}</span></button>
    <button type="button" className="button-secondary" onClick={()=>setVoice(voice==="en"?"fr":"en")} data-reception-voice><Languages aria-hidden="true"/><span>{TEXT[voice].voice}</span></button></>}/>
-  {day.kind!=="ready"?<section className={styles.rxCard}><Problem text={why} t={t}/></section>
-   :<section className={styles.rxScreen} aria-label={t.screen} aria-live="polite" data-reception-screen>
-    <div className={styles.rxScreenHead}>{t.nowCalling}</div>
+  {day.kind!=="ready"?<section className="cx-card"><Problem text={why} t={t}/></section>
+   :<section className="rc-screen" aria-label={t.screen} aria-live="polite" data-reception-screen>
+    <div className="rc-screen-head">{t.nowCalling}</div>
     {called.length?called.map(a=><CalledLine key={a.arrivalId} arrival={a} point={byId.get(a.pointId)} t={t} onDoor={d=>setDoors(x=>x[a.arrivalId]===d?x:{...x,[a.arrivalId]:d})}/>):<p>—</p>}
-    <div className={styles.rxScreenNext}>{t.nextUp}: {next.map(a=>a.queueNumber).join("  ·  ")||"—"}</div>
-    <div className={styles.rxScreenEarlier}>{t.earlier}: {earlier.map(a=>a.queueNumber).join(" · ")||"—"}</div>
+    <div className="rc-screen-next">{t.nextUp}: {next.map(a=>a.queueNumber).join("  ·  ")||"—"}</div>
+    <div className="rc-screen-earlier">{t.earlier}: {earlier.map(a=>a.queueNumber).join(" · ")||"—"}</div>
    </section>}
  </>;
 }
@@ -534,7 +533,7 @@ function CalledLine({arrival:a,point,t,onDoor}:{arrival:Arrival;point?:Point;t:T
  const door=place?.door?t.door+" "+place.door:null;
  useEffect(()=>{if(door)onDoor(door);},[door,onDoor]);
  const where=[place?.block?t.block+" "+place.block:null,place?.floor||null].filter(Boolean).join(" · ");
- return <><div className={styles.rxScreenCall}>{a.queueNumber}{door&&<> → {door}</>}</div>{where&&<div className={styles.rxScreenWhere}>{where}</div>}</>;
+ return <><div className="rc-screen-call">{a.queueNumber}{door&&<> → {door}</>}</div>{where&&<div className="rc-screen-where">{where}</div>}</>;
 }
 /** Resume, as drawn: the reception page last open in this browser session; switched off before any was opened. */
 function ResumeButton({label}:{label:string}){

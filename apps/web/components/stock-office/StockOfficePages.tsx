@@ -15,12 +15,12 @@ import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
-import {Bars,Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,glassClass,type Icon,type Lang} from "../drawn-work/DrawnWork";
+import {StockShell} from "./StockShell";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
-import colours from "./drawn-colours.module.css";
 import {useFacilityProfile} from "../../lib/facility-profile";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
@@ -41,7 +41,7 @@ const NOT_BUILT={en:"Not built yet: no service records this step.",fr:"Pas encor
 export function StockSpecRoute({page}:{page:StockSpecPage}){
  const lang=useLang();const existing=STOCK_EXISTING[page];
  const link=existing?<p className={css.line}><Link className={css.link} href={screenPath(existing)}>{(lang==="fr"?"Aujourd’hui, ce travail se fait sur : ":"Today this work is done on: ")+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>:null;
- return <SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={link}/>;
+ return <StockShell><SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={link}/></StockShell>;
 }
 
 /** Drawn Scan page: one typed/scanned code against SKU or lot (M22 office barcode read). */
@@ -53,7 +53,7 @@ export function StockScan(){
   try{const {call}=await import("../../lib/facility-configuration/api");const found=await call<ScanRow[]>("M22/stores/office/barcode?code="+encodeURIComponent(c));setRows(found);}
   catch{setRows(null);setFailed(true);}finally{setBusy(false);}};
  const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type an item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}/>
   <section className={cx(css.card,css.flush)} aria-label={fr?"Saisir un code":"Enter a code"}>
    <div className={css.bar}><label className={css.search}><ScanBarcode aria-hidden="true"/><input type="search" value={code} onChange={e=>setCode(e.target.value)}
@@ -65,8 +65,8 @@ export function StockScan(){
     :<Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Emplacement":"Bin",fr?"Disponible":"Available",fr?"Péremption":"Expiry",""]}
      rows={rows.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
       <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
-  </section>
- </div>;
+     </section>
+ </StockShell>;
 }
 
 /** Drawn Help page ("Your day"). */
@@ -74,10 +74,10 @@ export function StockHelp(){
  const lang=useLang();const fr=lang==="fr";
  const steps=fr?["Ouvrez la file des demandes. Les urgentes sont en tête.","Préparez : le lot qui périme en premier est proposé.","Servez. Le service confirme ce qui est arrivé.","Recevez les livraisons sur le bon de commande.","Comptez sans regarder les chiffres du système."]
   :["Open Request queue. Urgent ones are first.","Pick: the batch that expires first is offered.","Issue. The department confirms what arrived.","Receive deliveries against the purchase order.","Count without looking at system figures."];
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={CircleHelp} title={fr?"Aide":"Help"} sub={fr?"Magasinier":"Storekeeper"}/>
-  <Card id="stock-help-day" title={fr?"Votre journée":"Your day"}><ol>{steps.map(s=><li key={s}>{s}</li>)}</ol></Card>
- </div>;
+  <Card id="stock-help-day" title={fr?"Votre journée":"Your day"}><ol className="help">{steps.map(s=><li key={s}>{s}</li>)}</ol></Card>
+ </StockShell>;
 }
 
 // ---------------- the role homes (My work) ----------------
@@ -160,9 +160,9 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
   href:role==="storekeeper"&&i<2?stockHref("picking-queue"):role==="storekeeper"&&i===2?stockHref("receiving-queue"):role==="storekeeper"&&i===3?stockHref("reorder"):role==="storekeeper"&&i===4?stockHref("batches-and-expiry"):role==="procurement"&&i===1?stockHref("purchase-orders"):role==="procurement"&&i===2?stockHref("invoice-matching"):undefined}));
  const tabs=w.tabs[role].map((label,i)=>({key:String(i),label,count:role==="storekeeper"&&rows&&i===0?open!.length:role==="storekeeper"&&rows&&i===1?toPick!.length+toIssue!.length:undefined}));
  const list=role==="storekeeper"&&tab===0?open:role==="storekeeper"&&tab===1&&toPick&&toIssue?[...toPick,...toIssue]:undefined;
- return <div className={seal.on?colours.glass:undefined} style={seal.style}><div className={css.page} data-stock-home={role}>
+ return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <div className={css.homeTop}>
-   <div className={css.welcome}><p>{w.welcome}</p><h1>{user??""}</h1><small>{w[role]} · {today}</small></div>
+   <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w[role]} · {today}</span></div>
    {next?<Link className={cx("button-primary",css.big)} href={OFFICE_BASE+"/"+next.requestNo}><Play aria-hidden="true"/>{w.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={w.nothing}><Play aria-hidden="true"/>{w.takeNext}</button>}
    <Link className={cx("button-secondary",css.big)} href={stockHref("scan")}><Search aria-hidden="true"/>{w.find}</Link>
@@ -197,5 +197,5 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
    <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.missing+w.noActivity}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
     <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[a.at.slice(0,10),a.who,a.what]}))}/>}</Card>
   </div>
- </div></div>;
+   </div></StockShell></div>;
 }

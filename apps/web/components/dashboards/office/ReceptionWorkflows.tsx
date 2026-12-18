@@ -16,7 +16,6 @@ import {showTime} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
 import {Field,FormCard,Kv,Note,call} from "./reception-kit";
-import styles from "./office.module.css";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -84,13 +83,13 @@ function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:L
   <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={onRun} data-reception-run><I aria-hidden="true"/><span>{ok}</span></button></>;
 }
 function Sel({t,label,value,onChange,options,off,offWhy}:{t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
- return <Field label={label}><select className={styles.rxIn} value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+ return <Field label={label}><select className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
 function Text({label,value,onChange,type="text",off,offWhy}:{label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
- return <Field label={label}><input className={styles.rxIn} type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+ return <Field label={label}><input className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
 }
-function Error({text}:{text:string}){return text?<p className={styles.rxError} role="alert">{text}</p>:null;}
+function Error({text}:{text:string}){return text?<p className="cx-note urg" role="alert">{text}</p>:null;}
 
 /* ---------------- M02 helpers ---------------- */
 type Resource={id:string;resource_code?:string;status?:string};
@@ -183,7 +182,7 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
   }finally{setBusy(false);}
  }
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <div className={styles.rxPickField}><PatientPicker id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
+  <div className="rc-pick-field"><PatientPicker id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
   <Text label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
@@ -242,7 +241,7 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
  }
  void timeZone;
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <div className={styles.rxPickField}><PatientPicker id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
+  <div className="rc-pick-field"><PatientPicker id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
   <Sel t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
@@ -385,9 +384,9 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
  const [c,setC]=useState<Cand[]|null|"failed">(null);
  const [from,setFrom]=useState(""),[ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[asked,setAsked]=useState(false);
  useEffect(()=>{let live=true;setFrom("");setAsked(false);void bff<{items:Cand[]}>("registry","GET","candidates/"+patientId).then(r=>{if(live)setC(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[patientId]);
- if(c===null||c==="failed")return <p className={styles.rxG}>{c===null?"…":t.unknown}</p>;
+ if(c===null||c==="failed")return <p className="g">{c===null?"…":t.unknown}</p>;
  if(asked)return <Note tone="warn" role="status">{t.merged}</Note>;
- if(!c.length)return <p className={styles.rxG}>{t.none}</p>;
+ if(!c.length)return <p className="g">{t.none}</p>;
  async function send(){
   if(!ev){setError(t.need+t.evidence);return;}
   const ref=evidenceRef(ev,no);if(!ref||!evidence.test(ref)){setError(t.badEvidence);return;}
@@ -399,7 +398,7 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
   if(!r.ok){setError(r.status===403?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown+" ("+r.error+")");return;}
   setAsked(true);
  }
- return <>{c.map(x=><div key={x.patientId} className={styles.rxLine}><span>{who(x.patientId)}</span><b>
+ return <>{c.map(x=><div key={x.patientId} className="cx-line"><span>{who(x.patientId)}</span><b>
   <button type="button" className="button-secondary" aria-expanded={from===x.patientId} onClick={()=>{setFrom(from===x.patientId?"":x.patientId);setError("");}} data-reception-merge><GitMerge aria-hidden="true"/><span>{t.askMerge}</span></button></b></div>)}
   {from&&<><FormCard title={t.mergeTitle} info={t.mergeInfo} data="merge" actions={<Actions t={t} ok={t.send} busy={busy} onCancel={()=>setFrom("")} onRun={()=>void send()}/>}>
    <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
@@ -409,9 +408,9 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
 }
 export function ChangeHistory({detail,t,lang}:{detail:Detail|null;t:WT;lang:Lang}){
  const h=detail?.history??[];
- if(!h.length)return <p className={styles.rxG}>{t.noChanges}</p>;
+ if(!h.length)return <p className="g">{t.noChanges}</p>;
  const word=(c:string)=>{const x=CHANGE_REASONS.find(r=>r.code===c);return x?(lang==="fr"?x.fr:x.en):c;};
- return <>{h.map(x=><div key={x.supersededRevision} className={styles.rxLine}><span>{dmy(x.supersededAt.slice(0,10))} {showTime(x.supersededAt,{part:"time"})} · {word(x.reasonCode)}</span></div>)}</>;
+ return <>{h.map(x=><div key={x.supersededRevision} className="cx-line"><span>{dmy(x.supersededAt.slice(0,10))} {showTime(x.supersededAt,{part:"time"})} · {word(x.reasonCode)}</span></div>)}</>;
 }
 
 /* ---------------- Check-in points: the drawn five steps ---------------- */
@@ -489,21 +488,21 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
    onDone(fill(point?t.savedMsg:t.createdMsg,{n:names.nameEn}));
   }finally{setBusy(false);}
  }
- const sel=(k:keyof Draft,label:string,opts:[string,string][],noneLabel?:string)=><Field label={label}><select className={styles.rxIn} value={d[k]} onChange={e=>set(k)(e.target.value)}>
+ const sel=(k:keyof Draft,label:string,opts:[string,string][],noneLabel?:string)=><Field label={label}><select className="in" value={d[k]} onChange={e=>set(k)(e.target.value)}>
   <option value="">{noneLabel??t.choose}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>;
  const body=[
-  ()=><div className={styles.rxFields}><Text label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
+  ()=><div className="cx-fields"><Text label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
    {sel("dept",t.dept+" *",W.en.depts.map((x,k)=>[x,t.depts[k]] as [string,string]))}</div>,
-  ()=><div className={styles.rxFields}>{sel("block",t.block+" *",BLOCKS.map(b=>[b,b] as [string,string]))}{sel("floor",t.floor+" *",FLOORS.map(([en,fr])=>[en,lang==="fr"?fr:en] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
-  ()=><><div className={styles.rxFields}>{sel("doc",t.doctor+" *",(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]))}{sel("nurse",t.nurse,(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]),t.noneOpt)}</div><p className={styles.rxG}>{t.onDuty}</p></>,
-  ()=><><p>{t.always}</p><label className={styles.rxTick}><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
+  ()=><div className="cx-fields">{sel("block",t.block+" *",BLOCKS.map(b=>[b,b] as [string,string]))}{sel("floor",t.floor+" *",FLOORS.map(([en,fr])=>[en,lang==="fr"?fr:en] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
+  ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]))}{sel("nurse",t.nurse,(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]),t.noneOpt)}</div><p className="g">{t.onDuty}</p></>,
+  ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),[t.pregnantQ,(preg?t.yes:t.no)+(changed.includes("preg")?" "+t.changed:"")]]}/>
    {point&&<Note tone="warn">{!changed.length?t.nothingChanged:changed.some(k=>k!=="doc"&&k!=="nurse"&&k!=="preg")?t.qrSame:t.qrCard}</Note>}</>];
  return <div data-reception-point-wizard>
-  <ol className={styles.rxSteps}>{t.steps.map((s,k)=><li key={s} data-now={k===step||undefined} data-done={k<step||undefined}>
+  <ol className="cx-steps">{t.steps.map((s,k)=><li key={s} data-now={k===step||undefined} data-done={k<step||undefined}>
    {point||k<step?<button type="button" className={k===step?"button-primary":"button-secondary"} onClick={()=>{setStep(k);setError("");}}>{k<step?<Check aria-hidden="true"/>:<Pencil aria-hidden="true"/>}<span>{k+1}. {s}</span></button>:<>{k+1}. {s}</>}</li>)}</ol>
-  <section className={styles.rxCard}><h2>{t.steps[step]}</h2>{body[step]()}
-   <div className={styles.rxRow+" "+styles.rxRowEnd}>
+  <section className="cx-card"><h2>{t.steps[step]}</h2>{body[step]()}
+   <div className="cx-row end">
     {step>0&&<button type="button" className="button-secondary" onClick={()=>{setStep(step-1);setError("");}}><ArrowLeft aria-hidden="true"/><span>{t.back}</span></button>}
     {step<4?<button type="button" className="button-primary" onClick={()=>{const m=check(step);if(m)setError(m);else setStep(step+1);}}><ArrowRight aria-hidden="true"/><span>{t.continue}</span></button>
      :<button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-point><Check aria-hidden="true"/><span>{point?t.saveChanges:t.create}</span></button>}
@@ -531,8 +530,8 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   return()=>{live=false;};},[view,src,language?.value]);
  useEffect(()=>{first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};addEventListener("keydown",k);return()=>removeEventListener("keydown",k);},[onClose]);
  const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();};
- return <div className={styles.rxPreview} role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
-  <div className={styles.rxPvBar}><b>{title}</b><span className={styles.rxPvTag}>{t.inPlatform}</span>
+ return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
+  <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
    <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
    <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as Lang)}><option value="fr">Français</option><option value="en">English</option></select>
     :<select disabled title={t.langOff} aria-description={t.langOff}><option>FR + EN</option></select>}</label>
@@ -540,12 +539,12 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
    {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
    <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button></div>
-  <div className={styles.rxPvStage}>
-   <div className={styles.rxMcvBar} role="group" aria-label={t.preview}>
+  <div className="pv-stage">
+   <div className="mcv-bar" role="group" aria-label={t.preview}>
     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
     <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.preview}</button></div>
-   {view==="screen"&&(copy.failed?<p role="alert" className={styles.rxPvNote}>{t.onScreenFailed}</p>:copy.html==null?<p role="status" className={styles.rxPvNote}>{t.working}</p>:<div className={styles.rxMcv} dangerouslySetInnerHTML={{__html:copy.html}}/>)}
-   <article ref={paperEl} className={styles.rxPvPaper+(view==="screen"?" "+styles.rxPvHide:"")} data-paper={paper}>
-    {src?<iframe ref={frame} className={styles.rxPvFrame} src={src} title={title}/>:children}</article></div>
+   {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<div className="mcv" dangerouslySetInnerHTML={{__html:copy.html}}/>)}
+   <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}>
+    {src?<iframe ref={frame} className="pv-frame" src={src} title={title}/>:children}</article></div>
  </div>;
 }

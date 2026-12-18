@@ -6,7 +6,6 @@
 import type {ReactNode} from "react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {useBilling} from "../ui";
-import {c} from "./Kit";
 
 export function Brand({title,no,at}:{title:string;no:string;at:string}){
  const fp=useFacilityProfile();const v=fp.values;
@@ -18,12 +17,12 @@ export function Brand({title,no,at}:{title:string;no:string;at:string}){
  const tax=text(extra.taxNumber)??text(extra.issuerTaxId);
  const authorisation=text(extra.authorisationNumber)??text(extra.issuerAuthorisationNo);
  const ids=[tax?"NIU : "+tax:null,authorisation?(lang==="fr"?"Autorisation : ":"Licence : ")+authorisation:null].filter(Boolean).join(" ");
- return <><header className={c["cx-brand"]}>{v.sealBase64&&v.sealMediaType?<img src={`data:${v.sealMediaType};base64,${v.sealBase64}`} width={56} height={56} alt=""/>:null}
+ return <><header className="cx-brand">{v.sealBase64&&v.sealMediaType?<img src={`data:${v.sealMediaType};base64,${v.sealBase64}`} width={56} height={56} alt=""/>:null}
   <div><b>{(v.hospitalName??"").toUpperCase()}</b>{ids&&<span>{ids}</span>}{v.address&&<span>{v.address}</span>}{v.phone&&<span>{lang==="fr"?"Tél.":"Tel."} {v.phone}</span>}{v.email&&<span>{v.email}</span>}</div></header>
-  <div className={c["cx-doc"]}><b>{title}</b><span>N° {no}<br/>{at}</span></div></>;
+  <div className="cx-doc"><b>{title}</b><span>N° {no}<br/>{at}</span></div></>;
 }
 export type Item={key:string;n:ReactNode;q:ReactNode;p:ReactNode;amt:ReactNode};
 export function Items({rows}:{rows:Item[]}){
- return <table className={c["cx-items"]}><thead><tr><th>Désignation · Item</th><th className={c.n}>Qté</th><th className={c.n}>P.U.</th><th className={c.n}>Montant</th></tr></thead>
-  <tbody>{rows.map(r=><tr key={r.key}><td>{r.n}</td><td className={c.n}>{r.q}</td><td className={c.n}>{r.p}</td><td className={c.n}>{r.amt}</td></tr>)}</tbody></table>;
+ return <table className="cx-items"><thead><tr><th>Désignation · Item</th><th className="n">Qté</th><th className="n">P.U.</th><th className="n">Montant</th></tr></thead>
+  <tbody>{rows.map(r=><tr key={r.key}><td>{r.n}</td><td className="n">{r.q}</td><td className="n">{r.p}</td><td className="n">{r.amt}</td></tr>)}</tbody></table>;
 }

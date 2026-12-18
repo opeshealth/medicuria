@@ -38,6 +38,7 @@ import {CriticalAlert,CriticalAlerts,StateMessage,facilityInputToIso,type Allerg
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NursePage";
+import {Dw3Page} from "./Dw3Page";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
 import css from "./nurse-medication-round.module.css";
@@ -315,7 +316,7 @@ export function NurseMedicationRound(){
   pick.state==="ok"&&codes?<select className={css.in} id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{t("chooseReason")}</option>{codes.map(c=><option key={c} value={c}>{labelOf(c)}</option>)}</select>
   :<select className={css.in} id={id} aria-describedby={id+"-h"}><option value="">{t("chooseReason")}</option></select>,pick.state==="ok"?undefined:t("policyMissing"));
 
- if(refusal)return <div className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></div>;
+ if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
  const toastLine=<div className={css.toast} role="status" aria-live="polite">{toastText}</div>;
 
  // ================= patient page =================
@@ -414,7 +415,7 @@ export function NurseMedicationRound(){
     </div>:<div className={css.row}>{btn(t("addNote"),()=>{setNote(d.doseId);setNoteForm({kind:"",reason:"",tm:""});},{icon:<Pencil aria-hidden="true"/>})}</div>}
    </>;
   };
-  return <div className={css.page} lang={lang} data-nurse-medication-round="patient">
+  return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="patient">
    <DrawnHead icon={Pill} title={t("give")} sub={`${name(cur)} · —`}>
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
@@ -435,7 +436,7 @@ export function NurseMedicationRound(){
      {done?record(d):open===d.doseId?giveForm(d):<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
     </section>;})}
    {toastLine}
-  </div>;
+  </Dw3Page>;
  }
 
  // ================= list =================
@@ -457,7 +458,7 @@ export function NurseMedicationRound(){
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  const notYet=<><span aria-hidden="true">—</span><span className="visually-hidden">{t("chipNotYet")}</span></>;
  const retry=btn(t("retry"),()=>void loadWork(),{icon:<RefreshCw aria-hidden="true"/>});
- return <div className={css.page} lang={lang} data-nurse-medication-round="list">
+ return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="list">
   <DrawnHead icon={Pill} title={t("title")} sub={work?fill(t("sub"),{n:todo.length}):undefined}>
    {urgent&&<button type="button" className={"button-primary "+headAction} onClick={()=>start(urgent.patientId,urgent.doseId)} data-m09-start-urgent=""><Play aria-hidden="true"/>{t("startUrgent")}</button>}
   </DrawnHead>
@@ -503,5 +504,5 @@ export function NurseMedicationRound(){
      <td data-action="">{btn(t("wqWitness"),()=>void witnessFromQueue(w),{primary:true,row:true,icon:<UserCheck aria-hidden="true"/>})}</td></tr>)}</tbody></table></div>}
   </section>}
   {toastLine}
- </div>;
+ </Dw3Page>;
 }

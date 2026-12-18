@@ -1,0 +1,118 @@
+/* The laboratory screens are the owner's drawing (6-laboratory.html): its scoped sheet (styles/drawn/6-laboratory.css, loaded by Dw6) draws every
+   .page, .bar, .chip, .row, .tiles, .tile, .pill, .w, .m, .in, .steps, .av, .new part. This file is imported AFTER that sheet and holds only what
+   AGENTS.md section 6 and the app's place change, each rule prefixed by .host so it out-ranks the sheet's `.dw-6 ...` rules:
+   1. Place: the drawing places .page at 199px / 104px on a 1461px canvas; in the app the shell draws the sidebar and header, so the page is in
+      the flow and as wide as the content area.
+   2. Controls: toolbar controls 44px (drawn 32px and 34px), row controls 32px, 48px on phones and touch; focus ring on every control.
+   3. The drawing's #veil, #box and #toast are ids in one canvas; here they are classes so a panel can open over a panel.
+   4. Parts the drawing does not draw: forms inside a page, the quiet "Nothing here." line, the share bars and the chart lines of the reports,
+      the white table box, the flat urgent row edge (thin and even, never a side strip; COLOURS.md).
+   Colours are the app's tokens, equal to the drawing's values. */
+.host:global(.dw-6){background:none;overflow:visible;min-width:0}
+.host:global(.dw-6) :global(.page){position:static;width:auto;height:auto;overflow:visible;padding-right:0;font-size:13px;min-width:0}
+.host :global(.page) h2{line-height:normal}
+.host:global(.dw-6) svg{width:16px;height:16px;flex:none}
+.pg{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0;color:var(--text);font-size:13px}
+
+/* Controls */
+.host :is(button,input,select,textarea,a):focus-visible{outline:3px solid var(--link);outline-offset:1px}
+.host:global(.dw-6) :global(.chip){height:44px;line-height:normal}
+.host a:global(.chip){color:inherit;text-decoration:none}
+.host:global(.dw-6) :global(.chip)[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.host:global(.dw-6) :global(.chip):disabled{cursor:default;filter:none;opacity:.55}
+.host:global(.dw-6) :global(.row) :global(.chip),.host:global(.dw-6) td :global(.chip){height:32px;margin:2px 4px 2px 0;padding:0 14px;width:auto}
+.host:global(.dw-6) :global(.rows) :global(.chip){padding:0 14px;width:auto;justify-content:flex-start}
+.host:global(.dw-6) :global(.in){height:44px;font-size:13px}
+.host:global(.dw-6) textarea:global(.in){height:auto;min-height:72px;padding:8px 10px}
+.host:global(.dw-6) :global(.bar) :global(.in){width:auto}
+.host:global(.dw-6) :global(.in).inputWide{width:300px;max-width:100%}
+.host:global(.dw-6) :global(.in).inputDate{width:150px}
+.spacer{flex:1}
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* .row: one white bordered line per record; the drawn column widths come in through --cols */
+.host:global(.dw-6) :global(.row){grid-template-columns:var(--cols,1fr);min-width:0}
+.host :global(.row)>div{min-width:0;overflow-wrap:anywhere}
+.host:global(.dw-6) :global(.row).rowUrgent{border-color:var(--danger);border-width:1.5px}
+.empty{margin:0 0 8px;color:var(--muted);font-size:13px}
+.rowEmpty{color:var(--muted)}
+.muted{color:var(--muted)}
+.foot{color:var(--muted);font-size:13px;margin:0 0 12px}
+.host :global(.tile) b{line-height:normal;font-variant-numeric:tabular-nums}
+
+/* Pills the drawing does not name: critical, and STAT as red outlined (COLOURS.md) */
+.crit{background:var(--danger);color:var(--on-danger)}
+.stat{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);font-weight:700}
+
+/* Tables: the drawing's tbl(): a white box, header 11.5px on the subtle grey, rows 32px */
+.tableBox{background:var(--surface);border:1px solid var(--border);border-radius:9px;overflow:auto;margin:0 0 14px}
+.host:global(.dw-6) table:global(.rows).table{table-layout:auto;font-size:13px}
+.host .table td{white-space:nowrap}
+
+/* A coloured note inside a page; the drawing's .w with its tone classes r, y, k, b */
+.host :global(.w)>svg{flex:none;width:16px;height:16px}
+.host :global(.w) :global(.chip){margin-left:6px}
+
+/* Inline forms inside a page (record control, machine log, counts, proposals, settings changes): the side panel's form words on a drawn page */
+.nameButton{border:0;background:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left}
+.decide{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.formBox{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin:0 0 14px}
+.formBox label.check{font-weight:400;display:flex;gap:8px;align-items:center;min-height:32px;margin:4px 0}
+.formBox :global(.in){width:100%}
+.formGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
+.host .formGrid label{margin-top:0}
+.err{color:var(--danger);font-weight:600;font-size:13px;margin:8px 0 0}
+.okNote{color:var(--success);font-weight:600;font-size:13px;margin:8px 0 0}
+.hint{color:var(--muted);font-size:12px;margin:4px 0 0}
+.secTitle{font-size:14px;font-weight:700;margin:16px 0 8px}
+.secTitle:first-child{margin-top:0}
+.shareBar{height:12px;border-radius:6px;background:var(--neutral-bg);min-width:140px}
+.shareFill{height:12px;border-radius:6px;background:var(--navy)}
+.chart{width:100%;height:auto;display:block}
+.chartLine{stroke:var(--navy);stroke-width:2;fill:none}
+.chartTarget{stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+.chartBand{stroke:var(--border-strong);stroke-width:1}
+.chartPt{fill:var(--navy)}
+.chartText{font-size:11px;fill:var(--muted)}
+.host:global(.dw-6) svg.chart{width:100%;height:auto}
+
+/* The drawing's side panel (#veil, #box) and toast (#toast) */
+.veil{position:fixed;inset:0;background:var(--overlay);z-index:var(--layer-modal)}
+.panelBox{position:absolute;right:0;top:0;bottom:0;width:580px;max-width:100%;background:var(--surface);padding:20px 26px;overflow:auto;font-size:13.5px}
+.panelBox h3{font-size:18px;margin:0 0 6px;padding-right:56px}
+.close{position:absolute;right:14px;top:12px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);cursor:pointer}
+.host .panelBox label.check{font-weight:400;display:flex;gap:8px;align-items:center;min-height:32px;margin:4px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acts button,.acts a{min-height:44px}
+.code{margin-top:10px;text-align:center}
+.code b{font:700 34px monospace;letter-spacing:-3px;display:block}
+.who{display:flex;align-items:center;gap:9px;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}
+.who small{display:block;color:var(--muted);font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 18px;border-radius:8px;font-size:13.5px;z-index:var(--layer-toast);white-space:nowrap}
+.host :global(.steps) li{list-style:none}
+
+@media(max-width:767px){
+ .host:global(.dw-6) :global(.row){grid-template-columns:minmax(0,1fr);gap:6px}
+ .host:global(.dw-6) :global(.tiles){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .host:global(.dw-6) :global(.in).inputWide,.host:global(.dw-6) :global(.in).inputDate{width:100%}
+ .panelBox{width:100%;padding:16px}
+ .close{width:48px;height:48px}
+ .host:global(.dw-6) :global(.steps){flex-wrap:wrap}
+}
+@media(max-width:767px),(pointer:coarse){
+ .host:global(.dw-6) :global(.chip),.host:global(.dw-6) :global(.row) :global(.chip),.host:global(.dw-6) td :global(.chip){height:auto;min-height:48px;white-space:normal}
+ .host:global(.dw-6) :global(.in){height:48px;font-size:16px}
+ .host .table td{height:48px}
+ .acts button,.acts a,.host .panelBox label.check,.formBox label.check{min-height:48px}
+}
+@media print{.host :global(.bar),.decide{display:none}}
+@media(forced-colors:active){.host:global(.dw-6) :global(.chip),.host:global(.dw-6) :global(.row),.host:global(.dw-6) :global(.tile),.host:global(.dw-6) :global(.pill),.tableBox{border:1px solid CanvasText}.host:global(.dw-6) :global(.chip)[aria-pressed="true"]{border:2px solid Highlight}}
+
+/* Shared parts that sit inside a drawn screen: the platform's one CriticalAlert (flat pale red banner, the same words) and the ward picker */
+.host [data-critical-alerts]{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.host [data-critical-alert]{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border:1px solid var(--danger);border-radius:8px;background:var(--danger-bg);color:var(--danger);list-style:none;font-size:13px}
+.host [data-critical-alert] strong{display:inline-flex;gap:8px;align-items:center;font-weight:700}
+.host [data-critical-alert] svg{width:18px;height:18px;flex:none}
+.pick select{width:100%;height:44px;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;background:var(--surface);font:inherit;font-size:13px}
+.pick p{color:var(--muted);font-size:12px;margin:4px 0 0}
+@media(max-width:767px),(pointer:coarse){.pick select{height:48px;font-size:16px}}

@@ -19,10 +19,11 @@ import {LAB_TEXT,type Lang} from "../lab-text";
 import {clearLabTask,takeCriticalNotification,takeLabTask,type LabTask} from "../lab-workflow";
 import {LAB_PAGE_TEXT,LAB_PAGE_ROUTES,type LabPage} from "../lab-pages-text";
 import {LabDrawnPage} from "../LabDrawnPages";
+import {ExpectedResultWorklist} from "../ExpectedResultWorklist";
 import type {LabFlowPage} from "../lab-drawn-route";
 import {CriticalPanel,OrderPanel,PatientPanel,RegisterPanel,Samples,Worklist} from "./LabFlow";
-import pages from "../lab-pages.module.css";
-import f from "./lab-flow.module.css";
+import {pages,f,drawnOverrides} from "../lab-classes";
+import {Dw6} from "../../drawn/Dw6";
 
 type Blocked=""|"off"|"setup"|"signin"|"denied";
 type Step={kind:"order";id:string}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
@@ -91,7 +92,7 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
  const [title,sub]=isFlow(page)?HEAD[lang][page]:[LAB_PAGE_TEXT[lang].title[page],LAB_PAGE_TEXT[lang].sub[page]];
  const close=()=>{setStep(null);setProblem("");};
  return <LabContext.Provider value={lab}><StepContext.Provider value={steps}>
-  <section className={f.root} lang={lang} data-lab-page={page} aria-busy={busy}>
+  <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
    <h2>{title}</h2><div className={f.sub}>{sub}</div>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
      <button type="button" className={pages.chip} onClick={()=>{setBlocked("");setChanged(n=>n+1);}}><RotateCw aria-hidden="true"/>{t.retry}</button></div>
@@ -107,6 +108,7 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
      <button type="button" className={pages.chip} onClick={()=>{ask.resolve(false);setAsk(null);}}>{lang==="fr"?"Annuler":"Cancel"}</button></div></div></div>}
    {!step&&problem&&<p className={pages.w+" "+f.wr} role="alert">{problem}</p>}
    <div aria-live="polite">{toastText&&<div className={f.toast} role="status">{toastText}</div>}</div>
-  </section>
+  </section></Dw6>
+  {page==="results"&&!blocked&&<section aria-label={LAB_PAGE_TEXT[lang].awaited}><h3>{LAB_PAGE_TEXT[lang].awaited}</h3><ExpectedResultWorklist lang={lang}/></section>}
  </StepContext.Provider></LabContext.Provider>;
 }

@@ -22,6 +22,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import styles from "./pharmacy.module.css";
 import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} from "./task-context";
 import {PharmacySettings} from "./PharmacySettings";
+import {DrawnHost} from "./drawn/dw-classes";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {dispenseInOne} from "../../lib/pharmacy/dispense-in-one.mjs";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -324,6 +325,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
+  {detail&&<DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="medicine"&&<DrugDetailPage key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
   {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
@@ -331,6 +333,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="count"&&<StockCountPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="interactions"&&<InteractionListPage lang={lang}/>}
+  </DrawnHost>}
   {num==="S01"&&!detail&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
   {num==="S03"&&!detail&&<>

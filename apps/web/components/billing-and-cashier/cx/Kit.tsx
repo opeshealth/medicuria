@@ -1,25 +1,25 @@
 "use client";
 /**
  * The drawing's own building blocks (1-cashier-billing-finance.html, <CSH> section), in React with the drawing's markup and class order,
- * so the copied CSS (cx.module.css) applies as drawn: head, kpis, list (search, chips with counts, sortable columns, pages, side panel),
+ * so the drawing's own sheet (styles/drawn/1-cashier-billing-finance.css, loaded by Dw1) applies as drawn: head, kpis, list (search, chips with counts, sortable columns, pages, side panel),
  * the one form engine every workflow uses (fields, required check, Cancel / Save), note, kv, line, badge, who, tabs and the charts.
  * Data and every command come from the pages; nothing here invents a figure.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Search,X} from "lucide-react";
-import c from "./cx.module.css";
+import {Dw1} from "../../drawn/Dw1";
+import "./cx-overrides.css";
 import {useW} from "./words";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 
-export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).map(n=>c[n as string]??n).join(" ");
-export {c};
+export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).join(" ");
 
 /** A drawn button: button-primary for the main step ("p"), button-secondary otherwise. A disabled one says why to screen readers. */
 export function Btn({label,icon,kind,onClick,disabled,reason,pressed,cls,type="button"}:{label:string;icon?:ReactNode;kind?:"p"|"";onClick?:()=>void;disabled?:boolean;reason?:string;pressed?:boolean;cls?:string;type?:"button"|"submit"}){
  const id=useRef("cxr"+Math.random().toString(36).slice(2,9)).current;
  return <button type={type} className={(kind==="p"?"button-primary":"button-secondary")+(cls?" "+cls:"")} onClick={onClick} disabled={disabled} aria-pressed={pressed} aria-describedby={disabled&&reason?id:undefined} title={disabled&&reason?reason:undefined}>
-  {icon}<span>{label}</span>{disabled&&reason&&<span id={id} className={c.sr}>{reason}</span>}</button>;
+  {icon}<span>{label}</span>{disabled&&reason&&<span id={id} className="sr">{reason}</span>}</button>;
 }
 
 /** A page shell. On a home ("My work") page the hospital seal sits behind the screen and the cards are flat glass,
@@ -28,16 +28,16 @@ export function Btn({label,icon,kind,onClick,disabled,reason,pressed,cls,type="b
 export function Page({children,home}:{children:ReactNode;home?:boolean}){
  const fp=useFacilityProfile();
  const seal=home&&fp.values.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
- return <div className={home?cx("cx","cx-homepage",seal&&"mc-glass"):c.cx} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>{children}</div>;
+ return <Dw1>{home?<div className={cx("cx-homepage",seal&&"mc-glass")} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>{children}</div>:children}</Dw1>;
 }
 
 export function Head({icon,title,sub,children}:{icon:ReactNode;title:string;sub:ReactNode;children?:ReactNode}){
- return <div className={c["cx-head"]}><div className={c["cx-title"]}><span className={c["cx-mark"]} aria-hidden="true">{icon}</span><div><h1>{title}</h1><p>{sub}</p></div></div><div className={c["cx-acts"]}>{children}</div></div>;
+ return <div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true">{icon}</span><div><h1>{title}</h1><p>{sub}</p></div></div><div className="cx-acts">{children}</div></div>;
 }
 
 export type Kpi={t:string;v:ReactNode;icon:ReactNode;tone?:"ok"|"warn"|"urg";sub?:string;go?:()=>void};
 export function Kpis({items}:{items:Kpi[]}){
- return <div className={c["cx-kpis"]}>{items.map(k=>k.go
+ return <div className="cx-kpis">{items.map(k=>k.go
   ?<button type="button" key={k.t} className={cx("cx-kpi",k.tone)} onClick={k.go}><span aria-hidden="true">{k.icon}</span><div><small>{k.t}</small><b>{k.v}</b>{k.sub!==undefined&&<small>{k.sub}</small>}</div></button>
   :<div key={k.t} className={cx("cx-kpi",k.tone)}><span aria-hidden="true">{k.icon}</span><div><small>{k.t}</small><b>{k.v}</b>{k.sub!==undefined&&<small>{k.sub}</small>}</div></div>)}</div>;
 }
@@ -45,15 +45,15 @@ export function Kpis({items}:{items:Kpi[]}){
 export function Note({tone,icon,children}:{tone?:"warn"|"urg"|"ok";icon?:ReactNode;children:ReactNode}){
  return <div className={cx("cx-note",tone)} role={tone==="urg"?"alert":undefined}>{icon??<Info aria-hidden="true"/>}<span>{children}</span></div>;
 }
-export function KV({rows}:{rows:[string,ReactNode][]}){return <dl className={c["cx-kv"]}>{rows.map(([a,b])=><FragmentKV key={a} a={a} b={b}/>)}</dl>;}
+export function KV({rows}:{rows:[string,ReactNode][]}){return <dl className="cx-kv">{rows.map(([a,b])=><FragmentKV key={a} a={a} b={b}/>)}</dl>;}
 function FragmentKV({a,b}:{a:string;b:ReactNode}){return <><dt>{a}</dt><dd>{b}</dd></>;}
 export function Line({a,b,t}:{a:ReactNode;b:ReactNode;t?:boolean}){return <div className={cx("cx-line",t&&"t")}><span>{a}</span><b>{b}</b></div>;}
-export function Amount({label,children}:{label:string;children:ReactNode}){return <div className={c["cx-amount"]}><small>{label}</small><b>{children}</b></div>;}
+export function Amount({label,children}:{label:string;children:ReactNode}){return <div className="cx-amount"><small>{label}</small><b>{children}</b></div>;}
 export function Card({title,children,narrow,cls,label}:{title?:ReactNode;children:ReactNode;narrow?:boolean;cls?:string;label?:string}){
  return <section className={cx("cx-card",narrow&&"narrow",cls)} aria-label={label}>{title!==undefined&&<h2>{title}</h2>}{children}</section>;
 }
 export function Row({children,end,between}:{children:ReactNode;end?:boolean;between?:boolean}){return <div className={cx("cx-row",end&&"end",between&&"between")}>{children}</div>;}
-export function Empty({icon,title,sub}:{icon?:ReactNode;title:string;sub?:string}){return <div className={c["cx-empty"]}>{icon??<Inbox aria-hidden="true"/>}<b>{title}</b>{sub&&<span>{sub}</span>}</div>;}
+export function Empty({icon,title,sub}:{icon?:ReactNode;title:string;sub?:string}){return <div className="cx-empty">{icon??<Inbox aria-hidden="true"/>}<b>{title}</b>{sub&&<span>{sub}</span>}</div>;}
 
 /** Drawn state words and tones. The colour comes from the canonical status word — mapped from the service's stored
  *  code by the pages (stateWord) — under COLOURS.md (17 Dec 2026), never from the displayed (translated) text:
@@ -74,13 +74,13 @@ export function Badge({s,code}:{s:string;code?:unknown}){const w=useW();
 
 export function initials(n:string){return n.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();}
 export function Who({n,sub,sq,icon}:{n:string;sub?:ReactNode;sq?:boolean;icon?:ReactNode}){
- return <div className={c["cx-who"]}><span className={cx("cx-av",sq&&"sq")} aria-hidden="true">{icon??initials(n)}</span><span><b>{n}</b>{sub!==undefined&&<small>{sub}</small>}</span></div>;
+ return <div className="cx-who"><span className={cx("cx-av",sq&&"sq")} aria-hidden="true">{icon??initials(n)}</span><span><b>{n}</b>{sub!==undefined&&<small>{sub}</small>}</span></div>;
 }
 
 export function Tabs<T extends string>({items,value,onChange,label}:{items:{key:T;label:string}[];value:T;onChange:(k:T)=>void;label:string}){
  const ref=useRef<HTMLDivElement>(null);
  const key=(e:React.KeyboardEvent,i:number)=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const n=(i+(e.key==="ArrowRight"?1:-1)+items.length)%items.length;onChange(items[n].key);ref.current?.querySelectorAll("button")[n]?.focus();};
- return <div className={c["cx-tabs"]} role="tablist" aria-label={label} ref={ref}>{items.map((t,i)=><button key={t.key} type="button" role="tab" aria-selected={value===t.key} tabIndex={value===t.key?0:-1} onKeyDown={e=>key(e,i)} onClick={()=>onChange(t.key)}>{t.label}</button>)}</div>;
+ return <div className="cx-tabs" role="tablist" aria-label={label} ref={ref}>{items.map((t,i)=><button key={t.key} type="button" role="tab" aria-selected={value===t.key} tabIndex={value===t.key?0:-1} onKeyDown={e=>key(e,i)} onClick={()=>onChange(t.key)}>{t.label}</button>)}</div>;
 }
 
 /* ---------------- the one form engine ---------------- */
@@ -101,17 +101,17 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
   try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
  const id=(k:string)=>"f_"+k;
- return <form className={c["cx-form"]} onSubmit={submit} noValidate>
+ return <form className="cx-form" onSubmit={submit} noValidate>
   <h3>{d.title}</h3>{d.info&&<Note>{d.info}</Note>}
-  <div className={c["cx-fields"]}>{d.fields.map(f=>{
+  <div className="cx-fields">{d.fields.map(f=>{
    const dis=!!f.disabled||!!d.disabled;const reason=f.disabled||d.disabled;
    const desc=dis&&reason?id(f.k)+"-why":undefined;
-   const why=desc?<span id={desc} className={c.sr}>{reason}</span>:null;
-   if(f.type==="select")return <label key={f.k} className={f.wide?c.w:undefined}>{f.label}<select id={id(f.k)} className={c.in} value={v[f.k]??""} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{why}</label>;
+   const why=desc?<span id={desc} className="sr">{reason}</span>:null;
+   if(f.type==="select")return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<select id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{why}</label>;
    if(f.type==="check")return <label key={f.k} className={cx("c","w")}><input id={id(f.k)} type="checkbox" checked={v[f.k]==="1"} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.checked?"1":"")}/>{f.label}{why}</label>;
-   if(f.type==="file")return <label key={f.k}>{f.label}<input id={id(f.k)} className={c.in} type="file" disabled={dis} aria-describedby={desc} onChange={e=>{const x=e.target.files?.[0];set(f.k,x?.name??"");if(x)f.onFile?.(x);}}/>{why}</label>;
-   if(f.type==="area")return <label key={f.k} className={c.w}>{f.label}<textarea id={id(f.k)} className={c.in} value={v[f.k]??""} disabled={dis} aria-describedby={desc} maxLength={240} onChange={e=>set(f.k,e.target.value)}/>{why}</label>;
-   return <label key={f.k} className={f.wide?c.w:undefined}>{f.label}<input id={id(f.k)} className={c.in} autoComplete="off" disabled={dis} aria-describedby={desc}
+   if(f.type==="file")return <label key={f.k}>{f.label}<input id={id(f.k)} className="in" type="file" disabled={dis} aria-describedby={desc} onChange={e=>{const x=e.target.files?.[0];set(f.k,x?.name??"");if(x)f.onFile?.(x);}}/>{why}</label>;
+   if(f.type==="area")return <label key={f.k} className="w">{f.label}<textarea id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc} maxLength={240} onChange={e=>set(f.k,e.target.value)}/>{why}</label>;
+   return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<input id={id(f.k)} className="in" autoComplete="off" disabled={dis} aria-describedby={desc}
     type={f.type==="date"?"date":f.type==="datetime"?"datetime-local":f.type==="password"?"password":"text"} inputMode={f.type==="money"?"decimal":undefined}
     value={v[f.k]??""} onChange={e=>set(f.k,e.target.value)}/>{why}</label>;})}</div>
   {d.live?.(v)}
@@ -125,7 +125,7 @@ export type Act={id:string;label:string;icon:ReactNode;kind?:"p";form?:FormDef;o
 export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undefined)[];open:string|null;setOpen:(id:string|null)=>void;onDone:(msg:string)=>void}){
  const list=items.filter(Boolean) as Act[];const cur=list.find(a=>a.id===open&&a.form);
  if(!list.length)return null;
- return <><div className={c["cx-row"]}>{list.map(a=><Btn key={a.id} label={a.label} icon={a.icon} kind={open===a.id||a.kind==="p"?"p":""} pressed={a.form?open===a.id:undefined}
+ return <><div className="cx-row">{list.map(a=><Btn key={a.id} label={a.label} icon={a.icon} kind={open===a.id||a.kind==="p"?"p":""} pressed={a.form?open===a.id:undefined}
   disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id?null:a.id);}}/>)}</div>
   {cur?.form&&<Form key={cur.id} d={cur.form} onCancel={()=>setOpen(null)} onDone={m=>{setOpen(null);onDone(m);}}/>}</>;
 }
@@ -134,7 +134,7 @@ export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undef
 export function useToast(){
  const [m,setM]=useState("");const t=useRef<ReturnType<typeof setTimeout>|null>(null);
  const show=(x:string)=>{setM(x);if(t.current)clearTimeout(t.current);t.current=setTimeout(()=>setM(""),2400);};
- const node=<div role="status" aria-live="polite" className={m?c.toast:c.sr}>{m}</div>;
+ const node=<div role="status" aria-live="polite" className={m?"toast":"sr"}>{m}</div>;
  return {show,node};
 }
 
@@ -158,15 +158,15 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const canNext=pg<pages-1||!!more?.has;
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
-  <div className={c["cx-bar"]}><label className={c["cx-search"]}><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className={c["cx-count"]}>{shown.length} {w("of")} {all}</span></div>
-  {chips&&<div className={c["cx-chips"]} role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
-  {part.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?c.n:undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
+  <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count">{shown.length} {w("of")} {all}</span></div>
+  {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
+  {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
-    {cols.map(col=><td key={col.t} className={col.num?c.n:undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
+    {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
    :<Empty title={empty||w("Nothing matches")}/>}
-  {(pages>1||more?.has)&&<div className={c["cx-pages"]}><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={pg===0} reason={w("This is the first page")} onClick={()=>setPage(pg-1)}/><span>{w("Page")} {pg+1} {w("of")} {more?.has?pages+"+":pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!canNext||!!more?.busy} reason={w("This is the last page")} onClick={next}/></div>}
+  {(pages>1||more?.has)&&<div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={pg===0} reason={w("This is the first page")} onClick={()=>setPage(pg-1)}/><span>{w("Page")} {pg+1} {w("of")} {more?.has?pages+"+":pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!canNext||!!more?.busy} reason={w("This is the last page")} onClick={next}/></div>}
  </div>
- {selected&&panel&&<aside className={cx("cx-card","cx-panel")} aria-label={label}><span className={c["cx-x"]}><Btn label={w("Close")} icon={<X aria-hidden="true"/>} onClick={()=>onSel?.(null)}/></span>{panel(selected)}</aside>}
+ {selected&&panel&&<aside className={cx("cx-card","cx-panel")} aria-label={label}><span className="cx-x"><Btn label={w("Close")} icon={<X aria-hidden="true"/>} onClick={()=>onSel?.(null)}/></span>{panel(selected)}</aside>}
  </div>;
 }
 
@@ -177,16 +177,16 @@ export function Grid2({children,insight}:{children:ReactNode;insight?:boolean}){
 export function HBars({rows,fmt,none}:{rows:[string,number][];fmt:(n:number)=>string;none:string}){
  if(!rows.length)return <p className="g" style={{color:"var(--muted)"}}>{none}</p>;
  const m=Math.max(1,...rows.map(r=>r[1]));
- return <>{rows.map(([n,v],k)=><div key={n} className={c["cx-bar2"]} role="img" aria-label={n+": "+fmt(v)}><span>{n}</span><i><b style={{width:Math.round(v/m*100)+"%",background:PALETTE[k%9]}}/></i><em>{fmt(v)}</em></div>)}</>;
+ return <>{rows.map(([n,v],k)=><div key={n} className="cx-bar2" role="img" aria-label={n+": "+fmt(v)}><span>{n}</span><i><b style={{width:Math.round(v/m*100)+"%",background:PALETTE[k%9]}}/></i><em>{fmt(v)}</em></div>)}</>;
 }
 export function Donut({rows,label,fmt,short,unit,none}:{rows:[string,number][];label:string;fmt:(n:number)=>string;short:(n:number)=>string;unit:string;none:string}){
  if(!rows.length)return <p style={{color:"var(--muted)"}}>{none}</p>;
  const t=rows.reduce((s,x)=>s+x[1],0)||1;let at=0;
  const stops=rows.slice(0,9).map(([,v],k)=>{const a=at;at+=v/t*100;return `${PALETTE[k]} ${a}% ${at}%`;}).join(",");
- return <div className={c["cx-donut"]}><div className={c.ring} style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(r=>r[0]+" "+fmt(r[1])).join(", ")}><div><b>{short(t)}</b><small>{unit}</small></div></div>
+ return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(r=>r[0]+" "+fmt(r[1])).join(", ")}><div><b>{short(t)}</b><small>{unit}</small></div></div>
   <ul>{rows.slice(0,9).map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k]}}/><span>{n}</span><b>{fmt(v)}</b><em>{Math.round(v/t*100)}%</em></li>)}</ul></div>;
 }
 export function Cols({rows,label,fmt,short,lastIsNow}:{rows:[string,number][];label:string;fmt:(n:number)=>string;short:(n:number)=>string;lastIsNow?:boolean}){
  const m=Math.max(1,...rows.map(r=>r[1]));
- return <div className={c["cx-cols"]} role="img" aria-label={label+": "+rows.map(r=>r[0]+" "+fmt(r[1])).join(", ")}>{rows.map(([n,v],k)=><div key={n} className={lastIsNow&&k===rows.length-1?c.now:undefined}><em>{v?short(v):""}</em><i><b style={{height:Math.round(v/m*100)+"%"}}/></i><span>{n}</span></div>)}</div>;
+ return <div className="cx-cols" role="img" aria-label={label+": "+rows.map(r=>r[0]+" "+fmt(r[1])).join(", ")}>{rows.map(([n,v],k)=><div key={n} className={lastIsNow&&k===rows.length-1?"now":undefined}><em>{v?short(v):""}</em><i><b style={{height:Math.round(v/m*100)+"%"}}/></i><span>{n}</span></div>)}</div>;
 }

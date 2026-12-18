@@ -69,8 +69,9 @@ test("Home returns with only the current navigable work area",()=>{
 });
 test("the sidebar contains primary work areas while existing module choices remain in the right workspace",()=>{
  const statuses=Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]));
- // Updated 2026-12-13: jobs with a drawing get exactly the drawn sidebar (tested below); this pins a designed menu without one (appointment officer).
- const rail=sidebar(render({statuses,extra:{roleProfile:"R09"}}));
+ // Updated 2026-12-13: jobs with a drawing get exactly the drawn sidebar (tested below); this pins a designed menu without one.
+ // Updated 2026-12-18: the appointment officer now has a drawing (21-records-corrections), so the communications officer stands in.
+ const rail=sidebar(render({statuses,extra:{roleProfile:"R59"}}));
  const modules=catalog.groups.flatMap(g=>g.modules.filter(m=>g.id!=="platform"||m.id==="M28")).filter(m=>m.screens.some(s=>!s.route.startsWith("/portal/")));
  assert.ok((rail.match(/<a /g)||[]).length<=8,"home plus at most seven primary areas");
  // 2026-12-08 (v2.2): the rail is the signed-in profile's menu. Its only buttons are the rail collapse toggle and the
@@ -283,10 +284,87 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // The doctor's drawing is the doctor's whole UI (owner, 13 Dec 2026: "a total swap"): no All work areas.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
  // A menu without a drawing keeps its groups and its one "Workspace" label.
- assert.deepEqual(sectionLabels(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R09"}}))),["Workspace"]);
+ // Updated 2026-12-18: the appointment officer has a drawing now (21-records-corrections); the communications officer stands in.
+ assert.deepEqual(sectionLabels(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R59"}}))),["Workspace"]);
  // Ward nursing tasks are no longer on the doctor's designed menu; they stay on the nurse's.
  const ids=role=>nav.roles[role].groups.flatMap(g=>g.ids);
  assert.ok(!ids("R01").includes("M10-S01")&&ids("R06").includes("M10-S01"));
+});
+// Added 2026-12-18 (drawings 9 to 21: HR, emergency, payroll, director, theatre, wards and maternity, administration and IT, blood bank and mortuary,
+// insurance, referrals and transport, support services and clinics, health programmes, patient portal administration, records and corrections):
+// every profile that has a drawing shows exactly that drawing's menu for its role (the "Roles and menus" table of the drawing's INTEGRATION.md), in the
+// drawn order, in English and French; a drawn item with no page yet is kept in the data and not shown. "@R31" in role-nav.json "drawn" is another profile's menu.
+const jobLike=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8")).like;
+const resolveDrawn=profile=>{let plan=nav.drawn[profile]??nav.drawn[jobLike[profile]];if(typeof plan==="string"&&plan.startsWith("@"))plan=nav.drawn[plan.slice(1)];return plan;};
+const DRAWN_9_21=[["R31","9-hr","HR officer"],["R31R","9-hr","HR officer"],["JOB-HROFFICER","9-hr","HR officer"],["R58","9-hr","Staff self-service"],
+ ["R04","10-emergency","Emergency doctor"],["R05","10-emergency","Triage nurse"],["JOB-TRIAGENURSE","10-emergency","Triage nurse"],
+ ["R32","11-payroll","Payroll officer"],["JOB-PAYROLLOFFICER","11-payroll","Payroll officer"],
+ ["R38","12-director","Hospital director"],["JOB-HOSPITALDIRECTOR","12-director","Hospital director"],
+ ["R22","13-theatre","Theatre nurse"],["JOB-THEATRENURSE","13-theatre","Theatre nurse"],["R20","13-theatre","Surgeon"],["JOB-SURGEON","13-theatre","Surgeon"],["JOB-SURGEON-2","13-theatre","Surgeon"],["R20C","13-theatre","Surgeon"],["R21","13-theatre","Anaesthetist"],["JOB-ANAESTHETIST","13-theatre","Anaesthetist"],["R20B","13-theatre","Ward manager"],["R20E","13-theatre","Ward manager"],
+ ["R07","14-wards-maternity","Ward manager"],["JOB-WARDMANAGER","14-wards-maternity","Ward manager"],["R03","14-wards-maternity","Ward doctor"],["R57","14-wards-maternity","Midwife"],["R10","14-wards-maternity","Admissions clerk"],
+ ["R39","15-administration-it","System administrator"],["R43","15-administration-it","System administrator"],["R43C","15-administration-it","System administrator"],["JOB-ACCESSADMINISTRATOR","15-administration-it","System administrator"],
+ ["R41","15-administration-it","Security and privacy officer"],["R42","15-administration-it","Security and privacy officer"],["JOB-PRIVACYANDAUDITOFFICER","15-administration-it","Security and privacy officer"],
+ ["R40","15-administration-it","Clinical content lead"],["JOB-MEDICALDIRECTOR","15-administration-it","Clinical content lead"],
+ ["R44","15-administration-it","IT engineer"],["R45","15-administration-it","IT engineer"],["R47","15-administration-it","IT engineer"],["JOB-ITADMINISTRATOR","15-administration-it","IT engineer"],["R48","15-administration-it","IT engineer"],["R60","15-administration-it","IT engineer"],
+ ["R23","16-blood-bank-mortuary","Blood bank technician"],["JOB-BLOODBANKSCIENTIST","16-blood-bank-mortuary","Blood bank technician"],["R36","16-blood-bank-mortuary","Mortuary attendant"],["JOB-MORTUARYATTENDANT","16-blood-bank-mortuary","Mortuary attendant"],
+ ["R27","17-insurance-referrals-transport","Insurance officer"],["JOB-INSURANCEOFFICER","17-insurance-referrals-transport","Insurance officer"],["R24","17-insurance-referrals-transport","Referral coordinator"],
+ ["R33","17-insurance-referrals-transport","Transport dispatcher"],["JOB-TRANSPORTOFFICER","17-insurance-referrals-transport","Transport dispatcher"],["R49","17-insurance-referrals-transport","Ambulance crew"],["JOB-DRIVERAMBULANCECREW","17-insurance-referrals-transport","Ambulance crew"],
+ ["R34","18-support-services-clinics","Dietitian"],["JOB-DIETITIAN","18-support-services-clinics","Dietitian"],["R35","18-support-services-clinics","Kitchen lead"],["JOB-KITCHENSTAFF","18-support-services-clinics","Kitchen lead"],
+ ["R30","18-support-services-clinics","Biomedical technician"],["JOB-BIOMEDICALANDFACILITIESTECHNICIAN","18-support-services-clinics","Biomedical technician"],
+ ["R02","18-support-services-clinics","Specialist doctor"],["JOB-SPECIALISTDOCTOR","18-support-services-clinics","Specialist doctor"],["JOB-SPECIALISTDOCTOR-2","18-support-services-clinics","Specialist doctor"],
+ ["R38S","18-support-services-clinics","Statistician"],["JOB-STATISTICIAN","18-support-services-clinics","Statistician"],["R38E","18-support-services-clinics","Statistician"],
+ ["R52","19-health-programmes","Clinician"],["R51","19-health-programmes","Surveillance officer"],["R53","19-health-programmes","Coverage officer"],["R54","19-health-programmes","Finance officer"],["R55","19-health-programmes","Hospital director"],
+ ["R18P","20-patient-portal-staff-phone","Administrator"],
+ ["R37","21-records-corrections","Medical records officer"],["JOB-MEDICALRECORDSOFFICER","21-records-corrections","Medical records officer"],["R09","21-records-corrections","Appointments clerk"]];
+const DRAWN_EXTRA={"15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
+ "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs"],
+ "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
+ "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
+test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",()=>{
+ const screenIds=new Set([...catalog.shared.screens.map(s=>s.id),...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id)))]);
+ const shown=item=>!!item.href||(item.ids??[]).some(id=>screenIds.has(id));
+ const tables=new Map();
+ for(const [profile,file,role] of DRAWN_9_21){
+  const plan=resolveDrawn(profile);
+  assert.ok(plan&&typeof plan==="object",profile+" has a drawn menu");
+  assert.equal(plan.set,"b",profile+": drawings 9 to 21 use the shell set b");
+  if(!tables.has(file))tables.set(file,readFileSync(path.join(root,"docs/drawings",file+".INTEGRATION.md"),"utf8").split(/\r?\n/));
+  const prefix="| "+role+" | ",row=tables.get(file).find(line=>line.startsWith(prefix));
+  assert.ok(row,file+": role "+role+" is in the drawing's menu table");
+  const drawing=row.slice(prefix.length).replace(/\s*\|\s*$/,"").replace(/ \(\d+\)/g,"");
+  // The drawing as it opens (the .html) wins over its INTEGRATION.md where they differ (INTEGRATOR-GUIDE.md): the table of 15 lacks one item the drawing has.
+  const extra=DRAWN_EXTRA[file+"|"+role]??[];
+  assert.equal([plan.home.en,...plan.sections.flatMap(s=>s.items.map(i=>i.en))].filter(label=>!extra.includes(label)).join(", "),drawing,profile+": the menu is the drawing's, in order");
+  for(const label of extra)assert.ok(plan.sections.some(s=>s.items.some(i=>i.en===label)),profile+": "+label+" is drawn");
+  assert.equal(plan.help,false,profile+": Help is a drawn item of the list");
+  for(const language of ["en","fr"]){
+   const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile}}),rail=sidebar(html);
+   assert.match(rail,new RegExp('data-role-menu="'+profile+'" data-drawn-menu'),profile);
+   assert.match(html,/<div class="shell"[^>]*data-drawn-set="b"/,profile+": the shell carries the drawn set");
+   assert.deepEqual(drawnItems(rail),plan.sections.flatMap(s=>s.items.filter(shown).map(i=>i[language])),profile+" "+language+": drawn items in the drawn order");
+   assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
+   assert.doesNotMatch(rail,/data-shell-help|class="allAreasToggle"/,profile);
+  }
+ }
+ // Items whose pages other work built open the drawn addresses; the drawn views and pages are reached by their own address.
+ const director=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R38"}}));
+ for(const view of ["approvals","money","activity","departments","staff","supplies","quality","followup","announce","delegation","reports","settings","account","notices","help"])assert.ok(director.includes('href="/workforce/analytics/director?view='+view+'"'),"director "+view);
+ const emergency=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R04"}}));
+ for(const view of ["patients","resus","obs","leaving","handover","mass","help"])assert.ok(emergency.includes('href="/workforce/emergency?view='+view+'"'),"emergency doctor "+view);
+ const triage=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R05"}}));
+ for(const view of ["arrival","patients","handover","mass","help"])assert.ok(triage.includes('href="/workforce/emergency?view='+view+'"'),"emergency triage "+view);
+ const blood=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R23"}}));
+ for(const page of ["donors-and-collection","blood-requests","transfusion-reactions","discard-register"])assert.ok(blood.includes('href="/workforce/blood-bank/'+page+'"'),"blood bank "+page);
+ assert.ok(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R03"}})).includes('href="/workforce/wards/maternity#mat-labour"'),"labour ward");
+ // A drawn item this session may not open is not shown (a menu grants nothing): without the programmes area the programme menus show only their shared items.
+ const noProgrammes=drawnItems(sidebar(render({statuses:{M37:"available"},extra:{roleProfile:"R52"}})));
+ assert.ok(!noProgrammes.includes("Fever screening"),noProgrammes.join());
+ // The shell of these drawings (12-director.theme.css header.top and nav#side): 68px bar, 254px sidebar, rows 34px, 14.5px labels, 20px icons.
+ assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar a\{[^}]*min-height:34px;padding:0 12px;gap:14px;font-size:14\.5px/);
+ assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar svg\{width:20px;height:20px\}/);
+ assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar\{padding:6px 11px 10px\}/);
+ assert.match(css,/\.shell\[data-drawn-set="b"\] \.wordmark\{[^}]*font-size:27px/);
+ assert.match(css,/\.shell\[data-drawn-set="b"\] \.search\{[^}]*max-width:470px;height:44px;margin-left:30px/);
 });
 test("top bar: lock-screen button (PIN screen lock, session-lock fallback), seal and work area, name over job title; Help at the sidebar foot",()=>{
  for(const [language,lock,title] of [["en","Lock screen","Doctor"],["fr","Verrouiller l’écran","Médecin"]]){

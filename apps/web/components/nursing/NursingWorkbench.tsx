@@ -21,6 +21,7 @@ import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,Eye,FilePen,FileText,History,Inbox,LayoutGrid,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,TriangleAlert,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,drawnStyles,listClass,listIn,matches,printButton,ofText,headAction} from "./NursePage";
+import {Dw3Page} from "./Dw3Page";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
 import {NurseNewTask} from "./NurseNewTask"; // NURSE TOTAL REPLACEMENT
@@ -473,7 +474,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <NurseWriteHandover received={received.rows??[]} onClose={message=>{setWritingHandover(false);if(message)setNotice(message);setTick(n=>n+1);window.scrollTo(0,0);}}/>
  </section>;
  // <total-nurse-3> end
- return <section className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
+ return <Dw3Page className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
   {view==="M10-S04"&&!locked&&hoTop}
   {head}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
@@ -745,5 +746,5 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {!drawnOnly&&view==="M10-S05"&&!locked&&<NursingTaskRules lang={lang}/>}
   </fieldset>
   {confirmDialog}
- </section>;
+ </Dw3Page>;
 }

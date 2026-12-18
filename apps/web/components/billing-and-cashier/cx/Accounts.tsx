@@ -12,7 +12,7 @@ import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
-import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn,c} from "./Kit";
+import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row as R} from "./data";
@@ -108,7 +108,7 @@ function AccountPanel({a,name,open,setOpen,done}:{a:R;name:string;open:string|nu
  return <>
   <Who n={name} sub={short(a.patientRef)+" · "+short(id)}/>
   <Amount label={w("Balance")}>{f.money(bal,cur)}</Amount>
-  <div className={c.rsheet}><Brand title="RELEVÉ DE COMPTE · STATEMENT" no={short(id)} at={f.day(new Date().toISOString())}/>
+  <div className="rsheet"><Brand title="RELEVÉ DE COMPTE · STATEMENT" no={short(id)} at={f.day(new Date().toISOString())}/>
    <Items rows={posted.map(x=>({key:str(x.chargeId),n:str(x.description)||str(x.chargeCode),q:str(x.quantity),p:f.bare(numv(x.quantity)?Math.round(numv(x.netMinor)/numv(x.quantity)):x.netMinor,cur),amt:f.bare(numv(x.netMinor)+numv(x.taxMinor),cur)}))}/>
    <Line a={w("Charges")} b={f.money(a.chargedMinor??d.chargedMinor,cur)} t/>
    {numv(d.insuredMinor)>0&&<Line a={w("Insurance")} b={"− "+f.money(d.insuredMinor,cur)}/>}
@@ -246,10 +246,10 @@ function InvoicePanel({i,name,open,setOpen,done}:{i:R;name:string;open:string|nu
  const lines=listOf(d.lines);
  return <>
   <Who n={name} sub={str(d.invoiceNumber)}/>
-  <div className={c.rsheet+" "+c["cx-receipt"]}><Brand title="FACTURE · INVOICE" no={str(d.invoiceNumber)||short(id)} at={f.day(d.issuedAt??d.createdAt)}/>
-   <div className={c["cx-meta"]}><span>Patient</span><b>{name}</b><span>Payeur</span><b>{numv(d.payerAllocatedMinor)>0?w("Patient and payers"):w("Patient")}</b></div>
+  <div className={"rsheet cx-receipt"}><Brand title="FACTURE · INVOICE" no={str(d.invoiceNumber)||short(id)} at={f.day(d.issuedAt??d.createdAt)}/>
+   <div className="cx-meta"><span>Patient</span><b>{name}</b><span>Payeur</span><b>{numv(d.payerAllocatedMinor)>0?w("Patient and payers"):w("Patient")}</b></div>
    <Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:str(l.quantity),p:f.bare(numv(l.quantity)?Math.round(numv(l.netMinor)/numv(l.quantity)):l.netMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>
-   <div className={c["cx-total"]}><span>TOTAL ({cur})</span><b>{f.bare(d.totalMinor,cur)}</b></div></div>
+   <div className="cx-total"><span>TOTAL ({cur})</span><b>{f.bare(d.totalMinor,cur)}</b></div></div>
   <Amount label={w("Patient")}>{f.money(d.patientDueMinor,cur)}</Amount>
   <KV rows={[[w("State"),<Badge key="s" s={st}/>],[w("Drafted by"),d.createdByMe===true?w("You"):"—"],...(openDispute?[[w("Note"),str(openDispute.reason)] as [string,string]]:[])]}/>
   {listOf(d.allocations).map(x=><Line key={str(x.allocationId)} a={str(x.payerRef)+" · "+w(stateWord(x.status))} b={f.money(x.amountMinor,cur)}/>) }
@@ -287,8 +287,8 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
    {t:w("Billed, due (4111)"),v:sum("billedDueMinor"),icon:<FileText/>,tone:"warn"},{t:w("Deposits held (4191)"),v:sum("depositsHeldMinor"),icon:<PiggyBank/>,tone:"ok"},
    {t:w("Net to collect"),v:one?f.money(debt.reduce((s,d)=>s+out(d),0),cur):"—",icon:<Coins/>,tone:"warn"}]}/>
   <Card title={w("Folios and clearance")}>
-   <div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Folios and clearance")}>{["All","Inpatients","Not cleared","Credit balance"].map(x=><button key={x} type="button" aria-pressed={chip===x} onClick={()=>setChip(x)}>{w(x)}</button>)}</div>
-   {shown.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Folios and clearance")}</caption><thead><tr>{["Patient","Not yet billed","Billed due","Deposits","Cleared",""].map(h=><th key={h} scope="col">{h?w(h):<span className={c.sr}>{w("Action")}</span>}</th>)}</tr></thead>
+   <div className={"cx-chips bare"} role="group" aria-label={w("Folios and clearance")}>{["All","Inpatients","Not cleared","Credit balance"].map(x=><button key={x} type="button" aria-pressed={chip===x} onClick={()=>setChip(x)}>{w(x)}</button>)}</div>
+   {shown.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Folios and clearance")}</caption><thead><tr>{["Patient","Not yet billed","Billed due","Deposits","Cleared",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
     <tbody>{shown.map(d=><tr key={str(d.accountId)}><td data-l={w("Patient")}><Who n={str(d.patientName)||"—"} sub={short(d.accountId)}/></td><td data-l={w("Not yet billed")}>{f.money(d.unbilledWipMinor,d.currency)}</td>
      <td data-l={w("Billed due")}>{f.money(d.billedDueMinor,d.currency)}</td><td data-l={w("Deposits")}>{f.money(d.depositsHeldMinor,d.currency)}</td><td data-l={w("Cleared")}><Badge s={d.cleared===true?"Approved":"Waiting"}/></td>
      <td>{d.isAdmitted===true&&<Btn label={w("Post +1 bed day")} icon={<Plus aria-hidden="true"/>} disabled={busy===str(d.accountId)} reason={w("Working…")} onClick={()=>void bedday(d)}/>}</td></tr>)}</tbody></table>
@@ -303,9 +303,9 @@ function ChargeExtras({rows,names}:{rows:R[];names:(id:unknown)=>string}){
  const w=useW();const f=useFmt();const unpriced=usePaged("worklists/unpriced");const un2=usePatientNames(unpriced.items.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const opt=useOptionLabel();
  const byAcct=Object.values(rows.reduce<Record<string,{a:R;sum:number}>>((m,r)=>{const k=str(r.accountId);m[k]??={a:r,sum:0};m[k].sum+=numv(r.amountMinor);return m;},{}));
  return <>
-  <Card title={w("Not yet invoiced")}>{byAcct.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Not yet invoiced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Account")}</th><th scope="col">{w("Amount")}</th></tr></thead>
+  <Card title={w("Not yet invoiced")}>{byAcct.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Not yet invoiced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Account")}</th><th scope="col">{w("Amount")}</th></tr></thead>
    <tbody>{byAcct.map(x=><tr key={str(x.a.accountId)}><td data-l={w("Patient")}><Who n={nameOf(names,x.a)}/></td><td data-l={w("Account")}>{short(x.a.accountId)}</td><td data-l={w("Amount")}>{f.money(x.sum,x.a.currency)}</td></tr>)}</tbody></table>:<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>
-  <Card title={w("Could not be priced")}>{unpriced.items.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Could not be priced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Service")}</th><th scope="col">{w("Reason")}</th></tr></thead>
+  <Card title={w("Could not be priced")}>{unpriced.items.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Could not be priced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Service")}</th><th scope="col">{w("Reason")}</th></tr></thead>
    <tbody>{unpriced.items.map(r=><tr key={str(r.sourceKind)+str(r.sourceRef)}><td data-l={w("Patient")}><Who n={nameOf(un2,r)}/></td><td data-l={w("Service")}>{str(r.sourceLabel)||opt(str(r.sourceKind))}</td><td data-l={w("Reason")}>{!r.reason?w("No approved price yet"):w("Not in the tariff")}</td></tr>)}</tbody></table>:<p style={{color:"var(--muted)"}}>{unpriced.failure?w("The billing service is not answering"):w("Nothing to show.")}</p>}</Card>
  </>;
 }

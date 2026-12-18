@@ -5,7 +5,6 @@ import type {LucideIcon} from "lucide-react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {printSheet} from "../../nursing/NursePrintSheet";
 import {PrintPreview,workflowText} from "./ReceptionWorkflows";
-import styles from "./office.module.css";
 
 /**
  * The reception drawing's printed lists and forms (arrivals register, queue ticket and list, appointment list, registration form, daily report,
@@ -42,5 +41,5 @@ export function SheetDialog({make,lang:first,paper,onClose}:{make:(lang:Lang)=>S
 export function SheetButton({label,make,lang,paper="A4",icon:I=Printer,primary,disabled}:{label:string;make:(lang:Lang)=>Sheet;lang:Lang;paper?:Paper;icon?:LucideIcon;primary?:boolean;disabled?:boolean}){
  const [open,setOpen]=useState(false);
  return <><button type="button" className={primary?"button-primary":"button-secondary"} disabled={disabled} onClick={()=>setOpen(true)} data-reception-print><I aria-hidden="true"/><span>{label}</span></button>
-  {open&&<div className={styles.rxSheetHost}><SheetDialog make={make} lang={lang} paper={paper} onClose={()=>setOpen(false)}/></div>}</>;
+  {open&&<div className="rc-sheet-host"><SheetDialog make={make} lang={lang} paper={paper} onClose={()=>setOpen(false)}/></div>}</>;
 }

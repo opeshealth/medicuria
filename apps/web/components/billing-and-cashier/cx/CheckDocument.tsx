@@ -10,7 +10,7 @@ import {Camera,CircleCheck,QrCode,ShieldCheck,TriangleAlert} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {useBillingFlow} from "../ui";
 import {normalizeVerify,parseQrPayload} from "../VerifyPanel";
-import {Actions,Badge,Card,Form,Head,KV,Note,Page,c,useToast} from "./Kit";
+import {Actions,Badge,Card,Form,Head,KV,Note,Page,useToast} from "./Kit";
 import type {Act} from "./Kit";
 import {listOf,str,useFmt,useGet} from "./data";
 import {useW} from "./words";
@@ -42,7 +42,7 @@ export function CheckDocument(){
   </Card>
   <Card narrow><Actions items={[qr]} open={open} setOpen={setOpen} onDone={toast.show}/><Note>{w("The same check is open to the public without signing in, at /verify, in English and French.")}</Note></Card>
   <Card title={w("Recent documents")}>
-   {rec.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Recent documents")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Result")}</th><th scope="col">{w("Copy")}</th><th scope="col">{w("Fingerprint (SHA-256)")}</th></tr></thead>
+   {rec.length?<table className="list-rows cx-tb"><caption className="sr">{w("Recent documents")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Result")}</th><th scope="col">{w("Copy")}</th><th scope="col">{w("Fingerprint (SHA-256)")}</th></tr></thead>
     <tbody>{rec.map(x=>{const s=RESULT[str(x!.status)]??"Genuine";const h=str(x!.sha256);return <tr key={str(x!.docNumber)+str(x!.copyNo)}><td data-l={w("Document")}>{str(x!.docNumber)}<small>{f.day(x!.issuedAt)}</small></td>
      <td data-l={w("Result")}><Badge s={s==="Genuine"?"Active":"Rejected"}/> {w(s)}</td><td data-l={w("Copy")}>{x!.duplicate?w("Copy")+" "+(x!.copyNo??""):w("Original")}</td><td data-l={w("Fingerprint (SHA-256)")}>{h?h.slice(0,4)+"…"+h.slice(-4):"—"}</td></tr>;})}</tbody></table>
     :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}

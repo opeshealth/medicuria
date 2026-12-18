@@ -16,6 +16,7 @@ import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {StockShell} from "./StockShell";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 
@@ -137,7 +138,7 @@ export function StockLivePage({page}:{page:LivePage}){
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=90;}).length,
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {problem&&<p className={css.crit} role="alert">{problem}</p>}
@@ -162,7 +163,7 @@ export function StockLivePage({page}:{page:LivePage}){
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
- </div>;
+ </StockShell>;
 }
 
 /** Count freeze (start needs a reason; ending needs another person) and the cycle-count due list. */

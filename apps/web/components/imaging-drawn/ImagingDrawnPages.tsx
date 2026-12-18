@@ -26,11 +26,11 @@ import {StateMessage} from "../dashboards/kit";
 import {carry} from "../imaging/ImagingWorkbench";
 import {useStaffNames,staffName} from "../notes/use-staff-names";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
-import colours from "../stock-office/drawn-colours.module.css";
+import {ImagingShell} from "./ImagingShell";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
-import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,drawnCss as css,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
@@ -157,8 +157,8 @@ function useWords(){
  return {lang,t:T[lang]};
 }
 /** One meaning per colour (COLOURS.md): crit solid red, urg outlined red, warn amber, ok green, info blue, rou grey. The word stays on the pill. */
-const PILL_TONE:Record<string,string>={crit:colours.critical,urg:colours.urgent,warn:colours.waiting,ok:colours.done,info:colours.info,rou:colours.idle};
-function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={cx(colours.pill,PILL_TONE[tone]??colours.info)}>{children}</span>;}
+const PILL_TONE:Record<string,"critical"|"urgent"|"waiting"|"done"|"info"|"idle">={crit:"critical",urg:"urgent",warn:"waiting",ok:"done",info:"info",rou:"idle"};
+function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pillClass(PILL_TONE[tone]??"info")}>{children}</span>;}
 function Who({o,who,lang}:{o:Ord;who:PatientIdentity|undefined;lang:Lang}){
  const t=T[lang];
  const sex=who?.sex==="female"||who?.sex==="F"?t.female:who?.sex==="male"||who?.sex==="M"?t.male:t.notRecorded;
@@ -195,7 +195,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const rows=useMemo(()=>{const r=def.rows(lists);return r&&byPriority(r);},[def,lists]);
  const identities=usePatientIdentities([...new Set((rows??[]).map(o=>o.patientId))]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sel,setSel]=useState<string|null>(null);
- if(gate!=="open")return <div className={css.page}><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const tabs=def.tabs(t);const current=tabs.find(x=>x.key===tab);
  const notYet=(k:keyof (typeof MISSING)["en"])=>t.notYet+(MISSING[lang][k]??"");
  const all=rows??[];
@@ -232,7 +232,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    :def.cols==="images"?["—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,"—"]),
   <Pill key="s" tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>,
   <span key="a" className={css.actions}>{pick??(s&&<StepButton row step={s} o={o}/>)}<GoButton row href={openHref(o)} icon={Eye} label={t.open}/></span>];};
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},...tabs.map(x=>({key:x.key,label:x.label,count:rows&&!x.unknown&&x.test?all.filter(x.test).length:undefined}))]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -251,7 +251,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    <Card id={page+"-mod"} icon={ChartColumn} title={t.byModality}><Bars label={t.byModality} data={count(rows,o=>MODALITY[lang][o.mod])}/></Card>
    <Card id={page+"-pri"} icon={ChartColumn} title={t.byPriority}><Bars label={t.byPriority} data={count(rows,o=>PRIORITY[lang][o.pri])}/></Card>
   </div>}
- </div>;
+ </ImagingShell>;
 }
 const count=<T,>(rows:T[],f:(r:T)=>string):[string,number][]=>{const m=new Map<string,number>();rows.forEach(r=>{const k=f(r);m.set(k,(m.get(k)??0)+1);});return [...m];};
 
@@ -293,11 +293,11 @@ function Schedule(){
  const waiting=lists.requests?byPriority(lists.requests.map(fromRow).filter(o=>o.st==="To schedule"||o.st==="New"||o.st==="No show")):null;
  const gridIds=[...(grid?.rooms??[]).flatMap(r=>r.bookings.flatMap(b=>b.patientId?[b.patientId]:[])),...((grid?.unbooked??[]) as Row[]).map(b=>b.patientId)];
  const identities=usePatientIdentities([...new Set([...(waiting??[]).map(o=>o.patientId),...gridIds])]);
- if(gate!=="open")return <div className={css.page}><Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const rooms=grid?.rooms??[];
  const hours=[...new Set(rooms.flatMap(r=>r.bookings.flatMap(b=>b.startsAt?[b.startsAt.slice(11,16)]:[])))].sort();
  const atHour=(room:ScheduleGrid["rooms"][number],h:string)=>room.bookings.filter(b=>b.startsAt?.slice(11,16)===h);
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/>
   <div className={css.tools}><label className={css.filter}>{t.day}<input className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label></div>
   <div className={cx(css.card,css.flush)}>
@@ -313,16 +313,16 @@ function Schedule(){
      <Pill key="p" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,<GoButton key="s" row href={screenPath("M12-S03")} onClick={()=>carry(o.id)} icon={CalendarPlus} label={t.schedule}/>]}))}/>}</Card>
    <Card id="sched-booked" title={t.bookedByMachine}>{grid===undefined?<Line>{t.loading}</Line>:grid===null?<Line>{t.retryList}</Line>:rooms.length===0?<Line>{t.nothingWaiting}</Line>:<Bars label={t.bookedByMachine} data={rooms.map(r=>[r.resourceRef,r.bookings.length])}/>}</Card>
   </div>
- </div>;
+ </ImagingShell>;
 }
 
 function NewOrder(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["new-order"];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={FilePlus} title={title} sub={sub}/>
   <Card id="how-orders" title={t.howOrdersArrive}><p>{t.howOrdersArriveText}</p>
    <GoButton primary href={screenPath("M12-S02")} icon={FilePlus} label={t.registerOrder}/></Card>
- </div>;
+ </ImagingShell>;
 }
 
 function Patients(){
@@ -332,12 +332,12 @@ function Patients(){
  const people=useMemo(()=>{if(!orders)return null;const m=new Map<string,Ord[]>();orders.forEach(o=>m.set(o.patientId,[...(m.get(o.patientId)??[]),o]));return [...m];},[orders]);
  const identities=usePatientIdentities((people??[]).map(([id])=>id));
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1);
- if(gate!=="open")return <div className={css.page}><Head variant="imaging" icon={Users} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={Users} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const sexOf=(id:string)=>{const s=identities[id]?.sex;return s==="female"||s==="F"?"F":s==="male"||s==="M"?"M":"";};
  const all=people??[];const n=q.trim().toLowerCase();
  const shown=tab==="ins"?[]:all.filter(([id])=>(tab==="all"||sexOf(id)===tab)&&(!n||[(identities[id]?.name??""),recordNumber(id)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={Users} title={title} sub={sub}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -350,7 +350,7 @@ function Patients(){
      sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identities[id]?.age??"—","—",os.length,<GoButton key="o" row href={openHref(os[0])} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
- </div>;
+ </ImagingShell>;
 }
 
 // ---------------- read-only money reads, joined to the orders (M19 through its own BFF) ----------------
@@ -392,7 +392,7 @@ function doseLines(rows:DoseRow[],patientOf:(id:string)=>string,lang:Lang,t:Imag
 function GateHead({page,lang,t,gate,onRetry,actions}:{page:ImagingPage;lang:Lang;t:ImagingText;gate:Gate;onRetry:()=>void;actions?:ReactNode}){
  if(gate==="open")return null;
  const [title,sub]=TITLES[lang][page];
- return <div className={css.page}><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub} actions={actions}/><GateMessage gate={gate} lang={lang} onRetry={onRetry}/></div>;
+ return <ImagingShell><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub} actions={actions}/><GateMessage gate={gate} lang={lang} onRetry={onRetry}/></ImagingShell>;
 }
 const unreadLine=(lang:Lang,t:ImagingText,onRetry:()=>void)=><StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={onRetry}/>;
 const pickButton=(label:string,Ic:Icon,onClick:()=>void,key="pick")=><button key={key} type="button" className={cx("button-secondary",css.rowBtn)} onClick={onClick}><Ic aria-hidden="true"/><span>{label}</span></button>;
@@ -414,7 +414,7 @@ function DoseLogPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.order,t.patient,t.exam,t.date,t.doseLabel,t.contrastAgentWord,t.orderedBy,t.action];
  const printLines=doseLines(shown,nameOf,lang,t);
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["radiation-dose-log"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le registre des doses":"Print dose register"} title={lang==="fr"?"Registre des doses":"Dose register"} head={[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord]} lines={printLines}/>}/>
   <Tabs label={t.modalityLabel} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"XR",label:t.xray,count:rows?all.filter(r=>modOf(r.modalityCode)==="XR").length:undefined},{key:"CT",label:t.ct,count:rows?all.filter(r=>modOf(r.modalityCode)==="CT").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -429,7 +429,7 @@ function DoseLogPage(){
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   {all.length>0&&<Card id="dose-by-type" icon={ChartColumn} title={t.ordersByExam}><Bars label={t.ordersByExam} data={count(all,r=>r.procedureDisplay)}/></Card>}
- </div>;
+ </ImagingShell>;
 }
 function RepeatRejectPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["repeat-and-reject"];
@@ -447,7 +447,7 @@ function RepeatRejectPage(){
  const cols=[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy,t.action];
  const printLines=shown.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}));
  const chosen=selReq||acquired?.[0]?.requestId||"";
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["repeat-and-reject"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer l'analyse":"Print analysis"} title={lang==="fr"?"Analyse des reprises et rejets":"Repeat and reject analysis"} head={[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy]} lines={printLines}/>}/>
   <Tabs label={t.modalityLabel} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"XR",label:t.xray,count:rows?all.filter(r=>modOf(r.modalityCode)==="XR").length:undefined},{key:"CT",label:t.ct,count:rows?all.filter(r=>modOf(r.modalityCode)==="CT").length:undefined},{key:"US",label:t.ultrasound,count:rows?all.filter(r=>modOf(r.modalityCode)==="US").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -470,7 +470,7 @@ function RepeatRejectPage(){
    <Card id="repeat-reason" icon={ChartColumn} title={t.byReason}><Bars label={t.byReason} data={count(all,r=>stateLabel(r.reasonCode,lang))}/></Card>
    <Card id="repeat-by" icon={ChartColumn} title={t.byRadiographer}><Bars label={t.byRadiographer} data={count(all,r=>staffName(staff,r.recordedBy,lang))}/></Card>
   </div>}
- </div>;
+ </ImagingShell>;
 }
 const machineStateTone=(s:string):"ok"|"warn"|"urg"|"rou"=>s==="IN_SERVICE"?"ok":s==="RESTRICTED"?"warn":s==="OUT_OF_SERVICE"?"urg":"rou";
 const machineStateWord=(s:string,t:ImagingText)=>s==="IN_SERVICE"?t.inService:s==="RESTRICTED"?t.restricted:s==="OUT_OF_SERVICE"?t.outOfService:stateLabel(s,"en");
@@ -485,7 +485,7 @@ function MachinesPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(m=>m.machineId===sel)??shown[0];
  const cols=[t.machineWord,t.roomLabel,t.modalityWord,t.nextService,t.stateLabel,t.action];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"IN_SERVICE",label:t.inService,count:rows?all.filter(m=>m.stateCode==="IN_SERVICE").length:undefined},{key:"RESTRICTED",label:t.restricted,count:rows?all.filter(m=>m.stateCode==="RESTRICTED").length:undefined},{key:"OUT_OF_SERVICE",label:t.outOfService,count:rows?all.filter(m=>m.stateCode==="OUT_OF_SERVICE").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -512,7 +512,7 @@ function MachinesPage(){
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
   <Card id="machine-add" icon={Monitor} title={t.addMachine}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></Card>
- </div>;
+ </ImagingShell>;
 }
 const maintTone=(s:string):"ok"|"warn"|"urg"|"rou"=>s==="FAILED"?"urg":s==="PASSED"||s==="CLOSED"?"ok":s==="OPEN"||s==="DUE"||s==="PLANNED"?"warn":"rou";
 function MaintenancePage(){
@@ -528,7 +528,7 @@ function MaintenancePage(){
  const picked=shown.find(r=>r.recordId===sel)??shown[0];
  const terminal=(r:MaintRow)=>r.stateCode==="CLOSED"||r.stateCode==="PASSED"||r.stateCode==="FAILED";
  const cols=[t.titleWord,t.machineWord,t.kindLabel,t.dueDate,t.stateLabel,t.action];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[
    {key:"all",label:t.all,count:rows?all.length:undefined},
@@ -564,7 +564,7 @@ function MaintenancePage(){
    <Card id="maint-state" icon={ChartColumn} title={t.byState}><Bars label={t.byState} data={count(all,r=>stateLabel(r.stateCode,lang))}/></Card>
    <Card id="maint-machine" icon={ChartColumn} title={t.byMachine}><Bars label={t.byMachine} data={count(all,r=>r.machineName??r.machineCode??"—")}/></Card>
   </div>}
- </div>;
+ </ImagingShell>;
 }
 function BadgesPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["staff-dose-badges"];
@@ -580,7 +580,7 @@ function BadgesPage(){
  const send=async(b:BadgeRow)=>{if(busyId)return;setBusyId(b.badgeId);setNotice("");
   const r=await post("badges/"+b.badgeId+"/send-for-reading",{});setBusyId("");
   setNotice(r.ok?t.saved:t.refused+refusalText(r.error,lang));if(r.ok)void load();};
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["staff-dose-badges"]} title={title} sub={sub}/>
   <Line>{t.badgeNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
@@ -598,7 +598,7 @@ function BadgesPage(){
   </div>
   <Card id="badge-add" icon={IdCard} title={t.enterBadge}><BadgeForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="badge-year" icon={ChartColumn} title={t.yearMsv}><Bars label={t.yearMsv} data={[...new Map(all.map(b=>[b.wearerId,[staffName(staff,b.wearerId,lang),Number(b.yearMsv)||0] as [string,number]])).values()]}/></Card>}
- </div>;
+ </ImagingShell>;
 }
 function ContrastPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["contrast-and-consumables"];
@@ -613,7 +613,7 @@ function ContrastPage(){
  const picked=shown.find(s=>s.itemId===sel)??shown[0];
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,t.lotLabel,t.stateLabel,t.action];
  const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),low(s)?t.lowStock:"OK"]}));
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={t.print} title={lang==="fr"?"Fiche de stock des produits de contraste":"Contrast stock sheet"} head={[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,t.lotLabel,t.stateLabel]} lines={printLines}/>}/>
   <Line>{t.movementNote}</Line>
   <Tabs label={t.itemKind} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"CONTRAST",label:t.contrastAgentWord,count:rows?all.filter(s=>s.kind==="CONTRAST").length:undefined},{key:"CONSUMABLE",label:t.consumableWord,count:rows?all.filter(s=>s.kind==="CONSUMABLE").length:undefined},{key:"LOW",label:t.lowStock,count:rows?all.filter(low).length:undefined}]}/>
@@ -637,7 +637,7 @@ function ContrastPage(){
   </div>
   <Card id="stock-add" icon={Droplet} title={t.addStockItem}><StockItemForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="stock-onhand" icon={ChartColumn} title={t.onHandLabel}><Bars label={t.onHandLabel} data={all.map(s=>[s.name,s.onHand])}/></Card>}
- </div>;
+ </ImagingShell>;
 }
 
 // ---------------- money: tariffs and payment/cover (read-only, from M19) ----------------
@@ -652,7 +652,7 @@ function TariffsPage(){
  const shown=(all??[]).filter(l=>(tab==="all"||(tab==="with"&&l.minor!==null)||(tab==="without"&&l.minor===null))&&(!n||[l.sourceCode,l.chargeCode,l.name].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.examCode,t.exam,t.tariffGroup,t.cashPrice,t.insurancePrice,t.action];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON.tariffs} title={title} sub={sub} actions={tariffs?<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer la liste des tarifs":"Print tariff list"} title={lang==="fr"?"Liste des tarifs":"Tariff list"} head={[t.examCode,t.exam,t.tariffGroup,t.cashPrice,t.insurancePrice]} lines={tariffLines(tariffs,lang,t)}/>:undefined}/>
   <Line>{t.onePriceNote}</Line>
   <Tabs label={t.tariffGroup} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:all?all.length:undefined},{key:"with",label:t.withPrice,count:all?all.filter(l=>l.minor!==null).length:undefined},{key:"without",label:t.noPriceYet,count:all?all.filter(l=>l.minor===null).length:undefined}]}/>
@@ -665,7 +665,7 @@ function TariffsPage(){
       <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—","—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
- </div>;
+ </ImagingShell>;
 }
 function paymentLines(rows:PayRow[],lang:Lang,t:ImagingText,nameOf:(id:string)=>string):PrintLine[]{
  return rows.map(r=>({key:r.o.id,cells:[when(r.o.at),r.o.acc,nameOf(r.o.patientId),r.o.exam,r.price,
@@ -688,7 +688,7 @@ function PaymentPage(){
  const picked=shown.find(r=>r.o.id===sel)??shown[0];
  const decimals=tariffs?.decimals??{};
  const cols=[t.order,t.patient,t.exam,t.priceLabel,t.payment,t.action];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["payment-and-cover"]} title={title} sub={sub} actions={payRows?<ImagingPrintDoc lang={lang} label={t.print} title={lang==="fr"?"État du paiement et de la prise en charge":"Payment and cover status"} head={[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment]} lines={paymentLines(payRows,lang,t,nameOf)}/>:undefined}/>
   <Tabs label={t.payment} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[
    {key:"all",label:t.all,count:payRows?all.length:undefined},
@@ -727,7 +727,7 @@ function PaymentPage(){
     <GoButton href={recordPath("imagingRequest",picked.o.id)??screenPath("M12-S01")} icon={Eye} label={t.open}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
- </div>;
+ </ImagingShell>;
 }
 
 // ---------------- approvals, audit trail, settings ----------------
@@ -744,7 +744,7 @@ function ApprovalsPage(){
   setFailures(fail);setDark(found.length>0&&found.every(r=>!r.ok&&r.error==="module_not_authorized"));setRows(found.some(r=>r.ok)?all:null);
  },[]);
  useEffect(()=>{void load();},[load]);
- if(dark)return <div className={css.page}><Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/><GateMessage gate="dark" lang={lang} onRetry={()=>void load()}/></div>;
+ if(dark)return <ImagingShell><Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/><GateMessage gate="dark" lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const all=rows??[];const n=q.trim().toLowerCase();
  const shown=all.filter(x=>(tab==="all"||x.status===tab)&&(!n||[x.configKey,x.configKind,stateLabel(x.status,lang)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
@@ -752,7 +752,7 @@ function ApprovalsPage(){
  const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;setBusyId(x.configId);setNotice("");
   const r=await postImagingEmpty("config/"+x.configId+"/"+op);setBusyId("");
   setNotice(r.ok?t.saved:t.refused+refusalText(r.error,lang));if(r.ok)void load();};
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/>
   <Line>{t.approvalsNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
@@ -774,7 +774,7 @@ function ApprovalsPage(){
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   <Card id="approvals-draft" icon={FilePen} title={t.draftNew}><ConfigDraftForm lang={lang} t={t} onDone={()=>void load()}/></Card>
- </div>;
+ </ImagingShell>;
 }
 function AuditPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["audit-trail"];
@@ -787,7 +787,7 @@ function AuditPage(){
  const shown=all.filter(a=>(tab==="all"||(tab==="orders"&&!!a.requestId)||(tab==="other"&&!a.requestId))&&(!n||[a.eventType,a.accessionNumber??"",staffName(staff,a.actorId,lang)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.date,t.who,t.action,t.order,t.action];
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["audit-trail"]} title={title} sub={sub}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"orders",label:t.order,count:rows?all.filter(a=>a.requestId).length:undefined},{key:"other",label:lang==="fr"?"Autre":"Other",count:rows?all.filter(a=>!a.requestId).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
@@ -799,7 +799,7 @@ function AuditPage(){
       a.requestId?<GoButton key="o" row href={recordPath("imagingRequest",a.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>:"—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
- </div>;
+ </ImagingShell>;
 }
 type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean};
 function SettingsPage(){
@@ -816,9 +816,9 @@ function SettingsPage(){
   setCounts(next);
  },[]);
  useEffect(()=>{void load();},[load]);
- if(dark)return <div className={css.page}><Head variant="imaging" icon={PAGE_ICON.settings} title={title} sub={sub}/><GateMessage gate="dark" lang={lang} onRetry={()=>void load()}/></div>;
+ if(dark)return <ImagingShell><Head variant="imaging" icon={PAGE_ICON.settings} title={title} sub={sub}/><GateMessage gate="dark" lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const yesNo=(v:boolean|undefined)=>v===undefined?"—":v?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No");
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON.settings} title={title} sub={sub}/>
   {settings===undefined?<Line>{t.loading}</Line>
    :settings===null?unreadLine(lang,t,()=>void load())
@@ -846,7 +846,7 @@ function SettingsPage(){
     </Card>
    </div>
    </>}
- </div>;
+ </ImagingShell>;
 }
 
 // ---------------- registers and reports, computed only from worklists already read ----------------
@@ -879,7 +879,7 @@ function Registers(){
  const payRows=usePaymentRows(orders,tariffs);
  const identities=usePatientIdentities([...new Set([...(orders??[]).map(o=>o.patientId),...(lists.dose??[]).map(r=>r.patientId),...(lists.repeats??[]).map(r=>r.patientId)])]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[book,setBook]=useState(0);
- if(gate!=="open")return <div className={css.page}><Head variant="imaging" icon={BookOpen} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={BookOpen} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const kindName=t.registerKindsFull[book]??t.registerKindsFull[0];
  const todayKey=new Date().toISOString().slice(0,10);
@@ -951,7 +951,7 @@ function Registers(){
  const shownRows=doc?.rows??[];
  const pages=Math.max(1,Math.ceil(shownRows.length/PER_PAGE)),at=Math.min(pg,pages);
  const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
@@ -966,7 +966,7 @@ function Registers(){
     :<Table caption={kindName} cols={doc.head} rows={shownRows.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.key,cells:r.cells}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shownRows.length} shown={shownRows.length?[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shownRows.length)]:[0,0]} onPage={setPg}/>
   </div>
- </div>;
+ </ImagingShell>;
 }
 
 function Reports(){
@@ -979,7 +979,7 @@ function Reports(){
  const orders=lists.requests?lists.requests.map(fromRow):null;
  const payRows=usePaymentRows(orders,tariffs);
  const identities=usePatientIdentities([...new Set([...(orders??[]).map(o=>o.patientId),...(lists.dose??[]).map(r=>r.patientId),...(lists.repeats??[]).map(r=>r.patientId)])]);
- if(gate!=="open")return <div className={css.page}><Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const v=(f:(o:Ord)=>boolean)=>orders?orders.filter(f).length:"—";
  const tiles:Kpi[]=[{key:"o",icon:Inbox,label:t.reportTiles[0],value:orders?orders.length:"—"},{key:"s",icon:ScanLine,label:t.reportTiles[1],value:v(o=>o.st==="To report"||o.st==="To verify"||o.st==="Verified"||o.st==="Released")},
@@ -1004,7 +1004,7 @@ function Reports(){
  ];
  const selDoc=docIdx!==null?docs[docIdx]:null;
  const medScan=median(ta.flatMap(r=>r.scan!==null?[r.scan]:[])),medReport=median(ta.flatMap(r=>r.report!==null?[r.report]:[]));
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/>
   <Tiles label={title} items={tiles}/>
   <Tabs label={title} active={tab} onChange={setTab} items={t.reportTabs.map(k=>({key:k,label:k}))}/>
@@ -1034,17 +1034,17 @@ function Reports(){
     <Card id="rep-mod" icon={ChartColumn} title={t.ordersByModality}><Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/></Card>
     <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}><Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/></Card>
    </div>}
- </div>;
+ </ImagingShell>;
 }
 
 
 function Help(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].help;
- return <div className={css.page}>
+ return <ImagingShell>
   <Head variant="imaging" icon={CircleHelp} title={title} sub={sub}/>
   <Card id="help-chain" title={t.chain}><Table caption={t.chain} cols={[t.step,t.who,t.where]} rows={t.chainRows.map(r=>({key:r[0],cells:r}))}/></Card>
   <Card id="help-not" title={t.notBuiltYet}><p>{t.notBuiltList}</p></Card>
- </div>;
+ </ImagingShell>;
 }
 
 /** One drawn imaging page. */
@@ -1074,7 +1074,7 @@ export function ImagingDrawnPage({page,profile}:{page:ImagingPage;profile?:strin
    const other=SPEC_TEXT[lang==="fr"?"en":"fr"][page]??{};
    const text={title,sub,missing:MISSING[lang][page]??"",...spec};
    const otherText={title:TITLES[lang==="fr"?"en":"fr"][page][0],sub:TITLES[lang==="fr"?"en":"fr"][page][1],missing:MISSING[lang==="fr"?"en":"fr"][page]??"",...other};
-   return <SpecPage variant="imaging" lang={lang} notBuilt={t.notBuilt} spec={{icon:PAGE_ICON[page],actionIcons:[Printer],en:lang==="en"?text:otherText,fr:lang==="fr"?text:otherText}}/>;
+   return <ImagingShell><SpecPage variant="imaging" lang={lang} notBuilt={t.notBuilt} spec={{icon:PAGE_ICON[page],actionIcons:[Printer],en:lang==="en"?text:otherText,fr:lang==="fr"?text:otherText}}/></ImagingShell>;
   }
  }
 }
@@ -1095,7 +1095,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const identities=usePatientIdentities((work??[]).map(o=>o.patientId));
  const facilityZone=useFacilityProfile().timeZone;
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
- if(gate!=="open")return <div className={css.page}><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></div>;
+ if(gate!=="open")return <ImagingShell><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const counts:Partial<Record<ImagingPage,number|null>>={
   "request-queue":orders?orders.filter(o=>o.st==="New"||o.st==="Returned").length:null,"screening-review":lists.screening?.length??null,"arrival-queue":orders?orders.filter(o=>o.st==="To schedule"||o.st==="Scheduled"||o.st==="No show").length:null,
   "scanning-queue":lists.acquisition?.length??null,"reporting-queue":orders?orders.filter(o=>o.st==="To report").length:null,"verification-queue":lists.verification?.length??null,
@@ -1103,9 +1103,9 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const first=work?.[0];const firstStep=first?nextStep(first,role,t,t.notBuilt):null;
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","To verify","Verified","Released"];
- return <div className={seal.on?colours.glass:undefined} style={seal.style}><div className={css.page} data-imaging-home={role}>
+ return <div className={seal.on?glassClass:undefined} style={seal.style}><ImagingShell><div data-imaging-home={role}>
   <div className={css.homeTop}>
-   <div className={css.welcome}><p>{t.welcome}</p><h1>{user??""}</h1><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
+   <div className={css.welcome}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</span></div>
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={t.nothingForYou}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <Link className={cx("button-secondary",css.big)} href={imagingHref("registers")}><Search aria-hidden="true"/>{t.find}</Link>
@@ -1129,5 +1129,5 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    <Card id="home-mod" icon={ChartColumn} title={t.ordersByModality}>{orders?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    <Card id="home-latest" icon={History} title={t.latest}>{lists.audit?<ul className={css.timeline}>{lists.audit.slice(0,5).map((a,i)=><li key={String(a.seq)+i}><b>{stateLabel(a.eventType,lang)}</b><small>{when(a.occurredAt)}{a.accessionNumber?" · "+a.accessionNumber:""}</small></li>)}</ul>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
   </div>
- </div></div>;
+   </div></ImagingShell></div>;
 }

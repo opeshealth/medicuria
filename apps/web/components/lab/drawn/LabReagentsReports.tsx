@@ -23,7 +23,7 @@ import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
-import css from "../lab-pages.module.css";
+import {pages as css} from "../lab-classes";
 import {LabPaperPreview} from "../LabPaperPreview";
 import "../lab-print.css";
 

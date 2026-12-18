@@ -11,6 +11,7 @@ import {StateMessage} from "../dashboards/kit";
 import {cancelRequest,confirmReceipt,getRequestUnits,headDecision,submitRequest,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
 import {DEPT_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,useCommand,useDates,useStockRequest,useStockText} from "./shared";
+import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
 
 type View="detail"|"cancel"|"receive"|"head";
@@ -30,10 +31,10 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  useEffect(()=>{getRequestUnits().then(setUnits,()=>setUnits([]));},[]);
 
  const back=<Link className={cx("button-secondary",css.btn)} href={DEPT_BASE}><ArrowLeft aria-hidden="true"/>{t.backToRequests}</Link>;
- if(req.state!=="ok")return <div className={css.page}>
+ if(req.state!=="ok")return <StockShell>
   <PageHead icon={ClipboardList} title={requestNo}>{back}</PageHead>
   {req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}
- </div>;
+ </StockShell>;
  const r=req.value;
  const unit=units.find(u=>u.unitCode===r.unitCode);
  const isHead=!!unit?.roles.includes("HEAD");
@@ -55,7 +56,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   after(await run("head:"+decision+":"+r.version+":"+reason,id=>headDecision(r.requestNo,{decision,reason,expectedVersion:r.version,commandId:id})),t.done.head);
  }
 
- return <div className={css.page}>
+ return <StockShell>
   <PageHead icon={ClipboardList} title={<>{r.requestNo} <StatusPill status={r.status} lang={lang}/></>}
    sub={(unit?.[lang]??r.unitCode)+" · "+t.raisedBy(requester,when(r.createdAt))}>{back}</PageHead>
   <div className={css.bar}>
@@ -133,5 +134,5 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
     <b>{DEPT_STATUS[lang][h.toStatus]}</b><span className={css.cellSub}>{when(h.at)} · {h.actorName??t.unknownPerson}</span>{h.note&&<p>{h.note}</p>}
    </li>)}</ol>:<p className={css.hint}>{t.noHistory}</p>}
   </section>
- </div>;
+ </StockShell>;
 }

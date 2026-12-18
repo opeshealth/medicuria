@@ -13,7 +13,7 @@ import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,Tiles,cols,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
-import css from "../lab-pages.module.css";
+import {pages as css} from "../lab-classes";
 
 const outcomeTone=(o:string)=>o==="PASSED"?css.ok:o==="FAILED"?css.bad:css.warn;
 function OutcomePill({t,o}:{t:LabPageText;o:string}){

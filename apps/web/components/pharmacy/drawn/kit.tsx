@@ -2,17 +2,18 @@
 /**
  * The pharmacy drawing's own pieces (5-pharmacy.html, <pha_app.js>): the page, the button bar, .b buttons, tags, notes, sections, lines,
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
- * drawing so the copied CSS (pharmacy-pages.module.css) applies as drawn. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
+ * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
-import {createContext,useCallback,useContext,useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
-import css from "./pharmacy-pages.module.css";
+import {Dw5} from "../../drawn/Dw5";
+import {css,drawnOverrides as over} from "./dw-classes";
 
-export {css};
+export {css,drawnOverrides} from "./dw-classes";
 export type Row=Record<string,unknown>;
 export type Lang="en"|"fr";
 export const s=(v:unknown)=>v==null?"":String(v);
@@ -94,7 +95,7 @@ export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,la
 
 /** The drawing's drawer (#veil and #box): Close at the top right, the title, the body, the error line and one wide action button. */
 export type Modal={title:string;body:ReactNode;ok?:()=>void|Promise<void>;label?:string;icon?:LucideIcon;wide?:boolean;okOff?:string|false};
-export function Drawer({m,onClose,err,zoom}:{m:Modal|null;onClose:()=>void;err:string;zoom?:number}){
+export function Drawer({m,onClose,err}:{m:Modal|null;onClose:()=>void;err:string}){
  const {say}=useSay();const box=useRef<HTMLDivElement>(null);const back=useRef<Element|null>(null);
  useEffect(()=>{if(!m)return;back.current=document.activeElement;box.current?.querySelector<HTMLElement>("button,input,select,textarea")?.focus();
   return()=>{(back.current as HTMLElement|null)?.focus?.();};},[m]);
@@ -103,8 +104,8 @@ export function Drawer({m,onClose,err,zoom}:{m:Modal|null;onClose:()=>void;err:s
    if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus();}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus();}}};
   addEventListener("keydown",key);return()=>removeEventListener("keydown",key);},[m,onClose]);
  if(!m)return null;const Icon=m.icon;
- return <div className={cx(css.app,css.veil)} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-  <div ref={box} className={cx(css.box,m.wide&&css.wide)} role="dialog" aria-modal="true" aria-label={m.title} style={zoom?{zoom}:undefined}>
+ return <div className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+  <div ref={box} className={cx(css.box,m.wide&&css.wide)} role="dialog" aria-modal="true" aria-label={m.title}>
    <button type="button" className={css.b} style={{float:"right"}} onClick={onClose}><X aria-hidden="true"/> {say("Close","Fermer")}</button>
    <h2>{m.title}</h2>{m.body}{m.ok&&<div className={css.err} role="alert">{err}</div>}
    {m.ok&&<button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(m.okOff)} onClick={()=>void m.ok?.()}>{Icon&&<Icon aria-hidden="true"/>}<span>{m.label??say("Save","Enregistrer")}</span></button>}
@@ -115,18 +116,9 @@ export function Drawer({m,onClose,err,zoom}:{m:Modal|null;onClose:()=>void;err:s
 export function Field({label,children}:{label:string;children:ReactNode}){return <label className={css.f}>{label}{children}</label>;}
 export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;onChange:(v:boolean)=>void}){return <label className={css.check}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{label}</span></label>;}
 
-/** The drawn page (.page with its h2) on the drawing's canvas, zoomed to the width available from 1200px, as the drawing's fit() does. */
-export function useZoom(width:number){
- const ref=useRef<HTMLDivElement>(null);const [zoom,setZoom]=useState<number|undefined>(undefined);
- useLayoutEffect(()=>{const el=ref.current?.parentElement;if(!el||typeof ResizeObserver==="undefined")return;
-  const fit=()=>{const w=el.clientWidth;setZoom(window.matchMedia("(min-width:1200px)").matches&&w>0?Math.round(w/width*1000)/1000:undefined);};
-  const o=new ResizeObserver(fit);o.observe(el);fit();return()=>o.disconnect();},[width]);
- return {ref,zoom};
-}
-
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */
 export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
-export type Io={get:<X>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void;zoom?:number};
+export type Io={get:<X>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
 export function PharmacyFrame({title,page,children}:{title:string;page?:string;children:ReactNode}){
@@ -145,16 +137,15 @@ export function PharmacyFrame({title,page,children}:{title:string;page?:string;c
    if(typeof window!=="undefined")void import("../../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());
    return {ok:true,error:""};}finally{pending.current=false;setBusy(false);}
  },[explain]);
- const {ref,zoom}=useZoom(1414);
  const say:Say=(en,fr)=>lang==="fr"?fr:en;
  const main=blocked==="signedout"?<><h2>{say("Signed out","Déconnecté")}</h2><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
   :blocked==="notallowed"||blocked==="off"?<><h2>{say("Not allowed","Non autorisé")}</h2><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
   :<><h2>{title}</h2>{children}</>;
- return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:showToast,zoom}}>
-  <div className={css.app} lang={lang} data-pharmacy-page={page}><div ref={ref} className={css.canvas} style={zoom?{zoom}:undefined}>
-   {blocked==="offline"&&<div className={css.g} role="status" style={{position:"absolute",left:18,top:1,height:13,lineHeight:"13px",fontSize:12,fontWeight:600,color:"var(--warning)",whiteSpace:"nowrap"}}>{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
-   <div className={css.page} tabIndex={-1}>{main}</div></div>
-   {toast&&<div className={css.toast} role="status">{toast}</div>}</div>
+ return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:showToast}}>
+  <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
+   {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
+   <div className="page cx" tabIndex={-1}>{main}</div>
+   {toast&&<div className={css.toast} role="status">{toast}</div>}</div></Dw5>
  </IoContext.Provider></LangContext.Provider>;
 }
 export const isId=(v:unknown)=>uuid.test(s(v));
@@ -168,9 +159,9 @@ export const rowsOf=(v:Row[]|null|"failed")=>Array.isArray(v)?v:null;
 
 /** The page's drawer: one at a time, as in the drawing. */
 export function useDrawer(){
- const {zoom}=useIo();const [m,setM]=useState<Modal|null>(null),[err,setErr]=useState("");
+ const [m,setM]=useState<Modal|null>(null),[err,setErr]=useState("");
  const open=useCallback((x:Modal)=>{setErr("");setM(x);},[]),close=useCallback(()=>{setErr("");setM(null);},[]);
- return {open,close,setErr,node:<Drawer m={m} onClose={close} err={err} zoom={zoom}/>};
+ return {open,close,setErr,node:<Drawer m={m} onClose={close} err={err}/>};
 }
 
 /** A drawer form's own end: the error line (#ph-err) and the one wide action button, as the drawer draws them. */

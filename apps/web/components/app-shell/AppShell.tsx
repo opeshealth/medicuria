@@ -17,6 +17,7 @@ import styles from "./app-shell.module.css";
 import {Logo,Seal} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {DrawnSidebar,SidebarRoutes} from "./ShellControls";
+import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {CurrentStaff} from "./CurrentStaff";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
@@ -79,13 +80,17 @@ type DrawnMenu={role?:string;home:{en:string;fr:string;icon:string};help:boolean
  /* total-reception: a drawn role whose drawing replaces every old page. "replaces" sends an old page of this role to its drawn page ("*" for any other
   * catalogued page, unless "keep" lists it); "allAreas":false takes the All work areas item away. Server permissions are unchanged. */
  replaces?:Record<string,string>;keep?:string[];allAreas?:boolean;
- /* doctor-total-replacement: a role whose drawing is its whole UI: no All work areas. */total?:boolean};
+ /* doctor-total-replacement: a role whose drawing is its whole UI: no All work areas. */total?:boolean;
+ /* "b": the shell of drawings 9 to 21 (header.top and nav#side of their style sheets: 34px rows, 14.5px labels, 20px icons), set on the shell as data-drawn-set. */set?:string};
 const DRAWN=(roleNav as unknown as {drawn?:Record<string,DrawnMenu|string>}).drawn??{};
-const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;const own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];return own&&typeof own==="object"?own:null;};
+/** A drawn entry "@R31" is another profile's drawn menu (several profiles use one drawing's menu). */
+const drawnMenu=(key:string|null):DrawnMenu|null=>{if(!key)return null;let own=Object.hasOwn(DRAWN,key)?DRAWN[key]:DRAWN[dashboardProfile(key)??""];if(typeof own==="string"&&own.startsWith("@"))own=DRAWN[own.slice(1)];return own&&typeof own==="object"?own:null;};
 /** The drawings' Tabler icons drawn with their Lucide counterparts (Lucide only, one stroke width). */
 const DRAWN_ICONS:Record<string,LucideIcon>={ArrowLeftRight,ArrowRightLeft,Bed,BookOpen,Box,Calendar,ChartColumn,ClipboardList,Clock,FileText,FlaskConical,HeartPulse,History,Hospital,House,LayoutDashboard,Link:LinkIcon,ListChecks,MessageSquare,MessagesSquare,Microscope,Monitor,OctagonAlert,Package,Pill,QrCode,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,TestTube,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Banknote,Building2,CheckCheck,CircleHelp,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,Wallet,
  // Stock office and imaging drawings (7-stock-office.html, 8-imaging.html, 13 December 2026), closest Lucide icons.
- Activity,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,HeartHandshake,IdCard,Image:ImageIcon,Inbox,Layers,ListOrdered,Lock,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route:RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Truck,Warehouse,Wrench};
+ Activity,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,HeartHandshake,IdCard,Image:ImageIcon,Inbox,Layers,ListOrdered,Lock,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route:RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Truck,Warehouse,Wrench,
+ // Drawings 9 to 21 (18 December 2026).
+ ...MORE_DRAWN_ICONS};
 /** The drawings' avatar: a person (head, shoulders and collar), copied from the drawn picture; decorative. */
 const AVATAR=<svg viewBox="0 0 24 24" width="31" height="31" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4.6"/><path d="M12 12.6c-4.6 0-7.6 3.4-7.8 8.9h15.6c-.2-5.5-3.2-8.9-7.8-8.9z"/><path d="M11 13.2h2l.8 5-1.8 2-1.8-2z" fill="var(--neutral-bg)"/></svg>;
 /** Pixel gaps of the drawings as a custom property (the section or item sets it, the style sheet spaces by it). */
@@ -587,7 +592,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const offlineHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M38)?SCREEN_INDEX.get("M38-S01")?.route??null:null;
  // Icon rail (1024 to 1279 px): the focused or hovered row's label shows as a tooltip beside the rail; this records where the row is.
  const placeRailTip=(event:{target:EventTarget})=>{const row=(event.target as HTMLElement).closest?.("a,button");if(row instanceof HTMLElement){const box=row.getBoundingClientRect();row.style.setProperty("--tip-top",(box.top+box.height/2)+"px");}};
- return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} data-drawn-bar={drawnBar?"":undefined} data-drawn-role={drawn?.role} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
+ return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} data-drawn-bar={drawnBar?"":undefined} data-drawn-role={drawn?.role} data-drawn-set={drawn?.set} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} idleMinutes={lockSettings?.idleMinutes??null}
    onUnlocked={()=>{setLocked(false);try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
    onSignedOut={()=>{forgetSession();try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}

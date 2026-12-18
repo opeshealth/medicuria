@@ -32,7 +32,6 @@ import {GateAttendance} from "../../hr/GateAttendance";
 import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,PrintPreview,SlotForm,VerifyForm,WaitForm,useDetail,useSlotBlock,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
-import styles from "./office.module.css";
 
 /**
  * The reception drawing's own pages (4-reception.html, 13 December 2026), opened from the drawn menu as /workforce?desk=<page>.
@@ -187,11 +186,11 @@ export function NotYet({icon:I,label,t,primary}:{icon:LucideIcon;label:string;t:
  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-not-available><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
 }
 const why=(t:T,phase:string)=>phase==="loading"?t.loading:phase==="denied"||phase==="off"?t.denied:t.failed;
-const grid=(...c:ReactNode[])=><div className={styles.rxGrid2}>{c}</div>;
+const grid=(...c:ReactNode[])=><div className="cx-grid2">{c}</div>;
 const time=(v:unknown)=>typeof v==="string"&&v?showTime(v,{part:"time"}):"—";
 const fill=(s:string,v:Record<string,string>)=>s.replace(/\{(\w)\}/g,(_,k:string)=>v[k]??"");
 function NotYetChart({title,sub,icon,t}:{title:string;sub:string;icon:LucideIcon;t:T}){
- return <Chart title={title} sub={sub}><div className={styles.rxColsEmpty} data-not-available><Empty icon={icon} title={t.notYet}/></div></Chart>;
+ return <Chart title={title} sub={sub}><div className="rc-cols-empty" data-not-available><Empty icon={icon} title={t.notYet}/></div></Chart>;
 }
 /** A drawn list with no service behind it yet: the search, the chips and the columns as drawn, and the empty state saying so. */
 function NotYetList({cols,chips,empty,lang,data}:{cols:string[];chips:string[];empty:string;lang:Lang;data:string}){
@@ -282,7 +281,7 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
  const qb=(action:QueueAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
   return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-busy={q.busy===a.arrivalId+action||undefined}
    onClick={()=>void q.act(a,action)} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
- return <div className={styles.rxRowActs}>
+ return <div className="rc-row-acts">
   {s==="toConfirm"?(canIdentify?<Go href={deskHref("identify","arrival="+encodeURIComponent(a.arrivalId))} icon={IdCard} primary data="identify">{t.confirm}</Go>
     :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
    :s==="atCashier"?<CashierState paymentState={e?.paymentState} t={t}/>
@@ -322,8 +321,8 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
  return <Card data="remove"><FormCard title={fill(t.removeTitle,{n:String(a.queueNumber)})} data="remove"
   actions={<><button type="button" className="button-secondary" onClick={onDone}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void run()}><X aria-hidden="true"/><span>{t.remove}</span></button></>}>
-  <Field label={t.reason}><select className={styles.rxIn} value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}</select></Field>
- </FormCard>{(error||q.error)&&<p className={styles.rxError} role="alert">{error||q.error}</p>}</Card>;
+  <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}</select></Field>
+ </FormCard>{(error||q.error)&&<p className="cx-note urg" role="alert">{error||q.error}</p>}</Card>;
 }
 
 /* ---------------- Arrivals ---------------- */
@@ -348,11 +347,11 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  }
  return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
-  <Field label={t.fullName}><input className={styles.rxIn} value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
-  <Field label={t.phoneOpt}><input className={styles.rxIn} type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
-  <Field label={t.service}><select className={styles.rxIn} value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>
-  <Field label={t.visitReason}><input className={styles.rxIn} value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>
- </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}</Card>;
+  <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
+  <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
+  <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>
+  <Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>
+ </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
 function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts.byHour}</div>,<div key="w">{ctx.charts.byHow}</div>);}
 function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
@@ -373,7 +372,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
     <SheetButton label={t.printRegister} make={arrivalsSheet(list,"arrivals",x=>x.arrivals)} lang={ctx.lang} disabled={ctx.day.kind!=="ready"}/></>}/>
   {walk&&canRegister&&<WalkInForm ctx={ctx} t={t} onDone={id=>{setWalk(false);if(id)ctx.go(deskHref("identify","arrival="+encodeURIComponent(id)));}}/>}
   {removing&&<RemoveForm a={removing} ctx={ctx} t={t} q={q} onDone={()=>setRemoving(null)}/>}
-  {q.error&&!removing&&<p className={styles.rxError} role="alert">{q.error}</p>}
+  {q.error&&!removing&&<p className="cx-note urg" role="alert">{q.error}</p>}
   {ctx.day.kind!=="ready"?<DayProblem ctx={ctx} t={t}/>
    :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} urgent={a=>a.visitType==="EMERGENCY"} lang={lang} empty={t.noArrivals} data="arrivals"
      chips={STEPS.map(s=>[s,t[s]] as [string,string])} chipOf={stepOf} search={a=>[a.queueNumber,a.declaredName,reason(a,lang),a.declaredPhone].join(" ")}
@@ -464,32 +463,32 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Card data="identify-1">
    <h2>{t.step1}</h2>
    <Note>{t.askId}</Note>
-   {matches==="loading"?<p className={styles.rxG} role="status">{t.searching}</p>
-    :matches==="failed"?<p className={styles.rxG} role="status">{t.searchFailed}</p>
-    :matches&&matches.length?<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.record}</th><th>{t.born}</th><th>{t.phone}</th><th>{t.action}</th></tr></thead>
+   {matches==="loading"?<p className="g" role="status">{t.searching}</p>
+    :matches==="failed"?<p className="g" role="status">{t.searchFailed}</p>
+    :matches&&matches.length?<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th>{t.record}</th><th>{t.born}</th><th>{t.phone}</th><th>{t.action}</th></tr></thead>
      <tbody>{matches.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
       <td data-label={t.born}>{dmy(m.dob)}</td><td data-label={t.phone}>{m.phone||"—"}</td>
       <td data-label={t.action}>{linked===m.patientId?<Pill tone="ok">{t.linked}</Pill>:<button type="button" className="button-primary" disabled={busy||done} onClick={()=>{setLinked(m.patientId);setError("");}} data-reception-same><Check aria-hidden="true"/><span>{t.same}</span></button>}</td></tr>)}</tbody></table></div>
     :<Note icon={UserRoundSearch} tone="warn">{t.noMatch}</Note>}
    {!linked&&<Row><Go href={register} icon={UserPlus}>{t.newPatient}</Go>
     <button type="button" className="button-secondary" aria-expanded={other} onClick={()=>setOther(!other)}><Search aria-hidden="true"/><span>{t.other}</span></button></Row>}
-   {!linked&&other&&<div className={styles.rxIdOther}><PatientPicker id={"rx-identify-"+arrival.arrivalId} lang={lang} label={t.other} value={picked} onChange={v=>{setPicked(v);if(v)setLinked(v);}}/></div>}
+   {!linked&&other&&<div className="rc-id-other"><PatientPicker id={"rx-identify-"+arrival.arrivalId} lang={lang} label={t.other} value={picked} onChange={v=>{setPicked(v);if(v)setLinked(v);}}/></div>}
   </Card>
   {linked&&<Card data="identify-2">
    <h2>{t.step2}</h2>
    <Note icon={Check} tone="ok" role="status">{t.record} {recordNumber(linked)}</Note>
    {done?<Note icon={CircleCheck} tone="ok" role="status">{t.joined}</Note>:<>
-    <div className={styles.rxFields}>
-     <Field label={t.service}><select className={styles.rxIn} disabled value={pointName} title={t.notYet} data-not-available><option>{pointName}</option></select></Field>
-     <Field label={t.visitType}><select className={styles.rxIn} value={visitType} onChange={e=>setVisitType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
-     <Field label={t.payment}><select className={styles.rxIn} value={paymentIntent} onChange={e=>setPaymentIntent(e.target.value)} data-reception-payment-intent><option value="">{t.choose}</option>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
-     <Field label={t.payLater}><input className={styles.rxIn} value={payLater} disabled={paymentIntent!=="EMERGENCY_PAY_LATER"} onChange={e=>setPayLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>
+    <div className="cx-fields">
+     <Field label={t.service}><select className="in" disabled value={pointName} title={t.notYet} data-not-available><option>{pointName}</option></select></Field>
+     <Field label={t.visitType}><select className="in" value={visitType} onChange={e=>setVisitType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
+     <Field label={t.payment}><select className="in" value={paymentIntent} onChange={e=>setPaymentIntent(e.target.value)} data-reception-payment-intent><option value="">{t.choose}</option>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
+     <Field label={t.payLater}><input className="in" value={payLater} disabled={paymentIntent!=="EMERGENCY_PAY_LATER"} onChange={e=>setPayLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>
     </div>
-    <p className={styles.rxG}>{t.visitNotYet}</p>
+    <p className="g">{t.visitNotYet}</p>
     <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void left()}><X aria-hidden="true"/><span>{t.patientLeft}</span></button>
      <button type="button" className="button-primary" disabled={busy} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></>}
   </Card>}
-  {error&&<p className={styles.rxError} role="alert">{error}</p>}
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
  </div>;
 }
 
@@ -563,28 +562,28 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }finally{setBusy(false);}
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"kph"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
-  <Field label={label}><input className={styles.rxIn} type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} title={extra?.disabled?t.notYet:undefined}/></Field>;
+  <Field label={label}><input className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} title={extra?.disabled?t.notYet:undefined}/></Field>;
  return <div data-reception-register>
   <Head icon={UserPlus} title={t.register} sub={t.registerSub}/>
-  <Card data="who"><h2>{t.who}</h2><div className={styles.rxFields}>
+  <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
    {text("fn",t.family)}{text("gn",t.given)}{text("al",t.aka)}
-   <Field label={t.dobIs}><select className={styles.rxIn} value={v.bk} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
+   <Field label={t.dobIs}><select className="in" value={v.bk} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
    {text("dob",t.dob)}{text("age",t.age,"number")}
-   <Field label={t.sex}><select className={styles.rxIn} value={v.sex} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
-   <Field label={t.language}><select className={styles.rxIn} value={v.lg} onChange={e=>set("lg")(e.target.value as Reg["lg"])}><option value="en">English</option><option value="fr">Français</option></select></Field>
+   <Field label={t.sex}><select className="in" value={v.sex} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
+   <Field label={t.language}><select className="in" value={v.lg} onChange={e=>set("lg")(e.target.value as Reg["lg"])}><option value="en">English</option><option value="fr">Français</option></select></Field>
   </div></Card>
-  <Card data="contact"><h2>{t.contact}</h2><div className={styles.rxFields}>
+  <Card data="contact"><h2>{t.contact}</h2><div className="cx-fields">
    {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("kph",t.kinPhone,"tel")}
   </div></Card>
-  <Card data="identity"><h2>{t.idAndConsent}</h2><div className={styles.rxFields}>
-   <Field label={t.idDoc}><select className={styles.rxIn} value={v.idt} onChange={e=>set("idt")(e.target.value)}><option value="">{t.noneShown}</option>{idCodes.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
+  <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
+   <Field label={t.idDoc}><select className="in" value={v.idt} onChange={e=>set("idt")(e.target.value)}><option value="">{t.noneShown}</option>{idCodes.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {text("idn",t.docNumber)}{text("iss",t.issuedBy)}
-   <Field label={t.consent}><select className={styles.rxIn} value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option></select></Field>
+   <Field label={t.consent}><select className="in" value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option></select></Field>
   </div></Card>
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
-   <label className={styles.rxTick}><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label></div>}
-  {error&&<p className={styles.rxError} role="alert">{error}</p>}
+   <label className="rc-tick"><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label></div>}
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {ok&&<Note icon={CircleCheck} tone="ok" role="status">{ok}</Note>}
   <Row end><button type="button" className="button-secondary" onClick={()=>{setV(REG0);setMsg("");setError("");setOk("");}}><Eraser aria-hidden="true"/><span>{t.clear}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-patient><Check aria-hidden="true"/><span>{t.savePatient}</span></button></Row>
@@ -657,7 +656,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   body=<><List rows={[...rows].sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??""))} rowKey={r=>r.id} lang={lang} empty={t.noAppts} data="calendar" sel={sel} onSel={k=>{setSel(k);if(form==="move"||form==="cancelap")setForm("");}} panel={apptPanel}
    chips={[["REQUESTED",t.requested],["CONFIRMED",t.confirmed],["ARRIVED",t.arrivedS],["FULFILLED",t.completed],["CANCELLED",t.cancelled],["NO_SHOW",t.missed]]} chipOf={r=>r.status}
    search={r=>[nameOf(r),r.patient_ref?recordNumber(r.patient_ref):"",r.resource_code,r.id].join(" ")}
-   cols={[{t:t.when,f:r=><><b>{time(r.starts_at)}</b><small className={styles.rxSmall}>{day(r.starts_at)}</small></>,sort:r=>r.starts_at??""},
+   cols={[{t:t.when,f:r=><><b>{time(r.starts_at)}</b><small>{day(r.starts_at)}</small></>,sort:r=>r.starts_at??""},
     {t:t.patient,f:r=><Who name={nameOf(r)} sub={r.patient_ref?recordNumber(r.patient_ref):""}/>,sort:r=>nameOf(r)},
     {t:t.service,f:r=><>{r.resource_code||"—"}</>,sort:r=>r.resource_code??""},
     {t:t.state,f:r=>badge(r.status),sort:r=>r.status},
@@ -691,7 +690,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {form==="waitadd"&&tab==="wait"&&<WaitForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
   {form==="slotadd"&&tab==="slots"&&<SlotForm t={w} timeZone={ctx.timeZone} onDone={done}/>}
   <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");}}/>
-  {error&&<p className={styles.rxError} role="alert">{error}</p>}
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {body}
   {slip&&<PrintPreview title={t.slip} paper="A5" src={appointmentSlipPrintPath(slip.id,slip.status)} t={w} onClose={()=>setSlip(null)}/>}
  </>;
@@ -701,8 +700,8 @@ function ApptPanel({r,t,name,badge,when,acts,form}:{r:SRow;t:T;name:string;badge
  return <><h2>{name}</h2>{badge}
   <Kv rows={[[t.number,r.id.slice(0,8).toUpperCase()],[t.record,r.patient_ref?recordNumber(r.patient_ref):"—"],[t.when,when],[t.service,r.resource_code||"—"],[t.where,"—"],[t.reason,"—"],[t.reminders,"—"]]}/>
   <Row>{acts}</Row>{form}
-  <h3 className={styles.rxH3}>{t.history}</h3>
-  {state.phase!=="ready"?<p className={styles.rxG}>{why(t,state.phase)}</p>:state.data.events.map((e,k)=><div key={k} className={styles.rxLine}><span>{dmy(e.created_at.slice(0,10))} {time(e.created_at)} · {e.action.charAt(0)+e.action.slice(1).toLowerCase().replace(/_/g," ")}</span></div>)}
+  <h3 className="cx-h">{t.history}</h3>
+  {state.phase!=="ready"?<p className="g">{why(t,state.phase)}</p>:state.data.events.map((e,k)=><div key={k} className="cx-line"><span>{dmy(e.created_at.slice(0,10))} {time(e.created_at)} · {e.action.charAt(0)+e.action.slice(1).toLowerCase().replace(/_/g," ")}</span></div>)}
  </>;
 }
 
@@ -714,14 +713,14 @@ function QueuePage({ctx,t}:{ctx:DeskCtx;t:T}){
  const cols:Col<Arrival>[]=[
   {t:t.number,f:a=><b>{a.queueNumber}</b>,sort:a=>String(a.queueNumber).padStart(6,"0")},
   {t:t.person,f:a=><Who name={a.declaredName||"—"} sub={a.patientId?recordNumber(a.patientId):""}/>,sort:a=>a.declaredName??""},
-  {t:t.service,f:a=><>{(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}<small className={styles.rxSmall}><PlaceText pointId={a.pointId} points={ctx.points} lang={lang}/></small></>,sort:a=>a.pointNameEn??""},
+  {t:t.service,f:a=><>{(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}<small><PlaceText pointId={a.pointId} points={ctx.points} lang={lang}/></small></>,sort:a=>a.pointNameEn??""},
   {t:t.payment,f:pay},
   {t:t.state,f:a=><><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill>{a.visitType==="EMERGENCY"&&<> <Pill tone="crit">{t.visitTypes[2]}</Pill></>}</>},
   {t:t.action,f:a=><ArrivalActions a={a} ctx={ctx} t={t} q={q} onRemove={setRemoving}/>}];
  return <>
   <Head icon={Users} title={t.queue} sub={t.queueSub} acts={<><Go href={deskHref("screen")} icon={Tv}>{t.screen}</Go><SheetButton label={t.printQueue} make={arrivalsSheet(list,"queue",x=>x.queue)} lang={lang} disabled={ctx.day.kind!=="ready"}/></>}/>
   {removing&&<RemoveForm a={removing} ctx={ctx} t={t} q={q} onDone={()=>setRemoving(null)}/>}
-  {q.error&&!removing&&<p className={styles.rxError} role="alert">{q.error}</p>}
+  {q.error&&!removing&&<p className="cx-note urg" role="alert">{q.error}</p>}
   {ctx.day.kind!=="ready"?<DayProblem ctx={ctx} t={t}/>
    :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} urgent={a=>a.visitType==="EMERGENCY"} lang={lang} empty={t.empty} data="queue" sel={sel} onSel={setSel}
      panel={a=><ArrivalPanel a={a} ctx={ctx} t={t} q={q} onRemove={setRemoving}/>}
@@ -749,7 +748,7 @@ const statusTone=(s:string|null):"ok"|"warn"|"off"=>s==="VERIFIED"?"ok":s==="MER
 /** The Health ID link from OHN (programmes): read only, never created here. Unreadable shows "—", never "Not linked". */
 function HealthIdCell({patientId,t}:{patientId:string;t:T}){
  const {state}=useRead<{items:{status:string}[]}>("/api/programmes/proxy/identity-links?patient="+encodeURIComponent(patientId),0,(v):v is {items:{status:string}[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
- if(state.phase!=="ready")return <span className={styles.rxG}>—</span>;
+ if(state.phase!=="ready")return <span className="g">—</span>;
  const s=state.data.items.find(x=>x.status==="LINKED")?"LINKED":state.data.items.length?"PROPOSED":"NONE";
  return <Pill tone={s==="LINKED"?"ok":"warn"}>{s==="LINKED"?t.linkedOhn:s==="PROPOSED"?t.proposed:t.notLinkedOhn}</Pill>;
 }
@@ -815,8 +814,8 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
      [x.town2,addr?.fields.locality||addr?.fields.line1||"—"],[x.kinShort,kin?.fields.value||"—"],[x.idDocument,idDoc?[idDoc.code,idDoc.fields.value].filter(Boolean).join(" "):"—"]]};}}/></Row>
   {form==="correct"&&detail&&<CorrectForm key={detail.revision} patientId={p.patientId} detail={detail} phone={p.phone??""} t={w} onDone={done}/>}
   {form==="verify"&&detail&&<VerifyForm key={detail.revision} patientId={p.patientId} detail={detail} t={w} onDone={done}/>}
-  <h3 className={styles.rxH3}>{t.dups}</h3><Duplicates patientId={p.patientId} t={w} who={who}/>
-  <h3 className={styles.rxH3}>{t.changes}</h3><ChangeHistory detail={detail} t={w} lang={lang}/>
+  <h3 className="cx-h">{t.dups}</h3><Duplicates patientId={p.patientId} t={w} who={who}/>
+  <h3 className="cx-h">{t.changes}</h3><ChangeHistory detail={detail} t={w} lang={lang}/>
   {card&&cardSrc&&<PrintPreview title={t.card} paper="A5" src={cardSrc} t={w} onClose={()=>setCard(false)}/>}
  </>;
 }
@@ -855,8 +854,8 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
 type DocRow={id:string;code:string;en:string;fr:string;paper:string;built:boolean;href?:string};
 function DocTable({docs,t,lang}:{docs:DocRow[];t:T;lang:Lang}){
  return <Card data="documents"><h2>{t.docsTitle}</h2><small>{t.docsSub}</small>
-  <div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.code}</th><th>{t.document}</th><th>{t.paper}</th><th>{t.platform}</th><th>{t.action}</th></tr></thead>
-   <tbody>{docs.map(d=><tr key={d.id}><td data-label={t.code}>{d.code}</td><td data-label={t.document}><b>{lang==="fr"?d.fr:d.en}</b><small className={styles.rxSmall}>{lang==="fr"?d.en:d.fr}</small></td>
+  <div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th>{t.code}</th><th>{t.document}</th><th>{t.paper}</th><th>{t.platform}</th><th>{t.action}</th></tr></thead>
+   <tbody>{docs.map(d=><tr key={d.id}><td data-label={t.code}>{d.code}</td><td data-label={t.document}><b>{lang==="fr"?d.fr:d.en}</b><small>{lang==="fr"?d.en:d.fr}</small></td>
     <td data-label={t.paper}>{d.paper}</td><td data-label={t.platform}><Pill tone={d.built?"ok":"warn"}>{d.built?t.inPlatform:t.toBuild}</Pill></td>
     <td data-label={t.action}>{d.built&&d.href?<Go href={d.href} icon={Eye}>{t.preview}</Go>:<button type="button" className="button-secondary" disabled title={d.built?t.denied:t.notYet}><Eye aria-hidden="true"/><span>{t.preview}</span></button>}</td></tr>)}</tbody></table></div>
  </Card>;
@@ -893,7 +892,7 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.patient,f:p=><Who name={p.name||"—"} sub={recordNumber(p.patientId)}/>,sort:p=>p.name??""},
   {t:t.born,f:p=>dmy(p.dob)},
   {t:t.action,f:p=>{const card=identityCardPrintPath(p.patientId,p.status??"",null,p.name),slip=slipFor(p.patientId);
-   return <div className={styles.rxRowActs}>{card?<button type="button" className="button-secondary" onClick={()=>setPv({title:t.card,src:card})}><IdCard aria-hidden="true"/><span>{t.card}</span></button>:null}
+   return <div className="rc-row-acts">{card?<button type="button" className="button-secondary" onClick={()=>setPv({title:t.card,src:card})}><IdCard aria-hidden="true"/><span>{t.card}</span></button>:null}
     <button type="button" className="button-secondary" onClick={()=>void openForm(p)}><FileText aria-hidden="true"/><span>{t.regForm}</span></button>{slip?<button type="button" className="button-secondary" onClick={()=>setPv({title:t.slip,src:slip})}><Calendar aria-hidden="true"/><span>{t.slip}</span></button>:null}</div>;}}];
  return <>
   <Head icon={FileText} title={t.documents} sub={t.documentsSub}/>
@@ -936,13 +935,13 @@ function MessageCompose({ctx,t,to,subject,onDone,onClose}:{ctx:DeskCtx;t:T;to?:s
  return <Card data="compose"><FormCard title={t.newMessage} data="compose"
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void sendMsg()} data-reception-send-message><Send aria-hidden="true"/><span>{t.send}</span></button></>}>
-  <Field label={t.to}><select className={styles.rxIn} value={dest} disabled={!!to||staff.phase!=="ready"} onChange={e=>{setDest(e.target.value);setError("");}} data-reception-msg-to>
+  <Field label={t.to}><select className="in" value={dest} disabled={!!to||staff.phase!=="ready"} onChange={e=>{setDest(e.target.value);setError("");}} data-reception-msg-to>
    <option value="">{staff.phase==="failed"?t.staffFailed:t.choose}</option>
    {(to&&!people.some(p=>p.userRef===to)?[{userRef:to,displayName:staff.find(to)?.displayName||to} as typeof people[number]]:people).map(p=><option key={String(p.userRef)} value={p.userRef??""}>{p.displayName}</option>)}
   </select></Field>
-  <Field label={t.subject}><input className={styles.rxIn} value={subj} onChange={e=>{setSubj(e.target.value);setError("");}} autoComplete="off" data-reception-msg-subject/></Field>
-  <Field label={t.message} wide><textarea className={styles.rxIn} value={body} onChange={e=>{setBody(e.target.value);setError("");}} data-reception-msg-body/></Field>
- </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}{staff.phase==="failed"&&<p className={styles.rxG} role="status">{t.staffFailed}</p>}</Card>;
+  <Field label={t.subject}><input className="in" value={subj} onChange={e=>{setSubj(e.target.value);setError("");}} autoComplete="off" data-reception-msg-subject/></Field>
+  <Field label={t.message} wide><textarea className="in" value={body} onChange={e=>{setBody(e.target.value);setError("");}} data-reception-msg-body/></Field>
+ </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}{staff.phase==="failed"&&<p className="g" role="status">{t.staffFailed}</p>}</Card>;
 }
 function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {state,read}=useRead<Msg[]>("/api/operations/proxy/connectors/M37/inbox?limit=25",30000,isMsgs);
@@ -971,7 +970,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Head icon={MessagesSquare} title={t.messages} sub={state.phase==="ready"?`${unread} ${t.unread}`:why(t,state.phase)} acts={<button type="button" className="button-primary" aria-expanded={compose} onClick={()=>{setCompose(!compose);setSentNote("");}} data-reception-new-message><Send aria-hidden="true"/><span>{t.newMessage}</span></button>}/>
   {sentNote&&<Note icon={Check} tone="ok" role="status">{sentNote}</Note>}
   {compose&&<MessageCompose ctx={ctx} t={t} onClose={()=>setCompose(false)} onDone={m=>{setCompose(false);setSentNote(m);void read();}}/>}
-  {error&&<p className={styles.rxError} role="alert">{error}</p>}
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {state.phase!=="ready"?<Card><Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Card>
    :<List rows={rows} cols={cols} rowKey={m=>m.item_id} lang={ctx.lang} empty={t.noMessages} data="messages" search={m=>[from(m),m.title,m.body].join(" ")}
      sel={sel} onSel={k=>k?void open(rows.find(m=>m.item_id===k)):setSel(null)}
@@ -1051,17 +1050,17 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
  return <Card data="task-add"><FormCard title={t.addTask} data="task-add"
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void submit()} data-reception-add-task-submit><Plus aria-hidden="true"/><span>{t.add}</span></button></>}>
-  <Field label={t.whatTodo}><input className={styles.rxIn} value={what} onChange={e=>{setWhat(e.target.value);setError("");}} autoComplete="off" data-reception-task-what/></Field>
+  <Field label={t.whatTodo}><input className="in" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} autoComplete="off" data-reception-task-what/></Field>
   <Field label={t.department}><WardPicker id="rx-task-ward" lang={ctx.lang} label={t.department} value={ward} onChange={v=>{onWard(v);setError("");}}/></Field>
-  <Field label={t.taskKind}>{policies.failed?<span className={styles.rxG} role="status">{t.taskPolicyDown}</span>
-   :policies.rows&&!policies.rows.length?<span className={styles.rxG} role="status">{t.taskNoPolicy}</span>
-   :<select className={styles.rxIn} value={policyId} disabled={policies.rows===null} onChange={e=>{setPolicyId(e.target.value);setError("");}} data-reception-task-kind>
+  <Field label={t.taskKind}>{policies.failed?<span className="g" role="status">{t.taskPolicyDown}</span>
+   :policies.rows&&!policies.rows.length?<span className="g" role="status">{t.taskNoPolicy}</span>
+   :<select className="in" value={policyId} disabled={policies.rows===null} onChange={e=>{setPolicyId(e.target.value);setError("");}} data-reception-task-kind>
     <option value="">{t.choose}</option>{(policies.rows??[]).map(p=><option key={p.policyId} value={p.policyId}>{p.categoryCode}{p.sourceRef?" · "+p.sourceRef:""}</option>)}</select>}</Field>
-  <Field label={t.due}><select className={styles.rxIn} value={dueOpt} onChange={e=>setDueOpt(e.target.value as typeof dueOpt)}>
+  <Field label={t.due}><select className="in" value={dueOpt} onChange={e=>setDueOpt(e.target.value as typeof dueOpt)}>
    <option value="today">{t.dueTodayOpt}</option><option value="tomorrow">{t.dueTomorrow}</option><option value="week">{t.dueWeek}</option></select></Field>
-  <Field label={t.priority}><select className={styles.rxIn} value={priority} onChange={e=>setPriority(e.target.value)}>
+  <Field label={t.priority}><select className="in" value={priority} onChange={e=>setPriority(e.target.value)}>
    <option value="ROUTINE">{t.normal}</option><option value="URGENT">{t.high}</option></select></Field>
- </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}</Card>;
+ </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
 /** The chosen department's open tasks (M10 ward worklist), read when a department is chosen. */
 function DeptTasks({ward,t,tick}:{ward:string;t:T;tick:number}){
@@ -1070,12 +1069,12 @@ function DeptTasks({ward,t,tick}:{ward:string;t:T;tick:number}){
   void nursingCall("GET","wards/"+ward.toLowerCase()+"/tasks",undefined,"limit=50").then(r=>{
    if(!live)return;const v=r.ok&&Array.isArray(r.data.tasks)?r.data.tasks:null;setState(v?{rows:v as Record<string,unknown>[],failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[ward,tick]);
- if(state.failed)return <Card data="dept-tasks"><h2>{t.deptTasks}</h2><p className={styles.rxG} role="status">{t.failed}</p></Card>;
- if(state.rows===null)return <Card data="dept-tasks"><h2>{t.deptTasks}</h2><p className={styles.rxG} role="status">{t.loading}</p></Card>;
+ if(state.failed)return <Card data="dept-tasks"><h2>{t.deptTasks}</h2><p className="g" role="status">{t.failed}</p></Card>;
+ if(state.rows===null)return <Card data="dept-tasks"><h2>{t.deptTasks}</h2><p className="g" role="status">{t.loading}</p></Card>;
  const word=(r:Record<string,unknown>)=>["PERFORMED","REVIEWED"].includes(tkStr(r.status))?t.done:t.todo;
  return <Card data="dept-tasks"><h2>{t.deptTasks}</h2>
-  {state.rows.length===0?<p className={styles.rxG}>{t.noDeptTasks}</p>
-   :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr><th>{t.task}</th><th>{t.due}</th><th>{t.priority}</th><th>{t.state}</th></tr></thead>
+  {state.rows.length===0?<p className="g">{t.noDeptTasks}</p>
+   :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th>{t.task}</th><th>{t.due}</th><th>{t.priority}</th><th>{t.state}</th></tr></thead>
     <tbody>{state.rows.map((r,i)=><tr key={tkStr(r.taskId)||String(i)}>
      <td data-label={t.task}><b>{tkStr(r.description)||tkStr(r.categoryDisplay)||"—"}</b></td>
      <td data-label={t.due}>{time(r.dueAt)}</td>
@@ -1095,7 +1094,7 @@ function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {id:"provisional",task:t.tProvisional,n:provItems,href:deskHref("patients")}];
  const st=(r:R)=>r.n===null?"notRead":r.n>0?"todo":"done";
  const cols:Col<R>[]=[{t:t.task,f:r=><b>{r.task}{r.n?` (${r.n})`:""}</b>,sort:r=>r.task},{t:t.due,f:()=>t.today},{t:t.priority,f:()=><Pill tone="warn">{t.normal}</Pill>},
-  {t:t.state,f:r=>st(r)==="notRead"?<span className={styles.rxG}>{t.failed}</span>:<Pill tone={st(r)==="todo"?"warn":"ok"}>{st(r)==="todo"?t.todo:t.done}</Pill>},
+  {t:t.state,f:r=>st(r)==="notRead"?<span className="g">{t.failed}</span>:<Pill tone={st(r)==="todo"?"warn":"ok"}>{st(r)==="todo"?t.todo:t.done}</Pill>},
   {t:t.action,f:r=>st(r)==="todo"?<Go href={r.href} icon={Play} primary>{t.start}</Go>:"—"}];
  return <>
   <Head icon={ListChecks} title={t.tasks} sub={t.tasksSub} acts={<button type="button" className="button-primary" aria-expanded={addOpen} onClick={()=>{setAddOpen(v=>!v);setTaskNote("");}} data-reception-add-task><Plus aria-hidden="true"/><span>{t.addTask}</span></button>}/>
@@ -1173,11 +1172,11 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {showForm&&<Card data="handover-add"><FormCard title={t.addNote} data="handover-add"
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
     <button type="button" className="button-primary" disabled={busy==="new"} onClick={()=>void addNote()} data-reception-handover-save><Plus aria-hidden="true"/><span>{t.add}</span></button></>}>
-   <Field label={t.note} wide><textarea className={styles.rxIn} value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
-  </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}</Card>}
-  {!showForm&&error&&<p className={styles.rxError} role="alert">{error}</p>}
+   <Field label={t.note} wide><textarea className="in" value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
+  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>}
+  {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {failed?<Card><Problem text={t.hoFailed} retry={()=>void load()} t={t}/></Card>
-   :!read?<Card><p className={styles.rxG} role="status">{t.loading}</p></Card>
+   :!read?<Card><p className="g" role="status">{t.loading}</p></Card>
    :<List rows={rows} cols={cols} rowKey={n=>n.noteId} lang={ctx.lang} empty={t.noHandover} data="handover" search={n=>[n.body,nameOf(n.senderId)].join(" ")}
      chips={[["toRead",t.toRead],["read",t.read],["toHand",t.toHand]]} chipOf={stateOf}/>}
   {grid(<StateChart key="s" ctx={ctx} t={t}/>,<div key="p">{ctx.charts.byPoint}</div>)}
@@ -1225,7 +1224,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const rows=read.rows??[];
  const cols:Col<IncidentRow>[]=[{t:t.number,f:r=><b>{r.id.slice(0,8).toUpperCase()}</b>,sort:r=>r.id},
-  {t:t.kind,f:r=><>{kindWord(r.category,t)}<small className={styles.rxSmall}>{r.description}</small></>,sort:r=>r.category},
+  {t:t.kind,f:r=><>{kindWord(r.category,t)}<small>{r.description}</small></>,sort:r=>r.category},
   {t:t.severity,f:r=><Pill tone={r.severity==="SEVERE"||r.severity==="DEATH"?"urg":r.severity==="MODERATE"?"warn":"ok"}>{sevWord(r.severity,t)}</Pill>},
   {t:t.state,f:r=><Pill tone={stateOf(r)==="sent"?"warn":stateOf(r)==="underReview"?"info":"off"}>{stateWord(r,t)}</Pill>},
   {t:t.action,f:()=><button type="button" className="button-secondary"><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
@@ -1235,13 +1234,13 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {showForm&&<Card data="incident-add"><FormCard title={t.report} data="incident-add"
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
     <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void submit()} data-reception-incident-send><Send aria-hidden="true"/><span>{t.send}</span></button></>}>
-   <Field label={t.kind}><select className={styles.rxIn} value={kind} onChange={e=>{setKind(e.target.value);setError("");}} data-reception-incident-kind><option value="">{t.choose}</option>{INC_KINDS.map(([k])=><option key={k} value={k}>{t[k]}</option>)}</select></Field>
-   <Field label={t.severity}><select className={styles.rxIn} value={sev} onChange={e=>{setSev(e.target.value);setError("");}} data-reception-incident-sev><option value="">{t.choose}</option>{INC_SEVS.map(([k,c])=><option key={c} value={c}>{t[k]}</option>)}</select></Field>
-   <Field label={t.whatHappened} wide><textarea className={styles.rxIn} value={what} onChange={e=>{setWhat(e.target.value);setError("");}} data-reception-incident-what/></Field>
-  </FormCard>{error&&<p className={styles.rxError} role="alert">{error}</p>}</Card>}
-  {!showForm&&error&&<p className={styles.rxError} role="alert">{error}</p>}
+   <Field label={t.kind}><select className="in" value={kind} onChange={e=>{setKind(e.target.value);setError("");}} data-reception-incident-kind><option value="">{t.choose}</option>{INC_KINDS.map(([k])=><option key={k} value={k}>{t[k]}</option>)}</select></Field>
+   <Field label={t.severity}><select className="in" value={sev} onChange={e=>{setSev(e.target.value);setError("");}} data-reception-incident-sev><option value="">{t.choose}</option>{INC_SEVS.map(([k,c])=><option key={c} value={c}>{t[k]}</option>)}</select></Field>
+   <Field label={t.whatHappened} wide><textarea className="in" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} data-reception-incident-what/></Field>
+  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>}
+  {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {read.failed?<Card><Problem text={t.incFailed} retry={()=>setTick(n=>n+1)} t={t}/></Card>
-   :read.rows===null?<Card><p className={styles.rxG} role="status">{t.loading}</p></Card>
+   :read.rows===null?<Card><p className="g" role="status">{t.loading}</p></Card>
    :<List rows={rows} cols={cols} rowKey={r=>r.id} lang={lang} empty={t.incNone} data="incidents" search={r=>[kindWord(r.category,t),r.description].join(" ")}
      chips={[["sent",t.sent],["underReview",t.underReview],["closed",t.closed]]} chipOf={stateOf}
      panel={r=><><h2>{r.id.slice(0,8).toUpperCase()} · {kindWord(r.category,t)}</h2><Pill tone="warn">{stateWord(r,t)}</Pill>
@@ -1277,7 +1276,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const cols:Col<Shift&{dept:string}>[]=[{t:t.name,f:s=>s.staffId?<Who name={s.familyName||"—"} sub={s.dept}/>:<Pill tone="warn">{t.vacant}</Pill>,sort:s=>s.familyName??""},{t:t.place,f:s=>s.dept,sort:s=>s.dept},
   {t:t.hours,f:s=>`${time(s.startsAt)} – ${time(s.endsAt)}`,sort:s=>s.startsAt},{t:t.state,f:s=><Pill tone={on(s)?"ok":"off"}>{on(s)?t.onDutyS:t.offDuty}</Pill>},
   {t:t.action,f:s=>{const ref=s.staffId?staff.find(s.staffId)?.userRef??null:null;
-   if(!s.staffId)return <span className={styles.rxG}>—</span>;
+   if(!s.staffId)return <span className="g">—</span>;
    return ref?<button type="button" className="button-secondary" aria-expanded={msgTo===ref} onClick={()=>{setMsgTo(msgTo===ref?null:ref);setMsgNote("");}} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.noAccount} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span><span className="visually-hidden"> ({t.noAccount})</span></button>;}}];
  return <>
@@ -1285,7 +1284,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
    {msgNote&&<Note icon={Check} tone="ok" role="status">{msgNote}</Note>}
    {msgTo&&<MessageCompose ctx={ctx} t={t} to={msgTo} onClose={()=>setMsgTo(null)} onDone={m=>{setMsgTo(null);setMsgNote(m);}}/>}
   {state.phase!=="ready"?<Card><Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Card>
-   :shifts===null?<Card><p className={styles.rxG} role="status">{t.loading}</p></Card>
+   :shifts===null?<Card><p className="g" role="status">{t.loading}</p></Card>
    :<List rows={shifts} cols={cols} rowKey={s=>s.id} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.familyName,s.dept].join(" ")} chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>on(s)?"on":"off"}/>}
   {grid(<NotYetChart key="j" title={t.teamToday} sub={t.byJob} icon={UsersRound} t={t}/>)}
  </>;
@@ -1298,9 +1297,8 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const day=ctx.loaded?.day;const counts=(day?.phase==="ready"?(day.body as {statusCounts?:Record<string,number>})?.statusCounts:undefined)??null;
  const total=day?.phase==="ready"?(day.body as {total?:number})?.total??null:null;
  const prov=ctx.loaded?.provisional,provN=prov?.phase==="ready"&&Array.isArray((prov.body as {items?:unknown})?.items)?(prov.body as {items:unknown[]}).items.length:null;
- const kpi=(n:number,icon:LucideIcon,label:string,v:number|null,sub:string,href:string,tone?:"ok"|"warn"|"urg")=>{const I=icon;return <li key={n} className={styles.rxKpiSlot}>
-  <Link href={href} className={styles.rxKpi} data-tone={tone} onClick={e=>workspaceNavigationIntent(e,href)}>
-  <span className={styles.rxKpiIcon}><I aria-hidden="true"/></span><span className={styles.rxKpiText}><small>{label}</small><b>{v===null?"—":v}</b><small>{sub}</small></span></Link></li>;};
+ const kpi=(n:number,icon:LucideIcon,label:string,v:number|null,sub:string,href:string,tone?:"ok"|"warn"|"urg")=>{const I=icon;return <Link key={n} href={href} className={"cx-kpi"+(tone?" "+tone:"")} data-tone={tone} onClick={e=>workspaceNavigationIntent(e,href)}>
+  <span aria-hidden="true"><I/></span><div><small>{label}</small><b>{v===null?"—":v}</b><small>{sub}</small></div></Link>;};
  const apptChart=<Chart key="ap" title={t.apptsToday} sub={t.byState}>{counts?<Donut rows={Object.entries(counts).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[k.charAt(0)+k.slice(1).toLowerCase().replace(/_/g," "),v] as [string,number])} label={t.apptsToday} t={t}/>:<Problem text={t.failed} t={t}/>}</Chart>;
  const tabs:["a"|"q"|"p"|"r",string][]=[["a",t.arrivals],["q",t.tQueue],["p",t.appointments],["r",t.tReg]];
  const daily=(l:Lang):Sheet=>{const x=P[l] as T;return {title:x.reports,file:slug("daily-report"),head:[x.state,x.number],
@@ -1308,12 +1306,12 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    [x.apptsToday,total===null?"—":String(total)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[x.kVerify,provN===null?"—":String(provN)]]};};
  return <>
   <Head icon={ChartColumn} title={t.reports} sub={t.reportsSub+ctx.dayWords} acts={<><SheetButton label={t.printDaily} make={daily} lang={lang} primary disabled={!ready}/><button type="button" className="button-secondary" disabled={!ready} onClick={()=>downloadCsv(daily(lang))}><Download aria-hidden="true"/><span>{t.export}</span></button></>}/>
-  <ul className={styles.rxKpis} data-reception-report-counts>
+  <div className="cx-kpis" data-reception-report-counts>
    {kpi(1,UserCheck,t.kArrivals,ready?list.filter(a=>a.state!=="CANCELLED").length:null,t.today.toLowerCase(),deskHref("arrivals"))}
    {kpi(2,CheckCheck,t.seen,ready?list.filter(a=>stepOf(a)==="seen").length:null,t.goneInS,deskHref("queue"),"ok")}
    {kpi(3,UserX,t.kMissed,counts?counts.NO_SHOW??0:null,total!==null?`${t.of} ${total} ${t.today.toLowerCase()}`:t.today.toLowerCase(),deskHref("appointments"),"urg")}
    {kpi(4,ShieldCheck,t.kVerify,provN,t.records,deskHref("patients"),"warn")}
-  </ul>
+  </div>
   <Tabs tabs={tabs} value={tab} onChange={setTab}/>
   <div role="tabpanel">
    {tab==="a"&&<>{grid(<div key="w">{ctx.charts.byWeek}</div>,<div key="h">{ctx.charts.byHour}</div>,<div key="c">{ctx.charts.byHow}</div>,<StateChart key="s" ctx={ctx} t={t}/>)}<DocTable docs={docRows(["register","daily"])} t={t} lang={lang}/></>}

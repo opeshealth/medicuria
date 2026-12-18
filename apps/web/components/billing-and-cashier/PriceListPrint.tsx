@@ -12,7 +12,8 @@ import {createPortal} from "react-dom";
 import {Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {showTime} from "../../lib/facility-profile";
-import {c,cx} from "./cx/Kit";
+import {cx} from "./cx/Kit";
+import {Dw1} from "../drawn/Dw1";
 import {usePrint} from "./cx/Preview";
 import {useW} from "./cx/words";
 import "./price-list-print.css";
@@ -55,20 +56,20 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
  </article>;
  return <>
   <button type="button" className="button-secondary" disabled={lines.length===0||!!openedAt||pr.busy} onClick={()=>void open()}><Printer aria-hidden="true"/>{label}</button>
-  {openedAt&&typeof document!=="undefined"&&createPortal(<div className={c["cx-preview"]} role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={lang}>
-   <div className={c["pv-bar"]}><b>{title}</b><span className={c["pv-tag"]}>{w("Price list")}</span>
+  {openedAt&&typeof document!=="undefined"&&createPortal(<Dw1><div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={lang}>
+   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{w("Price list")}</span>
     <button type="button" className="button-primary" onClick={()=>setPrinting(true)}><Printer aria-hidden="true"/>{w("Print")}</button>
     <button type="button" onClick={close}><X aria-hidden="true"/>{w("Close")}</button></div>
-   <div className={c["pv-stage"]}>
-    <div className={c["mcv-bar"]} role="group" aria-label={w("Print preview")}>
+   <div className="pv-stage">
+    <div className="mcv-bar" role="group" aria-label={w("Print preview")}>
      <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{w("On screen")}</button>
      <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{w("Print preview")}</button>
     </div>
     {view==="screen"
-     ?<div className={c.mcv}><h1>{title}</h1>{table}</div>
+     ?<div className="mcv"><h1>{title}</h1>{table}</div>
      :paper(cx("pv-paper","pv-A4","cx-receipt","billing-print-sheet"))}
    </div>
-  </div>,document.body)}
+  </div></Dw1>,document.body)}
   {pr.node}
   {printing&&typeof document!=="undefined"&&createPortal(<div className="billing-print-root" lang={lang} aria-hidden="true">{paper("billing-print-sheet")}</div>,document.body)}
  </>;

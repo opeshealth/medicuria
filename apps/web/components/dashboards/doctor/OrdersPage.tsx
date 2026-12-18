@@ -28,6 +28,7 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
+import {Dw2Page} from "./Dw2Page";
 import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
@@ -117,7 +118,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
  const newOrder=sidebar.includes(screenPath("M08-S03"))?screenPath("M08-S03"):sidebar.includes(screenPath("M11-S02"))?screenPath("M11-S02"):null;
  const progress=[...new Set(orders.map(o=>o.status).filter(Boolean))].map(s=>({key:s,label:stateLabel(s,lang),value:orders.filter(o=>o.status===s).length}));
- return <div className={drawnMore.page} data-drawn-orders="">
+ return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={newOrder?<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>:undefined}/>
   <DrawnStrip label={t.strip} tiles={[
@@ -166,7 +167,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
     <NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={PieChart} title={t.howFar} data-chart="progress"><CountRows label={t.howFar} rows={progress}/></DrawnChart>
   </DrawnCharts>}
- </div>;
+ </Dw2Page>;
 }
 /** Blood tab, as drawn: the hospital's blood units (blood-bank units read) with links into the gated blood-bank screens
  *  (M15-S03/S05/S06). The module gate stays off here: when M15 is not switched on, the read refuses and the tab says so;

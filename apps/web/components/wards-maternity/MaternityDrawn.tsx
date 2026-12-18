@@ -14,7 +14,7 @@
  * yet: those panels say so plainly and offer no form that pretends to save. Nothing here
  * invents a pregnancy, a dilation, a fetal heart or a birth.
  */
-import {Baby,BedDouble,ClipboardCheck,Download,HeartPulse,Printer,Search} from "lucide-react";
+import {Baby,BedDouble,ClipboardCheck,Download,HeartPulse,Printer} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
@@ -29,7 +29,8 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StateMessage} from "../dashboards/kit";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
-import styles from "./wards-maternity.module.css";
+import {Card,Empty,Head,Kpis,Line,SearchBox,Table,tileGridClass} from "../drawn-work/DrawnWork";
+import {WardShell} from "./WardShell";
 
 const T={
  en:{title:"Maternity",sub:"Antenatal care, the maternity ward, births and newborns",
@@ -132,67 +133,63 @@ export function MaternityDrawn(){
  const occupiedTotal=(matWards??[]).reduce((n,m)=>n+m.beds.filter(b=>b.assignmentId).length,0);
  const freeTotal=(matWards??[]).reduce((n,m)=>n+m.beds.filter(b=>!b.assignmentId&&b.status!=="OUT_OF_SERVICE").length,0);
 
- return <div className={styles.root} lang={locale} data-maternity-drawn="">
-  <header className={styles.head}><span className={styles.tile} aria-hidden="true"><Baby/></span>
-   <div className={styles.titles}><h1>{t.title}</h1><p>{t.sub}</p></div>
-   <div className={styles.headActs}>
-    <Link className="button button-secondary" href={screenPath("M04-S04")}><BedDouble aria-hidden="true"/>{t.openBoard}</Link>
-    <OutsideShell><label><span>{t.language}</span><select aria-label={t.langLabel} value={locale} onChange={e=>setLocale(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
-   </div></header>
+ const printBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} onClick={()=>ancSheet.print(t.anc)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
+ const exportBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} onClick={()=>csv("antenatal-care.csv",[t.woman,t.status,t.since,t.nextDue,t.followupsDue],ancRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
+ const boardLink=<Link className="button-secondary b" href={screenPath("M04-S04")}><BedDouble aria-hidden="true"/><span>{t.openBoard}</span></Link>;
+ return <div lang={locale} data-maternity-drawn=""><WardShell>
+  <Head variant="stock" icon={Baby} title={t.title} sub={t.sub} actions={<>{boardLink}
+   <OutsideShell><label><span>{t.language}</span><select aria-label={t.langLabel} value={locale} onChange={e=>setLocale(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
   {ancSheetNode}
 
-  <div className={styles.kpis} role="group" aria-label={t.anc}>
-   <div className={styles.kpi}><span aria-hidden="true"><Baby/></span><div><b>{episodes.length}</b><small>{t.anc}</small></div></div>
-   <div className={styles.kpi} data-tone={occupiedTotal?"warn":undefined}><span aria-hidden="true"><HeartPulse/></span><div><b>{occupiedTotal}</b><small>{t.occupied}</small></div></div>
-   <div className={styles.kpi}><span aria-hidden="true"><BedDouble/></span><div><b>{freeTotal}</b><small>{t.free}</small></div></div>
-  </div>
+  <Kpis label={t.anc} items={[
+   {key:"anc",icon:Baby,label:t.anc,value:episodes.length},
+   {key:"occ",icon:HeartPulse,label:t.occupied,value:occupiedTotal,tone:occupiedTotal?"warn":undefined},
+   {key:"free",icon:BedDouble,label:t.free,value:freeTotal}]}/>
 
-  <section className={styles.card} aria-labelledby="mat-anc"><h2 id="mat-anc">{t.anc}</h2><small>{t.ancSub}</small>
-   <div className={styles.bar}>
-    <label className={styles.search}><Search aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} aria-label={t.search}/></label>
-    <span className={styles.count} role="status">{shown.length} / {episodes.length}</span>
+  <section className="cx-card cx-list" aria-labelledby="mat-anc">
+   <div className="cx-bar fil"><h2 id="mat-anc">{t.anc}</h2><small>{t.ancSub}</small></div>
+   <div className="cx-bar fil">
+    <SearchBox value={query} onChange={setQuery} label={t.search}/>
+    <span className="cx-count" role="status">{shown.length} / {episodes.length}</span>
    </div>
-   <div className={styles.actions}>
-    <Link className="button" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/>{t.registerPregnancy}</Link>
-    <button type="button" className="button button-secondary" disabled={ancPhase!=="ready"} onClick={()=>ancSheet.print(t.anc)}><Printer aria-hidden="true"/>{t.printList}</button>
-    <button type="button" className="button button-secondary" disabled={ancPhase!=="ready"} onClick={()=>csv("antenatal-care.csv",[t.woman,t.status,t.since,t.nextDue,t.followupsDue],ancRows)}><Download aria-hidden="true"/>{t.exportList}</button>
+   <div className="cx-row" style={{paddingInline:14}}>
+    <Link className="button-primary b" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/><span>{t.registerPregnancy}</span></Link>
+    {printBtn}{exportBtn}
    </div>
-   <p className={styles.notYet}>{t.registerHint}</p>
+   <Line>{t.registerHint}</Line>
    {ancPhase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={locale}/>}
    {ancPhase==="dark"&&<StateMessage kind="unavailable" message={t.dark} lang={locale}/>}
    {ancPhase==="denied"&&<StateMessage kind="denied" message={t.denied} lang={locale}/>}
    {ancPhase==="unauth"&&<StateMessage kind="login" message={t.signin} lang={locale} action={<a href="/login">{locale==="fr"?"Se connecter":"Sign in"}</a>}/>}
    {ancPhase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>void loadAnc()} retryLabel={t.retry}/>}
-   {ancPhase==="ready"&&(shown.length===0?<p role="status">{t.noAnc}</p>:<div className="list-rows-wrap"><table className="list-rows">
-    <thead><tr><th scope="col">{t.woman}</th><th scope="col">{t.status}</th><th scope="col">{t.since}</th><th scope="col">{t.nextDue}</th><th scope="col">{t.followupsDue}</th><th scope="col">{t.open}</th></tr></thead>
-    <tbody>{shown.map(e=><tr key={e.id}><td data-label={t.woman} data-primary="">{who(e.patient_ref)}</td><td data-label={t.status}>{stateLabel(e.status,locale)}</td>
-     <td data-label={t.since} data-time="">{e.episode_start?showTime(e.episode_start):"—"}</td><td data-label={t.nextDue}>{e.next_followup_due??"—"}</td><td data-label={t.followupsDue}>{e.followups_due??0}</td>
-     <td data-label={t.open}><Link className="button button-secondary" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/>{t.open}</Link></td></tr>)}</tbody></table></div>)}
+   {ancPhase==="ready"&&(shown.length===0?<Empty>{t.noAnc}</Empty>:<Table caption={t.anc} cols={[t.woman,t.status,t.since,t.nextDue,t.followupsDue,""]} rows={shown.map(e=>({key:e.id,cells:[
+    <b key="w">{who(e.patient_ref)}</b>,stateLabel(e.status,locale),e.episode_start?showTime(e.episode_start):"—",e.next_followup_due??"—",String(e.followups_due??0),
+    <Link key="o" className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>]}))}/>)}
   </section>
 
-  <section className={styles.card} aria-labelledby="mat-labour"><h2 id="mat-labour">{t.labour}</h2><small>{t.labourSub}</small>
+  <Card id="mat-labour" title={t.labour}>
+   <small>{t.labourSub}</small>
    {matWards===null?<StateMessage kind="loading" message={t.loading} lang={locale}/>:bedsFailed&&matWards.length===0?<StateMessage kind="unavailable" message={t.bedsFailed} lang={locale} onRetry={()=>void loadBeds(locale)} retryLabel={t.retry}/>:
-    matWards.length===0?<p role="status">{t.noBeds}</p>:matWards.map(m=>{const info=resolveWardInfo(m.ward,locale);
+    matWards.length===0?<Empty>{t.noBeds}</Empty>:matWards.map(m=>{const info=resolveWardInfo(m.ward,locale);
      return <div key={m.ward.wardId}><h3>{info.Icon&&<info.Icon aria-hidden="true"/>}{m.ward.name||m.ward.ward}</h3>
-      {m.beds.length===0?<p role="status">{t.noBeds}</p>:<div className={styles.bedGrid}>{m.beds.map(b=>{const occ=!!b.assignmentId;
-       return <article key={b.bedId} className={styles.bedTile} data-kind={occ?"occupied":"free"}><b>{t.bed} {b.bed}</b>
+      {m.beds.length===0?<Empty>{t.noBeds}</Empty>:<div className={tileGridClass}>{m.beds.map(b=>{const occ=!!b.assignmentId;
+       return <article key={b.bedId} className={occ?"cx-tile":"cx-tile ok"} data-kind={occ?"occupied":"free"}><span aria-hidden="true"><BedDouble/></span><div><b>{t.bed} {b.bed}</b>
         <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
-        {occ&&<span className={styles.who}>{bedWho(b.patientId)}</span>}</article>;})}</div>}</div>;})}
-   <p className={styles.notYet}>{t.partographNotYet}</p>
-  </section>
+        {occ&&<small>{bedWho(b.patientId)}</small>}</div></article>;})}</div>}</div>;})}
+   <Line>{t.partographNotYet}</Line>
+  </Card>
 
-  <section className={styles.card} aria-labelledby="mat-births"><h2 id="mat-births">{t.births}</h2><small>{t.birthsSub}</small>
-   <div className={styles.linkCards}>
-    <Link className={styles.linkCard} href={screenPath("M17-P01-S02")}><span aria-hidden="true"><ClipboardCheck/></span><span><b>{t.birthRecord}</b><small>{t.birthRecordHint}</small></span></Link>
-    <a className={styles.linkCard} href="/ui/printables/specialty-team/labor-monitoring-partograph-worksheet" target="_blank" rel="noreferrer"><span aria-hidden="true"><HeartPulse/></span><span><b>{t.partographForm}</b><small>{t.blankForm}</small></span></a>
-    <a className={styles.linkCard} href="/ui/printables/specialty-team/delivery-and-birth-register" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><span><b>{t.birthRegisterForm}</b><small>{t.blankForm}</small></span></a>
-    <a className={styles.linkCard} href="/ui/printables/specialty-team/birth-notification-document" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><span><b>{t.birthNoticeForm}</b><small>{t.blankForm}</small></span></a>
+  <Card id="mat-births" title={t.births}>
+   <small>{t.birthsSub}</small>
+   <div className={tileGridClass}>
+    <Link className="cx-tile" href={screenPath("M17-P01-S02")}><span aria-hidden="true"><ClipboardCheck/></span><div><b>{t.birthRecord}</b><small>{t.birthRecordHint}</small></div></Link>
+    <a className="cx-tile" href="/ui/printables/specialty-team/labor-monitoring-partograph-worksheet" target="_blank" rel="noreferrer"><span aria-hidden="true"><HeartPulse/></span><div><b>{t.partographForm}</b><small>{t.blankForm}</small></div></a>
+    <a className="cx-tile" href="/ui/printables/specialty-team/delivery-and-birth-register" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><div><b>{t.birthRegisterForm}</b><small>{t.blankForm}</small></div></a>
+    <a className="cx-tile" href="/ui/printables/specialty-team/birth-notification-document" target="_blank" rel="noreferrer"><span aria-hidden="true"><Baby/></span><div><b>{t.birthNoticeForm}</b><small>{t.blankForm}</small></div></a>
    </div>
-   <p className={styles.notYet}>{t.newbornNotYet}</p>
-  </section>
+   <Line>{t.newbornNotYet}</Line>
+  </Card>
 
-  <section className={styles.card} aria-labelledby="mat-reg"><h2 id="mat-reg">{t.registers}</h2><p className={styles.notYet}>{t.registersNote}</p>
-   <div className={styles.actions}><Link className="button button-secondary" href={screenPath("M04-S04")}><BedDouble aria-hidden="true"/>{t.openBoard}</Link></div>
-  </section>
- </div>;
+  <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>
+ </WardShell></div>;
 }

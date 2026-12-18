@@ -19,11 +19,12 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {Badge,StateMessage} from "../dashboards/kit";
+import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import type {CaseRow,ConfigRow,Details,Locale} from "../../lib/surgery-and-theatre/theatre-workflow";
-import styles from "./theatre-drawn.module.css";
+import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
+import {TheatreShell} from "./TheatreShell";
 
 const T={
  en:{title:"Theatre — my work",sub:"Today's list, who is ready, and who is in recovery",
@@ -165,85 +166,67 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   <tbody>{printRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
 
  if(embedded&&phase!=="ready")return null;
- const frame=(children:React.ReactNode)=><div className={styles.root} lang={locale} data-theatre-drawn="">{children}{sheet}</div>;
- if(phase==="loading")return frame(<StateMessage kind="loading" message={t.loading} lang={locale}/>);
- if(phase==="dark")return frame(<StateMessage kind="unavailable" message={t.dark} lang={locale}/>);
- if(phase==="denied")return frame(<StateMessage kind="denied" message={t.denied} lang={locale}/>);
- if(phase==="unauth")return frame(<StateMessage kind="login" message={t.signin} lang={locale} action={<a href="/login">{locale==="fr"?"Se connecter":"Sign in"}</a>}/>);
- if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>{setPhase("loading");void load();}} retryLabel={t.retry}/>);
+  const frame=(children:React.ReactNode)=><div lang={locale} data-theatre-drawn=""><TheatreShell>{children}</TheatreShell>{sheet}</div>;
+  if(phase==="loading")return frame(<StateMessage kind="loading" message={t.loading} lang={locale}/>);
+  if(phase==="dark")return frame(<StateMessage kind="unavailable" message={t.dark} lang={locale}/>);
+  if(phase==="denied")return frame(<StateMessage kind="denied" message={t.denied} lang={locale}/>);
+  if(phase==="unauth")return frame(<StateMessage kind="login" message={t.signin} lang={locale} action={<a href="/login">{locale==="fr"?"Se connecter":"Sign in"}</a>}/>);
+  if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>{setPhase("loading");void load();}} retryLabel={t.retry}/>);
 
- const booked=openCases.filter(c=>c.state==="BOOKED");
- const openLink=(c:CaseRow)=><Link className="button button-secondary" href={screenPath(screenForState(c.state))}><ClipboardCheck aria-hidden="true"/>{t.open}</Link>;
- return frame(<>
-  {!embedded&&<header className={styles.head}><span className={styles.tile} aria-hidden="true"><Scissors/></span>
-   <div className={styles.titles}><h1>{t.title}</h1><p>{t.sub}</p></div>
-   <div className={styles.headActs}>
-    <button type="button" className="button button-secondary" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/>{t.printList}</button>
-    <button type="button" className="button button-secondary" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/>{t.exportList}</button>
-   </div></header>}
-  <div className={styles.kpis} role="group" aria-label={t.today}>
-   <div className={styles.kpi}><span aria-hidden="true"><Scissors/></span><div><b>{openCases.length}</b><small>{t.kOpen}</small></div></div>
-   <div className={styles.kpi} data-tone="ok"><span aria-hidden="true"><CalendarCheck/></span><div><b>{openCases.filter(c=>c.state==="PRE_OP_VERIFIED").length}</b><small>{t.kReady}</small></div></div>
-   <div className={styles.kpi} data-tone="warn"><span aria-hidden="true"><Activity/></span><div><b>{openCases.filter(c=>c.state==="RECOVERY").length}</b><small>{t.kRecovery}</small></div></div>
-   <div className={styles.kpi} data-tone={booked.length?"urg":undefined}><span aria-hidden="true"><ListChecks/></span><div><b>{booked.length}</b><small>{t.kNotReady}</small></div></div>
-  </div>
+  const booked=openCases.filter(c=>c.state==="BOOKED");
+  const openLink=(c:CaseRow)=><Link className="button-secondary b" href={screenPath(screenForState(c.state))}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>;
+  const printBtn=<button type="button" className="button-secondary b" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
+  const exportBtn=<button type="button" className="button-secondary b" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
+  return frame(<>
+   {!embedded&&<Head variant="stock" icon={Scissors} title={t.title} sub={t.sub} actions={<>{printBtn}{exportBtn}</>}/>}
+   <Kpis label={t.today} items={[
+    {key:"open",icon:Scissors,label:t.kOpen,value:openCases.length},
+    {key:"ready",icon:CalendarCheck,label:t.kReady,value:openCases.filter(c=>c.state==="PRE_OP_VERIFIED").length,tone:"ok"},
+    {key:"recovery",icon:Activity,label:t.kRecovery,value:openCases.filter(c=>c.state==="RECOVERY").length,tone:"warn"},
+    {key:"notready",icon:ListChecks,label:t.kNotReady,value:booked.length,tone:booked.length?"urg":undefined}]}/>
 
-  {nextCase&&<section className={styles.card} aria-labelledby="th-next"><h2 id="th-next">{t.nextCase} — {who(nextCase.patientRef)}</h2>
-   <small>{procLabel(nextCase.procedureCode)} · {stateWord(nextCase.state)}{nextCase.scheduledStart?" · "+showTime(nextCase.scheduledStart):""}</small>
-   {nextDetail&&<div className={styles.phaseRow} role="group" aria-label={t.who}>
-    {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{
-     const st=String(nextDetail.phaseStatus?.[ph]??"");
-     const label=ph==="SIGN_IN"?t.signIn:ph==="TIME_OUT"?t.timeOut:t.signOut;
-     return <Badge key={ph} tone={st==="OK"||st==="COMPLETE"?"good":"warning"}>{label}: {st?stateLabel(st,locale):"—"}</Badge>;})}
-   </div>}
-   <div className={styles.actions}>
-    <Link className="button" href={screenPath("M14-S03")}><ShieldCheck aria-hidden="true"/>{t.openChecklist}</Link>
-    <Link className="button button-secondary" href={screenPath("M14-S04")}><Activity aria-hidden="true"/>{t.openAnaesthesia}</Link>
-   </div></section>}
+   {nextCase&&<Card id="th-next" title={t.nextCase+" — "+who(nextCase.patientRef)}>
+    <small>{procLabel(nextCase.procedureCode)} · {stateWord(nextCase.state)}{nextCase.scheduledStart?" · "+showTime(nextCase.scheduledStart):""}</small>
+    {nextDetail&&<div className="cx-row" role="group" aria-label={t.who}>
+     {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{
+      const st=String(nextDetail.phaseStatus?.[ph]??"");
+      const label=ph==="SIGN_IN"?t.signIn:ph==="TIME_OUT"?t.timeOut:t.signOut;
+      return <Pill key={ph} tone={st==="OK"||st==="COMPLETE"?"done":"waiting"}>{label}: {st?stateLabel(st,locale):"—"}</Pill>;})}
+    </div>}
+    <div className="cx-row">
+     <Link className="button-primary b" href={screenPath("M14-S03")}><ShieldCheck aria-hidden="true"/><span>{t.openChecklist}</span></Link>
+     <Link className="button-secondary b" href={screenPath("M14-S04")}><Activity aria-hidden="true"/><span>{t.openAnaesthesia}</span></Link>
+    </div></Card>}
 
-  <section className={styles.card} aria-labelledby="th-today"><h2 id="th-today">{t.today}</h2><small>{shown.length} / {openCases.length}</small>
-   <div className={styles.bar}>
-    <label className={styles.search}><Search aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} aria-label={t.search}/></label>
-    <label className={styles.sort}><span>{t.sort}</span><select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}>
-     <option value="listed">{t.asListed}</option><option value="name">{t.byName}</option><option value="time">{t.byTime}</option></select></label>
-    <span className={styles.count} role="status">{shown.length} / {openCases.length}</span>
+   <section className="cx-card" aria-labelledby="th-today">
+    <div className="ch"><h2 id="th-today">{t.today}</h2></div>
+    <Chips label={t.state} items={chips.map(c=>({key:c.id,label:c.label,count:c.count}))} active={chip} onChange={setChip}/>
+    <div className="cx-bar fil">
+     <SearchBox value={query} onChange={setQuery} label={t.search}/>
+     <label className="fsel">{t.sort}<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}>
+      <option value="listed">{t.asListed}</option><option value="name">{t.byName}</option><option value="time">{t.byTime}</option></select></label>
+     <span className="cx-count" role="status">{shown.length} / {openCases.length}</span>
+    </div>
+    {shown.length===0?<Empty>{t.noCases}</Empty>:<Table caption={t.today} cols={[t.time,t.patient,t.procedure,t.room,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
+     c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
+     stateWord(c.state)+(c.priority==="EMERGENCY"?" · "+stateLabel(c.priority,locale):""),openLink(c)]}))}/>}
+    {embedded&&<div className="cx-row">{printBtn}{exportBtn}</div>}
+   </section>
+
+   <Card id="th-rooms" title={t.byRoom}>
+    {byRoom.length===0?<Empty>{t.noCases}</Empty>:byRoom.map(([room,list])=><div key={room}><h3>{room} — {list.length}</h3>
+     <Table caption={room} cols={[t.time,t.patient,t.procedure,t.state]} rows={list.map(c=>({key:c.caseId,cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),stateWord(c.state)]}))}/></div>)}
+    {week.length>0&&<><h3>{t.week}</h3><div className="cx-row">{week.map(([d,n])=><span key={d} className="cx-cat"><b>{d}</b> · {n}</span>)}</div></>}
+   </Card>
+
+   <Card id="th-missing" title={t.missing}>
+    {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
+   </Card>
+
+   <div className="cx-grid2">
+    {[{h:t.cssdSets,cols:t.cssdColsSets},{h:t.cssdCycles,cols:t.cssdColsCycles},{h:t.cssdMachines,cols:t.cssdColsMachines}].map((s,n)=><Card key={s.h} id={"th-cssd-"+n} title={s.h}><small>{s.cols}</small><Line>{t.cssdNotYet}</Line></Card>)}
    </div>
-   <div className={styles.chips} role="group" aria-label={t.state}>{chips.map(c=><button key={c.id} type="button" className={styles.chip} aria-pressed={chip===c.id} onClick={()=>setChip(c.id)}><span>{c.label}</span><em>{c.count}</em></button>)}</div>
-   {embedded&&<div className={styles.actions}>
-    <button type="button" className="button button-secondary" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/>{t.printList}</button>
-    <button type="button" className="button button-secondary" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/>{t.exportList}</button>
-   </div>}
-   {shown.length===0?<p role="status">{t.noCases}</p>:<div className="list-rows-wrap"><table className="list-rows">
-    <thead><tr><th scope="col">{t.time}</th><th scope="col">{t.patient}</th><th scope="col">{t.procedure}</th><th scope="col">{t.room}</th><th scope="col">{t.state}</th><th scope="col">{t.open}</th></tr></thead>
-    <tbody>{shown.map(c=><tr key={c.caseId} data-urgent={c.priority==="EMERGENCY"||undefined}>
-     <td data-label={t.time} data-time="">{c.scheduledStart?showTime(c.scheduledStart):"—"}</td>
-     <td data-label={t.patient} data-primary="">{who(c.patientRef)}</td>
-     <td data-label={t.procedure}>{procLabel(c.procedureCode)}</td>
-     <td data-label={t.room}>{roomLabel(c.roomCode)??"—"}</td>
-     <td data-label={t.state}>{stateWord(c.state)}{c.priority==="EMERGENCY"?" · "+stateLabel(c.priority,locale):""}</td>
-     <td data-label={t.open}>{openLink(c)}</td></tr>)}</tbody></table></div>}
-  </section>
 
-  <section className={styles.card} aria-labelledby="th-rooms"><h2 id="th-rooms">{t.byRoom}</h2>
-   {byRoom.length===0?<p role="status">{t.noCases}</p>:byRoom.map(([room,list])=><div key={room} className={styles.roomGroup}><h3>{room} — {list.length}</h3>
-    <div className="list-rows-wrap"><table className="list-rows"><thead><tr><th scope="col">{t.time}</th><th scope="col">{t.patient}</th><th scope="col">{t.procedure}</th><th scope="col">{t.state}</th></tr></thead>
-    <tbody>{list.map(c=><tr key={c.caseId}><td data-label={t.time} data-time="">{c.scheduledStart?showTime(c.scheduledStart):"—"}</td><td data-label={t.patient} data-primary="">{who(c.patientRef)}</td><td data-label={t.procedure}>{procLabel(c.procedureCode)}</td><td data-label={t.state}>{stateWord(c.state)}</td></tr>)}</tbody></table></div></div>)}
-   {week.length>0&&<><h3>{t.week}</h3><ul className={styles.weekRow}>{week.map(([d,n])=><li key={d}><b>{d}</b> · {n}</li>)}</ul></>}
-  </section>
-
-  <section className={styles.card} aria-labelledby="th-missing"><h2 id="th-missing">{t.missing}</h2>
-   {booked.length===0?<p role="status">{t.noMissing}</p>:<div className="list-rows-wrap"><table className="list-rows">
-    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.procedure}</th><th scope="col">{t.state}</th><th scope="col">{t.open}</th></tr></thead>
-    <tbody>{booked.map(c=><tr key={c.caseId}><td data-label={t.patient} data-primary="">{who(c.patientRef)}</td><td data-label={t.procedure}>{procLabel(c.procedureCode)}</td><td data-label={t.state}>{t.bookedWord}</td><td data-label={t.open}>{openLink(c)}</td></tr>)}</tbody></table></div>}
-  </section>
-
-  <div className={styles.cssdGrid}>
-   {[{h:t.cssdSets,cols:t.cssdColsSets},{h:t.cssdCycles,cols:t.cssdColsCycles},{h:t.cssdMachines,cols:t.cssdColsMachines}].map(s=><section key={s.h} className={styles.card} aria-label={s.h}>
-    <h2>{s.h}</h2><small>{s.cols}</small><p className={styles.notYet}>{t.cssdNotYet}</p></section>)}
-  </div>
-
-  <section className={styles.card} aria-labelledby="th-reg"><h2 id="th-reg">{t.registers}</h2><p className={styles.notYet}>{t.registersNote}</p>
-   <div className={styles.actions}><button type="button" className="button button-secondary" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/>{t.printList}</button></div>
-  </section>
- </>);
+   <Card id="th-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{printBtn}</div></Card>
+  </>);
 }

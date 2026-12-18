@@ -20,6 +20,7 @@ import {showTime} from "../../../../lib/facility-profile";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
+import {Dw2Page} from "../Dw2Page";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
@@ -81,7 +82,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const referHref=open("M16-S02");
  const sentAll=of([...SENT,...DECLINED,...CLOSED]);
  const urgent=sentAll.filter(r=>urgentOf(r.urgency)).length;
- return <div className={drawnMore.page} data-drawn-referrals="">
+ return <Dw2Page data-drawn-referrals="">
   <DrawnHead icon={Share2} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox},
@@ -122,7 +123,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:sentAll.length-urgent,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
- </div>;
+ </Dw2Page>;
 }
 /** Answer a sent referral, as drawn: the receiving proof (issued evidence, kind RECEIVING_DECISION), a capacity code to accept
  *  (the decision date is the service's), or decline with its mandatory refusal reason code. One ledger intent per decision, the

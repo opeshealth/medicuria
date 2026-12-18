@@ -3,6 +3,11 @@
    danger-bg, danger-border, danger, muted, text, surface, navy-hover-drawn, chart-blue, chart-green). The drawn blocks are 12px apart.
    Below 860px the drawing stacks everything in one column (its phone layout); below 1100px the queue and the cards beside it stack. */
 .home{display:block;min-width:0;font-size:16px;line-height:normal;color:var(--text)}
+/* The drawing sheet (Dw2) styles .btn .sm .tb .pill and resets every button; this file holds the home's inline values and the AGENTS.md section 6
+   sizes, imported after the sheet. The wrapper takes no canvas of its own: the shell's main area is the page. */
+.root.root{overflow:visible;background:none}
+.root.root a:global(.sm),.root.root a:global(.btn){color:var(--text);text-decoration:none}
+.root.root a:global(.btn.p){color:var(--surface)}
 
 /* Drawn [data-doc_top]: flex, wrap, 12px, centred; the welcome card 380px, the three buttons in the rest (at least 520px). */
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
@@ -17,12 +22,12 @@
    17px semibold, centred, the icon 27px 10px from the words; the first navy. */
 .bigActions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .bigActions li{min-width:0;display:flex}
-.bigActions .bigAction{width:100%;height:auto;min-height:60px;padding:0;gap:10px;justify-content:center;text-align:center;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:17px;font-weight:600;line-height:normal;white-space:nowrap}
-.bigActions .bigAction:hover:not(:disabled){background:var(--surface-subtle);border-color:var(--border-strong)}
-.bigActions .bigAction[data-primary]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-.bigActions .bigAction[data-primary]:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
+.root.root .bigActions .bigAction{width:100%;height:auto;min-height:60px;padding:0;gap:10px;justify-content:center;text-align:center;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:17px;font-weight:600;line-height:normal;white-space:nowrap}
+.root.root .bigActions .bigAction:hover:not(:disabled){background:var(--surface-subtle);border-color:var(--border-strong)}
+.root.root .bigActions .bigAction[data-primary]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.root.root .bigActions .bigAction[data-primary]:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
 .bigActions .bigAction svg{width:27px;height:27px;flex:none}
-.bigActions .bigAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+.root.root .bigActions .bigAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
 .attendStatus{margin:8px 0 0;font-size:14px;color:var(--text)}
 .attendStatus:empty{display:none}
 
@@ -67,8 +72,8 @@
 .side{display:grid;gap:12px;min-width:0}
 /* The queue head's day button (drawn .sm): 33px, 0 16px, radius 5, 1px border-strong, 13.5px semibold, the calendar and the chevron 7px from
    the words. The date input lies over it, so the browser's picker opens. */
-.dayControl{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:33px;padding:0 16px;white-space:nowrap;background:var(--surface);border:1px solid var(--border-strong);border-radius:5px;font-size:13.5px;font-weight:600;line-height:normal;color:var(--text);cursor:pointer}
-.dayControl:hover{background:var(--surface-subtle)}
+.dayControl.dayControl{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:33px;padding:0 16px;white-space:nowrap;background:var(--surface);border:1px solid var(--border-strong);border-radius:5px;font-size:13.5px;font-weight:600;line-height:normal;color:var(--text);cursor:pointer}
+.dayControl.dayControl:hover{background:var(--surface-subtle)}
 .dayControl:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .dayControl>svg{width:13.5px;height:13.5px;flex:none}
 .dayControl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
@@ -84,20 +89,17 @@
 /* Where the drawing shows data that no API sends yet: one short muted line with an open circle inside the card, never a banner. */
 .none{display:flex;align-items:flex-start;gap:8px;margin:0;padding:6px 2px;font-size:13.5px;line-height:1.35;color:var(--muted)}
 .none svg{width:16px;height:16px;flex:none;margin-top:1px}
-/* "View all" (drawn .sm): 33px, 0 16px, radius 5, 1px border-strong, 13.5px semibold, the arrow 7px before the words. */
-.viewAll{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;height:33px;min-height:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;line-height:normal;white-space:nowrap;text-decoration:none;cursor:pointer}
+/* "View all" is the drawing's .sm (sheet); only its disabled look and the arrow size are here. */
 .viewAll svg{width:13.5px;height:13.5px;flex:none}
-.viewAll:hover:not(:disabled){background:var(--surface-subtle)}
 .viewAll:disabled{color:var(--muted);cursor:default}
-.viewAll:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .items ul{list-style:none;margin:0;padding:0}
 /* Drawn lines: flex, 10px apart, full width, 1px border, radius 7, padding 8px 10px, 6px under each; the patient (b.n 14.5px bold, the person
    1.15em; the reference 12.5px muted) then what it is (13.5px, its state under it) taking 1.3 parts, then the 16px chevron. Red when urgent. */
-.item{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--text);text-decoration:none;text-align:left;line-height:normal}
-.item:hover{background:var(--surface-subtle)}
+.item.item{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--text);text-decoration:none;text-align:left;line-height:normal}
+.item.item:hover{background:var(--surface-subtle)}
 .item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.itemUrgent{background:var(--danger-bg);border-color:var(--danger-border)}
-.itemUrgent:hover{background:var(--danger-bg)}
+.item.itemUrgent{background:var(--danger-bg);border-color:var(--danger-border)}
+.item.itemUrgent:hover{background:var(--danger-bg)}
 .itemMain{flex:1;min-width:0}
 .itemMain b{display:block;font-size:14.5px;font-weight:700;line-height:1.3}
 /* Drawn inside a button, the person sign takes the platform icon size (20px), 0.2em under the line. */
@@ -162,13 +164,13 @@
 .searchBox{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--muted);flex:1 1 220px;max-width:360px;min-width:0}
 .searchBox:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .searchBox input{border:0;background:transparent;font:inherit;font-size:var(--type-label);color:var(--text);width:100%;min-width:0;outline:none}
-.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height-small);min-height:var(--control-height-small);padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.searchClear.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height-small);min-height:var(--control-height-small);padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
 .searchClear:hover{color:var(--navy)}
 .expandRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);margin-top:var(--space-3)}
 /* Secondary button: show all / show fewer, clear filters, and the "urgent only" switch (aria-pressed). */
-.expandBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-label);font-weight:600;cursor:pointer}
-.expandBtn:hover{background:var(--surface-hover)}
-.expandBtn[aria-pressed="true"]{background:var(--selected-bg);border-color:var(--selected-fg);color:var(--selected-fg)}
+.expandBtn.expandBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-label);font-weight:600;cursor:pointer}
+.expandBtn.expandBtn:hover{background:var(--surface-hover)}
+.expandBtn.expandBtn[aria-pressed="true"]{background:var(--selected-bg);border-color:var(--selected-fg);color:var(--selected-fg)}
 .more a:focus-visible,.rowActionLink:focus-visible,.searchClear:focus-visible,.expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 /* Drawn: below 1100px the queue and the cards beside it are one column. */
@@ -185,7 +187,7 @@
  .activityTable{display:none}
 }
 @media(max-width:767px){.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
-@media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn[aria-pressed="true"]{border-color:Highlight}}
+@media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn.expandBtn[aria-pressed="true"]{border-color:Highlight}}
 
 /* total-doctor-pages: the drawn charts' inner parts and the closing line (2-doctor.html, home), as written; colours through tokens.
    "Patients by hour today": columns 8px apart, bottom-aligned, 150px high; each a 12px column (figure, bar, hour), the bar 70% wide,

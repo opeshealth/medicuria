@@ -17,7 +17,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../PrintPreview";
 import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
-import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,c,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
 import {listOf,numv,str,useFmt,useGet,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
@@ -46,18 +46,18 @@ export function Reports(){
   <Head icon={<TrendingUp/>} title={w("Reports")} sub={w(SUB[job])+", "+f.day(new Date().toISOString())}>
    <Btn label={w("Export to Excel")} icon={<Download aria-hidden="true"/>} onClick={csv}/><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} onClick={()=>window.print()}/>
   </Head>
-  <section className={c["cx-card"]}><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
-   <table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Documents to preview and print")}</caption><thead><tr><th scope="col">{w("Code")}</th><th scope="col">{w("Document")}</th><th scope="col">{w("Paper")}</th><th scope="col">{w("In platform")}</th><th scope="col"><span className={c.sr}>{w("Preview")}</span></th></tr></thead>
+  <section className="cx-card"><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
+   <table className={"list-rows cx-tb"}><caption className="sr">{w("Documents to preview and print")}</caption><thead><tr><th scope="col">{w("Code")}</th><th scope="col">{w("Document")}</th><th scope="col">{w("Paper")}</th><th scope="col">{w("In platform")}</th><th scope="col"><span className="sr">{w("Preview")}</span></th></tr></thead>
     <tbody>{docs.map(([code,en,fr,paper,yes],k)=>{const page=code!=="NEW"?DOC_PAGES[code]:undefined;return <tr key={code+k}><td data-l={w("Code")}><code>{code}</code></td><td data-l={w("Document")}><b>{en}</b><small>{fr}</small></td><td data-l={w("Paper")}>{paper}</td>
-     <td data-l={w("In platform")}><span className={"pill "+(yes?c.ok:c.warn)}>{yes?w("Yes"):w("To build")}</span></td>
+     <td data-l={w("In platform")}><span className={"pill "+(yes?"ok":"warn")}>{yes?w("Yes"):w("To build")}</span></td>
      <td>{page?<a className="button-secondary" href={page} target="_blank" rel="noreferrer"><Eye aria-hidden="true"/>{w("Preview")}</a>:DOC_ACT[code]?<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} onClick={()=>setDocOpen(DOC_ACT[code])}/>:<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} disabled reason={w("Not available yet: the platform has no blank copy of this paper.")}/>}</td></tr>;})}</tbody></table></section>
   <DrawnDocActs open={docOpen} setOpen={setDocOpen}/>
-  <section className={c["cx-card"]}><h2>{w("Issued documents and reprints")}</h2>
-   {recent.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Issued documents and reprints")}</caption><thead><tr><th scope="col">{w("Number")}</th><th scope="col">{w("Kind")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("Copies")}</th><th scope="col"><span className={c.sr}>{w("Reprint")}</span></th></tr></thead>
+  <section className="cx-card"><h2>{w("Issued documents and reprints")}</h2>
+   {recent.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Issued documents and reprints")}</caption><thead><tr><th scope="col">{w("Number")}</th><th scope="col">{w("Kind")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("Copies")}</th><th scope="col"><span className="sr">{w("Reprint")}</span></th></tr></thead>
     <tbody>{recent.map((r,k)=><tr key={str(r.documentId)||k}><td data-l={w("Number")}>{str(r.documentNumber)||str(r.documentId).slice(0,8)||"—"}</td><td data-l={w("Kind")}>{str(r.docCode)||"—"}</td><td data-l={w("Patient")}>{str(r.patientRef)?recentNames(r.patientRef):"—"}</td><td data-l={w("Copies")}>{r.copyNo==null?"—":str(r.copyNo)}</td>
      <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!str(r.documentId)} reason={w("Not available yet: a reprint from this list needs the document's own record, which the verification read does not return.")} onClick={()=>setReprint({d:{documentId:str(r.documentId),docCode:str(r.docCode),copyNo:numv(r.copyNo),duplicate:numv(r.copyNo)>1,locale:str(r.locale)||undefined},title:str(r.docCode)})}/></td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{issued.failure?w("The billing service is not answering"):w("Nothing yet")}</p>}</section>
-  <h2 className={c["cx-h"]}>{w("Charts and figures")}</h2>
+  <h2 className="cx-h">{w("Charts and figures")}</h2>
   <Tabs label={w("Charts and figures")} items={TABS[job].map(k=>({key:k,label:w(k)}))} value={tab} onChange={setTab}/>
   {tab==="Today"&&<Today/>}{tab==="By way of paying"&&<ByWay/>}{tab==="By service"&&<Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart><Chart title={w("Share")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>}
   {tab==="Money owed"&&<Owed/>}{tab==="Insurance"&&<InsuranceCharts/>}

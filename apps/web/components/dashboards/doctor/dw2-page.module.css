@@ -1,0 +1,5 @@
+/* The drawing's sheet (Dw2) resets every button, table and label of the page it wraps; this file is imported after it. The wrapper takes no
+   canvas of its own: the shell's main area is the page. */
+.root.root{overflow:visible;background:none}
+.root.root a:global(.sm),.root.root a:global(.btn){color:var(--text);text-decoration:none}
+.root.root a:global(.btn.p),.root.root a:global(.sm.p){color:var(--surface)}

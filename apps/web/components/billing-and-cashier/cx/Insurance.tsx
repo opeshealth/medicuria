@@ -14,7 +14,7 @@ import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/in
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling} from "../ui";
-import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,List,Note,Page,Tabs,Who,c,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,List,Note,Page,Tabs,Who,useToast} from "./Kit";
 import type {Act,Col,Field} from "./Kit";
 import {numv,str,useFmt} from "./data";
 import type {Row as R} from "./data";
@@ -128,7 +128,7 @@ export function CoverPermission(){
   {tab==="Patient cover"?<>
    <List label={w("Patient cover")} rows={covers.rows} cols={coverCols} rowKey={cv=>str(cv.id)} search={cv=>names(cv.patient_ref)+" "+str(cv.member_ref)+" "+payerName(cv.payer_id)}
     chips={payers.rows.map(p=>({key:str(p.id),label:str(p.name)}))} chipOf={cv=>[str(cv.payer_id)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={coverPanel} empty={w("Nothing to show.")}/>
-   {selCover&&<Card title={w("Eligibility history")}><table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Eligibility history")}</caption>
+   {selCover&&<Card title={w("Eligibility history")}><table className="list-rows cx-tb"><caption className="sr">{w("Eligibility history")}</caption>
     <thead><tr>{["Insurer","Card","Checked","Answer","Reference"].map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
     <tbody>{history.rows.map(e=><tr key={str(e.id)}><td data-l={w("Insurer")}>{payerName(selCover.payer_id)}</td><td data-l={w("Card")}>{str(selCover.member_ref)}</td><td data-l={w("Checked")}>{f.day(e.recorded_at??e.created_at)}</td>
      <td data-l={w("Answer")}><Badge s={lbl(e.decision,lang)} code={e.decision}/></td><td data-l={w("Reference")}>{str(e.source_response_ref)||"—"}</td></tr>)}</tbody></table>
@@ -203,7 +203,7 @@ export function Claims(){
    run:async o=>{const r=await post("claim-writeoff/"+id,{expectedVersion:numv(cl.version),reason:o.why.trim()});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const at=FLOW.indexOf(s);
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
-   <ol className={c["cx-steps"]}>{FLOW.map((x,k)=><li key={x} className={k<at?c.done:k===at?c.now:undefined}>{lbl(x,lang)}</li>)}</ol>
+   <ol className="cx-steps">{FLOW.map((x,k)=><li key={x} className={k<at?"done":k===at?"now":undefined}>{lbl(x,lang)}</li>)}</ol>
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
    {lastAdj&&lastAdj.outcome!=="PAID"&&<Note tone="urg">{lbl(lastAdj.outcome,lang)}</Note>}
    <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&lastAdj?.outcome!=="PAID"&&appeal,
@@ -255,8 +255,8 @@ export function InsurersRules(){
   <List label={w("Insurers & rules")} rows={payers.rows} cols={cols} rowKey={p=>str(p.id)} search={p=>str(p.name)} chips={["Active","Proposed","Ended"].map(k=>({key:k,label:w(k)}))} chipOf={p=>[st(p)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to show.")}/>
   <Card title={w("Rules by insurer")}>
-   <div className={c["cx-period"]}><label>{w("Insurer")}<select className="in" value={rp} onChange={e=>setRuleFor(e.target.value)}>{payers.rows.map(p=><option key={str(p.id)} value={str(p.id)}>{str(p.name)}</option>)}</select></label></div>
-   <table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Rules by insurer")}</caption><thead><tr>{["Rule","Code system","Code","Description","State",""].map(h=><th key={h} scope="col">{h?w(h):<span className={c.sr}>{w("Action")}</span>}</th>)}</tr></thead>
+   <div className="cx-period"><label>{w("Insurer")}<select className="in" value={rp} onChange={e=>setRuleFor(e.target.value)}>{payers.rows.map(p=><option key={str(p.id)} value={str(p.id)}>{str(p.name)}</option>)}</select></label></div>
+   <table className="list-rows cx-tb"><caption className="sr">{w("Rules by insurer")}</caption><thead><tr>{["Rule","Code system","Code","Description","State",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
     <tbody>{rules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Rule")}>{str(r.rule_kind)}</td><td data-l={w("Code system")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
      <td data-l={w("State")}><Badge s={r.retired_at?"Retired":"Active"}/></td>
      <td>{!r.retired_at&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>

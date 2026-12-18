@@ -27,8 +27,7 @@ import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
 import {useSteps} from "./LabDrawnFrame";
 import {PrintWorklist} from "../LabWorklistPrint";
-import pages from "../lab-pages.module.css";
-import f from "./lab-flow.module.css";
+import {pages,f} from "../lab-classes";
 
 const L=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
@@ -45,7 +44,7 @@ const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x
 
 export function Flow({now}:{now:number}){
  const {lang}=useLab();const say=L(lang);
- return <ol className={f.steps} aria-label={say("Steps of a laboratory order","Étapes d’une demande de laboratoire")}>{FLOW.map(([en,fr],i)=><li key={en} className={i<now?f.done:i===now?f.now:undefined} aria-current={i===now?"step":undefined}>{say(en,fr)}{i<now&&<span className={f.srOnly}> ({say("done","fait")})</span>}</li>)}</ol>;
+ return <div className={f.steps} role="list" aria-label={say("Steps of a laboratory order","Étapes d’une demande de laboratoire")}>{FLOW.map(([en,fr],i)=><div key={en} role="listitem" className={i<now?f.done:i===now?f.now:undefined} aria-current={i===now?"step":undefined}>{say(en,fr)}{i<now&&<span className={f.srOnly}> ({say("done","fait")})</span>}</div>)}</div>;
 }
 function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pages.pill+" "+(pages[tone]??"")}>{children}</span>;}
 function Priority({code}:{code:unknown}){const {lang}=useLab();const c=s(code);return <Pill tone={c==="ROUTINE"?"info":"stat"}>{c==="STAT"?"STAT":stateLabel(c,lang)}</Pill>;}
