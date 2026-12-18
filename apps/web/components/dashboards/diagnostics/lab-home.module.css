@@ -14,7 +14,7 @@
 /* .card */
 .lhCanvas>section{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0;padding:13px 16px}
 /* .h: card title, 17px bold */
-.lhH{font-size:17px;font-weight:700;white-space:nowrap;line-height:normal}
+.lhH{font-size:17px;font-weight:700;white-space:nowrap;line-height:normal;color:var(--text)}
 .lhH span{font-weight:400}
 .lhCanvas header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 /* .link */

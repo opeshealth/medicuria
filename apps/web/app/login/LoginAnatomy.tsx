@@ -52,9 +52,12 @@ export function LoginAnatomy({locale,labels}:{locale:"en"|"fr";labels:{hr:string
     x.clearRect(0,0,W,H);x.drawImage(fig.base,0,0);
     if(!still){const[hx,hy]=fig.heart,R=W*.07;if(beat>.05){const k=1+beat*.1;x.save();x.beginPath();x.arc(hx,hy,R,0,7);x.clip();x.globalAlpha=Math.min(1,beat);x.drawImage(fig.base,hx-R,hy-R,R*2,R*2,hx-R*k,hy-R*k,R*2*k,R*2*k);x.restore();
      const o=1-Math.min(1,beat);x.strokeStyle=`rgba(255,120,150,${.5*(1-o)})`;x.lineWidth=dpr*1.5;x.beginPath();x.arc(hx,hy,R*(.9+o),0,7);x.stroke()}}}
-   if(!still||!fig)raf=requestAnimationFrame(frame)};
+   raf=!still||!fig?requestAnimationFrame(frame):0};
+  /* A resize clears the canvas (phone rotation, a narrow window, reduced motion where the loop has stopped): start the loop again so the figure is redrawn. */
+  const kick=()=>{if(live&&!raf)raf=requestAnimationFrame(frame)};
+  const seen=typeof ResizeObserver==="function"?new ResizeObserver(kick):null;seen?.observe(c);
   raf=requestAnimationFrame(frame);
-  return()=>{live=false;cancelAnimationFrame(raf)};
+  return()=>{live=false;seen?.disconnect();cancelAnimationFrame(raf)};
  },[]);
  const v=(n:string,val:string|number,u:string)=><div><small>{n}</small><b><span>{val}</span><i>{u}</i></b></div>;
  return <div className="ganat" aria-hidden="true">

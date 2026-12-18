@@ -121,3 +121,21 @@
 :global(.dw-7) .root :global(.cx-grid2),:global(.dw-7).root :global(.cx-grid2){grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
 :global(.dw-7) .root :global(.cx-split.two),:global(.dw-7).root :global(.cx-split.two){grid-template-columns:minmax(0,1fr) minmax(min(400px,100%),500px)}
 @media(max-width:900px){:global(.dw-7) .root :global(.cx-split.two),:global(.dw-7).root :global(.cx-split.two){grid-template-columns:minmax(0,1fr)}}
+
+/* Visual pass 18 Dec, drawings 13 and 14: measured against 13-theatre.html / 14-wards-maternity.html at 1366 px (hero buttons share the row, KPI 72px tall, card titles 17px/700 on a 20px line) */
+:global(.dw-13).root :global(.hero>.b),:global(.dw-14).root :global(.hero>.b),:global(.dw-13) .root :global(.hero>.b),:global(.dw-14) .root :global(.hero>.b){flex:1 1 0;min-width:170px;max-width:300px}
+:global(.dw-13).root :global(.cx-kpi),:global(.dw-14).root :global(.cx-kpi),:global(.dw-13) .root :global(.cx-kpi),:global(.dw-14) .root :global(.cx-kpi){min-height:72px;block-size:auto}
+:global(.dw-13).root :global(.cx-card .ch h2),:global(.dw-14).root :global(.cx-card .ch h2),:global(.dw-13) .root :global(.cx-card .ch h2),:global(.dw-14) .root :global(.cx-card .ch h2){font-size:17px;font-weight:700;line-height:20px}
+@media(max-width:700px){:global(.dw-13).root :global(.hero>.b),:global(.dw-14).root :global(.hero>.b),:global(.dw-13) .root :global(.hero>.b),:global(.dw-14) .root :global(.hero>.b){max-width:none;flex-basis:100%;min-height:48px}}
+/* Visual pass 18 Dec, drawings 7 and 8: measured against 7-stock-office.html / 8-imaging.html at 1366 and 375 px.
+   7: hero buttons share the row (217px each at 1366, was 200/170; full width under 900px, was 170), KPI 85px tall (was 104), card titles 17px/700 on a 20px line (was 600/28px).
+   8: card titles 15.5px/700 on a 19px line (was 20px/600/28px). */
+:global(.dw-7).root :global(.hero>.b),:global(.dw-7) .root :global(.hero>.b){flex:1 1 0;min-width:170px;max-width:300px}
+:global(.dw-7).root :global(.cx-kpi),:global(.dw-7) .root :global(.cx-kpi){min-height:0;block-size:auto}
+:global(.dw-7).root :global(.cx-card .ch h2),:global(.dw-7) .root :global(.cx-card .ch h2){font-size:17px;font-weight:700;line-height:20px}
+@media(max-width:900px){:global(.dw-7).root :global(.hero>.b),:global(.dw-7) .root :global(.hero>.b){max-width:none;flex-basis:100%;min-height:48px}}
+:global(.dw-8).root :global(.card h2),:global(.dw-8) .root :global(.card h2){font-size:15.5px;font-weight:700;line-height:19px}
+/* page heads, measured 18 Dec: drawing .cx-head h1 weight 700 (app 600), .cx-head line-height normal (app 24px, head 58px vs 51px) */
+:global(.dw-13).root :global(.cx-head),:global(.dw-14).root :global(.cx-head),:global(.dw-13) .root :global(.cx-head),:global(.dw-14) .root :global(.cx-head){line-height:normal}
+:global(.dw-13).root :global(.cx-head h1),:global(.dw-14).root :global(.cx-head h1),:global(.dw-13) .root :global(.cx-head h1),:global(.dw-14) .root :global(.cx-head h1){font-weight:700}
+:global(.dw-13).root :global(.cx-card),:global(.dw-14).root :global(.cx-card),:global(.dw-13) .root :global(.cx-card),:global(.dw-14) .root :global(.cx-card){line-height:normal}

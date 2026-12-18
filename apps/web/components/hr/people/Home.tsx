@@ -4,7 +4,7 @@ import {CalendarPlus,History,Inbox,LogIn,Play,Search} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
 import {call} from "../../../lib/hr/client";
-import {AREAS,col,pick,statusOf} from "../../../lib/hr/people/model";
+import {AREAS,ROLE_TITLE,col,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {isConnected,loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
@@ -72,13 +72,13 @@ export function WorkHome(){
  const first=w.items[0];
  const clock=day?.attendance?.[0];
  return <>
-  <DwHead title={t("My work","Mon travail")} sub={`${t("Welcome back","Bon retour")}${me?.name?", "+me.name:""} · ${today}`} icon={icon("House")}
-   acts={<>
-    <Btn kind="p" label={t("Take next","Suivant à traiter")} icon={Play} disabled={!first} title={w.phase==="loading"?t("Loading…","Chargement…"):t("Nothing is waiting","Rien en attente")} onClick={()=>first&&router.push(HR_PATH.record(first.c.key,first.r.id))}/>
-    {mine?<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env))}/>
-     :<Btn label={t("Find staff","Trouver un employé")} icon={Search} href={HR_PATH.staff}/>}
-    <Btn label={t("Resume","Reprendre")} icon={History} disabled={!resume} title={t("Nothing to resume","Rien à reprendre")} href={resume?.href}/>
-   </>}/>
+   <h1 className="visually-hidden">{t("My work","Mon travail")}</h1>
+  <div className="hero"><div className="greet"><span>{t("Welcome back,","Bon retour,")}</span><b>{me?.name??pick(ROLE_TITLE[role],lang)}</b><span>{pick(ROLE_TITLE[role],lang)} · {today}</span></div>
+   <Btn kind="p" label={t("Take next","Suivant à traiter")} icon={Play} disabled={!first} title={w.phase==="loading"?t("Loading…","Chargement…"):t("Nothing is waiting","Rien en attente")} onClick={()=>first&&router.push(HR_PATH.record(first.c.key,first.r.id))}/>
+   {mine?<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env))}/>
+    :<Btn label={t("Find staff","Trouver un employé")} icon={Search} href={HR_PATH.staff}/>}
+   <Btn label={t("Resume","Reprendre")} icon={History} disabled={!resume} title={t("Nothing to resume","Rien à reprendre")} href={resume?.href}/>
+  </div>
   <Kpis>{(byArea.length?byArea:[[AREAS[4],0] as const]).slice(0,4).map(([a,n])=>
    <Kpi key={a.id} icon={a.icon} label={pick(a.title,lang)} value={n} sub={t("waiting for me","en attente pour moi")} tone={n?"warn":"ok"} href={HR_PATH.area(a.id)}/>)}</Kpis>
   <div className="home2">

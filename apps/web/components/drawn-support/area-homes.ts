@@ -157,8 +157,9 @@ const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équi
 const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST],areas:[
  {id:"production",label:b("Meal production","Production des repas"),icon:UtensilsCrossed,target:"/workforce/nutrition/meal-production?role=kitchen",sources:["worklist"],
   pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","\u00C0 jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
- {id:"incidents",label:b("Kitchen incidents","Incidents de cuisine"),icon:Eye,target:"/workforce/nutrition/kitchen-incidents?role=kitchen",sources:["worklist"],
-  pick:d=>d.worklist.filter(r=>r.hasException===true).map(r=>meal(r,b("Needs attention","\u00C0 v\u00E9rifier"),"urg",true,true))},
+ // Drawing 18 kitchen lead menu: My work, Meal production, Meal delivery (no kitchen incidents); visual pass 18 Dec.
+ {id:"delivery",label:b("Meal delivery","Distribution des repas"),icon:Eye,target:"/workforce/nutrition/meal-delivery?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&!str(r.fastingReason)).map(r=>meal(r,b("To deliver","\u00C0 distribuer"),"info",r.hasException===true,r.hasException===true))},
 ]};
 const coverage:HomeSpec={id:"programmes-uhc",dw:19,role:b("Coverage officer","Agent de couverture"),first:b("Coverage dashboard","Tableau de couverture"),sources:[APPS],areas:[
  {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],

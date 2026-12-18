@@ -19,7 +19,7 @@
 /* .card */
 .phCard{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;min-width:0;padding:13px}
 /* .h */
-.phH{font-size:19px;font-weight:700;white-space:nowrap;line-height:normal}
+.phH{font-size:19px;font-weight:700;white-space:nowrap;line-height:normal;color:var(--text)}
 .phH span{font-weight:500}
 .g{color:var(--muted)}
 .dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;flex:none}

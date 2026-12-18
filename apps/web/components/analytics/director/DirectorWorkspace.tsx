@@ -173,7 +173,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const home=<>
   {role==="acting"&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>{tr("You can read, not decide, until the director names you.","Lecture seule tant que le directeur ne vous a pas désigné.")}</Banner>}
   <div className="hero">
-   <div className="greet"><span>{tr("Welcome back","Bon retour")}</span><b>{state.user??PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today??""}</span></div>
+   <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.user??PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
    {nextApproval?<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} href={nextApproval.href}/>:<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals")}/>}
    <Btn icon={Megaphone} label={tr("Announce to staff","Informer le personnel")} onClick={()=>go("announce")}/>
    <Btn icon={FileText} label={tr("Daily report","Rapport du jour")} onClick={()=>go("reports")}/>

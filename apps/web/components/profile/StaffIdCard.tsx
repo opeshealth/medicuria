@@ -42,6 +42,12 @@ function Barcode({value,label}:{value:string;label:string}){
  return <svg viewBox={`0 0 ${x} 34`} width="200" height="34" fill="var(--navy)" role="img" aria-label={label+" "+value} preserveAspectRatio="none">{rects.map((r,i)=><rect key={i} x={r.x} y="0" width={r.w} height="34"/>)}</svg>;
 }
 
+/** The holder line as drawn ("J. K. Mensah"): initials of the given names, then the family name. */
+function signatureName(given?:string|null,family?:string|null){
+ const ini=(given??"").split(/[\s.]+/).filter(Boolean).map(w=>w[0]!.toUpperCase()+".").join(" ");
+ return [ini,family??""].filter(Boolean).join(" ");
+}
+
 function Waves(){
  const lines=(c:string,n:number,dy:number,amp:number,w:number)=><g stroke={c} strokeWidth={w}>{Array.from({length:n},(_,i)=>{const y=150+i*dy;return <path key={i} d={`M-10 ${y}C60 ${y-amp} 120 ${y+amp} 180 ${y}S300 ${y-amp} 350 ${y}`}/>;})}</g>;
  const rose=(x:number,y:number,r:number,c:string)=><g stroke={c} strokeWidth=".7">{Array.from({length:30},(_,i)=><ellipse key={i} cx={x} cy={y} rx={r} ry={r*.34} transform={`rotate(${i*6} ${x} ${y})`}/>)}<circle cx={x} cy={y} r={r+4}/></g>;
@@ -93,7 +99,7 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
      <dt>{t.issued}</dt><dd>{t.notRecorded}</dd>
      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
     </dl>
-    <div className={s.sig}/><div className={s.muted}>{t.holder}</div>
+    <div className={s.sig}>{signatureName(employment.givenName,employment.familyName)}</div><div className={s.muted}>{t.holder}</div>
     <div className={s.sig2}/><div className={s.muted}>{t.director}</div>
     <p className={s.belongs}>{t.belongs.replace("{h}",hospital.hospitalName??t.theHospital)}</p>
    </div>

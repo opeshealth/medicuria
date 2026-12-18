@@ -501,6 +501,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-12-18 engineering only, no requirement status changed (unverified): measured visual pass against the drawings (page padding, phone bottom bar, card and tile sizes, heading weights, line height, greeting wording, transport route). Run: apps/web tsc clean; related node tests pass. Partial: most screens not yet measured on the demo; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): integration-guide pass: staff file cards, statutory deduction tables, currency from settings. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): responsive and unbuilt-items pass: payroll register print previews; receptionist team and stock items visible. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-11-08 audit correction: tests/test_m24_openapi_contract.py now defines a collected pytest test (it ran only as a script and pytest collected 0 tests); workflow step uses pytest. Test wiring only; statuses remain unverified.",

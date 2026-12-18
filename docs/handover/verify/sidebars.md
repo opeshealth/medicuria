@@ -109,3 +109,20 @@ Not checked by this pass: icons, French labels, targets. Top bars: only pharmacy
 | 9-hr | Payroll officer | R31 | OPEN |  | conduct and relations, health and safety |
 | 9-hr | Occupational health | R31OH | OK |  |  |
 | 9-hr | Director | R31 | OK |  |  |
+
+## Visual pass 18 Dec (SHELL)
+
+Measured with shoot.mjs (computed styles). Drawing vs app, 1366 and 375 px, EN; sign-in also 768 px and FR.
+
+| Item | 375 | 768 | 1366 | Measured (drawing vs app) and fix |
+|---|---|---|---|---|
+| Sidebar (9-hr vs HR manager, 14-wards vs Ward nurse) | OK | - | OK | width 254 vs 254; item 232x34 vs 232x34 (some 34.8); 14.5px/500, radius 6, bg rgb(7,54,86) all equal; icon 20px |
+| Top bar desktop | - | - | OK | 68px high, white, padding 0 24px on both |
+| Page area padding, drawings 7-21 | FIXED | FIXED | FIXED | drawing 18px 22px 40px (8-imaging 60px foot; phone 12px 10px 90px) vs app 8px 16px 20px 21px: now matched per drawing via `.main:has(.dw-N)`; drawings 1-6 keep 8px 16px 20px 21px |
+| Phone menu bar (#mbar, drawings 1-21) | FIXED | FIXED | n/a | drawing: fixed foot bar, My work / first menu page / Menu, 56px buttons, current #14667F bold; app had none. Added `.mbar` in AppShell; the top-bar Menu button gives way to it at 900px and under; words 12px (drawing 10.5px, AGENTS minimum) |
+| Phone top bar | OPEN | OPEN | n/a | drawing: one 58px row (seal, search, bell, initials); app: 116px (Menu/brand/language/avatar row + search row). Needs a top-bar rework; not done in this pass |
+| Doctor home "Follow-ups (Today)" at 1366 | OK | OK | FIXED | the flex h2 split "Follow- ups" and "(Today )" into columns; now one inline run |
+| HR home: "My work" active state at /workforce | - | - | OPEN | drawing: My work bold on rgb(20,102,127); app at /workforce: 500, transparent (home path resolution) |
+| Sign-in anatomy figure | FIXED | FIXED | OK | canvas could stay blank after a resize (loop stopped under reduced motion, or rAF paused); a ResizeObserver now restarts the draw |
+| Sign-in quick-access tabs | FIXED | FIXED | FIXED | 40px vs 44px (48px phone) AGENTS minimum: now var(--control-height) |
+| Sign-in FR at 768 | OK | OK | - | no sideways scroll (-15), lang=fr, no unlabelled icon buttons |

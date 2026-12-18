@@ -220,6 +220,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   return()=>{observer?.disconnect();window.removeEventListener("resize",update);root.style.removeProperty("--nav-top");};
  },[]);
  const menuButton=useRef<HTMLButtonElement>(null);
+ // The drawn phone menu bar's Menu button (drawings #mbar): focus returns to whichever Menu button is on screen.
+ const barMenuButton=useRef<HTMLButtonElement>(null);
+ const focusMenu=()=>{const top=menuButton.current;if(top&&top.offsetParent===null&&barMenuButton.current){barMenuButton.current.focus();return;}menuButton.current?.focus();};
  const firstLink=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{
   const mobile=window.matchMedia("(max-width:1023px)");
@@ -231,10 +234,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    const previous=active===document.body?focused:active;
    if(!mobile.matches){
     setOpen(false);
-    if(previous===menuButton.current)firstLink.current?.focus();
+    if(previous===menuButton.current||previous===barMenuButton.current)firstLink.current?.focus();
     return;
    }
-   if(previous?.closest("#app-sidebar"))menuButton.current?.focus();
+   if(previous?.closest("#app-sidebar"))focusMenu();
   };
   document.addEventListener("focusin",track);
   update();
@@ -299,7 +302,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   if(!open)return;
   firstLink.current?.focus();
   const key=(e:KeyboardEvent)=>{
-    if(e.key==="Escape"){e.preventDefault();setOpen(false);menuButton.current?.focus();return;}
+    if(e.key==="Escape"){e.preventDefault();setOpen(false);focusMenu();return;}
     if(e.key!=="Tab")return;
     const sidebar=document.getElementById("app-sidebar");
     const list=Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href],button,[tabindex]:not([tabindex="-1"])')||[])
@@ -674,7 +677,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
   </header>
   <div className={styles.body}>
-   {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
+   {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);focusMenu();}} aria-hidden="true"/>}
    <aside id="app-sidebar" data-shell-sidebar className={styles.sidebar} data-open={open||undefined} aria-label={t.sidebar} onFocus={placeRailTip} onMouseOver={placeRailTip}>
     <div className={styles.sideBrand} aria-hidden="true" data-drawn-logo={drawnBar?.sideLogo?"":undefined}><Logo height={drawnBar?.sideLogo?44:34} reversed/></div>
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
@@ -706,6 +709,12 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
     </nav>}
    </aside>
+   {/* The drawings' phone menu bar (#mbar, 900px and under): My work, the menu's first page, and Menu, which opens the sidebar. */}
+   {state.signedIn&&drawn&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
+    <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnCurrent?"page":undefined}><HomeIcon size={21} aria-hidden="true"/><span>{homeLabel}</span></Link>
+    {(()=>{const second=drawnSections.flatMap(section=>section.items)[0];return second?<Link href={second.href} onClick={event=>navigateIntent(event,second.href)} aria-current={second.active?"page":undefined}><second.icon size={21} aria-hidden="true"/><span>{second.label}</span></Link>:null;})()}
+    <button ref={barMenuButton} type="button" aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={21} aria-hidden="true"/>:<Menu size={21} aria-hidden="true"/>}<span>{open?t.closeMenu:t.menu}</span></button>
+   </nav>}
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}
    <div className={styles.content}>
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}

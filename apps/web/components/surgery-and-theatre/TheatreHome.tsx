@@ -15,7 +15,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {Bars,Card,Empty,Kpis,Pill,Table,type PillTone} from "../drawn-work/DrawnWork";
+import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn-work/DrawnWork";
 import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
@@ -41,7 +41,7 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const when=(c:CaseRow)=>c.scheduledStart?showTime(c.scheduledStart):"—";
  const openHref=(c:CaseRow)=>screenPath(screenForState(c.state))+"?case="+c.caseId;
  const openBtn=(c:CaseRow)=><Link className="button-secondary b" href={openHref(c)}><ListChecks aria-hidden="true"/><span>{w("Open")}</span></Link>;
- const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><TheatreShell>{children}</TheatreShell></div>;
+ const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><TheatreShell glass={glassClass}>{children}</TheatreShell></div>;
  const welcome=<>{w("Welcome back,")}</>;
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=new Intl.DateTimeFormat(l==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:profile.timeZone??undefined}).format(new Date());
