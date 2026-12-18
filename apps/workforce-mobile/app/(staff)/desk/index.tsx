@@ -1,6 +1,6 @@
 /**
- * Desk home of the staff phone drawing (22-staff-phone-app.html). The home hero (.uxhero.lux) is PARKED by the owner
- * (17/12/2026): a plain header is shown instead, with no artwork, chart or glance figures. Then the paused form card,
+ * Desk home of the staff phone drawing (22-staff-phone-app.html): the drawn hero (.hero: desk icon, desk · today in the
+ * hospital time zone, the signed-in name, a "My check-in code" button; no sample figures), then the paused form card,
  * the desk's main jobs (bottom bar of the drawing), and every menu section of the desk.
  */
 import React, { useEffect } from 'react';
@@ -12,9 +12,13 @@ import { useSession } from '../../../src/shell';
 import { space } from '../../../src/theme';
 import { SPEC, deskFor, screenOf, sid, tr } from '../../../src/drawn/spec';
 import { iconFor } from '../../../src/drawn/icons';
-import { ButtonGrid, Card, MenuGroup, NotConnected } from '../../../src/drawn/ui';
+import { ButtonGrid, Card, MenuGroup, NotConnected, R } from '../../../src/drawn/ui';
 import { discardPausedForm, hydratePausedForm, usePausedForm } from '../../../src/drawn/paused';
 import { useOpenDrawn } from '../../../src/drawn/useOpenDrawn';
+import { formatHospitalDate, useHospitalTimeZone } from '../../../src/drawn/hospitalTime';
+import { Icon } from '../../../src/components';
+import { workspaceChosen } from './workspace';
+import { REG20_ADMIN, REG20_STAFF, reg20Icon, reg20Title } from '../../../src/drawn/register20';
 
 export default function DeskHome() {
   const { language, palette } = useA11y();
@@ -24,7 +28,9 @@ export default function DeskHome() {
   const desk = deskFor(session.role);
   const paused = usePausedForm();
   const open = useOpenDrawn(desk);
+  const zone = useHospitalTimeZone();
   useEffect(() => { void hydratePausedForm(session.id); }, [session.id]);
+  useEffect(() => { if (desk && !workspaceChosen(session.id)) router.replace('/(staff)/desk/workspace' as never); }, [desk, session.id, router]);
 
   if (!desk) {
     return (
@@ -36,18 +42,25 @@ export default function DeskHome() {
   }
   const d = SPEC.desks[desk];
   const label = (n: string) => tr(screenOf(desk, sid(n))?.title ?? n, language);
-  const today = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const today = formatHospitalDate(new Date(), zone, fr, { weekday: 'long', day: 'numeric', month: 'long' });
   const rows = (list: string[]) => list.filter((n) => screenOf(desk, sid(n)) || sid(n).startsWith('w-')).map((n) => ({ key: n, label: label(n), icon: iconFor(screenOf(desk, sid(n))?.title ?? n), onPress: () => open(sid(n)) }));
 
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Medicuria' }} />
-      {/* Plain home header: the drawn hero is parked. */}
-      <View style={{ gap: 2 }}>
-        <AppText variant="caption" color={palette.slate}>{today}</AppText>
-        <AppText accessibilityRole="header" variant="title" color={palette.nightNavy}>{tr(d.name, language)}</AppText>
-        {session.name ? <AppText variant="secondary" color={palette.slate}>{session.name}</AppText> : null}
+      {/* Drawn hero (.hero): desk icon, desk · today, signed-in name; then My check-in code. */}
+      <View style={{ backgroundColor: palette.clinicalNavy, borderRadius: R.bar, padding: space(4), gap: space(3) }}>
+        <View style={{ flexDirection: 'row', gap: space(3), alignItems: 'center' }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={iconFor(d.name)} size={24} color={palette.white} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="caption" color={palette.iceCyan}>{`${tr(d.name, language)} · ${today}`}</AppText>
+            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 20, lineHeight: 26 }} color={palette.white}>{session.name || tr(d.name, language)}</AppText>
+          </View>
+        </View>
       </View>
+      {screenOf(desk, 'w-gate-code') ? <ButtonGrid items={[{ label: tr(screenOf(desk, 'w-gate-code')!.title, language), icon: 'qr', onPress: () => open('w-gate-code') }]} /> : null}
 
       {paused ? (
         <Card>
@@ -71,6 +84,8 @@ export default function DeskHome() {
       {d.settings.length ? <MenuGroup heading={fr ? 'Réglages du poste' : 'Workspace settings'} rows={rows(d.settings)} /> : null}
       {d.every.map(([h, list]) => <MenuGroup key={h} heading={tr(h, language)} rows={rows(list)} />)}
       <MenuGroup heading={fr ? 'Moi' : 'Me'} rows={rows(d.mine)} />
+      {/* Drawing 20 (staff phone pages of the patient portal drawing): the staff member's own pages; admin pages on the admin desk. */}
+      <MenuGroup heading={fr ? 'Mon travail' : 'My work'} rows={[...REG20_STAFF, ...(session.role === 'admin' ? REG20_ADMIN : [])].map((n) => ({ key: n, label: reg20Title(n, fr ? 'fr' : 'en'), icon: reg20Icon(n), onPress: () => open(n) }))} />
     </Screen>
   );
 }

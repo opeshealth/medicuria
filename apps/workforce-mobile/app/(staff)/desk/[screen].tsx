@@ -15,6 +15,8 @@ import { iconFor } from '../../../src/drawn/icons';
 import { ButtonGrid, NotConnected, PageBar, PageHead, Steps, VbProps } from '../../../src/drawn/ui';
 import { WORK, useAllowedRoutes } from '../../../src/drawn/links';
 import { useOpenDrawn } from '../../../src/drawn/useOpenDrawn';
+import { CustomPage, hasCustom } from '../../../src/drawn/custom';
+import { Register20Page, isRegister20, reg20Title } from '../../../src/drawn/register20';
 
 export default function DrawnScreenPage() {
   const { screen } = useLocalSearchParams<{ screen: string }>();
@@ -30,6 +32,15 @@ export default function DrawnScreenPage() {
   const home = () => router.dismissTo('/(staff)/desk' as never);
   const back = () => (router.canGoBack() ? router.back() : home());
 
+  if (desk && isRegister20(String(screen))) {
+    return (
+      <Screen avoidKeyboard>
+        <Stack.Screen options={{ title: reg20Title(String(screen), fr ? 'fr' : 'en') }} />
+        <PageBar onBack={back} onHome={home} />
+        <Register20Page id={String(screen)} />
+      </Screen>
+    );
+  }
   if (!desk || !s) {
     return (
       <Screen>
@@ -57,7 +68,8 @@ export default function DrawnScreenPage() {
     <Screen avoidKeyboard>
       <Stack.Screen options={{ title }} />
       <PageBar onBack={back} onHome={home} />
-      <PageHead icon={iconFor(s.title)} title={title} sub={tr(s.sub, language) || tr(SPEC.desks[desk].name, language)} />
+      {hasCustom(String(screen)) ? <CustomPage id={String(screen)} title={title} open={open} go={(h) => router.push(h as never)} /> : null}
+      {hasCustom(String(screen)) ? null : <PageHead icon={iconFor(s.title)} title={title} sub={tr(s.sub, language) || tr(SPEC.desks[desk].name, language)} />}
       <Steps steps={s.steps.map((x) => tr(x, language))} />
       {s.tabs.length ? (
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
