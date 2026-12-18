@@ -245,3 +245,6 @@ form.card{padding:20px}
 /* AGENTS.md section 6: phone controls are 48px. */
 @media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in){min-height:48px}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}
+/* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
+.keep{flex:none;white-space:nowrap}
+.fieldGap{gap:8px;margin:0 0 10px}

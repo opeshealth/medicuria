@@ -18,15 +18,17 @@ export const PAPERS=["a4","a4-landscape","a5","receipt-80mm"] as const;
 export type Paper=(typeof PAPERS)[number];
 
 export const LETTERHEAD_TEXT={
- en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",number:"No.",date:"Date",
+ en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",hours:"Opening hours",number:"No.",date:"Date",
   prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
- fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",number:"N°",date:"Date",
+ fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",hours:"Heures d’ouverture",number:"N°",date:"Date",
   prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
 } as const;
 
 /** What the letterhead prints, read from the settings only. null means "not set": the slot stays, the value is never guessed. */
 export type LetterheadModel={
  name:string|null;altName:string|null;emblem:string;seal:string;address:string|null;phone:string|null;email:string|null;footer:string|null;
+ /** Opening hours line of the drawing (clock icon): M29 profile value openingHours; null when not set. */
+ hours:string|null;
  /** Tax number (NIU) and authorisation number (the drawing's "Licence" / "Autorisation"): the facility profile settings; null when not set. */
  taxNumber:string|null;licenceNumber:string|null;
  /** Slots drawn by the owner that have no setting yet (backend to be built). Always null today. */
@@ -54,7 +56,7 @@ export function letterheadModel(profile:{values?:Values}|null|undefined,branding
  const seal=uploadedSealUrl(v.sealMediaType,v.sealBase64)??svgUri(sealSvg({hospitalName:local??"",city:str(v.city)??"",color:BRAND.blue,id:"letterhead-seal"}));
  const phone=str(v.phone),email=str(v.email);
  return {name,altName,emblem:logo??seal,seal,address:str(v.address)??str(b.address),phone:phone??(email?null:str(b.contact)),email,
-  footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:str(v.taxNumber),licenceNumber:str(v.authorisationNumber),confidentiality:null,verificationCode:null,copyNumber:null};
+  hours:str(v.openingHours),footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:str(v.taxNumber),licenceNumber:str(v.authorisationNumber),confidentiality:null,verificationCode:null,copyNumber:null};
 }
 
 /** A node of the shared markup: [tag, attributes, ...children]. Attribute "class" becomes className in React. */
@@ -63,9 +65,10 @@ export type LhNode=string|null|LhElement;
 const el=(tag:string,attrs:Record<string,string>,...children:LhNode[]):LhElement=>[tag,attrs,...children];
 const root=(part:string,paper:Paper)=>"mc-lh mc-lh-"+paper+" mc-lh-"+part;
 /** The drawn contact icons (pin, telephone, envelope), outline only; the words beside them are read, the icons are skipped. */
-const ICONS:Record<"pin"|"tel"|"mail",LhNode[]>={
+const ICONS:Record<"pin"|"tel"|"mail"|"time",LhNode[]>={
  pin:[el("path",{d:"M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"}),el("circle",{cx:"12",cy:"10",r:"2.5"})],
  tel:[el("path",{d:"M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"})],
+ time:[el("circle",{cx:"12",cy:"12",r:"9"}),el("path",{d:"M12 7v5l3 2"})],
  mail:[el("rect",{x:"3",y:"5",width:"18",height:"14",rx:"2"}),el("path",{d:"m3 7 9 6 9-6"})],
 };
 const icon=(n:keyof typeof ICONS)=>el("svg",{viewBox:"0 0 24 24","aria-hidden":"true",focusable:"false"},...ICONS[n]);
@@ -90,7 +93,7 @@ export function headNode(m:LetterheadModel,paper:Paper,lang:PrintLang):LhElement
     m.altName?el("p",{class:"mc-lh-alt"},m.altName):null,
     // Tax number (NIU) and authorisation number, as drawn ("NIU : x · Licence : y"). With neither set the slot keeps its height and stays empty.
     idsNode(m,t)),
-   el("address",{class:"mc-lh-ct"},contact("pin",t.address,m.address),contact("tel",t.phone,m.phone),contact("mail",t.email,m.email))),
+   el("address",{class:"mc-lh-ct"},contact("pin",t.address,m.address),contact("tel",t.phone,m.phone),contact("mail",t.email,m.email),contact("time",t.hours,m.hours))),
   el("div",{class:"mc-lh-rule","aria-hidden":"true"}));
 }
 /** The outlined title box: the document's own title, with its number and date when the document has them. */

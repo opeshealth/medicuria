@@ -77,7 +77,21 @@
   "R20B": "M14",
   "R20E": "M14",
   "R20C": "M14",
-  "R38E": "M28"
+  "R38E": "M28",
+  "R32A": "M24",
+  "R32D": "M24",
+  "R32H": "M24",
+  "R32S": "M24",
+  "R55L": "programmes",
+  "R51C": "programmes",
+  "R31OH": "M24",
+  "R38A": "management",
+  "R38D": "management",
+  "R18S": "M18",
+  "R18K": "M18",
+  "R29M": "M22",
+  "R29D": "M22",
+  "R29A": "M22"
  },
  "personas": {
   "clinician": "R01",
@@ -172,8 +186,8 @@
   "supplierqualifier": "R28",
   "storekeeper": "R29",
   "storesclerk": "R29",
-  "storesapprover": "R29",
-  "storessupervisor": "R29",
+  "storesapprover": "R29A",
+  "storessupervisor": "R29M",
   "facilities": "R30",
   "assetofficer": "R30",
   "assetapprover": "R30",
@@ -263,12 +277,49 @@
   "programmeschecker": "R55",
   "programmesowner": "R55",
   "theatrenurse": "R22",
-  "labreceiver": "R15"
+  "labreceiver": "R15",
+  "storesrequester": "R29D",
+  "occhealth": "R31OH",
+  "payrollaccountant": "R32A",
+  "payrolldirector": "R32D",
+  "payrollhrmanager": "R32H",
+  "payrollstaff": "R32S",
+  "actingdirector": "R38A",
+  "deputydirector": "R38D",
+  "programmelead": "R55L",
+  "communityagent": "R51C",
+  "portalstaffphone": "R18S",
+  "selfcheckin": "R18K",
+  "midwife": "R06",
+  "recoverynurse": "R22",
+  "sterilisationtech": "R22",
+  "imagingreception": "R18",
+  "staffselfservice": "R58"
  },
  "rules": [
   [
    "R46",
    "patient.self"
+  ],
+  [
+   "R22",
+   "m14:handover",
+   "!m14:checklist",
+   "!m14:perform",
+   "!m14:intraop"
+  ],
+  [
+   "R22",
+   "m14:readiness",
+   "!m14:checklist",
+   "!m14:perform",
+   "!m14:intraop"
+  ],
+  [
+   "R06",
+   "triage:intake",
+   "nursing_plan:write",
+   "!medication:prescribe"
   ],
   [
    "R55",
@@ -285,6 +336,16 @@
   [
    "R54",
    "programmes:finance:read"
+  ],
+  [
+   "R51C",
+   "programmes:surveillance:signal",
+   "!programmes:surveillance:command",
+   "!programmes:inbox:read"
+  ],
+  [
+   "R55L",
+   "programmes:outbox:read"
   ],
   [
    "R51",
@@ -306,6 +367,16 @@
    "R26",
    "m28:read_financial",
    "m19:cashier"
+  ],
+  [
+   "R38A",
+   "m28:read_clinical",
+   "!statistics:read"
+  ],
+  [
+   "R38D",
+   "m28:report_approve",
+   "m24:roster_read"
   ],
   [
    "R38",
@@ -426,6 +497,11 @@
    "m37:approve"
   ],
   [
+   "R18S",
+   "m18:read",
+   "m37:read"
+  ],
+  [
    "R58",
    "m37:acknowledge"
   ],
@@ -466,6 +542,14 @@
   [
    "R37",
    "m31:create"
+  ],
+  [
+   "R18K",
+   "m18:read",
+   "patient:read",
+   "!m37:read",
+   "!m37:inbox",
+   "!m18:account_invite"
   ],
   [
    "R18P",
@@ -581,6 +665,15 @@
    "patient:identity-settings"
   ],
   [
+   "R18",
+   "m02:read",
+   "!m02:book",
+   "!m02:resource_write",
+   "!m02:waitlist",
+   "!m02:read_patient",
+   "!patient:read"
+  ],
+  [
    "R09",
    "m02:read"
   ],
@@ -665,6 +758,38 @@
    "m24:staff_approve"
   ],
   [
+   "R32A",
+   "m24:payroll_read",
+   "!m19:read",
+   "m24:reconcile",
+   "!m24:payroll_prepare"
+  ],
+  [
+   "R32D",
+   "m24:payroll_read",
+   "!m19:read",
+   "m24:payroll_approve",
+   "m24:staff_read"
+  ],
+  [
+   "R32H",
+   "m24:payroll_read",
+   "!m19:read",
+   "m24:comp_read",
+   "m24:staff_read",
+   "!m24:reconcile",
+   "!m24:payroll_approve"
+  ],
+  [
+   "R32S",
+   "m24:leave_request"
+  ],
+  [
+   "R31OH",
+   "m33:read",
+   "m24:leave_read"
+  ],
+  [
    "R32",
    "m24:payroll_read"
   ],
@@ -691,6 +816,22 @@
   [
    "R29",
    "m22:issue"
+  ],
+  [
+   "R29M",
+   "m22:configure",
+   "!m22:issue"
+  ],
+  [
+   "R29A",
+   "m22:approve",
+   "!m22:issue"
+  ],
+  [
+   "R29D",
+   "m22:create",
+   "!m22:issue",
+   "!m21:read"
   ],
   [
    "R28",
@@ -4130,6 +4271,480 @@
      ]
     }
    ]
+  },
+  "R31OH": {
+   "name": "Occupational health",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Staff directory & employment",
+     "fr": "Annuaire et emploi",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "Roster & attendance",
+     "fr": "Planning et présences",
+     "ids": [
+      "M24-S03",
+      "M24-S04"
+     ]
+    },
+    {
+     "en": "Payroll & leave",
+     "fr": "Paie et congés",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Access coordination",
+     "fr": "Coordination des accès",
+     "ids": [
+      "M33-S01",
+      "M33-S02"
+     ]
+    }
+   ]
+  },
+  "R32A": {
+   "name": "Payroll accountant",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    }
+   ]
+  },
+  "R32D": {
+   "name": "Hospital director (payroll)",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    }
+   ]
+  },
+  "R32H": {
+   "name": "HR manager (payroll)",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    }
+   ]
+  },
+  "R32S": {
+   "name": "Staff member (payroll)",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    }
+   ]
+  },
+  "R38A": {
+   "name": "Acting director",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Executive analytics",
+     "fr": "Pilotage et analyses",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "Institutional exceptions",
+     "fr": "Exceptions de l'établissement",
+     "ids": [
+      "M29-S04",
+      "M24-S03",
+      "M23-S03"
+     ]
+    }
+   ]
+  },
+  "R38D": {
+   "name": "Deputy director (second signature)",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Executive analytics",
+     "fr": "Pilotage et analyses",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
+    },
+    {
+     "en": "Institutional exceptions",
+     "fr": "Exceptions de l'établissement",
+     "ids": [
+      "M29-S04",
+      "M24-S03",
+      "M23-S03"
+     ]
+    }
+   ]
+  },
+  "R55L": {
+   "name": "Programme lead",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Exchange",
+     "fr": "Échange",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/connection",
+       "en": "OHN connection",
+       "fr": "Connexion OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/policy",
+       "en": "Sharing policy",
+       "fr": "Politique de partage"
+      },
+      {
+       "href": "/workforce/programmes/exchange/mapping",
+       "en": "Code mappings",
+       "fr": "Correspondances de codes"
+      }
+     ]
+    },
+    {
+     "en": "Messages",
+     "fr": "Messages",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/outbox",
+       "en": "Outgoing messages",
+       "fr": "Messages sortants"
+      },
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      },
+      {
+       "href": "/workforce/programmes/exchange/exceptions",
+       "en": "Exchange errors",
+       "fr": "Erreurs d’échange"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/reconciliation",
+       "en": "Reconciliation and reporting routes",
+       "fr": "Rapprochement et circuits de rapport"
+      },
+      {
+       "href": "/workforce/programmes/exchange/identity",
+       "en": "Patient identity links",
+       "fr": "Liens d’identité des patients"
+      }
+     ]
+    }
+   ]
+  },
+  "R51C": {
+   "name": "Community agent",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Disease surveillance",
+     "fr": "Surveillance des maladies",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/surveillance/signals",
+       "en": "Case signals",
+       "fr": "Signaux de cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/notification",
+       "en": "Case notification",
+       "fr": "Notification des cas"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/line-list",
+       "en": "Case list and correction",
+       "fr": "Liste des cas et correction"
+      },
+      {
+       "href": "/workforce/programmes/surveillance/zero-report",
+       "en": "Routine and zero reports",
+       "fr": "Rapports courants et rapports zéro"
+      }
+     ]
+    },
+    {
+     "en": "Programme feedback",
+     "fr": "Retours des programmes",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/exchange/inbox",
+       "en": "OHN feedback",
+       "fr": "Retours d’OHN"
+      }
+     ]
+    }
+   ]
+  },
+  "R18S": {
+   "name": "Staff member (phone)",
+   "en": "Patient portal support",
+   "fr": "Support du portail patient",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
+     ]
+    },
+    {
+     "en": "Patient directory",
+     "fr": "Répertoire patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    }
+   ]
+  },
+  "R18K": {
+   "name": "Self check-in and public screens",
+   "en": "Patient portal support",
+   "fr": "Support du portail patient",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
+     ]
+    },
+    {
+     "en": "Patient directory",
+     "fr": "Répertoire patients",
+     "ids": [
+      "M01-S01",
+      "M01-S03"
+     ]
+    }
+   ]
+  },
+  "R29M": {
+   "name": "Stores manager",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Stores & inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S02",
+      "M22-S03",
+      "M22-S04",
+      "M22-S05"
+     ]
+    },
+    {
+     "en": "Purchasing links",
+     "fr": "Liens achats",
+     "ids": [
+      "M21-S05"
+     ]
+    }
+   ]
+  },
+  "R29D": {
+   "name": "Department requester",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    }
+   ]
+  },
+  "R29A": {
+   "name": "Auditor / approver",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Stores & inventory",
+     "fr": "Stocks et magasin",
+     "ids": [
+      "M22-S01",
+      "M22-S02",
+      "M22-S03",
+      "M22-S04",
+      "M22-S05"
+     ]
+    },
+    {
+     "en": "Purchasing links",
+     "fr": "Liens achats",
+     "ids": [
+      "M21-S05"
+     ]
+    }
+   ]
   }
  },
  "sections": {
@@ -4907,7 +5522,15 @@
     "M16-S02": "/workforce",
     "M16-S03": "/workforce",
     "M16-S04": "/workforce",
-    "M16-S05": "/workforce"
+    "M16-S05": "/workforce",
+    "M12-S01": "/workforce",
+    "M12-S02": "/workforce",
+    "M12-S03": "/workforce",
+    "M12-S04": "/workforce",
+    "M12-S05": "/workforce",
+    "M12-S07": "/workforce",
+    "M23-S01": "/workforce",
+    "M18-S07": "/workforce"
    },
    "after": [
     {
@@ -4929,6 +5552,18 @@
     "en": "Dashboard",
     "fr": "Tableau de bord",
     "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Rechercher un patient, un échantillon, un examen ou un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
    },
    "brand": {
     "en": "LAB",
@@ -5234,8 +5869,10 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Package",
-       "ids": [],
-       "href": "/workforce/stock-requests"
+       "area": "M22",
+       "ids": [
+        "M22-S03"
+       ]
       }
      ]
     }
@@ -5377,6 +6014,34 @@
        "icon": "Tags",
        "href": "/workforce/billing/billing-account?tab=prices",
        "area": "M19"
+      },
+      {
+       "en": "Cover & permission",
+       "fr": "Couverture et accord",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
+       ]
+      },
+      {
+       "en": "Claims",
+       "fr": "Demandes de remboursement",
+       "icon": "FileBadge",
+       "ids": [
+        "M20-S04",
+        "M20-S05",
+        "M20-S06"
+       ]
+      },
+      {
+       "en": "Insurers & rules",
+       "fr": "Assureurs et règles",
+       "icon": "Building2",
+       "ids": [
+        "M20-S07"
+       ]
       },
       {
        "en": "Reports",
@@ -7768,7 +8433,9 @@
        "icon": "ArrowLeftRight",
        "ids": [
         "M04-S05"
-       ]
+       ],
+       "href": "/workforce/wards/views/transfers",
+       "area": "M04"
       },
       {
        "en": "Discharges",
@@ -7777,7 +8444,9 @@
        "ids": [
         "M04-S06",
         "M04-S07"
-       ]
+       ],
+       "href": "/workforce/wards/views/discharges",
+       "area": "M04"
       },
       {
        "en": "Ward handover",
@@ -7812,7 +8481,9 @@
        "icon": "Settings",
        "ids": [
         "M29-S01"
-       ]
+       ],
+       "href": "/workforce/wards/views/settings",
+       "area": "M04"
       },
       {
        "en": "Tests, imaging and blood",
@@ -7898,7 +8569,9 @@
        "icon": "ArrowLeftRight",
        "ids": [
         "M04-S05"
-       ]
+       ],
+       "href": "/workforce/wards/views/transfers",
+       "area": "M04"
       },
       {
        "en": "Discharges",
@@ -7907,7 +8580,9 @@
        "ids": [
         "M04-S06",
         "M04-S07"
-       ]
+       ],
+       "href": "/workforce/wards/views/discharges",
+       "area": "M04"
       },
       {
        "en": "Antenatal care",
@@ -7947,7 +8622,9 @@
        "icon": "Settings",
        "ids": [
         "M29-S01"
-       ]
+       ],
+       "href": "/workforce/wards/views/settings",
+       "area": "M04"
       },
       {
        "en": "Tests, imaging and blood",
@@ -9729,7 +10406,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/support-clinics?role=specialist"
    },
    "help": false,
    "sections": [
@@ -10656,7 +11334,8 @@
        "icon": "MailPlus",
        "ids": [
         "M18-S07"
-       ]
+       ],
+       "href": "/workforce/patient-portal/proxy-access-management?section=invitations"
       },
       {
        "en": "Family access",
@@ -10876,6 +11555,1553 @@
         "G-S11"
        ],
        "href": "/workforce/records/help?role=clerk"
+      }
+     ]
+    }
+   ]
+  },
+  "R31OH": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Waiting for me",
+       "fr": "En attente",
+       "icon": "Inbox",
+       "ids": [
+        "M24-S04",
+        "M24-S06",
+        "M24-S01"
+       ],
+       "href": "/workforce/hr/waiting",
+       "area": "M24"
+      },
+      {
+       "en": "Staff",
+       "fr": "Personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01",
+        "M24-S02"
+       ],
+       "href": "/workforce/hr/area/people",
+       "area": "M24"
+      },
+      {
+       "en": "Time and rosters",
+       "fr": "Temps et plannings",
+       "icon": "CalendarClock",
+       "ids": [
+        "M24-S03"
+       ],
+       "href": "/workforce/hr/area/time",
+       "area": "M24"
+      },
+      {
+       "en": "Leave",
+       "fr": "Congés",
+       "icon": "Umbrella",
+       "ids": [
+        "M24-S04"
+       ],
+       "href": "/workforce/hr/area/leave",
+       "area": "M24"
+      },
+      {
+       "en": "Health and safety",
+       "fr": "Santé et sécurité",
+       "icon": "HeartPulse",
+       "ids": [
+        "M24-S02"
+       ],
+       "href": "/workforce/hr/area/health",
+       "area": "M24"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/hr/reports",
+       "area": "M24"
+      }
+     ]
+    }
+   ]
+  },
+  "R32A": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Monthly payroll",
+       "fr": "Paie mensuelle",
+       "icon": "CalendarDays",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/runs",
+       "area": "M24"
+      },
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/approvals",
+       "area": "M24"
+      },
+      {
+       "en": "Staff pay files",
+       "fr": "Dossiers de paie",
+       "icon": "Users",
+       "ids": [
+        "M24-S02",
+        "M24-S01"
+       ],
+       "href": "/workforce/hr/payroll/staff",
+       "area": "M24"
+      },
+      {
+       "en": "Salary structures",
+       "fr": "Grilles salariales",
+       "icon": "Layers",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/structures",
+       "area": "M24"
+      },
+      {
+       "en": "Allowances",
+       "fr": "Primes",
+       "icon": "Gift",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/allowances",
+       "area": "M24"
+      },
+      {
+       "en": "Overtime",
+       "fr": "Heures supplémentaires",
+       "icon": "AlarmClockPlus",
+       "ids": [
+        "M24-S04"
+       ],
+       "href": "/workforce/hr/payroll/overtime",
+       "area": "M24"
+      },
+      {
+       "en": "Changes this month",
+       "fr": "Éléments du mois",
+       "icon": "SlidersHorizontal",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/changes",
+       "area": "M24"
+      },
+      {
+       "en": "Advances and court",
+       "fr": "Avances et saisies",
+       "icon": "Scale",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/advances",
+       "area": "M24"
+      },
+      {
+       "en": "Statutory deductions",
+       "fr": "Retenues légales",
+       "icon": "Landmark",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/deductions",
+       "area": "M24"
+      },
+      {
+       "en": "Payment files",
+       "fr": "Fichiers de paiement",
+       "icon": "CreditCard",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payments",
+       "area": "M24"
+      },
+      {
+       "en": "Account changes",
+       "fr": "Changements de compte",
+       "icon": "IdCard",
+       "ids": [
+        "M24-S02"
+       ],
+       "href": "/workforce/hr/payroll/accounts",
+       "area": "M24"
+      },
+      {
+       "en": "Payslips",
+       "fr": "Bulletins",
+       "icon": "Receipt",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payslips",
+       "area": "M24"
+      },
+      {
+       "en": "Declarations and entries",
+       "fr": "Déclarations",
+       "icon": "FileBadge",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/declarations",
+       "area": "M24"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/hr/payroll/reports",
+       "area": "M24"
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/settings",
+       "area": "M24"
+      },
+      {
+       "en": "Pay questions",
+       "fr": "Questions de paie",
+       "icon": "MessageCircleQuestion",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/questions",
+       "area": "M24"
+      },
+      {
+       "en": "Part-month pay",
+       "fr": "Paie au prorata",
+       "icon": "CalendarRange",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/part-month",
+       "area": "M24"
+      },
+      {
+       "en": "Final settlement calculation",
+       "fr": "Calcul du solde de tout compte",
+       "icon": "Calculator",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/settlement",
+       "area": "M24"
+      },
+      {
+       "en": "Bank file layouts",
+       "fr": "Formats des fichiers bancaires",
+       "icon": "Landmark",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/bank-layouts",
+       "area": "M24"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ],
+       "href": "/workforce/hr/payroll/notifications",
+       "area": "M24"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ],
+       "href": "/workforce/hr/payroll/help",
+       "area": "M24"
+      }
+     ]
+    }
+   ]
+  },
+  "R32D": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Monthly payroll",
+       "fr": "Paie mensuelle",
+       "icon": "CalendarDays",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/runs",
+       "area": "M24"
+      },
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/approvals",
+       "area": "M24"
+      },
+      {
+       "en": "Staff pay files",
+       "fr": "Dossiers de paie",
+       "icon": "Users",
+       "ids": [
+        "M24-S02",
+        "M24-S01"
+       ],
+       "href": "/workforce/hr/payroll/staff",
+       "area": "M24"
+      },
+      {
+       "en": "Salary structures",
+       "fr": "Grilles salariales",
+       "icon": "Layers",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/structures",
+       "area": "M24"
+      },
+      {
+       "en": "Payment files",
+       "fr": "Fichiers de paiement",
+       "icon": "CreditCard",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payments",
+       "area": "M24"
+      },
+      {
+       "en": "Declarations and entries",
+       "fr": "Déclarations",
+       "icon": "FileBadge",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/declarations",
+       "area": "M24"
+      },
+      {
+       "en": "Payslips",
+       "fr": "Bulletins",
+       "icon": "Receipt",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payslips",
+       "area": "M24"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/hr/payroll/reports",
+       "area": "M24"
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/settings",
+       "area": "M24"
+      },
+      {
+       "en": "Final settlement calculation",
+       "fr": "Calcul du solde de tout compte",
+       "icon": "Calculator",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/settlement",
+       "area": "M24"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ],
+       "href": "/workforce/hr/payroll/notifications",
+       "area": "M24"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ],
+       "href": "/workforce/hr/payroll/help",
+       "area": "M24"
+      }
+     ]
+    }
+   ]
+  },
+  "R32H": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/approvals",
+       "area": "M24"
+      },
+      {
+       "en": "Staff pay files",
+       "fr": "Dossiers de paie",
+       "icon": "Users",
+       "ids": [
+        "M24-S02",
+        "M24-S01"
+       ],
+       "href": "/workforce/hr/payroll/staff",
+       "area": "M24"
+      },
+      {
+       "en": "Salary structures",
+       "fr": "Grilles salariales",
+       "icon": "Layers",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/structures",
+       "area": "M24"
+      },
+      {
+       "en": "Allowances",
+       "fr": "Primes",
+       "icon": "Gift",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/allowances",
+       "area": "M24"
+      },
+      {
+       "en": "Overtime",
+       "fr": "Heures supplémentaires",
+       "icon": "AlarmClockPlus",
+       "ids": [
+        "M24-S04"
+       ],
+       "href": "/workforce/hr/payroll/overtime",
+       "area": "M24"
+      },
+      {
+       "en": "Changes this month",
+       "fr": "Éléments du mois",
+       "icon": "SlidersHorizontal",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/changes",
+       "area": "M24"
+      },
+      {
+       "en": "Payslips",
+       "fr": "Bulletins",
+       "icon": "Receipt",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payslips",
+       "area": "M24"
+      },
+      {
+       "en": "Pay questions",
+       "fr": "Questions de paie",
+       "icon": "MessageCircleQuestion",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/questions",
+       "area": "M24"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/hr/payroll/reports",
+       "area": "M24"
+      },
+      {
+       "en": "Part-month pay",
+       "fr": "Paie au prorata",
+       "icon": "CalendarRange",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/part-month",
+       "area": "M24"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ],
+       "href": "/workforce/hr/payroll/notifications",
+       "area": "M24"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ],
+       "href": "/workforce/hr/payroll/help",
+       "area": "M24"
+      }
+     ]
+    }
+   ]
+  },
+  "R32S": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Payslips",
+       "fr": "Bulletins",
+       "icon": "Receipt",
+       "ids": [
+        "M24-S06"
+       ],
+       "href": "/workforce/hr/payroll/payslips",
+       "area": "M24"
+      },
+      {
+       "en": "Pay questions",
+       "fr": "Questions de paie",
+       "icon": "MessageCircleQuestion",
+       "ids": [
+        "M24-S05"
+       ],
+       "href": "/workforce/hr/payroll/questions",
+       "area": "M24"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ],
+       "href": "/workforce/hr/payroll/notifications",
+       "area": "M24"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ],
+       "href": "/workforce/hr/payroll/help",
+       "area": "M24"
+      }
+     ]
+    }
+   ]
+  },
+  "R38A": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "href": "/workforce/analytics/director?view=approvals",
+       "area": "M28"
+      },
+      {
+       "en": "Money",
+       "fr": "Finances",
+       "icon": "Banknote",
+       "href": "/workforce/analytics/director?view=money",
+       "area": "M28"
+      },
+      {
+       "en": "Hospital activity",
+       "fr": "Activité",
+       "icon": "Activity",
+       "href": "/workforce/analytics/director?view=activity",
+       "area": "M28"
+      },
+      {
+       "en": "Departments",
+       "fr": "Services",
+       "icon": "Hospital",
+       "href": "/workforce/analytics/director?view=departments",
+       "area": "M28"
+      },
+      {
+       "en": "Staff",
+       "fr": "Personnel",
+       "icon": "Users",
+       "href": "/workforce/analytics/director?view=staff",
+       "area": "M28"
+      },
+      {
+       "en": "Supplies",
+       "fr": "Approvisionnement",
+       "icon": "Package",
+       "href": "/workforce/analytics/director?view=supplies",
+       "area": "M28"
+      },
+      {
+       "en": "Quality and safety",
+       "fr": "Qualité et sécurité",
+       "icon": "Shield",
+       "href": "/workforce/analytics/director?view=quality",
+       "area": "M28"
+      },
+      {
+       "en": "Action follow-up",
+       "fr": "Suivi des actions",
+       "icon": "ListChecks",
+       "href": "/workforce/analytics/director?view=followup",
+       "area": "M28"
+      },
+      {
+       "en": "Announcements",
+       "fr": "Annonces",
+       "icon": "Megaphone",
+       "href": "/workforce/analytics/director?view=announce",
+       "area": "M28"
+      },
+      {
+       "en": "Delegation",
+       "fr": "Délégation",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/analytics/director?view=delegation",
+       "area": "M28"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/analytics/director?view=reports",
+       "area": "M28"
+      },
+      {
+       "en": "Director’s account",
+       "fr": "Compte du directeur",
+       "icon": "Wallet",
+       "href": "/workforce/analytics/director?view=account",
+       "area": "M28"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "href": "/workforce/analytics/director?view=notices",
+       "area": "M28"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/analytics/director?view=help",
+       "area": "M28"
+      }
+     ]
+    }
+   ]
+  },
+  "R38D": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "href": "/workforce/analytics/director?view=approvals",
+       "area": "M28"
+      },
+      {
+       "en": "Hospital settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/analytics/director?view=settings",
+       "area": "M28"
+      },
+      {
+       "en": "Director’s account",
+       "fr": "Compte du directeur",
+       "icon": "Wallet",
+       "href": "/workforce/analytics/director?view=account",
+       "area": "M28"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "href": "/workforce/analytics/director?view=notices",
+       "area": "M28"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/analytics/director?view=help",
+       "area": "M28"
+      }
+     ]
+    }
+   ]
+  },
+  "R55L": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Malaria overview",
+       "fr": "Vue paludisme",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/malaria/malaria-overview",
+       "area": "programmes"
+      },
+      {
+       "en": "Disease surveillance",
+       "fr": "Surveillance",
+       "icon": "Activity",
+       "href": "/workforce/programmes/surveillance/disease-surveillance",
+       "area": "programmes"
+      },
+      {
+       "en": "Facility malaria report",
+       "fr": "Rapport paludisme",
+       "icon": "FileText",
+       "href": "/workforce/programmes/malaria/facility-malaria-report",
+       "area": "programmes"
+      },
+      {
+       "en": "Weekly and zero reporting",
+       "fr": "Rapport hebdomadaire",
+       "icon": "FileChartColumn",
+       "href": "/workforce/programmes/surveillance/weekly-reporting",
+       "area": "programmes"
+      },
+      {
+       "en": "District feedback",
+       "fr": "Retour du district",
+       "icon": "MessageSquare",
+       "href": "/workforce/programmes/surveillance/district-feedback",
+       "area": "programmes"
+      },
+      {
+       "en": "Coverage dashboard",
+       "fr": "Couverture santé",
+       "icon": "LayoutDashboard",
+       "href": "/workforce/programmes/universal-health-coverage/coverage-dashboard",
+       "area": "programmes"
+      },
+      {
+       "en": "Use and access report",
+       "fr": "Rapport d’accès",
+       "icon": "ChartPie",
+       "href": "/workforce/programmes/universal-health-coverage/use-access-report",
+       "area": "programmes"
+      },
+      {
+       "en": "Cost centres and service costing",
+       "fr": "Coûts",
+       "icon": "Network",
+       "href": "/workforce/programmes/health-financing/cost-centres-costing",
+       "area": "programmes"
+      },
+      {
+       "en": "Financing and spending report",
+       "fr": "Financement et dépenses",
+       "icon": "Banknote",
+       "href": "/workforce/programmes/health-financing/financing-spending",
+       "area": "programmes"
+      },
+      {
+       "en": "Waiver and social support",
+       "fr": "Exonération et aide",
+       "icon": "HeartHandshake",
+       "href": "/workforce/programmes/universal-health-coverage/waiver-support",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/reports",
+       "area": "programmes"
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/programmes/settings",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "href": "/workforce/programmes/notifications",
+       "area": "programmes"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/programmes/help",
+       "area": "programmes"
+      }
+     ]
+    }
+   ]
+  },
+  "R51C": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Community and event surveillance",
+       "fr": "Surveillance communautaire",
+       "icon": "Megaphone",
+       "href": "/workforce/programmes/surveillance/community-events",
+       "area": "programmes"
+      },
+      {
+       "en": "Community interventions",
+       "fr": "Interventions communautaires",
+       "icon": "Heart",
+       "href": "/workforce/programmes/malaria/community-interventions",
+       "area": "programmes"
+      },
+      {
+       "en": "Community visits",
+       "fr": "Visites",
+       "icon": "MapPin",
+       "href": "/workforce/programmes/surveillance/community-visits",
+       "area": "programmes"
+      },
+      {
+       "en": "Contacts and exposure",
+       "fr": "Contacts",
+       "icon": "Users",
+       "href": "/workforce/programmes/surveillance/contacts-exposure",
+       "area": "programmes"
+      },
+      {
+       "en": "Case signals",
+       "fr": "Signaux",
+       "icon": "BellRing",
+       "href": "/workforce/programmes/surveillance/case-signals",
+       "area": "programmes"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/programmes/reports",
+       "area": "programmes"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "href": "/workforce/programmes/notifications",
+       "area": "programmes"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/programmes/help",
+       "area": "programmes"
+      }
+     ]
+    }
+   ]
+  },
+  "R18S": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "My tasks",
+       "fr": "Mes tâches",
+       "icon": "Clipboard"
+      },
+      {
+       "en": "Alerts",
+       "fr": "Alertes",
+       "icon": "BellRing"
+      },
+      {
+       "en": "Rounds and notes",
+       "fr": "Visites et notes",
+       "icon": "NotebookText"
+      },
+      {
+       "en": "My staff card",
+       "fr": "Ma carte",
+       "icon": "CreditCard"
+      },
+      {
+       "en": "Clock in and out",
+       "fr": "Pointage",
+       "icon": "AlarmClockPlus"
+      },
+      {
+       "en": "My leave",
+       "fr": "Mes congés",
+       "icon": "CalendarRange"
+      },
+      {
+       "en": "Results I ordered",
+       "fr": "Mes résultats",
+       "icon": "FileCheck"
+      },
+      {
+       "en": "My certificates",
+       "fr": "Mes attestations",
+       "icon": "Award"
+      },
+      {
+       "en": "Staff directory",
+       "fr": "Annuaire",
+       "icon": "List"
+      },
+      {
+       "en": "My profile and settings",
+       "fr": "Mon profil",
+       "icon": "PenLine"
+      },
+      {
+       "en": "Offline entries on this phone",
+       "fr": "Saisies hors ligne",
+       "icon": "WifiOff"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R18K": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Self check-in",
+       "fr": "Borne d’accueil",
+       "icon": "LogIn"
+      },
+      {
+       "en": "Waiting room display",
+       "fr": "Écran d’attente",
+       "icon": "MonitorSmartphone"
+      },
+      {
+       "en": "Verify a document",
+       "fr": "Vérifier un document",
+       "icon": "FileCheck"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R29M": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Requests",
+     "fr": "Demandes",
+     "items": [
+      {
+       "en": "Approval queue",
+       "fr": "File d’approbation",
+       "icon": "SquareCheck",
+       "href": "/workforce/stores/approval-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Ward par levels",
+       "fr": "Niveaux des unités",
+       "icon": "Layers",
+       "href": "/workforce/stores/ward-par-levels",
+       "area": "M22"
+      },
+      {
+       "en": "Transfers",
+       "fr": "Transferts",
+       "icon": "ArrowLeftRight",
+       "href": "/workforce/stores/transfers",
+       "area": "M22"
+      },
+      {
+       "en": "Returns",
+       "fr": "Retours",
+       "icon": "Undo2",
+       "href": "/workforce/stores/returns",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "items": [
+      {
+       "en": "Items",
+       "fr": "Articles",
+       "icon": "Box",
+       "href": "/workforce/stores/items",
+       "area": "M22"
+      },
+      {
+       "en": "Batches and expiry",
+       "fr": "Lots et péremption",
+       "icon": "CalendarClock",
+       "href": "/workforce/stores/batches-and-expiry",
+       "area": "M22"
+      },
+      {
+       "en": "Stores and bins",
+       "fr": "Magasins et emplacements",
+       "icon": "Warehouse",
+       "href": "/workforce/stores/stores-and-bins",
+       "area": "M22"
+      },
+      {
+       "en": "Cold chain",
+       "fr": "Chaîne du froid",
+       "icon": "Thermometer",
+       "href": "/workforce/stores/cold-chain",
+       "area": "M22"
+      },
+      {
+       "en": "Kits",
+       "fr": "Kits",
+       "icon": "BriefcaseMedical",
+       "href": "/workforce/stores/kits",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Buying",
+     "fr": "Achats",
+     "items": [
+      {
+       "en": "Reorder",
+       "fr": "Réapprovisionnement",
+       "icon": "ShoppingCart",
+       "href": "/workforce/procurement/reorder",
+       "area": "M21"
+      },
+      {
+       "en": "Purchase requisitions",
+       "fr": "Demandes d’achat",
+       "icon": "FilePlus",
+       "href": "/workforce/procurement/purchase-requisitions",
+       "area": "M21"
+      },
+      {
+       "en": "Purchase orders",
+       "fr": "Bons de commande",
+       "icon": "ReceiptText",
+       "href": "/workforce/procurement/purchase-orders",
+       "area": "M21"
+      },
+      {
+       "en": "Receiving queue",
+       "fr": "File de réception",
+       "icon": "Truck",
+       "href": "/workforce/stores/receiving-queue",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Control",
+     "fr": "Contrôle",
+     "items": [
+      {
+       "en": "Stock counts",
+       "fr": "Inventaires",
+       "icon": "ListOrdered",
+       "href": "/workforce/stores/stock-counts",
+       "area": "M22"
+      },
+      {
+       "en": "Adjustments",
+       "fr": "Ajustements",
+       "icon": "SlidersHorizontal",
+       "href": "/workforce/stores/adjustments",
+       "area": "M22"
+      },
+      {
+       "en": "Recall and quarantine",
+       "fr": "Rappels et quarantaine",
+       "icon": "OctagonAlert",
+       "href": "/workforce/stores/recall-and-quarantine",
+       "area": "M22"
+      },
+      {
+       "en": "Disposal",
+       "fr": "Destruction",
+       "icon": "Trash2",
+       "href": "/workforce/stores/disposal",
+       "area": "M22"
+      },
+      {
+       "en": "Stock ledger",
+       "fr": "Grand livre du stock",
+       "icon": "BookOpen",
+       "href": "/workforce/stores/stock-ledger",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/stores/settings",
+       "area": "M22"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/stores/help",
+       "area": "M22"
+      }
+     ]
+    }
+   ]
+  },
+  "R29D": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Requests",
+     "fr": "Demandes",
+     "items": [
+      {
+       "en": "New request",
+       "fr": "Nouvelle demande",
+       "icon": "CirclePlus",
+       "href": "/workforce/stock-requests/new",
+       "area": "M22"
+      },
+      {
+       "en": "My requests",
+       "fr": "Mes demandes",
+       "icon": "ClipboardList",
+       "href": "/workforce/stores/my-requests",
+       "area": "M22"
+      },
+      {
+       "en": "Deliveries to confirm",
+       "fr": "Livraisons à confirmer",
+       "icon": "PackageCheck",
+       "href": "/workforce/stores/deliveries-to-confirm",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "items": [
+      {
+       "en": "Ward par levels",
+       "fr": "Niveaux des unités",
+       "icon": "Layers",
+       "href": "/workforce/stores/ward-par-levels",
+       "area": "M22"
+      },
+      {
+       "en": "Returns",
+       "fr": "Retours",
+       "icon": "Undo2",
+       "href": "/workforce/stores/returns",
+       "area": "M22"
+      },
+      {
+       "en": "Recall and quarantine",
+       "fr": "Rappels et quarantaine",
+       "icon": "OctagonAlert",
+       "href": "/workforce/stores/recall-and-quarantine",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/stores/help",
+       "area": "M22"
+      }
+     ]
+    }
+   ]
+  },
+  "R29A": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Control",
+     "fr": "Contrôle",
+     "items": [
+      {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "SquareCheck",
+       "href": "/workforce/stores/approval-queue",
+       "area": "M22"
+      },
+      {
+       "en": "Stock counts",
+       "fr": "Inventaires",
+       "icon": "ListOrdered",
+       "href": "/workforce/stores/stock-counts",
+       "area": "M22"
+      },
+      {
+       "en": "Stock ledger",
+       "fr": "Grand livre du stock",
+       "icon": "BookOpen",
+       "href": "/workforce/stores/stock-ledger",
+       "area": "M22"
+      },
+      {
+       "en": "Audit trail",
+       "fr": "Piste d’audit",
+       "icon": "History",
+       "href": "/workforce/stores/audit-trail",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "items": [
+      {
+       "en": "Items",
+       "fr": "Articles",
+       "icon": "Box",
+       "href": "/workforce/stores/items",
+       "area": "M22"
+      },
+      {
+       "en": "Batches and expiry",
+       "fr": "Lots et péremption",
+       "icon": "CalendarClock",
+       "href": "/workforce/stores/batches-and-expiry",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Buying",
+     "fr": "Achats",
+     "items": [
+      {
+       "en": "Purchase orders",
+       "fr": "Bons de commande",
+       "icon": "ReceiptText",
+       "href": "/workforce/procurement/purchase-orders",
+       "area": "M21"
+      },
+      {
+       "en": "Budgets",
+       "fr": "Budgets",
+       "icon": "PiggyBank",
+       "href": "/workforce/procurement/budgets",
+       "area": "M21"
+      }
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/stores/help",
+       "area": "M22"
       }
      ]
     }

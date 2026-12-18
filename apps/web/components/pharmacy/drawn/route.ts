@@ -6,7 +6,7 @@
  * No old pharmacy screen is rendered for the pharmacist (owner, 13 Dec 2026: "a total swap").
  */
 import type {PharmacyPage} from "./PharmacyDrawnPages";
-export type PharmacyFocus={order?:string;medicine?:string;batch?:string;view?:"expiry"|"out"|"count"};
+export type PharmacyFocus={order?:string;medicine?:string;batch?:string;view?:"expiry"|"out"|"count";supplier?:string};
 export type PharmacyRoute={page:PharmacyPage|"stockreq"|"substitution";focus?:PharmacyFocus}|{none:true};
 /** Kept pending owner decision (patient safety): the substitution decision flow is not drawn. The drawn dispense drawer links here. */
 export const SUBSTITUTION_VIEW="substitution";
@@ -18,6 +18,7 @@ const MAP:Record<string,PharmacyPage|"stockreq">={"M13-S01":"queue","M13-S02":"d
 export function pharmacyRoute(screenId:string,q:Query):PharmacyRoute{
  if(screenId==="M13-S02"&&one(q,"view")===SUBSTITUTION_VIEW)return {page:"substitution"};
  if(screenId==="M13-S01"&&one(q,"order"))return {page:"queue",focus:{order:one(q,"order")}};
+ if(screenId==="M22-S01"&&/^[A-Za-z0-9._-]{1,64}$/.test(one(q,"supplier"))&&!one(q,"supplier").includes(".."))return {page:"inventory",focus:{supplier:one(q,"supplier")}};
  if(screenId==="M13-S06"){
   if(one(q,"medicine"))return {page:"druginfo",focus:{medicine:one(q,"medicine")}};
   if(one(q,"batch"))return {page:"inventory",focus:{batch:one(q,"batch")}};

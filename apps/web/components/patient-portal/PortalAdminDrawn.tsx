@@ -5,7 +5,9 @@
  * read nothing, show no sample row, and say why they are not connected. Contract sketch: docs/drawings/contracts-needed/20-patient-portal.yaml.
  */
 import {Dw20} from "../drawn/Dw20";
-import {Btn,Card,Head,ListCard,NotConnected} from "./portal-kit";
+import {Btn,Card,Head,ListCard,NotConnected,Pill} from "./portal-kit";
+import {useStaffList,type AccountRow} from "./PortalStaffDesk";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Lang="en"|"fr";
 const L={
@@ -49,5 +51,38 @@ export function PortalSettingsScreen({lang}:{lang:Lang}){
    </form>
    <p id="pp-settings-no" className="visually-hidden">{w.portalNo}</p>
   </Card>
+ </Dw20>;
+}
+
+/* ---------- Portal invitations (drawing 20, administrator): the drawn register over the portal accounts the staff desk already keeps.
+   Inviting, the identity check and opening stay in the Portal accounts workflow (each step by a different person); this page lists them as drawn. ---------- */
+const INV={
+ en:{title:"Portal invitations",sub:"Patients invited to the portal and where each invitation stands.",invite:"Invite a patient",send:"Send the invitation",open:"Open",
+  record:"Patient record",phone:"Telephone",checked:"Identity checked with",state:"State",notRecorded:"Not recorded",noName:"Name not available",
+  New:"New",Active:"Active",Suspended:"Suspended",Closed:"Closed",loading:"Loading the invitations…",fail:"The portal accounts could not be read.",
+  phoneWhy:"The portal account does not return the patient's telephone or the identity reference yet; they show as Not recorded.",nothing:"No invitation yet."},
+ fr:{title:"Invitations portail",sub:"Patients invités sur le portail et état de chaque invitation.",invite:"Inviter un patient",send:"Envoyer l’invitation",open:"Ouvrir",
+  record:"Dossier patient",phone:"Téléphone",checked:"Identité vérifiée avec",state:"État",notRecorded:"Non renseigné",noName:"Nom indisponible",
+  New:"Nouvelle",Active:"Active",Suspended:"Suspendue",Closed:"Fermée",loading:"Chargement des invitations…",fail:"Les comptes du portail n’ont pas pu être lus.",
+  phoneWhy:"Le compte portail ne renvoie pas encore le téléphone du patient ni la référence d’identité ; ils s’affichent Non renseigné.",nothing:"Aucune invitation pour l’instant."},
+} as const;
+const invState=(st:string):"New"|"Active"|"Suspended"|"Closed"=>st==="ACTIVE"?"Active":st==="SUSPENDED"?"Suspended":st==="CLOSED"?"Closed":"New";
+export const invitationsWords=(lang:Lang)=>({name:INV[lang].title});
+export function PortalInvitationsScreen({lang,onWorkflow}:{lang:Lang;onWorkflow:()=>void}){
+ const w=INV[lang],l=L[lang];const list=useStaffList<AccountRow&{phone?:string|null;identity_evidence?:string|null}>("accounts");
+ const who=usePatientIdentities(list.rows.map(r=>r.subject_ref));
+ const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):w.noName;
+ const rows=list.rows.map(r=>({...r,label:name(r.subject_ref),st:invState(r.status)}));
+ return <Dw20>
+  <Head icon="mail-forward" title={w.title} sub={w.sub} actions={<Btn primary icon="plus" label={w.invite} onClick={onWorkflow}/>}/>
+  {list.phase==="loading"&&<p role="status">{w.loading}</p>}
+  {list.phase!=="loading"&&list.phase!=="ready"&&<p role="alert">{w.fail}</p>}
+  <ListCard rows={rows} rowKey={r=>r.id} text={r=>r.label} tableLabel={w.title} exportName="portal-invitations" emptyText={w.nothing} onPrint={()=>window.print()}
+   chipOf={r=>({key:r.st,label:w[r.st]})}
+   plain={r=>[r.label,r.phone??w.notRecorded,r.identity_evidence??w.notRecorded,w[r.st]]}
+   t={{all:l.all,search:l.search,sort:l.sort,asListed:l.asListed,byName:l.byName,nothing:w.nothing,export:l.export,printList:l.printList}}
+   columns={[{label:w.record,render:r=><strong>{r.label}</strong>},{label:w.phone,render:r=>r.phone??<span title={w.phoneWhy}>{w.notRecorded}</span>},
+    {label:w.checked,render:r=>r.identity_evidence??<span title={w.phoneWhy}>{w.notRecorded}</span>},{label:w.state,render:r=><Pill tone={r.st==="Active"?"ok":r.st==="New"?"warn":r.st==="Suspended"?"urg":"rou"}>{w[r.st]}</Pill>},
+    {label:w.open,render:()=><Btn icon="eye" label={w.open} onClick={onWorkflow}/>}]}/>
  </Dw20>;
 }

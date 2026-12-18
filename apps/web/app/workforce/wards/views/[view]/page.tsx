@@ -1,17 +1,22 @@
 import {notFound} from "next/navigation";
 import {WardRoleHome,wardRoleFor} from "../../../../../components/wards-maternity/WardsHome";
 import {WardViewScreen} from "../../../../../components/wards-maternity/WardScreens";
+import {InpatientRecord,WardSettings,WardStayList} from "../../../../../components/wards-maternity/InpatientRecord";
 import {WARD_VIEWS,type WardView} from "../../../../../components/wards-maternity/ward-routes";
 import {loadShellState} from "../../../../../lib/app-shell/load-shell-state";
 import {bilingualTitle} from "../../../../../lib/app-shell/page-title";
 export const generateMetadata=bilingualTitle("Wards — Medicuria","Services — Medicuria");
 /** Drawn ward pages without an M04 screen: /workforce/wards/views/home (My work of the five ward roles), handover, orders, registers, newborn. */
-export default async function WardViewRoute({params}:{params:Promise<{view:string}>}){
+export default async function WardViewRoute({params,searchParams}:{params:Promise<{view:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const {view}=await params;
+ const q=await searchParams;const one=(k:string)=>{const v=q[k];return typeof v==="string"?v:undefined;};
  if(!(WARD_VIEWS as string[]).includes(view))notFound();
  if(view==="home"){
   const state=await loadShellState();
   return <WardRoleHome role={wardRoleFor(state.roleProfile)} user={state.user}/>;
  }
- return <WardViewScreen view={view as Exclude<WardView,"home">}/>;
+ if(view==="record")return <InpatientRecord patient={one("patient")} bed={one("bed")}/>;
+ if(view==="transfers"||view==="discharges")return <WardStayList kind={view}/>;
+ if(view==="settings")return <WardSettings/>;
+ return <WardViewScreen view={view as "handover"|"orders"|"registers"|"newborn"}/>;
 }

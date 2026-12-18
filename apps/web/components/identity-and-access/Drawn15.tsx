@@ -5,7 +5,7 @@
  * Nothing here decides anything: rows, states and actions come from the screen that uses it.
  */
 import {Download,Printer,Search,type LucideIcon} from "lucide-react";
-import {useId,useMemo,useState,type ReactNode} from "react";
+import {createContext,useContext,useId,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../drawn/Dw15";
 import css from "./drawn15.module.css";
 
@@ -15,7 +15,12 @@ const W={en:{search:"Search this list",searchLabel:"Search",sort:"Sort",asListed
  fr:{search:"Chercher",searchLabel:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",all:"Tous",export:"Exporter",print:"Imprimer la liste",nothing:"Rien ici."}} as const;
 
 /** The drawing's page head: icon tile, title, one line, and the page actions on the right. */
+/** True when a working screen is shown under a drawn page, which already carries the page heading: its own heading is then kept for screen readers only. */
+const UnderDrawnPage=createContext(false);
+export function UnderDrawnHeading({children}:{children:ReactNode}){return <UnderDrawnPage.Provider value={true}>{children}</UnderDrawnPage.Provider>;}
+
 export function DrawnHead({icon:Icon,id,title,sub,acts}:{icon:LucideIcon;id:string;title:string;sub?:string;acts?:ReactNode}){
+ if(useContext(UnderDrawnPage))return <><h2 id={id} className="visually-hidden">{title}</h2>{acts&&<div className="cx-acts">{acts}</div>}</>;
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1 id={id}>{title}</h1>{sub&&<p>{sub}</p>}</div></div>
   {acts&&<div className="cx-acts">{acts}</div>}</div>;
 }

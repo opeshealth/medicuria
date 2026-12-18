@@ -5,13 +5,13 @@ export type Setting={key:string;module:string;labelEn:string;labelFr:string;type
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[]};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null;
- city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;taxNumber?:string|null;authorisationNumber?:string|null};
+ city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;taxNumber?:string|null;authorisationNumber?:string|null;openingHours?:string|null};
 export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null};
 export type ProfileChange={version:number;changedFields:string[];reason:string;changedBy:string;changedAt:string};
 
 /** Used when no profile can be read. No hospital name and no currency is ever guessed. */
 export const NEUTRAL_PROFILE:Profile={configured:false,version:0,changedBy:null,changedAt:null,
- values:{hospitalName:null,defaultCurrency:null,defaultLanguage:"en",dateFormat:"DD/MM/YYYY",timeFormat:"24H",address:null,phone:null,email:null,logoMediaType:null,logoBase64:null,city:null,sealMediaType:null,sealBase64:null,taxNumber:null,authorisationNumber:null}};
+ values:{hospitalName:null,defaultCurrency:null,defaultLanguage:"en",dateFormat:"DD/MM/YYYY",timeFormat:"24H",address:null,phone:null,email:null,logoMediaType:null,logoBase64:null,city:null,sealMediaType:null,sealBase64:null,taxNumber:null,authorisationNumber:null,openingHours:null}};
 /** The display route: open to every signed-in member of the facility, with no module permission. It gives the display values only. */
 export const DISPLAY_PROFILE_PATH="/api/operations/proxy/M29/facility-profile/display";
 const shown=(value:unknown):string|null=>typeof value==="string"&&value?value:null;
@@ -29,7 +29,7 @@ export async function readFacilityProfile(get:typeof fetch=fetch):Promise<Profil
   return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),
    values:{hospitalName:shown(v.hospitalName),defaultCurrency:shown(v.defaultCurrency),defaultLanguage:shown(v.defaultLanguage)??neutral.defaultLanguage,
     dateFormat:shown(v.dateFormat)??neutral.dateFormat,timeFormat:shown(v.timeFormat)??neutral.timeFormat,address:shown(v.address),phone:shown(v.phone),email:shown(v.email),
-    logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64),taxNumber:shown(v.taxNumber),authorisationNumber:shown(v.authorisationNumber)}};
+    logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64),taxNumber:shown(v.taxNumber),authorisationNumber:shown(v.authorisationNumber),openingHours:shown(v.openingHours)}};
  }catch{return NEUTRAL_PROFILE;}
 }
 

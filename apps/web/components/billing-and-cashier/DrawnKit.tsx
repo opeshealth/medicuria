@@ -8,7 +8,7 @@ import {ChevronLeft,ChevronRight,Info,Search} from "lucide-react";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {useBilling} from "./ui";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 
 const W={en:{search:"Search",of:"of",all:"All",nothing:"Nothing yet",previous:"Previous",next:"Next",page:"Page"},fr:{search:"Rechercher",of:"sur",all:"Tous",nothing:"Rien pour l’instant",previous:"Précédent",next:"Suivant",page:"Page"}};
 export const kitWords=(lang:string)=>lang==="fr"?W.fr:W.en;

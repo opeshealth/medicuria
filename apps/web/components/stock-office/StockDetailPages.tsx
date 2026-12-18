@@ -8,6 +8,7 @@
  * previewed on the universal hospital letterhead and printed through the app's hidden print
  * frame (printElement), never a bare window.print.
  */
+import {Stock360} from "./Stock360";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,Check,Printer,RotateCcw,X} from "lucide-react";
@@ -91,6 +92,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
       rows={read.state.value.contracts.map((c, i) => ({key: str(c.contract_ref || c.contractRef) + i, cells: [str(c.contract_ref || c.contractRef), dayOf(c.valid_from || c.validFrom, lang) + " → " + dayOf(c.valid_until || c.validUntil, lang), money(c.ceiling_minor ?? c.ceilingMinor, c.currency, lang)]}))}/>}
     </section>}
    </>; })()}</>}
+ <Stock360 kind="supplier" shown={["info","docs"]}/>
  </StockShell>;
 }
 const CircleIcon = ({className}: {className?: string}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>;
@@ -208,6 +210,7 @@ export function BatchDetail({lot}: {lot: string}) {
         rows={((read.state.value.trace?.movements as Row[] | undefined) ?? []).map((m, i) => ({key: str(m.movementId) + i, cells: [dayOf(m.occurredAt, lang), str(m.sku), str(m.bin), str(m.movement), str(m.quantity), str(m.referenceCode)]}))}/>}
      {read.state.value.rows.map((r, i) => <p key={i} className={css.line}>{str(r.title)} · {str(r.bin)}: {lang === "fr" ? "registre" : "ledger"} {num(r.ledgerNet) ?? "—"} / {lang === "fr" ? "rayon" : "shelf"} {num(r.onShelf) ?? "—"}{r.expiryDate ? " · " + (lang === "fr" ? "péremption" : "expiry") + " " + dayOf(r.expiryDate, lang) : ""}</p>)}
     </section>}
+ <Stock360 kind="batch" shown={["moves"]}/>
  </StockShell>;
 }
 export function LoanDetail({loanId}: {loanId: string}) {

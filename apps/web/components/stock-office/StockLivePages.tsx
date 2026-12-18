@@ -17,6 +17,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 
@@ -163,6 +164,7 @@ export function StockLivePage({page}:{page:LivePage}){
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
+  <StockFormBar page={page} lang={lang}/><StockFormBar page={page} lang={lang} record/>
  </StockShell>;
 }
 

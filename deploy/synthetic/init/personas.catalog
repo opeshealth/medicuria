@@ -202,3 +202,22 @@ M27|mortuarycustody|SYNTHETIC M27 custody receiver and witness|existing|
 M26|dietplanner|SYNTHETIC M26 diet planner|existing|
 M26|dietchecker|SYNTHETIC M26 diet order checker|existing|
 M26|kitchen|SYNTHETIC M26 kitchen and delivery|existing|
+# Drawn role menus added 18 December 2026 (demo sign-ins for role-nav.json R29D, R31OH, R32A/D/H/S, R38A/D, R51C, R55L, R18S/K and HANDOVER-2026-12-18 section 5).
+# Copied from the closest existing persona; lowercase capabilities only. Clinical-audience rows carry no capability (the clinical roster decides, as for queuedisplay).
+M22|storesrequester|SYNTHETIC M22 department stock requester|operations|m22:read,m22:create
+M24|occhealth|SYNTHETIC M24 occupational health officer|hr|m24:staff_read,m24:leave_read
+M24|payrollaccountant|SYNTHETIC M24 payroll accountant|hr|m24:payroll_read,m24:comp_read,m24:reconcile
+M24|payrolldirector|SYNTHETIC M24 hospital director (payroll second signature)|hr|m24:payroll_read,m24:comp_read,m24:payroll_approve
+M24|payrollhrmanager|SYNTHETIC M24 HR manager (payroll view)|hr|m24:payroll_read,m24:comp_read,m24:staff_read
+M24|payrollstaff|SYNTHETIC M24 staff member (own pay and leave)|hr|m24:leave_read,m24:leave_request
+M28|actingdirector|SYNTHETIC M28 acting director (facility aggregates only)|analytics|m28:read_operations,m28:read_financial,m28:read_clinical,m28:report_read,m28:report_run,m28:stat_read
+M28|deputydirector|SYNTHETIC M28 deputy director (second signature)|analytics|m28:read_operations,m28:read_financial,m28:report_read,m28:report_approve
+PROGRAMMES|programmelead|SYNTHETIC programme lead|programmes|programmes:inbox:read,programmes:outbox:read,programmes:surveillance:read
+PROGRAMMES|communityagent|SYNTHETIC community health agent|programmes|programmes:surveillance:read,programmes:surveillance:signal
+M18|portalstaffphone|SYNTHETIC M18 staff member (phone app)|operations|m37:read,m37:acknowledge,m37:receipt
+M18|selfcheckin|SYNTHETIC M18 self check-in kiosk and public screens (no names)|clinical|
+M10|midwife|SYNTHETIC midwife|clinical|
+M14|recoverynurse|SYNTHETIC M14 recovery nurse|operations|m14:read,m14:handover
+M14|sterilisationtech|SYNTHETIC M14 sterilisation technician|operations|m14:read,m14:readiness
+M12|imagingreception|SYNTHETIC M12 imaging reception clerk|scheduling|m02:read
+M37|staffselfservice|SYNTHETIC M37 staff self-service|operations|m37:read,m37:acknowledge,m37:receipt

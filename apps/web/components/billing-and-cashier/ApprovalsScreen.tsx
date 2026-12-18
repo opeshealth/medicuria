@@ -1,6 +1,6 @@
 "use client";
 import {ArrowRight,Check,ShieldCheck,X} from "lucide-react";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {useMemo,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
 import type {Failure,Result} from "../../lib/billing-and-cashier/client";

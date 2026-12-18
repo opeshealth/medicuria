@@ -195,7 +195,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    </div>
   </>;
  }
- return <Dw><div data-register={screen.id}>
+ return <Dw><div className={css.reg} data-register={screen.id}>
   {body}
   {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
    onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});reload();}}/>}

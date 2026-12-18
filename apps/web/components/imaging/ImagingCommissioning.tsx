@@ -80,7 +80,7 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
   setTried(false);void send("patient-identifiers",{patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
  const retire=async(x:Mapping)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{number}",x.externalId).replace("{patient}",patientLabel(identities[x.patientId],lang)),confirmLabel:t.retire,tone:"danger"}))void send("patient-identifiers/"+x.mappingId+"/retire",{});};
  return <Panel title={t.ids} description={t.idsNote}>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}><RequiredNote lang={lang}/>
+  <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}><RequiredNote lang={lang}/>
    <FormSection legend={t.patient}><PatientPicker id="im-pid" lang={lang} value={patient} onChange={setPatient}/>{tried&&!uuid.test(patient)&&<FormError message={t.invalid}/>}</FormSection>
    <FormSection legend={t.number} columns={2}>
     <Field label={t.issuer} lang={lang} required error={tried&&!issuer.trim()?t.invalid:null}><input id="im-iss" value={issuer} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setIssuer(e.target.value)}/></Field>
@@ -89,7 +89,7 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<StateMessage {...unread(lang,list.failure,list.load)}/>:!list.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{list.items.map(x=><li key={x.mappingId}>
    <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"info":undefined}>{text(t.status,x.status,lang)}</Badge> · {t.proposedBy} {x.proposedByMe?t.you:t.staff}</span>
-   <span className={styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&!x.proposedByMe&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+   <span className={"row "+styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&!x.proposedByMe&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
    {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}
   {dialog}</Panel>;
 }
@@ -139,7 +139,7 @@ function PacsConnection({lang}:{lang:Lang}){
  const retire=async(x:Version)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{version}",String(x.version)),confirmLabel:t.retire,tone:"danger"}))void send("config/"+x.configId+"/retire",{});};
  const input=(f:(typeof FIELDS)[number])=><Field key={f} label={t.fields[f]} lang={lang}><input id={"im-c-"+f} type={NUMBERS[f]?"number":f.endsWith("Url")?"url":"text"} value={values[f]??""} maxLength={500} spellCheck={false} autoComplete="off" onChange={e=>setValues({...values,[f]:e.target.value})}/></Field>;
  return <Panel title={t.title} description={t.note}>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();draft();}}>
+  <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();draft();}}>
    <FormSection legend={t.viewer} columns={2}>{GROUPS.viewer.map(input)}</FormSection>
    <FormSection legend={t.worklist} columns={2}>{GROUPS.worklist.map(input)}</FormSection>
    <FormActions primary={t.draft} icon={<Save {...I}/>} busy={busy}/></form>
@@ -150,7 +150,7 @@ function PacsConnection({lang}:{lang:Lang}){
    <h3>{t.versions}</h3>
    {!data.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.items.map(x=><li key={x.configId}>
     <span><Badge tone={x.status==="ACTIVE"?"good":x.status==="DRAFT"?"info":undefined}>{x.version} · {text(t.status,x.status,lang)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k,lang)+": "+v).join(" · ")} · {t.draftedBy} {x.draftedByMe?t.you:t.staff}</span>
-    <span className={styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&!x.draftedByMe&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+    <span className={"row "+styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&!x.draftedByMe&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
     {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}</>}
   {dialog}</Panel>;
 }

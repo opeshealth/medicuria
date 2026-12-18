@@ -22,6 +22,11 @@ export const LOGIN_TEXT={
   error:"Sign-in could not be completed. Please start again.",
   unavailable:"The sign-in service is unavailable. Check again to continue.",
   retry:"Check again",
+  serverOnline:"Server: online",
+  serverOffline:"Server: not reachable",
+  heartRate:"Heart rate",bloodPressure:"Blood pressure",temperature:"Temperature",breathing:"Breathing",illustration:"Illustration only",
+  forgot:"I forgot my PIN",
+  lockout:"Too many wrong tries lock the account. An administrator unlocks it.",
  },
  fr:{
   tagline:"L’intelligence médicale africaine synchronisée",
@@ -45,5 +50,10 @@ export const LOGIN_TEXT={
   error:"La connexion n’a pas abouti. Veuillez recommencer.",
   unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",
   retry:"Vérifier de nouveau",
+  serverOnline:"Serveur : en ligne",
+  serverOffline:"Serveur : injoignable",
+  heartRate:"Pouls",bloodPressure:"Tension",temperature:"Température",breathing:"Respiration",illustration:"Illustration seulement",
+  forgot:"J’ai oublié mon PIN",
+  lockout:"Trop d’essais erronés verrouillent le compte. Un administrateur le déverrouille.",
  },
 } as const;

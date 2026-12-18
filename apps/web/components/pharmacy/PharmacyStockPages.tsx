@@ -8,6 +8,7 @@
  * prices and value at risk, supplier, return to supplier, use-first marks, the dispensing of one batch, pharmacy stock counts, and the
  * pairs inside the approved interaction list. The drawing's sample pairs, prices and counts are never shown: they are not clinical data.
  */
+import {BatchSupplyTabs} from "./drawn/Pharmacy360";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,ArrowLeft,ArrowUpCircle,CalendarClock,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardPlus,Clock,FolderOpen,Info,List,Lock,Plus,Printer,Replace,ShoppingCart,Tag as TagIcon,Trash2,Truck,Users} from "lucide-react";
@@ -208,7 +209,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
  const notYet=(k:string)=><NotYet key={k} x={x}/>;
  return <div className={css.page} data-pharmacy-page="batch" lang={lang}>
   <h1>{y.batchTitle}</h1>
-  <div className={css.bar}>{back}<span><Tag tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag></span></div>
+  <div className={css.bar}>{back}{medTo&&<Back href={medTo} label={lang==="fr"?"Retour au médicament":"Back to the medicine"}/>}<span><Tag tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag></span></div>
   {moves===false&&<Retry x={x} lang={lang} onRetry={retry}/>}
   {n!==null&&n<0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&n<=90?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
   <div className={css.bar}>
@@ -237,6 +238,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
     {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {s(m.quantity)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   <Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),s(l.onHandDelta)||"0",who(l.actorId)])}/></Card>
+  <BatchSupplyTabs lang={lang} batchId={batchId} moves={moves||[]}/>
   <Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
    <NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["The pharmacy service has no read for the supplier directory, purchase orders and receipts, or purchase cost and margin of a medicine.","Le service de la pharmacie n’a aucune lecture de l’annuaire des fournisseurs, des commandes et réceptions, ni du coût d’achat et de la marge d’un médicament."]}/>

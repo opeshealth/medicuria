@@ -1,7 +1,7 @@
 "use client";
 import {Printer,QrCode,ShieldCheck,X} from "lucide-react";
 import {useRef,useState} from "react";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {printDocumentSrc} from "../../lib/billing-and-cashier/stored-print.mjs";
 import {useOnScreenCopy} from "../../lib/billing-and-cashier/on-screen";
 import {styles,useBilling,useBillingFlow} from "./ui";

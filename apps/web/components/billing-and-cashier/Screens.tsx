@@ -19,7 +19,7 @@ import {buildConfigBody,CONFIG_FIELDS} from "../../lib/billing-and-cashier/i18n"
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {AccountsInsight,ChargesInsight,InvoicesInsight,ReceiptsInsight,ShiftInsight} from "./DrawnInsights";
 import {DBars,DCard,DFilter,DGrid,DLines,DNote,DPager,DShortcuts,DTabs,HeadActions,LoadMore,StatePill,Who,useMinor,type Point} from "./DrawnKit";

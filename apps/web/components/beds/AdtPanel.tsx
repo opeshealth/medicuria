@@ -15,7 +15,6 @@ import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {bff,uuid} from "../../lib/clinical-bff";
-import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
@@ -70,10 +69,10 @@ export function CensusPanel({lang}:{lang:Locale}){
  },[days]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,state==="ready");
- return <div className={styles.panel}>
-  <div className={styles.head}><h2>{t.census}</h2>
-   <label className={styles.field} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
-  <p className={styles.warning} role="note">{t.note}</p>
+ return <div className="cx-card">
+  <div className="cx-row between"><h2>{t.census}</h2>
+   <label className="fsel" htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
+  <p className="cx-note warn" role="note">{t.note}</p>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -103,15 +102,15 @@ export function CensusPanel({lang}:{lang:Locale}){
      <span className={bb.kpiSub}>{t.encounters}: {los.facility.encounters}</span>
     </div>
    </dl>
-   <div className={styles.tableWrap}><table className={styles.table}>
+   <div className="scroll"><table className="cx-tb">
     <thead><tr><th>{t.ward}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.rate}</th><th>{t.longest}</th><th>{t.average}</th></tr></thead>
     <tbody>{census.wards.map(w=>{const pct=Math.round(w.occupancyPercent);const pressure=w.bedsInService>0&&w.free===0?"full":pct>=85?"high":"ok";return <tr key={w.wardId}><td><strong>{w.ward}</strong>{w.name?` — ${w.name}`:""}</td><td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td><div className={bb.censusBarCell}><span>{pct}%</span><div className={bb.censusBarTrack} aria-hidden="true"><span style={{width:`${Math.min(100,pct)}%`}} data-pressure={pressure}/></div></div></td><td>{w.longestStayHours}</td><td>{w.averageStayHours}</td></tr>;})}
      <tr><th scope="row">{t.facility}</th><td>{census.facility.bedsInService}</td><td>{census.facility.occupied}</td><td>{census.facility.free}</td><td>{Math.round(census.facility.occupancyPercent)}%</td><td colSpan={2}/></tr></tbody></table></div>
-   <div className={styles.tableWrap}><table className={styles.table}>
+   <div className="scroll"><table className="cx-tb">
     <thead><tr><th>{t.admissions}</th><th>{t.discharged}</th><th>{t.deceased}</th><th>{t.transfers}</th><th>{t.inError}</th></tr></thead>
     <tbody><tr><td>{th.facility.admissions}</td><td>{th.facility.discharged}</td><td>{th.facility.deceased}</td><td>{th.facility.transfersOut}</td><td>{th.facility.releasedInError}</td></tr></tbody></table></div>
    <h3>{t.los}</h3>
-   {!los.facility.encounters?<p role="status">{t.none}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+   {!los.facility.encounters?<p role="status">{t.none}</p>:<div className="scroll"><table className="cx-tb">
     <thead><tr><th>{t.encounters}</th><th>{t.mean}</th><th>{t.median}</th><th>{t.min}</th><th>{t.max}</th></tr></thead>
     <tbody><tr><td>{los.facility.encounters}</td><td>{n(los.facility.meanHours)}</td><td>{n(los.facility.medianHours)}</td><td>{n(los.facility.minHours)}</td><td>{n(los.facility.maxHours)}</td></tr></tbody></table></div>}
   </div>}
@@ -190,18 +189,18 @@ export function DispositionPanel({lang}:{lang:Locale}){
   if(consentWhy){setNotice(consentWhy);return;}
   if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()}))await readConsent(f.encounter);
  };
- return <div className={styles.panel}><div className={styles.head}><h2>{t.disposition}</h2>
+ return <div className="cx-card"><div className="cx-row between"><h2>{t.disposition}</h2>
   <button type="button" className="button-secondary" data-open-outcome="" aria-haspopup="dialog" onClick={()=>setFormOpen(true)}><ClipboardPen aria-hidden="true"/>{t.recordOutcome}</button></div>
-  <p className={styles.warning} role="note">{t.makerChecker}</p>
+  <p className="cx-note warn" role="note">{t.makerChecker}</p>
   <h3>{t.pending}</h3>
   {!pending?<UnreadList failure={failed} reading={reading}/>:!pending.items.length?<p role="status">{t.noPending}</p>:<div className="list-rows-wrap"><table className="list-rows">
    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.outcome}</th><th scope="col">{t.reason}</th><th scope="col">{t.proposedAt}</th><th scope="col">{t.action}</th></tr></thead>
    <tbody>{pending.items.map(p=><tr key={p.outcomeId} data-handed={f.encounter===p.encounterId||undefined}><td data-label={t.patient} data-primary="">{patientLabel(who[p.patientId],lang)}</td><td data-label={t.outcome}>{stateLabel(p.outcome,lang)}</td><td data-label={t.reason}>{p.reason}</td><td data-label={t.proposedAt} data-time="">{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
     <td data-action=""><button className="button-open" type="button" aria-pressed={f.encounter===p.encounterId} aria-label={t.review+": "+patientLabel(who[p.patientId],lang)} disabled={busy} aria-haspopup="dialog" onClick={()=>{setF(s=>({...s,patient:p.patientId,encounter:p.encounterId}));setFormOpen(true);}}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
   {pending?.truncated&&<p role="note">{t.more}</p>}
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  <div aria-live="polite">{notice&&<p className="cx-note" role="status">{notice}</p>}</div>
   <DetailPanel open={formOpen} onClose={()=>setFormOpen(false)} title={uuid.test(f.patient)?t.disposition+" · "+patientLabel(who[f.patient],lang):t.disposition} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
-  {notice&&<p className={styles.notice} role="status">{notice}</p>}
+  {notice&&<p className="cx-note" role="status">{notice}</p>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.disposition} columns={2}>
@@ -210,17 +209,17 @@ export function DispositionPanel({lang}:{lang:Locale}){
    </FormSection>
    {current&&<p role="status">{t.current}: <strong>{stateLabel(current.outcome,lang)}</strong> · {stateLabel(current.status,lang)} · {current.reason} · {showTime(current.confirmedAt??current.proposedAt)}</p>}
    {(()=>{const href=current?dischargeSummaryPrintPath(f.encounter,current.status,current.outcome):"";return href?<p><a className={act.secondary+" button"} href={href}><Printer aria-hidden="true"/>{t.printDischarge}</a></p>:null;})()}
-   {current?.clearance&&uuid.test(f.patient)&&<div className={bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
+   {current?.clearance&&uuid.test(f.patient)&&<div className={"cx-note "+(current.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
      <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(current.clearance.netPayableMinor)} ${currencyName(current.clearance.currency)}`}</strong>
     </div>
-    <Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
+    <Link className="b s" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
    </div>}
-   {clearanceBlockedOutcome&&<div className={bb.clearanceAlert} role="alert">
+   {clearanceBlockedOutcome&&<div className={"cx-note urg "+bb.clearanceAlert} role="alert">
     <strong>{t.clearanceBlocked}</strong>
-    <div className={styles.actions}>
-     {uuid.test(f.patient)&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current?.clearance?.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
+    <div className="cx-row">
+     {uuid.test(f.patient)&&<Link className="b s" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current?.clearance?.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
      <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
     </div>
    </div>}
@@ -228,7 +227,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <Field label={t.outcome} lang={lang} required><select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     <Field label={t.reason} lang={lang} required wide><textarea id="dp-reason" rows={3} maxLength={500} value={f.reason} onChange={e=>setF(s=>({...s,reason:e.target.value}))}/></Field>
    </FormSection>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"dp-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button>
+   <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"dp-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button>
     <button className={act.secondary+" button"} type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-confirm")}><Check aria-hidden="true"/>{t.confirm}</button>
     <button className={act.secondary+" button"} type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-withdraw")}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>
    {proposeWhy&&<small id="dp-propose-why">{proposeWhy}</small>}
@@ -240,7 +239,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <Field label={t.evidence} lang={lang} required wide><input id="dp-ev" value={f.evidence} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,evidence:e.target.value}))}/></Field>
    </FormSection>
    {consentNow&&<p role="status">{consentNow}</p>}
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(consentWhy)} aria-describedby={consentWhy?"dp-consent-why":undefined}><Save aria-hidden="true"/>{t.recordConsent}</button></div>
+   <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(consentWhy)} aria-describedby={consentWhy?"dp-consent-why":undefined}><Save aria-hidden="true"/>{t.recordConsent}</button></div>
    {consentWhy&&<small id="dp-consent-why">{consentWhy}</small>}
   </form>
   </DetailPanel>

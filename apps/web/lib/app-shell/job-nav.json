@@ -2232,6 +2232,29 @@
      "ids": [
       "M37-S02"
      ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
+     ]
     }
    ]
   },
@@ -2435,6 +2458,29 @@
      "fr": "Mes notifications",
      "ids": [
       "M37-S02"
+     ]
+    },
+    {
+     "en": "Payroll",
+     "fr": "Paie",
+     "ids": [
+      "M24-S05",
+      "M24-S06"
+     ]
+    },
+    {
+     "en": "Staff records",
+     "fr": "Dossiers du personnel",
+     "ids": [
+      "M24-S01",
+      "M24-S02"
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
      ]
     },
     {
@@ -3340,6 +3386,56 @@
       "M16-S03",
       "M16-S04",
       "M16-S05"
+     ]
+    },
+    {
+     "en": "Requests & schedule",
+     "fr": "Demandes et planning",
+     "ids": [
+      "M12-S01",
+      "M12-S02",
+      "M12-S03"
+     ]
+    },
+    {
+     "en": "Acquisition & study access",
+     "fr": "Acquisition et accès aux études",
+     "ids": [
+      "M12-S04",
+      "M12-S05"
+     ]
+    },
+    {
+     "en": "Reporting & verification",
+     "fr": "Comptes rendus et vérification",
+     "ids": [
+      "M12-S07"
+     ]
+    },
+    {
+     "en": "Equipment",
+     "fr": "Équipements",
+     "ids": [
+      "M23-S01"
+     ]
+    },
+    {
+     "en": "Imaging settings",
+     "fr": "Paramètres de l’imagerie",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie"
+      }
+     ]
+    },
+    {
+     "en": "Patient portal work",
+     "fr": "Travail du portail patient",
+     "ids": [
+      "M18-S07"
      ]
     }
    ]

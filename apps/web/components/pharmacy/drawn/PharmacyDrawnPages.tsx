@@ -6,6 +6,7 @@
  * Reads and commands are the pharmacy service's own (/api/pharmacy/proxy). A drawn part with no service yet stays in its drawn place,
  * disabled, with the reason read out by screen readers. Nothing here is sample data.
  */
+import {SupplierProfilePage} from "./Pharmacy360";
 import Link from "next/link";
 import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import type {PharmacyFocus} from "./route";
@@ -38,10 +39,15 @@ const FocusContext=createContext<PharmacyFocus>({});
 const useFocus=()=>useContext(FocusContext);
 /** Runs `act` once, the first time `ready` is true. */
 function useOnce(ready:boolean,act:()=>void){const done=useRef(false);useEffect(()=>{if(ready&&!done.current){done.current=true;act();}});}
-export function PharmacyDrawnPage({page,focus={}}:{page:PharmacyPage;focus?:PharmacyFocus}){
+export function PharmacyDrawnPage({page,focus={},accounts=false}:{page:PharmacyPage;focus?:PharmacyFocus;accounts?:boolean}){
  const P={queue:QueuePage,dispensing:DispensingPage,patients:PatientsPage,druginfo:DrugInfoPage,inventory:InventoryPage,procurement:ProcurementPage,reports:ReportsPage,review:ReviewPage,counselling:CounsellingPage,interactions:InteractionsPage,stock:StockPage,returns:ReturnsPage,users:UsersPage,settings:SettingsPage,count:CountPage}[page];
  const titlePair:[string,string]=page==="count"?["Stock count","Inventaire"]:PHARMACY_PAGE_TITLE[page];
- return <PharmacyFrame title={titlePair} page={page}><FocusContext.Provider value={focus}><P/></FocusContext.Provider></PharmacyFrame>;
+ return <PharmacyFrame title={titlePair} page={page}><FocusContext.Provider value={focus}>{focus.supplier?<SupplierPage supplier={focus.supplier} accounts={accounts}/>:<P/>}</FocusContext.Provider></PharmacyFrame>;
+}
+/** The drawn supplier profile (5-pharmacy.html, Supplier profile), opened on the inventory page with ?supplier=. */
+function SupplierPage({supplier,accounts}:{supplier:string;accounts:boolean}){
+ const {lang}=useSay();
+ return <SupplierProfilePage supplier={supplier} lang={lang} accounts={accounts}/>;
 }
 
 /** The drawn stock count page (its own record page) inside the drawn frame, for the pharmacist role. */

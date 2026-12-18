@@ -712,7 +712,7 @@ export default function ConsultationOverview({
  ];
 
  const visitLabel=(id:string)=>!uuid.test(id)?t.unknownVisit:id.toLowerCase()===encounterId.toLowerCase()?t.thisVisit:t.otherVisit;
- const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
+ const retry=<button type="button" className="sm" onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  /** Loading, not permitted and failed are three different messages; a failed read is never shown as an empty list. */
  const notReady=(status:ReadStatus)=>status==="loading"?<StateMessage kind="loading" message={t.loading}/>
   :status==="denied"?<StateMessage kind="denied" message={t.denied}/>
@@ -725,7 +725,7 @@ export default function ConsultationOverview({
   :placement==="none"?t.notAdmitted:placement==="unknown"?t.admissionUnknown:"";
  const SIDE_MEDS=5;
  if(overlay?.kind==="visit")return <ConsultationRecord patientId={patientId} encounterId={overlay.id} lang={locale} onBack={()=>setOverlay(null)}/>;
- if(overlay?.kind==="record")return <div><button type="button" className="button-quiet cvw-noprint" onClick={()=>setOverlay(null)}>{t.chart}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>;
+ if(overlay?.kind==="record")return <div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}>{t.chart}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>;
  return <section className="cvw" aria-label={t.chart}>
   <PatientSummaryCard patientId={patientId} encounterId={encounterId} entryId={triageEntryId??null} lang={locale}
    nameHint={identity?.loading?undefined:patientLabel(identity,locale)} place={admission||undefined}
@@ -762,7 +762,7 @@ export default function ConsultationOverview({
    <div className="cvw-overview">
     <section className="cvw-card" aria-labelledby="cvw-ov-vitals">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-vitals"><HeartPulse aria-hidden="true"/>{t.sideVitals}</h3>
-      {tiles.length>0&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("vitals")}>{t.seeAll}</button>}</div>
+      {tiles.length>0&&<button type="button" className="sm cvw-noprint" onClick={()=>setActiveTab("vitals")}>{t.seeAll}</button>}</div>
      {tiles.length===0?(done?<p className="cvw-muted">{t.noVitals}</p>:<StateMessage kind="loading" message={t.loading}/>):<>
       <ul className="cvw-vitals">{tiles.map(({def,found})=>{
        const first=found.map(f=>f.row).find(Boolean) as Obs;
@@ -796,7 +796,7 @@ export default function ConsultationOverview({
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-meds">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-meds"><Pill aria-hidden="true"/>{t.sideMeds}</h3>
-      {medStatus==="ready"&&medOrders.length>0&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("meds")}>{t.seeAll}{medOrders.length>SIDE_MEDS?` (${medOrders.length-SIDE_MEDS} ${t.moreMeds})`:""}</button>}</div>
+      {medStatus==="ready"&&medOrders.length>0&&<button type="button" className="sm cvw-noprint" onClick={()=>setActiveTab("meds")}>{t.seeAll}{medOrders.length>SIDE_MEDS?` (${medOrders.length-SIDE_MEDS} ${t.moreMeds})`:""}</button>}</div>
      {medStatus!=="ready"?notReady(medStatus):medOrders.length===0?<p className="cvw-muted">{t.noMeds}</p>:
       <ul className="cvw-side-list cvw-side-rows">{medOrders.slice(0,SIDE_MEDS).map(o=>{const d=dispenses[o.orderId];
        const given=Array.isArray(d)&&d.some(x=>x.handedOverAt);
@@ -809,7 +809,7 @@ export default function ConsultationOverview({
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-waiting">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-waiting"><FlaskConical aria-hidden="true"/>{t.waiting}</h3>
-      {(waitingLab.length+waitingImg.length)>0&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("diagnostics")}>{t.seeAll}</button>}</div>
+      {(waitingLab.length+waitingImg.length)>0&&<button type="button" className="sm cvw-noprint" onClick={()=>setActiveTab("diagnostics")}>{t.seeAll}</button>}</div>
      {labStatus!=="ready"&&imgStatus!=="ready"?notReady(labStatus==="loading"||imgStatus==="loading"?"loading":labStatus):
       waitingLab.length+waitingImg.length===0?<p className="cvw-muted">{t.noWaiting}</p>:
       <ul className="cvw-side-list cvw-side-rows">
@@ -822,7 +822,7 @@ export default function ConsultationOverview({
     </section>
     <section className="cvw-card" aria-labelledby="cvw-ov-visits">
      <div className="cvw-card-head"><h3 className="cvw-h" id="cvw-ov-visits"><History aria-hidden="true"/>{t.lastVisits}</h3>
-      {visitStatus==="ready"&&visits.length>LAST_VISITS&&<button type="button" className="button-quiet cvw-noprint" onClick={()=>setActiveTab("visits")}>{t.seeAll}</button>}</div>
+      {visitStatus==="ready"&&visits.length>LAST_VISITS&&<button type="button" className="sm cvw-noprint" onClick={()=>setActiveTab("visits")}>{t.seeAll}</button>}</div>
      {visitStatus!=="ready"?notReady(visitStatus):visits.length===0?<p className="cvw-muted">{t.noVisits}</p>:
       <ul className="cvw-side-list cvw-side-rows">{visits.slice(0,LAST_VISITS).map(v=><li key={v.encounterId}>
        <strong>{v.startedAt?showTime(v.startedAt):v.updatedAt?showTime(v.updatedAt):"—"}</strong>
@@ -851,7 +851,7 @@ export default function ConsultationOverview({
       {crit&&<Badge tone="urgent">{first.interpretation&&isCritical(first)?interpretationText(first.interpretation,locale):t.critical}</Badge>}
       {unverified&&<Badge>{t.unverified}: {stateLabel(first.status,locale)}</Badge>}
      </button></li>;})}</ul>}
-   {chartDef&&chartDef.def.codes.length>1&&<div className="cvw-pick" role="group" aria-label={t.trend}>{chartDef.def.codes.map(c=><button key={c} type="button" className="button-secondary" aria-pressed={activeChartCode===c} onClick={()=>setChartCode(c)}>{c==="BP_SYSTOLIC"?t.systolic:t.diastolic}</button>)}</div>}
+   {chartDef&&chartDef.def.codes.length>1&&<div className="cvw-pick" role="group" aria-label={t.trend}>{chartDef.def.codes.map(c=><button key={c} type="button" className="sm" aria-pressed={activeChartCode===c} onClick={()=>setChartCode(c)}>{c==="BP_SYSTOLIC"?t.systolic:t.diastolic}</button>)}</div>}
    {chartDef&&activeChartCode&&obs[activeChartCode]&&<VitalsTrendChart rows={obs[activeChartCode]} locale={locale}/>}
   </TabPanel>
 
@@ -877,7 +877,7 @@ export default function ConsultationOverview({
         <span className="cvw-note-title">{n.confidential&&<Lock aria-label={t.confidential}/>}{n.title||"—"}</span>
         <div className="cvw-note-controls">
          <Badge>{stateLabel(n.status,locale)}</Badge>
-         <button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.readNote+": "+(n.title||"—")} onClick={()=>void openNote(n.id)}><FileText aria-hidden="true"/>{t.readNote}</button>
+         <button type="button" className="sm" aria-haspopup="dialog" aria-label={t.readNote+": "+(n.title||"—")} onClick={()=>void openNote(n.id)}><FileText aria-hidden="true"/>{t.readNote}</button>
          <PatientTaskLink screen={editorScreen} patient={patientId} encounter={encounterId} note={n.id} className="cvw-secondary cvw-noprint"><FilePlus2 aria-hidden="true"/>{t.openEditor}</PatientTaskLink>
         </div>
        </div>
@@ -1004,14 +1004,14 @@ export default function ConsultationOverview({
 
   <TabPanel idPrefix="chart" tabKey="visits" active={activeTab==="visits"} className="cvw-panel">
    <div className="cvw-section">
-    <h3 className="cvw-h"><History aria-hidden="true"/>{t.visitsTitle}</h3><button type="button" className="button-open cvw-noprint" onClick={()=>setOverlay({kind:"record"})}>{t.openRecord}</button>
+    <h3 className="cvw-h"><History aria-hidden="true"/>{t.visitsTitle}</h3><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay({kind:"record"})}>{t.openRecord}</button>
     {visitStatus!=="ready"?notReady(visitStatus):visits.length===0?nothing(t.noVisits):
      <div className="cvw-table-wrap"><table className="cvw-table">
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.visit}</th><th scope="col">{t.status}</th><th scope="col"><span className="visually-hidden">{t.viewVisit}</span></th></tr></thead>
       <tbody>{visits.map(v=><tr key={v.encounterId}>
        <td data-label={t.colWhen}>{v.startedAt?showTime(v.startedAt):v.updatedAt?showTime(v.updatedAt):"—"}</td>
-       <td data-label={t.visit}>{v.encounterId.toLowerCase()===encounterId.toLowerCase()?<Badge tone="good">{t.thisVisit}</Badge>:<PatientTaskLink screen="M05-S01" patient={patientId} encounter={v.encounterId} className="button-quiet">{t.otherVisit}</PatientTaskLink>}</td>
-       <td data-label={t.status}><Badge>{stateLabel(v.stage,locale)}</Badge></td><td><button type="button" className="button-open cvw-noprint" onClick={()=>setOverlay({kind:"visit",id:v.encounterId})}>{t.viewVisit}</button></td>
+       <td data-label={t.visit}>{v.encounterId.toLowerCase()===encounterId.toLowerCase()?<Badge tone="good">{t.thisVisit}</Badge>:<PatientTaskLink screen="M05-S01" patient={patientId} encounter={v.encounterId} className="sm">{t.otherVisit}</PatientTaskLink>}</td>
+       <td data-label={t.status}><Badge>{stateLabel(v.stage,locale)}</Badge></td><td><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay({kind:"visit",id:v.encounterId})}>{t.viewVisit}</button></td>
       </tr>)}</tbody>
      </table></div>}
    </div>

@@ -10,6 +10,7 @@
  * reference text) keeps its drawn place and says "Not available yet"; the drawing's sample text is never shown. Actions open the task
  * screens that already do the work under the service's checks; an action with no service is shown disabled with the same words.
  */
+import {useSearchParams} from "next/navigation";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,ArrowLeft,Circle,CircleCheck,CircleDashed,FileText,FolderOpen,Hand,Info,MessageCircleQuestion,PauseCircle,Pill,Plus,Printer,Replace,ShieldAlert,ShoppingCart,SlidersHorizontal,Truck,Undo2,Users,type LucideIcon} from "lucide-react";
@@ -26,7 +27,12 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {DocPreview} from "./drawn/prints";
-import {NotConnected} from "./drawn/NotConnected";
+import {MedicineSupplyPanel,TabBar360} from "./drawn/Pharmacy360";
+import {Barcode,Building2,Coins,LayoutDashboard,MapPin,ArrowLeftRight,ShieldCheck} from "lucide-react";
+type MedTab="over"|"batches"|"where"|"sup"|"buy"|"moves"|"disp"|"price"|"safety";
+/** The medicine page's nine drawn tabs (5-pharmacy.html, Drug detail), on one bar; each holds the page's existing cards. */
+const MED_TABS:[MedTab,LucideIcon,[string,string]][]=[["over",LayoutDashboard,["Overview","Aperçu"]],["batches",Barcode,["Batches and expiry","Lots et péremption"]],["where",MapPin,["Stock by location","Stock par emplacement"]],
+ ["sup",Building2,["Suppliers","Fournisseurs"]],["buy",FileText,["Orders and receipts","Commandes et réceptions"]],["moves",ArrowLeftRight,["Movements","Mouvements"]],["disp",Pill,["Dispensing","Dispensation"]],["price",Coins,["Price","Prix"]],["safety",ShieldCheck,["Safety and documents","Sécurité et documents"]]];
 import type {DocId} from "./drawn/prints-data";
 import {stashDispense,stashOrder} from "./task-context";
 import {batchHref,interactionListHref,medicineHref} from "./detail-links";
@@ -64,7 +70,7 @@ export const PHARMACY_DETAIL_TEXT={
   generic:"Generic name",brand:"Brand",form:"Form",strength:"Strength",code:"Code",group:"Group",formulary:"Formulary",controlled:"Controlled",price:"Price",
   stock:"Stock",available:"Available",reserved:"Reserved",reorder:"Reorder level",state:"State",dosing:"Dosing information",usual:"Usual adult dose",caution:"Caution",
   dosingGap:"Dosing text comes from the hospital’s approved drug reference, which the pharmacy cannot read yet.",
-  batches:"Batches and expiry",batchCols:["Batch","Expires","Location","Available","State",""],openBatch:"Open batch",
+  where:"Stock by location",whereCols:["Location","Batch","On the shelf","Reserved","State"],batches:"Batches and expiry",batchCols:["Batch","Expires","Location","Available","State",""],openBatch:"Open batch",
   movements:"Movements",moveCols:["Date","Movement","Batch","Quantity","Source or person"],
   interactions:"Interactions",interactionsGap:"Only pairs your hospital approves are checked, at dispensing. No list of pairs per medicine can be read yet.",openIx:"Open the interaction list",
   substitutes:"Substitutes",substitutesGap:"No substitute list is stored. Each substitution is proposed at dispensing and needs approval.",
@@ -99,7 +105,7 @@ export const PHARMACY_DETAIL_TEXT={
   generic:"Nom générique",brand:"Marque",form:"Forme",strength:"Dosage",code:"Code",group:"Groupe",formulary:"Formulaire",controlled:"Contrôlé",price:"Prix",
   stock:"Stock",available:"Disponible",reserved:"Réservé",reorder:"Seuil de réapprovisionnement",state:"État",dosing:"Posologie",usual:"Dose adulte usuelle",caution:"Précaution",
   dosingGap:"La posologie vient de la référence médicamenteuse approuvée de l’hôpital, que la pharmacie ne peut pas encore lire.",
-  batches:"Lots et péremption",batchCols:["Lot","Péremption","Emplacement","Disponible","État",""],openBatch:"Ouvrir le lot",
+  where:"Stock par emplacement",whereCols:["Emplacement","Lot","En rayon","Réservé","État"],batches:"Lots et péremption",batchCols:["Lot","Péremption","Emplacement","Disponible","État",""],openBatch:"Ouvrir le lot",
   movements:"Mouvements",moveCols:["Date","Mouvement","Lot","Quantité","Source ou personne"],
   interactions:"Interactions",interactionsGap:"Seules les paires approuvées par votre hôpital sont contrôlées, à la dispensation. Aucune liste de paires par médicament ne peut encore être lue.",openIx:"Ouvrir la liste des interactions",
   substitutes:"Substituts",substitutesGap:"Aucune liste de substituts n’est enregistrée. Chaque substitution est proposée à la dispensation et doit être approuvée.",
@@ -329,6 +335,8 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
   void fetch("/api/content/proxy/code-system-versions/"+entryVersion+"/concepts/"+encodeURIComponent(entryCode),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(async r=>{if(!live||!r.ok)return;const v=await r.json() as Row;if(v&&typeof v==="object")setConcept(v);}).catch(()=>{});
   return()=>{live=false;};},[entryVersion,entryCode,tick]);
  const controlCfg=useRead<Row[]>(get,"config/PRODUCT_CONTROL",tick);
+ const tabParam=useSearchParams()?.get("tab");
+ const [medTab,setMedTab]=useState<MedTab>(()=>MED_TABS.some(t=>t[0]===tabParam)?tabParam as MedTab:"over");
  const [doc,setDoc]=useState<DocId|null>(null);
  const stock=useRead<Row[]>(get,"stock",tick),moves=useRead<Row[]>(get,"movements",tick),given=useRead<Row[]>(get,"dispenses",tick);
  const day=facilityToday();
@@ -368,6 +376,8 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
    <Btn x={x} icon={ShoppingCart} label={x.request} href="/workforce/stock-requests"/>
    <Btn x={x} icon={Printer} label={x.drugSheet} onClick={()=>setDoc("drugsheet")}/>
   </div>
+  <TabBar360<MedTab> lang={lang} label={["Medicine","Médicament"]} active={medTab} onChange={setMedTab} tabs={MED_TABS}/>
+  {medTab==="over"&&<>
   <Two a={<Card title={entry===null?x.loading:name}><Kv items={[
     [x.generic,entry===null?"…":name],[x.brand,notYet("b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,notYet("s")],
     [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,groupText||notYet("g")],
@@ -375,16 +385,28 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
     [x.controlled,controlledText||notYet("c")],[x.price,notYet("p")]]}/></Card>}
    b={<><Card title={x.stock}><Kv items={[[x.available,stockKnown?available:"—"],[x.reserved,stockKnown?reservedTotal:"—"],[x.reorder,notYet("r")],[x.state,stockKnown?(any?x.inStock:x.outOfStock):"—"]]}/></Card>
     <Card title={x.dosing}><Kv items={[[x.usual,notYet("u")],[x.caution,cautionText||notYet("c")]]}/><p className={css.g+" "+css.note}>{x.dosingGap}</p></Card></>}/>
+  </>}
+  {medTab==="batches"&&<>
   <Card title={x.batches}><Table caption={x.batches} head={x.batchCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.batchNo)||"—",showDay(b.expiryDate,profile.values.dateFormat)||"—",s(b.locationCode)||"—",
    b.available==null?"—":s(b.available)+" "+s(b.unit),<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>,<Link key="o" className={css.b+" "+css.row} href={batchHref(b.batchId)??stockScreen}><FolderOpen aria-hidden="true"/><span>{x.openBatch}</span></Link>])}/></Card>
+  </>}
+  {medTab==="where"&&<>
+  <Card title={x.where}><Table caption={x.where} head={x.whereCols} none={stock===null?x.loading:x.none} rows={held.batches.map(b=>[s(b.locationCode)||"—",s(b.batchNo)||"—",b.available==null?"—":s(b.available)+" "+s(b.unit),s(b.reserved)||"0",<Tag key="t" tone={batchTone(b)}>{batchWord(b)}</Tag>])}/></Card>
+  </>}
+  {(medTab==="sup"||medTab==="buy"||medTab==="price")&&<MedicineSupplyPanel lang={lang} tab={medTab} batchIds={[...batchIds]} moves={moves||[]}/>}
+  {medTab==="moves"&&<>
   <Card title={x.movements}><Table caption={x.movements} head={x.moveCols} none={moves===null?x.loading:x.none} rows={mv.map(m=>[at(m.proposedAt,"date"),
    <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||s(m.reasonCode)||"—"])}/></Card>
-  <Two a={<Card title={x.interactions}><p className={css.g}>{x.interactionsGap} <NotYet x={x}/></p><div className={css.bar+" "+css.note}><Link className={css.b} href={interactionListHref()}><ShieldAlert aria-hidden="true"/><span>{x.openIx}</span></Link></div></Card>}
-   b={<Card title={x.substitutes}><p className={css.g}>{x.substitutesGap} <NotYet x={x}/></p></Card>}/>
+  </>}
+  {medTab==="disp"&&<>
   <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),s(d.quantity)+" "+s(d.unit),notYet("b"),
    <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
+  </>}
+  {medTab==="safety"&&<>
+  <Two a={<Card title={x.interactions}><p className={css.g}>{x.interactionsGap} <NotYet x={x}/></p><div className={css.bar+" "+css.note}><Link className={css.b} href={interactionListHref()}><ShieldAlert aria-hidden="true"/><span>{x.openIx}</span></Link></div></Card>}
+   b={<Card title={x.substitutes}><p className={css.g}>{x.substitutesGap} <NotYet x={x}/></p></Card>}/>
   <Card title={x.documents}><div className={css.bar}>{x.docs.map((docLabel,i)=><Btn key={docLabel} x={x} icon={FileText} label={docLabel} onClick={()=>setDoc((["restock","expiry","moves","controlled"] as DocId[])[i])}/>)}</div></Card>
+  </>}
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],moves:Array.isArray(moves)?moves:[],dispenses:Array.isArray(given)?given:[],med:v=>{const c=s(v);return c.toUpperCase()===ref.toUpperCase()?name:(UUID.test(c)?"—":c);},person:v=>names(v),today:day,drug:{name,formulation:e?.formulation?sellingUnitLabel(s(e.formulation),lang):"",route:s(e?.route),permittedUse:s(e?.permittedUse),caution:cautionText}}}/>}
-   <NotConnected lang={lang} parts={[["Suppliers","Fournisseurs"],["Orders and receipts","Commandes et réceptions"],["Price","Prix"]]} reason={["The pharmacy service has no read for the supplier directory, purchase orders and receipts, or purchase cost and margin of a medicine.","Le service de la pharmacie n’a aucune lecture de l’annuaire des fournisseurs, des commandes et réceptions, ni du coût d’achat et de la marge d’un médicament."]}/>
  </div>;
 }

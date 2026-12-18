@@ -6,6 +6,7 @@ import { unregisterPush } from '../push/register';
 import { offline } from '../offline/runtime';
 import { clearAllGateScans } from '../attendance/gateScanStore';
 import { USE_MOCKS } from '../medicuria/flags';
+import { clearPausedForms } from '../drawn/paused';
 
 /** Staff roles the app supports (server: MobileTokens::STAFF_SCOPES). */
 export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'radiologist' | 'sonographer' | 'pediatrician' | 'obstetrician' | 'pharmacist' | 'cashier' | 'security' | 'admin';
@@ -93,6 +94,8 @@ export async function signOut(opts?: { expired?: boolean }): Promise<void> {
     await unregisterPush().catch(() => undefined);
   }
   await clearLockPin().catch(() => undefined);
+  // Paused forms belong to the person signing out (drawing 22): never left for the next user.
+  await clearPausedForms().catch(() => undefined);
   await setToken(null);
   emit({ kind: null, role: null, name: null, id: null });
 }

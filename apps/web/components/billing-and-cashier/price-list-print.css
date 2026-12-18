@@ -6,9 +6,15 @@
 .billing-print-sheet table{border-collapse:collapse;width:100%;margin:6pt 0}
 .billing-print-sheet th,.billing-print-sheet td{border:1px solid #777;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9pt}
 @page billing-price-list{size:A4;margin:12mm 10mm}
+@page billing-price-list-land{size:A4 landscape;margin:12mm 10mm}
+@page billing-price-list-a5{size:A5;margin:10mm 8mm}
+@page billing-price-list-80{size:80mm auto;margin:4mm}
 @media print{
  body[data-billing-print]>*:not(.billing-print-root){display:none!important}
  body[data-billing-print]>.billing-print-root{display:block;page:billing-price-list;background:#fff;color:#000}
+ body[data-billing-print]>.billing-print-root[data-paper="A4 landscape"]{page:billing-price-list-land}
+ body[data-billing-print]>.billing-print-root[data-paper="A5"]{page:billing-price-list-a5}
+ body[data-billing-print]>.billing-print-root[data-paper="80mm"]{page:billing-price-list-80}
  .billing-print-root .billing-print-sheet thead{display:table-header-group}
  .billing-print-root .billing-print-sheet tr{break-inside:avoid}
 }

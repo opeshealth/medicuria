@@ -5,7 +5,8 @@ import {SIGN_IN_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
-import {ArrowRight,ChevronDown,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
+import {ArrowRight,ChevronDown,CircleHelp,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
+import {LoginAnatomy,LoginStatus} from "./LoginAnatomy";
 import styles from "./login.module.css";
 import {Logo,Seal} from "../../components/brand/Brand";
 import {Dw2} from "../../components/drawn/Dw2";
@@ -37,6 +38,8 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
   <Dw2>
    <section id="gate" className="gx" aria-labelledby="login-h" data-login-gate>
+    <svg className="gecg" viewBox="0 0 1600 170" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100H360l22-14 20 14h60l18 26 30-108 30 132 22-50h78l30-24 34 24H1600" fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" opacity=".6"/><path className="run" d="M0 100H360l22-14 20 14h60l18 26 30-108 30 132 22-50h78l30-24 34 24H1600" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>
+    <LoginStatus online={available} onlineText={t.serverOnline} offlineText={t.serverOffline}/>
     <div className="gbrand">
      <div className="gx-top" data-login-seal-banner>
       <Seal className="gseal" size={112} id="login-official-seal"/>
@@ -46,6 +49,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
       <h1 id="login-h" data-login-tagline>{t.tagline}</h1>
       <p>{t.descriptor}</p>
      </div>
+     <LoginAnatomy locale={locale} labels={{hr:t.heartRate,bp:t.bloodPressure,temp:t.temperature,breath:t.breathing,only:t.illustration}}/>
      <div className="gfoot2">
       <span>{t.heroNote}</span>
       <span>{t.poweredBy} <b>OPES Health Systems</b></span>
@@ -84,6 +88,8 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
        </div>
       </>
      )}
+     <a className="sm gx-forgot" href={screenPath("G-S02")+"?lang="+locale}><CircleHelp aria-hidden="true"/>{t.forgot}</a>
+     <small className="gx-lockout">{t.lockout}</small>
      <ul className="gx-links">
       <li><Link className="gx-link" href={"/portal?lang="+locale}><FileText aria-hidden="true"/>{t.patientInfo}</Link></li>
       {demo&&<li><a className="gx-link" href="#demo-h"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}

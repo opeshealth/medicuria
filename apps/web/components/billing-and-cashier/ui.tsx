@@ -6,7 +6,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode,ReactElement} from "react";
 import {Check,RefreshCw,X} from "lucide-react";
-import styles from "./billing.module.css";
+import {billingStyles as styles} from "./drawn-classes";
+import {Dw1} from "../drawn/Dw1";
 import {dictionaries,translate} from "../../lib/billing-and-cashier/i18n";
 import type {Lang} from "../../lib/billing-and-cashier/i18n";
 import {currencyDisplayName,formatMinor,STATUS_TONE} from "../../lib/billing-and-cashier/format";
@@ -68,10 +69,10 @@ export function Frame({children}:{children:ReactNode}){
  const t=useCallback((k:string,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);};
  return <BillingContext.Provider value={{lang,setLang:change,t,online,digits,digitsState,reloadDigits,currencyName}}>
-  <div className={styles.root}><OutsideShell><a className={styles.skip} href="#content">{t("skip")}</a></OutsideShell>
+  <Dw1><div className={styles.root}><OutsideShell><a className={styles.skip} href="#content">{t("skip")}</a></OutsideShell>
    <div className={styles.shell}>
     {!online&&<p role="alert" className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.offline")}</p>}
-    <div id="content" className={styles.stack} tabIndex={-1}>{children}</div></div></div>
+    <div id="content" className={styles.stack} tabIndex={-1}>{children}</div></div></div></Dw1>
  </BillingContext.Provider>;
 }
 

@@ -52,7 +52,9 @@ test("?medicine= on stock opens the drug detail page with the drawing's blocks, 
  assert.match(html,/data-pharmacy-page="medicine"/);assert.match(html,/<h1>Drug detail<\/h1>/);
  assert.ok(html.includes('href="'+screenPath("M30-S02")+'"'),"back to Drug Information");
  for(const block of ["Receive delivery","Adjust stock","Register batch","Request from stores","Print medicine sheet","Generic name","Brand","Form","Strength","Code","Group","Formulary","Controlled","Price",
-  "Stock","Reorder level","Dosing information","Usual adult dose","Caution","Batches and expiry","Movements","Interactions","Substitutes","Recent dispensing","Documents"])assert.ok(html.includes(block),block);
+  "Stock","Reorder level","Dosing information","Usual adult dose","Caution","Batches and expiry","Movements","Safety and documents"])assert.ok(html.includes(block),block);
+ // Drawing 5: interactions, substitutes and documents sit in the "Safety and documents" tab (?tab=safety opens it); recent dispensing sits in the Dispensing tab.
+ {const safety=render("M13-S06","medicine="+ORDER+"&tab=safety");for(const block of ["Interactions","Substitutes","Documents"])assert.ok(safety.includes(block),"safety tab: "+block);assert.ok(render("M13-S06","medicine="+ORDER+"&tab=disp").includes("Recent dispensing"),"dispensing tab");}
  assert.ok((html.match(/Not available yet/g)||[]).length>=8,"each block with no service says it is not available yet");
  assert.doesNotMatch(render("M13-S06","medicine=../x"),/data-pharmacy-page/);
 });

@@ -262,9 +262,11 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
  const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
  const open=Object.fromEntries([...modules].map(id=>[id,"available"]));
  const signIn=(roleProfile,statuses=open)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:true,identityReady:true,user:"u",facility:"f",statuses,roleProfile}}));
- for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["JOB-MEDICALRECORDSOFFICER","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
+ for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
   ["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
+ // 2026-12-18 (drawing 21, records and corrections): the medical records officer opens its own records home.
+ assert.match(signIn("JOB-MEDICALRECORDSOFFICER"),/data-own-home="\/workforce\/records/,"JOB-MEDICALRECORDSOFFICER");
  // 2026-12-18: HR and payroll open their own My work pages (checked in unified_workspace_home), so they are no office boards here. // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.
  for(const [profile,home] of [["JOB-STOREKEEPER","storekeeper"],["JOB-PROCUREMENTOFFICER","procurement"]])assert.match(signIn(profile),new RegExp('data-stock-home="'+home+'"'),profile);
  // Unknown role or the role's own area closed: the general home stays.

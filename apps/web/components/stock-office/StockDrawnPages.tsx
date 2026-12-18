@@ -24,6 +24,8 @@ import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {StockFormBar} from "./StockDrawnForms";
+import {FinancePostingButton} from "./StockFinancePosting";
 import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -228,11 +230,11 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    num(r.quotations) ?? "—", str(r.lastValidUntil) || "—", money(r.lowestMinor, r.currency, lang)],
   detailHref: r => "/workforce/procurement/quotations/" + str(r.itemId)},
  "invoice-matching": {path: BUY + "invoices?limit=100",
-  chipOf: r => [str(r.matchState) !== "MATCHED" ? 1 : 2, str(r.matchState) === "MATCHED" && (num(r.invoiceMinor) ?? 0) !== (num(r.acceptedMinor) ?? 0) ? 3 : -1],
+  chipOf: r => [str(r.matchState ?? r.matchstate) !== "MATCHED" ? 1 : 2, str(r.matchState ?? r.matchstate) === "MATCHED" && (num(r.invoiceMinor) ?? 0) !== (num(r.acceptedMinor) ?? 0) ? 3 : -1],
   knownChips: [0, 1, 2, 3],
   cells: (r, w, lang) => [<span key="v"><b>{str(r.invoiceRef)}</b><small className={css.sub}>{str(r.supplierTitle) || str(r.supplierRef)}</small></span>,
    money(r.orderedMinor, r.currency, lang), money(r.acceptedMinor, r.currency, lang), money(r.amountMinor, r.currency, lang),
-   statePill(str(r.matchState), str(r.matchState) === "MATCHED" ? true : null)],
+   statePill(str(r.matchState ?? r.matchstate), str(r.matchState ?? r.matchstate) === "MATCHED" ? true : null)],
   detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
  "three-way-match": {path: BUY + "three-way?limit=100",
   kpis: rows => [rows.length, rows.filter(r => str(r.state) === "BALANCED").length,
@@ -531,7 +533,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      })}/>}
    {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
   </section>
+  <StockFormBar page={page} lang={lang}/>
+  {(page === "stock-ledger" || page === "reports") && <FinancePostingButton lang={lang}/>}
   {sel && <DetailPanel row={sel} lang={lang} w={w} onClose={() => setSel(null)}>
+   <StockFormBar page={page} lang={lang} record refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>
    {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -545,6 +550,13 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    {page === "returns" && str(sel.movementId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/returns/" + str(sel.movementId) + "/print"}>{lang === "fr" ? "Bon de retour (imprimer)" : "Return note (print)"}<ArrowRight aria-hidden="true"/></Link></p>}
    {page === "disposal" && str(sel.status) === "COMPLETED" && str(sel.disposalId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/disposal/" + str(sel.disposalId) + "/print"}>{lang === "fr" ? "Certificat de destruction (imprimer)" : "Disposal certificate (print)"}<ArrowRight aria-hidden="true"/></Link></p>}
    {page === "supplier-categories" && str(sel.categoryId) && <CategoryAction id={str(sel.categoryId)} state={str(sel.state)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "budgets" && <section className={css.card} aria-label={lang === "fr" ? "Budget de la catégorie" : "Category budget"}>
+    <div className={css.cardHead}><h2>{(lang === "fr" ? "Budget de la catégorie " : "Category budget ") + str(sel.costCentre)}</h2></div>
+    <Table caption={lang === "fr" ? "Budget de la catégorie" : "Category budget"} cols={lang === "fr" ? ["Budget", "Engagé", "Reste"] : ["Budget", "On order", "Left"]}
+     rows={[{key: "b", cells: [money(sel.limitMinor, sel.currency, lang), money(sel.committedMinor, sel.currency, lang), money(sel.remainingMinor, sel.currency, lang)]}]}/>
+    <Table caption={lang === "fr" ? "Commandes de la catégorie" : "Orders in this category"} cols={lang === "fr" ? ["Commande", "Fournisseur", "Montant", "État"] : ["Order", "Supplier", "Amount", "State"]} rows={[]}/>
+    <p className={css.line} role="status">{lang === "fr" ? "Non connecté : la lecture des commandes ne donne pas encore leur catégorie de budget." : "Not connected: the orders read does not give their budget category yet."}</p>
+   </section>}
    {page === "period-close" && <p className={css.line}>{lang === "fr" ? "Utilisez les boutons ci-dessous." : "Use the buttons below."}</p>}
   </DetailPanel>}
   {page === "period-close" && <PeriodPanel lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>}
@@ -565,6 +577,8 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "stores-and-bins" && <RestrictedAreasPanel lang={lang}/>}
   {page === "suppliers" && <SupplierPerformancePanel lang={lang}/>}
   {page === "reports" && <KpiPanel lang={lang}/>}
+  {page === "reports" && <div className={css.grid}>{([["Ordered by supplier", "Commandé par fournisseur"], ["On time delivery, %", "Livraison à temps, %"], ["By department", "Par service"]] as const).map(([en, frw]) => <section key={en} className={css.card} aria-label={lang === "fr" ? frw : en}><div className={css.cardHead}><h2>{lang === "fr" ? frw : en}</h2></div><p className={css.line} role="status">{(lang === "fr" ? "Non connecté : aucun service ne donne encore ce graphique." : "Not connected: no service gives this chart yet.")}</p></section>)}</div>}
+  {page === "suppliers" && <p className={css.line}><Link className={css.link} href="/workforce/stores/supplier-returns">{lang === "fr" ? "Retours fournisseurs : tous les fournisseurs" : "Supplier returns: all suppliers"}<ArrowRight aria-hidden="true"/></Link> · <Link className={css.link} href="/workforce/procurement/contracts">{lang === "fr" ? "Contrats : tous les fournisseurs" : "Contracts: all suppliers"}<ArrowRight aria-hidden="true"/></Link></p>}
   <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>
   {spec.cards?.map((c, i) => <p key={c} className={css.line} role="status">{c}: {page === "reports" ? w.noValue : w.partial}</p>)}
  </StockShell>;

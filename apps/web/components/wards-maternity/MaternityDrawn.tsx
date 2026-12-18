@@ -14,7 +14,7 @@
  * yet: those panels say so plainly and offer no form that pretends to save. Nothing here
  * invents a pregnancy, a dilation, a fetal heart or a birth.
  */
-import {Baby,BedDouble,ClipboardCheck,Download,HeartPulse,Printer} from "lucide-react";
+import {Baby,BedDouble,Check,ClipboardCheck,Download,HeartPulse,Printer} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
@@ -206,7 +206,7 @@ const w=(s:string)=>w14(locale,s);
      <Table caption={w("Labour ward")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={[]}/>
      <Empty>{t.partographNotYet}</Empty>
     </Card>
-    <Card id="lab-rec" title={w("Partograph")} actions={<>{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}</>}>
+    <Card id="lab-rec" title={w("Partograph")} actions={<>{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}</>}>
      <Cols data={[]} label={w("Partograph")}/>
      <Table caption={w("Readings")} cols={[w("Time"),w("Dilation"),w("Fetal heart"),w("Contractions per 10 min"),w("Pressure"),w("Note")]} rows={[]}/>
      <Empty>{noService}</Empty>
@@ -224,7 +224,7 @@ const w=(s:string)=>w14(locale,s);
    </>}
 
    {view==="births"&&<>
-    <Card id="mat-births" title={w("Births and newborns")} actions={formOpener("birth",Baby,true)}>
+    <Card id="mat-births" title={w("Births and newborns")} actions={<>{formOpener("birth",Baby,true)}{formOpener("pncheck",ClipboardCheck)}{formOpener("notify",Printer)}</>}>
      <Table caption={w("Births and newborns")} cols={[w("Mother"),w("Time"),w("Baby"),w("Notified"),""]} rows={[]}/>
      <Empty>{t.newbornNotYet}</Empty>
     </Card>
@@ -243,6 +243,10 @@ const w=(s:string)=>w14(locale,s);
     <Card id="mat-newborn" title={w("Newborn records")} actions={<div className="cx-row">{formOpener("newbornRegister",Baby,true)}{formOpener("tag",ClipboardCheck)}</div>}>
      <Table caption={w("Newborn records")} cols={[w("Time"),w("Mother"),w("Baby"),w("By")]} rows={[]}/>
      <Empty>{t.newbornNotYet}</Empty>
+    </Card>
+    <Card id="mat-ncare" title={w("Newborn care")}>
+     <Table caption={w("Newborn care")} cols={[w("Care"),w("Done"),""]} rows={([["vitk","Vitamin K"],["eye","Eye care"],["bf","Breastfeeding started"],["bcg","BCG"],["polio","Polio dose 0"],["hepb","Hepatitis B dose"]] as const).map(([k,n])=>({key:k,cells:[w(n),<span key="s" className="pill warn">{w("To do")}</span>,<button key="b" type="button" className="b s" disabled aria-disabled="true" title={noService}><Check aria-hidden="true"/>{w("Record")}</button>]}))}/>
+     <Line>{noService}</Line>
     </Card>
     <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>
    </>}

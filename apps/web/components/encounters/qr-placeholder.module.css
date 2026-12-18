@@ -1,0 +1,5 @@
+/* The drawing's QR box (2-doctor.html qrs(): 76px), drawn empty until a verification service exists, and its check-code line. */
+.qrRow{display:flex;justify-content:flex-end}
+.qrCell{text-align:right}
+.qrBox{display:inline-block;width:76px;height:76px;border:1px dashed var(--border-strong)}
+.qrLine{font-size:11px}

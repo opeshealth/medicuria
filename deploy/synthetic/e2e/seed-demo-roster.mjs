@@ -39,6 +39,7 @@ const PEOPLE = [
   ["jobwardmanager", "SYNK-037", "Ward manager"], ["jobdoctor2", "SYNK-038", "Doctor Colleague"], ["joblaboratoryscientist2", "SYNK-039", "Laboratory scientist Colleague"],
   ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
   ["jobinsuranceofficer", "SYNK-043", "Insurance officer"], ["jobinsuranceofficer2", "SYNK-044", "Insurance officer Head"],
+  ["midwife", "SYNK-045", "Midwife"], ["recoverynurse", "SYNK-046", "Recovery nurse"], ["sterilisationtech", "SYNK-047", "Sterilisation technician"],
 ].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "SYNTHETIC", family}));
 
 let failed = 0;

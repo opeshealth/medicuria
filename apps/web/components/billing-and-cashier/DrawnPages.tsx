@@ -10,7 +10,7 @@ import {Plus} from "lucide-react";
 import routes from "../../lib/app-shell/public-page-routes.json";
 import {useBilling} from "./ui";
 import {DEmpty,HeadActions} from "./DrawnKit";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 
 /** The drawn words ("dw." keys of the billing dictionary). */
 function useWords(){const b=useBilling();return {...b,w:(k:string)=>b.t("dw."+k)};}

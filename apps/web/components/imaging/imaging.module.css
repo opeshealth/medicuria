@@ -24,3 +24,13 @@
 @media print{.actions,.search{display:none}}
 /* FINAL-doctor.html (13 Dec): the drawn list tools: the 260 x 38 search, the "Showing" count and the modality filter on one line, 8px apart. */
 .drawnTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;min-width:0}
+/* 8-imaging.html card look for the kit panels of the workbench and commissioning screens (inside ImagingShell): flat 1px card, 8px corners, 14px padding, drawn h2. */
+.root section[data-span]{background:var(--surface);border:1px solid var(--line,var(--border));border-radius:8px;padding:14px;box-shadow:none;min-width:0}
+.root section[data-span] h2,.root section[data-span] h3{font-size:15.5px;color:var(--deep,var(--navy));display:flex;gap:8px;align-items:center;margin:0}
+.root section[data-span][data-tone="urgent"]{border-left:4px solid var(--red,var(--danger))}
+.root>[data-drawn-head]{margin-bottom:0}
+/* Drawing 8 list tools: 260px search and the "Showing" count beside it; forms on the drawn .cx-form grid keep kit fields full width. */
+.find{inline-size:260px;max-inline-size:100%;min-block-size:var(--control-height)}
+.count{color:var(--grey,var(--muted));font-size:13px}
+.form>*{min-width:0}
+.form>:is(.wide,[role="alert"],[role="status"],fieldset,div:has(>button[type="submit"])){grid-column:1/-1}

@@ -23,10 +23,20 @@ export function NotConnected({children}:{children:ReactNode}){
 }
 
 /** Drawn "Other … screens": the menu item's other pages, each only when the signed-in menu can open it. */
-export function OtherScreens({label,ids,lang}:{label:string;ids:readonly string[];lang:Lang}){
+export type ScreenGroup={en:string;fr:string;ids:readonly string[]};
+export function OtherScreens({label,ids,lang,groups}:{label:string;ids:readonly string[];lang:Lang;groups?:readonly ScreenGroup[]}){
  const sidebar=useSidebarRoutes();
  const open=ids.filter(id=>{try{return sidebar.includes(screenPath(id));}catch{return false;}});
  if(!open.length)return null;
+ // 2-doctor.html "mc-more" (17 Dec): many extra screens fold into one closed "More screens (n)" list, grouped in columns.
+ if(groups){
+  const cols=groups.map(g=>({g,ids:open.filter(id=>g.ids.includes(id))})).filter(c=>c.ids.length);
+  return <details className={s.more} data-drawn-other="">
+   <summary>{(lang==="fr"?"Autres écrans":"More screens")+" ("+open.length+")"}</summary>
+   <div className={s.moreGrid}>{cols.map(({g,ids:list})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
+    <ul>{list.map(id=><li key={id}><Link className={s.otherLink} href={screenPath(id)} prefetch={false}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</Link></li>)}</ul></div>)}</div>
+  </details>;
+ }
  return <nav className={s.other} aria-label={label} data-drawn-other="">
   <small>{label}</small>
   <ul>{open.map(id=><li key={id}><Link className={s.otherLink} href={screenPath(id)} prefetch={false}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</Link></li>)}</ul>

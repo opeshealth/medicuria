@@ -69,7 +69,7 @@ test("the doctor's encounter worklist is the drawn one and notes to sign stay on
  assert.match(page,/if\(screenId==="M04-S01"\)return <EncounterWorklist\/>;/);
  assert.match(page,/\{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state=\{shellState\} only="notes"\/>\}/);
  const lists=read("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
- assert.match(lists,/if\(only==="notes"\)return <div className=\{styles\.extras\}[^>]*>\{panels\.notes\}<\/div>;/);
+ assert.match(lists,/if\(only==="notes"\)return <Page data-drawn-doctor="worklists"><div className=\{styles\.extras\}[^>]*>\{panels\.notes\}<\/div><\/Page>;/);
  assert.match(lists,/get\("list"\);if\(list==="mine"\)/,"?list=mine and ?list=needs open their list");
 });
 
