@@ -88,9 +88,9 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:Bell,count:ready?items.length:null},{key:"unread",label:t.unread,icon:Bell,count:ready?items.filter(i=>!i.read).length:null},
    {key:"action",label:t.action,icon:Bell,count:ready?items.filter(actionNeeded).length:null},{key:"urgent",label:t.urgent,icon:Bell,count:ready?items.filter(urgent).length:null},{key:"read",label:t.read,icon:Bell,count:ready?items.filter(i=>i.read).length:null}]}/>
   <div className={cx.bar}>
-   <label className={cx.f}><span style={{flex:"none",whiteSpace:"nowrap"}}>{t.types}</span> <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length} aria-describedby={types.length?undefined:"nt-notype"}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+   <label className={cx.f}><span className={cx.keep}>{t.types}</span> <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length} aria-describedby={types.length?undefined:"nt-notype"}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
    {!types.length&&<span id="nt-notype" className={cx.why}>{t.noType}</span>}
-   <label className={cx.f}><span style={{flex:"none",whiteSpace:"nowrap"}}>{t.dates}</span> <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
+   <label className={cx.f}><span className={cx.keep}>{t.dates}</span> <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
   </div>
   <Panel idPrefix="nt" active={tab}>
    <div className={cx.grid2}>

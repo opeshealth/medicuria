@@ -74,7 +74,9 @@ type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?
 /** place: the line the drawing puts under the hospital in the top bar (cashier, billing and finance drawing: Cashier, Billing and insurance, Finance).
  * bar: a drawing's own top bar (pharmacy drawing): the white logo on a full-height sidebar, a wide search with a barcode button, the bell, a hospital
  * button and the person; language, lock and server state are in the account menu. Words and switches only: they grant nothing. */
-type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospitalPicker?:boolean;sideLogo?:boolean};
+type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospitalPicker?:boolean;sideLogo?:boolean;topBrand?:boolean;scanEvent?:boolean};
+/** A page that owns a scanner dialog (6-laboratory.html modal "scan") listens for this event; the bar's scan button sends it when the role's bar says scanEvent. */
+export const SHELL_SCAN_EVENT="medicuria:scan-barcode";
 // <total-pharmacy-lab> role names the drawn sidebar for its copied CSS.
 type DrawnMenu={role?:string;home:{en:string;fr:string;icon:string;href?:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};searchText?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[];
  /* total-reception: a drawn role whose drawing replaces every old page. "replaces" sends an old page of this role to its drawn page ("*" for any other
@@ -390,6 +392,13 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const drawnSections=drawn?drawn.sections.map((section,index)=>({key:section.en??"section-"+index,label:section[lang],gap:section.gap??(section.en?6:1),items:section.items.flatMap(drawnItem)})).filter(section=>section.items.length>0):[];
  // Items drawn below Help, shown by the same rule (hidden when this session may open none of their pages).
  const drawnAfter=drawn?.after?.flatMap(drawnItem)??[];
+ // French sessions: the browser tab names the open drawn menu item in French when the page's own title is still English (handover 18 December).
+ const drawnActiveLabel=[...drawnSections.flatMap(section=>section.items),...drawnAfter].find(item=>item.active)?.label??null;
+ useEffect(()=>{
+  if(lang!=="fr"||!drawnActiveLabel)return;
+  const timer=window.setTimeout(()=>{if(!document.title.includes(drawnActiveLabel))document.title=drawnActiveLabel+" · Medicuria";},0);
+  return()=>window.clearTimeout(timer);
+ },[lang,drawnActiveLabel,currentHref]);
  // Sections of the drawings: the designed menu's own sections, else those of the designed menu this job behaves as; otherwise one "Workspace" label.
  const sectionPlan=effectiveRoleKey?MENU_SECTIONS[effectiveRoleKey]??MENU_SECTIONS[dashboardProfile(effectiveRoleKey)??""]:undefined;
  const menuSections=sectionPlan?[
@@ -608,15 +617,17 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
    {/* Drawings: the MEDICURIA wordmark, a divider, then the hospital seal with the hospital over the department (hospital profile and staff record). */}
-   {!drawnBar&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}<span className={styles.wordmark} aria-hidden="true">MEDICURIA{drawn?.brand&&<> <span className={styles.wordmarkSuffix}>{drawn.brand[lang]}</span></>}</span></Link>}
+   {(!drawnBar||drawnBar.topBrand)&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}<span className={styles.wordmark} aria-hidden="true">MEDICURIA{drawn?.brand&&<> <span className={styles.wordmarkSuffix}>{drawn.brand[lang]}</span></>}</span></Link>}
    {state.signedIn&&!drawnBar&&<span className={styles.barRule} aria-hidden="true" data-bar-rule/>}
    {state.signedIn&&!drawnBar&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {/* The pharmacy drawing's search: one wide box with the search words and a barcode button. No scanner is connected yet, so the button says why. */}
-   {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={drawnBar.search[lang]} aria-label={drawnBar.search[lang]} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{drawnBar.search[lang]}</span></button>{drawnBar.scan&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
+   {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={drawnBar.search[lang]} aria-label={drawnBar.search[lang]} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{drawnBar.search[lang]}</span></button>{drawnBar.scan&&drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-label={drawnBar.scan[lang]} title={drawnBar.scan[lang]} aria-haspopup="dialog" data-shell-scan onClick={()=>window.dispatchEvent(new Event(SHELL_SCAN_EVENT))}><QrCode size={24} aria-hidden="true"/></button>}{drawnBar.scan&&!drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
    {state.signedIn&&!drawnBar&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/>{drawn?.searchText?<span>{searchHint}</span>:<><span className={styles.searchLong}>{t.searchDrawn}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span></>}<kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&!drawnBar&&(offlineHref
     ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
     :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></p>)}
+   {/* A generic top-bar action slot: a page portals its drawn top-bar action here (6-laboratory.html: "Scan barcode"). */}
+   {state.signedIn&&<div id="shell-topbar-actions" className={styles.topActions} data-shell-topbar-actions/>}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
     {!drawnBar&&<details ref={langRef} className={styles.langMenu} data-bar-lang={state.signedIn||undefined} open={langOpen} onToggle={event=>setLangOpen(event.currentTarget.open)}>
      <summary aria-label={t.lang}>{lang.toUpperCase()}<ChevronDown size={16} aria-hidden="true"/></summary>

@@ -21,7 +21,7 @@ import {ApprovalsScreen} from "./ApprovalsScreen";
 import {ExpensesReconciliationScreen} from "./ExpensesReconciliationScreen";
 import {ConsultationFeeQueue} from "./ConsultationFeeQueue";
 import {drawnHead} from "./drawn-heads";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 /* total-cashier (13 Dec 2026): the drawn pages, styled with the drawing's own CSS (cx/cx.module.css). */
 import {CashierDesk} from "./cx/CashierDesk";
 import {ReceiptsRefunds} from "./cx/ReceiptsRefunds";

@@ -8,6 +8,6 @@ export const WARD_ROUTES={
 } as const;
 export type MaternityView="anc"|"labour"|"births"|"newborn";
 export const MATERNITY_VIEWS:MaternityView[]=["anc","labour","births","newborn"];
-export type WardView="home"|"handover"|"orders"|"registers"|"newborn";
-export const WARD_VIEWS:WardView[]=["home","handover","orders","registers","newborn"];
+export type WardView="home"|"handover"|"orders"|"registers"|"newborn"|"record"|"transfers"|"discharges"|"settings";
+export const WARD_VIEWS:WardView[]=["home","handover","orders","registers","newborn","record","transfers","discharges","settings"];
 export const wardViewPath=(v:WardView)=>WARD_ROUTES.views+"/"+v;

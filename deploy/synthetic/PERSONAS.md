@@ -200,5 +200,22 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M26 | `dietplanner` | M26 diet planner | existing | see init/secrets.sh |
 | M26 | `dietchecker` | M26 diet order checker | existing | see init/secrets.sh |
 | M26 | `kitchen` | M26 kitchen and delivery | existing | see init/secrets.sh |
+| M22 | `storesrequester` | M22 department stock requester | operations | m22:read, m22:create |
+| M24 | `occhealth` | M24 occupational health officer | hr | m24:staff_read, m24:leave_read |
+| M24 | `payrollaccountant` | M24 payroll accountant | hr | m24:payroll_read, m24:comp_read, m24:reconcile |
+| M24 | `payrolldirector` | M24 hospital director (payroll second signature) | hr | m24:payroll_read, m24:comp_read, m24:payroll_approve |
+| M24 | `payrollhrmanager` | M24 HR manager (payroll view) | hr | m24:payroll_read, m24:comp_read, m24:staff_read |
+| M24 | `payrollstaff` | M24 staff member (own pay and leave) | hr | m24:leave_read, m24:leave_request |
+| M28 | `actingdirector` | M28 acting director (facility aggregates only) | analytics | m28:read_operations, m28:read_financial, m28:read_clinical, m28:report_read, m28:report_run, m28:stat_read |
+| M28 | `deputydirector` | M28 deputy director (second signature) | analytics | m28:read_operations, m28:read_financial, m28:report_read, m28:report_approve |
+| PROGRAMMES | `programmelead` | programme lead | programmes | programmes:inbox:read, programmes:outbox:read, programmes:surveillance:read |
+| PROGRAMMES | `communityagent` | community health agent | programmes | programmes:surveillance:read, programmes:surveillance:signal |
+| M18 | `portalstaffphone` | M18 staff member (phone app) | operations | m37:read, m37:acknowledge, m37:receipt |
+| M18 | `selfcheckin` | M18 self check-in kiosk and public screens (no names) | clinical | none (session only) |
+| M10 | `midwife` | midwife | clinical | none (session only) |
+| M14 | `recoverynurse` | M14 recovery nurse | operations | m14:read, m14:handover |
+| M14 | `sterilisationtech` | M14 sterilisation technician | operations | m14:read, m14:readiness |
+| M12 | `imagingreception` | M12 imaging reception clerk | scheduling | m02:read |
+| M37 | `staffselfservice` | M37 staff self-service | operations | m37:read, m37:acknowledge, m37:receipt |
 
 This file is generated: do not edit it by hand, `e2e/persona-table.cjs --check` fails when it differs. Change `init/personas.catalog` (or the roster grant in `init/secrets.sh`) and run the script again. Hand-written notes on what a group of personas may do are in [PERSONAS-NOTES.md](PERSONAS-NOTES.md).

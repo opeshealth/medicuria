@@ -1,0 +1,28 @@
+import { useRouter } from 'expo-router';
+import { AccessibilityInfo } from 'react-native';
+import { useA11y } from '../a11y/A11yProvider';
+import { signOut } from '../shell/session';
+import { setLocked } from '../shell/IdleLock';
+import { ACTIONS, OPEN, useAllowedRoutes } from './links';
+
+/** Opens a drawn menu entry: an existing app screen, an action (lock, PIN, sign out) or the drawn page. */
+export function useOpenDrawn(desk: string | null) {
+  const router = useRouter();
+  const allowed = useAllowedRoutes();
+  const { language } = useA11y();
+  return (id: string) => {
+    if (ACTIONS.has(id)) {
+      if (id === 'w-lock-now') { setLocked(true); router.push('/lock' as never); return; }
+      if (id === 'w-change-pin') { router.push({ pathname: '/lock', params: { setup: '1', next: '/(staff)/desk' } } as never); return; }
+      void signOut().then(() => {
+        AccessibilityInfo.announceForAccessibility(language === 'fr' ? 'Déconnecté' : 'Signed out');
+        router.replace('/' as never);
+      });
+      return;
+    }
+    const existing = OPEN[id];
+    if (existing && allowed(existing)) { router.push(existing as never); return; }
+    if (!desk) return;
+    router.push({ pathname: '/(staff)/desk/[screen]', params: { screen: id } } as never);
+  };
+}

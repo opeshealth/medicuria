@@ -152,7 +152,7 @@ export function useIntentKey(){
 }
 
 /** Reads one staff list. quiet=true is the timed refresh: what is on screen stays when the refresh fails for a passing reason. */
-function useStaffList<R extends {id:string}>(route:string){
+export function useStaffList<R extends {id:string}>(route:string){
  const [rows,setRows]=useState<R[]>([]);const [phase,setPhase]=useState<Phase>("loading");const shown=useRef(false);
  const reload=useCallback(async(quiet=false)=>{
   if(!quiet||!shown.current)setPhase("loading");
@@ -515,7 +515,7 @@ function CorrectionsDesk(s:Shared){
 }
 
 /* ---------- portal accounts (audit PA-06): invite, identity check, open, suspend, reinstate, close ---------- */
-type AccountRow={id:string;subject_ref:string;status:string;version:number;created_at:string;updated_at?:string;
+export type AccountRow={id:string;subject_ref:string;status:string;version:number;created_at:string;updated_at?:string;
  suspend_reason?:string|null;close_reason?:string|null;closed_at?:string|null};
 type AccountView="WAITING"|"ACTIVE"|"SUSPENDED"|"CLOSED"|"ALL";
 const accountView=(st:string):Exclude<AccountView,"ALL">=>st==="ACTIVE"?"ACTIVE":st==="SUSPENDED"?"SUSPENDED":st==="CLOSED"?"CLOSED":"WAITING";

@@ -12,7 +12,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X} from "lucide-react";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
 import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -96,7 +96,10 @@ const CASE_TABS:[string,string,typeof Check][]=[["summary","Summary",LayoutDashb
 const TAB_OWNER:Record<string,ScreenId>={pre:"M14-S03",who:"M14-S03",anaes:"M14-S04",op:"M14-S05",rec:"M14-S06"};
 const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 
-export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Locale}){
+/** The viewer's job in drawing 13 (13-theatre.html can()): chooses which Summary "Next action" buttons are offered. Offers only; the service still decides. */
+import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
+export {theatreViewerRole,type TheatreViewerRole};
+export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale],x=WORDS[locale];
  const l:L=locale;const w=(k:string)=>w13(l,k);
@@ -126,7 +129,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
- const [ncForm,setNcForm]=useState<""|"set"|"incident">("");
+ const [ncForm,setNcForm]=useState<""|"set"|"incident"|"implant"|"chart">("");
  const [sheetOpen,setSheetOpen]=useState("");
 
  const fail=useCallback((e:unknown)=>{
@@ -255,11 +258,13 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const section=(title:string,children:ReactNode,id?:string)=><Card id={id??"m14-"+title.replace(/\W+/g,"-")} title={title}>{children}</Card>;
  const tbl=(caption:string,head:string[],rows:ReactNode[][],empty:string)=>rows.length===0?<Empty>{empty}</Empty>:<DTable caption={caption} cols={head} rows={rows.map((r,i)=>({key:String(i),cells:r}))}/>;
  const nc=(why:string)=><Line>{x.notConnected+why}</Line>;
- const ncButtons=(kind:"set"|"incident",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
+ const ncButtons=(kind:"set"|"incident"|"implant"|"chart",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
  const ncDialog=ncForm&&(()=>{
   const fs:FieldSpec[]=ncForm==="set"?[{name:"set",label:w("Set"),type:"select",required:true,options:[]}]
+   :ncForm==="chart"?[{name:"record",label:w("Patient record"),required:true},{name:"times",label:w("Times, separated by commas"),required:true}]
+   :ncForm==="implant"?[{name:"implant",label:w("Implant"),required:true},{name:"lot",label:w("Lot or serial number"),required:true}]
    :[{name:"kind",label:w("Kind"),type:"select",required:true,options:["Wrong count","Equipment failure","Burn or pressure injury","Medicine error","Wrong site near miss","Other"].map(k=>[k,w(k)] as [string,string])},{name:"what",label:w("What happened and what was done"),type:"textarea",required:true}];
-  return <FormDialog title={ncForm==="set"?w("Reserve a sterile set"):w("Report an incident")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={ncForm==="set"?x.setsWhy:x.incidentWhy} onClose={()=>setNcForm("")}/>;
+  return <FormDialog title={ncForm==="set"?w("Reserve a sterile set"):ncForm==="chart"?w("New chart"):ncForm==="implant"?w("Implant"):w("Report an incident")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={ncForm==="set"?x.setsWhy:ncForm==="chart"?(l==="fr"?"aucun service ne prépare encore une feuille d’anesthésie à heures fixes ; les mesures s’ajoutent une à une dans l’anesthésie.":"no service prepares a timed anaesthesia chart yet; readings are added one by one under Anaesthesia."):ncForm==="implant"?x.implantsWhy:x.incidentWhy} onClose={()=>setNcForm("")}/>;
  })();
  const pill=(st:unknown)=><Pill tone={st==="PRE_OP_VERIFIED"?"done":st==="IN_PROCEDURE"?"info":st==="COMPLETED"?"done":st==="CANCELLED"?"idle":"waiting"}>{state(st)}</Pill>;
 
@@ -348,7 +353,17 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     const c=d.case as unknown as CaseRow;
     const where=screenPath(c.state==="PROPOSED"?"M14-S01":c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED"?"M14-S03":c.state==="IN_PROCEDURE"?"M14-S05":"M14-S06")+"?case="+selected;
     return <>
-     {section(w("Next action"),<div className="cx-row"><Link className="button-primary b" href={where}><ClipboardCheck aria-hidden="true"/><span>{state(c.state)}</span></Link></div>)}
+     {section(w("Next action"),(()=>{
+      // Drawing 13, Summary tab: the buttons depend on the viewer's job and the case state. Without a known job the case's next screen is offered as before.
+      if(!viewerRole)return <div className="cx-row"><Link className="button-primary b" href={where}><ClipboardCheck aria-hidden="true"/><span>{state(c.state)}</span></Link></div>;
+      const fr=l==="fr";const go=(id:ScreenId)=>screenPath(id)+"?case="+selected;const is=(...r:TheatreViewerRole[])=>r.includes(viewerRole);
+      const b:ReactNode[]=[];
+      if(c.state==="BOOKED"&&is("nurse"))b.push(<Link key="ready" className="button-primary b" href={go("M14-S03")}><Check aria-hidden="true"/><span>{fr?"Confirmer prêt":"Confirm ready for theatre"}</span></Link>);
+      if(c.state==="PRE_OP_VERIFIED"&&is("nurse","anaes"))b.push(<Link key="enter" className="button-primary b" href={go("M14-S05")}><Play aria-hidden="true"/><span>{fr?"Entrée au bloc":"Patient enters theatre"}</span></Link>);
+      if(c.state==="IN_PROCEDURE"&&is("nurse"))b.push(<Link key="leave" className="button-primary b" href={go("M14-S06")}><BedDouble aria-hidden="true"/><span>{fr?"Sortie vers le réveil":"Leave theatre for recovery"}</span></Link>);
+      if(["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE"].includes(String(c.state))&&is("surgeon"))b.push(<Link key="resched" className="button-secondary b" href={go("M14-S01")}><CalendarCheck aria-hidden="true"/><span>{fr?"Reprogrammer":"Reschedule"}</span></Link>,<Link key="cancel" className="button-secondary b" href={go("M14-S01")}><X aria-hidden="true"/><span>{fr?"Annuler":"Cancel"}</span></Link>);
+      return b.length?<div className="cx-row">{b}</div>:<Line>{fr?"Aucune action pour votre poste.":"No action for your job now."}</Line>;
+     })())}
      {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
      {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),s(e.value)]),t.none))}
      {section(w("Sterile sets"),<>{<DTable caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={[]}/>}{nc(x.setsWhy)}{ncButtons("set",w("Reserve a sterile set"),<Scissors aria-hidden="true"/>)}</>)}
@@ -361,10 +376,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.confirmedAt??r.recordedAt)]),t.none))}
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
-   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line></>;
+   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}</>;
    case "op":return <>{ownerLink("op")}
     {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
-    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<Line>{x.notConnected+x.implantsWhy}</Line></>)}
+    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<Line>{x.notConnected+x.implantsWhy}</Line>{ncButtons("implant",(l==="fr"?"Ajouter un implant":"Add implant"),<Plus aria-hidden="true"/>)}</>)}
     {section(w("Operation record"),d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:<Empty>{w("Not written.")}</Empty>)}
    </>;
    case "rec":return <>{ownerLink("rec")}

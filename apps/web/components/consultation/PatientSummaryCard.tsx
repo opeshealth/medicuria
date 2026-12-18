@@ -161,7 +161,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   {full&&<div id={detailsId} className={styles.details}>
   <div className={styles.photo}>
    <div className={styles.portrait} role="img" aria-label={t.photo+": "+name}><span aria-hidden="true">{initials(d?.legalName??nameHint)}</span></div>
-   <button type="button" className={"button-secondary "+styles.photoButton} aria-expanded={photoNote} aria-label={t.addPhoto} onClick={()=>setPhotoNote(x=>!x)}><Camera aria-hidden="true"/>{t.addPhotoShort}</button>
+   <button type="button" className={"sm "+styles.photoButton} aria-expanded={photoNote} aria-label={t.addPhoto} onClick={()=>setPhotoNote(x=>!x)}><Camera aria-hidden="true"/>{t.addPhotoShort}</button>
   </div>
   <div className={styles.main}>
    {stage&&<p className={styles.name}><span className={styles.stage} data-stage={stage}><span className={styles.dot} aria-hidden="true"/>{stateLabel(stage,lang)}</span></p>}

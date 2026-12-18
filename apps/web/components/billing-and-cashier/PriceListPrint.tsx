@@ -9,7 +9,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {Printer,X} from "lucide-react";
+import {Download,Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {showTime} from "../../lib/facility-profile";
 import {cx} from "./cx/Kit";
@@ -18,17 +18,30 @@ import {usePrint} from "./cx/Preview";
 import {useW} from "./cx/words";
 import "./price-list-print.css";
 
+const PAPERS=["A4","A4 landscape","A5","80mm"] as const;
+type Paper=(typeof PAPERS)[number];
+
 export type PriceLine={key:string;cells:string[]};
 
 export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";label:string;title:string;head:string[];lines:PriceLine[]}){
  const w=useW();
- const model=usePrintLetterhead(lang);
  const [openedAt,setOpenedAt]=useState("");
  const [view,setView]=useState<"paper"|"screen">("paper");
  const [printing,setPrinting]=useState(false);
+ // Drawn preview bar (drawing drawPreview()): Paper, Language and Excel. Paper sizes as drawn; the language sets the letterhead, title and footer.
+ const [paper,setPaper]=useState<Paper>("A4");
+ const [docLang,setDocLang]=useState<"en"|"fr">(lang);
+ const model=usePrintLetterhead(docLang);
  const pr=usePrint();
  const box=useRef<HTMLDivElement>(null);
- const close=()=>{setOpenedAt("");setView("paper");};
+ const close=()=>{setOpenedAt("");setView("paper");setPaper("A4");setDocLang(lang);};
+ // Excel: the list as read, as a CSV file Excel opens (UTF-8 with BOM, quoted cells). Nothing is sent anywhere.
+ const excel=()=>{
+  const q=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
+  const csv="\uFEFF"+[head.map(q).join(","),...lines.map(l=>l.cells.map(q).join(","))].join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=title.replace(/[^\p{L}\p{N}]+/gu,"-")+".csv";a.click();URL.revokeObjectURL(url);
+ };
  useEffect(()=>{
   if(!openedAt)return;
   box.current?.querySelector("button")?.focus();
@@ -49,16 +62,19 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
  const date=openedAt?showTime(openedAt):"";
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
   <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table>;
- const paper=(cls:string)=><article className={cls+" mc-lh-paper"}>
-  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={date}/>
+ const sheet=(cls:string)=><article className={cls+" mc-lh-paper"}>
+  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={docLang}/><PrintTitle title={title} lang={docLang} date={date}/>
   {table}
-  <PrintFooter model={model} lang={lang} printedAt={date}/>
+  <PrintFooter model={model} lang={docLang} printedAt={date}/>
  </article>;
  return <>
   <button type="button" className="button-secondary" disabled={lines.length===0||!!openedAt||pr.busy} onClick={()=>void open()}><Printer aria-hidden="true"/>{label}</button>
-  {openedAt&&typeof document!=="undefined"&&createPortal(<Dw1><div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={lang}>
-   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{w("Price list")}</span>
+  {openedAt&&typeof document!=="undefined"&&createPortal(<Dw1><div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={docLang}>
+   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{w("Price list")} · {w("in platform")}</span>
+    <label>{w("Paper")}<select value={paper} onChange={e=>setPaper(e.target.value as Paper)}>{PAPERS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+    <label>{w("Language")}<select value={docLang} onChange={e=>setDocLang(e.target.value==="fr"?"fr":"en")}><option value="fr">FR</option><option value="en">EN</option></select></label>
     <button type="button" className="button-primary" onClick={()=>setPrinting(true)}><Printer aria-hidden="true"/>{w("Print")}</button>
+    <button type="button" onClick={excel}><Download aria-hidden="true"/>Excel</button>
     <button type="button" onClick={close}><X aria-hidden="true"/>{w("Close")}</button></div>
    <div className="pv-stage">
     <div className="mcv-bar" role="group" aria-label={w("Print preview")}>
@@ -67,10 +83,10 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
     </div>
     {view==="screen"
      ?<div className="mcv"><h1>{title}</h1>{table}</div>
-     :paper(cx("pv-paper","pv-A4","cx-receipt","billing-print-sheet"))}
+     :sheet(cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt","billing-print-sheet"))}
    </div>
   </div></Dw1>,document.body)}
   {pr.node}
-  {printing&&typeof document!=="undefined"&&createPortal(<div className="billing-print-root" lang={lang} aria-hidden="true">{paper("billing-print-sheet")}</div>,document.body)}
+  {printing&&typeof document!=="undefined"&&createPortal(<div className="billing-print-root" data-paper={paper} lang={docLang} aria-hidden="true">{sheet("billing-print-sheet")}</div>,document.body)}
  </>;
 }

@@ -208,3 +208,7 @@
 .hbar:nth-of-type(4) .hbarFill{background:var(--chart-amber)}
 /* The drawn icon sizes inside tabs and column heads (font-size 1.15em / 1.2em on the drawing's glyphs) are the SVG's 1.15em / 1.2em box. */
 .footer{font-size:12px;margin:10px 0 36px;color:var(--muted)}
+/* 18 Dec: the drawing-2 list card wrapper; a lead list spans the row. */
+.drawnList{min-width:0;margin:0 0 12px}
+.rowActions :global(.sm){min-height:var(--control-height-row)}
+@media(max-width:767px){.rowActions :global(.sm){min-height:var(--control-height-touch)}}

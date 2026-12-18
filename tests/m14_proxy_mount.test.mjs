@@ -12,7 +12,7 @@ const pattern=name=>{
  return new RegExp(new Function("uuid","m14Case","return "+source)(uuid,m14Case));
 };
 test("M14 mounts its workbench on the canonical routes",()=>{
- assert.ok(page.includes('if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;'));
+ assert.ok(page.includes('if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(shellState.roleProfile)}/>;'));
 });
 test("the recovery handover contract covers both authenticated Spring and browser commands",()=>{
  const contract=JSON.parse(readFileSync("contracts/openapi/medicuria-m14-recovery-handover-v1.json","utf8"));

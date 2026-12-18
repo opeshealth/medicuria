@@ -105,7 +105,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
    :<button type="button" className={"button-secondary "+styles.endButton} onClick={()=>{setEnding(a.assignmentId);setReason("");}}><UserMinus aria-hidden="true"/>{t.endEarly}</button>}
  </li>;
 
- return <div className={styles.panel} data-nurse-assignments>
+ return <div className="cx-card" data-nurse-assignments>
   {list.phase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {list.phase==="failed"&&<div className={styles.failed}><StateMessage kind="unavailable" message={t.failed} lang={lang}/><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
   {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.none} lang={lang}/>:<>

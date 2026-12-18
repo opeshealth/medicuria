@@ -8,7 +8,6 @@ import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {WardSetupPanel} from "./WardSetupPanel";
@@ -243,7 +242,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   }catch{setPhase("unavailable");}
  };
 
- return <section className={styles.panel} aria-label={t.title}>
+ return <section className="cx-card" aria-label={t.title}>
   <div className={bb.barHeader}>
    <h2><ShieldCheck size={18} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>{t.title}</h2>
   </div>
@@ -251,8 +250,8 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   {/* Active Ward Staff & Cross-Ward Float-Pass Registry (visible to authorized ward readers; revocable only by bed:manage) */}
   {ward&&<div className={bb.grantsBlock}>
    <h3 className={bb.subHeading}>{t.registryTitle}</h3>
-   {!grants.length?<p className={styles.muted} role="status">{t.noGrants}</p>:<div className={styles.tableWrap}>
-    <table className={styles.table}>
+   {!grants.length?<p className="fnote" role="status">{t.noGrants}</p>:<div className="scroll">
+    <table className="cx-tb">
      <thead>
       <tr>
        <th>{t.colStaff}</th>
@@ -291,7 +290,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
      <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{privLabel(p)}</option>)}</select></Field>
      <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
     </FormSection>
-    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
     {grantWhy&&<small id="wa-grant-why">{grantWhy}</small>}
    </form>
 
@@ -299,7 +298,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
     <FormSection legend={t.bedSection} columns={2}>
      <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
     </FormSection>
-    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
     {createWhy&&<small id="wa-create-why">{createWhy}</small>}
    </form>
 
@@ -311,7 +310,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
      <Field label={t.wardFloor} lang={lang}><input id="wa-ward-floor" value={wardFloor} maxLength={40} onChange={e=>setWardFloor(e.target.value)}/></Field>
      <Field label={t.wardWing} lang={lang}><input id="wa-ward-wing" value={wardWing} maxLength={60} onChange={e=>setWardWing(e.target.value)}/></Field>
     </FormSection>
-    <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
+    <div className="cx-row"><button className={act.secondary+" button"} type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
     {wardWhy&&<small id="wa-ward-why">{wardWhy}</small>}
    </form>
   </>}

@@ -69,13 +69,8 @@
 .flagItem[data-tone="urgent"]{color:var(--danger-fg,var(--danger))}
 .flagItem[data-tone="warn"]{color:var(--warning-fg,var(--warning))}
 
-.metaControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--divider);font-size:var(--type-helper)}
-.metaControls label{display:flex;flex-direction:column;gap:var(--space-1);color:var(--muted);font-weight:600}
-.metaControls select,.metaControls input{min-height:var(--control-height-small);padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper)}
-.inspectorBox{display:grid;gap:var(--space-2);padding:var(--space-3);margin:var(--space-2) 0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--canvas)}
-.inspectorHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);font-size:.875rem;font-weight:700;color:var(--navy)}
-.dischargeRow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);font-size:var(--type-helper);font-weight:600;color:var(--muted)}
-.dischargeRow input{min-height:var(--control-height-small);padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper);font-variant-numeric:tabular-nums}
+/* Bed preparation (drawing 14 .cx-card + .cx-fields); only the §6 bedside control height is ours. */
+:global(.dw-14) .bedsideFields.bedsideFields .in{min-height:var(--control-height-bedside);font-variant-numeric:tabular-nums}
 
 .bedsideBar{display:flex;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--divider)}
 .bedsideChip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--control-height-small);padding:var(--space-1) var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:var(--type-helper);font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer;font-family:inherit}
@@ -149,13 +144,12 @@
 .readOnlyGuard svg{flex-shrink:0;margin-top:2px;color:var(--navy)}
 
 /* Financial clearance indicator & discharge gate notice */
-.clearanceBox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:10px 14px;margin:var(--space-2) 0;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);font-size:.84rem;font-variant-numeric:tabular-nums}
-.clearanceBox[data-cleared="true"]{border-color:var(--success-fg,var(--success));background:var(--success-bg-v3,var(--subtle))}
-.clearanceBox[data-cleared="false"]{border-color:var(--warning);background:var(--warning-bg)}
-.clearanceMeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--text)}
-.clearanceAlert{display:grid;gap:8px;padding:12px 14px;margin:var(--space-2) 0;border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-size:.875rem}
+/* Drawing 14 .cx-note ok|warn|urg; we only lay the folio link to the right and keep figures tabular. */
+:global(.dw-14) .clearanceBox.clearanceBox{flex-wrap:wrap;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums}
+.clearanceMeta{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:6px 10px}
+:global(.dw-14) .clearanceAlert.clearanceAlert{display:grid;gap:8px}
 
 @media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.wardCard,.roundBedBtn,.roundForm,.clearanceBox,.clearanceAlert{border-color:CanvasText}}
 /* CSS-03: the bed board is a bedside screen, so its filters and controls are the bedside height (48 px) at every width, not only on touch screens. */
-.bedFilters>button,.viewBtn,.subtleBtn,.bedSelectBtn,.bedsideChip,.metaControls select,.metaControls input,.dischargeRow input,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate{min-height:var(--control-height-bedside)}
+.bedFilters>button,.viewBtn,.subtleBtn,.bedSelectBtn,.bedsideChip,.bedsideFields .in,.roundField input,.roundField select,.roundField textarea,.roundCheckItem,.roundEscalate{min-height:var(--control-height-bedside)}
 .roundCheckItem input,.roundEscalate input{width:var(--icon-lg);height:var(--icon-lg)}

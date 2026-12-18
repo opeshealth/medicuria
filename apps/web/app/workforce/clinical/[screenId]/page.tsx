@@ -3,6 +3,7 @@ import {cookies} from "next/headers";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
 import {notFound,redirect} from "next/navigation";
+import {theatreViewerRole} from "../../../../components/surgery-and-theatre/viewer-role";
 import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
@@ -151,6 +152,8 @@ const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboa
 // S6 (drawn doctor completion): the doctor's Messages page (M37 inbox + compose) rides M37-S03 for physicians, and the drawn
 // "All workflows" catalogue rides G-S05 for physicians; both are physician-only branches below — other roles keep their screens.
 const DoctorMessages=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorMessages").then(m=>m.DoctorMessages));
+const ConsultationJump=nextDynamic(()=>import("../../../../components/encounters/ConsultationJump").then(m=>m.ConsultationJump));
+const CONSULTATION_SCREENS:readonly string[]=["M04-S02","M05-S02","M05-S04","M05-S05","M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03","M17-S01","M17-S02","M17-S03","M17-S04"];
 const DoctorAllWorkflows=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/AllWorkflows").then(m=>m.AllWorkflows));
 // Doctor "Stock requests" (below Help in 2-doctor.html) renders DepartmentStockRequests above, with the other drawn roles.
 // end doctor-total-replacement imports
@@ -318,7 +321,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
    if(route.focus?.order||route.focus?.medicine||route.focus?.batch||route.focus?.view==="expiry"||route.focus?.view==="out")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;
    if(screenId==="M13-S03"&&(searchParams?await searchParams:{})["view"]==="interactions")return <PharmacyWorkbench screen="M13-S03"/>;
   if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
-  return <PharmacyDrawnPage page={route.page} focus={route.focus}/>;
+  // Head-of-pharmacy money tabs of the supplier profile: only for the server-side pharmacy.stock.approve grant. The shell state carries it as the
+  // boolean pharmacyAccounts (no grant list reaches the browser).
+  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true}/>;
  }
  if(drawnRole==="R15"){
   const m11=shellState.statuses.M11;
@@ -408,6 +413,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   if(page&&role&&canOpen(role,page))return <AdminItWithClassic screenId={screenId} profile={adminProfile} classic={screenId==="G-S04"||screenId==="G-S11"?undefined:classicNode}/>;
   return classicNode;
  }
+ // 2-doctor.html (17 Dec): inside a consultations extra screen, "Back to consultations" and one dropdown of the others.
+ if(physician&&screenId!=="M05-S01"&&CONSULTATION_SCREENS.includes(screenId))return <><ConsultationJump current={screenId}/>{await renderClassic(context)}</>;
  return renderClassic(context);
 }
 
@@ -426,7 +433,7 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
  if(screen.module==="M18")return <PatientPortalGate locale={await requestLanguage()} initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
- if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;
+ if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId} viewerRole={theatreViewerRole(shellState.roleProfile)}/>;
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
  if(screen.module==="M15")return <BloodBankWorkbench screen={screenId as BloodBankScreen}/>;
  if(specialtyScreens.has(screenId))return <SpecialtyWorkbench screen={screenId as SpecialtyScreen}/>;

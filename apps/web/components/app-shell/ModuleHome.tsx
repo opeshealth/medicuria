@@ -39,7 +39,9 @@ type Lang="en"|"fr";
 const PHYSICIAN_PROFILES=new Set(["R01","R03","R04"]);
 const NURSING_PROFILES=new Set(["R06","R07","R57"]);
 /** Profiles whose "My work" is a drawn page of its own (9-hr, 11-payroll): the staff HR workspace and the payroll home. */
-const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/workforce/emergency",R31:"/workforce/hr/work",R31R:"/workforce/hr/work",R58:"/workforce/hr/work",R32:"/workforce/hr/payroll",R37:"/workforce/records?role=records"};
+const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/workforce/emergency",R31:"/workforce/hr/work",R31R:"/workforce/hr/work",R58:"/workforce/hr/work",R32:"/workforce/hr/payroll",R37:"/workforce/records?role=records",
+ // Profiles added 18 December 2026 from drawings 9, 11 and 19 (occupational health, payroll roles, programme roles): their drawn homes are role-aware pages.
+ R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes"};
 /** Theatre (13-theatre) and ward (14-wards-maternity) profiles: R20B and R20E are the ward manager of the theatre drawing. */
 const THEATRE_PROFILES=new Set(["R20","R20B","R20C","R20E","R21","R22"]);
 const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
@@ -91,7 +93,9 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const workArea=askedArea??(scope==="workforce"&&allowed?ownHomeArea(state.roleProfile,state.statuses)??undefined:undefined);
  // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions)
  // decides first. Only when it is unknown do the granted work areas and the job title decide.
- const profile=dashboardProfile(state.roleProfile);
+ // A job whose drawn sidebar is another profile's ("@R37": the medical records officer) opens that profile's drawn home, not the home of the menu it behaves as.
+ const drawnAlias=((roleNav as {drawn?:Record<string,unknown>}).drawn??{})[state.roleProfile??""];
+ const profile=typeof drawnAlias==="string"&&drawnAlias.startsWith("@")?drawnAlias.slice(1):dashboardProfile(state.roleProfile);
  const userRole=(state.user??"").toLowerCase();
  const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
  const isPhysicianUser=profile?PHYSICIAN_PROFILES.has(profile):hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
@@ -117,13 +121,14 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  // The stock office (stores M22, buying M21) and imaging homes are the owner's drawings (7-stock-office.html, 8-imaging.html, 13 December 2026).
  const stockHome=office&&(effectiveOfficeArea==="M22"||effectiveOfficeArea==="M21")?effectiveOfficeArea:null;
- const director=home&&profile==="R38";
+ // The acting director and the deputy (second signature) of drawing 12 use the director's workspace; their menus differ.
+ const director=home&&(profile==="R38"||profile==="R38A"||profile==="R38D");
  const supportKey=profile&&Object.hasOwn(SUPPORT_HOMES,profile)&&workArea===ownArea?SUPPORT_HOMES[profile]:workArea;
  const supportHome=home&&!triage&&!specialHome&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(supportKey);
  const roleHome=ownPage?<OpenOwnPage href={ownPage} text={t.opening}/>
   :triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:theatre?<TheatreRoleHome role={theatreRoleFor(profile==="R20B"||profile==="R20E"?"R07":profile)} user={state.user}/>
   :wardRole?<WardRoleHome role={wardRoleFor(profile)} user={state.user}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>
-  :director?<DirectorWorkspace state={state}/>:stockHome?<StockOfficeHome user={state.user} area={stockHome}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
+  :director?<DirectorWorkspace state={state}/>:stockHome?<StockOfficeHome user={state.user} area={stockHome} profile={state.roleProfile??null}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics==="imaging"?<ImagingHome user={state.user} profile={state.roleProfile??null}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>
    :supportHome?<SupportHome workArea={supportKey} user={state.user}/>:null;

@@ -2,7 +2,7 @@
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
-import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,FolderOpen,HeartPulse,LayoutGrid,List,LogOut,Pill,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -398,7 +398,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  /** Opens the patient's work on another screen: the patient and the stay travel in memory, the address carries the screen only. */
  const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>
-  <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className={bb.bedsideChip}>{label}</PatientTaskLink>;
+  <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className="b s">{label}</PatientTaskLink>;
 
  // The chosen bed's detail opens in the detail panel over the board (full screen on a phone), never below the bed list.
  const [bedSheet,setBedSheet]=useState(false);
@@ -418,7 +418,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
   <DetailPanel open={bedSheet&&!!bed} onClose={()=>setBedSheet(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
    title={bed?t.bed+" "+bed.bed+(bed.room?" ("+bed.room+")":""):t.noBed}>
-  {bed&&<p className={styles.muted}>{stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):"")}</p>}
+  {bed&&<p className="fnote">{stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):"")}</p>}
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
@@ -427,46 +427,47 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     allergy={bedAllergy}
     lang={lang}
    />
-   <nav className={styles.actions} aria-label={t.openFor}>
+   <nav className="cx-row" aria-label={t.openFor}>
+    <Link className="b p" href={"/workforce/wards/views/record?patient="+encodeURIComponent(bed.patientId)+"&bed="+encodeURIComponent(bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
     {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
     {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
     {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
-    <CareChartLink patient={bed.patientId} encounter={bed.encounterId} lang={lang} className={bb.bedsideChip}/>
+    <CareChartLink patient={bed.patientId} encounter={bed.encounterId} lang={lang} className="b s"/>
     {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-    {bed.encounterId&&<button type="button" className={bb.bedsideChip} onClick={()=>{
+    {bed.encounterId&&<button type="button" className="b s" onClick={()=>{
      setF(s=>({...s,patient:bed.patientId!,encounter:bed.encounterId!}));
      setNotice(t.transferReady);setBedSheet(false);
     }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
-    {screen==="M04-S04"&&bed.assignmentId&&<button type="button" className={bb.bedsideChip} aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>}
+    {screen==="M04-S04"&&bed.assignmentId&&<button type="button" className="b s" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>}
    </nav>
-   {bed.clearance&&<div className={bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
+   {bed.clearance&&<div className={"cx-note "+(bed.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {bed.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
      <strong>{t.folioBalance}: {money(bed.clearance.netPayableMinor,bed.clearance.currency,lang,currencyName)}</strong>
      <span>({t.wipShort}: {money(bed.clearance.unbilledWipMinor,bed.clearance.currency,lang,currencyName)})</span>
      <span>· {bed.clearance.cleared?t.cleared:t.balanceDue}</span>
     </div>
-    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className={bb.bedsideChip}>
+    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className="b s">
      <Wallet size={14} aria-hidden="true"/>{t.openFolio}
     </Link>
    </div>}
   </>}
-  {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className={styles.actions}><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button></div>}
-  {bed&&chosenBedMeta&&<div className={bb.inspectorBox}>
-   <div className={bb.inspectorHead}>
-    <span>{t.bedPrep} · {bed.bed}</span>
-    {chosenBedMeta.evs!=="CLEAN"&&!bed.assignmentId&&<button type="button" className={bb.bedsideChip} onClick={()=>void setMeta(bed,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button>}
+  {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className="cx-row"><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button></div>}
+  {bed&&chosenBedMeta&&<section className="cx-card" data-bed-prep="">
+   <div className="cx-row between">
+    <b className="cx-title">{t.bedPrep} · {bed.bed}</b>
+    {chosenBedMeta.evs!=="CLEAN"&&!bed.assignmentId&&<button type="button" className="b s" onClick={()=>void setMeta(bed,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button>}
    </div>
-   <div className={bb.metaControls}>
+   <div className={"cx-fields "+bb.bedsideFields}>
     <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
-     <select aria-label={`${bed.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={chosenBedMeta.evs} onChange={e=>void setMeta(bed,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
+     <select className="in" aria-label={`${bed.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={chosenBedMeta.evs} onChange={e=>void setMeta(bed,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
       <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
       <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
       <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
      </select>
     </label>
     <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
-     <select aria-label={`${bed.bed} ${lang==="fr"?"Isolement":"Isolation"}`} value={chosenBedMeta.iso} onChange={e=>void setMeta(bed,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
+     <select className="in" aria-label={`${bed.bed} ${lang==="fr"?"Isolement":"Isolation"}`} value={chosenBedMeta.iso} onChange={e=>void setMeta(bed,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})}>
       <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
       <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
       <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
@@ -474,21 +475,21 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      </select>
     </label>
     <label><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
-     <select aria-label={`${bed.bed} ${lang==="fr"?"Cohorte":"Cohort"}`} value={chosenBedMeta.cohort} onChange={e=>void setMeta(bed,{cohort:e.target.value as "ANY"|"F"|"M"})}>
+     <select className="in" aria-label={`${bed.bed} ${lang==="fr"?"Cohorte":"Cohort"}`} value={chosenBedMeta.cohort} onChange={e=>void setMeta(bed,{cohort:e.target.value as "ANY"|"F"|"M"})}>
       <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
      </select>
     </label>
     <label><span>{lang==="fr"?"Acuité":"Acuity"}</span>
-     <select aria-label={`${bed.bed} ${lang==="fr"?"Acuité":"Acuity"}`} value={chosenBedMeta.acuity} onChange={e=>void setMeta(bed,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
+     <select className="in" aria-label={`${bed.bed} ${lang==="fr"?"Acuité":"Acuity"}`} value={chosenBedMeta.acuity} onChange={e=>void setMeta(bed,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})}>
       <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
      </select>
     </label>
-   </div>
-   {bed.patientId&&<label className={bb.dischargeRow}>
+   {bed.patientId&&<label>
     <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
-    <input type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
+    <input className="in" type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
    </label>}
-  </div>}
+   </div>
+  </section>}
   </DetailPanel>
  </>;
 
@@ -501,6 +502,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   const wardDrawnTitle=fixedWard&&activeWard?wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name):current[lang];
   const viewChips=[{key:"table",label:t.table},{key:"grid",label:t.floorplan},...(screen==="M04-S04"?[{key:"rounds",label:t.roundsTab+(overdueRoundsCount>0?" ("+overdueRoundsCount+")":"")}]:[])];
   const bedLinks=(b:Bed)=>b.patientId?<div className="cx-row">
+   <Link className="button-primary b" href={"/workforce/wards/views/record?patient="+encodeURIComponent(b.patientId)+"&bed="+encodeURIComponent(b.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
    {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
    {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
    {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
@@ -586,7 +588,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   return <div lang={lang} data-screen-id={screen}>
   {drawnBoard}
   <section className={styles.root+" "+drawnStyles.page}>
-  {ward&&bedView==="rounds"&&activeWard&&<div className={styles.panel}><WardRoundsPanel
+  {ward&&bedView==="rounds"&&activeWard&&<div className="cx-card"><WardRoundsPanel
     wardId={activeWard.wardId}
     wardLabel={wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}
     beds={beds}
@@ -603,15 +605,15 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     <ChartCard title={t.checksChart}><NotYet lang={lang}/></ChartCard>
    </ChartGrid>
   </div>}
-  {screen==="M04-S04"&&<div className={styles.panel}>
+  {screen==="M04-S04"&&<div className="cx-card">
    {chosenBed}
    <DetailPanel open={bedForm==="assign"} onClose={()=>setBedForm("")} title={t.assignBed} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
    <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
-   {notice&&<p className={styles.notice}>{notice}</p>}
+   {notice&&<p className="fnote" role="status">{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){assign();return;}void sure(t.assign).then(ok=>{if(ok)assign();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.assign} columns={2}>{stayPickers("bb")}</FormSection>
-    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
      <button className={act.secondary} type="button" disabled={busy||Boolean(assignWhy)} aria-describedby="bb-reserve-hint" onClick={()=>void sure(t.reserve).then(ok=>{if(ok)void reserve();})}><BedSingle aria-hidden="true"/>{t.reserve}</button></div>
     <p id="bb-reserve-hint" className={bb.roundsSub}>{t.reserveHint}</p>
     {assignWhy&&<small id="bb-assign-why">{assignWhy}</small>}
@@ -619,27 +621,27 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    </DetailPanel>
    <DetailPanel open={bedForm==="release"} onClose={()=>setBedForm("")} title={t.releaseBed} closeLabel={lang==="fr"?"Fermer":"Close"}>
    <p role="status">{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
-   {notice&&<p className={styles.notice}>{notice}</p>}
+   {notice&&<p className="fnote" role="status">{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();release();}}>
     <FormSection legend={t.release} columns={2}>
      <Field label={t.reason} lang={lang} required><select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     </FormSection>
-    <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy||!bed?.assignmentId} aria-describedby={bed?.assignmentId?undefined:"bb-release-why"}><LogOut aria-hidden="true"/>{t.release}</button></div>
+    <div className="cx-row"><button className={act.secondary+" button"} type="submit" disabled={busy||!bed?.assignmentId} aria-describedby={bed?.assignmentId?undefined:"bb-release-why"}><LogOut aria-hidden="true"/>{t.release}</button></div>
     {!bed?.assignmentId&&<small id="bb-release-why">{t.needOccupied}</small>}
-    {clearanceBlocked&&<div className={bb.clearanceAlert} role="alert">
+    {clearanceBlocked&&<div className={"cx-note urg "+bb.clearanceAlert} role="alert">
      <strong>{t.clearanceBlocked}</strong>
-     <div className={styles.actions}>
-      {bed?.patientId&&<Link className={bb.bedsideChip} href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
+     <div className="cx-row">
+      {bed?.patientId&&<Link className="b s" href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
       <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{const intent=["override",clearanceBlocked.route,JSON.stringify(clearanceBlocked.body)].join("|");void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:commandFor(intent),forceEmergencyOverride:true},intent);}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
      </div>
     </div>}
    </form>
    </DetailPanel>
    <h3>{t.serviceTitle}</h3>
-   <div className={styles.actions}><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="IN_SERVICE"||!!bed.assignmentId} onClick={()=>service(false)}><Ban aria-hidden="true"/>{t.takeOut}</button><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="OUT_OF_SERVICE"} onClick={()=>service(true)}><Check aria-hidden="true"/>{t.putIn}</button></div>
+   <div className="cx-row"><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="IN_SERVICE"||!!bed.assignmentId} onClick={()=>service(false)}><Ban aria-hidden="true"/>{t.takeOut}</button><button className={act.secondary+" button"} type="button" disabled={busy||!bed||bed.status!=="OUT_OF_SERVICE"} onClick={()=>service(true)}><Check aria-hidden="true"/>{t.putIn}</button></div>
   </div>}
 
-  {screen==="M04-S05"&&<div className={styles.panel}>
+  {screen==="M04-S05"&&<div className="cx-card">
    {chosenBed}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(transferWhy){transfer();return;}void sure(t.transfer).then(ok=>{if(ok)transfer();});}}>
     <RequiredNote lang={lang}/>
@@ -647,7 +649,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      {stayPickers("tc")}
      <Field label={t.transferReason} lang={lang} required><select id="tc-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}>{(["BED_CHANGE","TRANSFERRED"] as const).map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     </FormSection>
-    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(transferWhy)} aria-describedby={transferWhy?"tc-why":undefined}><ArrowRightLeft aria-hidden="true"/>{t.transfer}</button><button className={act.secondary+" button"} type="button" disabled={busy||!uuid.test(f.encounter)} onClick={()=>void lookup()}><Search aria-hidden="true"/>{t.lookup}</button></div>
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(transferWhy)} aria-describedby={transferWhy?"tc-why":undefined}><ArrowRightLeft aria-hidden="true"/>{t.transfer}</button><button className={act.secondary+" button"} type="button" disabled={busy||!uuid.test(f.encounter)} onClick={()=>void lookup()}><Search aria-hidden="true"/>{t.lookup}</button></div>
     {transferWhy&&<small id="tc-why">{transferWhy}</small>}
    </form>
   </div>}

@@ -82,3 +82,6 @@
 @media(max-width:859px){.head{align-items:flex-start}.headText h1{font-size:20px}.search{width:100%}}
 @media(max-width:767px){.rowAction.rowAction.rowAction{height:auto;min-height:48px}.tab,.chips .tab.tab{height:auto;min-height:48px}.headAction.headAction.headAction{height:auto;min-height:48px}}
 @media(forced-colors:active){.head,.card,.stripTile,.tab{border-color:CanvasText}.tab.tab[aria-selected="true"]{border:2px solid Highlight}}
+
+/* The count strip is a list: the drawing's .tiles grid without list bullets. */
+.stripList{padding:0;list-style:none}

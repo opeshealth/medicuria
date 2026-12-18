@@ -10,7 +10,7 @@ import {PrintPreview} from "./PrintPreview";
 import type {PrintedDoc} from "./PrintPreview";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useBillingFlow,useLoad,When} from "./ui";
 import {journalItems, netOnAccount, toJournalEntry} from "../../lib/billing-and-cashier/journal";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {DBars,DCard,DGrid,DList,DShortcuts,StatePill,useMinor,type Point} from "./DrawnKit";
 
 /** A row as the billing service returns it: the fields this screen reads, by name. Any other field stays unknown until it is checked. */
@@ -213,7 +213,7 @@ const EXPENSE_CATEGORIES = [
 const isoDateOffset = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
 export function ExpensesReconciliationScreen() {
-  const {lang, digits} = useBilling();
+  const {lang, digits, currencyName: currencyNameOf} = useBilling();
   const flow = useBillingFlow();
   const tx = L[lang];
   const [view, setView] = useState<SubView>("aging");
@@ -289,6 +289,8 @@ export function ExpensesReconciliationScreen() {
   const facilityProfile = useFacilityProfile();
   const currency = String(aging.data?.currency ?? expenses.data?.currency ?? facilityProfile.values.defaultCurrency ?? "");
   const dec = decimalsFor(digits, currency) ?? 0;
+  // Labels show the hospital's display name for the currency (M19 currency_display_names), never a typed code.
+  const currencyName = currencyNameOf(currency);
   const netAmt = useAmount(netStr, currency);
   const taxAmt = useAmount(taxStr, currency);
   const stmtAmt = useAmount(stmtStr, currency);
@@ -459,7 +461,7 @@ export function ExpensesReconciliationScreen() {
                 <Field id="exp-desc" label={tx.description}>
                   <input id="exp-desc" className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} required />
                 </Field>
-                <AmountField id="exp-net" label={`${tx.netHt} (${currency})`} value={netStr} onChange={setNetStr} amount={netAmt} />
+                <AmountField id="exp-net" label={`${tx.netHt} (${currencyName})`} value={netStr} onChange={setNetStr} amount={netAmt} />
                 <Field id="exp-vatmode" label={tx.vatMode}>
                   <select id="exp-vatmode" className={styles.input} value={vatMode} onChange={(e) => setVatMode(e.target.value as "TVA_1925" | "EXO" | "MANUAL")}>
                     <option value="TVA_1925">{tx.vatAuto}</option>
@@ -468,7 +470,7 @@ export function ExpensesReconciliationScreen() {
                   </select>
                 </Field>
                 <div className={styles.stack}>
-                  <AmountField id="exp-tax" label={`${tx.taxTva} (${currency})`} value={taxStr} onChange={(v) => {setVatMode("MANUAL"); setTaxStr(v);}} amount={taxAmt} />
+                  <AmountField id="exp-tax" label={`${tx.taxTva} (${currencyName})`} value={taxStr} onChange={(v) => {setVatMode("MANUAL"); setTaxStr(v);}} amount={taxAmt} />
                   <button
                     type="button"
                     className={`${styles.btn} ${styles.btnSecondary}`}
@@ -691,7 +693,7 @@ export function ExpensesReconciliationScreen() {
                 <Field id="rec-per" label={tx.periodLabel}>
                   <input id="rec-per" className={styles.input} value={recPeriod} onChange={(e) => setRecPeriod(e.target.value)} required />
                 </Field>
-                <AmountField id="rec-bal" label={`${tx.stmtEnd} (${currency})`} value={stmtStr} onChange={setStmtStr} amount={stmtAmt} />
+                <AmountField id="rec-bal" label={`${tx.stmtEnd} (${currencyName})`} value={stmtStr} onChange={setStmtStr} amount={stmtAmt} />
                 <div className={styles.row}>
                   <button type="submit" className={styles.btn} disabled={busy || !recAccount || stmtAmt.minor === null}>
                     <Plus aria-hidden="true" />

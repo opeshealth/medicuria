@@ -5162,6 +5162,30 @@
   "state": "working"
  },
  {
+  "key": "m29.facilityProfile.openingHours",
+  "module": "M29",
+  "labelEn": "Opening hours on prints",
+  "labelFr": "Heures d'ouverture sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): the opening hours line (clock icon, for example 'Open 24 hours') is printed in the contact block of every document, filled from the administration settings and never typed on a document. Industry default is empty (nothing printed) until the hospital enters its own hours at installation; administrators can change it. Saved with the facility profile (M29).",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.openingHours"
+  },
+  "max": 120,
+  "state": "working"
+ },
+ {
   "key": "m30.governance.approvalMaxDays",
   "module": "M30",
   "labelEn": "Longest review validity (days)",
@@ -6184,6 +6208,31 @@
    "read": ""
   },
   "state": "working"
+ },
+ {
+  "key": "mobile.pausedForm.ttlHours",
+  "module": "M38",
+  "labelEn": "Hours a paused form is kept on a staff phone before it is erased",
+  "labelFr": "Heures de conservation d'un formulaire en pause sur le téléphone du personnel avant son effacement",
+  "type": "integer",
+  "default": 12,
+  "min": 1,
+  "max": 72,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "GET /api/v1/offline/facility-settings",
+  "writeApi": "",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "next_pause",
+  "basis": "Staff phone drawing 22 (HANDOVER \"Paused form\"): a paused form is encrypted on the device, cleared at sign-out and expires on its own. Industry default 12 hours, one shift, so typed patient data does not outlive the shift.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "The staff phone uses the default 12 hours. The offline service does not store this key yet and the phone app has no general settings read; an administrator cannot change it until both exist.",
+  "gapFr": "Le téléphone du personnel utilise la valeur par défaut de 12 heures. Le service hors ligne n'enregistre pas encore cette clé et l'application n'a pas de lecture générale des paramètres ; un administrateur ne pourra la modifier qu'une fois les deux en place.",
+  "web": {
+   "read": ""
+  }
  },
  {
   "key": "device_stale_minutes",

@@ -5,7 +5,7 @@
 import type {FieldSpec,L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 
-export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag";
+export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify";
 const opt=(l:L,xs:string[]):[string,string][]=>xs.map(x=>[x,w14(l,x)]);
 export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fields:FieldSpec[]}{
  const w=(s:string)=>w14(l,s);
@@ -35,6 +35,13 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
    {name:"date",label:w("Birth date"),type:"date",required:true},{name:"time",label:w("Time"),type:"time",required:true},
    {name:"sex",label:w("Sex"),type:"select",required:true,options:[["F",w("Female")],["M",w("Male")]]},{name:"weight",label:w("Weight (g)"),type:"number",required:true},
    {name:"baby",label:w("Baby name"),type:"text"},{name:"babyRecord",label:w("Baby record number"),type:"text"}]};
+  case "labstart":return {title:w("Admit in labour"),ok:w("Save"),fields:[
+   {name:"bed",label:w("Bed"),required:true},
+   {name:"membranes",label:w("Membranes"),type:"select",required:true,options:opt(l,["Intact","Ruptured, clear","Ruptured, meconium"])}]};
+  case "pncheck":return {title:w("Check after birth"),ok:w("Save"),fields:[
+   {name:"mother",label:w("Mother: pressure, bleeding, uterus"),type:"textarea",required:true},
+   {name:"baby",label:w("Baby: breathing, temperature, feeding"),type:"textarea",required:true}]};
+  case "notify":return {title:w("Record the birth notification"),ok:w("Save"),fields:[]};
   case "tag":return {title:w("Check mother and tag"),ok:w("Check mother and tag"),fields:[]};
  }
 }

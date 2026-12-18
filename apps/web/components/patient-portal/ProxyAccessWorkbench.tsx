@@ -17,13 +17,13 @@ import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
 import {DetailPanel} from "../ui/DetailPanel";
 import {Dw20} from "../drawn/Dw20";
 import {Head} from "./portal-kit";
-import {InstallerScreen,PortalSettingsScreen,installerWords,portalSettingsWords} from "./PortalAdminDrawn";
+import {InstallerScreen,PortalInvitationsScreen,PortalSettingsScreen,installerWords,invitationsWords,portalSettingsWords} from "./PortalAdminDrawn";
 
 type Locale="en"|"fr";
 type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
 type Tab="TODO"|"ACTIVE"|"ENDED"|"ALL";
 /** Care-team sections of the portal on this page; ACCESS is the family and carer access below. */
-type Section="ACCESS"|"INSTALLER"|"PORTAL"|DeskSection;
+type Section="ACCESS"|"INSTALLER"|"PORTAL"|"INVITES"|DeskSection;
 const dict={
  en:{
   intro:"Let one person see and manage the portal record of another, for example a parent for a child.",
@@ -87,6 +87,8 @@ export function ProxyAccessWorkbench(){
  const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
  const [offline,setOffline]=useState(false);
  const [section,setSection]=useState<Section>("ACCESS");
+ // The drawn menu item "Portal invitations" opens this screen with ?section=invitations.
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("section")==="invitations")setSection("INVITES");},[]);
  const shown=useRef(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.
@@ -172,7 +174,7 @@ export function ProxyAccessWorkbench(){
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <Dw20>
    <Head icon="users" title={screenLabel("M18-S07",lang)} sub={t.intro}/>
-   <div className="cx-chips bare" role="group" aria-label={t.sections}>{[{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"INSTALLER" as const,label:installerWords(lang).name},{key:"SETTINGS" as const,label:t.settings},{key:"PORTAL" as const,label:portalSettingsWords(lang).name}].map(tab=>
+   <div className="cx-chips bare" role="group" aria-label={t.sections}>{[{key:"INVITES" as const,label:invitationsWords(lang).name},{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"INSTALLER" as const,label:installerWords(lang).name},{key:"SETTINGS" as const,label:t.settings},{key:"PORTAL" as const,label:portalSettingsWords(lang).name}].map(tab=>
     <button key={tab.key} id={"m18-section-tab-"+tab.key} type="button" aria-pressed={section===tab.key} onClick={()=>{setSection(tab.key);setMessage(null);}}>{tab.label}</button>)}</div>
   </Dw20>
   <div className={styles.head}>
@@ -181,8 +183,9 @@ export function ProxyAccessWorkbench(){
    {section==="ACCESS"&&<Button icon={RefreshCw} onClick={()=>void refresh()} disabled={busy}>{t.refresh}</Button>}
   </div>
   {section==="INSTALLER"&&<InstallerScreen lang={lang}/>}
+  {section==="INVITES"&&<PortalInvitationsScreen lang={lang} onWorkflow={()=>{setSection("ACCOUNTS");setMessage(null);}}/>}
   {section==="PORTAL"&&<PortalSettingsScreen lang={lang}/>}
-  {section!=="ACCESS"&&section!=="INSTALLER"&&section!=="PORTAL"&&<TabPanel idPrefix="m18-section" tabKey={section} active>
+  {section!=="ACCESS"&&section!=="INSTALLER"&&section!=="PORTAL"&&section!=="INVITES"&&<TabPanel idPrefix="m18-section" tabKey={section} active>
    {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
    {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
    <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})} notice={message}/></div>

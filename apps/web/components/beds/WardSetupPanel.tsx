@@ -4,7 +4,6 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Field,FormSection} from "../dashboards/kit/Form";
 import {bff,newIntentKey} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
-import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 
@@ -106,12 +105,12 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  };
 
  if(!ward)return null;
- if(failed)return <p className={styles.muted} role="status">{t.unavailable}</p>;
- if(!view)return <p className={styles.muted} role="status">{t.loading}</p>;
+ if(failed)return <p className="fnote" role="status">{t.unavailable}</p>;
+ if(!view)return <p className="fnote" role="status">{t.loading}</p>;
  const shown=(v:string|null)=>v??t.notSet;
  return <div className={bb.grantsBlock} data-ward-setup>
   <h3 className={bb.subHeading}>{t.title}</h3>
-  <dl className={styles.muted} data-ward-setup-values>
+  <dl className="fnote" data-ward-setup-values>
    <div><dt>{t.number}</dt><dd>{shown(view.wardNumber)}</dd></div>
    <div><dt>{t.floor}</dt><dd>{shown(view.floor)}</dd></div>
    <div><dt>{t.wing}</dt><dd>{shown(view.wing)}</dd></div>
@@ -124,24 +123,24 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
     <Field label={t.floor} lang={lang}><input id="ws-floor" value={floor} maxLength={40} autoComplete="off" onChange={e=>setFloor(e.target.value)}/></Field>
     <Field label={t.wing} lang={lang}><input id="ws-wing" value={wing} maxLength={60} autoComplete="off" onChange={e=>setWing(e.target.value)}/></Field>
    </FormSection>
-   <div className={styles.actions}><button className={act.secondary+" button"} type="submit" disabled={busy}><PencilLine aria-hidden="true"/>{t.saveDetails}</button></div>
+   <div className="cx-row"><button className={act.secondary+" button"} type="submit" disabled={busy}><PencilLine aria-hidden="true"/>{t.saveDetails}</button></div>
   </form>}
 
   {pending&&<div data-round-frequency-pending>
    <p><Clock size={14} aria-hidden="true"/> {t.pending}: {t.proposedEvery.replace("{h}",String(pending.hours))} · {t.proposedAt} {showTime(pending.proposedAt)} · {pending.reason}</p>
-   <div className={styles.actions}>
+   <div className="cx-row">
     {view.canApprove&&<button className="button" type="button" disabled={busy} onClick={()=>void decide(pending.proposalId,"confirm")}><Check aria-hidden="true"/>{t.confirm}</button>}
     {(view.canPropose||view.canApprove)&&<button className={act.secondary+" button"} type="button" disabled={busy} onClick={()=>void decide(pending.proposalId,"withdraw")}><Undo2 aria-hidden="true"/>{t.withdraw}</button>}
    </div>
   </div>}
 
   {view.canPropose&&!pending&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose();}}>
-   <p className={styles.muted}>{t.twoPerson}</p>
+   <p className="fnote">{t.twoPerson}</p>
    <FormSection legend={t.frequency} columns={2}>
     <Field label={t.hours} lang={lang} required><input id="ws-hours" inputMode="numeric" value={hours} maxLength={2} autoComplete="off" onChange={e=>setHours(e.target.value)}/></Field>
     <Field label={t.reason} lang={lang} required><input id="ws-reason" value={reason} maxLength={500} autoComplete="off" onChange={e=>setReason(e.target.value)}/></Field>
    </FormSection>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"ws-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button></div>
+   <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"ws-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button></div>
    {proposeWhy&&<small id="ws-propose-why">{proposeWhy}</small>}
   </form>}
 

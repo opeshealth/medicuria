@@ -8,6 +8,8 @@ import {dictionaries} from "../../lib/billing-and-cashier/i18n";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {useBilling,useLoad} from "./ui";
+// Currency names shown in the charts come from the hospital setting (M19 currency_display_names), never the bare code.
+const useCn=()=>useBilling().currencyName;
 import {DBars,DCard,DGrid,DRing,NotBuilt,shortMinor,useMinor,type Point} from "./DrawnKit";
 
 type Row={[key:string]:unknown};
@@ -39,14 +41,14 @@ const group=(rows:Row[],key:(r:Row)=>string,val:(r:Row)=>number):Point[]=>[...ro
 
 /** Patient accounts: what is owed (not yet billed, billed and due) and the largest balances. */
 export function AccountsInsight(){
- const {w,digits}=useWords();const money=useMinor();
+ const {w,digits}=useWords();const money=useMinor();const cn=useCn();
  const debt=useLoad<{currency?:string;summary?:Row;items?:Row[]}>(s=>call("GET","worklists/patient-debt",{signal:s,query:{kind:"ALL",limit:200}}),[]);
  if(debt.loading||debt.failure)return null;
  const list=items(debt.data),sum=debt.data?.summary??{},cur=String(debt.data?.currency??mainCurrency(list));
  const owed:Point[]=([[w.notBilled,n(sum.totalWipMinor)],[w.billedDue,n(sum.totalBilledDueMinor)]] as Point[]).filter(p=>p[1]>0);
  const largest=group(list.filter(r=>String(r.currency??cur)===cur),r=>String(r.patientName??"—"),r=>n(r.netPayableMinor??r.outstandingDebtMinor)).slice(0,8);
  return <DGrid>
-  <DCard id="di-owed" title={w.balanceOwed} sub={cur}><DRing list={owed} label={w.balanceOwed} show={v=>money(v,cur)} short={shortMinor(owed.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cur}/></DCard>
+  <DCard id="di-owed" title={w.balanceOwed} sub={cn(cur)}><DRing list={owed} label={w.balanceOwed} show={v=>money(v,cur)} short={shortMinor(owed.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cn(cur)}/></DCard>
   <DCard id="di-largest" title={w.largest} sub={w.amount}><DBars list={largest} show={v=>money(v,cur)}/></DCard>
  </DGrid>;
 }
@@ -65,31 +67,31 @@ export function ChargesInsight(){
 }
 /** Invoices: count by state; what patients and insurers owe on them. */
 export function InvoicesInsight(){
- const {w,digits,label}=useWords();const money=useMinor();
+ const {w,digits,label}=useWords();const money=useMinor();const cn=useCn();
  const list=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{limit:200}}),[]);
  if(list.loading||list.failure)return null;
  const rows=items(list.data),cur=mainCurrency(rows),inCur=rows.filter(r=>r.currency===cur);
  const payer:Point[]=([[w.patients,inCur.reduce((s,r)=>s+n(r.patientDueMinor),0)],[w.insurers,inCur.reduce((s,r)=>s+n(r.insurerDueMinor),0)]] as Point[]).filter(p=>p[1]>0);
  return <DGrid>
   <DCard id="di-istate" title={w.invByState} sub={w.number}><DBars list={group(rows,r=>label(String(r.status)),()=>1)} show={v=>String(v)}/></DCard>
-  <DCard id="di-payer" title={w.byPayer} sub={w.share}><DRing list={payer} label={w.byPayer} show={v=>money(v,cur)} short={shortMinor(payer.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cur}/></DCard>
+  <DCard id="di-payer" title={w.byPayer} sub={w.share}><DRing list={payer} label={w.byPayer} show={v=>money(v,cur)} short={shortMinor(payer.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cn(cur)}/></DCard>
  </DGrid>;
 }
 /** Receipts: confirmed payments by way of paying; the service category is not on a payment yet. */
 export function ReceiptsInsight(){
- const {w,digits}=useWords();const money=useMinor();
+ const {w,digits}=useWords();const money=useMinor();const cn=useCn();
  const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[]);
  if(pays.loading||pays.failure)return null;
  const rows=items(pays.data),cur=mainCurrency(rows);
  const byTender=group(rows.filter(r=>r.currency===cur),r=>String(r.tenderCode??"—"),r=>n(r.amountMinor));
  return <DGrid>
-  <DCard id="di-tender" title={w.byTender} sub={cur}><DRing list={byTender} label={w.byTender} show={v=>money(v,cur)} short={shortMinor(byTender.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cur}/></DCard>
+  <DCard id="di-tender" title={w.byTender} sub={cn(cur)}><DRing list={byTender} label={w.byTender} show={v=>money(v,cur)} short={shortMinor(byTender.reduce((s,p)=>s+p[1],0),decimalsFor(digits,cur))} unit={cn(cur)}/></DCard>
   <DCard id="di-rcat" title={w.byCategory}><NotBuilt text={w.noCategory}/></DCard>
  </DGrid>;
 }
 /** Shifts: expected against counted cash, and the differences, for the last closed or submitted shifts. */
 export function ShiftInsight(){
- const {w}=useWords();const money=useMinor();
+ const {w}=useWords();const money=useMinor();const cn=useCn();
  const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s}),[]);
  if(shifts.loading||shifts.failure)return null;
  const rows=items(shifts.data).filter(r=>r.countedCashMinor!==null&&r.countedCashMinor!==undefined).slice(0,6),cur=mainCurrency(rows);
@@ -98,7 +100,7 @@ export function ShiftInsight(){
  const diffs:Point[]=rows.map(r=>[label(r),Math.abs(n(r.varianceMinor??n(r.countedCashMinor)-n(r.expectedCashMinor)))] as Point).filter(p=>p[1]>0);
  return <DGrid>
   <DCard id="di-exp" title={w.expectedCounted} sub={w.lastShifts}><DBars list={pairs} show={v=>money(v,cur)}/></DCard>
-  <DCard id="di-diff" title={w.differences} sub={cur}><DBars list={diffs} show={v=>money(v,cur)}/></DCard>
+  <DCard id="di-diff" title={w.differences} sub={cn(cur)}><DBars list={diffs} show={v=>money(v,cur)}/></DCard>
  </DGrid>;
 }
 /* total-cashier (13 Dec 2026, owner order): the old Price list charts were deleted; the drawn ones are in cx/PriceListPage.tsx. */

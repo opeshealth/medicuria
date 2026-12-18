@@ -292,3 +292,20 @@ gateattendant|operations||m37:inbox
 labtech|operations||m37:inbox
 pharmacist|operations||m37:inbox
 pharmacist|clinical||m22:request
+# Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).
+storesapprover|operations||m21:read
+storessupervisor|operations||m21:read
+occhealth|hr||m24:payroll_read
+occhealth|operations||m33:read
+payrollaccountant|hr||m24:staff_read
+payrolldirector|hr||m24:staff_read
+payrollstaff|hr||m24:staff_read,m24:payroll_read
+actingdirector|hr||m24:roster_read
+actingdirector|operations||m29:read,m23:read
+deputydirector|hr||m24:roster_read
+deputydirector|operations||m29:read,m23:read
+portalstaffphone|portal||m18:read
+portalstaffphone|clinical||patient:read
+selfcheckin|portal||m18:read
+selfcheckin|clinical||patient:read
+midwife|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request

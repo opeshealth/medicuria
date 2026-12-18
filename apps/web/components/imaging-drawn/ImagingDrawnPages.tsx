@@ -13,7 +13,7 @@
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartColumn,CheckCheck,CircleHelp,ClipboardCheck,DoorOpen,Droplet,Eye,FilePen,FilePlus,FileText,
- History,IdCard,Image as ImageIcon,Inbox,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench} from "lucide-react";
+ History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -27,9 +27,11 @@ import {carry} from "../imaging/ImagingWorkbench";
 import {useStaffNames,staffName} from "../notes/use-staff-names";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {ImagingShell} from "./ImagingShell";
+import stageCss from "./imaging-drawn.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
+import {FormDialog} from "../drawn-work/DrawnKit";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
 
@@ -647,7 +649,7 @@ function tariffLines(tariffs:TariffRead,lang:Lang,t:ImagingText):PrintLine[]{
 function TariffsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].tariffs;
  const {tariffs,load}=useTariffs();
- const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1);
+ const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[ask,setAsk]=useState<string|null>(null);
  const all=tariffs?.lines??null;const n=q.trim().toLowerCase();
  const shown=(all??[]).filter(l=>(tab==="all"||(tab==="with"&&l.minor!==null)||(tab==="without"&&l.minor===null))&&(!n||[l.sourceCode,l.chargeCode,l.name].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
@@ -662,9 +664,12 @@ function TariffsPage(){
     :tariffs.lines===null?<StateMessage kind="unavailable" lang={lang} message={t.refused+(tariffs.failure??"")} onRetry={()=>void load()}/>
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lang==="fr"?"Aucun tarif d'imagerie n'est encore relié aux examens.":"No imaging tariff is linked to an examination yet."}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((l,i)=>({key:l.chargeCode+"-"+i,cells:[
-      <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—","—"]}))}/>}
+      <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—",<button key="a" type="button" className="b s" aria-haspopup="dialog" onClick={()=>setAsk(l.name)}><MessageSquare aria-hidden="true"/>{lang==="fr"?"Demander un changement aux finances":"Ask finance for a change"}</button>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
+  {ask&&<FormDialog title={(lang==="fr"?"Demander aux finances un changement de prix":"Ask finance for a price change")+" · "+ask} ok={lang==="fr"?"Envoyer":"Send"} lang={lang} close={lang==="fr"?"Fermer":"Close"}
+   fields={[{name:"p",label:lang==="fr"?"Prix comptant proposé":"Proposed cash price",type:"number",required:true,min:0},{name:"why",label:lang==="fr"?"Motif":"Reason",type:"textarea",required:true}]}
+   notConnected={lang==="fr"?"aucun service ne transmet encore une demande de prix aux finances.":"no service sends a price request to finance yet."} onClose={()=>setAsk(null)}/>}
  </ImagingShell>;
 }
 function paymentLines(rows:PayRow[],lang:Lang,t:ImagingText,nameOf:(id:string)=>string):PrintLine[]{
@@ -1125,7 +1130,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
     :<><h2>{t.allClear}</h2><p>{t.nothingForYou}</p></>}</aside>
   </div>
   <div className={css.grid}>
-   <Card id="home-stage" icon={ChartColumn} title={t.byStage}>{orders?<Cols label={t.byStage} data={stages.map(s=>[STATUS[lang][s],orders.filter(o=>o.st===s).length])}/>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
+   <Card id="home-stage" icon={ChartColumn} title={t.byStage}>{orders?<div className={stageCss.stage}><Cols label={t.byStage} data={stages.map(s=>[STATUS[lang][s],orders.filter(o=>o.st===s).length])}/></div>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    <Card id="home-mod" icon={ChartColumn} title={t.ordersByModality}>{orders?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    <Card id="home-latest" icon={History} title={t.latest}>{lists.audit?<ul className={css.timeline}>{lists.audit.slice(0,5).map((a,i)=><li key={String(a.seq)+i}><b>{stateLabel(a.eventType,lang)}</b><small>{when(a.occurredAt)}{a.accessionNumber?" · "+a.accessionNumber:""}</small></li>)}</ul>:<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
   </div>

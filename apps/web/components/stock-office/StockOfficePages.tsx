@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,ArrowLeftRight,ArrowRight,ArrowRightLeft,BookOpen,Box,BriefcaseMedical,Calculator,CalendarClock,ChartColumn,CircleHelp,ClipboardCheck,Diff,FileBadge,FileOutput,
+import {CirclePlus,Activity,ArrowLeftRight,ArrowRight,ArrowRightLeft,BookOpen,Box,BriefcaseMedical,Calculator,CalendarClock,ChartColumn,CircleHelp,ClipboardCheck,Diff,FileBadge,FileOutput,
  FilePlus,FileSpreadsheet,GitCompare,HeartHandshake,History,Inbox,Layers,ListOrdered,Lock,LockKeyhole,MessageSquareWarning,OctagonAlert,PackageMinus,PiggyBank,Play,ReceiptText,
  Replace,RotateCcw,Route,Scale,ScanBarcode,Search,Settings,Shapes,ShoppingBasket,ShoppingCart,SlidersHorizontal,Store,Thermometer,Trash2,Truck,Undo2,Warehouse} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -17,6 +17,8 @@ import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-req
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,glassClass,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {StockFormBar} from "./StockDrawnForms";
+import {HOME_QUEUES,HomeQueue,RoleHomeFigures} from "./StockHomeQueues";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
@@ -41,7 +43,7 @@ const NOT_BUILT={en:"Not built yet: no service records this step.",fr:"Pas encor
 export function StockSpecRoute({page}:{page:StockSpecPage}){
  const lang=useLang();const existing=STOCK_EXISTING[page];
  const link=existing?<p className={css.line}><Link className={css.link} href={screenPath(existing)}>{(lang==="fr"?"Aujourd’hui, ce travail se fait sur : ":"Today this work is done on: ")+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>:null;
- return <StockShell><SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={link}/></StockShell>;
+ return <StockShell><SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={<>{link}<StockFormBar page={page} lang={lang}/><StockFormBar page={page} lang={lang} record/></>}/></StockShell>;
 }
 
 /** Drawn Scan page: one typed/scanned code against SKU or lot (M22 office barcode read). */
@@ -66,6 +68,7 @@ export function StockScan(){
      rows={rows.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
       <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
      </section>
+  <Card id="stock-scan-samples" title={fr?"Codes-barres":"Sample barcodes"}><Line>{fr?"Non connecté : la liste des codes-barres des articles n’est pas encore lue ici. Saisissez ou scannez un code ci-dessus.":"Not connected: the item barcode list is not read here yet. Type or scan a code above."}</Line></Card>
  </StockShell>;
 }
 
@@ -81,29 +84,29 @@ export function StockHelp(){
 }
 
 // ---------------- the role homes (My work) ----------------
-type HomeRole="storekeeper"|"procurement";
+type HomeRole="storekeeper"|"procurement"|"manager"|"auditor"|"requester";
 const HOME={
  en:{welcome:"Welcome back,",takeNext:"Take next request",find:"Find",resume:"Resume",resumeNone:"Nothing to resume yet: open a record first.",
-  storekeeper:"Storekeeper",procurement:"Procurement officer",record:"Record",state:"State",when:"When",who:"Who",what:"What",alerts:"Alerts",latest:"Latest activity",
-  kpis:{storekeeper:[["To pick","approved requests"],["To issue","picked"],["Deliveries due","purchase orders"],["Low stock","items"],["Expiring or expired","batches"]],
+  storekeeper:"Storekeeper",procurement:"Procurement officer",manager:"Stores manager",auditor:"Auditor / approver",requester:"Requester",record:"Record",state:"State",when:"When",who:"Who",what:"What",alerts:"Alerts",latest:"Latest activity",
+  kpis:{manager:[],auditor:[],requester:[],storekeeper:[["To pick","approved requests"],["To issue","picked"],["Deliveries due","purchase orders"],["Low stock","items"],["Expiring or expired","batches"]],
    procurement:[["To buy","low and not ordered"],["Orders open",""],["Invoices to match",""],["Budget left","all categories"]]},
-  tabs:{storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
-  cards:{storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
+  tabs:{manager:["Approval queue","Request queue","Inspection queue"],auditor:["Approval queue","Sign-off queue"],requester:["Request queue","Delivery queue","Top-up queue"],storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
+  cards:{manager:[],auditor:[],requester:[],storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
   nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital item out of stock: ${t}`},
  fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Rechercher",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
-  storekeeper:"Magasinier",procurement:"Responsable des achats",record:"Dossier",state:"État",when:"Quand",who:"Qui",what:"Objet",alerts:"Alertes",latest:"Activité récente",
-  kpis:{storekeeper:[["À préparer","demandes approuvées"],["À servir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmés ou bientôt","lots"]],
+  storekeeper:"Magasinier",procurement:"Responsable des achats",manager:"Responsable des magasins",auditor:"Auditeur / approbateur",requester:"Demandeur",record:"Dossier",state:"État",when:"Quand",who:"Qui",what:"Objet",alerts:"Alertes",latest:"Activité récente",
+  kpis:{manager:[],auditor:[],requester:[],storekeeper:[["À préparer","demandes approuvées"],["À servir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmés ou bientôt","lots"]],
    procurement:[["À acheter","bas et non commandés"],["Commandes ouvertes",""],["Factures à rapprocher",""],["Budget restant","toutes catégories"]]},
-  tabs:{storekeeper:["File des demandes","File de préparation","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
-  cards:{storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
+  tabs:{manager:["File d’approbation","File des demandes","File d’inspection"],auditor:["File d’approbation","File des visas"],requester:["File des demandes","File des livraisons","File de réapprovisionnement"],storekeeper:["File des demandes","File de préparation","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
+  cards:{manager:[],auditor:[],requester:[],storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
   nothing:"Rien en attente.",pick:"Préparer",issue:"Servir",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
 };
-const KPI_ICONS:Record<HomeRole,Icon[]>={storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
+const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 
-export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"}){
- const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":"storekeeper";const seal=useHomeSeal();
+export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"|"M22";profile?:string|null}){
+ const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":profile==="R29M"?"manager":profile==="R29A"?"auditor":profile==="R29D"?"requester":"storekeeper";const seal=useHomeSeal();
  const [rows,setRows]=useState<StockRequestSummary[]|null|undefined>(undefined);
  const load=useCallback(()=>{if(role!=="storekeeper")return;listRequests({scope:"queue"}).then(setRows,e=>{void failure(e);setRows(null);});},[role]);
  useEffect(load,[load]);
@@ -163,17 +166,20 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <div className={css.homeTop}>
    <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w[role]} · {today}</span></div>
-   {next?<Link className={cx("button-primary",css.big)} href={OFFICE_BASE+"/"+next.requestNo}><Play aria-hidden="true"/>{w.takeNext}</Link>
+   {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
+    :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stockHref("approval-queue")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
+    :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stockHref("reorder")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
+    :next?<Link className={cx("button-primary",css.big)} href={OFFICE_BASE+"/"+next.requestNo}><Play aria-hidden="true"/>{w.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={w.nothing}><Play aria-hidden="true"/>{w.takeNext}</button>}
    <Link className={cx("button-secondary",css.big)} href={stockHref("scan")}><Search aria-hidden="true"/>{w.find}</Link>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={w.resumeNone}><RotateCcw aria-hidden="true"/>{w.resume}</button>
   </div>
   {role==="storekeeper"&&extra.vitalOut&&extra.vitalOut.length>0&&<CriticalAlerts label={w.alerts}>{extra.vitalOut.slice(0,3).map(v=><CriticalAlert key={v.itemId} id={"vital-"+v.itemId} title={w.vitalOut(v.title)} href={stockHref("items")} actionLabel={w.open}/>)}</CriticalAlerts>}
-  <Kpis label={w[role]} items={kpis}/>
+  {role==="manager"||role==="auditor"||role==="requester"?<RoleHomeFigures role={role} lang={lang}/>:<Kpis label={w[role]} items={kpis}/>}
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>
     <Tabs label={w[role]} items={tabs} active={String(tab)} onChange={k=>setTab(+k)}/>
-    {list===undefined?<Empty>{w.missing+w.noList}</Empty>
+    {list===undefined?(HOME_QUEUES[role][tab]?<HomeQueue key={role+tab} q={HOME_QUEUES[role][tab]} lang={lang} caption={w.tabs[role][tab]}/>:<Empty>{w.missing+w.noList}</Empty>)
      :rows===null?<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty."} onRetry={load}/>
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>
      :list.length===0?<Empty>{w.nothing}</Empty>

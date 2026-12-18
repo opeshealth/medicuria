@@ -64,7 +64,7 @@ export function resolvePage(area:string,slug:string):{kind:"drawn";screen:Screen
 }
 
 /** The drawn role of a shell role profile (role-nav.json R51 to R55). A person whose profile is not one of the five is shown the programme lead's menu and the services decide. */
-const PROFILE_ROLE:Record<string,RoleId>={R51:"surv",R52:"clinician",R53:"coverage",R54:"finance",R55:"director"};
+const PROFILE_ROLE:Record<string,RoleId>={R51:"surv",R52:"clinician",R53:"coverage",R54:"finance",R55:"director",R55L:"lead",R51C:"community"};
 export function roleOfProfile(profile:string|null|undefined):{role:RoleId;known:boolean}{
  const r=profile?PROFILE_ROLE[profile]:undefined;
  return r?{role:r,known:true}:{role:"lead",known:false};

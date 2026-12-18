@@ -4,7 +4,7 @@ import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lu
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
 import {styles,useBilling,useBillingFlow} from "./ui";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 
 /** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
 type VerifyResult = {

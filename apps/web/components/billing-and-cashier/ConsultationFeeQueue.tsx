@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
 import {AlertTriangle,Banknote,Check,Info,RefreshCw,X} from "lucide-react";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {call,newKey} from "../../lib/billing-and-cashier/client";
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";

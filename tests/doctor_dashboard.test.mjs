@@ -183,9 +183,10 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
  assert.match(rows,/Co-sign/);
  const tab=key=>{const at=rows.indexOf('id="doctor-tab-'+key+'"');return at<0?"":rows.slice(at,rows.indexOf("</button>",at));};
- assert.match(tab("clinic"),/<span class="tabCount">1<\/span>/);assert.match(tab("theatre"),/<span class="tabCount">1<\/span>/);
- assert.ok(tab("orders"),"the orders tab is offered");assert.doesNotMatch(tab("orders"),/tabCount/,"an unread list never reads as zero");
- assert.match(tab("referrals"),/<span class="tabCount">0<\/span>/);assert.doesNotMatch(rows,/Nothing waiting/);
+ // 18 Dec: the drawn tabs (2-doctor.html tabsW) write the count as " (n)" after the label.
+ assert.match(tab("clinic"),/(?:<!-- -->)? \(1\)$/);assert.match(tab("theatre"),/(?:<!-- -->)? \(1\)$/);
+ assert.ok(tab("orders"),"the orders tab is offered");assert.doesNotMatch(tab("orders"),/\(\d+\)/,"an unread list never reads as zero");
+ assert.match(tab("referrals"),/(?:<!-- -->)? \(0\)$/);assert.doesNotMatch(rows,/Nothing waiting/);
  assert.doesNotMatch(rows,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
  const hrefs=[...(html+rows).matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
  // Rows open their canonical screen with the patient and encounter as context (opaque identifiers, no names); the path is canonical.
@@ -203,13 +204,13 @@ test("French render and persona ordering",()=>{
  const fr=render("fr"),frRows=lists("fr");
  assert.match(frRows,/Mes patients/);assert.match(frRows,/Allergie à haut risque/);assert.match(frRows,/Contre-signer/);assert.match(fr,/Bon retour,/);assert.match(fr,/1 résultat critique à lire/);assert.match(fr,/Lire le résultat/);
  // The patient lists are tabs of one card: the clinic list is a labelled tab with its count, its rows open with the tab.
- assert.match(frRows,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
+ assert.match(frRows,/id="doctor-tab-clinic"[^>]*aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Consultations du jour(?:<!-- -->)? \(1\)<\/button>/);
  assert.doesNotMatch(fr+frRows,/Needs attention|My patients|Nothing waiting|Welcome back|Follow-ups/);
  const surgeon=lists("en",fixture(),"M14");
- assert.match(surgeon,/role="tablist"[^>]*><button[^>]*id="doctor-tab-theatre" aria-selected="true"/,"surgeons see the theatre list first");
+ assert.match(surgeon,/role="tablist"[^>]*><button[^>]*id="doctor-tab-theatre"[^>]*aria-selected="true"/,"surgeons see the theatre list first");
  assert.ok(surgeon.indexOf('id="doctor-tab-theatre"')<surgeon.indexOf('id="doctor-tab-patients"'));
  assert.match(surgeon,/data-lead="theatre"/);assert.match(surgeon,/data-doctor-panel="theatre" data-phase="ready"/);assert.match(surgeon,/LAP-CHOLE/);assert.match(surgeon,/Readiness not confirmed/);
- assert.match(lists("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
+ assert.match(lists("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients"[^>]*aria-selected="true"/);
  // The work area's own actions follow the three large actions, at most three, none primary (Consult next patient is the primary).
  const surgeonActions=surgeon.slice(surgeon.indexOf("data-doctor-more-actions"),surgeon.indexOf("</ul>",surgeon.indexOf("data-doctor-more-actions")));
  assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first area action opens the theatre schedule");

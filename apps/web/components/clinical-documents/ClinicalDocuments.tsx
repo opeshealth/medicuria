@@ -27,6 +27,7 @@ import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import styles from "./clinical-documents.module.css";
 import more from "../dashboards/doctor/drawn-more.module.css";
+import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
@@ -291,7 +292,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const d=opened?.doc,note=opened?.note,data=d?.data??{};
  const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
- return <section className={styles.root} lang={lang} data-clinical-documents="">
+ // 18 Dec: inside drawing 2's wrapper (Dw2Page), so the head, tabs, cards and list tools take the drawing's own classes.
+ return <Dw2Page data-documents-drawn=""><section className={styles.root} lang={lang} data-clinical-documents="">
   <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
    <button type="button" className={styles.newButton} aria-expanded={createKind==="nursing"} onClick={()=>setCreateKind(k=>k==="nursing"?null:"nursing")} data-nurse-new-note="nursing"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}</span></button>
@@ -455,7 +457,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
     <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
    </div>}
   </DetailPanel>
- </section>;
+ </section></Dw2Page>;
 }
 
 /** New sick certificate / medical report (doctor kinds), as drawn: written through the visit note service the note editor

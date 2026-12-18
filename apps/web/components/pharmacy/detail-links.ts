@@ -32,3 +32,8 @@ export function batchHref(batchId:unknown):string|undefined{
  return validBatchRef(batchId)?screenPath("M13-S06")+"?batch="+batchId.toLowerCase():undefined;
 }
 export function interactionListHref():string{return screenPath("M13-S03")+"?view=interactions";}
+
+/** The supplier profile page of the drawing (opened from a medicine or batch), or undefined when the reference is not valid. */
+export function supplierHref(supplierRef:unknown):string|undefined{
+ return validMedicineRef(supplierRef)?screenPath("M22-S01")+"?supplier="+encodeURIComponent(supplierRef):undefined;
+}

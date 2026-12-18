@@ -50,3 +50,6 @@
  .root input[type=search],.root :global(.fsel) select,.root :global(.cx-bar) input{min-height:48px}
 }
 .root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
+/* An old screen under a drawn page keeps its page heading for screen readers only: the drawn heading above is the one visible page heading.
+   Its lead line goes with it. A record's own title (M37-S02 notification detail) stays visible. Actions in the same head row stay. */
+.classic h1:not([data-screen-id="M37-S02"]),.classic h1:not([data-screen-id="M37-S02"])+p{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}

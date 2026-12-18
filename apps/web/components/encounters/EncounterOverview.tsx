@@ -27,6 +27,7 @@ import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientCo
 import {FinishConsultationDialog,useOwnConsultations} from "./OwnConsultations";
 import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
+import {Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
 
 /**
  * The consultation workspace (sidebar "Consultations"). A patient opened from the queue or from a worklist row arrives
@@ -211,11 +212,11 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   }catch{setConfirmFinish(false);setFinish("refused");}
  },[ticketId,finish,router,forgetOwn,gateBlocked]);
  // An ended session always comes with the way back in: the sign-in page.
- const signIn=<a className="button-secondary" href="/login"><LogIn className="icon-md" aria-hidden="true"/>{f.signIn}</a>;
+ const signIn=<a className="sm" href="/login"><LogIn className="icon-md" aria-hidden="true"/>{f.signIn}</a>;
  // No patient open on the clinical workspace: the drawn Consultations page (own consultations, the queue, Continue), then the patient picker.
  const listing=seeded&&screen==="M05-S01"&&!uuid.test(visit.patient);
- const backToQueue=<Link href={QUEUE_HOME} className="button-secondary" prefetch={false}><ArrowLeft className="icon-md" aria-hidden="true"/>{f.back}</Link>;
- return <section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
+ const backToQueue=<Link href={QUEUE_HOME} className="sm" prefetch={false}><ArrowLeft className="icon-md" aria-hidden="true"/>{f.back}</Link>;
+ return <DrawnPage2 data-drawn-doctor="consultation"><section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
   {/* Opened with no patient: the drawn Consultations page (2-doctor.html) carries the page title; the chart keeps its own heading. */}
   <header className={workspace.stack}>{!listing&&<><h1>{screenLabel(screen,lang)}</h1>{!(screen==="M05-S01"&&chartReady)&&<p className="form-note">{t.intro}</p>}
    {screen==="M05-S01"&&!chartReady&&<div className={workspace.context}>{backToQueue}</div>}</>}
@@ -238,13 +239,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      {gate.tests>0?<p role="status">✓ {g.testsCount.replace("{n}",String(gate.tests))}</p>
      :<label><input type="checkbox" checked={gateNoTests} onChange={e=>setGateNoTests(e.target.checked)}/> {g.testsNone}</label>}
      <div className={workspace.context}>{gate.criticalOpen>0
-      ?<><p role="alert">{g.criticalBlocked}</p><PatientTaskLink screen="M11-S08" patient={visit.patient} encounter={visit.encounter} className="button-secondary"><FileText className="icon-md" aria-hidden="true"/>{g.openResults}</PatientTaskLink></>
+      ?<><p role="alert">{g.criticalBlocked}</p><PatientTaskLink screen="M11-S08" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{g.openResults}</PatientTaskLink></>
       :<p role="status">✓ {g.criticalOk}</p>}</div>
      {gateBlocked&&gate.tests===0&&gate.criticalOpen===0&&<p role="alert">{g.testsBlocked}</p>}
     </>}
     <div className={workspace.context}>
-     <button type="button" className="button-secondary" onClick={()=>setGateOpen(false)}>{g.cancelGate}</button>{" "}
-     <button type="button" className="button-primary" disabled={gateBlocked!==null||gate.phase!=="ready"} aria-describedby={gateBlocked?"cw-gate-why":undefined} onClick={()=>{setGateOpen(false);setConfirmFinish(true);}}><CheckCheck className="icon-md" aria-hidden="true"/>{g.continueBtn}</button>
+     <button type="button" className="sm" onClick={()=>setGateOpen(false)}>{g.cancelGate}</button>{" "}
+     <button type="button" className="sm p" disabled={gateBlocked!==null||gate.phase!=="ready"} aria-describedby={gateBlocked?"cw-gate-why":undefined} onClick={()=>{setGateOpen(false);setConfirmFinish(true);}}><CheckCheck className="icon-md" aria-hidden="true"/>{g.continueBtn}</button>
      {gateBlocked&&<span id="cw-gate-why" className="visually-hidden">{gateBlocked}</span>}
     </div>
    </section>}
@@ -258,10 +259,10 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {phase==="login"&&<StateMessage kind="login" message={t.login} action={signIn}/>}
    {phase==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
-   {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
+   {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="sm" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   </div>
   {chartReady&&<>
-   {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="button-secondary"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
+   {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
     visitStage={stage||undefined}
@@ -283,5 +284,5 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
       :<QueueTriageRecord key={"v"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang}/>}
     </section>}/>
   </>}
- </section>;
+ </section></DrawnPage2>;
 }

@@ -89,6 +89,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
 // "My performance" (reports) is hidden: every call on those screens ends in notYet()
 // (no Medicuria server function yet). Re-add them when a later batch wires the real calls. The duty toggle is hidden for the same reason.
 const COMMON: MenuItem[] = [
+  // Desk home of the staff phone drawing (22-staff-phone-app.html): every desk's drawn pages and forms.
+  item('desk', 'home', '/(staff)/desk', 'My desk', 'Mon poste'),
   item('alerts', 'bell', '/(staff)/alerts', 'Alerts', 'Alertes'),
   item('emergency', 'alert', '/(staff)/emergency', 'Emergency status', 'État d’urgence'),
   item('emergency-access', 'shield', '/(staff)/emergency-access', 'Emergency access', 'Accès d’urgence', [P.emergencyPatientAccess]),
@@ -127,7 +129,9 @@ export function staffMenu(role: StaffRole | null, permissions?: readonly string[
 /** Home screen after staff sign-in, by role: the first role screen the person may open, else Alerts. */
 export function staffHome(role: StaffRole | null, permissions?: readonly string[]): string {
   if (!role) return '/(staff)/sign-in';
-  return roleItems(role, permissions)[0]?.href ?? '/(staff)/alerts';
+  // Every staff role has a drawn desk (src/drawn/spec.ts DESK_FOR_ROLE): its home lists the role's screens.
+  void permissions;
+  return '/(staff)/desk';
 }
 
 /** Patient tabs; "Visits" opens appointments (book and see upcoming visits). */

@@ -44,5 +44,28 @@
    "valuePath": "values.authorisationNumber"
   },
   "max": 120
+ },
+ {
+  "key": "m29.facilityProfile.openingHours",
+  "module": "M29",
+  "labelEn": "Opening hours on prints",
+  "labelFr": "Heures d'ouverture sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): the opening hours line (clock icon, for example 'Open 24 hours') is printed in the contact block of every document, filled from the administration settings and never typed on a document. Industry default is empty (nothing printed) until the hospital enters its own hours at installation; administrators can change it. Saved with the facility profile (M29).",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.openingHours"
+  },
+  "max": 120
  }
 ]

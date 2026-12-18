@@ -1,0 +1,53 @@
+"use client";
+/**
+ * Drawing 8 (8-imaging.html) form markup for the imaging report screens kept in ImagingWorkbench.tsx (Report, Echography
+ * measurements and report, Verify, Change a verified report): `.cx-form` grid, `<label>` fields with " *", `.full` wide
+ * fields, `.note` lines, `.err` messages and a `.row` of `.b p` / `.b s` buttons. Same props as the old kit pieces, so
+ * every function of the workbench stays; only the drawn layout and classes change.
+ */
+import {useId,type ReactElement,type ReactNode} from "react";
+import type {Lang} from "../drawn-work/DrawnWork";
+
+export function DrawnField({label,required,hint,error,full,children}:{label:string;lang?:Lang;required?:boolean;hint?:string;error?:string|null;full?:boolean;wide?:boolean;children:ReactElement<Record<string,unknown>>}){
+ const own=useId();
+ const err=error?own+"-err":undefined;
+ return <label className={full?"full":undefined}>{label}{required?" *":""}{children}{hint&&<small>{hint}</small>}{error&&<span id={err} className="err" role="alert">{error}</span>}</label>;
+}
+export function DrawnCheck({id,label,checked,onChange}:{id?:string;label:string;lang?:Lang;checked:boolean;onChange:(v:boolean)=>void}){
+ return <label className="chk full"><input id={id} type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/> <span>{label}</span></label>;
+}
+/** A titled part of the drawn form: a full-width note line as heading, then its fields in the same grid. */
+export function DrawnSection({legend,note,children}:{legend:string;columns?:1|2|3;note?:ReactNode;children?:ReactNode}){
+ return <><p className="full note"><b>{legend}</b>{note?<> · {note}</>:null}</p>{children}</>;
+}
+export function DrawnActions({primary,icon,busy,disabled,secondary}:{primary:string;icon?:ReactNode;busy?:boolean;disabled?:boolean;secondary?:ReactNode}){
+ return <div className="row full">{secondary}<button type="submit" className="b p" disabled={disabled||busy} aria-busy={busy||undefined}>{icon}{primary}</button></div>;
+}
+
+/** The drawing's echography measurement groups (ECHO in 8-imaging.html): label and unit only, never its sample values. */
+const ECHO:Record<string,[string,string,string,string][]>={
+ Obstetric:[["Number of fetuses","Nombre de fœtus",""],["Presentation","Présentation",""],["Fetal heart rate","Fréquence cardiaque fœtale","bpm"],["Biparietal diameter","Diamètre bipariétal","mm"],["Head circumference","Périmètre crânien","mm"],["Abdominal circumference","Périmètre abdominal","mm"],["Femur length","Longueur fémorale","mm"],["Estimated gestational age","Âge gestationnel estimé","weeks"],["Estimated fetal weight","Poids fœtal estimé","g"],["Placenta position","Position du placenta",""],["Amniotic fluid index","Index de liquide amniotique","cm"]].map(([a,b,c])=>[a,b,c,c==="weeks"?"semaines":c]),
+ Abdominal:[["Liver span","Flèche hépatique","mm"],["Gallbladder wall","Paroi vésiculaire","mm"],["Common bile duct","Voie biliaire principale","mm"],["Right kidney length","Longueur du rein droit","mm"],["Left kidney length","Longueur du rein gauche","mm"],["Spleen length","Longueur de la rate","mm"],["Aorta diameter","Diamètre de l’aorte","mm"],["Free fluid","Épanchement libre",""]].map(([a,b,c])=>[a,b,c,c]),
+ "Cardiac echo":[["LV end-diastolic diameter","Diamètre télédiastolique du VG","mm"],["LV end-systolic diameter","Diamètre télésystolique du VG","mm"],["Ejection fraction","Fraction d’éjection","%"],["Septal thickness","Épaisseur septale","mm"],["Left atrium","Oreillette gauche","mm"],["TAPSE","TAPSE","mm"],["Aortic valve","Valve aortique",""],["Mitral valve","Valve mitrale",""],["Pericardium","Péricarde",""]].map(([a,b,c])=>[a,b,c,c]),
+ "Small parts":[["Right lobe / side","Lobe / côté droit","mm"],["Left lobe / side","Lobe / côté gauche","mm"],["Isthmus","Isthme","mm"],["Nodules counted","Nodules comptés",""],["Largest nodule","Plus gros nodule","mm"],["Vascularity","Vascularisation",""]].map(([a,b,c])=>[a,b,c,c]),
+ Doppler:[["Side examined","Côté examiné",""],["Common femoral vein","Veine fémorale commune",""],["Femoral vein","Veine fémorale",""],["Popliteal vein","Veine poplitée",""],["Calf veins","Veines du mollet",""],["Flow with augmentation","Flux à la manœuvre",""],["Reflux time","Temps de reflux","s"]].map(([a,b,c])=>[a,b,c,c]),
+};
+/** Which drawn group an examination belongs to, from its name (the drawing groups ultrasound examinations the same way). */
+export function echoGroup(modalityCode:string,procedure:string):string|null{
+ if(!/^(US|ULTRASOUND|ECHO)/i.test(modalityCode||"")&&!/ultrason|échograph|echograph|doppler|echo/i.test(procedure))return null;
+ const p=procedure.toLowerCase();
+ if(/doppler/.test(p))return "Doppler";
+ if(/cardi|echocard|heart|cœur/.test(p))return "Cardiac echo";
+ if(/obst|pregnan|fetal|grossesse|fœt|foet/.test(p))return "Obstetric";
+ if(/thyro|breast|sein|small parts|testic|scrot|neck|cou/.test(p))return "Small parts";
+ return "Abdominal";
+}
+/** Drawn "Echography measurements" block: the fields as drawn, empty, and not saved — the report service stores text only. */
+export function EchoMeasurements({group,lang}:{group:string;lang:Lang}){
+ const rows=ECHO[group];if(!rows)return null;
+ const fr=lang==="fr";
+ return <>
+  <p className="full note"><b>{fr?"Mesures échographiques":"Echography measurements"}</b> · {fr?"Non connecté : le service des comptes rendus n’enregistre pas encore les mesures une par une ; écrivez-les dans les constatations.":"Not connected: the report service does not store measurements one by one yet; write them in the findings."}</p>
+  {rows.map(([en,f,uen,ufr])=><label key={en}>{(fr?f:en)+((fr?ufr:uen)?" ("+(fr?ufr:uen)+")":"")}<input type="text" disabled readOnly aria-disabled="true" value=""/></label>)}
+ </>;
+}

@@ -7,6 +7,7 @@
  * Reads: notes to sign, results to review (lab critical, lab, imaging), the doctor's tasks and the consultation queue (average wait now). The
  * other figures and the period totals have no read: "—" with the reason. Export writes the figures shown to a CSV file.
  */
+import qr from "../../../encounters/qr-placeholder.module.css";
 import {useMemo,useRef,useState} from "react";
 import {printElement} from "../../../consultation/print-document";
 import {ArrowRight,BarChart3,ChartColumn,ClipboardList,Download,FileText,Hash,ListChecks,MousePointerClick,PieChart,Printer} from "lucide-react";
@@ -25,6 +26,11 @@ const pNotes=asList(NOTES.parse),pCrit=asResults(LAB_CRITICAL.parse),pLab=asResu
 const pTasks=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {tasks?:unknown}).tasks:null;return Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]:null;};
 type Period="today"|"week"|"month";
 type Section="report"|"figures"|"documents";
+/** The drawing's report types (TYPES in 2-doctor.html, 17 Dec 2026), in its order. "all" and "gen" are the full sheet; the others have no read yet. */
+const REPORT_TYPES=[["all","Consolidated report (everything)","Rapport consolidé (tout)"],["gen","General report","Rapport général"],["cons","Consultations","Consultations"],
+ ["rx","Prescriptions","Prescriptions"],["lab","Laboratory orders and results","Examens de laboratoire et résultats"],["img","Imaging","Imagerie"],["blood","Blood requests","Demandes de sang"],
+ ["ward","Inpatients","Patients hospitalisés"],["ref","Referrals and follow-ups","Références et suivis"],["safe","Safety and matters needing action","Sécurité et points à traiter"],["doc","Documents","Documents"]] as const;
+type ReportType=typeof REPORT_TYPES[number][0];
 const TEXT={
  en:{title:"My reports",line:"Your own clinical work. Money and other doctors' work are not shown.",print:"Print",export:"Export to spreadsheet",period:"Period",today:"Today",week:"This week",month:"This month",
   sections:"Report sections",overview:"Overview",patients:"Patients & waiting",orders:"Orders & results",notes:"Notes & referrals",documents:"Documents",figures:"Figures",seen:"Patients seen",signed:"Consultations signed",
@@ -61,6 +67,9 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const tasks=useJsonRead("/api/nursing/proxy/my-tasks?limit=100",pTasks);
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
  const sheetRef=useRef<HTMLDivElement>(null);
+ const [rtype,setRtype]=useState<ReportType>("all");
+ const typeName=(k:ReportType)=>{const x=REPORT_TYPES.find(r=>r[0]===k)!;return lang==="fr"?x[2]:x[1];};
+ const fullSheet=rtype==="all"||rtype==="gen";
  const [period,setPeriod]=useState<Period>("today"),[section,setSection]=useState<Section>("report"),[preview,setPreview]=useState(false);
  const resultsKnown=[crit.phase,lab.phase,img.phase].some(p=>p==="ready");
  const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
@@ -93,15 +102,21 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const sheet=<div ref={sheetRef} className={cx.sheet} data-report-sheet="">
   <h2 className={cx.sheetTitle}>{hospital.values.hospitalName??""}</h2>
   <h3>{t.report} · {t[period]} · {dayWords(facilityToday(),lang)}</h3>
-  <h4>{t.summary}</h4><p>{sentence}</p>
+  <h4>{typeName(rtype)}</h4>
+  {fullSheet?<><h4>{t.summary}</h4><p>{sentence}</p>
   <h4>{t.matters}</h4>
   {pending.length?<table className={cx.dl}><thead><tr><th scope="col">{t.work}</th><th scope="col">{t.number}</th><th scope="col">{t.owner}</th></tr></thead>
    <tbody>{pending.map(f=><tr key={f.key}><td>{f.work}</td><td>{f.n}</td><td>{t.you}</td></tr>)}</tbody></table>:<p>{t.noMatters}</p>}
   <h4>{t.figures}</h4>
   <table className={cx.dl}><thead><tr><th scope="col">{t.figure}</th><th scope="col">{t[period]}</th><th scope="col">{t.howCounted}</th></tr></thead>
    <tbody>{figures.map(([a,b])=><tr key={a}><th scope="row">{a}</th><td>{b??"—"}</td><td>{how(a)}</td></tr>)}</tbody></table>
+  </>:<p><span className={cx.why}>{lang==="fr"?"Non connecté : ce type de rapport n’a pas encore de lecture.":"Not connected: this report type has no read yet."}</span><span aria-hidden="true">—</span></p>}
   <h4>{t.limits}</h4><p>{t.limitsLine.replace("{list}",missing.join(", ")||"—")}{!today?" "+t.noPeriod:""}</p>
   <div className={cx.signs}><span>{t.signDoctor}</span><span>{t.signDirector}</span></div>
+  <div className={qr.qrRow} data-report-check="">
+   <span className={qr.qrCell}><span role="img" aria-label={lang==="fr"?"Code QR : non connecté":"QR code: not connected"} className={qr.qrBox}/><br/>
+    <span className={"g "+qr.qrLine}>{lang==="fr"?"Code de vérification":"Check code"}: — <span className={cx.why}>{lang==="fr"?"Non connecté : aucun service ne délivre encore de code de vérification de rapport.":"Not connected: no service issues a report check code yet."}</span></span></span>
+  </div>
  </div>;
  const documentsView=<Card icon={FileText} title={t.viewDocuments} id="rp-docs">
   <Table lang={lang} caption={t.viewDocuments} cols={[{icon:FileText,label:t.viewDocuments},{icon:Hash,label:t.docKind},{icon:MousePointerClick,label:t.action}]}>
@@ -111,6 +126,8 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  return <Page data-drawn-doctor="reports">
   <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview(true)}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
   <Tabs idPrefix="rpp" label={t.period} active={period} onChange={setPeriod} tabs={[{key:"today",label:t.today,icon:ChartColumn},{key:"week",label:t.week,icon:ChartColumn},{key:"month",label:t.month,icon:ChartColumn}]}/>
+  <label className={"f "+cx.fieldGap}>{lang==="fr"?"Type de rapport":"Report type"}
+   <select className="in" value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{lang==="fr"?x[2]:x[1]}</option>)}</select></label>
   {!today&&<p className={cx.g}>{t.noPeriod}</p>}
   <Tabs variant="screens" idPrefix="rp" label={t.views} active={section} onChange={setSection} tabs={[
    {key:"report",label:t.viewReport,icon:FileText},{key:"figures",label:t.viewFigures,icon:ChartColumn},{key:"documents",label:t.viewDocuments,icon:ClipboardList}]}/>

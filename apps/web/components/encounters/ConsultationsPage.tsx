@@ -10,7 +10,7 @@
  */
 import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {ArrowRight,BarChart3,CalendarDays,Clock,Eye,Hash,History,Hourglass,ListTree,MousePointerClick,PauseCircle,PieChart,Stethoscope,User,UserCheck,Users} from "lucide-react";
+import {ArrowRight,BarChart3,CalendarDays,Clock,Eye,Hash,History,Hourglass,ListTree,MousePointerClick,PauseCircle,Stethoscope,User,UserCheck,Users} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
@@ -22,7 +22,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
-import {CountRing,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
 import type {OwnPhase} from "./OwnConsultations";
 
 type Lang="en"|"fr";
@@ -76,6 +76,13 @@ const TEXT={
 } as const;
 /** The consultations menu's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
 export const CONSULTATION_SCREENS=Object.freeze(["M04-S02","M05-S02","M05-S04","M05-S05","M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03","M17-S01","M17-S02","M17-S03","M17-S04"]);
+
+/** The drawn groups of the closed "More screens" list (2-doctor.html mc-more). */
+export const CONSULTATION_GROUPS=Object.freeze([
+ {en:"Notes and visits",fr:"Notes et visites",ids:["M04-S02","M05-S02","M05-S04","M05-S05"]},
+ {en:"Specialty care",fr:"Soins spécialisés",ids:["M17-S01","M17-S02","M17-S03","M17-S04"]},
+ {en:"Diagnoses, vital signs and allergies",fr:"Diagnostics, constantes et allergies",ids:["M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03"]},
+]);
 
 export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date.now()}:{lang:Lang;own:OwnConsultation[]|null;ownPhase:OwnPhase;onResume:(e:OwnConsultation)=>void;queueHref:string;now?:number}){
  useFacilityProfile();
@@ -158,10 +165,10 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
    </table></div>}
    {historyIds.length>0&&<p className={drawnMore.none}>{t.historyNote}</p>}
   </DrawnCard>
-  <OtherScreens label={t.other} ids={CONSULTATION_SCREENS} lang={lang}/>
+  <OtherScreens label={t.other} ids={CONSULTATION_SCREENS} lang={lang} groups={CONSULTATION_GROUPS}/>
   <DrawnCharts label={t.charts}>
-   <DrawnChart icon={PieChart} title={t.today} data-chart="today">
-    {ownReady&&queueReady?<CountRing label={t.today} total={t.today} rows={[{key:"open",label:t.inProgress,value:mine.length,tone:"blue"},{key:"waiting",label:t.waiting,value:waiting.length,tone:"grey"}]}/>:null}
+   <DrawnChart icon={BarChart3} title={t.today} data-chart="today">
+    {ownReady&&queueReady?<CountRows label={t.today} rows={[{key:"open",label:t.inProgress,value:mine.length,tone:"blue"},{key:"waiting",label:t.waiting,value:waiting.length,tone:"grey"}]}/>:null}
     <NotConnected>{t.signedNotYet}</NotConnected>
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.diagnoses} data-chart="diagnoses"><NotConnected>{t.diagnosesNotYet}</NotConnected></DrawnChart>

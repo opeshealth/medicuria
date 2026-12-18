@@ -35,7 +35,10 @@ import {imagingPrintPath} from "../../lib/imaging/print";
 import {protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
-import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {ThIcon} from "../dashboards/doctor/DrawnPage";
+import {ImagingShell} from "../imaging-drawn/ImagingShell";
+import {DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup} from "../imaging-drawn/ReportKit";
+import {Card as DwCard,Head as DwHead} from "../drawn-work/DrawnWork";
 /** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
 const COL_ICON:Record<string,LucideIcon>={patient:User,exam:ScanLine,number:Hash,modality:LayoutDashboard,priority:CircleAlert,screening:ShieldCheck,state:ListChecks,action:MousePointerClick,time:Clock};
 const I={size:20,"aria-hidden":true};
@@ -184,6 +187,15 @@ let carried:{id:string;expires:number}|null=null;
 export const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
 const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
 const plainClick=(event:ReactMouseEvent)=>!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
+/** Drawing 8 status tabs (.tabs, button.on, "Label n"), keeping the tab roles and arrow keys that the tab panels rely on. */
+function ImTabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly {key:K;label:string;count?:number;icon?:LucideIcon}[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string}){
+ const refs=useRef<(HTMLButtonElement|null)[]>([]);
+ const move=(i:number)=>{const n=(i+tabs.length)%tabs.length,next=tabs[n];if(!next)return;onChange(next.key);refs.current[n]?.focus();};
+ return <div role="tablist" aria-label={label} className="tabs">{tabs.map((tab,index)=>{const selected=tab.key===active,Ic=tab.icon;
+  return <button key={tab.key} ref={el=>{refs.current[index]=el;}} type="button" role="tab" id={idPrefix+"-tab-"+tab.key} aria-selected={selected} aria-controls={idPrefix+"-panel-"+tab.key} tabIndex={selected?0:-1} className={selected?"on":undefined} onClick={()=>onChange(tab.key)}
+   onKeyDown={e=>{const k=e.key;if(k==="ArrowRight"||k==="ArrowLeft"||k==="Home"||k==="End"){e.preventDefault();move(k==="ArrowRight"?index+1:k==="ArrowLeft"?index-1:k==="Home"?0:tabs.length-1);}}}>
+   {Ic&&<Ic aria-hidden="true"/>}{tab.label}{tab.count!==undefined&&<> {tab.count}</>}</button>;})}</div>;
+}
 export function ImagingWorkbench({screen}:{screen:Screen}){
  // The menu opens the imaging settings at ?view=settings on the study screen (audit W5-10); there is no settings tab, so the page never repeats the sidebar.
  const address=useSearchParams();
@@ -455,26 +467,26 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {key:"priority",label:t.priority,render:r=>priorityBadge(r.priority)},
    {key:"screening",label:t.screening,render:r=>stateLabel(r.screeningState,lang)},
    {key:"state",label:t.state,render:r=>r.cancelledAt?<Badge>{t.cancelled}</Badge>:stateLabel(r.lifecycleState,lang)},
-   {key:"action",label:t.action,render:r=><div className={styles.actions}>{actionsFor(r)}<RecordLink href={recordPath("imagingRequest",r.requestId)} label={DETAIL_TEXT[lang].openRecord}/></div>}];
-  return <DrawnCard icon={ScanLine} title={caption} titleId={"im-list-h-"+screen}>
-   <div className={styles.drawnTools}>
-    <input id="im-search" className={drawn.search} type="search" value={search} autoComplete="off" placeholder={t.search} aria-label={t.search} onChange={e=>setSearch(e.target.value)}/>
-    <span className={drawn.count} aria-live="polite">{t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(found.length))}</span>
+   {key:"action",label:t.action,render:r=><div className={"row "+styles.actions}>{actionsFor(r)}<RecordLink href={recordPath("imagingRequest",r.requestId)} label={DETAIL_TEXT[lang].openRecord}/></div>}];
+  return <DwCard icon={ScanLine} title={caption} id={"im-list-h-"+screen} flush>
+   <div className="tools">
+    <input id="im-search" className={styles.find} type="search" value={search} autoComplete="off" placeholder={t.search} aria-label={t.search} onChange={e=>setSearch(e.target.value)}/>
+    <span className={styles.count} aria-live="polite">{t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(found.length))}</span>
    </div>
    {listedModalities.length>1&&<label className={styles.search} htmlFor="im-modality">{t.modalityFilter}<select id="im-modality" value={modalityFilter} onChange={e=>setModalityFilter(e.target.value)}><option value="">{t.allModalities}</option>{listedModalities.map(m=><option key={m} value={m}>{m}</option>)}</select></label>}
-   <DrawnTabs tabs={requestTabs.map(x=>({key:x.key,label:x.label,count:x.count,icon:x.key==="all"?LayoutDashboard:x.key==="results"?FileText:ListChecks}))} active={activeTab} onChange={setTab} label={caption} idPrefix="im-list"/>
+   <ImTabs tabs={requestTabs.map(x=>({key:x.key,label:x.label,count:x.count,icon:x.key==="all"?LayoutDashboard:x.key==="results"?FileText:ListChecks}))} active={activeTab} onChange={setTab} label={caption} idPrefix="im-list"/>
    {requestTabs.filter(x=>x.key!=="results"&&x.key!=="settings").map(x=><TabPanel key={x.key} idPrefix="im-list" tabKey={x.key} active={activeTab===x.key}>
     {!rows?<StateMessage {...unread("rows")}/>:!shown.length?<StateMessage kind="empty" message={needle?t.noMatch:t.nothingWaiting}/>:
-    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}><caption className="visually-hidden">{caption}</caption>
+    <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{caption}</caption>
      <thead><tr>{columns.map(col=><th key={col.key} scope="col"><ThIcon icon={COL_ICON[col.key]??ListChecks}/>{col.label}</th>)}</tr></thead>
      <tbody>{shown.map(r=><tr key={r.requestId} data-tone={r.priority==="STAT"&&!r.cancelledAt?"urgent":undefined}>{columns.map((col,i)=><td key={col.key} data-label={col.label} data-primary={i===0?"":undefined} data-action={col.key==="action"?"":undefined}>{col.render(r)}</td>)}</tr>)}</tbody>
     </table></div>}</TabPanel>)}
-  </DrawnCard>;
+  </DwCard>;
  };
  const banner=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string},allergy:ReturnType<typeof usePatientAllergyStatus>)=><PatientBanner name={who(r.patientId)} demographics={studyName(r)} allergy={allergy} lang={lang}/>;
  const activePatient=detail?.patientId??chosen?.patientId??(screen==="M12-S02"&&uuid.test(f.patient)?f.patient:null);
  const allergy=usePatientAllergyStatus(activePatient,lang);
- const requestFacts=detail&&<dl className={styles.facts}>
+ const requestFacts=detail&&<dl className="kv">
   <div><dt>{t.indication}</dt><dd>{detail.indication||"—"}</dd></div>
   <div><dt>{t.technique}</dt><dd>{detail.procedureDisplay} · {detail.modalityCode}{detail.contrastRequired!==undefined?" · "+t.contrast+": "+(detail.contrastRequired?t.yes:t.no):""}</dd></div>
   <div><dt>{t.priority}</dt><dd>{priorityBadge(detail.priority)}</dd></div>
@@ -483,7 +495,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {detail.acquisition&&<div><dt>{t.contrastGiven}</dt><dd>{detail.acquisition.contrastGiven==null?t.notAnswered:detail.acquisition.contrastGiven?[t.yes,detail.acquisition.contrastAgent,detail.acquisition.contrastVolumeMl&&detail.acquisition.contrastVolumeMl+" mL"].filter(Boolean).join(" · "):t.no}</dd></div>}
   {detail.acquisition&&<div><dt>{t.dose}</dt><dd>{[detail.acquisition.ctdiVolMgy&&t.ctdi+": "+detail.acquisition.ctdiVolMgy,detail.acquisition.dlpMgyCm&&t.dlp+": "+detail.acquisition.dlpMgyCm,detail.acquisition.dapGyCm2&&t.dap+": "+detail.acquisition.dapGyCm2,detail.acquisition.fluoroSeconds!=null&&t.fluoro+": "+detail.acquisition.fluoroSeconds].filter(Boolean).join(" · ")||t.notAnswered}</dd></div>}</dl>;
  const reportText=(r:Report)=><article key={r.versionId} className={styles.version}><h3>{t.version} {r.versionNo}<Badge tone={r.status==="VERIFIED"?"good":"info"}>{stateLabel(r.status,lang)}</Badge>{r.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}</Badge>}{r.criticalFinding&&criticalBadge}</h3>
-  <dl className={styles.facts}><div className={styles.wide}><dt>{t.comparison}</dt><dd>{r.comparison||"—"}</dd></div><div className={styles.wide}><dt>{t.findings}</dt><dd>{r.findings||"—"}</dd></div><div className={styles.wide}><dt>{t.impression}</dt><dd>{r.impression||"—"}</dd></div>
+  <dl className="kv"><div className={styles.wide}><dt>{t.comparison}</dt><dd>{r.comparison||"—"}</dd></div><div className={styles.wide}><dt>{t.findings}</dt><dd>{r.findings||"—"}</dd></div><div className={styles.wide}><dt>{t.impression}</dt><dd>{r.impression||"—"}</dd></div>
    <div><dt>{t.author}</dt><dd>{staff(r.authorId)}</dd></div>{r.verifiedBy&&<div><dt>{t.verifiedBy}</dt><dd>{staff(r.verifiedBy)}</dd></div>}
    {r.amendmentReasonCode&&<div><dt>{t.amendReason}</dt><dd>{reasonWords(r.amendmentReasonCode,lang)}</dd></div>}{r.returnReasonCode&&<div><dt>{t.returnReason}</dt><dd>{reasonWords(r.returnReasonCode,lang)}</dd></div>}</dl></article>;
  // Printing uses the hospital's catalogue form (P05, radiology report), only for a verified report; never a print of the workspace.
@@ -493,7 +505,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const pid=detail.patientId.toLowerCase(),eid=detail.encounterId&&uuid.test(detail.encounterId)?detail.encounterId.toLowerCase():"";
   const handoff=(event:ReactMouseEvent)=>{if(!plainClick(event))return;setPatientHandoff(pid);if(eid)setEncounterContext({patient:pid,encounter:eid});};
   const id=detail.requestId,imaged=["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState);
-  return <Panel title={t.next} headingLevel={3}><div className={styles.actions}>
+  return <Panel title={t.next} headingLevel={3}><div className={"row "+styles.actions}>
    {!screeningDone(detail)&&screen!=="M12-S02"&&stepLink("M12-S02",id,t.reviewScreening,<ClipboardCheck {...I}/>)}
    {screeningDone(detail)&&!imaged&&!detail.bookings.length&&stepLink("M12-S03",id,t.schedule,<CalendarPlus {...I}/>)}
    {screeningDone(detail)&&!imaged&&detail.bookings.length>0&&stepLink("M12-S04",id,t.recordAcquisition,<CheckCheck {...I}/>)}
@@ -518,14 +530,14 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const queueShown=(queue??[]).filter(v=>tab!=="critical"||v.criticalFinding).sort((a,b)=>Number(b.criticalFinding)-Number(a.criticalFinding));
  const resultRow=(v:ResultRow)=><li key={v.versionId}>
   <span>{v.criticalFinding&&criticalBadge}{who(v.patientId)} · {studyName(v)} · {t.version} {v.versionNo}{v.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}{v.amendmentReasonCode?": "+reasonWords(v.amendmentReasonCode,lang):""}</Badge>} · {v.verifiedAt?showTime(v.verifiedAt):"—"}</span>
-  <span className={styles.actions}><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>
+  <span className={"row "+styles.actions}><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>
   <button type="button" className={secondary} disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>void acknowledge(v)}><CheckCheck {...I}/>{t.acknowledge}</button></span></li>;
  const word=(key:string)=>(t as Record<string,string>)[key]??stateLabel(key.replace(/^(method|outcome)_/,""),lang);
  const alertRow=(a:AlertRow)=><li key={a.alertId} className={styles.alert} data-alert-id={a.alertId}>
   <span>{criticalBadge}{a.escalatedAt&&<Badge tone="warning">{t.alertEscalated}</Badge>}{a.recipientIsMe&&<Badge tone="info">{t.alertForYou}</Badge>}{who(a.patientId)} · {studyName(a)} · {t.alertRaised} {showTime(a.raisedAt)} · {t.alertDue} {showTime(a.dueAt)}
    {a.escalatedAt&&<> · {t.alertEscalatedTo} {stateLabel(a.escalateToRole,lang)}</>}</span>
   {!a.canAcknowledge&&<span className={styles.helper}>{t.alertNotYours}</span>}
-  <span className={styles.actions}>
+  <span className={"row "+styles.actions}>
    <button type="button" className={secondary} disabled={busy} onClick={()=>void open(a.requestId)}><FileText {...I}/>{t.openResult}</button>
    <button type="button" className={secondary} disabled={busy} aria-expanded={attemptFor===a.alertId} onClick={()=>{setAttemptFor(attemptFor===a.alertId?"":a.alertId);setAttempt({method:"",outcome:"",reached:""});}}><Clock {...I}/>{t.logAttempt}</button>
    {a.canAcknowledge&&<button type="button" className="button" disabled={busy} aria-expanded={ackFor===a.alertId} onClick={()=>{setAckFor(ackFor===a.alertId?"":a.alertId);setReadBack(false);setAckNote("");}}><ShieldCheck {...I}/>{t.ackAlert}</button>}</span>
@@ -542,8 +554,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <FormActions primary={t.ackAlert} icon={<ShieldCheck {...I}/>} primaryClassName="button" busy={busy}/></form>}
  </li>;
  const viewerLabels:Record<string,string>={accessionNumber:t.number,studyInstanceUid:t.study,numberOfSeries:t.series,numberOfInstances:t.instances,outcome:t.outcome};
- return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
-  <DrawnHead icon={ScanLine} title={screenLabel(screen,lang)} line={screen==="M12-S01"?t.drawnLine:undefined}
+ return <ImagingShell><section className={styles.root} lang={lang} data-real-screen-id={screen}>
+  <DwHead icon={ScanLine} title={screenLabel(screen,lang)} sub={screen==="M12-S01"?t.drawnLine:undefined}
    actions={<OutsideShell><label className={styles.lang} htmlFor="im-lang">{t.language}<select id="im-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>}/>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
@@ -571,9 +583,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
   {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
-   <form key={"book"+chosen.requestId} className="form-stack" noValidate onSubmit={submit(()=>book(chosen))}>
+   <form key={"book"+chosen.requestId} className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>book(chosen))}>
     <RequiredNote lang={lang}/>
-    {!screeningDone(chosen)&&<StateMessage kind="unavailable" message={serverMessage("screening_pending",lang)} action={<div className={styles.actions}>{stepLink("M12-S02",chosen.requestId,t.reviewScreening,<ClipboardCheck {...I}/>)}</div>}/>}
+    {!screeningDone(chosen)&&<StateMessage kind="unavailable" message={serverMessage("screening_pending",lang)} action={<div className={"row "+styles.actions}>{stepLink("M12-S02",chosen.requestId,t.reviewScreening,<ClipboardCheck {...I}/>)}</div>}/>}
     <FormSection legend={t.bookings} columns={2}>
      <Field label={t.day} lang={lang}><input id="im-day" type="date" value={f.day} onChange={e=>void loadSlots(e.target.value,chosen.patientId.toLowerCase())}/></Field>
      <Field label={t.slot} lang={lang} required error={need("book",uuid.test(f.appointment.trim()))}><select id="im-slot" value={slots?.some(x=>x.appointmentId===f.appointment)?f.appointment:""} disabled={!slots?.length} onChange={e=>set("appointment")(e.target.value)}><option value="">—</option>
@@ -584,14 +596,14 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <FormActions primary={t.book} icon={<CalendarPlus {...I}/>} busy={busy} disabled={!screeningDone(chosen)} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/>
     <FormSection legend={t.cancel}>
      {reasonField("im-rsn",t.reasonText,"cancel",false)}
-     <div className={styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>
+     <div className={"row "+styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>
     </FormSection></form></>,resetTarget,chosen)}
 
   {sheet(screen==="M12-S04"&&chosen&&<>{banner(chosen,allergy)}
-   <form key={chosen.requestId} className="form-stack" noValidate onSubmit={submit(()=>acquire(chosen))}>
+   <form key={chosen.requestId} className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>acquire(chosen))}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.acquisition} columns={2}>
-     <div className={styles.wide}><dl className={styles.facts}><div className={styles.wide}><dt>{t.study}</dt><dd><code>{chosen.worklistStudyUid||t.notAnswered}</code> <span className={styles.helper}>{t.studyNote}</span></dd></div>
+     <div className={styles.wide}><dl className="kv"><div className={styles.wide}><dt>{t.study}</dt><dd><code>{chosen.worklistStudyUid||t.notAnswered}</code> <span className={styles.helper}>{t.studyNote}</span></dd></div>
       <div><dt>{t.modality}</dt><dd>{acquiredModality||"—"}</dd></div></dl></div>
      <Field label={t.outcome} lang={lang} required><select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option value="COMPLETED">{stateLabel("COMPLETED",lang)}</option><option value="PARTIAL">{stateLabel("PARTIAL",lang)}</option></select></Field>
      <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} step={1} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
@@ -615,7 +627,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
 
   {screen==="M12-S02"&&<>
-   <form className="form-stack" noValidate onSubmit={submit(submitRequest)}>
+   <form className={"cx-form "+styles.form} noValidate onSubmit={submit(submitRequest)}>
     <RequiredNote lang={lang}/>
     {seeded&&<PatientContextBar idPrefix="im" lang={lang} patient={f.patient} encounter={f.encounter} lockVisit={false} disabled={busy}
      onChange={next=>{if(pending.current)return;setF(previous=>({...previous,patient:next.patient,encounter:next.encounter}));}}/>}
@@ -643,42 +655,43 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <Panel title={t.reviewTitle}>
     {!rows?<StateMessage {...unread("rows")}/>:!listed.length?<StateMessage kind="empty" message={t.nothingWaiting}/>:<ul className={styles.list}>{listed.map(r=><li key={r.requestId}><span>{priorityBadge(r.priority)}{who(r.patientId)} · {studyName(r)}</span>
      <button type="button" className={secondary} onClick={()=>void open(r.requestId)}><ClipboardCheck {...I}/>{t.reviewScreening}</button></li>)}</ul>}</Panel>
-   {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
+   {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
-     <h3>{t.screening}</h3><dl className={styles.facts}>{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
+     <h3>{t.screening}</h3><dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
     <FormSection legend={t.reviewTitle}>{reasonField("im-rc",t.reasonText,"review",true)}</FormSection>
     <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>,closeDetail,detail)}</>}
 
   {settingsView&&(settingsAllowed===null?<StateMessage kind="loading" message={t.loading}/>:settingsAllowed?<ImagingSettings lang={lang}/>:<StateMessage kind="denied" message={t.settingsDenied}/>)}
   {sheet(screen==="M12-S05"&&!settingsView&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} description={t.pacsNote} action={closeButton}>{requestFacts}
    {!detail.acquisition&&<StateMessage kind="empty" message={t.noImages}/>}
-   <div className={styles.actions}><button type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}><ExternalLink {...I}/>{t.launch}</button></div>
+   <div className={"row "+styles.actions}><button type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}><ExternalLink {...I}/>{t.launch}</button></div>
    {viewer&&<div role="status" aria-live="polite" className={styles.stack}>{!viewer.pacs.available&&<StateMessage kind="unavailable" message={t.pacsUnavailable+" "+serverMessage(viewer.pacs.reason,lang)}/>}
-    {viewer.pacs.available&&viewer.pacs.launchReference&&<p className={styles.actions}><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><ExternalLink {...I}/>{t.viewerReady}</a><span className={styles.helper}>{t.viewerShort}</span></p>}
-    <dl className={styles.facts}>{Object.entries(viewer.study).filter(([k])=>k in viewerLabels).map(([k,v])=><div key={k}><dt>{viewerLabels[k]}</dt><dd>{k==="outcome"?stateLabel(v,lang):String(v)}</dd></div>)}</dl></div>}
+    {viewer.pacs.available&&viewer.pacs.launchReference&&<p className={"row "+styles.actions}><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><ExternalLink {...I}/>{t.viewerReady}</a><span className={styles.helper}>{t.viewerShort}</span></p>}
+    <dl className="kv">{Object.entries(viewer.study).filter(([k])=>k in viewerLabels).map(([k,v])=><div key={k}><dt>{viewerLabels[k]}</dt><dd>{k==="outcome"?stateLabel(v,lang):String(v)}</dd></div>)}</dl></div>}
   </Panel>{nextSteps}</>,closeDetail,detail)}
 
-  {sheet(screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(submitDraft)}>
+  {sheet(screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
    <Panel title={studyName(detail)} description={open1?t.draftOpen+" "+open1.versionNo+" · "+t.author+": "+staff(open1.authorId):undefined} action={closeButton}>{requestFacts}</Panel>
-   <RequiredNote lang={lang}/>
-   {!!templates?.length&&<FormSection legend={t.template}><Field label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></Field></FormSection>}
-   <FormSection legend={t.comparison}><Field label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></Field></FormSection>
-   <FormSection legend={t.findings}><Field label={t.findings} lang={lang} required error={need("sign",!!f.findings.trim())}><textarea id="im-fi" rows={8} maxLength={20000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></Field></FormSection>
-   <FormSection legend={t.impression}><Field label={t.impression} lang={lang} required error={need("sign",!!f.impression.trim())}><textarea id="im-im" rows={4} maxLength={4000} value={f.impression} onChange={e=>set("impression")(e.target.value)}/></Field></FormSection>
-   <FormSection legend={t.criticalShort} note={t.criticalNote}>
-    <CheckField id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
-    {f.critical&&<Field label={t.criticalDef} lang={lang} error={need("report",reportValid())}><select id="im-cd" value={f.criticalDef} onChange={e=>set("criticalDef")(e.target.value)}><option value="">{t.none}</option>
+   <p className="full note">{lang==="fr"?"* Champ obligatoire":"* Required field"}</p>
+   {!!templates?.length&&<DrawnSection legend={t.template}><DrawnField label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></DrawnField></DrawnSection>}
+   <DrawnSection legend={t.comparison}><DrawnField full label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></DrawnField></DrawnSection>
+   {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang}/>:null;})()}
+   <DrawnSection legend={t.findings}><DrawnField full label={t.findings} lang={lang} required error={need("sign",!!f.findings.trim())}><textarea id="im-fi" rows={8} maxLength={20000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></DrawnField></DrawnSection>
+   <DrawnSection legend={t.impression}><DrawnField full label={t.impression} lang={lang} required error={need("sign",!!f.impression.trim())}><textarea id="im-im" rows={4} maxLength={4000} value={f.impression} onChange={e=>set("impression")(e.target.value)}/></DrawnField></DrawnSection>
+   <DrawnSection legend={t.criticalShort} note={t.criticalNote}>
+    <DrawnCheck id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
+    {f.critical&&<DrawnField label={t.criticalDef} lang={lang} error={need("report",reportValid())}><select id="im-cd" value={f.criticalDef} onChange={e=>set("criticalDef")(e.target.value)}><option value="">{t.none}</option>
      {f.criticalDef&&!definitions?.some(d=>d.configId===f.criticalDef)&&<option value={f.criticalDef}>{t.recorded}</option>}
-     {definitions?.map(d=><option key={d.configId} value={d.configId}>{configName(d)}</option>)}</select></Field>}
+     {definitions?.map(d=><option key={d.configId} value={d.configId}>{configName(d)}</option>)}</select></DrawnField>}
     {f.critical&&!definitions&&failures.definitions&&<StateMessage {...unread("definitions")}/>}
-   </FormSection>
-   {!open1&&detail.reports.some(r=>r.status==="VERIFIED")&&<FormSection legend={t.amend} columns={2}>
-    <Field label={t.amendOf} lang={lang}><select id="im-am" value={f.amends} onChange={e=>set("amends")(e.target.value)}><option value="">{t.none}</option>
-     {detail.reports.filter(r=>r.status==="VERIFIED").map(r=><option key={r.versionId} value={r.versionId}>{t.version} {r.versionNo}</option>)}</select></Field>
-    <Field label={t.amendReason} lang={lang} required={!!f.amends} hint={t.reasonHint} error={need("report",!f.amends||reason.test(amendCode))}><input id="im-ar" value={f.amendReason} maxLength={64} autoComplete="off" onChange={e=>set("amendReason")(e.target.value)}/></Field>
-   </FormSection>}
+   </DrawnSection>
+   {!open1&&detail.reports.some(r=>r.status==="VERIFIED")&&<DrawnSection legend={t.amend} columns={2}>
+    <DrawnField label={t.amendOf} lang={lang}><select id="im-am" value={f.amends} onChange={e=>set("amends")(e.target.value)}><option value="">{t.none}</option>
+     {detail.reports.filter(r=>r.status==="VERIFIED").map(r=><option key={r.versionId} value={r.versionId}>{t.version} {r.versionNo}</option>)}</select></DrawnField>
+    <DrawnField label={t.amendReason} lang={lang} required={!!f.amends} hint={t.reasonHint} error={need("report",!f.amends||reason.test(amendCode))}><input id="im-ar" value={f.amendReason} maxLength={64} autoComplete="off" onChange={e=>set("amendReason")(e.target.value)}/></DrawnField>
+   </DrawnSection>}
    {open1&&unsaved&&<p className="form-note" role="status">{t.saveFirst}</p>}
-   <FormActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||!open1||unsaved} secondary={<button type="button" className={secondary} disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>,closeDetail,detail)}
+   <DrawnActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||!open1||unsaved} secondary={<button type="button" className="b s" disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>,closeDetail,detail)}
 
   {screen==="M12-S07"&&<><Panel title={t.verifyList} description={t.sod}>
    <TabList tabs={[{key:"all",label:t.all,count:queue?.length??0},{key:"critical",label:t.criticalTab,count:(queue??[]).filter(v=>v.criticalFinding).length,urgent:true}]} active={tab==="critical"?"critical":"all"} onChange={setTab} label={t.verifyList} idPrefix="im-queue"/>
@@ -689,12 +702,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
       {key:"version",label:t.version,render:v=><>{v.versionNo}{v.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}</Badge>}{v.criticalFinding&&criticalBadge}</>},
       {key:"author",label:t.author,render:v=>staff(v.authorId)},{key:"submitted",label:t.submitted,render:v=>v.submittedAt?showTime(v.submittedAt):"—"},
       {key:"action",label:t.action,render:v=><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>}]}/></TabPanel></Panel>
-   {sheet(detail&&verifying&&<>{banner(detail,allergy)}<form className="form-stack" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
+   {sheet(detail&&verifying&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}{detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}</Panel>
-    <FormSection legend={t.returnReport}>{reasonField("im-vr",t.returnReason,"return",false)}
-     <div className={styles.actions}><button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button></div></FormSection>
-    <FormActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>,closeDetail,detail)}</>}
+    <DrawnSection legend={t.returnReport}>{reasonField("im-vr",t.returnReason,"return",false)}
+     <div className={"row "+styles.actions}><button type="button" className="b s" disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button></div></DrawnSection>
+    <DrawnActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>,closeDetail,detail)}</>}
   </fieldset>}
   {dialog}
- </section>;
+ </section></ImagingShell>;
 }

@@ -6,6 +6,7 @@
  * A step whose actor or time no service returns says "Not connected" with the reason; the check code and the public verification link
  * have no service yet and say so. Contract still to build: docs/drawings/contracts-needed/2-doctor.yaml. Nothing here is typed or invented.
  */
+import qr from "./qr-placeholder.module.css";
 import {Fragment,useMemo,useRef} from "react";
 import {ArrowLeft,CircleDashed,ClipboardCheck,FlaskConical,HeartPulse,Pill,Printer,ScanLine,ShieldCheck,Stethoscope,StickyNote} from "lucide-react";
 import {Dw2} from "../drawn/Dw2";
@@ -161,6 +162,9 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    </section>
    <section className={r.box} aria-label={t.verification}><h2><ShieldCheck aria-hidden="true"/>{t.verification}</h2>
     <dl className={r.dl}><dt>{t.checkCode}</dt><dd>{nc(t.noCode)}</dd><dt>{t.link}</dt><dd>{nc(t.noLink)}</dd></dl>
+    <div className={qr.qrRow} data-record-qr=""><span className={qr.qrCell}>
+     <span role="img" aria-label={t.link} className={qr.qrBox}/><br/>
+     <span className={"g "+qr.qrLine}>{nc(t.noLink)}</span></span></div>
    </section>
   </div>
  </div></Dw2>;

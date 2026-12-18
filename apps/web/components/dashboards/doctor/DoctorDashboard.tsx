@@ -11,7 +11,7 @@ import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,navigable,nextToAttend,queueCounts,resultsToReview,shortRef,acuityCounts,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
-import {CriticalAlert,CriticalAlerts,Badge,Panel,PanelAction,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {CriticalAlert,CriticalAlerts,Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -26,6 +26,7 @@ import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue,type QueueRead} from "../../triage/ConsultationQueue";
 import {Dw2} from "../../drawn/Dw2";
 import styles from "./doctor.module.css";
+import {Card as DrawnCard,Btn as DrawnBtn} from "./drawn/Kit";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
@@ -117,20 +118,22 @@ export function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,row
  const href=routes.get(screen),shown=expanded?rows:rows.slice(0,LIMITS.rows);
  const tableState=phase==="ready"&&rows.length===0&&filterActive
   ?{kind:"empty" as const,message:lang==="fr"?"Aucun élément ne correspond au filtre actif.":"No items match the active filter.",
-    action:onClearFilter?<button type="button" className={styles.expandBtn} onClick={onClearFilter}><X aria-hidden="true"/>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
+    action:onClearFilter?<button type="button" className="sm" onClick={onClearFilter}><X aria-hidden="true"/>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
   :stateOf(phase,t,<HomeRetry lang={lang} onRetry={onRetry}/>);
- return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
-  action={href?<PanelAction open href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
+ // 18 Dec: a drawing-2 list card (card() with the g4 title, "Open list" as its action, the hint in grey), same states and functions.
+ return <div id={"doctor-"+id} className={styles.drawnList} data-span={span}><DrawnCard icon={icon} title={title} id={"doctor-"+id+"-h"}
+  actions={href?<DrawnBtn icon={ArrowRight} href={href}>{t.openList}</DrawnBtn>:undefined}>
+  <p className="g">{hint}</p>
   <div data-doctor-panel={id} data-phase={phase}>
    {phase==="loading"?<HomeSkeleton lang={lang}/>:<WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={tableState}/>}
    {phase==="ready"&&(onToggleExpand&&(rows.length>LIMITS.rows||expanded)?<div className={styles.expandRow}>
-    <button type="button" className={styles.expandBtn} onClick={onToggleExpand} aria-expanded={expanded}>
+    <button type="button" className="sm" onClick={onToggleExpand} aria-expanded={expanded}>
      {expanded?<ChevronsDownUp aria-hidden="true"/>:<ChevronsUpDown aria-hidden="true"/>}{lang==="fr"?(expanded?`Réduire (${LIMITS.rows})`:`Tout afficher (${rows.length})`):(expanded?`Show top ${LIMITS.rows}`:`Show all (${rows.length})`)}
     </button>
     <More count={rows.length} shown={shown.length} t={t} screen={screen}/>
    </div>:<More count={rows.length} shown={shown.length} t={t} screen={screen}/>)}
   </div>
- </Panel>;
+ </DrawnCard></div>;
 }
 
 export const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight,allergy:TriangleAlert,intake:Siren,assess:Activity,reassess:RefreshCw,surgicalCase:Scissors,readiness:CalendarClock,operation:FilePen,

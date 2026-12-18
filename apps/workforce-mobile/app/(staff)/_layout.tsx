@@ -100,6 +100,10 @@ const TITLES: Record<string, [string, string]> = {
   'gate-attendance': ['Gate attendance', 'Pointage'],
   'offline-sync': ['Offline sync', 'Synchro hors ligne'],
   'registration-preview': ['Patient registration', 'Enregistrement du patient'],
+  'desk/index': ['Medicuria', 'Medicuria'],
+  'desk/[screen]': ['Medicuria', 'Medicuria'],
+  'desk/form': ['Form', 'Formulaire'],
+  'desk/doc': ['Document', 'Document'],
 };
 
 export default function StaffLayout() {

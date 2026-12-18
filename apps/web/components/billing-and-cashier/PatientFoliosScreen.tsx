@@ -23,7 +23,7 @@ import {announceQueueChanged,onQueueChanged} from "../../lib/billing-and-cashier
 import type {Failure} from "../../lib/billing-and-cashier/client";
 import {PrintPreview,type PrintedDoc} from "./PrintPreview";
 import {DetailPanel} from "../ui/DetailPanel";
-import drawn from "./drawn.module.css";
+import drawn from "./drawn-classes";
 import {
   AmountField,
   Badge,
@@ -55,7 +55,7 @@ type Row={
 type FolioFilter = "ALL" | "INPATIENTS" | "UNCLEARED" | "OVER_CREDIT";
 
 export function PatientFoliosScreen() {
-  const {t, lang, digits} = useBilling();
+  const {t, lang, digits, currencyName} = useBilling();
   const flow = useBillingFlow();
   const opt = useOptionLabel();
 
@@ -574,7 +574,7 @@ export function PatientFoliosScreen() {
                 {bedInfo
                   ? `${bedInfo.wardCode} · ${bedInfo.bed}${bedInfo.acuity ? ` (${bedInfo.acuity})` : ""}`
                   : t("folios.outpatientTag")}{" "}
-                · {d.currency || cur} ·{" "}
+                · {currencyName(d.currency || cur)} ·{" "}
                 <span className={m.cleared ? styles.ok : styles.warn}>
                   {m.cleared ? t("folios.cleared") : t("folios.uncleared")}
                 </span>
@@ -715,7 +715,7 @@ export function PatientFoliosScreen() {
                     </Field>
                     <AmountField
                       id="dep-amount"
-                      label={`${t("common.amount")} ${d.currency || cur}`}
+                      label={`${t("common.amount")} ${currencyName(d.currency || cur)}`}
                       value={depAmount}
                       onChange={setDepAmount}
                       amount={depAmt}
@@ -941,7 +941,7 @@ export function PatientFoliosScreen() {
         )}
         <AmountField
           id="dep-dlg-amt"
-          label={`${t("common.amount")} ${dlgAmt.currency}`.trim()}
+          label={`${t("common.amount")} ${dlgAmt.currency ? currencyName(dlgAmt.currency) : ""}`.trim()}
           value={dlgAmount}
           onChange={setDlgAmount}
           amount={dlgAmt}

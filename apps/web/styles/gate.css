@@ -80,3 +80,12 @@
 @media(max-width:600px){
  .dw-2 #gate.gx .gx-link,.dw-2 #gate.gx .gform .glang a.sm{min-height:var(--control-height-bedside)}
 }
+
+/* Drawn gate extras on the sign-in page: ECG line colour, server state dot, the quiet "I forgot my PIN" link and the lockout line. */
+.dw-2 #gate.gx .gecg{color:var(--chart-sky)}
+.dw-2 #gate.gx .gtop{color:var(--sidebar-muted)}
+.dw-2 #gate.gx .gtop svg{width:14px;height:14px}
+.dw-2 #gate.gx .gtop .dot[data-off]{background:var(--sidebar-muted)}
+.dw-2 #gate.gx .gform a.sm.gx-forgot{background:transparent;color:var(--sidebar-fg);font-size:var(--type-helper);font-weight:600;height:auto;min-height:var(--control-height)}
+.dw-2 #gate.gx .gform a.sm.gx-forgot:hover{background:var(--nav-hover);filter:none}
+.dw-2 #gate.gx .gform .gx-lockout{display:block;margin-top:var(--space-2);color:var(--sidebar-muted)}
