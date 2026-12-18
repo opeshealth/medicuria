@@ -3,7 +3,9 @@
  * One record per patient (2-doctor.html, 17 Dec 2026): twelve tabs (Summary, Triage, Consultations, Vitals, Results, Orders & prescriptions,
  * Problems & allergies, Notes, Visits, Documents & referrals, Admission, Bills & payments) and "Print summary", the complete record.
  * Read only, on endpoints that exist: the patient's visits, the latest visit's diagnoses, notes, vitals and bed, allergies, prescriptions,
- * laboratory and imaging, referrals. A tab with no service behind it says "Not connected" and why. "View" on a consultation opens its detail page.
+ * laboratory and imaging, referrals. The consultations' screens that only make sense for one patient (notes, diagnoses, vital signs, allergies,
+ * specialty assessments; formerly under "More screens" on the Consultations page, moved by the owner's decision of 18 Dec 2026) open from the
+ * Summary tab's "More for this patient" list with this patient and visit handed over; each is listed only when the signed-in menu can open it. A tab with no service behind it says "Not connected" and why. "View" on a consultation opens its detail page.
  */
 import {Fragment,useEffect,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
 import {Activity,BedDouble,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck} from "lucide-react";
@@ -19,6 +21,11 @@ import {
  UUID,listOf,parseDiagnoses,parseImaging,parseLabOrders,parseMeds,parseNoteIndex,parseVisits,str,timeOf,useParsed,useReads,type Row
 } from "./record-data";
 import r from "./record.module.css";
+import m from "../dashboards/doctor/drawn-more.module.css";
+import {ChevronRight} from "lucide-react";
+import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useSidebarRoutes} from "../app-shell/ShellControls";
+import {CONSULTATION_GROUPS} from "./ConsultationsPage";
 
 type Lang="en"|"fr";
 type Icon=ComponentType<SVGProps<SVGSVGElement>>;
@@ -40,7 +47,7 @@ const T={
   billsWhy:"no read lists a patient's bills and payments for the doctor's role",docsWhy:"no read lists the documents issued to a patient for the doctor's role",
   notAdmitted:"Not admitted: this visit has no bed.",checkCode:"Check code",checkWhy:"no service issues a patient-record check code yet",
   actions:"Record actions",vitalsAct:"Record vitals",lab:"Order lab",img:"Order imaging",rx:"Prescribe",refer:"Refer",follow:"Follow-up",admit:"Admit",
-  completeRecord:"Complete patient record",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read."},
+  more:"More for this patient",completeRecord:"Complete patient record",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read."},
  fr:{tabs:{summary:"Résumé",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et prescriptions",problems:"Problèmes et allergies",notes:"Notes",
    visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
   record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le résumé",view:"Voir",consult:"Consulter",wardRound:"Tournée",transfer:"Transfert",
@@ -52,7 +59,7 @@ const T={
   billsWhy:"aucune lecture ne liste les factures et paiements d’un patient pour le rôle du médecin",docsWhy:"aucune lecture ne liste les documents délivrés à un patient pour le rôle du médecin",
   notAdmitted:"Non hospitalisé : cette visite n’a pas de lit.",checkCode:"Code de contrôle",checkWhy:"aucun service ne délivre encore de code de contrôle du dossier patient",
   actions:"Actions du dossier",vitalsAct:"Enregistrer les constantes",lab:"Demander une analyse",img:"Demander une imagerie",rx:"Prescrire",refer:"Orienter",follow:"Suivi",admit:"Hospitaliser",
-  completeRecord:"Dossier complet du patient",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu."},
+  more:"Plus pour ce patient",completeRecord:"Dossier complet du patient",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu."},
 } as const;
 
 type Allergy={substance:string;reaction:string;status:string};
@@ -91,6 +98,10 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  })();
  const vitalsPhase=obsUrls.length===0?"ready":obsUrls.some(u=>visit[u]?.phase==="reading"||!visit[u])?"reading":obsUrls.every(u=>visit[u]?.phase==="denied")?"denied":obsUrls.some(u=>visit[u]?.phase==="ready")?"ready":"failed";
  const sheet=useRef<HTMLDivElement>(null);
+ const sidebar=useSidebarRoutes();
+ const canOpen=(id:string)=>{try{return sidebar.includes(screenPath(id));}catch{return false;}};
+ const moreCols=CONSULTATION_GROUPS.map(g=>({g,ids:g.ids.filter(canOpen)})).filter(c=>c.ids.length);
+ const moreCount=moreCols.reduce((n,c)=>n+c.ids.length,0);
 
  const ph=(x:string)=>x==="reading"?t.reading:x==="denied"?t.denied:t.failed;
  const nc=(why:string)=><p className={r.notConnected}><CircleDashed aria-hidden="true"/>{t.nc.replace("{r}",why)}</p>;
@@ -123,7 +134,12 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <PatientTaskLink {...go("M16-S02")} className="sm"><ArrowRightLeft size={14} aria-hidden="true"/>{t.refer}</PatientTaskLink>
     <PatientTaskLink {...go("M02-S02")} className="sm"><ClipboardCheck size={14} aria-hidden="true"/>{t.follow}</PatientTaskLink>
     <PatientTaskLink {...go("M04-S03")} className="sm"><BedDouble size={14} aria-hidden="true"/>{t.admit}</PatientTaskLink>
-   </div></>,
+   </div>
+   {moreCount>0&&<details className={m.more} data-patient-more="">
+    <summary>{t.more+" ("+moreCount+")"}</summary>
+    <div className={m.moreGrid}>{moreCols.map(({g,ids})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
+     <ul>{ids.map(id=><li key={id}><PatientTaskLink {...go(id)} className={m.otherLink}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</PatientTaskLink></li>)}</ul></div>)}</div>
+   </details>}</>,
   triage:()=>nc(t.triageWhy),
   consultations:()=>visitsTable(true),
   vitals:()=>e?guard(vitalsPhase,()=>table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
