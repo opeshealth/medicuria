@@ -4,8 +4,9 @@
  * footer. The sheet is kept out of the screen; "print" copies it, with the letterhead styles that travel inside it, into a window of its own,
  * so the page and the shell never print with it. Rows come from the caller's real reads; nothing is invented here.
  */
-import {useRef,type ReactNode} from "react";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {useRef,useState,type ReactNode} from "react";
+import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {PrintPreview,workflowText} from "../dashboards/office/ReceptionWorkflows";
 
 type Lang="en"|"fr";
 
@@ -25,18 +26,25 @@ export function printSheet(node:HTMLElement|null,title:string){
  w.focus();w.print();
 }
 
-/** sheet(title, rows): the hidden sheet to place once in the page; print(title): prints it. */
+/**
+ * sheet(title, rows): place once in the page; print(title): opens the drawn preview (17 Dec 2026): "Print preview" (the paper on the letterhead,
+ * unchanged) first, then "On screen" (the same rows to read, no letterhead). Print there copies the paper alone into a window of its own.
+ * Nothing is stored or issued here.
+ */
 export function useNurseSheet(lang:Lang){
  const ref=useRef<HTMLDivElement>(null);
  const model=usePrintLetterhead(lang);
- const sheet=(title:string,children:ReactNode)=><div ref={ref} hidden data-nurse-sheet="">
-  <div className="mc-lh-paper">
-   <PrintWatermark model={model}/>
-   <PrintLetterhead model={model} lang={lang}/>
-   <PrintTitle title={title} lang={lang}/>
-   {children}
-   <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
+ const [open,setOpen]=useState<string|null>(null);
+ const sheet=(title:string,children:ReactNode)=>open===null?null:<PrintPreview title={open||title} paper="A4" t={workflowText(lang)} onClose={()=>setOpen(null)} onPrint={()=>printSheet(ref.current,open||title)}>
+  <div ref={ref} data-nurse-sheet=""><LetterheadStyles/>
+   <div className="mc-lh-paper">
+    <PrintWatermark model={model}/>
+    <PrintLetterhead model={model} lang={lang}/>
+    <PrintTitle title={title} lang={lang}/>
+    {children}
+    <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
+   </div>
   </div>
- </div>;
- return {sheet,print:(title:string)=>printSheet(ref.current,title)};
+ </PrintPreview>;
+ return {sheet,print:(title:string)=>setOpen(title)};
 }

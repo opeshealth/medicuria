@@ -308,7 +308,7 @@ export function codeLabel(code,lang="en"){
 export const DOCTOR_TEXT=Object.freeze({
  en:{
   welcome:"Welcome back,",dayLabel:"Day shown in the day lists",today:"Today",refresh:"Refresh",pageActions:"Page actions",
-  attendNext:"Attend next patient",findPatient:"Find patient",resume:"Resume consultation",nextIs:"Next: {name}",queueNumber:"patient No. {n}",thisPatient:"the next patient",
+  attendNext:"Consult next patient",findPatient:"Find patient",resume:"Resume consultation",nextIs:"Next: {name}",queueNumber:"patient No. {n}",thisPatient:"the next patient",
   noneWaiting:"No patient is waiting in your queue.",noneInProgress:"You have no consultation in progress.",queueLoading:"Reading your queue…",queueFailed:"Your queue could not be read. Try again.",
   attending:"Starting the consultation…",attendStale:"The queue changed before the consultation started, so nothing was recorded. It has been read again: try again.",
   attendRefused:"The consultation was not started: your role or consultation point does not allow it, or the patient is no longer waiting. Nothing was recorded.",
@@ -354,7 +354,7 @@ export const DOCTOR_TEXT=Object.freeze({
  },
  fr:{
   welcome:"Bon retour,",dayLabel:"Jour affiché dans les listes du jour",today:"Aujourd’hui",refresh:"Actualiser",pageActions:"Actions de la page",
-  attendNext:"Recevoir le patient suivant",findPatient:"Chercher un patient",resume:"Reprendre la consultation",nextIs:"Suivant : {name}",queueNumber:"le patient n° {n}",thisPatient:"le patient suivant",
+  attendNext:"Consulter le patient suivant",findPatient:"Chercher un patient",resume:"Reprendre la consultation",nextIs:"Suivant : {name}",queueNumber:"le patient n° {n}",thisPatient:"le patient suivant",
   noneWaiting:"Aucun patient n’attend dans votre file.",noneInProgress:"Vous n’avez aucune consultation en cours.",queueLoading:"Lecture de votre file…",queueFailed:"Votre file n’a pas pu être lue. Réessayez.",
   attending:"Démarrage de la consultation…",attendStale:"La file a changé avant le début de la consultation : rien n’a été enregistré. Elle a été relue : réessayez.",
   attendRefused:"La consultation n’a pas commencé : votre rôle ou votre point de consultation ne le permet pas, ou le patient n’attend plus. Rien n’a été enregistré.",

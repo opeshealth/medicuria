@@ -19,6 +19,7 @@ import {failure} from "../../lib/stock-requests/api";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {printElement} from "../consultation/print-document";
 import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import colours from "./drawn-colours.module.css";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
@@ -93,7 +94,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
  </div>;
 }
 const CircleIcon = ({className}: {className?: string}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>;
-const pill = (text: string, tone: "ok" | "warn" | "urg" | "" = "") => <span className={cx(css.opill, tone === "ok" && css.ok, tone === "warn" && css.warn, tone === "urg" && css.urg)}>{text}</span>;
+const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={cx(colours.pill, tone === "ok" ? colours.done : tone === "warn" ? colours.waiting : tone === "urg" ? colours.urgent : tone === "crit" ? colours.critical : colours.info)}>{text}</span>;
 
 // ---------------------------------------------------------------- requisition / order / comparison
 type Summary = {status: string; lines: {lineNo: number; description: string; quantity: number; unitPriceMinor: number}[]; orderedMinor: string; acceptedMinor: string;

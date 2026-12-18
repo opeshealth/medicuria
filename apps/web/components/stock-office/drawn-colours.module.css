@@ -1,0 +1,18 @@
+/* One meaning per colour (docs/drawings/COLOURS.md, 17 December 2026), from the stored status or priority and the tokens of globals.css.
+   Flat: 1px border, no shadow. The word is always on the pill; colour never stands alone.
+   critical = a life may be at risk, act now (solid red); urgent = before anything routine (outlined red); waiting = pending, late, missed, low stock (amber);
+   done = finished or in order (green); info = routine, under way, scheduled (blue); idle = draft, cancelled, closed, not recorded (grey). */
+.pill{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.critical{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+.urgent{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+.waiting{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning)}
+.done{background:var(--success-bg);border-color:var(--success-border);color:var(--success)}
+.info{background:var(--info-bg);border-color:var(--info-border);color:var(--info)}
+.idle{background:var(--neutral-bg);border-color:var(--neutral-border);color:var(--neutral-fg)}
+/* Seal and glass home (drawn 17 December 2026, SHARED-STYLE .mc-glass): the hospital seal behind "My work", the cards as flat glass: no blur, no shadow.
+   Only the home carries it; the colour mix keeps text at the same contrast over the faint seal. Not printed. */
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass section,.glass aside{background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
+.glass table td,.glass table th{background-color:transparent}
+@media print{.glass::before{display:none}}

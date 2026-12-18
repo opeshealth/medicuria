@@ -12,7 +12,8 @@ import {ArrowLeft,Check,Circle,CircleCheck,ClipboardList,Boxes,Printer,Repeat,Tr
 import {StateMessage} from "../dashboards/kit";
 import {approveRequest,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {ActionProblem,Done,LoadProblem,PageHead,Pill,PriorityPill,StatusPill,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
+import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
+import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {OFFICE_BASE} from "./StockRequestQueue";
 
 type View="record"|"approve"|"reject"|"pick"|"issue"|"undo";
@@ -162,8 +163,8 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
 
   <div className={css.split}>
    <section className={css.card} aria-labelledby="so-lines">
-    <div className={css.cardHead}><h2 id="so-lines">{t.linesTitle}</h2><span className={css.pills}><StatusPill office status={r.status} lang={lang}/>
-     {r.priority!=="ROUTINE"&&<PriorityPill office priority={r.priority} lang={lang}/>}{backOrder>0&&<Pill office tone="warning">{t.backOrderQty(backOrder)}</Pill>}</span></div>
+    <div className={css.cardHead}><h2 id="so-lines">{t.linesTitle}</h2><span className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/>
+     <OfficePriorityTag priority={r.priority} lang={lang}/>{backOrder>0&&<OfficeTag tone="waiting">{t.backOrderQty(backOrder)}</OfficeTag>}</span></div>
     <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.linesTitle}</caption>
      <thead><tr>{t.officeLineCols.map((c,i)=><th key={c} scope="col" className={i>0&&i!==4?css.num:undefined}>{c}</th>)}</tr></thead>
      <tbody>{r.lines.map(l=>{const picks=openPicks.filter(p=>p.lineNo===l.lineNo);return <tr key={l.lineNo}>

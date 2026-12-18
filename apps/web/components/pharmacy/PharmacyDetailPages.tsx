@@ -26,6 +26,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {DocPreview} from "./drawn/prints";
+import {NotConnected} from "./drawn/NotConnected";
 import type {DocId} from "./drawn/prints-data";
 import {stashDispense,stashOrder} from "./task-context";
 import {batchHref,interactionListHref,medicineHref} from "./detail-links";
@@ -249,7 +250,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const notYet=(k:string)=><NotYet key={k} x={x}/>;
  return <div className={css.page} data-pharmacy-page="prescription" lang={lang}>
   <h1>{x.rxTitle}</h1>
-  <div className={css.bar}>{back}{order&&<span><Tag tone={isUrgent(order.priority)?"Urgent":"Normal"}>{priorityWord||"—"}</Tag><Tag tone={stageTone}>{x.status[stage]}</Tag></span>}</div>
+  <div className={css.bar}>{back}{order&&<span><Tag tone={isUrgent(order.priority)?"Urgent":"Given"}>{priorityWord||"—"}</Tag><Tag tone={stageTone}>{x.status[stage]}</Tag></span>}</div>
   {[queue,dispenses,exceptions,stock,substitutions].some(r=>r===false)&&<Retry x={x} lang={lang} onRetry={retry}/>}
   {!order&&queue!==false&&<Note tone="n" icon={Info}>{x.notFound}</Note>}
   {stopped&&!done&&<Note tone="r" icon={Hand}><b>{x.stopNote}</b></Note>}
@@ -344,7 +345,8 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
  const any=held.totals.some(t=>Number(t.available)>0);
  const stockKnown=stock!==null&&stock!==false;
  const batchWord=(b:Row)=>s(b.status)==="ACTIVE"&&!usableBatch(b,day)?x.batchState.expired:x.batchState[s(b.status)]??s(b.status);
- const batchTone=(b:Row):Tone=>s(b.status)==="ACTIVE"&&usableBatch(b,day)?(Number(b.available)>0?"Given":"Urgent"):s(b.status)==="QUARANTINED"?"Pending":"Urgent";
+ // COLOURS.md: an expired batch or an empty shelf is amber (needs attention); red stays for a recall or another stop.
+ const batchTone=(b:Row):Tone=>s(b.status)==="ACTIVE"?(usableBatch(b,day)&&Number(b.available)>0?"Given":"Pending"):s(b.status)==="QUARANTINED"?"Pending":"Urgent";
  const stockScreen=screenPath("M13-S06"),moveScreen=screenPath("M13-S07");
  const groupText=list(concept?.ancestors).map(a=>s(lang==="fr"?a.displayFr||a.displayEn:a.displayEn||a.displayFr)).filter(Boolean).reverse().join(" › ");
  const restrictions=Array.isArray(e?.restrictions)?e.restrictions.map(v=>s(v)).filter(Boolean):[];
@@ -383,5 +385,6 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
    <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
   <Card title={x.documents}><div className={css.bar}>{x.docs.map((docLabel,i)=><Btn key={docLabel} x={x} icon={FileText} label={docLabel} onClick={()=>setDoc((["restock","expiry","moves","controlled"] as DocId[])[i])}/>)}</div></Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],moves:Array.isArray(moves)?moves:[],dispenses:Array.isArray(given)?given:[],med:v=>{const c=s(v);return c.toUpperCase()===ref.toUpperCase()?name:(UUID.test(c)?"—":c);},person:v=>names(v),today:day,drug:{name,formulation:e?.formulation?sellingUnitLabel(s(e.formulation),lang):"",route:s(e?.route),permittedUse:s(e?.permittedUse),caution:cautionText}}}/>}
+   <NotConnected lang={lang} parts={[["Suppliers","Fournisseurs"],["Orders and receipts","Commandes et réceptions"],["Price","Prix"]]} reason={["The pharmacy service has no read for the supplier directory, purchase orders and receipts, or purchase cost and margin of a medicine.","Le service de la pharmacie n’a aucune lecture de l’annuaire des fournisseurs, des commandes et réceptions, ni du coût d’achat et de la marge d’un médicament."]}/>
  </div>;
 }

@@ -11,6 +11,7 @@ import {pdict,type Locale} from "../../lib/patient-portal/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/patient-portal/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import {QueueCallBanner} from "./QueueCallBanner";
+import {Dw20} from "../drawn/Dw20";
 import {DetailPanel} from "../ui/DetailPanel";
 import {Badge,CheckField,ConfirmDialog,InFrontDialog,WithInFrontConfirm,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/patient-portal/words";
@@ -130,21 +131,25 @@ function S01({c}:{c:Ctx}){
  const rank=(k:string)=>{const i=HOME_ORDER.indexOf(k);return i<0?HOME_ORDER.length:i;};
  const waiting=(v:{allowed:boolean;count?:number})=>Number(v.allowed&&(v.count||0)>0);
  const rows=h.data?Object.entries(h.data.sections).sort((a,b)=>waiting(b[1])-waiting(a[1])||rank(a[0])-rank(b[0])):[];
- return <section className={styles.stack} aria-labelledby="pp-summary">
-  <h2 id="pp-summary">{t.summary}</h2>
+ // Drawing 20 (patient "My work"): welcome card, Book an appointment, My appointments, one count tile per section, in the drawing's own markup and sheet.
+ const fr=c.lang==="fr";
+ const tiles=rows.filter(([k,v])=>v.allowed&&HOME_TARGET[k]);
+ return <Dw20 className="cx"><section aria-labelledby="pp-summary" data-patient-home="">
+  <div className="hero">
+   <div className="greet"><span>{fr?"Bon retour,":"Welcome back,"}</span><b id="pp-summary">{t.summary}</b><span>{fr?"Patient":"Patient"}</span></div>
+   <button type="button" className="button-primary b" onClick={()=>c.go("S03")}><CalendarPlus aria-hidden="true"/><span>{fr?"Prendre un rendez-vous":"Book an appointment"}</span></button>
+   <button type="button" className="button-secondary b" onClick={()=>c.go("S04")}><CalendarDays aria-hidden="true"/><span>{fr?"Mes rendez-vous":"My appointments"}</span></button>
+  </div>
   <QueueCallBanner lang={c.lang} subject={c.subject}/>
   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
-  {h.phase==="ready"&&h.data&&(rows.length===0?<StateMessage kind="empty" message={w.summaryEmpty}/>:
-   <ul className={styles.rows}>{rows.map(([k,v])=>{const count=v.count||0,label=(t.sections as Record<string,string>)[k]||humanize(k);return <li key={k} className={styles.row}>
-    <div className={styles.rowMain}>
-     <span className={styles.rowTitle}>{label}{v.allowed&&count>0&&<Badge tone="info">{count}</Badge>}</span>
-     {!v.allowed?<span className={styles.rowMeta}>{t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</span>:count===0&&<span className={styles.rowMeta}>{w.nothingWaiting}</span>}
-    </div>
-    {v.allowed&&HOME_TARGET[k]&&<button type="button" aria-label={w.open+": "+label} onClick={()=>c.go(HOME_TARGET[k])}><ArrowRight aria-hidden="true"/>{w.open}</button>}
-   </li>;})}</ul>)}
- </section>;
+  {h.phase==="ready"&&h.data&&(rows.length===0?<StateMessage kind="empty" message={w.summaryEmpty}/>:<>
+   <div className="cx-kpis">{tiles.map(([k,v])=>{const count=v.count||0,label=(t.sections as Record<string,string>)[k]||humanize(k);
+    return <button key={k} type="button" className={"cx-kpi "+(count>0?"warn":"")} aria-label={w.open+": "+label} onClick={()=>c.go(HOME_TARGET[k])}>
+     <span><ArrowRight aria-hidden="true"/></span><div><small>{label}</small><b>{count>0?count:w.nothingWaiting}</b></div></button>;})}</div>
+   {rows.filter(([k,v])=>!v.allowed||!HOME_TARGET[k]).map(([k,v])=>{const label=(t.sections as Record<string,string>)[k]||humanize(k);
+    return <p key={k} className="crumb">{label}: {t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</p>;})}</>)}
+ </section></Dw20>;
 }
-
 /* ---------- S02 ---------- */
 type RecordItem={releaseId:string;resourceRef:string;releasedAt:string;category?:string;title?:string;summary?:string};
 type RecordView={items:RecordItem[]};

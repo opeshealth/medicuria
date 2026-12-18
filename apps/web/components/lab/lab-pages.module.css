@@ -34,8 +34,11 @@
 .ok{background:var(--success-bg);color:var(--success)}
 .warn{background:var(--warning-bg);color:var(--warning)}
 .bad{background:var(--danger-bg);color:var(--danger)}
+.crit{background:var(--danger);color:var(--on-danger)}
 .info{background:var(--selected-bg);color:var(--link)}
-.stat{background:var(--violet-bg);color:var(--violet)}
+.stat{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);font-weight:700}
+/* 17 Dec 2026 (COLOURS.md): urgent is red outlined; its row gets a thin, even red edge, never a thick side strip */
+.rowUrgent{border-color:var(--danger);border-width:1.5px}
 .red{color:var(--danger);font-weight:700}
 .muted{color:var(--muted)}
 

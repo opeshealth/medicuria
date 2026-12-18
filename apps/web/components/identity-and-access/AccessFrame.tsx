@@ -1,5 +1,6 @@
 "use client";
-import {LogIn,RefreshCw} from "lucide-react";
+import {BadgeCheck,LogIn,MonitorSmartphone,RefreshCw,ShieldAlert,ShieldCheck,UserPlus,Users,type LucideIcon} from "lucide-react";
+import {DrawnHead,Dw15} from "./Drawn15";
 import {useCallback,useMemo,useState} from "react";
 import type {ReactNode} from "react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -11,6 +12,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {stateWord} from "../reliability/state-words";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
+const ICONS:Record<string,LucideIcon>={"M33-S01":Users,"M33-S02":UserPlus,"M33-S04":BadgeCheck,"M33-S06":MonitorSmartphone,"M33-S07":ShieldAlert};
 export type Locale="en"|"fr";
 export type LoadState="loading"|"ready"|"signin"|"forbidden"|"error";
 export type Notice={ok:boolean;text:string}|null;
@@ -89,12 +91,10 @@ export function AccessFrame({screen,lang,setLang,state,code,lead,notice,onRetry,
 }){
  const t=TEXT[lang];
  const retry=<button type="button" className="button-secondary" onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
- return <section className={styles.page} aria-labelledby="access-heading" lang={lang} data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>
-  <div className={styles.head}>
-   <div><h1 id="access-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{lead}</p></div>
-   <OutsideShell><select value={lang} onChange={e=>setLang(e.target.value as Locale)} aria-label="Language / Langue">
-    <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
-  </div>
+ return <Dw15><section className={styles.page} aria-labelledby="access-heading" lang={lang} data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>
+  <DrawnHead icon={ICONS[screen]??ShieldCheck} id="access-heading" title={screenLabel(screen,lang)} sub={lead}
+   acts={<OutsideShell><select value={lang} onChange={e=>setLang(e.target.value as Locale)} aria-label="Language / Langue">
+    <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>}/>
   <div role="status" aria-live="polite" className={styles.status} data-tone={notice?(notice.ok?"ok":"error"):undefined}>{notice?.text}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" title={t.signInTitle} message={t.signIn} action={<a className="button-primary" href={screenPath("G-S01")}><LogIn aria-hidden="true"/>{t.signIn}</a>}/>}
@@ -102,5 +102,5 @@ export function AccessFrame({screen,lang,setLang,state,code,lead,notice,onRetry,
   {state==="error"&&(SETUP.test(code)?<div role="alert" className={styles.stack}><RefusalState kind="setup"/><div>{retry}</div></div>
    :<StateMessage kind="error" lang={lang} title={t.failed} message={t.failedNote} onRetry={onRetry} retryLabel={t.retry}/>)}
   {state==="ready"&&children}
- </section>;
+ </section></Dw15>;
 }

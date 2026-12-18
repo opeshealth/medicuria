@@ -23,6 +23,7 @@ import {bff} from "../../lib/clinical-bff";
 import {getCatalogue,type CatalogueEntry} from "../../lib/stock-requests/api";
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
+import {NotConnected} from "./drawn/NotConnected";
 import type {DocId} from "./drawn/prints-data";
 import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
@@ -146,7 +147,7 @@ function Pager({y,page,pages,shown,total,go}:{y:Y;page:number;pages:number;shown
   <button type="button" className={css.b} disabled={page>=pages-1} onClick={()=>go(page+1)}><span>{y.next}</span><ChevronRight aria-hidden="true"/></button></div>;
 }
 const batchWord=(y:Y,status:string,usable:boolean)=>status==="ACTIVE"&&!usable?y.batchState.expired:y.batchState[status]??status;
-const batchTone=(status:string,usable:boolean):Tone=>status==="ACTIVE"&&usable?"Given":status==="QUARANTINED"?"Pending":"Urgent";
+const batchTone=(status:string,usable:boolean):Tone=>status==="ACTIVE"?(usable?"Given":"Pending"):status==="QUARANTINED"?"Pending":"Urgent";
 
 // ---------------- Expiry list ----------------
 export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){
@@ -171,7 +172,7 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
    <div className={css.bar}><Search y={y} value={q} onChange={v=>{setQ(v);setPage(0);}}/></div>
    <Table caption={y.expiryTitle} head={y.expiryCols} none={y.nothing} rows={rows.slice(p*PER,p*PER+PER).map(b=>{const m=medicineHref(b.productCode),open=batchHref(b.batchId);return [
     m?<Link key="m" className={css.med} href={m}>{medicine(b.productCode)}</Link>:<b key="m">{medicine(b.productCode)}</b>,b.batchNo||"—",showDay(b.expiryDate,profile.values.dateFormat)||"—",
-    b.days===null?"—":b.days<0?<Tag key="d" tone="Urgent">{y.expired}</Tag>:String(b.days),b.onHand+(b.unit?" "+b.unit:""),b.locations.join(", ")||"—",<NotYet key="v" x={x}/>,
+    b.days===null?"—":b.days<0?<Tag key="d" tone="Pending">{y.expired}</Tag>:String(b.days),b.onHand+(b.unit?" "+b.unit:""),b.locations.join(", ")||"—",<NotYet key="v" x={x}/>,
     open?<Link key="o" className={css.b+" "+css.row} href={open}><FolderOpen aria-hidden="true"/><span>{y.open}</span></Link>:"—"];})}/>
    <Pager y={y} page={p} pages={pages} shown={rows.length} total={all.length} go={setPage}/>
    {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],med:medicine,person:()=> "—",today}}/>}
@@ -238,6 +239,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   <Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),s(l.onHandDelta)||"0",who(l.actorId)])}/></Card>
   <Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
+   <NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["The pharmacy service has no read for the supplier directory, purchase orders and receipts, or purchase cost and margin of a medicine.","Le service de la pharmacie n’a aucune lecture de l’annuaire des fournisseurs, des commandes et réceptions, ni du coût d’achat et de la marge d’un médicament."]}/>
  </div>;
 }
 
@@ -359,7 +361,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} value={q} onChange={e=>setQ(e.target.value)}/></div>
   <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
   <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),s(r.scopeLabel),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
-   <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Urgent":"Pending"}>{statusWord(s(r.status))}</Tag>,
+   <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Counselling":"Pending"}>{statusWord(s(r.status))}</Tag>,
    <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});setNarrative("");}}/>])}/>
   {openId&&detailRow&&<Card title={`${y.countTitle} ${openId.slice(0,8).toUpperCase()} · ${statusWord(dstatus)}`}>
    <div className={css.bar}>

@@ -55,25 +55,31 @@ export function Btn({icon,children,primary,red,onClick,href,why,busy,wide,tall,t
  return <button type={type} className={cls} onClick={onClick} disabled={busy} aria-busy={busy||undefined} aria-label={label}>{icon&&<Ic icon={icon}/>}{children}</button>;
 }
 
-export type TileItem={key:string;icon:Icon;label:string;value:number|string|null;why?:string;tone?:"urg"};
+/** `onSelect`: the tile filters the list under it (17 Dec, "task count cards filter the task list"); `selected` marks the one in force. */
+export type TileItem={key:string;icon:Icon;label:string;value:number|string|null;why?:string;tone?:"urg";onSelect?:()=>void;selected?:boolean};
 /** tilesW: the figures in one row; a figure with no read is "—" and says why to a screen reader. */
 export function Tiles({items,label}:{items:readonly TileItem[];label:string}){
  return <section className={s.tiles} data-n={items.length} aria-label={label}>
-  {items.map(x=><div key={x.key} className={s.tile}>
-   <span className={s.ico} data-tone={x.tone} aria-hidden="true"><Ic icon={x.icon}/></span>
-   <span><small>{x.label}</small><b>{x.value===null?"—":x.value}</b>{x.value===null&&x.why&&<span className={s.why}>{x.why}</span>}</span>
-  </div>)}
+  {items.map(x=>{
+   const body=<>
+    <span className={s.ico} data-tone={x.tone} aria-hidden="true"><Ic icon={x.icon}/></span>
+    <span><small>{x.label}</small><b>{x.value===null?"—":x.value}</b>{x.value===null&&x.why&&<span className={s.why}>{x.why}</span>}</span></>;
+   return x.onSelect?<button key={x.key} type="button" className={s.tile+" "+s.tileButton} aria-pressed={x.selected===true} onClick={x.onSelect}>{body}</button>
+    :<div key={x.key} className={s.tile}>{body}</div>;})}
  </section>;
 }
 
-export type TabItem<K extends string>={key:K;label:string;icon:Icon;count?:number|null};
+/** `tone`: "amber" for a missed or late list, "red" for a critical one (COLOURS.md); the word is always on the tab. */
+export type TabItem<K extends string>={key:K;label:string;icon:Icon;count?:number|null;tone?:"amber"|"red"};
 /** tabsW: the page's tabs with their counts, "(n)" only when the count was read. */
-export function Tabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly TabItem<K>[];active:K;onChange:(k:K)=>void;label:string;idPrefix:string}){
+export function Tabs<K extends string>({tabs,active,onChange,label,idPrefix,variant="chips"}:{tabs:readonly TabItem<K>[];active:K;onChange:(k:K)=>void;label:string;idPrefix:string;
+ /** "screens": the page's own screens, underlined tabs (44px). "chips": a filter or a switch, 32px pills with counts. (17 Dec, HANDOVER 3.4) */
+ variant?:"screens"|"chips"}){
  const refs=useRef<Record<string,HTMLButtonElement|null>>({});
  const move=(i:number)=>{const t=tabs[(i+tabs.length)%tabs.length];onChange(t.key);refs.current[t.key]?.focus();};
- return <div className={s.tabs} role="tablist" aria-label={label}>{tabs.map((t,i)=>
+ return <div className={s.tabs+" "+s[variant]} role="tablist" aria-label={label}>{tabs.map((t,i)=>
   <button key={t.key} ref={el=>{refs.current[t.key]=el;}} type="button" role="tab" id={idPrefix+"-tab-"+t.key} aria-controls={idPrefix+"-panel"} aria-selected={t.key===active}
-   tabIndex={t.key===active?0:-1} className={s.tab} onClick={()=>onChange(t.key)}
+   tabIndex={t.key===active?0:-1} className={s.tab} data-tone={t.tone} onClick={()=>onChange(t.key)}
    onKeyDown={e=>{if(e.key==="ArrowRight"){e.preventDefault();move(i+1);}else if(e.key==="ArrowLeft"){e.preventDefault();move(i-1);}}}>
    <Ic icon={t.icon}/>{t.label}{typeof t.count==="number"?" ("+t.count+")":""}</button>)}
  </div>;
@@ -169,16 +175,13 @@ export function Chart({icon,title,children}:{icon:Icon;title:string;children:Rea
 export type ChartRow={key:string;label:string;value:number;tone:"navy"|"blue"|"green"|"amber"|"red"};
 /** The drawn ring (r 15.9, so the circumference is 100), the total and its word in the middle, the legend at the right. */
 export function Ring({rows,word,label}:{rows:readonly ChartRow[];word:string;label:string}){
- const total=rows.reduce((n,r)=>n+r.value,0);let at=25;
- return <div className={s.ringRow}>
-  <svg className={s.ring} viewBox="0 0 42 42" role="img" aria-label={label+": "+rows.map(r=>r.label+" "+r.value).join(", ")}>
-   {total>0?rows.map(r=>{const part=r.value/total*100,el=<circle key={r.key} r="15.9" cx="21" cy="21" className={s.ringPart} data-tone={r.tone} strokeDasharray={part+" "+(100-part)} strokeDashoffset={at}/>;at=at-part;return el;})
-    :<circle r="15.9" cx="21" cy="21" className={s.ringPart+" "+s.track}/>}
-   <text x="21" y="22" textAnchor="middle" className={s.ringTotal}>{total}</text>
-   <text x="21" y="28" textAnchor="middle" className={s.ringWord}>{word}</text>
-  </svg>
-  <div className={s.legend}>{rows.map(r=><div key={r.key} className={s.legendRow}><span className={s.sw} data-tone={r.tone} aria-hidden="true"/><span>{r.label}</span><b>{r.value}</b></div>)}</div>
- </div>;
+ // 17 Dec: no pie or ring charts. The same rows as a short table, the total under it with its word.
+ const total=rows.reduce((n,r)=>n+r.value,0),[shell]=useShellLanguage();
+ return <table className={s.sum+" list-rows"} aria-label={label}>
+  <thead><tr><th scope="col">{shell==="fr"?"Libellé":"Item"}</th><th scope="col">{shell==="fr"?"Nombre":"Number"}</th></tr></thead>
+  <tbody>{rows.map(r=><tr key={r.key}><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody>
+  <tfoot><tr><th scope="row">{"Total · "+word}</th><td>{total}</td></tr></tfoot>
+ </table>;
 }
 /** The drawn bar rows: the word, the bar against the largest, the figure. */
 export function Bars({rows,label}:{rows:readonly ChartRow[];label:string}){

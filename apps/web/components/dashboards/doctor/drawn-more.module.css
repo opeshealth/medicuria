@@ -30,27 +30,18 @@
 .swatch[data-tone="amber"],.fill[data-tone="amber"]{background:var(--chart-amber)}
 .swatch[data-tone="red"],.fill[data-tone="red"]{background:var(--danger)}
 .swatch[data-tone="grey"],.fill[data-tone="grey"]{background:var(--border-strong)}
-/* Ring: 110px, 6px stroke, the total 22px bold in the middle, the legend beside it. */
-.ringRow{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
-.ring{inline-size:110px;block-size:110px;flex:none}
-.ringTrack{fill:none;stroke:var(--surface-subtle);stroke-width:6}
-.ringPart{fill:none;stroke-width:6}
-.ringPart[data-tone="navy"]{stroke:var(--navy)}
-.ringPart[data-tone="blue"]{stroke:var(--chart-blue)}
-.ringPart[data-tone="green"]{stroke:var(--chart-green)}
-.ringPart[data-tone="amber"]{stroke:var(--chart-amber)}
-.ringPart[data-tone="red"]{stroke:var(--danger)}
-.ringPart[data-tone="grey"]{stroke:var(--border-strong)}
-.ringTotal{font-size:10px;font-weight:700;fill:var(--text)}
-.legend{display:grid;gap:6px;margin:0;font-size:13.5px;flex:1 1 140px}
-.legend div{display:flex;justify-content:space-between;gap:8px}
-.legend dt{display:flex;align-items:center;gap:8px}
-.legend dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+/* 17 Dec: no pie or ring charts. A short table with its total (HANDOVER 3.4); headings bold sidebar navy, figures tabular. */
+.sum{inline-size:100%;margin-block:0;border-collapse:collapse;font-size:13.5px}
+.sum th{background:var(--surface-subtle);color:var(--navy);font-weight:700;text-align:start;white-space:nowrap;padding:6px 8px}
+.sum td{padding:6px 8px;border-top:1px solid var(--border)}
+.sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.sum tbody td:last-child{font-weight:700}
+.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 /* The drawn page's own grid: the drawn 10px between blocks. */
 .page{display:grid;gap:10px;min-width:0}
-/* Drawn kind chips under the tabs (Results inbox): the 32px buttons, the selected one navy. */
+/* Filter chips (17 Dec, drawing mc-ui): 32px pills, unselected white with navy text, the selected one solid navy. */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
-.chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 14px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);color:var(--navy);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Patient cell: the name, and under it "Female · 34 years" at 12.5px muted. */

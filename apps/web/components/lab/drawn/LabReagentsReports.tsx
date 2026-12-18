@@ -24,6 +24,7 @@ import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
 import css from "../lab-pages.module.css";
+import {LabPaperPreview} from "../LabPaperPreview";
 import "../lab-print.css";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
@@ -161,7 +162,7 @@ export function Reports({t}:{t:LabPageText}){
  const [report,setReport]=useState(0);
  const [section,setSection]=useState("");
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false);
- const [printedAt,setPrintedAt]=useState("");
+ const [printedAt,setPrintedAt]=useState(""),[previewAt,setPreviewAt]=useState("");
  const model=usePrintLetterhead(lang);
  const testNames=useTestNames();
  const stock=useLabStock();
@@ -234,7 +235,7 @@ export function Reports({t}:{t:LabPageText}){
   <div className={css.bar} role="group" aria-label={t.repWindow}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>{setPeriod(p);}}>{t.periods[p]}</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
+   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
    <button type="button" className={css.chip} disabled={!data} onClick={csv}><Download aria-hidden="true"/>{t.repCsv}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
@@ -261,16 +262,22 @@ export function Reports({t}:{t:LabPageText}){
     {table.note&&<p className={css.hint}>{table.note}</p>}
    </>}
   <p className={css.foot}>{[facility.name,t.preparedFor,t.repPreparedBy,data?`${showTime(s(data.periodStart))} – ${showTime(s(data.periodEnd))}`:t.periods[period]].filter(Boolean).join(" · ")}</p>
-  {printedAt&&data&&typeof document!=="undefined"&&createPortal(<div className="lab-print-root" lang={lang} aria-hidden="true">
-   <article className="lab-print-sheet mc-lh-paper">
+  {(printedAt||previewAt)&&data&&(()=>{
+   const stamp=printedAt||previewAt;
+   const line=[facility.name,t.preparedFor,`${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))}`].filter(Boolean).join(" · ");
+   const grid=<><table><thead><tr>{table.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+    <tbody>{table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>{table.note&&<p>{table.note}</p>}</>;
+   const paper=<>
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(printedAt)}/>
-    <p>{[facility.name,t.preparedFor,`${showTime(s(data.periodStart))} – ${showTime(s(data.periodEnd))}`].filter(Boolean).join(" · ")}</p>
-    <table><thead><tr>{table.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-     <tbody>{table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>
-    {table.note&&<p>{table.note}</p>}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(printedAt)}/>
-   </article>
-  </div>,document.body)}
+    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp)}/>
+    <p>{line}</p>{grid}
+    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)}/>
+   </>;
+   return <>
+    {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}
+     screen={<><h3>{t.reportNames[report]}</h3><p>{line}</p>{grid}</>}/>}
+    {printedAt&&typeof document!=="undefined"&&createPortal(<div className="lab-print-root" lang={lang} aria-hidden="true"><article className="lab-print-sheet mc-lh-paper">{paper}</article></div>,document.body)}
+   </>;
+  })()}
  </div>;
 }

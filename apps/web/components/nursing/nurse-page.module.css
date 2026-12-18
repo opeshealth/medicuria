@@ -67,3 +67,8 @@
 .kpi[data-tone="ok"]>span{background:var(--success-bg);color:var(--success)}
 .kpi[data-tone="warn"]>span{background:var(--warning-bg);color:var(--warning)}
 .kpi[data-tone="urg"]>span{background:var(--danger-bg);color:var(--danger)}
+
+/* Drawn 17 Dec 2026 (COLOURS.md): an urgent row gets a thin, even red edge, never a thick side strip. The row says so with data-urgent. */
+table.list tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
+table.list tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+table.list tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}

@@ -75,7 +75,7 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
  return <Page data-drawn-doctor="team">
   <Links label={t.messages}><Btn icon={MessageSquare} href={screenPath("M37-S03")}>{t.messages}</Btn></Links>
   <Head icon={UsersRound} title={t.title} line={dept?fill(t.dept,{d:dept}):undefined} id="tm-title"/>
-  <Tabs idPrefix="tm" label={t.tabs} active={tab} onChange={setTab} tabs={[
+  <Tabs variant="screens" idPrefix="tm" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"duty",label:t.duty,icon:Clock,count:ready&&Array.isArray(shifts)?onDuty.length:null},{key:"week",label:t.week,icon:CalendarDays},{key:"all",label:t.all,icon:UsersRound,count:ready?people.length:null},{key:"cover",label:t.cover,icon:Repeat}]}/>
   <Panel idPrefix="tm" active={tab}>
    {tab==="cover"?<Card icon={Repeat} title={t.mySwaps} id="tm-swaps" actions={<Btn primary icon={Repeat} why={t.noSwap}>{t.askSwap}</Btn>}>

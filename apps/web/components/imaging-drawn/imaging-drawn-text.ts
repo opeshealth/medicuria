@@ -77,11 +77,11 @@ export const STATUS:Record<Lang,Record<Drawn,string>>={
  fr:{New:"Nouvelle",Returned:"Renvoyée","To schedule":"À programmer",Scheduled:"Programmée",Arrived:"Arrivé",Review:"En revue",Ready:"Prêt","To report":"À interpréter",Draft:"Brouillon",
   "To verify":"À vérifier",Verified:"Vérifié",Released:"Remis",Cancelled:"Annulée","No show":"Absent",Declined:"Questionnaire refusé"},
 };
-export const STATUS_TONE:Record<Drawn,"warn"|"info"|"urg"|"ok"|"rou">={New:"warn","To schedule":"warn",Scheduled:"info",Arrived:"warn",Review:"urg",Ready:"info","To report":"warn",Draft:"rou",
- "To verify":"warn",Verified:"ok",Released:"ok",Returned:"urg",Cancelled:"rou","No show":"urg",Declined:"urg"};
+export const STATUS_TONE:Record<Drawn,"warn"|"info"|"urg"|"ok"|"rou">={New:"warn","To schedule":"warn",Scheduled:"info",Arrived:"warn",Review:"warn",Ready:"info","To report":"warn",Draft:"rou",
+ "To verify":"warn",Verified:"ok",Released:"ok",Returned:"warn",Cancelled:"rou","No show":"warn",Declined:"urg"};
 export type Pri="Emergency"|"Urgent"|"Routine";
 export const PRIORITY:Record<Lang,Record<Pri,string>>={en:{Emergency:"Emergency",Urgent:"Urgent",Routine:"Routine"},fr:{Emergency:"Urgence vitale",Urgent:"Urgent",Routine:"Programmé"}};
-export const PRIORITY_TONE:Record<Pri,"urg"|"warn"|"rou">={Emergency:"urg",Urgent:"warn",Routine:"rou"};
+export const PRIORITY_TONE:Record<Pri,"crit"|"urg"|"info">={Emergency:"crit",Urgent:"urg",Routine:"info"};
 export const MODALITY:Record<Lang,Record<"XR"|"CT"|"US"|"OTHER",string>>={en:{XR:"X-ray",CT:"CT scanner",US:"Ultrasound",OTHER:"Other"},fr:{XR:"Radiographie",CT:"Scanner (TDM)",US:"Échographie",OTHER:"Autre"}};
 export const CRIT:Record<Lang,Record<"Not communicated"|"Communicated"|"Acknowledged",string>>={
  en:{"Not communicated":"Not communicated",Communicated:"Communicated",Acknowledged:"Acknowledged"},
@@ -141,7 +141,8 @@ export const T={
    docNamesFull:["Daily activity sheet","Examination register","Monthly imaging report","Turnaround report","Repeat and reject analysis","Radiation dose register","Tariff list","Payment and cover status"],
    byReason:"By reason",byRadiographer:"By radiographer",byState:"By state",byMachine:"By machine",lowStock:"Low",worn:"Worn",sentForReading:"Sent for reading",
    movementNote:"Quantities change here; the movement history itself is kept by the service and is not listed on this page.",
-   noShowNote:"Marking a patient who did not come is done on the appointment, in scheduling — imaging keeps no no-show step of its own.",
+   noShowTitle:"Patient did not come",noShowBtn:"No show",noShowReason:"Reason",noShowHint:"Frees the room and keeps the order, ready to be booked again.",missedCount:"Missed appointments",
+   nsDid:"Did not attend",nsContact:"Could not be reached",nsUnwell:"Patient unwell",nsCost:"Cost or payment",nsTransport:"Transport problem",nsOther:"Other reason",
    cdNote:"Release to the ordering doctor and, when named, to the patient or representative with a CD or paper copy.",retryList:"This list could not be read. This does not mean it is empty."},
  fr:{all:"Tout",search:"Rechercher dans cette liste",sort:"Trier",asReceived:"Ordre d'arrivée",action:"Action",open:"Ouvrir",status:"Statut",order:"Demande",patient:"Patient",exam:"Examen",
   priority:"Priorité",slot:"Créneau",images:"Images",communication:"Communication",nextStep:"Étape suivante",question:"Question",orderedBy:"Demandé par",safety:"Sécurité",payment:"Paiement",
@@ -196,7 +197,8 @@ export const T={
    docNamesFull:["Feuille d'activité journalière","Registre des examens","Rapport mensuel d'imagerie","Rapport des délais","Analyse des reprises et rejets","Registre des doses","Liste des tarifs","État du paiement et de la prise en charge"],
    byReason:"Par motif",byRadiographer:"Par manipulateur",byState:"Par état",byMachine:"Par appareil",lowStock:"Bas",worn:"Porté",sentForReading:"Envoyé en lecture",
    movementNote:"Les quantités changent ici ; l'historique des mouvements est gardé par le service et n'est pas listé sur cette page.",
-   noShowNote:"Marquer un patient absent se fait sur le rendez-vous, dans le planning — l'imagerie n'a pas d'étape d'absence à elle.",
+   noShowTitle:"Le patient ne s'est pas présenté",noShowBtn:"Patient absent",noShowReason:"Motif",noShowHint:"Libère la salle et garde la demande, prête à être reprogrammée.",missedCount:"Rendez-vous manqués",
+   nsDid:"Ne s'est pas présenté",nsContact:"Injoignable",nsUnwell:"Patient souffrant",nsCost:"Coût ou paiement",nsTransport:"Problème de transport",nsOther:"Autre motif",
    cdNote:"Remettre au médecin prescripteur et, s'il est nommé, au patient ou au représentant avec un CD ou une copie papier.",retryList:"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide."},
 };
 export type ImagingText=(typeof T)["en"];

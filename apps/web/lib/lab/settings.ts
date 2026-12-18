@@ -10,7 +10,15 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
   case "TEST":{
    const b=take(["testCode","display","terminologySystem","terminologyCode","specimenTypeCode"]);
    const requiredAnalytes=v("requiredAnalytes").split(",").map(x=>x.trim()).filter(Boolean);
-   return b&&requiredAnalytes.length?{...b,requiredAnalytes,sourceRef}:null;
+   if(!b||!requiredAnalytes.length)return null;
+   // The drawn catalogue details are optional; one that is given must be well formed (the service refuses the rest). Nothing is defaulted.
+   const extra:Record<string,unknown>={};
+   if(v("sectionCode"))extra.sectionCode=v("sectionCode");
+   if(v("readyInMinutes")){const m=Number(v("readyInMinutes"));if(!Number.isInteger(m)||m<1||m>525600)return null;extra.readyInMinutes=m;}
+   if(v("containerText")){if(v("containerText").length>80)return null;extra.containerText=v("containerText");}
+   if(v("volumeMl")){const ml=Number(v("volumeMl"));if(!/^\d{1,4}(\.\d{1,3})?$/.test(v("volumeMl"))||!(ml>0)||ml>1000)return null;extra.volumeMl=v("volumeMl");}
+   if(v("collectionNote")){if(v("collectionNote").length>400)return null;extra.collectionNote=v("collectionNote");}
+   return {...b,requiredAnalytes,...extra,sourceRef};
   }
   case "REFERENCE_INTERVAL":case "CRITICAL_LIMIT":{
    const b=take(["testCode","analyteCode","unit"]);

@@ -93,7 +93,10 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const missed=[...myOpen,...givenOpen].filter(x=>x.overdue===true);
  const completed=[...mine.rows,...given.rows].filter(x=>DONE.includes(s(x.status).toUpperCase()));
  const ready=mine.phase==="ready",readyGiven=given.phase==="ready";
- const list=tab==="mine"?myOpen:tab==="missed"?missed:tab==="assigned"?givenOpen:completed;
+ const [urgentOnly,setUrgentOnly]=useState(false);
+ const byTab=tab==="mine"?myOpen:tab==="missed"?missed:tab==="assigned"?givenOpen:completed;
+ const list=urgentOnly?byTab.filter(urgentTask):byTab;
+ const pick=(next:Tab)=>{setTab(next);setUrgentOnly(false);};
  const phase=tab==="assigned"?given.phase:tab==="mine"?mine.phase:(ready||readyGiven?"ready":mine.phase);
  const name=(ref:unknown)=>staff.find(s(ref))?.displayName??null;
  const isGiven=(x:Task)=>given.rows.includes(x);
@@ -123,13 +126,13 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
    <Btn icon={OctagonAlert} href={screenPath("M40-S02")}>{t.incident}</Btn>
    <Btn primary icon={Plus} onClick={()=>setCreating(true)}>{t.newTask}</Btn></>}/>
   <Tiles label={t.tiles} items={[
-   {key:"me",icon:Inbox,label:t.forMe,value:ready?myOpen.length:null,why:t.what},
-   {key:"urgent",icon:AlertTriangle,label:t.urgent,value:ready&&readyGiven?[...myOpen,...givenOpen].filter(urgentTask).length:null,why:t.what},
-   {key:"missed",icon:Clock,label:t.missed,value:ready&&readyGiven?missed.length:null,why:t.what},
-   {key:"waiting",icon:Send,label:t.waitingFor,value:readyGiven?givenOpen.length:null,why:t.whatMine},
-   {key:"done",icon:CircleCheck,label:t.completed,value:ready&&readyGiven?completed.length:null,why:t.what}]}/>
-  <Tabs idPrefix="tk" label={t.tabs} active={tab} onChange={setTab} tabs={[
-   {key:"mine",label:t.mine,icon:ListChecks,count:ready?myOpen.length:null},{key:"missed",label:t.missed,icon:ListChecks,count:ready&&readyGiven?missed.length:null},
+   {key:"me",icon:Inbox,label:t.forMe,value:ready?myOpen.length:null,why:t.what,onSelect:()=>pick("mine"),selected:tab==="mine"&&!urgentOnly},
+   {key:"urgent",icon:AlertTriangle,label:t.urgent,value:ready&&readyGiven?[...myOpen,...givenOpen].filter(urgentTask).length:null,why:t.what,onSelect:()=>setUrgentOnly(v=>!v),selected:urgentOnly},
+   {key:"missed",icon:Clock,label:t.missed,value:ready&&readyGiven?missed.length:null,why:t.what,onSelect:()=>pick("missed"),selected:tab==="missed"&&!urgentOnly},
+   {key:"waiting",icon:Send,label:t.waitingFor,value:readyGiven?givenOpen.length:null,why:t.whatMine,onSelect:()=>pick("assigned"),selected:tab==="assigned"&&!urgentOnly},
+   {key:"done",icon:CircleCheck,label:t.completed,value:ready&&readyGiven?completed.length:null,why:t.what,onSelect:()=>pick("completed"),selected:tab==="completed"&&!urgentOnly}]}/>
+  <Tabs idPrefix="tk" label={t.tabs} active={tab} onChange={pick} tabs={[
+   {key:"mine",label:t.mine,icon:ListChecks,count:ready?myOpen.length:null},{key:"missed",label:t.missed,icon:ListChecks,tone:"amber",count:ready&&readyGiven?missed.length:null},
    {key:"assigned",label:t.assigned,icon:ListChecks,count:readyGiven?givenOpen.length:null},{key:"completed",label:t.completed,icon:ListChecks,count:ready&&readyGiven?completed.length:null}]}/>
   <Panel idPrefix="tk" active={tab}>
    <Unread phase={phase} lang={lang} what={tab==="assigned"?t.whatMine:t.what}/>

@@ -143,6 +143,8 @@
 /* Seal watermark of the workspace: a zero-height sticky anchor keeps it centred in the visible workspace while the page scrolls. */
 .watermark{position:sticky;top:0;height:0;pointer-events:none;user-select:none}
 .watermark img{position:absolute;top:calc(50vh - min(28vmin,240px));left:50%;transform:translateX(-50%);width:min(56vmin,480px);height:auto;max-width:80%;opacity:.06}
+/* A drawn home paints the seal itself (glass cards over it): the shell's own watermark would show it twice. */
+:global(body):has([data-support-home],[data-seal-home]) .watermark{display:none}
 @media(forced-colors:active){.watermark{display:none}}
 @media print{.watermark{display:none}}
 .main{position:relative;padding:var(--space-2) var(--frame-inset) var(--space-5)}

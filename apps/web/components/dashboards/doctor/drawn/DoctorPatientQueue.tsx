@@ -11,7 +11,7 @@
  * are DoctorTriageForms.tsx, wired to the M03 intake and triage commands the nurse screens use.
  */
 import {useState} from "react";
-import {BarChart3,ClipboardPlus,ListChecks,PieChart,TriangleAlert,User,Users} from "lucide-react";
+import {BarChart3,ClipboardPlus,PieChart,TriangleAlert,User,Users} from "lucide-react";
 import {ConsultationQueue,type QueueRead} from "../../../triage/ConsultationQueue";
 import {queueAcuity} from "../../../../lib/dashboards/doctor.mjs";
 import {patientLabel} from "../../../shared-pickers/pickers";
@@ -29,9 +29,9 @@ import {ArrowRight} from "lucide-react";
 
 const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
-  noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",sex:"Waiting by sex",urgent:"Urgent",routine:"Routine",female:"Female",male:"Male",notRecorded:"Not recorded",waiting:"waiting"},
+  noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting"},
  fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Avec le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
-  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",sex:"Patients en attente par sexe",urgent:"Urgent",routine:"Routine",female:"Femme",male:"Homme",notRecorded:"Non renseigné",waiting:"en attente"},
+  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente"},
 } as const;
 /** G["Patient queue"] of the drawing, in the drawn order. */
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
@@ -51,7 +51,6 @@ function parseVisits(body:unknown):Visit[]|null{
   .map(r=>({encounterId:String(r.encounterId).toLowerCase(),patientId:String(r.patientId).toLowerCase(),stage:String(r.stage??""),kind:typeof r.kind==="string"?r.kind:"",startedAt:typeof r.startedAt==="string"?r.startedAt:null}));
 }
 const KIND={en:{OUTPATIENT:"Outpatient",INPATIENT:"Inpatient",EMERGENCY:"Emergency"},fr:{OUTPATIENT:"Consultation externe",INPATIENT:"Hospitalisation",EMERGENCY:"Urgence"}} as const;
-const sexOf=(v:string|null|undefined)=>{const x=(v??"").toLowerCase();return x==="female"||x==="f"?"female":x==="male"||x==="m"?"male":null;};
 
 export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
  const lang=useLang(asked),t=TEXT[lang];
@@ -60,7 +59,6 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const waiting=(read?.state==="ready"?read.entries:[]).filter(e=>e.state==="WAITING"||e.state==="CALLED");
  const first=(id:string)=>{const n=read?.names[id]?.name;return n?n.split(/\s+/)[0]:patientLabel(undefined,lang);};
  const urgent=waiting.filter(e=>queueAcuity(e)==="urgent").length;
- const bySex={female:0,male:0,none:0};for(const e of waiting)bySex[sexOf(e.administrativeSex)??"none"]++;
  const queue=useJsonRead<QueueTicket[]>(sub===1?QUEUE_API:null,parseQueue);
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
@@ -82,8 +80,6 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   {sub===0&&read?.state==="ready"&&<Charts label={t.charts}>
    <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
    <Chart icon={PieChart} title={t.acuity}><Ring word={t.waiting} label={t.acuity} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:waiting.length-urgent,tone:"blue"}]}/></Chart>
-   <Chart icon={ListChecks} title={t.sex}><Ring word={t.waiting} label={t.sex} rows={[{key:"female",label:t.female,value:bySex.female,tone:"navy"},{key:"male",label:t.male,value:bySex.male,tone:"blue"},
-    ...(bySex.none?[{key:"none",label:t.notRecorded,value:bySex.none,tone:"amber" as const}]:[])]}/></Chart>
   </Charts>}
   <div className={cx.end}/>
  </Page>;

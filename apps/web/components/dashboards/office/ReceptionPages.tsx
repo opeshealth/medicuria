@@ -51,7 +51,7 @@ export type DeskCtx={lang:Lang;day:DayState;read:()=>Promise<void>;points:Points
  charts:{byHour:ReactNode;byHow:ReactNode;byPoint:ReactNode;byWeek:ReactNode}};
 
 const P={
- en:{retry:"Try again",total:"total",nothing:"Nothing yet",notYet:"Not available yet",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
+ en:{retry:"Try again",total:"total",nothing:"Nothing yet",notYet:"Not connected: no service for this yet",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
   cancel:"Cancel",save:"Save",choose:"Choose",open:"Open",print:"Print",
   number:"Number",person:"Person",cameBy:"Came by",arrived:"Arrived",state:"State",action:"Action",service:"Service",payment:"Payment",patient:"Patient",born:"Born",phone:"Phone",
   SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",toConfirm:"To confirm",atCashier:"At cashier",waiting:"Waiting",called:"Called",seen:"Seen",removed:"Removed",
@@ -112,7 +112,7 @@ const P={
   reports:"Reports",reportsSub:"Today at the front desk, ",printDaily:"Print daily report",export:"Export",kArrivals:"Arrivals",goneInS:"gone in",kMissed:"Missed appointments",of:"of",
   kVerify:"To verify",records:"records",tQueue:"Queue",tReg:"Registration",week:"Arrivals, last 7 days",linkOhn:"Health ID link",fromOhn:"From OHN",
   help:"Help",helpSub:"How to do the common tasks",steps:"Steps"},
- fr:{retry:"Réessayer",total:"total",nothing:"Rien pour l’instant",notYet:"Pas encore disponible",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
+ fr:{retry:"Réessayer",total:"total",nothing:"Rien pour l’instant",notYet:"Non relié : pas encore de service pour cela",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   cancel:"Annuler",save:"Enregistrer",choose:"Choisir",open:"Ouvrir",print:"Imprimer",
   number:"Numéro",person:"Personne",cameBy:"Venu par",arrived:"Arrivée",state:"État",action:"Action",service:"Service",payment:"Paiement",patient:"Patient",born:"Né(e) le",phone:"Téléphone",
   SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",toConfirm:"À confirmer",atCashier:"À la caisse",waiting:"En attente",called:"Appelé",seen:"Vu",removed:"Retiré",
@@ -210,7 +210,7 @@ export function stepOf(a:Arrival):Step{
  return s==="IDENTITY"?"toConfirm":s==="AWAITING_PAYMENT"?"atCashier":s==="CALLED"?"called":s==="COMPLETED"||s==="IN_CONSULTATION"?"seen":s==="CANCELLED"||s==="REMOVED"?"removed":"waiting";
 }
 const STEPS:Step[]=["toConfirm","atCashier","waiting","called","seen","removed"];
-const toneOf=(s:Step)=>s==="seen"||s==="called"?"ok":s==="removed"?"urg":"warn";
+const toneOf=(s:Step):"ok"|"warn"|"info"|"off"=>s==="seen"?"ok":s==="called"?"info":s==="removed"?"off":"warn";
 const arrivalsOf=(day:DayState)=>day.kind==="ready"?day.day.arrivals:[];
 const pointsOf=(ctx:DeskCtx):ActivePoint[]=>ctx.day.kind==="ready"?ctx.day.day.points??[]:[];
 function DayProblem({ctx,t}:{ctx:DeskCtx;t:T}){
@@ -364,7 +364,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.person,f:a=><Who name={a.declaredName||"—"} sub={reason(a,lang)}/>,sort:a=>a.declaredName??""},
   {t:t.cameBy,f:a=>t[a.channel]??a.channel,sort:a=>a.channel},
   {t:t.arrived,f:a=>time(a.recordedAt),sort:a=>a.recordedAt},
-  {t:t.state,f:a=><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill>},
+  {t:t.state,f:a=><><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill>{a.visitType==="EMERGENCY"&&<> <Pill tone="crit">{t.visitTypes[2]}</Pill></>}</>},
   {t:t.action,f:a=><ArrivalActions a={a} ctx={ctx} t={t} q={q} onRemove={x=>{setRemoving(x);setWalk(false);}}/>}];
  const todo=list.filter(a=>["toConfirm","atCashier"].includes(stepOf(a))).length;
  return <>
@@ -375,7 +375,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {removing&&<RemoveForm a={removing} ctx={ctx} t={t} q={q} onDone={()=>setRemoving(null)}/>}
   {q.error&&!removing&&<p className={styles.rxError} role="alert">{q.error}</p>}
   {ctx.day.kind!=="ready"?<DayProblem ctx={ctx} t={t}/>
-   :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} lang={lang} empty={t.noArrivals} data="arrivals"
+   :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} urgent={a=>a.visitType==="EMERGENCY"} lang={lang} empty={t.noArrivals} data="arrivals"
      chips={STEPS.map(s=>[s,t[s]] as [string,string])} chipOf={stepOf} search={a=>[a.queueNumber,a.declaredName,reason(a,lang),a.declaredPhone].join(" ")}
      sel={sel} onSel={setSel} panel={a=><ArrivalPanel a={a} ctx={ctx} t={t} q={q} onRemove={x=>{setRemoving(x);setWalk(false);}}/>}/>}
   <ArrivalCharts ctx={ctx}/>
@@ -632,7 +632,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const nameOf=(r:SRow)=>r.patient_ref?names[r.patient_ref]||"—":"—";
  const W:Record<string,string>={REQUESTED:t.requested,CONFIRMED:t.confirmed,ARRIVED:t.arrivedS,FULFILLED:t.completed,CANCELLED:t.cancelled,NO_SHOW:t.missed,
   WAITING:t.waiting,OFFERED:t.offered,BOOKED:t.booked,EXPIRED:t.expired,OPEN:t.openS,BLOCKED:t.blocked};
- const tone=(s:string)=>["CONFIRMED","ARRIVED","FULFILLED","OPEN","BOOKED"].includes(s)?"ok":["CANCELLED","NO_SHOW","BLOCKED","EXPIRED"].includes(s)?"urg":"warn";
+ const tone=(s:string):"ok"|"warn"|"info"|"off"=>["ARRIVED","FULFILLED","OPEN"].includes(s)?"ok":["CONFIRMED","BOOKED"].includes(s)?"info":["CANCELLED","BLOCKED","EXPIRED"].includes(s)?"off":"warn";
  const badge=(s:string)=><Pill tone={tone(s)}>{W[s]??s}</Pill>;
  const live=(r:SRow)=>r.status==="REQUESTED"||r.status==="CONFIRMED",isToday=(r:SRow)=>!!r.starts_at&&facilityDay(new Date(r.starts_at),ctx.timeZone)===today;
  const btn=(route:string,label:string,icon:LucideIcon,primary?:boolean,body:object={})=>{const I=icon;
@@ -716,14 +716,14 @@ function QueuePage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.person,f:a=><Who name={a.declaredName||"—"} sub={a.patientId?recordNumber(a.patientId):""}/>,sort:a=>a.declaredName??""},
   {t:t.service,f:a=><>{(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}<small className={styles.rxSmall}><PlaceText pointId={a.pointId} points={ctx.points} lang={lang}/></small></>,sort:a=>a.pointNameEn??""},
   {t:t.payment,f:pay},
-  {t:t.state,f:a=><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill>},
+  {t:t.state,f:a=><><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill>{a.visitType==="EMERGENCY"&&<> <Pill tone="crit">{t.visitTypes[2]}</Pill></>}</>},
   {t:t.action,f:a=><ArrivalActions a={a} ctx={ctx} t={t} q={q} onRemove={setRemoving}/>}];
  return <>
   <Head icon={Users} title={t.queue} sub={t.queueSub} acts={<><Go href={deskHref("screen")} icon={Tv}>{t.screen}</Go><SheetButton label={t.printQueue} make={arrivalsSheet(list,"queue",x=>x.queue)} lang={lang} disabled={ctx.day.kind!=="ready"}/></>}/>
   {removing&&<RemoveForm a={removing} ctx={ctx} t={t} q={q} onDone={()=>setRemoving(null)}/>}
   {q.error&&!removing&&<p className={styles.rxError} role="alert">{q.error}</p>}
   {ctx.day.kind!=="ready"?<DayProblem ctx={ctx} t={t}/>
-   :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} lang={lang} empty={t.empty} data="queue" sel={sel} onSel={setSel}
+   :<List rows={[...list].sort((a,b)=>a.queueNumber-b.queueNumber)} cols={cols} rowKey={a=>a.arrivalId} urgent={a=>a.visitType==="EMERGENCY"} lang={lang} empty={t.empty} data="queue" sel={sel} onSel={setSel}
      panel={a=><ArrivalPanel a={a} ctx={ctx} t={t} q={q} onRemove={setRemoving}/>}
      chips={(["waiting","called","seen","removed"] as Step[]).map(s=>[s,t[s]] as [string,string])} chipOf={stepOf} search={a=>[a.queueNumber,a.declaredName,a.patientId?recordNumber(a.patientId):""].join(" ")}/>}
   {grid(<div key="p">{ctx.charts.byPoint}</div>,<StateChart key="s" ctx={ctx} t={t}/>)}
@@ -745,7 +745,7 @@ function useSearch(){
  return {state,search};
 }
 const STATUS_WORD=(t:T,s:string|null)=>s==="VERIFIED"?t.verified:s==="MERGED"?t.merged:t.provisional;
-const statusTone=(s:string|null)=>s==="VERIFIED"?"ok":s==="MERGED"?"urg":"warn";
+const statusTone=(s:string|null):"ok"|"warn"|"off"=>s==="VERIFIED"?"ok":s==="MERGED"?"off":"warn";
 /** The Health ID link from OHN (programmes): read only, never created here. Unreadable shows "—", never "Not linked". */
 function HealthIdCell({patientId,t}:{patientId:string;t:T}){
  const {state}=useRead<{items:{status:string}[]}>("/api/programmes/proxy/identity-links?patient="+encodeURIComponent(patientId),0,(v):v is {items:{status:string}[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
@@ -1227,7 +1227,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const cols:Col<IncidentRow>[]=[{t:t.number,f:r=><b>{r.id.slice(0,8).toUpperCase()}</b>,sort:r=>r.id},
   {t:t.kind,f:r=><>{kindWord(r.category,t)}<small className={styles.rxSmall}>{r.description}</small></>,sort:r=>r.category},
   {t:t.severity,f:r=><Pill tone={r.severity==="SEVERE"||r.severity==="DEATH"?"urg":r.severity==="MODERATE"?"warn":"ok"}>{sevWord(r.severity,t)}</Pill>},
-  {t:t.state,f:r=><Pill tone={stateOf(r)==="sent"?"warn":"ok"}>{stateWord(r,t)}</Pill>},
+  {t:t.state,f:r=><Pill tone={stateOf(r)==="sent"?"warn":stateOf(r)==="underReview"?"info":"off"}>{stateWord(r,t)}</Pill>},
   {t:t.action,f:()=><button type="button" className="button-secondary"><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>
   <Head icon={AlertOctagon} title={t.incidents} sub={t.incidentsSub} acts={<button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSentMsg("");setError("");}} data-reception-report-incident><AlertOctagon aria-hidden="true"/><span>{t.report}</span></button>}/>
@@ -1275,7 +1275,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const staff=useStaffDirectory();
  const [msgTo,setMsgTo]=useState<string|null>(null),[msgNote,setMsgNote]=useState("");
  const cols:Col<Shift&{dept:string}>[]=[{t:t.name,f:s=>s.staffId?<Who name={s.familyName||"—"} sub={s.dept}/>:<Pill tone="warn">{t.vacant}</Pill>,sort:s=>s.familyName??""},{t:t.place,f:s=>s.dept,sort:s=>s.dept},
-  {t:t.hours,f:s=>`${time(s.startsAt)} – ${time(s.endsAt)}`,sort:s=>s.startsAt},{t:t.state,f:s=><Pill tone={on(s)?"ok":"urg"}>{on(s)?t.onDutyS:t.offDuty}</Pill>},
+  {t:t.hours,f:s=>`${time(s.startsAt)} – ${time(s.endsAt)}`,sort:s=>s.startsAt},{t:t.state,f:s=><Pill tone={on(s)?"ok":"off"}>{on(s)?t.onDutyS:t.offDuty}</Pill>},
   {t:t.action,f:s=>{const ref=s.staffId?staff.find(s.staffId)?.userRef??null:null;
    if(!s.staffId)return <span className={styles.rxG}>—</span>;
    return ref?<button type="button" className="button-secondary" aria-expanded={msgTo===ref} onClick={()=>{setMsgTo(msgTo===ref?null:ref);setMsgNote("");}} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span></button>

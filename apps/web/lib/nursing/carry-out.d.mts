@@ -7,7 +7,7 @@ export function newsOf(f:Partial<VitalsForm>):{total:number;band:string;extreme:
 export function checkVitals(f:VitalsForm,t:Record<string,string>):string;
 export type VitalsCommand={operation:string;inputs:Record<string,string>;commandId:string;observationId:string;code:string};
 export function vitalsCommands(f:VitalsForm,measuredAt:string,newId:()=>string):VitalsCommand[];
-export function againSteps(text:string,rationale:string):{action:string;extra?:Record<string,unknown>}[];
+export function againSteps(text:string,rationale:string,readings?:Record<string,string>[]):{action:string;extra?:Record<string,unknown>}[];
 export const WHY_NOT:readonly {code:string;en:string;fr:string}[];
 export type HandoverNote={patientId:string;s:string;b:string;a:string;r:string;td:string;pd:string;lvText:string};
 export function handoverBody(note:HandoverNote,common:{receiver:string;shift:string;general:string},w:Record<string,string>):

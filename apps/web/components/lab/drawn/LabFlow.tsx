@@ -38,7 +38,7 @@ const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
 const IDENTITY=["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const;
 /** The drawn stage of an order: the step number on the six-step flow, the drawn word and tone. */
 const STAGE:Record<string,[number,string,string,string]>={REQUESTED:[0,"Requested","Demandé","muted"],ACCEPTED:[1,"To collect","À prélever","warn"],RECOLLECT_REQUIRED:[1,"Rejected","Rejeté","bad"],
- COLLECTED:[2,"Collected","Prélevé","info"],RECEIVED:[3,"Received","Reçu","info"],PROCESSED:[4,"Entered","Saisi","warn"],VERIFIED:[5,"Validated","Validé","ok"],CANCELLED:[6,"Cancelled","Annulé","muted"]};
+ COLLECTED:[2,"Collected","Prélevé","info"],RECEIVED:[3,"Received","Reçu","ok"],PROCESSED:[4,"Entered","Saisi","warn"],VERIFIED:[5,"Validated","Validé","ok"],CANCELLED:[6,"Cancelled","Annulé","muted"]};
 const NEXT:[string,string][]=[["Accept","Accepter"],["Collect","Prélever"],["Receive","Réceptionner"],["Enter result","Saisir le résultat"],["Validate","Valider"],["Release","Libérer"],["View report","Voir le compte rendu"]];
 const FLOW:[string,string][]=[["1 Request","1 Demande"],["2 Collect","2 Prélèvement"],["3 Receive","3 Réception"],["4 Enter result","4 Saisie"],["5 Validate","5 Validation"],["6 Release","6 Libération"]];
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"—";
@@ -48,7 +48,7 @@ export function Flow({now}:{now:number}){
  return <ol className={f.steps} aria-label={say("Steps of a laboratory order","Étapes d’une demande de laboratoire")}>{FLOW.map(([en,fr],i)=><li key={en} className={i<now?f.done:i===now?f.now:undefined} aria-current={i===now?"step":undefined}>{say(en,fr)}{i<now&&<span className={f.srOnly}> ({say("done","fait")})</span>}</li>)}</ol>;
 }
 function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pages.pill+" "+(pages[tone]??"")}>{children}</span>;}
-function Priority({code}:{code:unknown}){const {lang}=useLab();const c=s(code);return <Pill tone={c==="STAT"?"stat":c==="ROUTINE"?"info":"bad"}>{c==="STAT"?"STAT":stateLabel(c,lang)}</Pill>;}
+function Priority({code}:{code:unknown}){const {lang}=useLab();const c=s(code);return <Pill tone={c==="ROUTINE"?"info":"stat"}>{c==="STAT"?"STAT":stateLabel(c,lang)}</Pill>;}
 function Stage({status}:{status:unknown}){const {lang}=useLab();const x=STAGE[s(status)];return x?<Pill tone={x[3]}>{L(lang)(x[1],x[2])}</Pill>:<Pill tone="muted">{plainCode(s(status),lang)}</Pill>;}
 function NotYet({children,icon}:{children:ReactNode;icon:ReactNode}){
  const {lang}=useLab();const say=L(lang);
@@ -59,7 +59,8 @@ function Who({patientId,name,sub}:{patientId:unknown;name:string;sub:string}){
  const {openPatient}=useSteps();
  return <button type="button" className={f.who} onClick={()=>openPatient(s(patientId).toLowerCase())}><span className={f.av} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{sub}</small></span></button>;
 }
-function Row5({c,cells}:{c:string;cells:ReactNode[]}){return <div className={pages.row} style={cols(c)}>{cells.map((x,i)=><div key={i}>{x}</div>)}</div>;}
+const urgentPriority=(p:unknown)=>["STAT","ASAP","URGENT"].includes(s(p));
+function Row5({c,cells,urgent}:{c:string;cells:ReactNode[];urgent?:boolean}){return <div className={urgent?pages.row+" "+pages.rowUrgent:pages.row} style={cols(c)}>{cells.map((x,i)=><div key={i}>{x}</div>)}</div>;}
 
 // ---------------- Samples ----------------
 type Chip={key:string;en:string;fr:string;match:(r:Row)=>boolean};
@@ -101,7 +102,7 @@ export function Samples(){
    </div></div>}
   <Flow now={1}/>
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>
-   :list.length?list.map(r=>{const st=STAGE[s(r.status)]?.[0]??6,rej=r.status==="RECOLLECT_REQUIRED";return <Row5 key={s(r.orderId)} c="250px 1fr 100px 120px 190px" cells={[
+   :list.length?list.map(r=>{const st=STAGE[s(r.status)]?.[0]??6,rej=r.status==="RECOLLECT_REQUIRED";return <Row5 key={s(r.orderId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} name={name(r.patientId)} sub={recordNumber(s(r.patientId))}/>,
     <><b>{testNames(r.testCodes)}</b><small>{say("requested","demandé")} {when(r.requestedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={r.status}/>,
     <div className={pages.bar} style={{margin:0}}><button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{rej?say("Collect again","Prélever à nouveau"):say(...NEXT[Math.min(st,6)])}</button>
@@ -126,7 +127,7 @@ export function Worklist(){
    <span className={pages.spacer}/><PrintWorklist list={bench} className={pages.chip}/></div>
   <Flow now={3}/>
   {!bench.rows?<p className={pages.empty} role="status">{bench.failed?t.listFailedTitle:t.loading}</p>
-   :list.length?list.map(r=><Row5 key={s(r.specimenId)} c="250px 1fr 100px 120px 190px" cells={[
+   :list.length?list.map(r=><Row5 key={s(r.specimenId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} name={name(r.patientId)} sub={s(r.accessionNo)||recordNumber(s(r.patientId))}/>,
     <><b>{testNames(r.testCodes)}</b><small>{plainCode(s(r.specimenTypeCode),lang)||"—"} · {say("received","reçu")} {when(r.receivedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={r.orderStatus}/>,
     <button key="n" type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{r.orderStatus==="PROCESSED"?say("Validate","Valider"):say("Enter result","Saisir le résultat")}</button>]}/>)

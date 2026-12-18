@@ -287,7 +287,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const invalid=(message:string=t.invalid)=>setFormError(message);
  const word=(map:Record<string,{en:string;fr:string}>,code:string|null|undefined)=>code?(map[code]?.[lang]??stateLabel(code,lang)):"";
  const anyWord=(code:string|null|undefined)=>!code?"":word({...LAB_STATUS,...REACTION_CATEGORIES,...REACTION_SEVERITIES,...REACTION_SIGNS,...IMPUTABILITY},code);
- const slip=useBloodSlip(lang);
+ const {slip,node:slipPreview}=useBloodSlip(lang);
  const slipNames={patient:(id:string)=>patientName(id),staff:(id:string|null|undefined)=>id?staffName(staffList,id,lang):"",word:anyWord};
  /** A facility date-time entry as an instant; empty when it cannot be read. */
  const isoOf=(v:string)=>{if(!v)return "";const x=facilityInputToIso(v)||v;const d=new Date(x);return Number.isNaN(d.getTime())?"":d.toISOString();};
@@ -635,5 +635,5 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    </div>}
    </InFrontDialog>
   </fieldset>}
- </section>{dialog}</>;
+ </section>{dialog}{slipPreview}</>;
 }

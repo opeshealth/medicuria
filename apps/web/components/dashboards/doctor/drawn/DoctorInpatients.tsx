@@ -270,7 +270,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    {key:"see",icon:ClipboardCheck,label:t.toSee,value:null,why:t.noDetail},
    {key:"dis",icon:DoorOpen,label:t.dischargesPlanned,value:ready?planned.length:null,why:t.what},
    {key:"free",icon:Bed,label:t.freeBeds,value:freeBeds,why:t.whatBeds}]}/>
-  <Tabs idPrefix="ip" label={t.tabs} active={tab} onChange={setTab} tabs={[
+  <Tabs variant="screens" idPrefix="ip" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"mine",label:t.mine,icon:User,count:ready?visits.length:null},{key:"beds",label:t.wardBeds,icon:Bed},{key:"discharges",label:t.discharges,icon:LogOut,count:ready?planned.length:null}]}/>
   <Panel idPrefix="ip" active={tab}>
    {tab==="beds"?<>

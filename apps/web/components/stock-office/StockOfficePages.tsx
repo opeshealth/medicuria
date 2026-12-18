@@ -13,11 +13,15 @@ import {Activity,ArrowLeftRight,ArrowRight,ArrowRightLeft,BookOpen,Box,Briefcase
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
-import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
-import {Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
+import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
+import {useHomeSeal} from "../../lib/nursing/home-seal";
+import colours from "./drawn-colours.module.css";
+import {useFacilityProfile} from "../../lib/facility-profile";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
 export const STOCK_ICON:Record<StockSpecPage,Icon>={"issue-notes":FileOutput,"ward-par-levels":Layers,transfers:ArrowLeftRight,returns:Undo2,"loans-and-consignment":Replace,
@@ -84,7 +88,7 @@ const HOME={
   kpis:{storekeeper:[["To pick","approved requests"],["To issue","picked"],["Deliveries due","purchase orders"],["Low stock","items"],["Expiring or expired","batches"]],
    procurement:[["To buy","low and not ordered"],["Orders open",""],["Invoices to match",""],["Budget left","all categories"]]},
   tabs:{storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
-  cards:{storekeeper:["Stock value by category","Issued to departments, FCFA"],procurement:["Budget used, %","Supplier on-time delivery"]},
+  cards:{storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
   nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital item out of stock: ${t}`},
  fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Rechercher",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
@@ -92,14 +96,14 @@ const HOME={
   kpis:{storekeeper:[["À préparer","demandes approuvées"],["À servir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmés ou bientôt","lots"]],
    procurement:[["À acheter","bas et non commandés"],["Commandes ouvertes",""],["Factures à rapprocher",""],["Budget restant","toutes catégories"]]},
   tabs:{storekeeper:["File des demandes","File de préparation","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
-  cards:{storekeeper:["Valeur du stock par catégorie","Servi aux services, FCFA"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
+  cards:{storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
   nothing:"Rien en attente.",pick:"Préparer",issue:"Servir",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
 };
 const KPI_ICONS:Record<HomeRole,Icon[]>={storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 
 export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"}){
- const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":"storekeeper";
+ const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":"storekeeper";const seal=useHomeSeal();
  const [rows,setRows]=useState<StockRequestSummary[]|null|undefined>(undefined);
  const load=useCallback(()=>{if(role!=="storekeeper")return;listRequests({scope:"queue"}).then(setRows,e=>{void failure(e);setRows(null);});},[role]);
  useEffect(load,[load]);
@@ -107,30 +111,33 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
  const [tab,setTab]=useState(0);
  // Alerts and latest activity from the recorded reads (reorder/expiry for stores, orders/three-way
  // for buying, audit trail for both). A failed read shows the honest line, never a zero figure.
- const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,vitalOut:null,stockValue:null,stockValueCurrency:"",activity:null}));
+ const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;byClass:[string,number][]|null;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,vitalOut:null,stockValue:null,stockValueCurrency:"",byClass:null,activity:null}));
  useEffect(()=>{let live=true;(async()=>{
   const {call}=await import("../../lib/facility-configuration/api");
   const get=async(p:string)=>{try{return await call<Record<string,unknown>[]>(p);}catch{return null;}};
   const [reorder,expiry,orders,threeWay,audit,adj,held,temps,items]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5"),null,null,null,null]
-   :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),null,null,get("M22/stores/office/audit?limit=5"),
+   :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),get("M21/procurement/office/orders?limit=100"),null,get("M22/stores/office/audit?limit=5"),
      get("M22/stores/adjustments?state=PENDING&limit=100"),get("M22/stores/office/held-batches?limit=100"),
      get("M22/stores/office/temperature?limit=100"),get("M22/stores/office/items-overview?limit=100")];
   const [r,e,o,t,a,adjRows,heldRows,tempRows,itemRows]=await Promise.all([reorder,expiry,orders,threeWay,audit,adj,held,temps,items]);
   if(!live)return;
   const vitalOut=itemRows?itemRows.filter(x=>x.venClass==="V"&&Number(x.available??0)===0).map(x=>({itemId:String(x.itemId??""),title:String(x.title??x.sku??"")})):null;
-  let stockValue:string|null=null,stockValueCurrency="";
+  let stockValue:string|null=null,stockValueCurrency="",byClass:[string,number][]|null=null;
   if(itemRows){
    const priced=itemRows.filter(x=>x.stockValueMinor!=null&&x.stockValueMinor!==""&&Number(x.stockValueMinor)>0);
-   if(priced.length){stockValue=String(priced.reduce((s,x)=>s+Number(x.stockValueMinor),0));stockValueCurrency=String(priced.find(x=>x.costCurrency)?.costCurrency??"");}
+   if(priced.length){stockValue=String(priced.reduce((s,x)=>s+Number(x.stockValueMinor),0));stockValueCurrency=String(priced.find(x=>x.costCurrency)?.costCurrency??"");
+    const sums=new Map<string,number>();priced.forEach(x=>{const k=String(x.stockClass||"—").replace(/_/g," ");sums.set(k,(sums.get(k)??0)+Number(x.stockValueMinor));});
+    byClass=[...sums].sort((x,y)=>y[1]-x[1]);}
   }
   setExtra({low:r?r.filter(x=>x.belowReorderPoint===true).length:null,expiring:e?e.length:null,
    orders:o?o.filter(x=>x.state==="ORDERED").length:null,waiting:t?t.filter(x=>x.state==="WAITING").length:null,
    adjPending:adjRows?adjRows.length:null,quarantine:heldRows?heldRows.length:null,
    coldAlarms:tempRows?tempRows.filter(x=>x.result==="ALARM").length:null,
-   vitalOut,stockValue,stockValueCurrency,
+   vitalOut,stockValue,stockValueCurrency,byClass,
    activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??"").slice(0,8),what:String(x.action??"")})):null});
  })();return ()=>{live=false;};},[role]);
- const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Douala"}).format(new Date()),[lang]);
+ const facilityZone=useFacilityProfile().timeZone;
+ const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
  const toPick=urgentFirst(rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null),toIssue=urgentFirst(rows?rows.filter(r=>r.status==="PICKED"):null);
@@ -153,7 +160,7 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
   href:role==="storekeeper"&&i<2?stockHref("picking-queue"):role==="storekeeper"&&i===2?stockHref("receiving-queue"):role==="storekeeper"&&i===3?stockHref("reorder"):role==="storekeeper"&&i===4?stockHref("batches-and-expiry"):role==="procurement"&&i===1?stockHref("purchase-orders"):role==="procurement"&&i===2?stockHref("invoice-matching"):undefined}));
  const tabs=w.tabs[role].map((label,i)=>({key:String(i),label,count:role==="storekeeper"&&rows&&i===0?open!.length:role==="storekeeper"&&rows&&i===1?toPick!.length+toIssue!.length:undefined}));
  const list=role==="storekeeper"&&tab===0?open:role==="storekeeper"&&tab===1&&toPick&&toIssue?[...toPick,...toIssue]:undefined;
- return <div className={css.page} data-stock-home={role}>
+ return <div className={seal.on?colours.glass:undefined} style={seal.style}><div className={css.page} data-stock-home={role}>
   <div className={css.homeTop}>
    <div className={css.welcome}><p>{w.welcome}</p><h1>{user??""}</h1><small>{w[role]} · {today}</small></div>
    {next?<Link className={cx("button-primary",css.big)} href={OFFICE_BASE+"/"+next.requestNo}><Play aria-hidden="true"/>{w.takeNext}</Link>
@@ -171,8 +178,8 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>
      :list.length===0?<Empty>{w.nothing}</Empty>
      :<Table caption={w.tabs[role][tab]} cols={[w.record,w.state,w.waitingTime,""]} rows={list.slice(0,8).map(r=>({key:r.requestNo,cells:[
-      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode}{r.priority!=="ROUTINE"?" · "+r.priority:""}</small></span>,
-      OFFICE_STATUS[lang][r.status],waitingText(r.createdAt),
+      <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode}</small></span>,
+      <span key="st" className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/><OfficePriorityTag priority={r.priority} lang={lang}/></span>,waitingText(r.createdAt),
       <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={OFFICE_BASE+"/"+r.requestNo} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick}/>]}))}/>}
    </section>
@@ -186,9 +193,9 @@ export function StockOfficeHome({user,area}:{user:string|null;area:"M21"|"M22"})
     {(extra.low===0&&extra.expiring===0)||(role==="procurement"&&extra.waiting===0&&extra.orders===0)?<Line>{w.nothing}</Line>:null}</Card>
   </div>
   <div className={css.grid}>
-   {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}>{role==="storekeeper"&&i===0&&stockValueText?<Line>{stockValueText}</Line>:<Line>{w.missing+w.noFigure}</Line>}</Card>)}
+   {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}>{role==="storekeeper"&&i===0&&stockValueText?<><Line>{stockValueText}</Line>{extra.byClass&&extra.byClass.length>1&&<Bars label={c} data={extra.byClass}/>}</>:<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.missing+w.noActivity}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
     <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[a.at.slice(0,10),a.who,a.what]}))}/>}</Card>
   </div>
- </div>;
+ </div></div>;
 }

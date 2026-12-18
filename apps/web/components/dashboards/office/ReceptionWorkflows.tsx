@@ -13,6 +13,7 @@ import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSett
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientPicker} from "../../shared-pickers/pickers";
 import {showTime} from "../../../lib/facility-profile";
+import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
 import {Field,FormCard,Kv,Note,call} from "./reception-kit";
 import styles from "./office.module.css";
@@ -48,7 +49,7 @@ const W={
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
   needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doorUsed:"Another point already uses that door",
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
-  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language"},
+  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language"},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
@@ -71,7 +72,7 @@ const W={
   qrSame:"Le code QR reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le code QR reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
   needNames:"Saisissez les deux noms et choisissez le service",needPlace:"Choisissez le bloc et l’étage, et saisissez la porte",needDoctor:"Choisissez le médecin",doorUsed:"Un autre point utilise déjà cette porte",
   createdMsg:"{n} créé avec son propre code QR. Imprimez l’affiche et la carte de porte.",savedMsg:"{n} enregistré. La modification est enregistrée avec votre nom et l’heure.",
-  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital"}
+  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",onScreen:"À l’écran",onScreenFailed:"La copie à l’écran n’a pas pu être lue.",working:"Chargement…",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital"}
 } as const;
 export type WT=(typeof W)["en"];
 export const workflowText=(lang:Lang)=>W[lang] as WT;
@@ -518,7 +519,16 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
  */
 export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:()=>void;onExport?:()=>void;language?:{value:Lang;set:(l:Lang)=>void}}){
  const [paper,setPaper]=useState(paper0);
- const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null);
+ const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null),paperEl=useRef<HTMLElement>(null);
+ /* Two views of the same document (drawing mc-inapp): Print preview first (the paper), then On screen (the same copy, read in the app). */
+ const [view,setView]=useState<"paper"|"screen">("paper"),[copy,setCopy]=useState<{html:string|null;failed:boolean}>({html:null,failed:false});
+ useEffect(()=>{setView("paper");setCopy({html:null,failed:false});},[src,title]);
+ useEffect(()=>{if(view!=="screen")return;let live=true;
+  void (async()=>{try{
+   const raw=src?await fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw new globalThis.Error("http");return r.text();}):paperEl.current?.innerHTML??"";
+   const html=onScreenHtml(raw);if(live)setCopy({html:html||null,failed:!html});
+  }catch{if(live)setCopy({html:null,failed:true});}})();
+  return()=>{live=false;};},[view,src,language?.value]);
  useEffect(()=>{first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};addEventListener("keydown",k);return()=>removeEventListener("keydown",k);},[onClose]);
  const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();};
  return <div className={styles.rxPreview} role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
@@ -530,7 +540,12 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
    {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
    <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button></div>
-  <div className={styles.rxPvStage}><article className={styles.rxPvPaper} data-paper={paper}>
-   {src?<iframe ref={frame} className={styles.rxPvFrame} src={src} title={title}/>:children}</article></div>
+  <div className={styles.rxPvStage}>
+   <div className={styles.rxMcvBar} role="group" aria-label={t.preview}>
+    <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
+    <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.preview}</button></div>
+   {view==="screen"&&(copy.failed?<p role="alert" className={styles.rxPvNote}>{t.onScreenFailed}</p>:copy.html==null?<p role="status" className={styles.rxPvNote}>{t.working}</p>:<div className={styles.rxMcv} dangerouslySetInnerHTML={{__html:copy.html}}/>)}
+   <article ref={paperEl} className={styles.rxPvPaper+(view==="screen"?" "+styles.rxPvHide:"")} data-paper={paper}>
+    {src?<iframe ref={frame} className={styles.rxPvFrame} src={src} title={title}/>:children}</article></div>
  </div>;
 }

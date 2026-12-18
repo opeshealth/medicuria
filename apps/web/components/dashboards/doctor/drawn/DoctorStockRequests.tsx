@@ -24,7 +24,7 @@ export function DoctorStockRequests({lang:asked}:{lang?:Lang}){
  const [state,setState]=useState(0);
  return <Page data-drawn-doctor="stock-requests">
   <Head icon={Package} title={t.title} line={t.line} id="sr-title" actions={<><Btn icon={ArrowLeft} href="/workforce">{t.back}</Btn><Btn primary icon={Plus} why={t.none}>{t.add}</Btn></>}/>
-  <div className={cx.tabs} role="group" aria-label={t.states}>{STATES[lang].map((w,i)=><button key={w} type="button" className={cx.tab} aria-pressed={i===state} onClick={()=>setState(i)}>{w} <b aria-hidden="true">—</b></button>)}</div>
+  <div className={cx.tabs+" "+cx.chips} role="group" aria-label={t.states}>{STATES[lang].map((w,i)=><button key={w} type="button" className={cx.tab} aria-pressed={i===state} onClick={()=>setState(i)}>{w} <b aria-hidden="true">—</b></button>)}</div>
   <input className={cx.in} type="search" aria-label={t.search} placeholder={t.search} disabled aria-describedby="sr-why"/>
   <div className={cx.gap10}/>
   <div className={cx.card}><p className={cx.empty} id="sr-why">{t.none}</p></div>

@@ -6,10 +6,11 @@
  * Data and every command come from the pages; nothing here invents a figure.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
-import type {ReactNode} from "react";
+import type {CSSProperties,ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Search,X} from "lucide-react";
 import c from "./cx.module.css";
 import {useW} from "./words";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).map(n=>c[n as string]??n).join(" ");
 export {c};
@@ -21,7 +22,14 @@ export function Btn({label,icon,kind,onClick,disabled,reason,pressed,cls,type="b
   {icon}<span>{label}</span>{disabled&&reason&&<span id={id} className={c.sr}>{reason}</span>}</button>;
 }
 
-export function Page({children,home}:{children:ReactNode;home?:boolean}){return <div className={home?cx("cx","cx-homepage"):c.cx}>{children}</div>;}
+/** A page shell. On a home ("My work") page the hospital seal sits behind the screen and the cards are flat glass,
+ *  as drawn 17 Dec 2026 (SHARED-STYLE .mc-glass): the seal is the facility setting, never on inner pages or print.
+ *  Without an uploaded seal the home is plain, exactly as before. */
+export function Page({children,home}:{children:ReactNode;home?:boolean}){
+ const fp=useFacilityProfile();
+ const seal=home&&fp.values.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
+ return <div className={home?cx("cx","cx-homepage",seal&&"mc-glass"):c.cx} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>{children}</div>;
+}
 
 export function Head({icon,title,sub,children}:{icon:ReactNode;title:string;sub:ReactNode;children?:ReactNode}){
  return <div className={c["cx-head"]}><div className={c["cx-title"]}><span className={c["cx-mark"]} aria-hidden="true">{icon}</span><div><h1>{title}</h1><p>{sub}</p></div></div><div className={c["cx-acts"]}>{children}</div></div>;
@@ -47,10 +55,22 @@ export function Card({title,children,narrow,cls,label}:{title?:ReactNode;childre
 export function Row({children,end,between}:{children:ReactNode;end?:boolean;between?:boolean}){return <div className={cx("cx-row",end&&"end",between&&"between")}>{children}</div>;}
 export function Empty({icon,title,sub}:{icon?:ReactNode;title:string;sub?:string}){return <div className={c["cx-empty"]}>{icon??<Inbox aria-hidden="true"/>}<b>{title}</b>{sub&&<span>{sub}</span>}</div>;}
 
-/** Drawn state words and tones (the drawing's TONE lists). The service's codes are mapped to the drawn words by the pages. */
-const OK=["Paid","Active","Approved","Settled","Closed","Posted","Eligible","Issued","Accepted","Yes"];
-const URG=["Disputed","Rejected","Refused","Cancelled","Ended","Not eligible","Reversed","Emergency","Overdue","Expired","Denied"];
-export function Badge({s}:{s:string}){const w=useW();return <span className={cx("pill",OK.includes(s)?"ok":URG.includes(s)?"urg":"warn")}>{w(s)}</span>;}
+/** Drawn state words and tones. The colour comes from the canonical status word — mapped from the service's stored
+ *  code by the pages (stateWord) — under COLOURS.md (17 Dec 2026), never from the displayed (translated) text:
+ *  solid red = act now (emergency), outlined red = urgent, amber = waiting, green = done or normal,
+ *  blue = under way, grey = not live (draft, cancelled, closed). An unlisted word keeps amber. */
+const OK=["Paid","Settled","Approved","Issued","Posted","Active","Eligible","Refunded","Accepted","Resolved","Yes"];
+const CRIT=["Emergency","Critical"];
+const URG=["Disputed","Rejected","Refused","Denied","Not eligible"];
+const OFF=["Draft","Cancelled","Closed","Ended","Retired","Reversed","Expired","Not checked","Voided"];
+const INFO=["Counted","Captured","Open","Submitted","Sent"];
+/** Stored status codes of the insurance service (its labels are plain sentences, so the tone comes from the code itself). */
+const CODE_TONE:Record<string,"crit"|"urg"|"ok"|"warn"|"info"|"off">={DRAFT:"off",SUBMITTED:"info",VALIDATED:"info",ADJUDICATED:"info",APPROVED:"ok",DENIED:"urg",EXPIRED:"off",CANCELLED:"off",APPEALED:"warn",
+ SETTLED:"ok",ELIGIBLE:"ok",NOT_ELIGIBLE:"urg",INCONCLUSIVE:"warn",PAID:"ok",PARTIAL:"warn",OVERTURNED:"ok",UPHELD:"urg",RECORDED:"warn",CONFIRMED:"ok",ACTIVE:"ok",SUSPENDED:"off",
+ AUTHORIZATION_REQUIRED:"warn",CODE_NOT_CONFIGURED:"urg",NOT_CHECKED:"off"};
+export function Badge({s,code}:{s:string;code?:unknown}){const w=useW();
+ const tone=(code!=null?CODE_TONE[String(code).toUpperCase()]:undefined)??(CRIT.includes(s)?"crit":URG.includes(s)?"urg":OK.includes(s)?"ok":OFF.includes(s)?"off":INFO.includes(s)?"info":"warn");
+ return <span className={cx("pill",tone)}>{w(s)}</span>;}
 
 export function initials(n:string){return n.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();}
 export function Who({n,sub,sq,icon}:{n:string;sub?:ReactNode;sq?:boolean;icon?:ReactNode}){
@@ -120,9 +140,11 @@ export function useToast(){
 
 /* ---------------- the drawn list ---------------- */
 export type Col<T>={t:string;f:(r:T)=>ReactNode;sort?:(r:T)=>string|number;num?:boolean};
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label}:{
+export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
+ /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
+ rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
  more?:{has:boolean;load:()=>void;busy?:boolean};label:string}){
  const w=useW();
@@ -139,7 +161,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
   <div className={c["cx-bar"]}><label className={c["cx-search"]}><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className={c["cx-count"]}>{shown.length} {w("of")} {all}</span></div>
   {chips&&<div className={c["cx-chips"]} role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?c.n:undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
-   <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={k===sel?c.on:undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
+   <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?c.n:undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
    :<Empty title={empty||w("Nothing matches")}/>}
   {(pages>1||more?.has)&&<div className={c["cx-pages"]}><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={pg===0} reason={w("This is the first page")} onClick={()=>setPage(pg-1)}/><span>{w("Page")} {pg+1} {w("of")} {more?.has?pages+"+":pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!canNext||!!more?.busy} reason={w("This is the last page")} onClick={next}/></div>}

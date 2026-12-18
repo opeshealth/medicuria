@@ -20,6 +20,7 @@ import {useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NEEDS,durationText,minutesFrom,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,allergyUrl,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,
@@ -338,6 +339,7 @@ function Shown({read,shown,t}:{read:Read<any>|undefined;shown:number;t:T}){
 /** page: the first page drawn before the address is read ("home" unless a caller or a server render asks for the Inpatients page). */
 export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{state:ShellState;lang:Lang;workArea?:string;page?:"home"|"inpatients"|ViewPage}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
+ const seal=useHomeSeal();
  // Who is signed in, for the welcome card: the name and, when the staff directory knows them, the job and department.
  const directory=useStaffDirectory(),me=directory.find(state.staffId??null);
  const t=NURSE_TEXT[lang] as T;
@@ -713,10 +715,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Drawn "Work queue": most urgent first. Patients getting worse (Tell doctor), then arrivals waiting for triage (Triage),
  // as drawn. Overdue doses are on the side tiles, the count tile and the medication round. Eight rows are shown, as drawn.
  const who=(pid:string,sub?:string)=>{const n=nameOnly(pid);return <div className={styles.who}><span className={styles.av} aria-hidden="true">{initials(n)}</span><span><b>{n}</b><small>{sub??[patientRef(pid),placeOf(pid)].filter(Boolean).join(" · ")}</small></span></div>;};
- const queue:{key:string;patient:string;why:ReactNode;since:ReactNode;action:ReactNode}[]=[
-  ...worsePatients.map(p=>({key:"w"+p,patient:p,why:reasonOf(p),since:<span className={styles.pill} data-tone="urg"><TriangleAlert aria-hidden="true"/>{h.urgent}</span>,
+ const queue:{key:string;patient:string;why:ReactNode;since:ReactNode;action:ReactNode;urgent?:boolean}[]=[
+  ...worsePatients.map(p=>({key:"w"+p,patient:p,urgent:true,why:reasonOf(p),since:<span className={styles.pill} data-tone="urg"><TriangleAlert aria-hidden="true"/>{h.urgent}</span>,
    action:<NurseTellDoctor patientId={p}/>})),
-  ...waitingTriage.map(q=>{const m=minutesFrom(q.arrivedAt);return {key:"t"+q.caseId,patient:q.patientId,
+  ...waitingTriage.map(q=>{const m=minutesFrom(q.arrivedAt);return {key:"t"+q.caseId,patient:q.patientId,urgent:!!q.emergency,
    why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}</span>:<span className={styles.whyNone}>{h.waitingTriage}</span>,
    since:<span className={styles.since}>{m===null?"—":waitText(-m,lang)}</span>,
    action:<PatientTaskLink screen="M03-S03" patient={q.patientId} triageCase={q.caseId} className="button-primary"><span>{h.triage}</span></PatientTaskLink>};}),
@@ -732,7 +734,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  };
  const sideList=<ul className={styles.tiles} aria-label={h.sideList} data-nurse-side>
   {medsState?<li id="nurse-meds-next" data-nurse-meds-next="true"><div className={styles.tile}><span className={styles.tileIco}><Pill aria-hidden="true"/></span><span className={styles.tileText}><b>{h.medsTitle}</b><small data-kind={medsState.kind} role="status">{medsState.message}</small></span>{canRetry(medsState)&&retry}</div></li>
-   :doses.slice(0,MED_ROWS).map((d,i)=>{const tone=d.overdue?"urg":undefined;
+   :doses.slice(0,MED_ROWS).map((d,i)=>{const tone=d.overdue?"warn":undefined;
     const body=<><span className={styles.tileIco}><Pill aria-hidden="true"/></span><span className={styles.tileText}><b>{nameOnly(d.patientId)} · {d.medication||"—"}</b><small>{clock(d.scheduledAt)} · {d.overdue?h.overdue:h.due}</small></span><ChevronRight className={styles.tileGo} aria-hidden="true"/></>;
     return <li key={d.doseId} id={i===0?"nurse-meds-next":undefined} data-nurse-meds-next={i===0?"true":undefined}><Go screen="M09-S02" patientId={d.patientId} encounterId={d.patientId?encounterByPatient.get(d.patientId):undefined} doseId={d.doseId} className={styles.tile} tone={tone} showArrow={false}>{body}</Go></li>;})}
   {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:dueCounts.samplesFailed?t.unavailable:dueCounts.samples!==null?String(dueCounts.samples):h.notConnected,kind:dueCounts.samplesFailed?"unavailable":dueCounts.samples!==null?undefined:"none",href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined})}
@@ -773,7 +775,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     {queueState?<div className={styles.cardState}><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
      :<table className={`list-rows ${styles.tb}`} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
       <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
-      <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key}>
+      <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
        <td data-label={t.patient}>{who(r.patient)}</td>
        <td data-label={h.why}>{r.why}</td>
        <td data-label={h.since}>{r.since}</td>
@@ -802,7 +804,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const queue2=queue.map(r=>{const q=waitingTriage.find(x=>"t"+x.caseId===r.key);if(!q)return r;
    const said=reasonOf2(q.caseId);
    return {...r,why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}{said?" · "+said:""}</span>:said??<span className={styles.whyNone}>{h.notSaid}</span>};});
-  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home" data-total-nurse-2="">
+  return <section className={styles.home+(seal.on?" "+styles.glass:"")} style={seal.style} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home" data-total-nurse-2="">
    <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
    <div className={styles.drawn}>
     <div className={styles.top}>{welcome}{bigActions}</div>
@@ -817,7 +819,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
       {queueState?<div className={styles.cardState}><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
        :<table className={`list-rows ${styles.tb}`} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
         <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
-        <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key}>
+        <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
          <td data-label={t.patient}>{who(r.patient)}</td>
          <td data-label={h.why}>{r.why}</td>
          <td data-label={h.since}>{r.since}</td>
@@ -833,7 +835,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   </section>;
  }
  // <total-nurse-2> end
- if(page==="home")return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
+ if(page==="home")return <section className={styles.home+(seal.on?" "+styles.glass:"")} style={seal.style} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   {drawnHome}
  </section>;
@@ -1040,7 +1042,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        <td data-label={t.patient}>{who(r.patientId)}</td>
        <td data-label={h.where}>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
        <td data-label={h.dueCol}><span className={styles.since}>{clock(r.nextRoundDueAt??null)}</span></td>
-       <td data-label={h.state}><span className={styles.pill} data-tone={late?"urg":"warn"}>{late?h.overdue:h.dueNow}</span></td>
+       <td data-label={h.state}><span className={styles.pill} data-tone="warn">{late?h.overdue:h.dueNow}</span></td>
        {/* <total-nurse-3> begin: the drawn Record opens the drawn form on this page (a stay is needed to record against). */}
        <td data-label={h.action} data-action>{r.encounterId?<button type="button" className="button-primary" data-nurse-vitals-open="" onClick={()=>{setRecording({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")});window.scrollTo(0,0);}}><HeartPulse aria-hidden="true"/><span>{h.record}</span></button>
         :<Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className="button-primary" showArrow={false}><HeartPulse aria-hidden="true"/><span>{h.record}</span></Go>}</td>
@@ -1057,7 +1059,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      <tbody>{worsePatients.map(p=>{const a=worseAlerts.find(x=>x.patientId===p);return <tr key={p}>
       <td data-label={t.patient}>{who(p)}</td>
       <td data-label={h.whatCol}>{reasonOf(p)}</td>
-      <td data-label={h.state}><span className={styles.pill} data-tone={a?.acknowledged?"ok":"urg"}>{a?.acknowledged?h.acknowledged:h.notAcknowledged}</span></td>
+      <td data-label={h.state}><span className={styles.pill} data-tone={a?.acknowledged?"ok":"warn"}>{a?.acknowledged?h.acknowledged:h.notAcknowledged}</span></td>
       <td data-label={h.action} data-action><NurseTellDoctor patientId={p}/></td>
      </tr>;})}</tbody></table>}
    </section>

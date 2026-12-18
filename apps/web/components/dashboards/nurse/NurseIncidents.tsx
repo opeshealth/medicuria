@@ -9,7 +9,7 @@
  * a retry after a lost answer replays, never a second report. A list that cannot be read says so.
  */
 import {useEffect,useRef,useState} from "react";
-import {CircleAlert,Eye,RefreshCw,X} from "lucide-react";
+import {CircleAlert,Eye,Info,RefreshCw,Save,X} from "lucide-react";
 import {facilityInputToIso} from "../kit/index";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -25,7 +25,8 @@ import more from "./nurse-more.module.css";
 
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
- en:{report:"Report incident",kind:"What kind",when:"When",where:"Where",harm:"Harm",what:"What happened",did:"Done at once",send:"Send report",sending:"Sending…",cancel:"Cancel",
+ en:{report:"Report incident",kind:"What kind",when:"When",where:"Where",harm:"Harm",what:"What happened",did:"Done at once",send:"Send report",sending:"Sending…",cancel:"Cancel",draft:"Save draft",draftKept:"Draft kept on this screen. Send it when ready.",
+   moreOff:"Not connected: the incident service does not keep these parts of the drawn report yet: who was affected, the order of events, injury and vital signs after the event, who examined it and who was told, the factors, how it could be prevented, and attached photos or documents.",
   eWhat:"Write what happened",eKind:"Choose what kind",eHarm:"Choose the harm",
   sent:"Report sent. Thank you — reporting is for learning, not blame.",failed:"The report could not be sent. Try again: nothing is sent twice.",
   number:"Number",patient:"Patient",whereWhen:"Where and when",review:"Review",action:"Action",open:"Open report",
@@ -34,7 +35,8 @@ export const INCIDENTS_TEXT={
   loading:"Loading the reports…",unavailable:"The incident reports could not be loaded. This does not mean there are none.",
   none:"No report in this list.",retry:"Try again",
   places:["Outpatient room 3","Medical A","Medical B","Emergency","Pharmacy","Laboratory","Imaging","Other place"]},
- fr:{report:"Déclarer un incident",kind:"Quel type",when:"Quand",where:"Où",harm:"Dommage",what:"Ce qui s’est passé",did:"Ce qui a été fait aussitôt",send:"Envoyer la déclaration",sending:"Envoi…",cancel:"Annuler",
+ fr:{report:"Déclarer un incident",kind:"Quel type",when:"Quand",where:"Où",harm:"Dommage",what:"Ce qui s’est passé",did:"Ce qui a été fait aussitôt",send:"Envoyer la déclaration",sending:"Envoi…",cancel:"Annuler",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",
+   moreOff:"Non relié : le service des incidents ne garde pas encore ces parties de la déclaration dessinée : la personne touchée, l’ordre des événements, la blessure et les constantes après l’événement, qui l’a examinée et qui a été prévenu, les facteurs, comment l’éviter, et les photos ou documents joints.",
   eWhat:"Écrivez ce qui s’est passé",eKind:"Choisissez le type",eHarm:"Choisissez le dommage",
   sent:"Déclaration envoyée. Merci — on déclare pour apprendre, pas pour blâmer.",failed:"La déclaration n’a pas pu être envoyée. Réessayez : rien n’est envoyé deux fois.",
   number:"Numéro",patient:"Patient",whereWhen:"Lieu et moment",review:"Examen",action:"Action",open:"Ouvrir la déclaration",
@@ -45,6 +47,10 @@ export const INCIDENTS_TEXT={
   places:["Salle de consultation 3","Médecine A","Médecine B","Urgences","Pharmacie","Laboratoire","Imagerie","Autre lieu"]},
 } as const;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** The drawn "Save draft": the unfinished report is kept in this tab's memory only (never stored, never sent) and comes back when the form is
+ *  opened again; sending it or Cancel drops it. */
+type IncidentDraft={kind:string;harm:string;when:string;where:string;what:string;did:string;why:string;witness:string;hideName:boolean};
+let keptDraft:IncidentDraft|null=null;
 
 /** The drawn "Report incident" button and its form. presetCategory/presetText prefill it (a missed task reported as an incident). */
 export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{lang:Lang;onReported?:()=>void;presetCategory?:string;presetText?:string}){
@@ -57,7 +63,9 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
  const enc=useRef<string|null>(null);
  const toggle=(next:boolean)=>{
   setOpen(next);setMsg("");setBad("");
-  if(next){if(presetCategory&&!kind)setKind(presetCategory);if(presetText&&!what)setWhat(p=>p||presetText);}
+  if(next&&keptDraft){const d=keptDraft;setKind(d.kind);setHarm(d.harm);setWhen(d.when);setWhere(d.where);setWhat(d.what);setDid(d.did);setWhy(d.why);setWitness(d.witness);setHideName(d.hideName);}
+  else if(next){if(presetCategory&&!kind)setKind(presetCategory);if(presetText&&!what)setWhat(p=>p||presetText);}
+  if(!next)keptDraft=null;
   if(next&&!enc.current){const a=takeActivePatient();if(a&&UUID.test(a.encounter))enc.current=a.encounter.toLowerCase();}
  };
  async function send(){
@@ -74,7 +82,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   setBusy(true);setMsg("");
   try{
    const r=await incidentsCall("POST","reports",built.body);
-   if(r.ok){intent.current=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);onReported?.();}
+   if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);onReported?.();}
    else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  }
@@ -97,9 +105,11 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    {field("inc-why",t.why,<textarea id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
     {field("inc-witness",t.witness,<input id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
    <label className={more.field}><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
+   <p className={styles.calmBar} role="note" data-not-connected="incident-sections"><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
    <p role="status" aria-live="polite">{msg}</p>
    <div className={more.acts}>
     <button type="button" className="button-secondary" disabled={busy} onClick={()=>toggle(false)}><X aria-hidden="true"/>{t.cancel}</button>
+    <button type="button" className="button-secondary" disabled={busy} data-nurse-incident-draft="" onClick={()=>{keptDraft={kind,harm,when,where,what,did,why,witness,hideName};setBad("");setMsg(t.draftKept);}}><Save aria-hidden="true"/>{t.draft}</button>
     <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><CircleAlert aria-hidden="true"/>{busy?t.sending:t.send}</button>
    </div>
   </form>}

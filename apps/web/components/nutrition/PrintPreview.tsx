@@ -1,7 +1,7 @@
 "use client";
 import {Printer,RotateCw} from "lucide-react";
 import {useEffect,useState} from "react";
-import {InFrontDisclosure} from "../dashboards/kit";
+import {DualPreview} from "../drawn-support/DualPreview";
 import {call} from "../../lib/nutrition/client";
 import {fmtTime,styles,useNutrition,useStaffLabel} from "./ui";
 
@@ -45,18 +45,15 @@ export function NutritionPrintPreview({kind,id}:{kind:"orders"|"trays";id:string
   if(typeof v==="string"&&/^[A-Z][A-Z0-9_]+$/.test(v))return v.charAt(0)+v.slice(1).toLowerCase().replaceAll("_"," ");
   return String(v);
  };
- const value=(f:Field)=>f.value===null||f.value===undefined?t.notHeld
+ const value=(f:Field):string=>f.value===null||f.value===undefined?t.notHeld
   :typeof f.value==="object"&&!Array.isArray(f.value)?Object.entries(f.value as Record<string,unknown>).map(([k,v])=>show(k,v)).filter(x=>x!=="—").join(" · ")||"—"
   :show("",f.value);
- return <InFrontDisclosure label={t.open} icon={Printer} title={t.open} size="wide" lang={lang==="fr"?"fr":"en"} initialFocus="close" onOpenChange={setOpen}>
+ const sections=model?model.sections.map(s=>({heading:words(s.heading),rows:s.fields.map(f=>{const v=value(f);return [words(f.label),v==="\u2014"?null:v] as [string,string|null];})})):[];
+ const content=open&&model?{title:words(model.templateName),sections,warning:t.sample+(model.blockers.length?" "+t.blockers+": "+model.blockers.length+".":"")}:null;
+ return <>
+  <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>setOpen(true)}><Printer aria-hidden="true"/>{t.open}</button>
   {open&&!model&&!failed&&<p role="status">{t.loading}</p>}
-  {failed&&<p role="alert">{t.failed} <button type="button" onClick={()=>setTurn(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button></p>}
-  {model&&<article aria-label={words(model.templateName)}>
-   <p role="note"><strong>{t.sample}</strong></p>
-   <h3>{words(model.templateName)}</h3>
-   {model.sections.map(s=><section key={s.id}><h4>{words(s.heading)}</h4><dl>{s.fields.map(f=><div key={f.label}><dt>{words(f.label)}</dt><dd>{value(f)}</dd></div>)}</dl></section>)}
-   <p className={styles.hint}>{t.blockers}: {model.blockers.length}</p>
-   <div className={styles.actions}><button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button></div>
-  </article>}
- </InFrontDisclosure>;
+  {open&&failed&&<p role="alert">{t.failed} <button type="button" onClick={()=>setTurn(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button></p>}
+  <DualPreview content={content} lang={lang==="fr"?"fr":"en"} onClose={()=>{setOpen(false);setModel(null);}}/>
+ </>;
 }

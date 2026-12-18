@@ -12,6 +12,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
+import {DwHead,DwRoot,type Drawing} from "./dw/Dw";
 import {errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
 import type {Key,Lang} from "../../lib/hr/i18n";
 import {call} from "../../lib/hr/client";
@@ -35,7 +36,8 @@ export type HrScreen="M24-S01"|"M24-S02"|"M24-S03"|"M24-S04"|"M24-S05"|"M24-S06"
 
 /** Page frame of the HR screens: the title the menu shows, one line of description, then the screen. The shell owns padding, menu and language. */
 /** lead: a role's own line under the title (the nurse drawing); without it the page keeps its intro. */
-export function HrFrame({screen,intro,lead,children}:{screen:HrScreen;intro:Key;lead?:{en:string;fr:string};children:ReactNode}){
+export function HrFrame({screen,intro,lead,children,drawn,icon}:{screen:HrScreen;intro:Key;lead?:{en:string;fr:string};children:ReactNode;
+ /** 9 = 9-hr.html, 11 = 11-payroll.html: the screen then wears that drawing's own scoped sheet (styles/drawn). */drawn?:Drawing;icon?:LucideIcon}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
  const staff=useStaffNames();
@@ -58,14 +60,26 @@ export function HrFrame({screen,intro,lead,children}:{screen:HrScreen;intro:Key;
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
  };
+ const langSelect=<OutsideShell><select id="m24-lang" value={lang} onChange={e=>change(e.target.value)} aria-label="Language / Langue">
+  <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>;
+ const offline=!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>;
+ if(drawn&&icon)return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
+  <section className={styles.dwPage} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
+   <DwRoot n={drawn}>
+    <DwHead id="hr-heading" title={screenLabel(screen,lang)} sub={lead?.[lang]??t(intro)} icon={icon}/>
+    {langSelect}{offline}
+    {children}
+    {dialog}
+   </DwRoot>
+  </section>
+ </HrContext.Provider>;
  return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
   <section className={styles.page} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
    <div className={styles.head}>
     <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{lead?.[lang]??t(intro)}</p></div>
-    <OutsideShell><select id="m24-lang" value={lang} onChange={e=>change(e.target.value)} aria-label="Language / Langue">
-     <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
+    {langSelect}
    </div>
-   {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
+   {offline}
    {children}
    {dialog}
   </section>

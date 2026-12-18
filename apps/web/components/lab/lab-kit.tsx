@@ -62,7 +62,7 @@ export const urgentTone=(row:Row):Tone|undefined=>row.priority==="STAT"?"urgent"
 
 export function PriorityBadge({code}:{code:unknown}){
  const {lang}=useLab();
- return <Badge tone={code==="STAT"?"urgent":code==="ASAP"||code==="URGENT"?"warning":undefined}>{stateLabel(code,lang)}</Badge>;
+ return <Badge tone={code==="STAT"||code==="ASAP"||code==="URGENT"?"urgent":"info"}>{stateLabel(code,lang)}</Badge>;
 }
 export function StatusBadge({code}:{code:unknown}){
  const {t,lang}=useLab();

@@ -89,7 +89,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title"/>
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
    {key:"review",label:t.review,icon:ListChecks,count:anyReady?all.length:undefined},
-   {key:"critical",label:t.critical,icon:AlertTriangle,count:anyReady?all.filter(r=>r.critical).length:undefined},
+   {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.critical).length:undefined},
    {key:"waiting",label:t.waiting,icon:Clock},
    {key:"reviewed",label:t.reviewed,icon:FileText},
   ]}/>

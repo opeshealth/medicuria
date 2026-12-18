@@ -34,7 +34,7 @@ test("the queue words its actions in full: Start consultation and Resume consult
  assert.match(queue,/resume:"Resume consultation"/);assert.match(queue,/resume:"Reprendre la consultation"/);
  assert.doesNotMatch(queue,/t\.consult\b|consult:"/,"the short label is gone");
  // Drawing 2026-12-13: the row's main action is "Attend", which sends the queue's START, while waiting and once called; the rest is under "More".
- assert.match(queue,/attend:"Attend"/);assert.match(queue,/attend:"Recevoir"/,"the drawing's French word");
+ assert.match(queue,/attend:"Consult"/);assert.match(queue,/attend:"Consulter"/,"the drawing's French word (17 December: Consult)");
  assert.equal(queue.match(/onPress=\{event=>press\(event,e,"START"\)\}>\{t\.attend\}<\/RowButton>/g)?.length,2,"Attend shows its words while waiting and once called, and sends START");
  assert.match(queue,/START:"attend"/,"a sentence about START names the button's word");
  assert.match(queue,/data-more=\{more\?"":undefined\} aria-expanded=\{expanded\}/,"More is a disclosure button");

@@ -23,6 +23,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import colours from "./drawn-colours.module.css";
 import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -79,7 +80,7 @@ type Cfg = {
  secondList?: {path: string; titleKey?: string; cells: (r: Row, w: Words, lang: Lang) => ReactNode[]; cols: (lang: Lang) => string[]};
 };
 const rk = (r: Row, i: number) => str(r.itemId) + str(r.requestNo) + str(r.receiptRef) + str(r.invoiceRef) + str(r.donationId) + str(r.loanId) + str(r.complaintId) + str(r.inspectionId) + str(r.disposalId) + str(r.recallId) + str(r.parId) + str(r.kitId) + str(r.movementId) + str(r.countId) + str(r.purchaseRef) + str(r.contractRef) + str(r.returnRef) + i;
-const pill = (text: string, tone: "ok" | "warn" | "urg" | "" = "") => <span className={cx(css.opill, tone === "ok" && css.ok, tone === "warn" && css.warn, tone === "urg" && css.urg)}>{text}</span>;
+const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={cx(colours.pill, tone === "ok" ? colours.done : tone === "warn" ? colours.waiting : tone === "urg" ? colours.urgent : tone === "crit" ? colours.critical : colours.info)}>{text}</span>;
 const statePill = (text: string, good: boolean | null) => pill(text, good === true ? "ok" : good === false ? "urg" : "warn");
 
 const CFG: Partial<Record<StockSpecPage, Cfg>> = {

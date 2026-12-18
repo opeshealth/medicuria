@@ -19,6 +19,7 @@ import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search"
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
 import {CHANGE_REASONS,EVIDENCE_KINDS,codeLabel,evidenceRef,inList} from "../../lib/registry/governed-codes";
+import {Dw21} from "../drawn/Dw21";
 import {IdentityProofSettings} from "./IdentityProofSettings";
 import {ProvisionalIdentity} from "./ProvisionalIdentity";
 import {RegistrationForm,type RegistrationBody} from "./RegistrationForm";
@@ -131,8 +132,8 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!proof||!evidence.test(proof)){setNotice(t.invalid);return;}
   const intent="merge-request|"+sel!.patientId+"|"+f.target.toLowerCase()+"|"+proof;
   void run("merge-request",{commandId:intentId(intent),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:proof},intent);};
- return <section className={styles.root} lang={lang} data-screen-id={screen}>
-  <div className={styles.head+" "+s.rdHead}><div className={s.rdTitle}><span className={s.rdMark}>{(()=>{const Mark=screen==="M01-S02"?UserPlus:screen==="M01-S04"?PencilLine:screen==="M01-S05"?Users:GitMerge;return <Mark aria-hidden="true"/>;})()}</span><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div></div>
+ return <Dw21><section className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className="cx-head"><div className="cx-title"><span className="cx-mark">{(()=>{const Mark=screen==="M01-S02"?UserPlus:screen==="M01-S04"?PencilLine:screen==="M01-S05"?Users:GitMerge;return <Mark aria-hidden="true"/>;})()}</span><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {screen!=="M01-S02"&&<p className={styles.warning} role="note">{t.warning}</p>}
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
@@ -176,5 +177,5 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   {screen==="M01-S06"&&<MergeGovernance lang={lang} source={sel?.patientId??""} selected={f.request} onSelect={set("request")}/>}
   {screen==="M01-S06"&&<AttributeCodeGovernance lang={lang}/>}
   {screen==="M01-S06"&&<IdentityProofSettings lang={lang}/>}
- </section>;
+ </section></Dw21>;
 }

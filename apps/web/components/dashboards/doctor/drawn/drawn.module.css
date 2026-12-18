@@ -35,8 +35,9 @@
 /* The row of page buttons the drawing puts above the head card (data-ylinks / data-glinks): display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px. */
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
 
-/* .sm (block 1) with the g4 changes (block 10): 33px, 13.5px, radius 5, 0 16px, 1px #CBD2D5, white, semibold, gap 7. .p: navy. .r: red edge. */
-.sm.sm{height:33px;font-size:13.5px;border-radius:5px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer;line-height:normal;overflow-wrap:normal}
+/* .sm (block 1) with the g4 changes (block 10): 13.5px, radius 5, 0 16px, 1px #CBD2D5, white, semibold, gap 7. .p: navy. .r: red edge.
+   17 Dec (HANDOVER 3.4, drawing mc-ui): page actions 44px, row buttons 32px, phone 48px. */
+.sm.sm{min-height:44px;font-size:13.5px;border-radius:5px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer;line-height:normal;overflow-wrap:normal}
 .sm.sm.p{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .sm.sm.r{border-color:var(--danger);color:var(--danger)}
 .sm.sm:hover:not(:disabled){filter:none;background-color:var(--surface-subtle)}
@@ -44,6 +45,12 @@
 .sm.sm:disabled,.sm.sm[aria-disabled="true"]{cursor:not-allowed;opacity:.55}
 .sm.sm.p:disabled,.sm.sm.p[aria-disabled="true"]{background:var(--navy);color:var(--surface)}
 .sm svg.i{width:1em;height:1em}
+/* Row buttons stay on the 32px row scale, wherever they sit in a list cell or the row-actions span. */
+.tb td .sm.sm,.rowActs .sm.sm{height:32px;min-height:32px}
+/* Every Consult button is solid sidebar navy (17 Dec, SHARED-STYLE mc-consult), even when a list already has its one filled button. */
+.consult.consult{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.consult.consult svg.i,.consult.consult svg{color:var(--surface)}
+.consult.consult:hover:not(:disabled){background-color:var(--navy-hover-drawn)}
 .wide.wide{width:100%;margin-bottom:6px;justify-content:flex-start}
 .tall.tall{min-height:48px}
 
@@ -52,18 +59,39 @@
 .tiles[data-n="3"]{grid-template-columns:repeat(3,1fr)}.tiles[data-n="5"]{grid-template-columns:repeat(5,1fr)}.tiles[data-n="6"]{grid-template-columns:repeat(6,1fr)}
 .tile{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px;min-width:0}
 .tile b{font-size:22px;font-weight:700;display:block}
+/* A tile that filters the list under it (17 Dec): a button with the tile's look; the filter in force has a navy edge. */
+.tileButton{font:inherit;color:inherit;text-align:start;cursor:pointer;width:100%}
+.tileButton:hover{border-color:var(--navy)}
+.tileButton[aria-pressed="true"]{border:2px solid var(--navy);padding:11px}
+.tileButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* .ico (block 1): 55 x 53, radius 9, #E8F0FE, navy, icon 30px. */
 .ico{width:55px;height:53px;border-radius:9px;background:var(--selected-bg);display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--navy);flex:none}
 .ico[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
 
-/* tabsW: .tabs margin:10px 0; .tab 35px, 0 16px, radius 6, 14px medium, 1px #CBD2D5, white; .on navy bold. g4: inline-flex, gap 7. */
+/* tabsW: .tabs margin:10px 0; .tab 14px medium, 1px #CBD2D5, white. g4: inline-flex, gap 7.
+   17 Dec (HANDOVER 3.4, drawing mc-ui): screen tabs are underlined (44px, solid navy selected);
+   filter chips are 32px pills with counts, unselected white with navy text, selected solid navy. */
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;list-style:none}
-.tab.tab{height:35px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:7px;cursor:pointer;line-height:normal}
-.tab.tab[aria-selected="true"],.tab.tab[aria-current="page"]{background:var(--navy);border-color:var(--border-strong);color:var(--surface);font-weight:700}
+.tab.tab{min-height:44px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:7px;cursor:pointer;line-height:normal}
+.tab.tab[aria-selected="true"],.tab.tab[aria-current="page"],.tab.tab[aria-pressed="true"]{background:var(--navy);border-color:var(--border-strong);color:var(--surface);font-weight:700}
 .tab.tab:hover:not([aria-selected="true"]){background-color:var(--surface-subtle)}
+.tabs.chips{gap:6px}
+.tabs.chips .tab.tab{min-height:32px;height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;color:var(--navy)}
+.tabs.chips .tab.tab[aria-selected="true"],.tabs.chips .tab.tab[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tabs .tab.tab[data-tone="amber"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
+.tabs .tab.tab[data-tone="amber"] svg.i{color:var(--warning)}
+.tabs .tab.tab[data-tone="amber"][aria-selected="true"]{background:var(--warning);border-color:var(--warning);color:var(--surface)}
+.tabs .tab.tab[data-tone="amber"][aria-selected="true"] svg.i{color:var(--surface)}
+.tabs .tab.tab[data-tone="red"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+.tabs .tab.tab[data-tone="red"] svg.i{color:var(--surface)}
+.tabs.screens{gap:6px;border-bottom:2px solid var(--navy)}
+.tabs.screens .tab.tab{border-color:transparent;border-bottom-color:transparent;border-radius:8px 8px 0 0;background:var(--surface);color:var(--navy);font-weight:600}
+.tabs.screens .tab.tab svg.i{color:var(--navy)}
+.tabs.screens .tab.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tabs.screens .tab.tab[aria-selected="true"] svg.i{color:var(--surface)}
 
-/* card(): white, 1px #D9E0E7, radius 9, padding 16px; its title row .f.g4card justify-content:space-between;margin-bottom:10px. */
-.card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:16px;min-width:0}
+/* card(): white, 1px #D9E0E7, radius 9, padding 14px 16px (17 Dec mc-card); its title row .f.g4card justify-content:space-between;margin-bottom:10px. */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;min-width:0}
 .card+.card{margin-top:0}
 .cardHead{display:flex!important;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}
 .h2{font-size:19px;font-weight:700;white-space:normal;min-width:0;display:flex;align-items:center;gap:10px;flex:1;color:var(--navy)}
@@ -75,10 +103,16 @@
 .showing{font-size:13px;flex:1;color:var(--muted)}
 .pager{display:flex;align-items:center;gap:5px}
 
-/* .tb (block 1) + list-rows (block 14) + g4 th: collapse, 14px; th #F3F5F7 navy 13px 0 14px; td 0 14px, bottom rule, white with top and bottom rule. */
+/* .tb (block 1) + list-rows (block 14) + g4 th: collapse, 14px; th #F3F5F7 navy 13px; td 0 14px, white.
+   17 Dec: column headings bold sidebar navy on one line; every patient row carries a 1.5px sidebar-navy
+   edge (Doctor only), a row whose stored status is urgent/critical (the urg pill) a thin even red edge. */
 .tb{width:100%;border-collapse:collapse;font-size:14px;margin-block:0}
-.tb th{background:var(--surface-subtle);color:var(--navy);text-align:left;font-size:13px;height:34px;padding:0 14px;font-weight:700;white-space:nowrap}
-.tb td{height:44px;padding:0 14px;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);word-break:normal}
+.tb th{background:var(--surface-subtle);color:var(--navy);text-align:left;font-size:13px;height:34px;padding:0 8px;font-weight:700;white-space:nowrap}
+.tb.tb td{height:44px;padding:0 14px;background:var(--surface);border-top:1.5px solid var(--navy);border-bottom:1.5px solid var(--navy);word-break:normal}
+.tb.tb td:first-child{border-left:1.5px solid var(--navy)}
+.tb.tb td:last-child{border-right:1.5px solid var(--navy)}
+.tb.tb tr:has(.urg) td{border-color:var(--danger)}
+.tb.tb tr[data-state="urgent"] td,.tb.tb tr[data-state="critical"] td{border-color:var(--danger)}
 .tb td:last-child{white-space:nowrap}
 .tb td .sm{margin-right:6px}
 .th{white-space:nowrap;display:inline-flex;align-items:center}
@@ -114,15 +148,14 @@
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px}
 .chart{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;min-width:0}
 .chartTitle{display:flex;gap:8px;align-items:center;font-size:16px;margin-bottom:10px;color:var(--navy);font-weight:700}
-.ringRow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.ring{width:130px;height:130px;flex:none}
 .ringPart{fill:none;stroke-width:6}
-.ringTotal{font-size:8px;font-weight:700;fill:var(--text)}
-.ringWord{font-size:3.6px;fill:var(--muted)}
-.legend{flex:1;min-width:130px}
-.legendRow{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
-.legendRow>span:nth-child(2){flex:1}
-.sw{width:10px;height:10px;flex:none}
+/* 17 Dec: no pie or ring charts; a short table with its total (HANDOVER 3.4). */
+.sum{width:100%;margin-block:0;border-collapse:collapse;font-size:13.5px}
+.sum th{background:var(--surface-subtle);color:var(--navy);font-weight:700;text-align:start;white-space:nowrap;padding:6px 8px}
+.sum td{padding:6px 8px;border-top:1px solid var(--border)}
+.sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.sum tbody td:last-child{font-weight:700}
+.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 .barRow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
 .track{background:var(--neutral-bg);border-radius:4px;height:10px}
 .fill{display:block;height:10px;border-radius:4px}
@@ -208,6 +241,13 @@ form.card{padding:20px}
 .dl td{height:44px;padding:0 14px;border-bottom:1px solid var(--border)}
 .sheet{border:1px solid var(--border-strong);padding:26px 30px;background:var(--paper)}
 .sheetTitle{display:block;text-align:center;font-size:16px;margin:12px 0 4px;text-transform:uppercase;font-weight:700}
+.sheet h3{margin:6px 0 10px;font-size:16px;text-align:center;color:var(--navy)}
+.sheet h4{margin:14px 0 6px;font-size:14px;color:var(--navy)}
+.sheet p{margin:0 0 8px;font-size:14px}
+/* The report's two signature lines (the doctor, the Medical Director). */
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}
+.signs span{display:block;border-top:1px solid var(--text);padding-top:6px;font-size:13px}
+@media(max-width:767px){.signs{grid-template-columns:1fr}}
 
 /* #toast (block 1): centred at the bottom, #172B4D, white, 11px 20px, radius 8, 14px. */
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 20px;border-radius:8px;font-size:14px;z-index:var(--layer-toast)}
@@ -223,7 +263,8 @@ form.card{padding:20px}
  .page *{min-width:0}
  .page small{white-space:normal}
  .sm.sm{max-width:100%;white-space:normal;height:auto;min-height:33px}
- .tb tr{display:flex!important;flex-wrap:wrap;gap:4px 12px;align-items:center;border:1px solid var(--border)!important;border-radius:8px;background:var(--surface);padding:10px!important;margin-bottom:8px}
+ .tb.tb tr{display:flex!important;flex-wrap:wrap;gap:4px 12px;align-items:center;border:1.5px solid var(--navy)!important;border-radius:8px;background:var(--surface);padding:10px!important;margin-bottom:8px}
+ .tb.tb tr:has(.urg),.tb.tb tr[data-state="urgent"],.tb.tb tr[data-state="critical"]{border-color:var(--danger)!important}
  .tb thead,.tb tr:has(>th){display:none!important}
  .tb,.tb tbody{display:block;width:auto}
  .tb td{border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}

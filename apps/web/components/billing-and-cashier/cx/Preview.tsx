@@ -12,12 +12,17 @@
  * without such an owner keep the selector disabled and say why. The page count is the server copy's own approximate count.
  * Excel stays disabled: the billing service has a ledger export route, but this preview holds no currency or period to export by
  * and its print route has no spreadsheet export, so an enabled button could only export some other document.
+ *
+ * Two views of the same stored copy (drawing mc-inapp, 17 Dec 2026): "Print preview" first — the stored paper, unchanged, in the
+ * frame — and "On screen", the same copy read in the app (letterhead, marks, signature blocks and footer dropped by on-screen.ts).
+ * The frame stays mounted (hidden) in the On screen view so Print prints the paper either way.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {useBilling} from "../ui";
 import {Download,Printer,X} from "lucide-react";
 import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
+import {useOnScreenCopy} from "../../../lib/billing-and-cashier/on-screen";
 import type {PrintedDoc} from "../PrintPreview";
 import {c,cx} from "./Kit";
 import {useW} from "./words";
@@ -30,7 +35,11 @@ export function Preview({doc,title,paper:p0="A4",onClose,onLanguage}:{doc:Printe
  const [paper,setPaper]=useState<Paper>(p0);
  const [langErr,setLangErr]=useState("");
  const [langBusy,setLangBusy]=useState(false);
+ const [view,setView]=useState<"paper"|"screen">("paper");
+ const onScreen=useOnScreenCopy(doc?.documentId?String(doc.documentId):undefined,view==="screen");
  useEffect(()=>{if(!doc)return;box.current?.querySelector("button")?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[doc,onClose]);
+ // A new stored copy always opens as Print preview (the drawn first view); the On screen copy is read from that copy only.
+ useEffect(()=>{setView("paper");},[doc?.documentId]);
  if(!doc?.documentId)return null;
  const lang:PrintLang=doc.locale==="bi"?"bi":doc.locale==="fr"?"fr":"en";
  // The stored copy's approximate page count, when the service returned one (PrintedDoc carries the rest of the copy's facts).
@@ -51,7 +60,13 @@ export function Preview({doc,title,paper:p0="A4",onClose,onLanguage}:{doc:Printe
    <button type="button" disabled aria-describedby="cxpv-xls"><Download aria-hidden="true"/>Excel<span id="cxpv-xls" className={c.sr}>{w("Not available yet: the billing service does not export its printed copies as a spreadsheet.")}</span></button>
    <button type="button" onClick={onClose}><X aria-hidden="true"/>{w("Close")}</button></div>
   {langErr&&<p role="alert" className={c["pv-tag"]}>{langErr}</p>}
-  <div className={c["pv-stage"]}><article className={cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt")}>
+  <div className={c["pv-stage"]}>
+    <div className={c["mcv-bar"]} role="group">
+     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{w("On screen")}</button>
+     <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{w("Print preview")}</button>
+    </div>
+    {view==="screen"&&(onScreen.failed?<p role="alert" className={c["pv-tag"]}>{w("The on-screen copy could not be read.")}</p>:onScreen.html==null?<p className={c["pv-tag"]} role="status">{w("Working…")}</p>:<div className={c.mcv} dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
+    <article className={cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt",view==="screen"&&"pv-hide")}>
    {doc.duplicate&&<div className={c["pv-mark"]} aria-hidden="true">DUPLICATA · DUPLICATE</div>}
    <iframe ref={frame} key={String(doc.documentId)} title={title} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(doc.documentId))} className={c["pv-frame"]}/>
   </article></div>

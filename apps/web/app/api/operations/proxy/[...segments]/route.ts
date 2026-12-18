@@ -213,6 +213,10 @@ extraGet.push(m29ProfileDisplay);
 const m29Areas=/^M29\/hospital-areas$/;
 extraGet.push(m29Areas,/^M29\/hospital-areas\/settings$/);
 extraPost.push(m29Areas);
+// M29 emergency status (read by any signed-in member; declare/stand down by POST) and the mass-casualty board (list by incident, record, commands).
+extraGet.push(/^M29\/emergency-status$/,/^M29\/emergency-status\/history$/,/^M29\/casualties$/);
+extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$"));
+extraQuery.push({test:p=>p==="M29/casualties",keys:["incident"]});
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).

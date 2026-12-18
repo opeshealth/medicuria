@@ -1,0 +1,60 @@
+/* Overrides AFTER the drawing's own scoped sheet (styles/drawn/<n>-<name>.css, never edited). Only what AGENTS section 6 or the app needs and the drawing
+   cannot say: Lucide icon sizes (the drawing used an icon font), 44px desktop / 48px phone controls, flat surfaces, the two status tones the drawing
+   has no class for (solid critical red, grey "not live", COLOURS.md), the thin even urgent row edge, the screen tabs and the home seal.
+   Tokens come from the sheet's own :root copy on .dw-<n> (identical to globals.css). */
+.root{display:block;min-width:0}
+.root :global(.cx-mark) svg{width:25px;height:25px}
+.root :global(.cx-kpi)>span svg{width:21px;height:21px}
+.root :global(.b) svg,.root :global(.button-primary) svg,.root :global(.button-secondary) svg{width:18px;height:18px;flex:none}
+.root :global(.pill) svg{width:13px;height:13px;margin-right:4px;flex:none}
+.root :global(.cx-empty) svg{width:34px;height:34px}
+.root :global(.cx-search) svg{width:15px;height:15px;flex:none}
+.root :global(.crumb) svg{width:14px;height:14px}
+.root :global(.pill.crit){background:var(--danger);color:var(--on-danger);border:1px solid var(--danger)}
+.root :global(.pill.urg){border:1px solid var(--danger)}
+.root :global(.pill.off){background:var(--neutral-bg);color:var(--neutral-fg);border:1px solid var(--neutral-border)}
+.root :global(.pill.rou){border:1px solid var(--info-border)}
+.root :global(.cx-kpi.off)>span{background:var(--neutral-bg);color:var(--neutral-fg)}
+.root :global(div.cx-kpi){cursor:default}
+.root :global(.cx-card),.root :global(.cx-kpi),.root :global(.crit){box-shadow:none;background-image:none}
+
+/* In-page screen tabs: underlined, like the drawing's patient tabs (.ptabs), 44px. */
+.root :global(.cx-tabs){overflow-x:auto;flex-wrap:nowrap}
+.tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--muted);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.tab svg{width:16px;height:16px;flex:none}
+.tab[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy)}
+.tab:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.tabNote{font-size:12px;font-weight:600;color:var(--muted)}
+
+/* The drawing's own list controls (.fsel, .listtools) live in its page style block; same values here. */
+.root :global(.cx-search) input{border:0;outline:0;min-height:var(--control-height);width:100%;background:none;font:inherit;font-size:14px}
+.root :global(.cx-search):focus-within{outline:2px solid var(--focus)}
+
+.root :global(.cx-tb) table tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
+.root :global(.cx-tb) table tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+.root :global(.cx-tb) table tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}
+.root :global(.cx-tb) td :global(.b){min-height:32px}
+.root :global(.wait-urg){color:var(--danger);font-weight:700}
+.root :global(.wait-warn){color:var(--warning);font-weight:700}
+.root :global(.cx-fields) input,.root :global(.cx-fields) select,.root :global(.cx-fields) textarea{min-height:var(--control-height);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);padding:0 10px;font:inherit;font-weight:400}
+.root :global(.cx-fields) textarea{padding:8px 10px;min-height:88px}
+.msg{margin:8px 0 0;font-size:14px}
+.msg[data-tone="bad"]{color:var(--danger);font-weight:600}
+.msg[data-tone="good"]{color:var(--success);font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.flat{padding:0;margin:0;list-style:none}
+
+/* Home only: the hospital seal behind the screen, cards as flat glass (SHARED-STYLE .mc-glass). Not on inner pages, not printed. */
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass :global(.cx-card),.glass :global(.cx-kpi){background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
+.glass table td,.glass table th{background-color:transparent}
+@media print{.glass::before{display:none}}
+
+@media(max-width:900px){.root :global(.home2){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+ .root :global(.b),.root :global(.button-primary),.root :global(.button-secondary),.tab{min-height:48px}
+ .root :global(.cx-tb) table tr[data-urgent]{border:1px solid var(--danger);border-left-width:1.5px}
+ .root :global(.cx-tb) table tr[data-urgent] td{border:0}
+ .root :global(.cx-search){max-width:none}
+}

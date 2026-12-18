@@ -10,6 +10,7 @@ import {ChevronRight,CircleDashed} from "lucide-react";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {TabbedScreenStack} from "../../app-shell/TabbedScreenStack";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {handOffActivePatient,takeActivePatient} from "../../../lib/patient-context/active-patient";
 import s from "./drawn-more.module.css";
 
@@ -51,19 +52,16 @@ export function CountRows({rows,label}:{rows:readonly Count[];label:string}){
   <span className={s.track} aria-hidden="true"><span className={s.fill} data-tone={r.tone??TONES[i%TONES.length]} style={{inlineSize:Math.round(r.value/max*100)+"%"}}/></span>
  </div>)}</dl>;
 }
-/** Drawn ring with the total in the middle (r 15.9, so the circumference is 100), and its legend. */
-export function CountRing({rows,label}:{rows:readonly Count[];label:string}){
+/** 17 Dec: no pie or ring charts. The same rows as a short table with its total (the name stays so every caller keeps working). */
+export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];label:string;total?:string}){
  const total=rows.reduce((n,r)=>n+r.value,0);
- let at=25;
- return <div className={s.ringRow}>
-  <svg className={s.ring} viewBox="0 0 42 42" role="img" aria-label={label+": "+rows.map(r=>r.label+" "+r.value).join(", ")}>
-   <circle cx="21" cy="21" r="15.9" className={s.ringTrack}/>
-   {total>0&&rows.map((r,i)=>{const part=r.value/total*100,el=<circle key={r.key} cx="21" cy="21" r="15.9" className={s.ringPart} data-tone={r.tone??TONES[i%TONES.length]}
-    strokeDasharray={part+" "+(100-part)} strokeDashoffset={at}/>;at=(at-part+100)%100;return el;})}
-   <text x="21" y="21" className={s.ringTotal} textAnchor="middle" dominantBaseline="central">{total}</text>
-  </svg>
-  <dl className={s.legend}>{rows.map((r,i)=><div key={r.key}><dt><span className={s.swatch} data-tone={r.tone??TONES[i%TONES.length]} aria-hidden="true"/>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
- </div>;
+ const [shell]=useShellLanguage();
+ const words=shell==="fr"?{what:"Libellé",n:"Nombre",total:"Total"}:{what:"Item",n:"Number",total:"Total"};
+ return <table className={s.sum+" list-rows"} aria-label={label}>
+  <thead><tr><th scope="col">{words.what}</th><th scope="col">{words.n}</th></tr></thead>
+  <tbody>{rows.map(r=><tr key={r.key}><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody>
+  <tfoot><tr><th scope="row">{totalWord??words.total}</th><td>{total}</td></tr></tfoot>
+ </table>;
 }
 
 export type ReadPhase="off"|"reading"|"ready"|"denied"|"login"|"failed";

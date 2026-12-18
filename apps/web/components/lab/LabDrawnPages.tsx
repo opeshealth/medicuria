@@ -21,13 +21,15 @@ import {labSettingBody} from "../../lib/lab/settings";
 import {QualityControl,Equipment} from "./drawn/LabQualityEquipment";
 import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
+import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
+import {NotConnected} from "./drawn/NotConnected";
 import {ExpectedResultWorklist} from "./ExpectedResultWorklist";
 import css from "./lab-pages.module.css";
 import work from "./lab-workspace.module.css";
 
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */
-function DrawnRow({c,children}:{c:string;children:ReactNode[]}){return <div className={css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;}
+function DrawnRow({c,children,urgent}:{c:string;children:ReactNode[];urgent?:boolean}){return <div className={urgent?css.row+" "+css.rowUrgent:css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;}
 /** A drawn table in its white box. */
 function Table({label,head,children}:{label:string;head:ReactNode[];children:ReactNode}){
  return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
@@ -39,6 +41,8 @@ export function LabDrawnPage({page}:{page:LabPage}){
  useFacilityProfile();
  switch(page){
   case "results":return <Results t={t}/>;
+  case "analyser":return <AnalyserResults/>;
+  case "sendout":return <SentOutTests/>;
   case "patients":return <Patients t={t}/>;
   case "catalog":return <TestCatalog t={t}/>;
   case "qc":return <QualityControl t={t}/>;
@@ -81,7 +85,13 @@ function TestCatalog({t}:{t:LabPageText}){
  const active=(k:Kind)=>(lists?.[k]??[]).filter(r=>r.status==="ACTIVE");
  const waiting=KINDS.flatMap(k=>(lists?.[k]??[]).filter(r=>r.status==="PROPOSED").map(r=>({kind:k,r})));
  const needle=query.trim().toLowerCase();
- const tests=active("TEST").filter(r=>!needle||[s(r.testCode),s(r.display),s(r.terminologyCode)].join(" ").toLowerCase().includes(needle));
+ // The drawn section chips: the sections the hospital's own tests carry, never a list made up here.
+ const [sec,setSec]=useState("");
+ const sections=[...new Set(active("TEST").map(r=>s(r.sectionCode)).filter(Boolean))];
+ const tests=active("TEST").filter(r=>(!needle||[s(r.testCode),s(r.display),s(r.terminologyCode)].join(" ").toLowerCase().includes(needle))&&(!sec||s(r.sectionCode)===sec));
+ /** The minutes a result takes, as the drawing writes it: "2 h" when whole hours, otherwise minutes. */
+ const readyText=(r:Row)=>{const m=Number(r.readyInMinutes);return !Number.isFinite(m)||m<=0?"—":m%60===0?(m/60)+" "+t.hours:m+" "+t.min;};
+ const volumeText=(r:Row)=>r.volumeMl!=null&&s(r.volumeMl)!==""?s(r.volumeMl)+" mL":"";
  const testCodes=new Set(tests.map(r=>s(r.testCode)));
  const name=(r:Row)=>s(r.display)||plainCode(s(r.testCode),lang);
  const critical=(r:Row)=>[r.lowerBound!=null?t.below+" "+s(r.lowerBound):"",r.upperBound!=null?t.above+" "+s(r.upperBound):""].filter(Boolean).join(" "+t.or+" ")||"—";
@@ -125,14 +135,17 @@ function TestCatalog({t}:{t:LabPageText}){
   if(!lists)return <Empty>{lt.loading}</Empty>;
   if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&failed)return <Empty>{lt.listFailedTitle}</Empty>;
   switch(tab){
-   // Drawn rows: code, name, sample, section, price, time, Edit. Section, price and time are not in the laboratory settings yet: a dash.
-   case "tests":return tests.length?<div>{tests.map(r=><DrawnRow key={s(r.configId)} c="80px 1fr 170px 140px 110px 90px 90px">{[<b key="c">{s(r.testCode)}</b>,name(r),plainCode(s(r.specimenTypeCode),lang)||"—",
-     <span key="s" title={t.notBuilt}>—</span>,<span key="p" title={t.notBuilt}>—</span>,<span key="h" title={t.notBuilt}>—</span>,
-     <button key="e" type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.edit}</button>]}</DrawnRow>)}</div>
-    :<Empty>{needle?t.noMatch:t.noTests}</Empty>;
-   // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, container and volume have no setting yet.
+   // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
+   // the price is read from billing in the drawing and is not a laboratory setting, so it stays a dash here.
+   case "tests":return tests.length?<Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+     {tests.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
+      <td>{words(r.requiredAnalytes).length||"—"}</td><td title={t.priceFromBilling}>—</td><td>{readyText(r)}</td><td>{state}</td>
+      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>
+    :<Empty>{needle||sec?t.noMatch:t.noTests}</Empty>;
+   // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, the container and volume those the tests of that type carry.
    case "sampleTypes":{const types=[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))];
-    return types.length?<div>{types.map(code=><DrawnRow key={code} c="1fr 1fr 100px 90px">{[<b key="n">{plainCode(code,lang)}</b>,<span key="c" title={t.notBuilt}>—</span>,<span key="v" title={t.notBuilt}>—</span>,
+    const of=(code:string,pick:(r:Row)=>string)=>[...new Set(active("TEST").filter(r=>s(r.specimenTypeCode)===code).map(pick).filter(Boolean))].join(", ")||"—";
+    return types.length?<div>{types.map(code=><DrawnRow key={code} c="1fr 1fr 100px 90px">{[<b key="n">{plainCode(code,lang)}</b>,of(code,r=>s(r.containerText)),of(code,volumeText),
      <button key="e" type="button" className={css.chip} onClick={()=>openPropose("TEST",{specimenTypeCode:code})}>{t.edit}</button>]}</DrawnRow>)}</div>:<Empty>{t.noRows}</Empty>;}
    // Drawn rows: test, reference range, "Critical: …", Edit. Each range with the critical limit of the same analyte.
    case "ranges":{const list=ranges("REFERENCE_INTERVAL");
@@ -164,13 +177,16 @@ function TestCatalog({t}:{t:LabPageText}){
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
   {/* Drawn on the Tests tab: Add test, at the right. A new test is proposed and approved by a second person in the laboratory settings. */}
-  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findTest} aria-label={t.findTest}/></div>
+  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findTest} aria-label={t.findTest}/>
+   {sections.length>0&&<div className={css.bar} role="group" aria-label={t.cols.section} style={{margin:0}}>
+    {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>}</div>
   {tab==="tests"&&<div className={css.bar}><span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} title={t.proposeTest} disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.addTest}</button></div>}
   {body()}
+  {tab==="tests"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
   {proposeKind&&<div className={css.formBox} aria-label={t.pfSend+" "+t.kinds[proposeKind]}>
    <h3 className={css.secTitle}>{t.pfSend} - {t.kinds[proposeKind]}</h3>
    <div className={css.formGrid}>
-    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen)}{pfField("requiredAnalytes",t.pfAnalytes)}</>}
+    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen)}{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
     {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
     {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}{pfField("escalateToRoleCode",t.pfEscalateTo)}</>}
@@ -185,12 +201,14 @@ function TestCatalog({t}:{t:LabPageText}){
   </div>}
   <DetailPanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
-    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{plainCode(s(chosen.specimenTypeCode),lang)}</small></div>
+    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: — ({t.priceFromBilling})</small></div>
     <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen]}>{analyteRows.map(x=><tr key={x[0]}>{x.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</Table>
+    {(s(chosen.containerText)||volumeText(chosen)||s(chosen.collectionNote))&&<div className={css.m}><b>{t.howToCollect}</b>
+     <small>{[plainCode(s(chosen.specimenTypeCode),lang),s(chosen.containerText),volumeText(chosen)].filter(Boolean).join(" · ")}</small>{s(chosen.collectionNote)&&<small>{s(chosen.collectionNote)}</small>}</div>}
     <div className={css.m}><b>{t.history}</b><small>{t.version} {s(chosen.version)} · {t.cols.source}: {s(chosen.sourceRef)||"—"}</small></div>
     <div className={css.bar}>
       <button type="button" className={css.chip} disabled={busy} onClick={()=>openPropose("REFERENCE_INTERVAL",{testCode:s(chosen.testCode),analyteCode:words(chosen.requiredAnalytes)[0]??""})}>{t.proposeRange}</button>
-      <button type="button" className={css.chip} disabled={busy} onClick={()=>openPropose("TEST",{testCode:s(chosen.testCode),display:s(chosen.display),terminologySystem:s(chosen.terminologySystem),terminologyCode:s(chosen.terminologyCode),specimenTypeCode:s(chosen.specimenTypeCode),requiredAnalytes:words(chosen.requiredAnalytes).join(", ")})}>{t.edit}</button>
+      <button type="button" className={css.chip} disabled={busy} onClick={()=>openPropose("TEST",{testCode:s(chosen.testCode),display:s(chosen.display),terminologySystem:s(chosen.terminologySystem),terminologyCode:s(chosen.terminologyCode),specimenTypeCode:s(chosen.specimenTypeCode),requiredAnalytes:words(chosen.requiredAnalytes).join(", "),sectionCode:s(chosen.sectionCode),readyInMinutes:s(chosen.readyInMinutes),containerText:s(chosen.containerText),volumeMl:s(chosen.volumeMl),collectionNote:s(chosen.collectionNote)})}>{t.edit}</button>
       <button type="button" className={css.chip} disabled={busy} onClick={()=>void retireChosen()}>{t.proposeRetire}</button>
      </div>
    </>}
@@ -253,14 +271,14 @@ function Results({t}:{t:LabPageText}){
   if(tab==="release")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
   return <button type="button" className={css.chip} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{lt.doReport}</button>;
  };
- const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.bad}[tab];
+ const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.crit}[tab];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.results}>{(Object.keys(t.resultTabs) as ResultTab[]).map(k=>{const n=byTab[k];
    return <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
   {tab==="critical"&&<><p className={work.drawnWarn} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>
    <div className={css.bar}><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div></>}
   {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
-   :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} c="250px 1fr 180px 130px 260px">{[
+   :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
     <><b>{patient(r.patientId)}</b><small>{recordNumber(s(r.patientId))}</small></>,
     tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{t.since} {when(r.requestedAt)}</small></>,
     tab==="critical"?<><b>{finding(r)}</b><small>{t.due} {when(r.dueAt)}</small></>:<span>—</span>,

@@ -3,6 +3,7 @@ import {Printer,QrCode,ShieldCheck,X} from "lucide-react";
 import {useRef,useState} from "react";
 import drawn from "./drawn.module.css";
 import {printDocumentSrc} from "../../lib/billing-and-cashier/stored-print.mjs";
+import {useOnScreenCopy} from "../../lib/billing-and-cashier/on-screen";
 import {styles,useBilling,useBillingFlow} from "./ui";
 
 export type PrintedDoc={
@@ -29,6 +30,12 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
  const flow=useBillingFlow();
  const frame=useRef<HTMLIFrameElement>(null);
  const [paper,setPaper]=useState<Paper>("A4");
+ // Two views of the same stored copy (drawing mc-inapp, 17 Dec 2026): Print preview (the paper, first) and On screen (read in the app).
+ // The frame stays mounted, hidden, in the On screen view so Print prints the paper either way.
+ const [view,setView]=useState<"paper"|"screen">("paper");
+ const [seen,setSeen]=useState<string|undefined>(doc?.documentId);
+ if(seen!==doc?.documentId){setSeen(doc?.documentId);setView("paper");}
+ const onScreen=useOnScreenCopy(doc?.documentId?String(doc.documentId):undefined,view==="screen");
  const pv=PV[lang==="fr"?"fr":"en"];
  if(!doc?.documentId)return null;
  // What is printed on the paper and checked under "Verify": the stored copy's id, and the first 16 characters of its SHA-256 digest.
@@ -72,7 +79,15 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
    <QrCode size={15} aria-hidden="true"/>
    <span>{t("print.docNumber")} {docNumber}</span>
   </div>}
-  <div className={drawn.pvStage}><div className={drawn.pvSheet} data-paper={paper}>
+  <div className={drawn.pvStage}>
+  <div className={`${drawn.mcvBar} ${styles.noPrint}`} role="group" aria-label={t("print.previewTitle")}>
+   <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t("print.onScreen")}</button>
+   <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t("print.printPreview")}</button>
+  </div>
+  {view==="screen"&&(onScreen.failed?<p role="alert" className={drawn.pvTag}>{t("print.onScreenFailed")}</p>
+   :onScreen.html==null?<p role="status" className={drawn.pvTag}>{t("print.reading")}</p>
+   :<div className={drawn.mcv} dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
+  <div className={`${drawn.pvSheet}${view==="screen"?" "+drawn.mcvHide:""}`} data-paper={paper}>
   {doc.duplicate&&<div className={drawn.pvMark} aria-hidden="true">{pv.duplicateMark}</div>}
   <iframe
    key={String(doc.documentId)}

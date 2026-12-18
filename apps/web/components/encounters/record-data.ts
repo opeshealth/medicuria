@@ -1,0 +1,146 @@
+"use client";
+/**
+ * Parsers and reads for the consultation detail page and the single patient record. Everything here is read from endpoints that exist
+ * today; a field a service does not return is null, and the page says "Not connected" for it. Nothing is guessed or typed in.
+ */
+import {useEffect,useMemo,useState} from "react";
+
+export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
+export type Row=Record<string,unknown>;
+
+/** The first of these keys that holds a staff id; null when the service sends none. */
+export function actorOf(o:Row,keys:readonly string[]):string|null{for(const k of keys){const v=str(o[k]);if(UUID.test(v))return v.toLowerCase();}return null;}
+/** The first of these keys that holds a time. */
+export function timeOf(o:Row,keys:readonly string[]):string|null{for(const k of keys){const v=str(o[k]);if(v&&Number.isFinite(Date.parse(v)))return v;}return null;}
+export function listOf(body:unknown,keys:readonly string[]):Row[]|null{
+ const pick=(v:unknown)=>Array.isArray(v)?v.filter((x):x is Row=>!!x&&typeof x==="object"):null;
+ if(Array.isArray(body))return pick(body);
+ if(body&&typeof body==="object")for(const k of keys){const l=pick((body as Row)[k]);if(l)return l;}
+ return null;
+}
+
+export type AuditRow={revision:number;operation:string;at:string;actor:string|null};
+/** GET /api/clinical/longitudinal/{patient}/{visit}/audit: { history:[{revision,operation,at,digest,actor?}] }. */
+export function parseAudit(body:unknown):AuditRow[]|null{
+ const rows=listOf(body,["history"]);
+ if(!rows)return null;
+ return rows.map(r=>({revision:Number(r.revision)||0,operation:str(r.operation),at:str(r.at),actor:actorOf(r,["actor","actorId"])})).filter(r=>r.operation&&r.at);
+}
+export type StepKey="arrival"|"start"|"vitals"|"note"|"signoff"|"admission"|"discharge";
+/** Which drawn step an operation of the encounter's audit chain belongs to. */
+export function stepOf(op:string):StepKey|null{
+ if(op==="encounter.checkin")return "arrival";
+ if(/^encounter\.(assign_clinician|change_responsible|activate|join_team)$/.test(op))return "start";
+ if(op.startsWith("observation"))return "vitals";
+ if(/^note\.(create_draft|write_draft)$/.test(op))return "note";
+ if(/^note\.(sign|sign_amendment|cosign)$/.test(op))return "signoff";
+ if(/^encounter\.(request_admission|admission\.approve|approve_admission)$/.test(op))return "admission";
+ if(/^encounter\.(discharge\.authorize|authorize_discharge|submit_discharge_plan)$/.test(op))return "discharge";
+ return null;
+}
+
+export type NoteRef={id:string;status:string;title:string;confidential:boolean};
+export function parseNoteIndex(body:unknown):NoteRef[]|null{
+ const rows=listOf(body,["notes"]);
+ return rows?rows.filter(r=>UUID.test(str(r.id))).map(r=>({id:str(r.id),status:str(r.status),title:str(r.title),confidential:r.confidential===true})):null;
+}
+export type NoteBody={author:string|null;signer:string|null;signedAt:string|null;title:string;status:string;body:string;sections:Record<string,string>};
+export function parseNote(body:unknown):NoteBody|null{
+ const d=body&&typeof body==="object"?((body as Row).data&&typeof (body as Row).data==="object"?(body as Row).data as Row:body as Row):null;
+ if(!d||typeof d.body!=="string")return null;
+ const sections:Record<string,string>={};
+ if(d.sections&&typeof d.sections==="object")for(const [k,v] of Object.entries(d.sections as Row))if(typeof v==="string"&&v.trim())sections[k]=v.trim();
+ return {author:actorOf(d,["author","authorId"]),signer:actorOf(d,["signer","signerId"]),signedAt:timeOf(d,["signedAt"]),title:str(d.title),status:str(d.status),body:d.body as string,sections};
+}
+
+export type Diagnosis={id:string;code:string;display:string;status:string;recordedBy:string|null;recordedAt:string|null};
+export function parseDiagnoses(body:unknown):Diagnosis[]|null{
+ const rows=listOf(body,["diagnoses","items"]);
+ return rows?rows.map(r=>({id:str(r.diagnosisId)||str(r.id),code:str(r.code),display:str(r.display)||str(r.text)||"—",status:str(r.status)||"ACTIVE",
+  recordedBy:actorOf(r,["recordedBy","enteredBy","authorId","createdBy"]),recordedAt:timeOf(r,["recordedAt","createdAt","enteredAt"])})):null;
+}
+
+export type Med={orderId:string;encounterId:string;medication:string;status:string;prescriber:string|null;at:string|null};
+export function parseMeds(body:unknown):Med[]|null{
+ const rows=listOf(body,["items","orders"]);
+ return rows?rows.map(o=>{
+  const fhir=o.fhir&&typeof o.fhir==="object"?o.fhir as Row:null,ref=fhir?.medicationReference&&typeof fhir.medicationReference==="object"?fhir.medicationReference as Row:null;
+  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),medication:str(o.medication)||str(ref?.display)||str(o.productCode)||"—",status:str(o.status),
+   prescriber:actorOf(o,["prescriberId","prescribedBy"]),at:timeOf(o,["orderedAt","createdAt","updatedAt"])};
+ }).filter(o=>UUID.test(o.orderId)):null;
+}
+export type Dispense={by:string|null;at:string|null;status:string};
+export function parseDispenses(body:unknown):Dispense[]|null{
+ const rows=listOf(body,["dispenses","items"]);
+ return rows?rows.map(d=>({by:actorOf(d,["handedOverBy","dispensedBy","pharmacistId"]),at:timeOf(d,["handedOverAt","dispensedAt","updatedAt"]),status:str(d.status)})):null;
+}
+
+export type LabOrder={orderId:string;encounterId:string;tests:string;status:string;by:string|null;at:string|null};
+export function parseLabOrders(body:unknown):LabOrder[]|null{
+ const rows=listOf(body,["orders","items"]);
+ return rows?rows.map(o=>{
+  const tests=Array.isArray(o.tests)?o.tests.map(t=>typeof t==="string"?t:t&&typeof t==="object"?str((t as Row).display)||str((t as Row).name)||str((t as Row).testCode)||str((t as Row).code):"").filter(Boolean).join(", "):"";
+  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"])};
+ }).filter(o=>UUID.test(o.orderId)):null;
+}
+export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string};
+export function parseLabResults(body:unknown):LabResult[]|null{
+ const rows=listOf(body,["results","items"]);
+ return rows?rows.map(r=>({test:str(r.analyteCode)||str(r.testCode)||"—",value:(r.valueNumeric!=null?String(r.valueNumeric):str(r.valueText)||str(r.value)||"—")+(str(r.unit)?" "+str(r.unit):""),
+  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status)})).filter(r=>r.status==="VERIFIED"):null;
+}
+
+export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;by:string|null;at:string|null;critical:boolean};
+export function parseImaging(requests:unknown,results:unknown,patient:string):Imaging[]|null{
+ const req=listOf(requests,["items","requests"]),res=listOf(results,["items","results"]);
+ if(!req&&!res)return null;
+ const mine=(r:Row)=>(str(r.patientId)||str(r.patient_id)).toLowerCase()===patient.toLowerCase();
+ const done=new Map<string,Row>();for(const r of (res??[]).filter(mine))done.set(str(r.requestId)||str(r.request_id),r);
+ return (req??[]).filter(mine).map(r=>{const id=str(r.requestId)||str(r.request_id),v=done.get(id);return {requestId:id,encounterId:(str(r.encounterId)||str(r.encounter_id)).toLowerCase(),patientId:patient,
+  study:str(r.procedureDisplay)||str(r.procedure_display)||str(r.procedureCode)||"—",state:str(r.lifecycleState)||str(r.lifecycle_state)||str(r.status),
+  by:v?actorOf(v,["verifiedBy","authorId","reportedBy"]):null,at:v?timeOf(v,["verifiedAt","verified_at"]):null,critical:v?(v.criticalFinding===true||v.critical_finding===true):false};});
+}
+
+export type Visit={encounterId:string;stage:string;startedAt:string|null};
+export function parseVisits(body:unknown,patient:string):Visit[]|null{
+ const rows=listOf(body,["items"]);
+ return rows?rows.filter(x=>str(x.patientId).toLowerCase()===patient.toLowerCase()&&UUID.test(str(x.encounterId)))
+  .map(x=>({encounterId:str(x.encounterId).toLowerCase(),stage:str(x.stage),startedAt:timeOf(x,["startedAt","updatedAt"])}))
+  .sort((a,b)=>(Date.parse(b.startedAt??"")||0)-(Date.parse(a.startedAt??"")||0)):null;
+}
+
+export type FetchState={phase:"reading"|"ready"|"denied"|"failed";body:unknown};
+/** One GET per address, all at once; a refusal or a failure is said as such, never as an empty list. */
+export function useReads(urls:readonly (string|null)[]):Record<string,FetchState>{
+ const key=urls.filter(Boolean).join("\n");
+ const [out,setOut]=useState<Record<string,FetchState>>({});
+ useEffect(()=>{
+  const wanted=key?key.split("\n"):[];
+  const c=new AbortController();
+  setOut(prev=>Object.fromEntries(wanted.map(u=>[u,prev[u]??{phase:"reading" as const,body:null}])));
+  for(const u of wanted)void (async()=>{
+   let next:FetchState={phase:"failed",body:null};
+   try{
+    const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});
+    if(r.status===401||r.status===403||r.status===404)next={phase:"denied",body:null};
+    else if(r.ok)next={phase:"ready",body:await r.json()};
+   }catch{/* failed */}
+   if(!c.signal.aborted)setOut(prev=>({...prev,[u]:next}));
+  })();
+  return()=>c.abort();
+ },[key]);
+ return out;
+}
+/** The read of one address, parsed; "failed" when the answer does not have the expected shape. */
+export function useParsed<T>(reads:Record<string,FetchState>,url:string|null,parse:(b:unknown)=>T|null):{phase:"off"|"reading"|"ready"|"denied"|"failed";data:T|null}{
+ const r=url?reads[url]:undefined;
+ return useMemo(()=>{
+  if(!url)return {phase:"off" as const,data:null};
+  if(!r||r.phase==="reading")return {phase:"reading" as const,data:null};
+  if(r.phase!=="ready")return {phase:r.phase,data:null};
+  const d=parse(r.body);
+  return d===null?{phase:"failed" as const,data:null}:{phase:"ready" as const,data:d};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[url,r]);
+}

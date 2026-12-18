@@ -89,7 +89,7 @@ function QueueList({rows,q,time}:{rows:Row[]|null;q:ReturnType<typeof useQueue>;
   {head:say("Priority","Priorité"),cell:r=><Tag tone={priorityOf(r)} text={word(lang,priorityOf(r))}/>,sort:r=>priorityOf(r)},
   {head:say("Status","État"),cell:r=><Tag tone={statusOf(r)} text={word(lang,statusOf(r))}/>,sort:r=>statusOf(r)},
   {head:"",cell:r=><span className={css.rowActions}><B icon={Pill} primary onClick={()=>q.disp(r)}>{say(...actWord(r))}</B><B icon={MoreHorizontal} onClick={()=>q.drawer.open({title:nameOf(r,q.names),body:<More r={r} q={q}/>})}>{say("More","Plus")}</B></span>}];
- return <List rows={rows} per={12} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Prescription Queue","File des ordonnances")} search={r=>nameOf(r,q.names)+" "+q.med(r.productCode)}
+ return <List rows={rows} per={12} urgent={r=>priorityOf(r)==="Urgent"} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Prescription Queue","File des ordonnances")} search={r=>nameOf(r,q.names)+" "+q.med(r.productCode)}
   chips={[{key:"Urgent",text:say("Urgent","Urgent")},{key:"Normal",text:say("Normal","Normal")},{key:"Counselling",text:say("Counselling","Conseil"),off:say("Counselling is not flagged by the service yet.","Le conseil n’est pas encore signalé par le service.")}]} chipOf={priorityOf}
   empty={say("Nothing is waiting.","Rien n’attend.")} cols={cols} open={r=>location.assign(prescriptionHref(r.orderRef)??"#")}/>;
 }
@@ -145,14 +145,22 @@ function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c:unknow
  const x=d&&d!=="failed"?d:null;
  const names=usePatientNames(x?[s(x.patientRef)]:[]);
  const handedAt=s(x?.handedOverAt)||s((x?.handover as Row[]|undefined)?.[0]?.occurredAt);
+ const [view,setView]=useState<"paper"|"screen">("paper");
  if(!id)return null;
+ const labelBody=<>
+  <p><b>ÉTIQUETTE DE DISPENSATION</b><br/>Dispensing label</p>
+  {x?<><p><b>{s(x.patientRef)?names(x.patientRef):"-"}</b></p><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{s(x.quantity)} {s(x.unit)}</td><td>{s(x.batchNo)||"-"}</td><td>{s(x.expiryDate)||"-"}</td></tr></tbody></table>
+   <p>Délivré · Dispensed {date(handedAt)} {time(handedAt)} · Réf. {s(x.dispenseId).slice(0,8).toUpperCase()}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n'a pas pu être lue."):"."}</p>}
+ </>;
  return <div role="dialog" aria-modal="true" aria-label={say("Dispensing label","Étiquette de dispensation")} className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div className={`${css.box} ${css.wide}`}><button type="button" className={css.b} style={{float:"right"}} onClick={onClose}>{say("Close","Fermer")}</button><h2>{say("Dispensing label","Étiquette de dispensation")}</h2>
-   <div className={css.preview}><div className={`${css.paper} ${css.label} mc-lh-paper`} lang={lang}>
+   <div className={css.viewBar} role="group" aria-label={say("Document view","Affichage du document")}>
+     <button type="button" className={`${css.b} ${view==="screen"?css.p:""}`} aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{say("On screen","À l’écran")}</button>
+     <button type="button" className={`${css.b} ${view==="paper"?css.p:""}`} aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{say("Print preview","Aperçu avant impression")}</button></div>
+    {view==="screen"&&<div className={css.screenView} lang={lang}>{labelBody}</div>}
+    <div className={`${css.preview} ${view==="screen"?css.paperOff:""}`}><div className={`${css.paper} ${css.label} mc-lh-paper`} lang={lang}>
     <div className={css.lh}>{head.emblem&&<img src={head.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{head.name??""}</b><br/>{say("Pharmacy","Pharmacie")}</div></div>
-    <p><b>ÉTIQUETTE DE DISPENSATION</b><br/>Dispensing label</p>
-    {x?<><p><b>{s(x.patientRef)?names(x.patientRef):"—"}</b></p><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{s(x.quantity)} {s(x.unit)}</td><td>{s(x.batchNo)||"—"}</td><td>{s(x.expiryDate)||"—"}</td></tr></tbody></table>
-     <p>Délivré · Dispensed {date(handedAt)} {time(handedAt)} · Réf. {s(x.dispenseId).slice(0,8).toUpperCase()}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n’a pas pu être lue."):"…"}</p>}
+     {labelBody}
    </div></div>
    <button type="button" className={`${css.b} ${css.p}`} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={!x} onClick={()=>window.print()}><Printer aria-hidden="true"/><span>{say("Print","Imprimer")}</span></button>
   </div>{drawer.node}</div>;

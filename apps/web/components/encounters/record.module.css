@@ -1,0 +1,32 @@
+/* Consultation detail and the single patient record (2-doctor.html, 17 Dec 2026). Values of the drawing's mc-visits block (.mv): box 1px, radius 9,
+   padding 16; h1 23px, h2 16px, both navy; dl 150px / 1fr; two columns under 900px stack. Colours are the app's tokens of the same value. */
+.mv{display:flex;flex-direction:column;gap:12px;min-width:0}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;min-width:0}
+.mv h1{margin:0;font-size:23px;color:var(--navy)}
+.mv h2{margin:0 0 10px;font-size:16px;color:var(--navy);display:flex;gap:8px;align-items:center}
+.mv h2 svg{width:18px;height:18px;flex:none}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dl{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0;font-size:14px}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.tw{overflow-x:auto}
+.noteDl{margin-top:10px}
+.notConnected{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.notConnected svg{width:16px;height:16px;flex:none;margin-top:1px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--navy);margin:0;padding:0;list-style:none}
+.tab{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:8px 8px 0 0;background:var(--surface);color:var(--navy);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tab svg{width:15px;height:15px;flex:none}
+.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sheet{display:grid;gap:10px;padding:16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-size:14px}
+.sheet h3{margin:12px 0 4px;font-size:14px;color:var(--navy)}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet th,.sheet td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:start;font-size:13px}
+.state{margin:0;font-size:14px;color:var(--muted)}
+/* The complete record for "Print summary" is built on the page, out of sight; it is copied into the print frame, which has its own styles. */
+.off{position:absolute;inset-inline-start:-9999px;inline-size:800px}
+@media(max-width:900px){.two{grid-template-columns:1fr}.dl{grid-template-columns:1fr}.dl dd{margin-bottom:6px}.acts button,.acts a{flex:1}}
+@media(max-width:767px){.tab{min-height:48px}}
+@media(forced-colors:active){.box,.sheet,.tab{border-color:CanvasText}.tab[aria-selected="true"]{border:2px solid Highlight}}

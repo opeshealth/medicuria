@@ -6,10 +6,10 @@
  */
 import type {Lang} from "./lab-text";
 
-export type LabPage="results"|"patients"|"catalog"|"qc"|"equipment"|"reagents"|"reports"|"team"|"settings"|"stock";
+export type LabPage="results"|"analyser"|"sendout"|"patients"|"catalog"|"qc"|"equipment"|"reagents"|"reports"|"team"|"settings"|"stock";
 /** Plain-word staff addresses under the laboratory work area (M11), so the drawn sidebar offers them to every laboratory job. */
 export const LAB_PAGE_ROUTES:Record<LabPage,string>={
- results:"/workforce/laboratory/results",patients:"/workforce/laboratory/patients",
+ results:"/workforce/laboratory/results",analyser:"/workforce/laboratory/analyser-results",sendout:"/workforce/laboratory/sent-out-tests",patients:"/workforce/laboratory/patients",
  catalog:"/workforce/laboratory/test-catalog",qc:"/workforce/laboratory/quality-control",equipment:"/workforce/laboratory/equipment",
  reagents:"/workforce/laboratory/reagents-and-inventory",reports:"/workforce/laboratory/reports",team:"/workforce/laboratory/team-and-tasks",
  settings:"/workforce/laboratory/settings",stock:"/workforce/laboratory/stock-requests",
@@ -18,8 +18,8 @@ export const LAB_PAGE_ROUTES:Record<LabPage,string>={
 export const LAB_CONFIG_ROUTE="/workforce/laboratory/laboratory-orders?view=settings";
 
 const en={
- title:{results:"Results",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
- sub:{results:"Validate, release, call critical values and correct a report.",patients:"Find a patient to see their requests, samples and results.",
+ title:{results:"Results",analyser:"Analyser results",sendout:"Sent out tests",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
+ sub:{results:"Validate, release, call critical values and correct a report.",analyser:"Results sent by the machines. Check each one before it enters the patient record.",sendout:"Tests the laboratory sends to outside laboratories, and the results that come back.",patients:"Find a patient to see their requests, samples and results.",
   catalog:"Tests the laboratory offers, the sample needed, price and expected time.",
   qc:"Run the daily controls before patient samples; a failed control stops that analyzer.",
   equipment:"State of each machine, faults and planned maintenance.",
@@ -40,7 +40,8 @@ const en={
  ownProposal:"Another person must approve your own proposal",approve:"Approve",reject:"Reject",rejectNote:"Reason for rejecting",needNote:"Give the reason for rejecting.",
  approveConfirm:"Approve this change? It applies to the laboratory at once.",rejectConfirm:"Reject this proposal?",
  noTests:"No test is set up yet.",noRows:"Nothing here.",noMatch:"No test matches.",
- details:"Test details",version:"Version",howToCollect:"How to collect",history:"History",proposeRange:"Propose new range",proposeRetire:"Propose to retire",close:"Close",
+ details:"Test details",version:"Version",howToCollect:"How to collect",history:"History",container:"Container",volume:"Volume",allSections:"All sections",priceFromBilling:"The price comes from billing. No billing read is open to the laboratory role yet, so no price is shown.",hours:"h",min:"min",
+  pfSection:"Section code",pfReadyIn:"Ready in (minutes)",pfContainer:"Container",pfVolume:"Volume (mL)",pfCollect:"How to collect",proposeRange:"Propose new range",proposeRetire:"Propose to retire",close:"Close",
  // Drawn blocks with no source yet: the drawn place stays and says so in one quiet line.
  qcTiles:["Controls run today","Due now","Failed today","Warnings this week"],
  qcEmpty:"Not available yet: quality control runs are not recorded in the laboratory service.",
@@ -116,8 +117,8 @@ const en={
   stockNewInSystem:"New request in the stock system",stockOpenSystem:"Open the stock requests",
 };
 const fr:typeof en={
- title:{results:"Résultats",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
- sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
+ title:{results:"Résultats",analyser:"Résultats des automates",sendout:"Analyses envoyées à l’extérieur",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
+ sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",analyser:"Résultats envoyés par les appareils. À vérifier un par un avant qu’ils n’entrent dans le dossier du patient.",sendout:"Analyses que le laboratoire envoie à des laboratoires extérieurs, et résultats qui reviennent.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
   catalog:"Examens proposés par le laboratoire, l’échantillon demandé, le prix et le délai prévu.",
   qc:"Passez les contrôles du jour avant les échantillons des patients ; un contrôle en échec arrête cet analyseur.",
   equipment:"État de chaque appareil, pannes et maintenance prévue.",
@@ -137,7 +138,8 @@ const fr:typeof en={
  ownProposal:"Une autre personne doit approuver votre propre proposition",approve:"Approuver",reject:"Rejeter",rejectNote:"Motif du rejet",needNote:"Indiquez le motif du rejet.",
  approveConfirm:"Approuver cette modification ? Elle s’applique aussitôt au laboratoire.",rejectConfirm:"Rejeter cette proposition ?",
  noTests:"Aucun examen n’est encore configuré.",noRows:"Rien ici.",noMatch:"Aucun examen ne correspond.",
- details:"Détails de l’examen",version:"Version",howToCollect:"Prélèvement",history:"Historique",proposeRange:"Proposer un intervalle",proposeRetire:"Proposer le retrait",close:"Fermer",
+ details:"Détails de l’examen",version:"Version",howToCollect:"Prélèvement",history:"Historique",container:"Contenant",volume:"Volume",allSections:"Toutes les sections",priceFromBilling:"Le prix vient de la facturation. Aucune lecture de la facturation n’est ouverte au rôle laboratoire, donc aucun prix n’est affiché.",hours:"h",min:"min",
+  pfSection:"Code de la section",pfReadyIn:"Délai (minutes)",pfContainer:"Contenant",pfVolume:"Volume (mL)",pfCollect:"Comment prélever",proposeRange:"Proposer un intervalle",proposeRetire:"Proposer le retrait",close:"Fermer",
  qcTiles:["Contrôles passés aujourd’hui","À faire maintenant","En échec aujourd’hui","Alertes cette semaine"],
  qcEmpty:"Pas encore disponible : les contrôles qualité ne sont pas enregistrés dans le service du laboratoire.",
  eqTiles:["En service","En cours d’utilisation","Hors service","Maintenance aujourd’hui"],

@@ -22,6 +22,7 @@ function Table({head,rows}:{head:string[];rows:string[][]}){
 export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
  const meta=docMeta(docId);
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);
+ const [view,setView]=useState<"paper"|"screen">("paper");
  const [printed,setPrinted]=useState(()=>copies.get(docId+(data.batch?String(data.batch.batchId??""):""))??0);
  const model=usePrintLetterhead(docLang);
  const size=sizeOf(meta.paper);
@@ -47,7 +48,19 @@ export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr"
     <button type="button" className={css.b} onClick={onClose}><X aria-hidden="true"/><span>{docLang==="fr"?"Fermer":"Close"}</span></button>
    </div>
    <h2>{docLang==="fr"?meta.fr:meta.en}</h2>
-   <div className={css.preview}>
+   {/* Two views of the same document (drawing mc-inapp, 17 Dec 2026): Print preview, the paper unchanged, opens first; On screen reads the same content in the app without letterhead, signatures or footer. The paper stays mounted so Print prints it either way. */}
+   <div className={css.viewBar} role="group" aria-label={lang==="fr"?"Affichage du document":"Document view"}>
+    <button type="button" className={`${css.b} ${view==="screen"?css.p:""}`} aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{lang==="fr"?"À l’écran":"On screen"}</button>
+    <button type="button" className={`${css.b} ${view==="paper"?css.p:""}`} aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{lang==="fr"?"Aperçu avant impression":"Print preview"}</button>
+   </div>
+   {view==="screen"&&<div className={css.screenView} lang={docLang}>
+    <h3>{docLang==="fr"?meta.fr:meta.en}</h3>
+    <p>N° {num} · {data.today}</p>
+    {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
+    {shelf?<><p style={{fontSize:20,fontWeight:800}}>{shelf.headline}</p><p><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
+     :<><Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>}
+   </div>}
+   <div className={`${css.preview} ${view==="screen"?css.paperOff:""}`}>
     {meta.paper==="100x75"||meta.paper==="80mm"
      ?<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
         <div className={css.lh}>{model.emblem&&<img src={model.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{model.name??""}</b><br/>{docLang==="fr"?"Pharmacie":"Pharmacy"}</div></div>

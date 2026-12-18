@@ -12,7 +12,8 @@ import {ArrowRight,ClipboardList,Inbox,PackageCheck,ShoppingBasket,Zap} from "lu
 import {StateMessage} from "../dashboards/kit";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,type OfficeChip} from "../../lib/stock-requests/labels";
-import {LoadProblem,Pill,StatusPill,useDates,useStockText,type Loaded} from "../stock-requests/shared";
+import {LoadProblem,useDates,useStockText,type Loaded} from "../stock-requests/shared";
+import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 
 export type QueueView="request"|"picking"|"mine"|"deliveries";
@@ -95,10 +96,10 @@ export function StockRequestQueue({view}:{view:QueueView}){
     shown.length===0?<Empty>{w.noRequests}</Empty>:
     <Table caption={title} cols={cols} numeric={view==="picking"?[]:[3]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>{const [label,primary]=next(r);return {key:r.requestNo,cells:[
      <span key="r"><Link className={css.link} href={href(r)}>{r.requestNo}</Link><small className={css.sub}>{r.requestedByName??t.unknownPerson} · {when(r.submittedAt??r.createdAt)}</small></span>,
-     <span key="d" className={css.pills}>{r.unitCode}{urgent(r)&&<Pill office tone="urgent">{t.urgent}</Pill>}</span>,
+     <span key="d" className={css.pills}>{r.unitCode}<OfficePriorityTag priority={r.priority} lang={lang}/></span>,
      day(r.neededBy),
      view==="picking"?"—":r.lineCount,
-     <span key="s" className={css.pills}><StatusPill office status={r.status} lang={lang}/>{r.backOrderQuantity>0&&<Pill office tone="warning">{t.backOrderQty(r.backOrderQuantity)}</Pill>}</span>,
+     <span key="s" className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/>{r.backOrderQuantity>0&&<OfficeTag tone="waiting">{t.backOrderQty(r.backOrderQuantity)}</OfficeTag>}</span>,
      <Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={href(r)}>{label}</Link>]};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}

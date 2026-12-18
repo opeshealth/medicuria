@@ -2,7 +2,7 @@
 import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {CheckField} from "../dashboards/kit/Form";
 import {TabList,TabPanel} from "../dashboards/kit";
-import {BadgeCheck,Check,Download,Printer,Scale,Send,Undo2,Upload,X} from "lucide-react";
+import {BadgeCheck,Check,Download,FolderOpen,Printer,Scale,Send,Undo2,Upload,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -10,6 +10,7 @@ import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import type {Key} from "../../lib/hr/i18n";
 import {DetailPanel} from "../ui/DetailPanel";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {DwCard,DwChips,DwEmpty,DwPages,DwPill,DwTable,DwWho,pillTone} from "./dw/Dw";
 
 const STATUSES=["SUBMITTED","APPROVED","RECONCILED","CALCULATED","REJECTED","REVERSED"] as const;
 
@@ -33,7 +34,7 @@ function Inner(){
  const pays=useLoad<{items:any[]}>(s=>sel?call("GET",`runs/${sel}/payments`,{signal:s}):Promise.resolve({ok:true,status:200,data:{items:[]}}),[sel,done]);
  const rec=useLoad<any>(s=>sel?call("GET",`runs/${sel}/reconciliation`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
  const r=sel?detail.data:undefined;
- const runName=r?`${t("pp.runNo",{n:r.runNo})} · ${showMoney(r.totalNet,lang)} ${String(r.currency).trim()}`:undefined;
+ const runName=r?`${t("pp.runNo",{n:r.runNo})} Â· ${showMoney(r.totalNet,lang)} ${String(r.currency).trim()}`:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){
   if(busy)return;setBusy(true);setFailure(null);setDone(null);
@@ -46,24 +47,18 @@ function Inner(){
 
  return <>
  <div className={styles.cols}>
-  <section className={styles.panel} aria-label={t("pa.runs")}>
-   <h2>{t("pa.runs")}</h2>
-   <TabList idPrefix="pa-status" label={t("common.status")} active={status} onChange={x=>{setStatus(x);setPage(0);}}
-    tabs={[...STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"run",x),count:counts[x]})),{key:"",label:t("common.any")}]}/>
-   <TabPanel idPrefix="pa-status" tabKey={status} active>
+  <DwCard title={t("pa.runs")}>
+   <DwChips label={t("common.status")} value={status} onChange={x=>{setStatus(x);setPage(0);}}
+    chips={[...STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"run",x),count:counts[x]})),{key:"",label:t("common.any")}]}/>
    <div aria-busy={runs.phase==="loading"}>
     {runs.phase==="loading"&&!runs.data&&<Loading/>}
     {runs.phase==="failed"&&runs.failure&&<FailureView failure={runs.failure} onRetry={runs.reload}/>}
-    {runs.data&&runs.data.items.length===0&&runs.phase!=="failed"&&<Empty/>}
+    {runs.data&&runs.data.items.length===0&&runs.phase!=="failed"&&<DwEmpty>{t("state.empty")}</DwEmpty>}
     {runs.data&&runs.data.items.length>0&&runs.phase!=="failed"&&<>
-     <ul className={styles.list}>{runs.data.items.map((x:any)=><li key={x.id}>
-      <button type="button" className={styles.row} aria-haspopup="dialog" onClick={()=>{setSel(x.id);setFailure(null);setMode(null);setConf(null);setExported(null);}}>
-       <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("pp.runNo",{n:x.runNo})}</span>
-       <span className={styles.hint}>{t("pp.staffCount",{n:x.staffCount})} · {t("pp.totalNet")} {showMoney(x.totalNet,lang)} {String(x.currency).trim()}</span></button></li>)}</ul>
-     <Pager page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage}/></>}
+     <DwTable label={t("pa.runs")} keys={runs.data.items.map((x:any)=>x.id)} cols={[t("pp.runs"),t("common.date"),t("common.staff"),t("pp.totalNet"),t("common.status"),t("common.actions")]} rows={runs.data.items.map((x:any)=>[<><b>{x.employerCode} Â· {x.countryCode}</b><small>{t("pp.runNo",{n:x.runNo})}</small></>,<>{fmtDay(x.periodStart)} â†’ {fmtDay(x.periodEnd)}</>,String(x.staffCount),<b>{showMoney(x.totalNet,lang)} {String(x.currency).trim()}</b>,<DwPill tone={pillTone(toneFor(x.status))}>{enumLabel(lang,"run",x.status)}</DwPill>,<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setSel(x.id);setFailure(null);setMode(null);setConf(null);setExported(null);}}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></button>])}/>
+     <DwPages page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
-   </TabPanel>
-  </section>
+  </DwCard>
 
   {!sel&&(failure||done)&&<div>
    <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
@@ -105,7 +100,7 @@ function Inner(){
      <p className={styles.hint}>{t("pa.var.intro")}</p>
      {(!r.variance||!r.variance.previousRunId)?<p>{t("pa.var.none")}</p>:<>
       <dl className={styles.kv}>
-       <dt>{t("pa.var.previous")}</dt><dd>{fmtDay(r.variance.previousPeriodStart)} → {fmtDay(r.variance.previousPeriodEnd)}</dd>
+       <dt>{t("pa.var.previous")}</dt><dd>{fmtDay(r.variance.previousPeriodStart)} â†’ {fmtDay(r.variance.previousPeriodEnd)}</dd>
        {r.variance.currencyChanged?null:<><dt>{t("pa.var.grossDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalGrossDelta,lang)}</dd>
        <dt>{t("pa.var.netDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalNetDelta,lang)}</dd></>}
        <dt>{t("pa.var.staffDelta")}</dt><dd className={styles.mono}>{r.variance.staffCountDelta}</dd>
@@ -116,10 +111,7 @@ function Inner(){
        <tbody>{r.variance.lines.map((v:any)=><tr key={v.staffId}><th scope="row">{v.staffNumber?<span className={styles.mono}>{v.staffNumber}</span>:t("common.hidden")}</th><td>{t(("pa.var."+v.kind) as Key)}</td><td className={styles.mono}>{showMoney(v.previousNet,lang)}</td><td className={styles.mono}>{showMoney(v.net,lang)}</td><td className={styles.mono}><strong>{showMoney(v.netDelta,lang)}</strong></td></tr>)}</tbody></table></div>}
       {r.variance.truncated&&<p className={styles.hint}>{t("pa.var.truncated")}</p>}</>}
      <h3>{t("pp.lines")}</h3>
-     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("common.staff")}</th><th scope="col">{t("pp.gross")}</th><th scope="col">{t("pp.deductions")}</th><th scope="col">{t("pp.net")}</th></tr></thead>
-      <tbody>{r.lines.map((l:any)=><tr key={l.id}><th scope="row">{l.familyName} <span className={styles.mono}>{l.staffNumber}</span></th><td className={styles.mono}>{showMoney(l.gross,lang)}</td><td className={styles.mono}>{showMoney(l.totalDeductions,lang)}</td><td className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></td></tr>)}</tbody></table></div>
-     <ul className={styles.cards}>{r.lines.map((l:any)=><li key={l.id} className={styles.card}><strong>{l.familyName}</strong> <span className={styles.mono}>{l.staffNumber}</span>
-      <dl><dt>{t("pp.gross")}</dt><dd className={styles.mono}>{showMoney(l.gross,lang)}</dd><dt>{t("pp.net")}</dt><dd className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></dd></dl></li>)}</ul>
+      <DwTable label={t("pp.lines")} keys={r.lines.map((l:any)=>l.id)} cols={[t("common.staff"),t("pp.gross"),t("pp.deductions"),t("pp.net")]} rows={r.lines.map((l:any)=>[<DwWho name={l.familyName} sub={l.staffNumber}/>,showMoney(l.gross,lang),showMoney(l.totalDeductions,lang),<b>{showMoney(l.net,lang)}</b>])}/>
     </>}
    </section>
 
@@ -131,8 +123,8 @@ function Inner(){
     {pays.phase==="failed"&&pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
     {pays.phase==="ready"&&pays.data?.items.length===0&&<Empty message="common.noneYet"/>}
     {pays.data&&pays.phase!=="failed"&&pays.data.items.length>0&&<ul className={styles.list}>{pays.data.items.map((p:any)=><li key={p.id} className={styles.card}>
-     <Badge tone={toneFor(p.status)}>{enumLabel(lang,"pay",p.status)}</Badge> <strong>{p.staffNumber}</strong> · {showMoney(p.amount,lang)} {String(p.currency).trim()}
-     <div className={styles.hint}>{t("pa.reference")}: <span className={styles.mono}>{p.reference}</span> · {t("pa.mask")}: {p.accountMask}{p.providerRef?<> · <span className={styles.mono}>{p.providerRef}</span></>:null}{p.confirmedAt?` · ${fmtTime(lang,p.confirmedAt)}`:""}</div>
+     <Badge tone={toneFor(p.status)}>{enumLabel(lang,"pay",p.status)}</Badge> <strong>{p.staffNumber}</strong> Â· {showMoney(p.amount,lang)} {String(p.currency).trim()}
+     <div className={styles.hint}>{t("pa.reference")}: <span className={styles.mono}>{p.reference}</span> Â· {t("pa.mask")}: {p.accountMask}{p.providerRef?<> Â· <span className={styles.mono}>{p.providerRef}</span></>:null}{p.confirmedAt?` Â· ${fmtTime(lang,p.confirmedAt)}`:""}</div>
      {p.failureReason&&<div className={styles.hint}>{p.failureReason}</div>}
      <div className={styles.actions}><ActionButton need={M24.paymentConfirm} icon={BadgeCheck} label={t("pa.confirm")} reason={p.status==="INSTRUCTED"?null:t("disabled.status",{status:enumLabel(lang,"pay",p.status)})}
       onClick={()=>{setConf({id:p.id,amount:"",currency:String(p.currency).trim(),ref:"",at:"",fail:false,reason:""});key.current=newKey();}}/></div></li>)}</ul>}
@@ -156,11 +148,11 @@ function Inner(){
     {rec.data&&<>
      <dl className={styles.kv}><dt>{t("pa.expected")}</dt><dd className={styles.mono}>{showMoney(rec.data.expectedTotal,lang)} {String(r.currency).trim()}</dd><dt>{t("pa.confirmedTotal")}</dt><dd className={styles.mono}>{showMoney(rec.data.confirmedTotal,lang)} {String(r.currency).trim()}</dd></dl>
      {rec.data.reconciled?<Notice>{t("pa.clean")}</Notice>:<><h3>{t("pa.discrepancies")}</h3><ul className={styles.list}>{rec.data.discrepancies.map((d:any,i:number)=><li key={i} className={styles.card}><Badge tone="danger">{safetyLabel(lang,d.kind)}</Badge> <span className={styles.mono}>{d.staffNumber}</span></li>)}</ul></>}
-     <ul className={styles.list}>{rec.data.lines.map((l:any)=><li key={l.staffId} className={styles.card}><span className={styles.mono}>{l.staffNumber}</span> {l.familyName} · {showMoney(l.expected,lang)} · <Badge tone={toneFor(l.state)}>{enumLabel(lang,"recon",l.state)}</Badge></li>)}</ul>
+     <ul className={styles.list}>{rec.data.lines.map((l:any)=><li key={l.staffId} className={styles.card}><span className={styles.mono}>{l.staffNumber}</span> {l.familyName} Â· {showMoney(l.expected,lang)} Â· <Badge tone={toneFor(l.state)}>{enumLabel(lang,"recon",l.state)}</Badge></li>)}</ul>
      <div className={styles.actions}><ActionButton need={M24.reconcile} icon={Scale} label={t("pa.reconcile")} confirmFor={runName} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),()=>{setDone(t("pa.reconcile"));})}/></div></>}
    </section>}
   </div></div>
  </DetailPanel>
  </>;
 }
-export function Approval(){return <HrFrame screen="M24-S06" intro="pa.intro"><Inner/></HrFrame>;}
+export function Approval(){return <HrFrame screen="M24-S06" intro="pa.intro" drawn={11} icon={BadgeCheck}><Inner/></HrFrame>;}

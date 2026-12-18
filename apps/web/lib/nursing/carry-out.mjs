@@ -59,9 +59,13 @@ export function vitalsCommands(f,measuredAt,newId){
  });
  return commands;
 }
-/** The M03 reassessment for a repeat triage: request (with the rationale), start, the text, complete. The priority is sent after it. */
-export function againSteps(text,rationale){
- return [{action:"REASSESSMENT_REQUESTED",extra:{rationale}},{action:"REASSESSMENT_STARTED"},{action:"REASSESSMENT_DOCUMENTED",extra:{text}},{action:"REASSESSMENT_COMPLETED"}];
+/** The M03 reassessment for a repeat triage: request (with the rationale), start, the structured readings as
+ *  OBSERVATION_RECORD commands (append-only while the reassessment is in progress), the text, complete.
+ *  The priority is sent after it. readings defaults to none, so older callers keep the text-only steps. */
+export function againSteps(text,rationale,readings=[]){
+ return [{action:"REASSESSMENT_REQUESTED",extra:{rationale}},{action:"REASSESSMENT_STARTED"},
+  ...readings.map(observation=>({action:"OBSERVATION_RECORD",extra:{observation}})),
+  {action:"REASSESSMENT_DOCUMENTED",extra:{text}},{action:"REASSESSMENT_COMPLETED"}];
 }
 /** The drawn "Why not?" reasons and the M10 task reason codes they are recorded with. */
 export const WHY_NOT=Object.freeze([

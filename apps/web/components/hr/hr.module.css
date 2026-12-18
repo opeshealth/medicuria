@@ -65,3 +65,4 @@
 @media(max-width:720px){.tableWrap:has(+.cards){display:none}.cards{display:grid}.kv,.card dl{grid-template-columns:minmax(0,1fr)}
  .actions .action,.actions>button,.actions>a{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.page *{animation:none!important;transition:none!important}}
+.dwPage{min-width:0}

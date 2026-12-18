@@ -13,6 +13,7 @@ import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
@@ -42,7 +43,7 @@ const identifyHref=(a:{arrivalId:string})=>"/workforce?desk=identify&arrival="+e
 /* Wording of the drawing (4-reception.html, 13 December 2026: "My work", Arrivals, Check-in points, Patient phone, Waiting room screen), with the French. */
 const TEXT={
  en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not available yet",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not connected: no service for this yet",
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
@@ -67,7 +68,7 @@ const TEXT={
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Pas encore disponible",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Non relié : pas encore de service pour cela",
   toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
   desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
@@ -178,6 +179,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const asked=params?.get("desk")??"";
  const view:View|null=(RECEPTION_VIEWS as readonly string[]).includes(asked)?asked as View:null;
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
+ const seal=useHomeSeal();
  const timeZone=profile?.timeZone;
  const t=TEXT[lang];
  const {state:day,read}=useArrivals(arrivals);
@@ -234,7 +236,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  </div>;
 
  const take=()=>{if(toConfirm[0])go(identifyHref(toConfirm[0]));};
- return <div className={styles.rxHome} data-reception-home>
+ return <div className={styles.rxHome+(seal.on?" "+styles.rxGlass:"")} style={seal.style} data-reception-home>
   <div className={styles.rxTop}>
    <header className={styles.rxGreet} data-reception-welcome>
     <span>{t.welcome}</span>

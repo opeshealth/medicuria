@@ -16,6 +16,9 @@ import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpe
 import type {FormEvent,ReactNode} from "react";
 import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,InFrontDialog,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {TheatreDrawnHome} from "./TheatreDrawn";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import Link from "next/link";
 import {uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,LoadFence,activeOf,configKindLabel,detailMatches,errorKind,errorText,intentKeys,itemsForPhase,missingConfig,operativeSummaryPrintPath,pendingItems,toInstant,validBookingInput}
@@ -39,14 +42,16 @@ const WORDS={
   surgeon:"Surgeon",staffMember:"Staff member",receiverOn:"Receiver on shift",close:"Close case",phases:"Safety checks",
   countBad:"The count does not match",countBadBody:"Check swabs, needles and instruments, then record a matching count before you close the case.",
   countOk:"Counts match. Items checked: ",idUnavailable:"Patient details unavailable — cannot confirm identity. Ask for access to the patient record, or check the patient's identity another way before going on.",
-  idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference"},
+  idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference",
+  tabReadiness:"Readiness",tabAnaesthesia:"Anaesthesia",tabOperation:"Operation record",tabRecovery:"Recovery",caseTabs:"Case steps"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
   setup:"Cet écran n’est pas encore prêt. Un administrateur doit définir et faire approuver :",all:"Tous",nameMissing:"Nom non disponible",
   surgeon:"Chirurgien",staffMember:"Membre du personnel",receiverOn:"Destinataire en poste",close:"Fermer le dossier",phases:"Contrôles de sécurité",
   countBad:"Le comptage ne concorde pas",countBadBody:"Vérifiez les compresses, les aiguilles et les instruments, puis enregistrez un comptage concordant avant de clôturer le dossier.",
   countOk:"Comptages concordants. Éléments vérifiés : ",idUnavailable:"Coordonnées du patient indisponibles — identité impossible à confirmer. Demandez l’accès au dossier du patient, ou vérifiez son identité autrement avant de continuer.",
-  idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe"},
+  idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe",
+  tabReadiness:"Préparation",tabAnaesthesia:"Anesthésie",tabOperation:"Compte rendu opératoire",tabRecovery:"Réveil",caseTabs:"Étapes du dossier"},
 } as const;
 /** The case opened on one theatre screen stays open on the next one. Kept in memory only, never in the address. */
 let carried:{id:string;expires:number}|null=null;
@@ -263,7 +268,15 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const idOk=(ref:unknown)=>identityShown(cards[String(ref??"")]);
  const caseHead=caseRow&&<PatientBanner name={who(caseRow.patientRef)} identifier={uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef)} allergy={caseAllergy} demographics={label("PROCEDURE",caseRow.procedureCode)+" · "+t.laterality+": "+state(caseRow.laterality)+" · "+state(caseRow.state)}
   location={caseRow.roomCode?label("ROOM",caseRow.roomCode):undefined} lang={locale}
-  action={<button className={secondary} type="button" onClick={()=>setSelected("")}><X aria-hidden="true"/>{x.close}</button>}/>;
+  action={<>
+   <nav aria-label={x.caseTabs}>
+    <Link className={secondary} href={screenPath("M14-S03")} aria-current={screen==="M14-S03"?"page":undefined}><ClipboardCheck aria-hidden="true"/>{x.tabReadiness}</Link>{" "}
+    <Link className={secondary} href={screenPath("M14-S04")} aria-current={screen==="M14-S04"?"page":undefined}>{x.tabAnaesthesia}</Link>{" "}
+    <Link className={secondary} href={screenPath("M14-S05")} aria-current={screen==="M14-S05"?"page":undefined}>{x.tabOperation}</Link>{" "}
+    <Link className={secondary} href={screenPath("M14-S06")} aria-current={screen==="M14-S06"?"page":undefined}>{x.tabRecovery}</Link>
+   </nav>{" "}
+   <button className={secondary} type="button" onClick={()=>setSelected("")}><X aria-hidden="true"/>{x.close}</button>
+  </>}/>;
  // checklist block for one phase: items come ONLY from approved configuration
  const checklist=(ph:"SIGN_IN"|"TIME_OUT"|"SIGN_OUT")=>{
   if(!details)return null;
@@ -330,6 +343,9 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}</form>}
 
   {screen==="M14-S01"&&<>
+   {/* Drawn home/list views (13-theatre.html): KPIs, room groups, week, print/CSV of the real cases, CSSD panels.
+       When the M14 service refuses, this stays silent (embedded) and the workbench's own states below explain. */}
+   <TheatreDrawnHome embedded/>
    {worklist(STATES)}
    {caseDialog(caseRow&&details&&<>
     {caseHead}

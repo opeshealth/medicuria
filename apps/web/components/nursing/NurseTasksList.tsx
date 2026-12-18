@@ -20,6 +20,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
 import {commandIds,isId,nurseActions,refusal} from "../../lib/nursing/task-direction";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {NurseTaskPanel} from "./NurseTaskPanel";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {ChartCard,ChartGrid,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
@@ -58,7 +59,7 @@ const kindOf=(x:Json):Kind=>{const s=str(x.status);
  if(s==="PERFORMED"&&x.verificationPending===true)return "verify";
  if(DONE.includes(s))return "done";if(s==="NOT_DONE")return "notDone";if(s==="CANCELLED")return "cancelled";if(s==="PLANNED")return x.overdue===true?"missed":"planned";
  if(x.overdue===true)return "missed";return isId(x.acceptedBy)?"accepted":"assigned";};
-const TONE:Record<Kind,string>={assigned:"warn",accepted:"ok",missed:"urg",verify:"warn",done:"ok",notDone:"urg",cancelled:"",planned:""};
+const TONE:Record<Kind,string>={assigned:"warn",accepted:"info",missed:"warn",verify:"warn",done:"ok",notDone:"warn",cancelled:"off",planned:""};
 
 function useTaskList(route:string,tick:number):ListRead{
  const [r,setR]=useState<ListRead>({rows:null,failed:false});
@@ -69,7 +70,8 @@ function useTaskList(route:string,tick:number):ListRead{
  return r;
 }
 
-/** onOpen: opens the task in the page's task panel (history, verify, reassign, cancel). Left out on the nurse's drawn Tasks page (3-nurse.html has no task panel). */
+/** onOpen: opens the task in the page's own task panel (history, verify, reassign, cancel). Left out on the nurse's drawn Tasks page, where the task
+ *  title opens the drawn Task panel (NurseTaskPanel: details, record, comments, history, pass on, stop repeating, cancel). */
 export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:Json)=>void;onChanged?:()=>void}){
  useFacilityProfile();
  const t=TASKS_TEXT[lang];
@@ -81,6 +83,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const [sort,setSort]=useState<{key:"patient"|"task"|"from"|"due"|"state";dir:1|-1}>({key:"due",dir:1});
  const [busy,setBusy]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [notDone,setNotDone]=useState<{task:Json;reason:string;note:string;error:string;busy:boolean}|null>(null);
+ const [panel,setPanel]=useState<{task:Json;mine:boolean}|null>(null);
  const all=useMemo(()=>[...(mine.rows??[]),...(verify.rows??[]),...(byMe.rows??[]),...(completed.rows??[])],[mine.rows,verify.rows,byMe.rows,completed.rows]);
  const who=usePatientIdentities(all.map(x=>str(x.patientId)).filter(isId));
  const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
@@ -140,9 +143,9 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
     {!shown.length?<p className={d2.quiet} role="status">{t.none}</p>:<div className={d2.rowsWrap}><table className={listClass+" "+d2.cardRows}>
      <thead><tr>{head("patient",t.patient)}{head("task",t.task)}{head("from",t.fromTo)}{head("due",t.due)}{head("state",t.state)}<th scope="col">{t.action}</th></tr></thead>
      <tbody>{shown.map(x=>{const id=str(x.taskId),k=kindOf(x),can=nurseActions(x,null),pn=patientName(x),mineRow=tab==="mine"||tab==="missed";
-      return <tr key={id} data-task-state={k}>
+      return <tr key={id} data-task-state={k} data-urgent={(["URGENT","STAT","ASAP"].includes(str(x.priority).toUpperCase())&&!["done","notDone","cancelled"].includes(k))||undefined}>
        <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(pn)}</span><b>{pn}</b></span></td>
-       <td data-label={t.task}>{onOpen?<button type="button" className={d2.linkish} onClick={()=>onOpen(x)}>{str(x.description)||str(x.categoryDisplay)||"—"}</button>:<b>{str(x.description)||str(x.categoryDisplay)||"—"}</b>}<small>{str(x.categoryDisplay)}</small></td>
+       <td data-label={t.task}><button type="button" className={d2.linkish} onClick={()=>onOpen?onOpen(x):setPanel({task:x,mine:mineRow})}>{str(x.description)||str(x.categoryDisplay)||"—"}</button><small>{str(x.categoryDisplay)}</small></td>
        <td data-label={t.fromTo}>{isId(x.assignedBy)?name(x.assignedBy):"—"}<small>{isId(x.assignedTo)?t.to.replace("{n}",name(x.assignedTo)):""}</small></td>
        <td data-label={t.due}>{str(x.dueAt)?<time dateTime={str(x.dueAt)}>{showTime(str(x.dueAt))}</time>:"—"}</td>
        <td data-label={t.state}><span className={d2.pill} data-tone={TONE[k]||undefined}>{kindWord(k)}</span></td>
@@ -162,6 +165,8 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
    <ChartCard title={t.byState}>{all.length||mine.rows||verify.rows||byMe.rows||completed.rows?<Ring rows={stateRows} label={t.tasksWord} empty={t.none}/>:<p className={d2.quiet}>{t.loading}</p>}</ChartCard>
    <ChartCard title={t.byPerson}><Bars rows={personRows} empty={t.none}/></ChartCard>
   </ChartGrid>
+  {panel&&<NurseTaskPanel key={str(panel.task.taskId)} task={panel.task} mine={panel.mine} lang={lang} onClose={()=>setPanel(null)}
+   onChanged={m=>{setPanel(null);setError("");setNotice(m);setTick(n=>n+1);onChanged?.();}}/>}
   <InFrontDialog open={notDone!==null} onClose={()=>setNotDone(null)} title={t.notDoneTitle} icon={Ban} lang={lang} busy={notDone?.busy} size="simple"
    patient={notDone&&isId(notDone.task.patientId)?{name:patientName(notDone.task)}:undefined}>
    {notDone&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void recordNotDone();}}>

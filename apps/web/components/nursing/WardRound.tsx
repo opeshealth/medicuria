@@ -138,7 +138,7 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
      <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
-      :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,late?styles.urg:styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
+      :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
        :<span className={cx(styles.pill,styles.ok)}>{t.nothingListed}</span>;})()}</td>
      <td data-label={t.lastEntry}>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td>
      <td data-label={t.action}><button type="button" className={cx(styles.sm,styles.p)} onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+where(b)}><Bed aria-hidden="true"/>{t.seePatient}</button></td>
@@ -340,7 +340,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   </Head>
 
   {role==="nurse"&&ready&&(dueNow.length>0||orders.length>0)&&<div className={styles.card} data-ward-round-summary>
-   <div className={styles.pillRow}>{dueNow.map(c=>{const late=overdue(c.dueAt);return <span key={c.kind} className={cx(styles.pill,late?styles.urg:styles.warn)}>
+   <div className={styles.pillRow}>{dueNow.map(c=>{const late=overdue(c.dueAt);return <span key={c.kind} className={cx(styles.pill,styles.warn)}>
     {c.dueAt?fill(t.dueAt,{k:label("check_"+c.kind),t:showTime(c.dueAt)}):label("check_"+c.kind)+" · "+t.due}</span>;})}</div>
    {orders.length>0&&<div className={styles.orders}><b>{t.orders}</b>{orders.map((o,i)=><div key={i} className={styles.orderRow}>{o.reason??label("check_"+o.kind)}<small className={styles.small}>{label("check_"+o.kind)}{o.dueAt?" · "+showTime(o.dueAt):""}</small></div>)}</div>}
   </div>}

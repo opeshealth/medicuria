@@ -49,7 +49,7 @@ export function AllWorkflows({lang:asked}:{lang?:Lang}){
   <div className={cx.bar}>
    <span className={cx.f}><Search aria-hidden="true"/><input className={cx.in+" "+cx.search} type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={t.search} aria-label={t.search}/></span>
   </div>
-  <div className={cx.tabs} role="group" aria-label={t.title}>
+  <div className={cx.tabs+" "+cx.chips} role="group" aria-label={t.title}>
    <button type="button" className={cx.tab} aria-pressed={!group} onClick={()=>setGroup(null)}>{fr?"Tous":"All"} ({FLOWS.length})</button>
    {groups.map(g=><button key={g} type="button" className={cx.tab} aria-pressed={group===g} onClick={()=>setGroup(group===g?null:g)}>{g} ({FLOWS.filter(f=>(fr?f.groupFr:f.groupEn)===g).length})</button>)}
   </div>

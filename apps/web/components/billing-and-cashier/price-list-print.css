@@ -1,13 +1,14 @@
 /* M19 price list print (PriceListPrint.tsx). Flat: 1px borders, no shadows, no gradients, black on white.
-   While printing, the page sets body[data-billing-print]; the printed page then holds only the copy rendered directly under <body>. */
+   The preview paper and the printed copy share the sheet rules. While printing, the page sets body[data-billing-print];
+   the printed page then holds only the copy rendered directly under <body>. */
 .billing-print-root{display:none}
+.billing-print-sheet{font-size:10pt;line-height:1.4}
+.billing-print-sheet table{border-collapse:collapse;width:100%;margin:6pt 0}
+.billing-print-sheet th,.billing-print-sheet td{border:1px solid #777;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9pt}
 @page billing-price-list{size:A4;margin:12mm 10mm}
 @media print{
  body[data-billing-print]>*:not(.billing-print-root){display:none!important}
  body[data-billing-print]>.billing-print-root{display:block;page:billing-price-list;background:#fff;color:#000}
- .billing-print-root .billing-print-sheet{font-size:10pt;line-height:1.4}
- .billing-print-root .billing-print-sheet table{border-collapse:collapse;width:100%;margin:6pt 0}
- .billing-print-root .billing-print-sheet th,.billing-print-root .billing-print-sheet td{border:1px solid #777;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9pt}
  .billing-print-root .billing-print-sheet thead{display:table-header-group}
  .billing-print-root .billing-print-sheet tr{break-inside:avoid}
 }

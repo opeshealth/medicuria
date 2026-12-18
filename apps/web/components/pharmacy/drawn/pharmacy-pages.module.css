@@ -21,6 +21,10 @@
 .dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
 .Urgent{background:var(--danger-bg);color:var(--danger)}.Normal{background:var(--selected-bg);color:var(--link)}.Counselling{background:var(--neutral-bg);color:var(--neutral-fg)}
 .Pending{background:var(--warning-bg);color:var(--warning)}.Verifying{background:var(--selected-bg);color:var(--link)}.Given{background:var(--success-bg);color:var(--success)}
+/* 17 Dec 2026 (SHARED-STYLE.css): urgent is red outlined; its row gets a thin, even red edge, never a thick side strip */
+.urgentTag{border:1px solid var(--danger);font-weight:700}
+.tbl tr.rurg td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}.tbl tr.rurg td:first-child{border-left:1.5px solid var(--danger)}.tbl tr.rurg td:last-child{border-right:1px solid var(--danger)}
+@media(max-width:640px){.tbl tr.rurg{outline:1.5px solid var(--danger);outline-offset:-1px}.tbl tr.rurg td{border-top:0;border-bottom:0;border-left:0;border-right:0}}
 
 /* the drawn page canvas */
 .canvas{position:relative;width:1414px;height:852px}
@@ -64,6 +68,15 @@
 .dup{border:2px solid var(--drawn-print-black);font-weight:800;text-align:center;margin:6px 0;padding:2px}
 .sign{display:flex;gap:30px;margin-top:34px}.sign span{flex:1;border-top:1px solid var(--drawn-print-black);padding-top:4px}
 @media print{.app *{visibility:hidden}.preview,.preview *{visibility:visible}.veil{position:static}.box{position:static;overflow:visible;width:auto!important}.preview{position:absolute;left:0;top:0;width:100%;background:none;padding:0;margin:0}.paper{border:0}.page{position:static}}
+/* Dual preview (drawing mc-inapp-css, 17 Dec 2026): the On screen view is a plain reading copy; the paper stays mounted, hidden on screen only, so Print prints it */
+.viewBar{display:flex;gap:8px;justify-content:center;margin:8px auto 12px}
+.viewBar .b{min-width:140px;justify-content:center;color:var(--navy);border-color:var(--navy)}.viewBar .b.p{background:var(--navy);color:var(--surface)}
+.screenView{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px;line-height:1.45;overflow:auto}
+.screenView h3{font-size:18px;color:var(--navy);margin-bottom:6px}
+.screenView p{margin:6px 0}
+.screenView .tbl{margin:10px 0}.screenView .tbl th{background:var(--surface-subtle);color:var(--navy);font-size:14px}.screenView .tbl td{font-size:14px}
+.paperOff{display:none}
+@media print{.screenView,.viewBar{display:none}.paperOff{display:block}}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .steps{display:flex;gap:22px;margin:4px 0 14px;font-size:13px;color:var(--muted)}.steps span{display:flex;gap:6px;align-items:center}.steps .on{color:var(--success);font-weight:700}
 

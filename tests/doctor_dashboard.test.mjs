@@ -210,7 +210,7 @@ test("French render and persona ordering",()=>{
  assert.ok(surgeon.indexOf('id="doctor-tab-theatre"')<surgeon.indexOf('id="doctor-tab-patients"'));
  assert.match(surgeon,/data-lead="theatre"/);assert.match(surgeon,/data-doctor-panel="theatre" data-phase="ready"/);assert.match(surgeon,/LAP-CHOLE/);assert.match(surgeon,/Readiness not confirmed/);
  assert.match(lists("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
- // The work area's own actions follow the three large actions, at most three, none primary (Attend next patient is the primary).
+ // The work area's own actions follow the three large actions, at most three, none primary (Consult next patient is the primary).
  const surgeonActions=surgeon.slice(surgeon.indexOf("data-doctor-more-actions"),surgeon.indexOf("</ul>",surgeon.indexOf("data-doctor-more-actions")));
  assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first area action opens the theatre schedule");
  assert.ok(surgeonActions.indexOf("Open surgical case")<surgeonActions.indexOf("Review readiness")&&surgeonActions.indexOf("Review readiness")<surgeonActions.indexOf("Record operation"));
@@ -298,8 +298,8 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.match(html,/Welcome back,<\/span><strong>Synthetic Doctor<\/strong><span class="welcomeLine">Physician \| General Medicine · Friday, 4 December 2026<\/span>/);
  assert.match(html,/type="date"[^>]*value="2026-12-04"/,"the date control shows the hospital's day");
  const actions=html.slice(html.indexOf("data-doctor-actions"),html.indexOf("</nav>",html.indexOf("data-doctor-actions")));
- assert.ok(actions.indexOf("Attend next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
- assert.match(actions,/class="button-primary bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Attend next patient is the primary and is enabled");
+ assert.ok(actions.indexOf("Consult next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
+ assert.match(actions,/class="button-primary bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Consult next patient is the primary and is enabled");
  assert.match(actions,/Next: Name not available|Next: patient No\. 7/,"the next patient is said before pressing");
  assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
@@ -312,7 +312,7 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.match(failed.slice(failed.indexOf("data-doctor-counts")),/^[^]*?Waiting<\/h3><div class="state" data-kind="unavailable"/,"a failed queue read is never a zero");
  assert.match(failed,/data-doctor-attend="true" disabled=""/);
  const noQueue=render("en",fixture());
- assert.doesNotMatch(noQueue,/Attend next patient|Resume consultation|>Waiting<\/h3>/,"without the queue read there is no attend action and no queue count");
+ assert.doesNotMatch(noQueue,/Consult next patient|Resume consultation|>Waiting<\/h3>/,"without the queue read there is no attend action and no queue count");
 });
 
 // Owner, 13 Dec 2026: the FINAL drawing (FINAL-doctor.html). The welcome card and the three large actions share one line, the day button is in the

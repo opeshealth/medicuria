@@ -10,7 +10,7 @@
  * consent directive, registration with its duplicate check, the care chart, and the audited emergency access request.
  */
 import {useEffect,useMemo,useState} from "react";
-import {FileHeart,IdCard,LockOpen,MousePointerClick,Plus,Search,Signature,User,UserPlus,Users,Activity,CalendarDays} from "lucide-react";
+import {FileHeart,IdCard,LockOpen,MousePointerClick,Plus,Search,Signature,Stethoscope,User,UserPlus,Users,Activity,CalendarDays} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
@@ -36,10 +36,10 @@ function parseVisits(body:unknown):Visit[]|null{
   .map(r=>({patientId:String(r.patientId).toLowerCase(),startedAt:typeof r.startedAt==="string"?r.startedAt:null}));
 }
 const TEXT={
- en:{list:"Patient search ({n})",search:"Search patient or MRN",open:"Open record",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",
+ en:{list:"Patient search ({n})",search:"Search patient or MRN",open:"Open record",consult:"Consult",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",
   showing:"Showing {a}–{b} of {n}",searching:"Searching…",searchFailed:"The search could not be run. Try again.",what:"your patients of today",mrn:"MRN: {m}",buttons:"Patient pages",
   consent:"Consent",register:"Register patient",record:"Health record",emergency:"Emergency access"},
- fr:{list:"Recherche de patient ({n})",search:"Rechercher un patient ou un n° de dossier",open:"Ouvrir le dossier",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",
+ fr:{list:"Recherche de patient ({n})",search:"Rechercher un patient ou un n° de dossier",open:"Ouvrir le dossier",consult:"Consulter",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",
   showing:"Affichage de {a} à {b} sur {n}",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",what:"vos patients du jour",mrn:"N° de dossier : {m}",buttons:"Pages des patients",
   consent:"Consentement",register:"Enregistrer un patient",record:"Dossier de santé",emergency:"Accès d’urgence"},
 } as const;
@@ -98,7 +98,8 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
       <td>{who[r.id]&&!who[r.id].loading?rowFacts({administrativeSex:who[r.id].sex??null,ageYears:who[r.id].age},lang)||"—":"—"}</td>
       <td>{r.at?showDate(r.at,lang):"—"}</td>
       <td><Pill tone="ok">{t.active}</Pill></td>
-      <td><span data-row-actions=""><PatientTaskLink screen="M01-S03" patient={r.id} className={cx.sm+" "+cx.p}><Ic icon={Plus}/>{t.open}</PatientTaskLink></span></td>
+      <td><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={r.id} className={cx.sm+" "+cx.consult}><Ic icon={Stethoscope}/>{t.consult}</PatientTaskLink>
+        <PatientTaskLink screen="M01-S03" patient={r.id} className={cx.sm}><Ic icon={FileHeart}/>{t.open}</PatientTaskLink></span></td>
      </tr>)}
     </Table>}
    </section>}

@@ -330,3 +330,19 @@ a.tile:hover{border-color:var(--navy)}
 .freeLine{margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:14px}
 .orderLine{display:block}
 .printRow{display:flex;justify-content:flex-start;margin:0 0 12px}
+
+/* Drawn 17 Dec 2026 (SHARED-STYLE .mc-glass, COLOURS.md): the hospital seal behind "My work" with flat glass cards (no blur, no shadow;
+   never on inner pages or print), and an urgent row gets a thin, even red edge instead of a thick side strip. The seal is the facility setting. */
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass :is(.card,.kpi,.tile,.greet){background-color:rgba(255,255,255,.55)}
+.glass table :is(td,th){background-color:transparent}
+@media print{.glass::before{display:none}}
+.tb tr[data-urgent] td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.tb tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+.tb tr[data-urgent] td:last-child{border-right-color:var(--danger)}
+@media(max-width:700px){.tb tr[data-urgent]{border:1.5px solid var(--danger)}}
+.pill[data-tone="crit"]{background:var(--danger);color:var(--on-danger)}
+.pill[data-tone="info"]{background:var(--info-bg);color:var(--info)}
+.pill[data-tone="off"]{background:var(--neutral-bg);color:var(--neutral-fg)}
+.tile[data-tone="warn"]>.tileIco{background:var(--warning-bg);color:var(--warning)}

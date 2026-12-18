@@ -96,8 +96,8 @@ export function CoverPermission(){
   const end:Act={id:"end",label:w("End cover"),icon:<X aria-hidden="true"/>,form:{title:w("End this cover"),ok:w("End cover"),fields:[{k:"why",label:w("Why"),type:"area",optional:true,disabled:w(NOT_KEPT)},{k:"last",label:w("Last covered day"),type:"date"}],
    run:async o=>{const r=await post("coverage-end/"+str(cv.id),{expectedVersion:numv(cv.version),endDate:o.last});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const ended=cv.status==="ENDED";
-  return <><Who n={names(cv.patient_ref)}/><KV rows={[[w("Insurer"),payerName(cv.payer_id)],[w("Card"),str(cv.member_ref)],[w("Pays"),"—"],[w("Valid to"),str(cv.coverage_to)||"—"],[w("State"),<Badge key="s" s={lbl(cv.status,lang)}/>],
-   [w("Eligibility"),<Badge key="e" s={history.rows[0]?lbl(history.rows[0].decision,lang):w("Not checked")}/>]]}/>
+  return <><Who n={names(cv.patient_ref)}/><KV rows={[[w("Insurer"),payerName(cv.payer_id)],[w("Card"),str(cv.member_ref)],[w("Pays"),"—"],[w("Valid to"),str(cv.coverage_to)||"—"],[w("State"),<Badge key="s" s={lbl(cv.status,lang)} code={cv.status}/>],
+   [w("Eligibility"),<Badge key="e" s={history.rows[0]?lbl(history.rows[0].decision,lang):w("Not checked")} code={history.rows[0]?history.rows[0].decision:"NOT_CHECKED"}/>]]}/>
    <Actions items={[!ended&&elig,!ended&&end]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const authPanel=(a:R)=>{const v={expectedVersion:numv(a.version)};const s=str(a.status);
   const sub:Act={id:"psub",label:w("Mark submitted"),icon:<Send aria-hidden="true"/>,kind:"p",form:{title:w("Record that it was sent"),ok:w("Mark submitted"),icon:<Send aria-hidden="true"/>,
@@ -113,12 +113,12 @@ export function CoverPermission(){
    fields:[{k:"k",label:w("What"),type:"select",options:[...(s==="APPROVED"?[{v:"expire",l:w("Expired")}]:[]),{v:"cancel",l:w("Cancelled")}]},{k:"why",label:w("Why"),type:"area",optional:true,disabled:w(NOT_KEPT)}],
    run:async o=>{const r=await post("auth-close/"+str(a.id)+"/"+o.k,v);if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   return <><Who n={names(a.patient_ref)} sub={short(a.id)}/><KV rows={[[w("Insurer"),payerName(a.payer_id)],[w("Service"),str((a.services as R[]|undefined)?.[0]?.service_code??(a.services as R[]|undefined)?.[0]?.serviceCode)||"—"],
-   [w("Expected cost"),f.money(a.estimate_minor,a.currency)],[w("State"),<Badge key="s" s={lbl(s,lang)}/>],[w("Reference"),str(a.decision_ref)||"—"]]}/>
+   [w("Expected cost"),f.money(a.estimate_minor,a.currency)],[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Reference"),str(a.decision_ref)||"—"]]}/>
    <Actions items={[s==="DRAFT"&&sub,s==="SUBMITTED"&&dec,["DRAFT","SUBMITTED","APPROVED"].includes(s)&&exp]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const coverCols:Col<R>[]=[{t:w("Patient"),f:cv=><Who n={names(cv.patient_ref)}/>,sort:cv=>names(cv.patient_ref)},{t:w("Insurer"),f:cv=>payerName(cv.payer_id),sort:cv=>payerName(cv.payer_id)},{t:w("Card"),f:cv=><code>{str(cv.member_ref)}</code>},
-  {t:w("Pays"),num:true,f:()=>"—"},{t:w("Valid to"),f:cv=>str(cv.coverage_to)||"—",sort:cv=>str(cv.coverage_to)},{t:w("Eligibility"),f:cv=>cv.eligibility_decision?<Badge s={lbl(cv.eligibility_decision,lang)}/>:"—"},{t:w("State"),f:cv=><Badge s={lbl(cv.status,lang)}/>}];
+  {t:w("Pays"),num:true,f:()=>"—"},{t:w("Valid to"),f:cv=>str(cv.coverage_to)||"—",sort:cv=>str(cv.coverage_to)},{t:w("Eligibility"),f:cv=>cv.eligibility_decision?<Badge s={lbl(cv.eligibility_decision,lang)} code={cv.eligibility_decision}/>:"—"},{t:w("State"),f:cv=><Badge s={lbl(cv.status,lang)} code={cv.status}/>}];
  const authCols:Col<R>[]=[{t:w("Request"),f:a=><b>{short(a.id)}</b>},{t:w("Patient"),f:a=><Who n={names(a.patient_ref)}/>},{t:w("Insurer"),f:a=>payerName(a.payer_id)},
-  {t:w("Service"),f:a=>str((a.services as R[]|undefined)?.[0]?.service_code)||"—"},{t:w("Cost"),num:true,f:a=>f.money(a.estimate_minor,a.currency)},{t:w("State"),f:a=><Badge s={lbl(a.status,lang)}/>}];
+  {t:w("Service"),f:a=>str((a.services as R[]|undefined)?.[0]?.service_code)||"—"},{t:w("Cost"),num:true,f:a=>f.money(a.estimate_minor,a.currency)},{t:w("State"),f:a=><Badge s={lbl(a.status,lang)} code={a.status}/>}];
  const cur=str(auths.rows[0]?.currency);
  return <Page>
   <Head icon={<ShieldCheck aria-hidden="true"/>} title={w("Cover & permission")} sub={tab==="Patient cover"?w("Who is covered, and by whom"):w("Permission the insurer must give before some services")}>
@@ -131,7 +131,7 @@ export function CoverPermission(){
    {selCover&&<Card title={w("Eligibility history")}><table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{w("Eligibility history")}</caption>
     <thead><tr>{["Insurer","Card","Checked","Answer","Reference"].map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
     <tbody>{history.rows.map(e=><tr key={str(e.id)}><td data-l={w("Insurer")}>{payerName(selCover.payer_id)}</td><td data-l={w("Card")}>{str(selCover.member_ref)}</td><td data-l={w("Checked")}>{f.day(e.recorded_at??e.created_at)}</td>
-     <td data-l={w("Answer")}><Badge s={lbl(e.decision,lang)}/></td><td data-l={w("Reference")}>{str(e.source_response_ref)||"—"}</td></tr>)}</tbody></table>
+     <td data-l={w("Answer")}><Badge s={lbl(e.decision,lang)} code={e.decision}/></td><td data-l={w("Reference")}>{str(e.source_response_ref)||"—"}</td></tr>)}</tbody></table>
     {!history.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>}
    <Grid2 insight><Chart title={w("Patients covered, by insurer")} sub={w("Number")}><HBars rows={tally(covers.rows,cv=>payerName(cv.payer_id))} fmt={String} none={w("Nothing yet")}/></Chart>
     <Chart title={w("Cover state")} sub={w("Number")}><HBars rows={tally(covers.rows,cv=>lbl(cv.status,lang))} fmt={String} none={w("Nothing yet")}/></Chart></Grid2>
@@ -204,13 +204,13 @@ export function Claims(){
   const at=FLOW.indexOf(s);
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
    <ol className={c["cx-steps"]}>{FLOW.map((x,k)=><li key={x} className={k<at?c.done:k===at?c.now:undefined}>{lbl(x,lang)}</li>)}</ol>
-   <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
+   <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
    {lastAdj&&lastAdj.outcome!=="PAID"&&<Note tone="urg">{lbl(lastAdj.outcome,lang)}</Note>}
    <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&lastAdj?.outcome!=="PAID"&&appeal,
     s==="APPEALED"&&appres,s==="VALIDATED"&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const rows=claims.rows;const cur=str(rows[0]?.currency);const sum=(l:R[])=>f.money(l.reduce((s,x)=>s+numv(x.total_minor),0),cur);
  const cols:Col<R>[]=[{t:w("Claim"),f:x=><b>{short(x.id)}</b>,sort:x=>str(x.id)},{t:w("Patient"),f:x=><Who n={names(x.patient_ref)}/>,sort:x=>names(x.patient_ref)},{t:w("Insurer"),f:x=>payerName(x.payer_id),sort:x=>payerName(x.payer_id)},
-  {t:w("Diagnosis"),f:x=>str(x.diagnosis_code)||"—"},{t:w("Amount"),num:true,f:x=>f.money(x.total_minor,x.currency),sort:x=>numv(x.total_minor)},{t:w("State"),f:x=><Badge s={lbl(x.status,lang)}/>,sort:x=>str(x.status)}];
+  {t:w("Diagnosis"),f:x=>str(x.diagnosis_code)||"—"},{t:w("Amount"),num:true,f:x=>f.money(x.total_minor,x.currency),sort:x=>numv(x.total_minor)},{t:w("State"),f:x=><Badge s={lbl(x.status,lang)} code={x.status}/>,sort:x=>str(x.status)}];
  return <Page>
   <Head icon={<FileText aria-hidden="true"/>} title={w("Claims")} sub={w("Create, check, send, adjudicate, confirm, settle, appeal")}><Actions items={[newClaim]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Gate failure={claims.failure}/>

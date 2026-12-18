@@ -21,6 +21,8 @@
  *  10. every literal colour is its token of the same value (globals.css), new tokens for the drawing colours that had none:
  *      --border-drawn (#D9E0E7), --overlay-drawn, --paper-ink, --paper-ink-soft, --paper-edge, --paper-watermark; Inter -> var(--font-ui)
  *  11. the homes move between pages with links: .cx-quick a, .cx-three a, a.cx-kpi and a.cx-tile take the drawn button rules unchanged
+ *  12. 17 Dec 2026 deltas (SHARED-STYLE.css + the drawing's mc-inapp block): the dual preview (.mcv-bar/.mcv, Print preview first),
+ *      the status tones (.pill.crit/.info/.off, COLOURS.md), the urgent row edge (.cx-tb tr.rurg) and the home seal/glass (.mc-glass)
  * Focus outlines stay the app's (globals.css :focus-visible); the drawing's own 1px focus override is not copied.
  */
 
@@ -282,3 +284,34 @@ textarea.in{height:76px;padding:9px 12px;resize:none}
 .cx-three a,.cx-three button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;font-size:16px;width:100%;text-decoration:none}
 a.cx-kpi,a.cx-tile{text-decoration:none;color:inherit}
 a.cx-kpi:hover,a.cx-tile:hover{border-color:var(--navy)}
+
+/* ---------- E. dual preview: the On screen view (drawing mc-inapp-css, 17 Dec 2026) ---------- */
+/* The same stored copy read in the app: letterhead, marks, signature blocks and footer dropped by on-screen.ts,
+   the document's own title and body restyled as drawn. Print preview (the stored paper) stays the first view. */
+.mcv-bar{display:flex;gap:8px;justify-content:center;margin:8px auto 12px;width:100%}
+.mcv-bar button{min-height:44px;min-width:140px;padding:0 16px;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
+.mcv{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border-drawn);border-radius:8px;color:var(--paper-ink);text-align:left;overflow:auto}
+.mcv *{box-sizing:border-box;position:static!important;height:auto!important;min-height:0!important;max-width:100%!important;transform:none!important;font-family:var(--font-ui)!important;font-size:15px!important;line-height:1.45!important}
+.mcv h1,.mcv h2,.mcv h3,.mcv :global(.lh-title),.mcv :global(.lh-title) *{font-size:18px!important;color:var(--navy)!important}
+.mcv table{width:100%!important;border-collapse:collapse;margin:10px 0}
+.mcv th,.mcv td{padding:9px 8px!important;border:0!important;border-bottom:1px solid var(--border-drawn)!important;text-align:left;vertical-align:top}
+.mcv th{background:var(--surface-subtle)!important;color:var(--navy)!important}
+.mcv :global(.lh-title){background:var(--surface)!important;border-left:1px solid var(--navy);padding:6px 10px}
+.pv-hide{position:absolute!important;inline-size:1px!important;block-size:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;margin:0!important}
+@media(max-width:700px){.mcv-bar button{min-height:48px}}
+@media print{.mcv,.mcv-bar{display:none!important}}
+
+/* ---------- F. 17 Dec 2026: status colours (COLOURS.md), urgent row edge and home seal/glass (SHARED-STYLE.css) ---------- */
+.pill.crit{background:var(--danger);color:var(--on-danger)}
+.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.off{background:var(--neutral-bg);color:var(--neutral-fg)}
+.cx-tb tr.rurg td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.cx-tb tr.rurg td:first-child{border-left:1.5px solid var(--danger)}
+.cx-tb tr.rurg td:last-child{border-right-color:var(--danger)}
+.mc-glass{position:relative;isolation:isolate}
+.mc-glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.mc-glass .cx-card,.mc-glass .cx-kpi,.mc-glass .cx-tile,.mc-glass .cx-quick button,.mc-glass .cx-quick a{background-color:rgba(255,255,255,.55)}
+.mc-glass table td,.mc-glass table th{background-color:transparent}
+@media(max-width:700px){.cx-tb tr.rurg{border:1.5px solid var(--danger)}}
+@media print{.mc-glass::before{display:none}}

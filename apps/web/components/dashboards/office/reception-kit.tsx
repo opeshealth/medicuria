@@ -115,7 +115,7 @@ export function Field({label,children,wide,check}:{label:ReactNode;children:Reac
 export function Who({name,sub}:{name:string;sub:string}){
  return <div className={styles.rxWho}><span className={styles.rxAv} aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
 }
-export function Pill({tone,children}:{tone:"ok"|"warn"|"urg";children:ReactNode}){
+export function Pill({tone,children}:{tone:"ok"|"warn"|"urg"|"crit"|"info"|"off";children:ReactNode}){
  return <span className={styles.rxPill} data-tone={tone}>{children}</span>;
 }
 /** The drawing's tabs(): one line of tabs, the chosen one underlined. */
@@ -154,7 +154,7 @@ export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
  * when `panel` is given, the chosen row's panel beside the list (Close puts it away). `onSearch` hands the search words to a server search
  * instead of filtering the rows on screen. The chosen row can be held by the page (`sel`/`onSel`) so a row button can open it.
  */
-export function List<R>({rows,cols,rowKey,chips,chipOf,search,empty,lang,per=8,data,panel,sel,onSel,onSearch,total}:{rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;
+export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,per=8,data,panel,sel,onSel,onSearch,total}:{rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
  search:(r:R)=>string;empty:string;lang:Lang;per?:number;data?:string;panel?:(r:R)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;onSearch?:(q:string)=>void;total?:number}){
  const t=LT[lang];
  const [q,setQ]=useState(""),[chip,setChip]=useState("all"),[page,setPage]=useState(0),[sort,setSort]=useState(0),[own,setOwn]=useState<string|null>(null);
@@ -175,7 +175,7 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,search,empty,lang,per=8,d
    {part.length===0?<div className={styles.rxEmpty}><Frown aria-hidden="true"/><b>{rows.length?t.noMatch:empty}</b>{rows.length>0&&<span>{t.changeSearch}</span>}</div>
     :<div className={styles.rxTbWrap}><table className={"list-rows "+styles.rxTb}><thead><tr>{cols.map((c,k)=><th key={c.t} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" className={styles.rxSort} onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
-     <tbody>{part.map(r=><tr key={rowKey(r)} data-on={rowKey(r)===chosen||undefined} data-row={panel?rowKey(r):undefined} tabIndex={panel?0:undefined}
+     <tbody>{part.map(r=><tr key={rowKey(r)} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel?rowKey(r):undefined} tabIndex={panel?0:undefined}
       onClick={panel?e=>{if(!(e.target as HTMLElement).closest("a,button,input,select,label"))open(r);}:undefined} onKeyDown={panel?e=>key(e,r):undefined}>
       {cols.map(c=><td key={c.t} data-label={c.t}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
    {pages>1&&<div className={styles.rxPages}><button type="button" className="button-secondary" disabled={at===0} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/><span>{t.prev}</span></button>

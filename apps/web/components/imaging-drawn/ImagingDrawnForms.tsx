@@ -7,7 +7,7 @@
  * reuses it, so nothing acts twice); a refusal shows the service's own code in the shared wording. Nothing is decided here.
  */
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Check,Phone,Save,Send} from "lucide-react";
+import {Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
 import {uuidV4} from "../../lib/uuid";
 import {imagingMessage} from "../../lib/imaging/messages";
@@ -123,6 +123,25 @@ export function CheckInForm({requestId,expectedVersion,lang,t,onDone}:{requestId
    <option value="YES">{t.prepYes}</option><option value="NO">{t.prepNo}</option><option value="NOT_NEEDED">{t.prepNa}</option></select></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{t.checkIn}</button>
+ </form>;
+}
+/** The drawn "No show": the booked patient did not come. The service records the missed appointment and frees the room; the order stays, to be booked again. */
+export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
+ const post=useImagingPost(),[code,setCode]=useState("DID_NOT_ATTEND"),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ const options:[string,string][]=[["DID_NOT_ATTEND",t.nsDid],["NO_CONTACT",t.nsContact],["PATIENT_UNWELL",t.nsUnwell],["COST_OR_PAYMENT",t.nsCost],["TRANSPORT_PROBLEM",t.nsTransport],["OTHER_REASON",t.nsOther]];
+ const submit=async(e:FormEvent)=>{
+  e.preventDefault();if(busy)return;setBusy(true);setNotice(null);
+  const r=await post("requests/"+requestId+"/no-show",{expectedVersion,reasonCode:code});
+  setBusy(false);
+  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  setNotice({kind:"ok",text:t.saved});onDone();
+ };
+ return <form className={fcss.form} onSubmit={e=>void submit(e)}>
+  <h3>{t.noShowTitle}</h3>
+  <Field label={t.noShowReason} hint={t.noShowHint}><select className={fcss.input} value={code} onChange={e=>setCode(e.target.value)}>
+   {options.map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></Field>
+  <NoticeBox notice={notice}/>
+  <button type="submit" className={cx("button-secondary",css.btn)} disabled={busy}><UserX aria-hidden="true"/>{t.noShowBtn}</button>
  </form>;
 }
 export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){

@@ -1,0 +1,45 @@
+/*
+ * Overrides only. The drawings' own sheet (styles/drawn/<n>-<name>.css, loaded by components/drawn/Dw<n>.tsx) draws the home, cards, tables,
+ * pills, bars and timeline; this file adds what that sheet lacks and is imported after it.
+ *  - home seal and flat glass (SHARED-STYLE.css .mc-glass, 17 Dec 2026): the seal is the facility setting, never on inner pages or print
+ *  - the status tones of COLOURS.md that the sheet does not name (crit, info, off) and the thin urgent row edge
+ *  - the dual preview (drawing block mc-inapp): Print preview first, then On screen
+ * Flat: 1px borders, no shadow, no gradient. Controls 44px desktop, 48px phone.
+ */
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass .gl{background-color:rgba(255,255,255,.55)}
+.glass table td,.glass table th{background-color:transparent}
+@media print{.glass::before{display:none}}
+
+.crit{background:var(--danger);color:var(--on-danger)}
+.info{background:var(--info-bg);color:var(--info)}
+.off{background:var(--neutral-bg);color:var(--neutral-fg)}
+.rurg td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.rurg td:first-child{border-left:1.5px solid var(--danger)}
+.rurg td:last-child{border-right-color:var(--danger)}
+.state{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.bad{color:var(--danger)}
+
+.pv{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pvBar{display:flex;gap:8px;justify-content:center;margin:0 auto;width:100%;flex-wrap:wrap}
+.pvBar button{min-height:44px;min-width:140px;padding:0 16px;border:1px solid var(--navy);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.pvBar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
+.pvPaper{border:1px solid var(--border-drawn);border-radius:var(--radius-card);background:var(--surface-subtle);padding:8px}
+.pvPaper iframe{display:block;width:100%;height:min(66vh,760px);border:0;background:#fff}
+.pvHide{display:none}
+.pvScreen{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border-drawn);border-radius:var(--radius-card);color:var(--text);overflow:auto}
+.pvScreen h3{font-size:18px;margin:0 0 6px;color:var(--navy)}
+.pvScreen h4{font-size:15px;margin:14px 0 4px;color:var(--navy)}
+.pvScreen dl{margin:0;display:grid;grid-template-columns:minmax(120px,40%) minmax(0,1fr)}
+.pvScreen dt,.pvScreen dd{margin:0;padding:9px 8px;border-bottom:1px solid var(--border-drawn);font-size:15px;line-height:1.45}
+.pvScreen dt{background:var(--surface-subtle);color:var(--navy);font-weight:600}
+.pvMissing{color:var(--muted);font-style:italic}
+.pvWarn{margin:0 0 10px;padding:8px 10px;border:1px solid var(--danger);border-radius:var(--radius-control);color:var(--danger);font-weight:700}
+.pvActs{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:700px){.pvBar button{min-height:48px}.pvScreen dl{grid-template-columns:minmax(0,1fr)}.pvScreen dt{border-bottom:0}}
+@media print{.pvBar,.pvScreen{display:none!important}}
+
+.kpiLink,.lnk{color:inherit;text-decoration:none}
+.kpiLink:hover{border-color:var(--navy)}
+.retry{margin-left:8px}

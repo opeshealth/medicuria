@@ -58,6 +58,7 @@ const note=(v,min,max=1000)=>{
 // staff is not enough. Each needs one of the authorities the write functions already check, by the same
 // names: m33s_authority (m33_authorities) for the screens, bg_assert_authority (bg_authorities) for emergency access.
 const SCREENS_ANY=["ONBOARD","VERIFY","PRIV_REQUEST","PRIV_APPROVE","SESSION_REVOKE"];
+const RECOVERY_ANY=["VERIFY","SESSION_REVOKE"];
 const READS={
  accounts:{list:"listAccounts",ask:"screensAuthority",any:["ONBOARD","VERIFY","PRIV_REQUEST"]},
  roles:{list:"listRoles",ask:"screensAuthority",any:["ONBOARD","VERIFY"]},
@@ -78,7 +79,7 @@ async function held(service,ask,identity){
 }
 
 /** @returns {Promise<{status:number,body:object}>} */
-export async function handleScreens({method,segments,body,idempotencyKey,identity,service}){
+export async function handleScreens({method,segments,body,idempotencyKey,identity,service,recovery}){
  try{
   if(!identity)throw new GrantAdminError("identity_denied",401);
   if(!service)throw new GrantAdminError("m33_not_configured",503);
@@ -133,6 +134,21 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
    }
    m=/^break-glass\/([^/]+)\/revoke$/.exec(route);
    if(m){strict(body,[]);return {status:200,body:await service.revokeBreakGlass(identity,uuid(m[1]))};}
+   m=/^accounts\/([^/]+)\/recovery-code$/.exec(route);
+   if(m){
+    // Drawing 22 (G-S02): a supervisor or the IT desk hands a one-time code to a person who lost their PIN or password.
+    // Same authorities as verifying an account or ending a session; nobody issues a code for their own account.
+    const b=strict(body,["kind","reason"]);
+    if(b.kind!=="SUPERVISOR"&&b.kind!=="IT_DESK")throw bad();
+    const reason=note(b.reason,5,300);
+    const names=await held(service,"screensAuthority",identity);
+    if(!RECOVERY_ANY.some(name=>names.includes(name)))throw new GrantAdminError("authority_denied",403);
+    if(typeof service.accountSubject!=="function"||!recovery)throw new GrantAdminError("recovery_unavailable",503);
+    const subject=await service.accountSubject(identity,uuid(m[1]));
+    if(!subject)throw new GrantAdminError("account_not_found",404);
+    if(String(subject).toLowerCase()===String(identity.adminId).toLowerCase())throw new GrantAdminError("not_for_yourself",403);
+    return {status:200,body:await recovery.issue({userRef:String(subject).toLowerCase(),issuedBy:String(identity.adminId).toLowerCase(),kind:b.kind,reason})};
+   }
    throw new GrantAdminError("route_denied",404);
   }
   throw new GrantAdminError("method_denied",405);

@@ -21,6 +21,9 @@ import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboa
 import {diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
 import {ImagingHome} from "../imaging-drawn/ImagingDrawnPages";
 import {StockOfficeHome} from "../stock-office/StockOfficePages";
+import {DirectorWorkspace} from "../analytics/director/DirectorWorkspace";
+import {SupportHome} from "../drawn-support/AreaHome";
+import {supportHomeFor} from "../drawn-support/area-homes";
 import {ownHomeArea} from "../../lib/app-shell/role-profile.mjs";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
@@ -88,10 +91,13 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  // The stock office (stores M22, buying M21) and imaging homes are the owner's drawings (7-stock-office.html, 8-imaging.html, 13 December 2026).
  const stockHome=office&&(effectiveOfficeArea==="M22"||effectiveOfficeArea==="M21")?effectiveOfficeArea:null;
+ const director=home&&profile==="R38";
+  const supportHome=home&&!triage&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(workArea);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>
   :stockHome?<StockOfficeHome user={state.user} area={stockHome}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics==="imaging"?<ImagingHome user={state.user} profile={state.roleProfile??null}/>
-  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>:null;
+  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>
+   :director?<DirectorWorkspace state={state}/>:supportHome?<SupportHome workArea={workArea} user={state.user}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const area=workArea?workAreas.get(workArea):undefined;

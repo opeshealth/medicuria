@@ -380,3 +380,36 @@
 .rxSheetHost{display:contents}
 .rxPvPaper table{border-collapse:collapse;width:100%}
 .rxPvPaper th,.rxPvPaper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+
+/* Drawn 17 Dec 2026 (SHARED-STYLE .mc-glass, COLOURS.md): the hospital seal behind "My work" with flat glass cards (no blur, no shadow;
+   never on inner pages or print); an urgent row (an emergency visit) gets a thin, even red edge; status tones as COLOURS.md. */
+.rxGlass{position:relative;isolation:isolate}
+.rxGlass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.rxGlass :is(.rxCard,.rxKpi,.rxGreet,.rxLine){background-color:rgba(255,255,255,.55)}
+.rxGlass table :is(td,th){background-color:transparent}
+@media print{.rxGlass::before{display:none}}
+.rxTb tr[data-urgent] td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.rxTb tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+.rxTb tr[data-urgent] td:last-child{border-right-color:var(--danger)}
+@media(max-width:767px){.rxTb tr[data-urgent]{border:1.5px solid var(--danger)}}
+.rxPill[data-tone="crit"]{background:var(--danger);color:var(--on-danger)}
+.rxPill[data-tone="info"]{background:var(--info-bg);color:var(--info)}
+.rxPill[data-tone="off"]{background:var(--neutral-bg);color:var(--neutral-fg)}
+
+/* The drawn dual preview (17 Dec 2026, the drawing's mc-inapp block): "On screen" reads the document in the app, "Print preview" is the paper
+   unchanged. Print preview is the first view; the paper stays mounted (hidden) in the On screen view so Print prints the paper either way. */
+.rxMcvBar{display:flex;gap:8px;justify-content:center;margin:8px auto 12px;width:100%}
+.rxMcvBar button{min-height:44px;min-width:140px;padding:0 16px;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.rxMcvBar button[aria-pressed="true"]{background:var(--navy);color:var(--surface)}
+.rxMcvBar button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rxMcv{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);text-align:left;overflow:auto}
+.rxMcv *{box-sizing:border-box;position:static!important;height:auto!important;min-height:0!important;max-width:100%!important;transform:none!important;font-family:var(--font-ui)!important;font-size:15px!important;line-height:1.45!important}
+.rxMcv :is(h1,h2,h3),.rxMcv :global(.lh-title),.rxMcv :global(.lh-title) *{font-size:18px!important;color:var(--navy)!important}
+.rxMcv table{width:100%!important;border-collapse:collapse;margin:10px 0}
+.rxMcv :is(th,td){padding:9px 8px!important;border:0!important;border-bottom:1px solid var(--border)!important;text-align:left;vertical-align:top}
+.rxMcv th{background:var(--surface-subtle)!important;color:var(--navy)!important}
+.rxMcv :global(.lh-title){background:var(--surface)!important;border-left:1px solid var(--navy);padding:6px 10px}
+.rxPvHide{position:absolute!important;inline-size:1px!important;block-size:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;margin:0!important}
+.rxPvNote{margin:0 auto;text-align:center;color:var(--text)}
+@media(max-width:700px){.rxMcvBar button{min-height:48px}}
+@media print{.rxMcv,.rxMcvBar{display:none!important}}

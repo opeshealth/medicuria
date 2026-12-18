@@ -25,13 +25,15 @@ export function useSay():{lang:Lang;say:Say}{const lang=useContext(LangContext);
 export const NOT_YET:[string,string]=["Not available yet","Pas encore disponible"];
 
 /** The drawing's tag(): a pill whose tone follows the drawing's TONES table. */
-const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled","Expired","Denied","Rejected","Outcome unknown","Out of stock","Held"],
- Pending:["To verify","Awaiting second check","Proposed","Low","Waiting","Quarantined","Open","Expiring","Waiting for review","Waiting for stores","On hold"],
- Given:["Ready to hand over","Handed over","Reconciled","Approved","Resolved","Active","Received","Done","In use","OK"],Normal:["To prepare","Normal"]};
+/** One meaning per colour (COLOURS.md, 17 December 2026): red act now, amber waiting or late (an expired batch needs attention), green finished or in order (a normal priority too, as the drawing shows it),
+ *  blue under way, grey not live. The colour follows the stored status the caller names, never free text. */
+const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled","Denied","Rejected","Outcome unknown","Out of stock","Held"],
+ Pending:["To verify","Awaiting second check","Proposed","Low","Waiting","Quarantined","Open","Expiring","Expired","Waiting for review","Waiting for stores","Unconfirmed handover","Stock discrepancy","On hold"],
+ Given:["Ready to hand over","Handed over","Reconciled","Approved","Resolved","Active","Received","Done","In use","OK","Normal"],Normal:["To prepare"]};
 /** `tone` is the drawing's English word (it decides the colour); `text` is what is shown, in the reader's language. */
 export function Tag({tone,text}:{tone:string;text?:string}){
  const k=Object.keys(TONES).find(x=>TONES[x].includes(tone))??"Counselling";
- return <span className={cx(css.pill,css[k])} style={{padding:"0 11px"}}>{text??tone}</span>;
+ return <span className={cx(css.pill,css[k],tone==="Urgent"&&css.urgentTag)} style={{padding:"0 11px"}}>{text??tone}</span>;
 }
 
 /** btn(): a .b button with its icon; `primary` is .b.p. `off` gives the reason it cannot be used, read by screen readers. */
@@ -65,7 +67,7 @@ export function Tabs<K extends string>({tabs,active,onChange,label}:{tabs:{key:K
 
 /** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read. */
 export type Col<R>={head:string;cell:(r:R)=>ReactNode;sort?:(r:R)=>string|number};
-export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,label}:{rows:R[]|null;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string}){
+export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent}:{rows:R[]|null;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean}){
  const {say}=useSay();
  const [q,setQ]=useState(""),[chip,setChip]=useState("All"),[sort,setSort]=useState(0),[page,setPage]=useState(0);
  const all=rows??[];
@@ -82,7 +84,7 @@ export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,la
    {chipRow.some(c=>c.off)&&<span id={offId} className={css.srOnly}>{chipRow.find(c=>c.off)?.off}</span>}</div>
   <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>{setSort(v=>v===k+1?-(k+1):k+1);}}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
    <tbody>{rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>
-    :shown.length?shown.slice(at*per,at*per+per).map(r=><tr key={keyOf(r)} data-row={keyOf(r)} tabIndex={open?0:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined} onKeyDown={open?e=>{if(e.key==="Enter"&&e.target===e.currentTarget)open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{c.cell(r)}</td>)}</tr>)
+    :shown.length?shown.slice(at*per,at*per+per).map(r=><tr key={keyOf(r)} data-row={keyOf(r)} className={urgent?.(r)?css.rurg:undefined} tabIndex={open?0:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined} onKeyDown={open?e=>{if(e.key==="Enter"&&e.target===e.currentTarget)open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{c.cell(r)}</td>)}</tr>)
     :<tr><td colSpan={cols.length}>{empty}</td></tr>}</tbody></table>
   {pages>1&&<div className={css.bar} style={{marginTop:10,alignItems:"center"}}><B icon={ChevronLeft} off={at<1&&say("First page","Première page")} onClick={()=>setPage(at-1)}>{say("Previous","Précédent")}</B>
    <span className={css.g}>{say(`Page ${at+1} of ${pages} · ${shown.length} of ${all.length}`,`Page ${at+1} sur ${pages} · ${shown.length} sur ${all.length}`)}</span>

@@ -353,7 +353,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {head.map((h,i)=><SortHead key={h} label={h} on={sort?.col===i} dir={sort?.col===i?sort.dir:"asc"} onSort={()=>setSort(p=>p?.col===i?{col:i,dir:p.dir==="asc"?"desc":"asc"}:{col:i,dir:"asc"})}/>)}
      <th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{listed.map(r=>{const [st,tone]=stateOf(r),why=blocked(r),whyId="nt-why-"+r.caseId;
-     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={urgent(r)||undefined}>
+     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={urgent(r)||undefined} data-urgent={urgent(r)||undefined}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b>{stationName(r.station)?<small className={s.small}>{stationName(r.station)}</small>:null}</td>
       <td data-label={t.said}>{said[r.caseId]??<span className={s.dash}>—</span>}</td>
       <td data-label={t.waiting}>{minutesSince(r.arrivedAt,now)} min</td>

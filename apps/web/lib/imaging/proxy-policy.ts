@@ -14,7 +14,7 @@ const GET_RES=[
 ];
 const POST_RES=[
  /^requests$/,
- new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|release|repeat-reject)$","i"),
+ new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject)$","i"),
  new RegExp("^reports/"+U+"/(edit|submit|verify|return|acknowledge)$","i"),
  /^modality-worklist\/sync$/,
  /^patient-identifiers$/,
