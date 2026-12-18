@@ -20,6 +20,7 @@
 
 /* In-page screen tabs: underlined, like the drawing's patient tabs (.ptabs), 44px. */
 .root :global(.cx-tabs){overflow-x:auto;flex-wrap:nowrap}
+.root :global(.cx-tabs) .tab{flex:0 0 auto}
 .tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--muted);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .tab svg{width:16px;height:16px;flex:none}
 .tab[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy)}

@@ -94,10 +94,10 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const director=home&&profile==="R38";
   const supportHome=home&&!triage&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(workArea);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>
-  :stockHome?<StockOfficeHome user={state.user} area={stockHome}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
+  :director?<DirectorWorkspace state={state}/>:stockHome?<StockOfficeHome user={state.user} area={stockHome}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics==="imaging"?<ImagingHome user={state.user} profile={state.roleProfile??null}/>
   :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>
-   :director?<DirectorWorkspace state={state}/>:supportHome?<SupportHome workArea={workArea} user={state.user}/>:null;
+   :supportHome?<SupportHome workArea={workArea} user={state.user}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const area=workArea?workAreas.get(workArea):undefined;
