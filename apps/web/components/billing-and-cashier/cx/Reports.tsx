@@ -59,7 +59,7 @@ export function Reports(){
    :<p style={{color:"var(--muted)"}}>{issued.failure?w("The billing service is not answering"):w("Nothing yet")}</p>}</section>
   <h2 className="cx-h">{w("Charts and figures")}</h2>
   <Tabs label={w("Charts and figures")} items={TABS[job].map(k=>({key:k,label:w(k)}))} value={tab} onChange={setTab}/>
-  {tab==="Today"&&<Today/>}{tab==="By way of paying"&&<ByWay/>}{tab==="By service"&&<Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart><Chart title={w("Share")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>}
+  {tab==="Today"&&<Today/>}{tab==="By way of paying"&&<ByWay/>}{tab==="By service"&&<Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart><Chart title={w("Share")} sub={w("Today")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart><Chart title={w("Top items")} sub={w("By money")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>}
   {tab==="Money owed"&&<Owed/>}{tab==="Insurance"&&<InsuranceCharts/>}
   {tab==="Not invoiced"&&<NotInvoiced/>}{tab==="Refunds & cancellations"&&<Refunds/>}
   <Preview doc={reprint?.d??null} title={reprint?.title??""} onClose={()=>setReprint(null)}/>

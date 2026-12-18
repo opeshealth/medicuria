@@ -3,7 +3,7 @@ import {RegisterExtraRoute,RegisterRoute,pageTitle,registerTitle} from "../../..
 import {idOfSlug} from "../../../../../components/drawn-support/register/routes";
 
 /** The insurance desk of drawing 17 (insurance, referrals and transport): payers, eligibility, authorisations, claims, appeals, plus Reports, Settings and Help. */
-const EXTRA=["reports","settings","help"] as const;
+const EXTRA=["reports","settings","help","notifications"] as const;
 type Extra=typeof EXTRA[number];
 export const dynamic="force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{screen:string}>}){

@@ -47,7 +47,7 @@ export function EchoMeasurements({group,lang}:{group:string;lang:Lang}){
  const rows=ECHO[group];if(!rows)return null;
  const fr=lang==="fr";
  return <>
-  <p className="full note"><b>{fr?"Mesures échographiques":"Echography measurements"}</b> · {fr?"Non connecté : le service des comptes rendus n’enregistre pas encore les mesures une par une ; écrivez-les dans les constatations.":"Not connected: the report service does not store measurements one by one yet; write them in the findings."}</p>
+  <p className="full note"><b>{(fr?"Mesures (":"Measurements (")+group+")"}</b> · {fr?"Non connecté : le service des comptes rendus n’enregistre pas encore les mesures une par une ; écrivez-les dans les constatations.":"Not connected: the report service does not store measurements one by one yet; write them in the findings."}</p>
   {rows.map(([en,f,uen,ufr])=><label key={en}>{(fr?f:en)+((fr?ufr:uen)?" ("+(fr?ufr:uen)+")":"")}<input type="text" disabled readOnly aria-disabled="true" value=""/></label>)}
  </>;
 }
@@ -55,7 +55,30 @@ export function EchoMeasurements({group,lang}:{group:string;lang:Lang}){
 /** Drawing 8 item 8-F11 "Attach images": the drawn control, disabled. There is no image-upload service (the PACS link only); nothing is faked. */
 export function AttachImages({lang}:{lang:Lang}){
  const fr=lang==="fr",id=useId();
- return <label className="full" data-not-connected="image-upload">{fr?"Joindre des images":"Attach images"}
+ return <label className="full" data-not-connected="image-upload">{fr?"Fichiers d’images de l’appareil":"Image files from the machine"}
   <input type="file" accept="image/*,application/dicom" multiple disabled aria-disabled="true" aria-describedby={id}/>
   <small id={id}>{fr?"Non connecté : téléversement d’images":"Not connected: image upload"}</small></label>;
+}
+
+/** Drawing 8 order page (DETAIL.Order in 8-imaging.html): the step strip, the Images card with its viewer tools and the
+ * Documents card. Viewer tools have no service (the hospital PACS viewer is the only link), so they show disabled with a
+ * Not connected notice; only the verified radiology report has a printable form (P05). Nothing is sampled. */
+const STEPS:[string,string,string[]][]=[["Ordered","Demandé",["REQUESTED","RETURNED"]],["Vetted","Validé",["VETTED","PROTOCOLLED"]],["Scheduled","Programmé",["SCHEDULED","BOOKED"]],["Arrived","Arrivé",["ARRIVED","CHECKED_IN"]],["Screened","Dépisté",["SCREENED","READY"]],["Images","Images",["ACQUIRED"]],["Report","Compte rendu",["REPORTED"]],["Verified","Vérifié",["VERIFIED"]],["Released","Remis",["RELEASED"]]];
+const TOOLS:[string,string][]=[["Pan","Déplacer"],["Zoom","Zoom"],["Window","Fenêtre"],["Measure","Mesurer"],["Annotate","Annoter"],["Compare","Comparer"],["Invert","Inverser"],["Cine","Ciné"]];
+const DOCS:[string,string,string][]=[["request","Request form","Bon de demande"],["slip","Appointment slip","Fiche de rendez-vous"],["label","Work label (80 mm)","Étiquette de travail (80 mm)"],["consent","Safety screening and consent","Dépistage de sécurité et consentement"],["report","Radiology report","Compte rendu de radiologie"],["critrec","Critical finding record","Fiche de découverte critique"],["handover","Results handover receipt","Reçu de remise des résultats"],["cd","Image copy (CD) release note","Bon de remise de la copie des images (CD)"],["doserec","Radiation dose record","Fiche de dose de rayonnement"],["paynote","Payment notice for cashier","Avis de paiement pour la caisse"]];
+export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;pacsHref:string}){
+ const fr=lang==="fr",at=STEPS.findIndex(s=>s[2].includes(state));
+ const nc=fr?"Non connecté : aucun service":"Not connected: no service";
+ return <>
+  <ol className="steps" aria-label={fr?"Étapes de la demande":"Order steps"}>{STEPS.map(([en,f],i)=><li key={en} className={i<at?"done":i===at?"now":undefined}>{i<at?"✓":i+1+"."} {fr?f:en}</li>)}</ol>
+  <section className="card"><header><h2>{fr?"Images":"Images"}</h2></header>
+   {!imaged?<p>{fr?"Pas encore d’images. Elles sont jointes à l’enregistrement de l’examen.":"No images yet. They are attached when the scan is recorded."}</p>:<div className="viewer">
+    <div className="vtools" role="group" aria-label={fr?"Outils de visualisation":"Viewer tools"}>{TOOLS.map(([en,f])=><button key={en} type="button" disabled aria-disabled="true"><span>{fr?f:en}</span></button>)}</div></div>}
+   <p className="note">{fr?"Non connecté : outils de visualisation (visionneuse PACS de l’hôpital uniquement)":"Not connected: viewer tools (hospital PACS viewer only)"}</p>
+   <div className="row">{imaged&&<a className="b s" href={pacsHref}>{fr?"Ouvrir dans la visionneuse PACS de l’hôpital":"Open in hospital PACS viewer"}</a>}</div></section>
+  <section className="card"><header><h2>{fr?"Documents":"Documents"}</h2></header><div className="row col">
+   {DOCS.map(([k,en,f])=>k==="report"&&verified?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener">{fr?f:en}</a>
+    :<button key={k} type="button" className="b s" disabled aria-disabled="true" title={nc}>{fr?f:en}</button>)}</div>
+   <p className="note">{fr?"Non connecté : seul le compte rendu vérifié a un formulaire imprimable ; les autres documents n’ont pas encore de service d’impression.":"Not connected: only the verified report has a printable form; the other documents have no print service yet."}</p></section>
+ </>;
 }

@@ -10,7 +10,8 @@
  * already reviewed and the record number have no read for this list yet: their drawn place says so.
  */
 import {useMemo,useState} from "react";
-import {AlertTriangle,BarChart3,Clock,FlaskConical,Flag,Hash,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText} from "lucide-react";
+import {AlertTriangle,BarChart3,Clock,FlaskConical,Flag,Hash,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck} from "lucide-react";
+import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
 import {SOURCES,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -71,7 +72,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const imaging=useJsonRead<Result[]>(IMAGING.url(now),parseImaging);
  const reads:[string,ReadPhase][]=[[t.srcLab,critical.phase],[t.srcLab,lab.phase],[t.srcImaging,imaging.phase]];
  const all=useMemo(()=>resultsToReview({labCritical:(critical.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:imaging.data??[]}),[critical.data,lab.data,imaging.data]);
- const [tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
+ const [review,setReview]=useState<{p:string;w:string}|null>(null),[tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
  const who=usePatientIdentities(all.map(r=>r.patientId));
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
@@ -119,9 +120,10 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
         <td data-time="" data-label={t.time}>{r.at?showTime(r.at):"—"}</td>
         <td data-label={t.flag}><span className={drawn.pill} data-tone={r.critical?"urgent":"info"}>{r.critical?t.flagCritical:t.flagNew}</span></td>
         <td data-action=""><PatientTaskLink screen={screenOf(r)} patient={r.patientId} order={r.source==="lab"&&!r.critical?r.id:undefined}
-         className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td>
+         className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink> <button type="button" className={drawn.rowAction} onClick={()=>setReview({p:r.patientId,w:what(r)})}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Revoir":"Review"}</button></td>
        </tr>;})}</tbody>
       </table></div>
+      {review&&<ResultReviewDrawer lang={lang} patientId={review.p} what={review.w} onClose={()=>setReview(null)}/>}
       <NotConnected>{t.mrnNotYet}</NotConnected>
      </>)}
      <NotConnected>{t.bloodNotYet}</NotConnected>

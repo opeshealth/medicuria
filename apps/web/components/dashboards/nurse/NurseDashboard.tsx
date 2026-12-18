@@ -49,6 +49,7 @@ import {NurseTellDoctor} from "../../nursing/NurseTellDoctor";
 import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePatientRecord";
 import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
+import {AskSwapButton,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -959,7 +960,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     :teamTab==="all"?(directory.phase==="loading"?<StateMessage kind="loading" message={t.loading}/>:directory.phase==="failed"?<StateMessage kind="unavailable" message={t.unavailable}/>:!directory.entries.length?<p className="g" role="status">{w.noStaff}</p>
      :<table className={listClass} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.phone,h.action])}
       <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
-    :<p className="g" role="status">{w.swapsNotYet}</p>;
+    :<><div className="cx-row end"><AskSwapButton lang={lang}/></div><p className="g" role="status">{w.swapsNotYet}</p></>;
    body=<>
     <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><Link className="button-secondary" href={screenRoute("M37-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M37-S01"))} data-nurse-messages=""><MessagesSquare aria-hidden="true"/>{w.messages}</Link></DrawnHead>
     <MoreTabs idPrefix="nurse-team" label={w.team} active={teamTab} onChange={setTeamTab} tabs={[
@@ -1118,6 +1119,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  </section>;
  // Drawn after the list: the free beds line, the "Care plans" card, then "Print handover sheet"; the charts follow.
  const inpatientsMore=<>
+  {!inpatientsState&&<ReportDeathButton lang={lang} patients={inRows.map(r=>({id:r.patientId,label:[nameOnly(r.patientId),patientRef(r.patientId)].filter(Boolean).join(" · ")}))}/>}
   {!inpatientsState&&hasRows(home.board)&&<p className="cx-note" data-nurse-free-beds=""><b>{ip.freeBeds}</b> {freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p>}
   {!inpatientsState&&<InpatientCarePlans lang={lang} stays={inRows.filter(r=>!!r.encounterId).map(r=>({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}))} nameOf={id=>nameOnly(id)} refOf={id=>patientRef(id)} initials={initials}/>}
   <div className="cx-row end"><button type="button" className="button-secondary" disabled={!handovers.length} onClick={()=>handoverSheet.print(h.printHandoverSheet)} data-nurse-inpatients-print=""><Printer aria-hidden="true"/>{h.printHandoverSheet}</button></div>

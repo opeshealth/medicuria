@@ -53,7 +53,7 @@ const TEXT={
   history:"Consultation history by patient",historySearch:"Search patient",historyShowing:"Showing {a}–{b} of {n}",consultations:"Consultations",last:"Last",seeAll:"See all",
   noHistory:"No patient to list yet: patients you are seeing or who are waiting appear here.",historyFailed:"Not read",historyNote:"Each count is every visit the hospital holds for that patient.",
   inProgress:"In progress",waiting:"Waiting",signed:"Signed today",longest:"Longest wait",noCount:"No count yet",tabs:"Consultation lists",
-  open:"Open consultations",waitingList:"Waiting to be seen",signedList:"Signed today",patient:"Patient",howFar:"How far",whyPaused:"Why paused",since:"Since",
+  open:"Open consultations",waitingList:"Waiting to be seen",signedList:"Signed today",diagnosisCol:"Diagnosis",signedAt:"Signed at",stateCol:"State",patient:"Patient",howFar:"How far",whyPaused:"Why paused",since:"Since",
   action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
   progressNotYet:"How far each consultation has got and why it paused are not connected yet.",signedNotYet:"No list of today's signed consultations is connected yet.",
   failedOwn:"Your consultations in progress could not be read. This does not mean you have none.",reading:"Reading…",
@@ -65,7 +65,7 @@ const TEXT={
   history:"Historique des consultations par patient",historySearch:"Rechercher un patient",historyShowing:"Affichage de {a} à {b} sur {n}",consultations:"Consultations",last:"Dernière",seeAll:"Tout voir",
   noHistory:"Aucun patient à lister pour l’instant : les patients que vous voyez ou qui attendent apparaissent ici.",historyFailed:"Non lu",historyNote:"Chaque nombre est le total des visites que l’hôpital détient pour ce patient.",
   inProgress:"En cours",waiting:"En attente",signed:"Signées aujourd’hui",longest:"Attente la plus longue",noCount:"Pas encore de chiffre",tabs:"Listes de consultations",
-  open:"Consultations ouvertes",waitingList:"En attente d’être vus",signedList:"Signées aujourd’hui",patient:"Patient",howFar:"Avancement",whyPaused:"Motif de la pause",since:"Depuis",
+  open:"Consultations ouvertes",waitingList:"En attente d’être vus",signedList:"Signées aujourd’hui",diagnosisCol:"Diagnostic",signedAt:"Signée à",stateCol:"État",patient:"Patient",howFar:"Avancement",whyPaused:"Motif de la pause",since:"Depuis",
   action:"Action",continue:"Continuer",waited:"Attente",queue:"File des patients",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
   progressNotYet:"L’avancement de chaque consultation et le motif de la pause ne sont pas encore reliés.",signedNotYet:"Aucune liste des consultations signées aujourd’hui n’est encore reliée.",
   failedOwn:"Vos consultations en cours n’ont pas pu être lues. Cela ne signifie pas que vous n’en avez aucune.",reading:"Lecture…",
@@ -148,7 +148,11 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
       </tr>;})}</tbody>
      </table></div>)}
    </DrawnCard>}
-   {tab==="signed"&&<DrawnCard icon={UserCheck} title={t.signedList} titleId="cons-signed-h"><NotConnected>{t.signedNotYet}</NotConnected></DrawnCard>}
+   {tab==="signed"&&<DrawnCard icon={UserCheck} title={t.signedList} titleId="cons-signed-h">
+    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}><caption className="visually-hidden">{t.signedList}</caption>
+     <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ListTree}/>{t.diagnosisCol}</th><th scope="col"><ThIcon icon={Clock}/>{t.signedAt}</th><th scope="col"><ThIcon icon={UserCheck}/>{t.stateCol}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+     <tbody/></table></div>
+    <NotConnected>{t.signedNotYet}</NotConnected></DrawnCard>}
   </div>
   <DrawnCard icon={History} title={t.history+(historyIds.length?" ("+historyIds.length+")":"")} titleId="cons-history-h" data-consultation-history="">
    <DrawnTools query={hq} onQuery={setHq} searchLabel={t.historySearch} showing={t.historyShowing.replace("{a}",String(historyRows.length?1:0)).replace("{b}",String(historyRows.length)).replace("{n}",String(historyIds.length))}/>

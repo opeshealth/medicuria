@@ -2,7 +2,7 @@ import {redirect} from "next/navigation";
 import {loadShellState} from "../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../lib/app-shell/request-language";
 import {specOf} from "./spec-lookup";
-import {RegisterHelp,RegisterReports,RegisterSettings} from "./RegisterPages";
+import {RegisterHelp,RegisterNotifications,RegisterReports,RegisterSettings} from "./RegisterPages";
 import {RegisterScreen} from "./RegisterApp";
 import type {Area} from "./routes";
 
@@ -13,9 +13,9 @@ export async function registerTitle(id:string){
  const lang=await requestLanguage(),found=specOf(id);
  return {title:(found?found.screen.n[lang==="fr"?"fr":"en"]:"")+" · Medicuria"};
 }
-export async function pageTitle(kind:"reports"|"settings"|"help"){
+export async function pageTitle(kind:"reports"|"settings"|"help"|"notifications"){
  const lang=(await requestLanguage())==="fr"?"fr":"en";
- const t={reports:{en:"Reports",fr:"Rapports"},settings:{en:"Settings",fr:"Paramètres"},help:{en:"Help",fr:"Aide"}}[kind];
+ const t={reports:{en:"Reports",fr:"Rapports"},settings:{en:"Settings",fr:"Paramètres"},help:{en:"Help",fr:"Aide"},notifications:{en:"Notifications",fr:"Notifications"}}[kind];
  return {title:t[lang]+" · Medicuria"};
 }
 async function guard(area:Area){
@@ -27,7 +27,7 @@ export async function RegisterRoute({area,id,recordKey}:{area:Area;id:string;rec
  await guard(area);
  return <RegisterScreen id={id} recordKey={recordKey}/>;
 }
-export async function RegisterExtraRoute({area,kind,workingSettings}:{area:Area;kind:"reports"|"settings"|"help";workingSettings?:string}){
+export async function RegisterExtraRoute({area,kind,workingSettings}:{area:Area;kind:"reports"|"settings"|"help"|"notifications";workingSettings?:string}){
  await guard(area);
- return kind==="reports"?<RegisterReports area={area}/>:kind==="help"?<RegisterHelp area={area}/>:<RegisterSettings area={area} workingSettings={workingSettings}/>;
+ return kind==="notifications"?<RegisterNotifications area={area} workingSettings={workingSettings}/>:kind==="reports"?<RegisterReports area={area}/>:kind==="help"?<RegisterHelp area={area}/>:<RegisterSettings area={area} workingSettings={workingSettings}/>;
 }

@@ -6,7 +6,7 @@ import {QueueTriageRecord} from "./QueueTriageRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
-import {CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Play,Plus,RefreshCw,Siren,Stethoscope,TriangleAlert,User,Users,UserX,X,type LucideIcon} from "lucide-react";
+import {CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Siren,Stethoscope,TriangleAlert,User,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
@@ -19,6 +19,7 @@ import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {TabPanel} from "../dashboards/kit/Controls";
 import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
+import {screenRoute} from "../../lib/dashboards/triage.mjs";
 import {FinishConsultationDialog} from "../encounters/OwnConsultations";
 import q from "./ConsultationQueue.module.css";
 
@@ -59,7 +60,7 @@ const TEXT={
   stageNotYet:"Not available yet: the queue does not send this stage.",
   emergency:"Emergency",unranked:"Not set",unrankedFull:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",SCAN:"Checked in by QR code",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",gone:"No longer in this queue",colNumber:"#",colPatient:"Patient",colRecord:"MRN",colReason:"Reason for visit",colWait:"Waiting",colPriority:"Acuity",colAction:"Action",
-  triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",pageTitle:"Triage queue",pageSearch:"Search patient or MRN",pageShowing:"Showing {from}–{to} of {n}",pageAttendNone:"Nobody is waiting.",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
+  triaged:"Triage:",waitedFor:"Waiting {t}",more:"More",prescribeOrder:"Prescribe or order",messageColleague:"Message a colleague",messageNotConnected:"Not connected: there is no staff messaging service yet.",moreFor:"More actions: {name}",showing:"Showing {from}–{to} of {n} {stage} patients",pageTitle:"Triage queue",pageSearch:"Search patient or MRN",pageShowing:"Showing {from}–{to} of {n}",pageAttendNone:"Nobody is waiting.",stageWaiting:"waiting",stageActive:"in consultation",page:"Page {page}",previous:"Previous",next:"Next",pages:"Pages of the queue",
   since:"Since",seen:"Being seen",point:"Consultation point: ",thisPatient:"this patient",patientNo:"patient No. {n}",labelFor:"{action}: {name}",
   triage:"Triage",call:"Call",recall:"Call again",noAnswer:"Record no answer",attend:"Consult",start:"Start consultation",resume:"Resume consultation",complete:"Finish",remove:"Remove",
   removeFor:"Remove {name} from the queue",reason:"Reason for removing (required)",reasonMissing:"Give the reason before removing the patient from the queue.",confirm:"Confirm removal",cancel:"Cancel",close:"Close",
@@ -82,7 +83,7 @@ const TEXT={
   stageNotYet:"Pas encore disponible\u00a0: la file n’envoie pas cette étape.",
   emergency:"Urgence",unranked:"Non définie",unrankedFull:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",SCAN:"Arrivée par code QR",TRIAGE:"Envoyé par le triage",REGISTRATION:"Depuis l’accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",gone:"N’est plus dans cette file",colNumber:"N°",colPatient:"Patient",colRecord:"N° de dossier",colReason:"Motif",colWait:"Attente",colPriority:"Priorité",colAction:"Action",
-  triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",pageTitle:"File de triage",pageSearch:"Rechercher un patient ou un n° de dossier",pageShowing:"Affichage de {from} à {to} sur {n}",pageAttendNone:"Personne n’attend.",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
+  triaged:"Triage\u00a0:",waitedFor:"Attente\u00a0: {t}",more:"Plus",prescribeOrder:"Prescrire ou demander",messageColleague:"Écrire à un collègue",messageNotConnected:"Non connecté\u00a0: il n’existe pas encore de service de messagerie entre le personnel.",moreFor:"Plus d’actions\u00a0: {name}",showing:"{from}–{to} sur {n} patients {stage}",pageTitle:"File de triage",pageSearch:"Rechercher un patient ou un n° de dossier",pageShowing:"Affichage de {from} à {to} sur {n}",pageAttendNone:"Personne n’attend.",stageWaiting:"en attente",stageActive:"en consultation",page:"Page {page}",previous:"Précédente",next:"Suivante",pages:"Pages de la file",
   since:"Depuis",seen:"Pris en charge",point:"Point de consultation\u00a0: ",thisPatient:"ce patient",patientNo:"le patient n°\u00a0{n}",labelFor:"{action}\u00a0: {name}",
   triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Noter l’absence de réponse",attend:"Consulter",start:"Commencer la consultation",resume:"Reprendre la consultation",complete:"Terminer",remove:"Retirer",
   removeFor:"Retirer {name} de la file",reason:"Motif du retrait (obligatoire)",reasonMissing:"Indiquez le motif avant de retirer le patient de la file.",confirm:"Confirmer le retrait",cancel:"Annuler",close:"Fermer",
@@ -448,6 +449,9 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
             {/* Finishing asks first, with the same question as the chart, and names the patient. */}
             {main==="resume"&&<RowButton className="button-quiet" icon={CheckCheck} popup describedBy={nameId} pressed={busy===key("COMPLETE")} blocked={blocked("COMPLETE")} onPress={()=>setFinishing(e)}>{t.complete}</RowButton>}
             <RowButton className="button-quiet" icon={ClipboardList} popup label={labelFor(t.triage)} onPress={()=>setViewing(e.entryId)}>{t.triage}</RowButton>
+            {/* Drawn (2-doctor.html, "More actions"): Prescribe or order opens the orders worklist; Message a colleague has no service yet. */}
+            <Link href={screenRoute("M08-S01")} prefetch={false} className="button-quiet" aria-describedby={nameId} onClick={()=>setMenuFor("")}><Pill aria-hidden="true"/>{t.prescribeOrder}</Link>
+            <button type="button" className="button-quiet" aria-describedby={nameId} disabled><MessagesSquare aria-hidden="true"/>{t.messageColleague}<small> {t.messageNotConnected}</small></button>
             <RowButton className="button-quiet" icon={UserX} remove label={labelFor(t.remove)} blocked={blocked("REMOVE")} onPress={fromMenu(()=>openRemove(e))}>{t.remove}</RowButton>
            </div>}
           </div>

@@ -7,6 +7,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
+import {WardFormButton} from "../wards-maternity/WardDialogs";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -514,6 +515,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     {screen==="M04-S04"&&state==="ready"&&<>
      <button type="button" className="button-primary b" data-open-assign-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/><span>{t.assignBed}</span></button>
      <button type="button" className="button-secondary b" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/><span>{t.releaseBed}</span></button></>}
+    <WardFormButton k="admission" l={lang==="fr"?"fr":"en"}/>
     <OutsideShell><label className="fsel" htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
    <p className="fnote" role="note">{t.warning}</p>
    <OutsideShell><nav className="cx-row" data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s2=><Link key={s2.id} className="button-secondary b" data-screen-id={s2.id} href={screenPath(s2.id)} aria-current={s2.id===screen?"page":undefined}>{s2.id==="M04-S04"?<BedDouble aria-hidden="true"/>:<ArrowRightLeft aria-hidden="true"/>}<span>{s2[lang]}</span></Link>)}</nav></OutsideShell>

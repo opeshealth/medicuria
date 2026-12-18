@@ -32,7 +32,8 @@ const T = {
   empty: "No active notifications.",
   markRead: "Acknowledge",
   markAll: "Acknowledge all",
-  openInbox: "Open full notification inbox",
+  openInbox: "See all notifications",
+  closePanel: "Close notifications",
   openDetail: "Open detail page",
   openContext: "Open clinical record",
   close: "Close",
@@ -55,7 +56,8 @@ const T = {
   empty: "Aucune notification active.",
   markRead: "Acquitter",
   markAll: "Tout acquitter",
-  openInbox: "Ouvrir la boîte de notifications",
+  openInbox: "Voir toutes les notifications",
+  closePanel: "Fermer les notifications",
   openDetail: "Ouvrir la page de détail",
   openContext: "Ouvrir le dossier clinique",
   close: "Fermer",
@@ -269,6 +271,9 @@ export function NotificationBell({
          {t.markAll}
         </button>
        )}
+       <button type="button" className={styles.bellMarkAll} aria-label={t.closePanel} title={t.closePanel} onClick={() => setOpen(false)}>
+        <X size={16} aria-hidden="true" />
+       </button>
       </div>
       {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
       {items.length === 0 ? (

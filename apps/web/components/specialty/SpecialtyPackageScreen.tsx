@@ -105,6 +105,12 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   if(!detail||!due||!code.test(purposeCode)){setNotice(t.invalid);return;}
   void post("followup/"+detail.id,{dueOn:due,purposeCode},()=>{setDue("");setPurpose("");});
  };
+ // The drawing's specialty tabs that have an installed package here (2-doctor.html YSP): Heart, Diabetes and hormones, Cancer.
+ const drawnTabs=([["CARDIOLOGY","Heart","Cœur"],["ENDOCRINOLOGY_CHRONIC","Diabetes and hormones","Diabète et hormones"],["ONCOLOGY","Cancer","Cancer"]] as const)
+  .map(([c,en,fr])=>({c,label:lang==="fr"?fr:en,to:ALL_PACKAGE_SCREENS.find(s=>s.packageCode===c&&s.stage==="ASSESSMENT")})).filter(x=>x.to);
+ // Heart fields as drawn. The specialty service keeps free text only (no typed definition served yet): shown, not connected.
+ const HEART:[string,string,string[]][]=[["Breathlessness (NYHA class)","Essoufflement (classe NYHA)",["I","II","III","IV"]],["Ankle swelling","Œdème des chevilles",lang==="fr"?["Non","Oui"]:["No","Yes"]],
+  ["Heart sounds","Bruits du cœur",[]],["ECG finding","Résultat de l’ECG",[]],["Ejection fraction %","Fraction d’éjection %",[]]];
  const siblingStages=ALL_PACKAGE_SCREENS.filter(s=>s.packageCode===screen.packageCode);
  const insertClinicalSummary=(summary:string,targetIdx=0)=>{
   const safeIdx=Math.min(targetIdx,Math.max(0,screen.groups.length-1));
@@ -116,7 +122,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
  };
  const records=(detail?.assessments??[]).filter(a=>a.kind_code===KIND[screen.stage]);
  return <section className={styles.root} data-workstation-state={state}>
-  <div className={styles.head}><div><h1 data-screen-id={screen.id}>{screen[lang]}</h1></div>
+  <div className={styles.head}><div>{screen.stage==="ASSESSMENT"?<><h1 data-screen-id={screen.id}>{lang==="fr"?"Évaluation spécialisée":"Specialty assessment"}</h1><h2>{screen[lang]}</h2></>:<h1 data-screen-id={screen.id}>{screen[lang]}</h1>}</div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={clinicalStyles.stageBar} aria-label={t.stages}>
@@ -124,6 +130,8 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
     onClick={e=>{if(selected&&st.id!==screen.id&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(selected);}}>
     {st.stage==="ASSESSMENT"?t.step1:st.stage==="TREATMENT"?t.step2:t.step3}</Link>)}
   </nav>
+  {screen.stage==="ASSESSMENT"&&drawnTabs.length>0&&<nav className={clinicalStyles.stageBar} aria-label={lang==="fr"?"Spécialités":"Specialties"}>
+   {drawnTabs.map(x=><Link key={x.c} href={screenPath(x.to!.id)} className={clinicalStyles.stageLink} aria-current={x.c===screen.packageCode?"page":undefined}>{x.label}</Link>)}</nav>}
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/>}
   {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
@@ -141,6 +149,9 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    {/* Typed fields appear only from a commissioned definition served by the specialty service; none is served yet. */}
    <TypedFieldsGate definition={null} answers={{}} language={lang} disabled onChange={()=>undefined}/>
    <SpecialtyClinicalPanel packageCode={screen.packageCode} stage={screen.stage} lang={lang} disabled={!!refused} onInsertSummary={insertClinicalSummary}/>
+   {screen.packageCode==="CARDIOLOGY"&&screen.stage==="ASSESSMENT"&&<FormSection legend={lang==="fr"?"Évaluation cardiaque":"Heart assessment"} columns={2}>
+    {HEART.map(([en,fr,o])=><Field key={en} label={lang==="fr"?fr:en} lang={lang} hint={lang==="fr"?"Non connecté : le service de spécialité n’a pas encore ce champ":"Not connected: the specialty service has no field for this yet"}>
+     {o.length?<select disabled><option></option>{o.map(v=><option key={v}>{v}</option>)}</select>:en==="ECG finding"?<textarea rows={2} disabled/>:<input disabled inputMode={en.endsWith("%")?"decimal":undefined}/>}</Field>)}</FormSection>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
     <FormSection legend={screen[lang]} columns={2}>{screen.groups.map((x,i)=><Field key={x.en} label={x[lang]} lang={lang}>
      <textarea rows={3} disabled={!!refused} value={values[i]??""} onChange={e=>setValues(v=>({...v,[i]:e.target.value}))}/></Field>)}</FormSection>

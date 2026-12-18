@@ -1,7 +1,7 @@
 "use client";
 import {useId,useMemo,useState} from "react";
 import {
- Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BarChart3,BedDouble,Boxes,BriefcaseBusiness,Building2,CalendarDays,CheckCheck,ChevronDown,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,FlaskConical,Globe,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,Zap,type LucideIcon
+ Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BarChart3,BedDouble,Boxes,BriefcaseBusiness,Building2,CalendarDays,CheckCheck,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,FlaskConical,Globe,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,Zap,type LucideIcon
 } from "lucide-react";
 import styles from "./login.module.css";
 
@@ -467,12 +467,6 @@ const QUICK_ROLES = [
 
 const TABS: readonly TabKey[] = ["quick", ...DEPT_ORDER, "all"];
 const deptOf = (role: DemoRoleEntry): DeptId => ROLE_DEPT[role.like ?? role.id] ?? "operations";
-/**
- * Kept out of the lists until asked for: the second person of a job (needed only for an approval) and the single-step accounts the
- * jobs replace (kept for testing one step at a time). The patient portal is always shown.
- */
-const isExtra = (role: DemoRoleEntry): boolean => role.job ? Boolean(role.second) : !role.portal;
-
 export function LoginRolePicker({
  roles,
  locale,
@@ -505,16 +499,10 @@ export function LoginRolePicker({
   () => (dept === "quick" || dept === "all" ? roles : roles.filter((r) => deptOf(r) === dept)),
   [roles, dept],
  );
- /** What the fold-out holds: on Quick access every other account, elsewhere the second persons and test accounts of the tab. */
- const extras = useMemo(
-  () => (dept === "quick" ? roles.filter((r) => !quickList.includes(r)) : inTab.filter(isExtra)),
-  [roles, dept, quickList, inTab],
- );
-
  const shown = useMemo(() => {
   if (q) return roles.filter((r) => r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
   if (dept === "quick") return quickList;
-  return inTab.filter((r) => !isExtra(r));
+  return inTab;
  }, [roles, q, dept, quickList, inTab]);
 
  const grouped = useMemo(
@@ -630,17 +618,6 @@ export function LoginRolePicker({
      ))
     )}
 
-    {!hasQuery && extras.length > 0 && (
-     <details className={styles.deptMore} key={dept}>
-      <summary className={`button-secondary ${styles.deptToggle}`}>
-       <ChevronDown aria-hidden="true" />
-       {dept === "quick"
-        ? (fr ? `Tous les autres comptes (${extras.length})` : `All other accounts (${extras.length})`)
-        : (fr ? `Deuxièmes personnes et comptes de test (${extras.length})` : `Second persons and test accounts (${extras.length})`)}
-      </summary>
-      <ul className={styles.roles}>{extras.map(renderRoleButton)}</ul>
-     </details>
-    )}
    </div>
   </div>
  );

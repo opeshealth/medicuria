@@ -37,14 +37,14 @@ const TEXT={
  en:{title:"Appointments",line:"Your clinic diary. Click a patient for details, or a free time to book.",book:"Book appointment",tiles:"Appointments",booked:"Booked",arrived:"Arrived",completed:"Completed",
   free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",requested:"Booked",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
   what:"the appointments",noFree:"Free times are the open slots of a resource: choose the resource when you book.",noBook:"Not connected yet: booking from this page has no service.",none:"No appointment on this day.",open:"Open",
-  detailTitle:"Appointment detail",patient:"Patient",dateTime:"Date and time",purpose:"Purpose",purposeNone:"The purpose is not sent with the appointment.",resource:"Resource",status:"State",reason:"Reason",noReason:"No reason",
+  detailTitle:"Appointment detail",patient:"Patient",dateTime:"Date and time",purpose:"Purpose",purposeNone:"The purpose is not sent with the appointment.",resource:"Resource",status:"Where they are",reason:"Reason",noReason:"No reason",
   keep:"Keep",move:"Move",cancelAppt:"Cancel",saved:"Saved.",bookedDone:"Appointment booked.",refused:"Not recorded: ",needSlot:"Choose a free slot first.",needPatient:"Check the patient's identity first.",
   needResource:"Choose a resource first.",noActions:"No further action is possible for this appointment.",slotLabel:"Free slot",bookTitle:"Book appointment",close:"Close",back:"Back to the diary",
   freeRead:"Free times are read for the chosen resource.",openPatient:"Open patient summary"},
  fr:{title:"Rendez-vous",line:"Votre agenda de consultation. Cliquez sur un patient pour le détail, ou sur un créneau libre pour réserver.",book:"Prendre un rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
   free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",requested:"Réservé",withDoctor:"Avec le médecin",cancelled:"Annulé",missed:"Absent",
   what:"les rendez-vous",noFree:"Les créneaux libres sont ceux d’une ressource : choisissez la ressource au moment de réserver.",noBook:"Pas encore relié : réserver depuis cette page n’a pas de service.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir",
-  detailTitle:"Détail du rendez-vous",patient:"Patient",dateTime:"Date et heure",purpose:"Motif",purposeNone:"Le motif n’est pas envoyé avec le rendez-vous.",resource:"Ressource",status:"État",reason:"Motif",noReason:"Aucun motif",
+  detailTitle:"Détail du rendez-vous",patient:"Patient",dateTime:"Date et heure",purpose:"Motif",purposeNone:"Le motif n’est pas envoyé avec le rendez-vous.",resource:"Ressource",status:"Où en est le patient",reason:"Motif",noReason:"Aucun motif",
   keep:"Garder",move:"Déplacer",cancelAppt:"Annuler",saved:"Enregistré.",bookedDone:"Rendez-vous réservé.",refused:"Non enregistré : ",needSlot:"Choisissez d’abord un créneau libre.",needPatient:"Contrôlez d’abord l’identité du patient.",
   needResource:"Choisissez d’abord une ressource.",noActions:"Aucune autre action n’est possible pour ce rendez-vous.",slotLabel:"Créneau libre",bookTitle:"Prendre un rendez-vous",close:"Fermer",back:"Retour à l’agenda",
   freeRead:"Les créneaux libres sont lus pour la ressource choisie.",openPatient:"Ouvrir le résumé du patient"},
@@ -97,7 +97,7 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
     {ready&&(shown.length===0?<p className={cx.empty}>{t.none}</p>:
      <ol className={cx.lines}>{shown.map(a=>{const st=stateOf(a.status,t),time=showTime(a.startsAt,view==="day"?{part:"time"}:{});
       return <li key={a.id} className={cx.line}><b>{time}</b>
-       {a.patientId?<PatientTaskLink screen="M01-S03" patient={a.patientId} className={cx.slot} aria-label={t.openPatient+": "+time}><Ic icon={User}/><span><PatientWho who={who[a.patientId]} lang={lang}/></span><Pill tone={st.tone}>{st.word}</Pill><Ic icon={ChevronRight}/></PatientTaskLink>:<span className={cx.slot}><Ic icon={User}/><span>—</span><Pill tone={st.tone}>{st.word}</Pill></span>}</li>;})}</ol>)}
+       {a.patientId?<PatientTaskLink screen="M01-S03" patient={a.patientId} className={cx.slot} aria-label={t.openPatient+": "+time}><Ic icon={User}/><span><PatientWho who={who[a.patientId]} lang={lang}/></span><small>{t.status}:</small> <Pill tone={st.tone}>{st.word}</Pill><Ic icon={ChevronRight}/></PatientTaskLink>:<span className={cx.slot}><Ic icon={User}/><span>—</span><small>{t.status}:</small> <Pill tone={st.tone}>{st.word}</Pill></span>}</li>;})}</ol>)}
     <p className={cx.why}>{t.noFree}</p>
    </Card>
   </Panel>

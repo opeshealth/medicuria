@@ -34,7 +34,7 @@ const T={
   search:"Search patient, procedure or room",all:"All",sort:"Sort",asListed:"As listed",byName:"By name",byTime:"By time",
   time:"Time",patient:"Patient",procedure:"Procedure",room:"Room",state:"State",priority:"Priority",open:"Open",
   printList:"Print the list",exportList:"Export",noRoom:"Not yet in a room",noCases:"No case matches.",
-  noMissing:"Every booked case is ready for theatre.",who:"WHO checklist",signIn:"Sign in",timeOut:"Time out",signOut:"Sign out",
+  noMissing:"Every booked case is ready for theatre.",who:"WHO checklist",ckIn:"Sign in: identity, site, consent, allergy",ckTime:"Time out: team names, procedure, antibiotic",ckOut:"Sign out: counts correct, samples labelled",signIn:"Sign in",timeOut:"Time out",signOut:"Sign out",
   openChecklist:"Open the checklist",openAnaesthesia:"Open anaesthesia",
   cssdSets:"Instrument sets",cssdCycles:"Steriliser cycles",cssdMachines:"Sterilisers",
   cssdColsSets:"Set · Pieces · Cycle · Sterile until · State",cssdColsCycles:"Cycle · Steriliser · Sets · State",
@@ -51,7 +51,7 @@ const T={
   search:"Rechercher patient, intervention ou salle",all:"Tous",sort:"Trier",asListed:"Comme listés",byName:"Par nom",byTime:"Par heure",
   time:"Heure",patient:"Patient",procedure:"Intervention",room:"Salle",state:"État",priority:"Priorité",open:"Ouvrir",
   printList:"Imprimer la liste",exportList:"Exporter",noRoom:"Pas encore de salle",noCases:"Aucun dossier ne correspond.",
-  noMissing:"Tous les dossiers réservés sont prêts pour le bloc.",who:"Liste de contrôle OMS",signIn:"Avant induction",timeOut:"Pause opératoire",signOut:"Avant sortie de salle",
+  noMissing:"Tous les dossiers réservés sont prêts pour le bloc.",who:"Liste de contrôle OMS",ckIn:"Avant induction : identité, site, consentement, allergie",ckTime:"Pause opératoire : noms de l’équipe, intervention, antibiotique",ckOut:"Avant sortie : comptes exacts, prélèvements étiquetés",signIn:"Avant induction",timeOut:"Pause opératoire",signOut:"Avant sortie de salle",
   openChecklist:"Ouvrir la liste de contrôle",openAnaesthesia:"Ouvrir l’anesthésie",
   cssdSets:"Plateaux d’instruments",cssdCycles:"Cycles de stérilisation",cssdMachines:"Stérilisateurs",
   cssdColsSets:"Plateau · Pièces · Cycle · Stérile jusqu’au · État",cssdColsCycles:"Cycle · Stérilisateur · Plateaux · État",
@@ -163,7 +163,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {nextDetail&&<div className="cx-row" role="group" aria-label={t.who}>
      {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{
       const st=String(nextDetail.phaseStatus?.[ph]??"");
-      const label=ph==="SIGN_IN"?t.signIn:ph==="TIME_OUT"?t.timeOut:t.signOut;
+      const label=ph==="SIGN_IN"?t.ckIn:ph==="TIME_OUT"?t.ckTime:t.ckOut;
       return <Pill key={ph} tone={st==="OK"||st==="COMPLETE"?"done":"waiting"}>{label}: {st?stateLabel(st,locale):"—"}</Pill>;})}
     </div>}
     <div className="cx-row">

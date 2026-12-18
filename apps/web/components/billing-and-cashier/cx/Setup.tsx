@@ -45,6 +45,11 @@ export function BillingSetup(){
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
  const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase())};
+ // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form. No billing endpoint stores the counted notes and coins
+ // or the shown currency yet, so saving says so instead of pretending; the hospital's other settings stay in the panel below.
+ const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+  form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text"},{k:"cur",label:w("Currency shown as"),type:"text"}],
+   run:async()=>w("Not connected: the billing service has no setting for counted notes and coins or the shown currency yet.")}};
  const step=async(r:R,op:"approve"|"retire")=>{const x=await call("POST",pathOf(kind)+"/"+encodeURIComponent(keyOf(kind,r))+"/"+op);done(x.ok?w("Saved"):refusal(w,x.code));};
  const cols:Col<R>[]=[{t:w("Code"),f:r=><code>{keyOf(kind,r)}</code>,sort:r=>keyOf(kind,r)},{t:w("Name or value"),f:r=><b>{valueOf(kind,r,opt)}</b>},{t:w("State"),f:r=><Badge s={stateOf(r)}/>}];
  return <Page>
@@ -71,7 +76,7 @@ export function BillingSetup(){
      <td data-l={w("Tax ID, address, legal notice")}>{r.issuerTaxId||r.issuerAddress||r.legalNoticeText?w("Set by hospital"):"—"}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
   </Card>
-  <Card title={w("Module settings")}><ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/></Card>
+  <Card title={w("Module settings")}><Actions items={[mod]} open={open} setOpen={setOpen} onDone={done}/><ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/></Card>
   {toast.node}
  </Page>;
 }

@@ -36,7 +36,7 @@ const TEXT={
   sections:"Report sections",overview:"Overview",patients:"Patients & waiting",orders:"Orders & results",notes:"Notes & referrals",documents:"Documents",figures:"Figures",seen:"Patients seen",signed:"Consultations signed",
   unsigned:"Notes not signed",waiting:"Average waiting",onTime:"Results reviewed on time",rx:"Prescriptions",lab:"Lab requests",imaging:"Imaging requests",referrals:"Referrals",admissions:"Admissions",min:"{n} min",
   charts:"Report charts",diagnoses:"Most common diagnoses (%)",byKind:"My work by kind",seenWeek:"Patients seen this week",finish:"Still to finish",work:"Work",number:"Number",action:"Action",open:"Open",
-  results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",file:"my-reports.csv",preview:"Preview before printing",report:"My activity report",figure:"Figure",
+  results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",file:"my-reports.csv",preview:"Preview before printing",exportCopy:"Export a copy",report:"My activity report",figure:"Figure",
   noFigure:"Not connected yet: this figure has no read for the doctor.",noPeriod:"Not connected yet: totals for a period have no read; the figures are today's.",noSection:"Not connected yet: this section has no read.",noChart:"Not connected yet: this chart has no read.",
    views:"Report views",viewReport:"Report",viewFigures:"Figures",viewDocuments:"Documents",summary:"Summary",matters:"Matters needing action",owner:"Owner",you:"You",
    howCounted:"How it is counted",limits:"Limits of this report",noMatters:"Nothing needs action in what could be read.",
@@ -48,7 +48,7 @@ const TEXT={
   sections:"Sections du rapport",overview:"Vue d’ensemble",patients:"Patients et attente",orders:"Demandes et résultats",notes:"Notes et références",documents:"Documents",figures:"Chiffres",seen:"Patients vus",signed:"Consultations signées",
   unsigned:"Notes non signées",waiting:"Attente moyenne",onTime:"Résultats revus à temps",rx:"Prescriptions",lab:"Demandes de laboratoire",imaging:"Demandes d’imagerie",referrals:"Références",admissions:"Admissions",min:"{n} min",
   charts:"Graphiques du rapport",diagnoses:"Diagnostics les plus fréquents (%)",byKind:"Mon travail par type",seenWeek:"Patients vus cette semaine",finish:"Reste à terminer",work:"Travail",number:"Nombre",action:"Action",open:"Ouvrir",
-  results:"Résultats à revoir",missed:"Suivis manqués",tasks:"Tâches pour moi",file:"mes-rapports.csv",preview:"Aperçu avant impression",report:"Mon rapport d’activité",figure:"Indicateur",
+  results:"Résultats à revoir",missed:"Suivis manqués",tasks:"Tâches pour moi",file:"mes-rapports.csv",preview:"Aperçu avant impression",exportCopy:"Exporter une copie",report:"Mon rapport d’activité",figure:"Indicateur",
   noFigure:"Pas encore relié : ce chiffre n’a pas de lecture pour le médecin.",noPeriod:"Pas encore relié : les totaux d’une période n’ont pas de lecture ; les chiffres sont ceux du jour.",noSection:"Pas encore relié : cette section n’a pas de lecture.",noChart:"Pas encore relié : ce graphique n’a pas de lecture.",
    views:"Vues du rapport",viewReport:"Rapport",viewFigures:"Chiffres",viewDocuments:"Documents",summary:"Résumé",matters:"Points à traiter",owner:"Responsable",you:"Vous",
    howCounted:"Comment c’est compté",limits:"Limites de ce rapport",noMatters:"Rien à traiter dans ce qui a pu être lu.",
@@ -71,6 +71,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const typeName=(k:ReportType)=>{const x=REPORT_TYPES.find(r=>r[0]===k)!;return lang==="fr"?x[2]:x[1];};
  const fullSheet=rtype==="all"||rtype==="gen";
  const [period,setPeriod]=useState<Period>("today"),[section,setSection]=useState<Section>("report"),[preview,setPreview]=useState(false);
+ const [docCat,setDocCat]=useState("all"),[docQ,setDocQ]=useState("");
  const resultsKnown=[crit.phase,lab.phase,img.phase].some(p=>p==="ready");
  const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
  const openTasks=(tasks.data??[]).filter(x=>!["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"].includes(String(x.status??"").toUpperCase()));
@@ -118,10 +119,15 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
     <span className={"g "+qr.qrLine}>{lang==="fr"?"Code de vérification":"Check code"}: — <span className={cx.why}>{lang==="fr"?"Non connecté : aucun service ne délivre encore de code de vérification de rapport.":"Not connected: no service issues a report check code yet."}</span></span></span>
   </div>
  </div>;
+ const fr=lang==="fr",cats:[string,string][]=[["all",fr?"Tout":"All"],["report",t.docReport],["rx",fr?"Ordonnances et demandes":"Prescriptions & orders"],["cert",fr?"Certificats et lettres":"Certificates & letters"]];
+ const showOwn=(docCat==="all"||docCat==="report")&&(t.docName+" "+t.docReport).toLowerCase().includes(docQ.trim().toLowerCase());
  const documentsView=<Card icon={FileText} title={t.viewDocuments} id="rp-docs">
-  <Table lang={lang} caption={t.viewDocuments} cols={[{icon:FileText,label:t.viewDocuments},{icon:Hash,label:t.docKind},{icon:MousePointerClick,label:t.action}]}>
-   <tr><td>{t.docName}</td><td>{t.docReport}</td><td><span data-row-actions=""><Btn primary icon={Printer} onClick={()=>setPreview(true)}>{t.print}</Btn></span></td></tr>
+  <div role="group" aria-label={t.docKind} className={cx.chips}>{cats.map(([k,l])=><button key={k} type="button" className="tab" aria-pressed={docCat===k} onClick={()=>setDocCat(k)}>{l} ({k==="all"||k==="report"?1:0})</button>)}</div>
+  <input className="in" type="search" value={docQ} maxLength={100} onChange={e=>setDocQ(e.target.value)} placeholder={fr?"Rechercher un document":"Search a document"} aria-label={fr?"Rechercher un document":"Search a document"}/>
+  <Table lang={lang} caption={t.viewDocuments} empty={!showOwn} cols={[{icon:FileText,label:t.viewDocuments},{icon:Hash,label:t.docKind},{icon:MousePointerClick,label:t.action}]}>
+   {showOwn&&<tr><td>{t.docName}</td><td>{t.docReport}</td><td><span data-row-actions=""><Btn primary icon={Printer} onClick={()=>setPreview(true)}>{t.print}</Btn></span></td></tr>}
   </Table>
+  {(docCat==="rx"||docCat==="cert")&&<p className={cx.note}>{fr?"Les ordonnances, demandes, certificats et lettres de chaque patient sont dans Documents cliniques.":"Each patient's prescriptions, orders, certificates and letters are in Clinical documents."}</p>}
  </Card>;
  return <Page data-drawn-doctor="reports">
   <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview(true)}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
@@ -147,7 +153,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
   </Panel>
   <div className={cx.end}/>
   {preview&&<Drawer title={t.preview} onClose={()=>setPreview(false)} lang={lang} width={860}>
-   <Btn primary icon={Printer} onClick={()=>{if(sheetRef.current)printElement(sheetRef.current,t.report,lang);}}>{t.print}</Btn><div className={cx.gap10}/>
+   <Btn primary icon={Printer} onClick={()=>{if(sheetRef.current)printElement(sheetRef.current,t.report,lang);}}>{t.print}</Btn> <Btn icon={Download} onClick={exportCsv}>{t.exportCopy}</Btn><div className={cx.gap10}/>
    {sheet}
     
      

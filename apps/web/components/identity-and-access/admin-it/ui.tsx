@@ -9,6 +9,7 @@ import {icon} from "./icons";
 import css from "./admin-it.module.css";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {L2,fieldLabel,optionPairs,stateLook,stateWord,type Lang,type LogLine} from "../../../lib/identity-and-access/admin-it/model";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 import type {FieldDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {stateWord as serverWord} from "../../reliability/state-words";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
@@ -87,7 +88,8 @@ export function Dialog({title,onClose,children,closeLabel}:{title:string;onClose
 export type FormValues=Record<string,string|boolean|File|null|undefined>;
 /** One field as the drawing draws it: a label above its control, a star when it is required. */
 export function Field({f,lang,value,onChange,disabled,invalid,errorId}:{f:FieldDef;lang:Lang;value:FormValues[string];onChange:(v:string|boolean|File|null)=>void;disabled?:boolean;invalid?:boolean;errorId?:string}){
- const label=fieldLabel(f,lang);
+ const currency=(useFacilityProfile() as {values?:{defaultCurrency?:string|null}}).values?.defaultCurrency;
+ const label=fieldLabel(f,lang,currency);
  const common={name:f.k,disabled,"aria-required":f.req||undefined,"aria-invalid":invalid||undefined,"aria-describedby":invalid?errorId:undefined};
  if(f.type==="check")return <label className="chk"><input type="checkbox" name={f.k} checked={value===true} disabled={disabled} onChange={e=>onChange(e.target.checked)}/> {label}</label>;
  const star=f.req?" *":"";

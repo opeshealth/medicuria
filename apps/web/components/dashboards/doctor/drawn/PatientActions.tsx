@@ -15,7 +15,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {Check,FileHeart,LockOpen,Search,Signature,UserPlus,X} from "lucide-react";
+import {Check,FileHeart,Flag,LockOpen,Search,Signature,UserPlus,UserX,X} from "lucide-react";
 import {call as privacyCall} from "../../../../lib/privacy/client";
 import {failureText} from "../../../../lib/privacy/strings";
 import {toCode} from "../../../privacy/people";
@@ -36,7 +36,7 @@ const T={
   evidence:"Where the signed consent is filed",interpreter:"Interpreter reference (when used)",withdrawal:"Withdrawal information reference",save:"Save consent",
   consentNote:"The consent is saved as a draft; a second authorised person verifies it against its proof before it applies.",invalid:"Check the fields marked as required.",
   consentDone:"Consent recorded as a draft. It applies once verified.",window:"The end must be after the start.",
-  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained",languageUsed:"Language used",langEn:"English",langFr:"French",
+  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained: procedure, risks, alternatives",unknownPt:"Unknown emergency patient",unknownNc:"Not connected: a temporary unknown-patient record is created at emergency intake (Emergency), not from this drawer.",languageUsed:"Language used",langEn:"English",langFr:"French",
   noField:"Not stored yet: the consent record has no place for this yet, so it is written on the signed form filed as evidence.",
   refusalNote:"A refusal is not saved by this form yet: the consent record has no decision field. Record the refusal on the signed form and file it as evidence; a second person verifies signed consents as drafts above.",
   recorded:"Recorded for this patient",recordedNone:"No consent recorded for this patient yet.",recordedFailed:"The recorded consents could not be read.",statusWord:"State",expiresWord:"Valid until",
@@ -49,15 +49,15 @@ const T={
   required:"Required",badDate:"Enter a past date.",badAge:"Enter a whole number of years (0 to 130).",
   recordTitle:"Open the health record",openRecord:"Open health record",recordNote:"The care chart opens on this patient. The address carries no identifier.",
   emergencyTitle:"Emergency access",perms:"Access needed",noPerms:"Your account may not ask for emergency access at this hospital.",permsFailed:"The emergency permissions could not be read.",
-  reason:"Reason (at least 10 characters)",concerned:"Patient concerned",ack:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
-  activate:"Activate emergency access",confirm:"Activate emergency access on your own account? It is recorded and reviewed afterwards.",confirmYes:"Yes, activate",
+  reason:"What you need and why (at least 10 characters)",pinAgain:"Your PIN again",pinShort:"Enter your PIN again (at least 4 digits).",pinNc:"Not connected: PIN re-check service.",review:"Privacy officer review (what the officer sees)",justified:"Justified",question:"Question it",reviewNc:"Not connected: the privacy officer reviews emergency access in the access review screen; no review service is reachable from this drawer.",concerned:"Patient concerned",ack:"I understand this is recorded under my name",
+  activate:"Open record now",confirm:"Activate emergency access on your own account? It is recorded and reviewed afterwards.",confirmYes:"Yes, activate",
   activated:"Emergency access is active for a short time. It is recorded and will be reviewed."},
  fr:{patient:"Patient",choose:"Choisissez un patient",noPatients:"Aucun patient n’est affiché sur la page. Recherchez d’abord le patient, puis rouvrez ceci.",cancel:"Annuler",
   consentTitle:"Enregistrer un consentement",purpose:"Finalité (en mots)",recipient:"Qui peut le recevoir",operation:"Ce qui peut être fait",from:"Valable du",until:"Valable jusqu’au",
   evidence:"Où le consentement signé est classé",interpreter:"Référence de l’interprète (le cas échéant)",withdrawal:"Référence de l’information sur le retrait",save:"Enregistrer le consentement",
   consentNote:"Le consentement est enregistré comme brouillon ; une seconde personne habilitée le vérifie avec sa preuve avant qu’il s’applique.",invalid:"Vérifiez les champs obligatoires.",
   consentDone:"Consentement enregistré comme brouillon. Il s’applique une fois vérifié.",window:"La fin doit être après le début.",
-  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
+  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué : intervention, risques, alternatives",unknownPt:"Patient d’urgence inconnu",unknownNc:"Pas encore relié : un dossier temporaire de patient inconnu se crée à l’accueil des urgences, pas depuis ce tiroir.",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
   noField:"Pas encore enregistré : le dossier de consentement n’a pas encore de place pour ceci ; il s’écrit sur le formulaire signé classé comme preuve.",
   refusalNote:"Un refus n’est pas encore enregistré par ce formulaire : le dossier de consentement n’a pas de champ de décision. Inscrivez le refus sur le formulaire signé et classez-le comme preuve ; une seconde personne vérifie les consentements signés comme brouillons ci-dessus.",
   recorded:"Enregistrés pour ce patient",recordedNone:"Aucun consentement enregistré pour ce patient pour l’instant.",recordedFailed:"Les consentements enregistrés n’ont pas pu être lus.",statusWord:"État",expiresWord:"Valable jusqu’au",
@@ -70,8 +70,8 @@ const T={
   required:"Obligatoire",badDate:"Saisissez une date passée.",badAge:"Saisissez un nombre entier d’années (0 à 130).",
   recordTitle:"Ouvrir le dossier de santé",openRecord:"Ouvrir le dossier de santé",recordNote:"Le dossier de soins s’ouvre sur ce patient. L’adresse ne contient aucun identifiant.",
   emergencyTitle:"Accès d’urgence",perms:"Accès nécessaire",noPerms:"Votre compte ne peut pas demander d’accès d’urgence dans cet hôpital.",permsFailed:"Les autorisations d’urgence n’ont pas pu être lues.",
-  reason:"Motif (10 caractères minimum)",concerned:"Patient concerné",ack:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
-  activate:"Activer l’accès d’urgence",confirm:"Activer un accès d’urgence sur votre propre compte ? Il est enregistré puis revu.",confirmYes:"Oui, activer",
+  reason:"Ce dont vous avez besoin et pourquoi (10 caractères minimum)",pinAgain:"Votre code PIN à nouveau",pinShort:"Saisissez à nouveau votre code PIN (au moins 4 chiffres).",pinNc:"Pas encore relié : service de revérification du code PIN.",review:"Revue du délégué à la protection des données (ce qu’il voit)",justified:"Justifié",question:"Le contester",reviewNc:"Pas encore relié : le délégué à la protection des données revoit les accès d’urgence dans l’écran de revue des accès ; aucun service de revue n’est joignable depuis ce tiroir.",concerned:"Patient concerné",ack:"Je comprends que ceci est enregistré à mon nom",
+  activate:"Ouvrir le dossier maintenant",confirm:"Activer un accès d’urgence sur votre propre compte ? Il est enregistré puis revu.",confirmYes:"Oui, activer",
   activated:"L’accès d’urgence est actif pour une courte durée. Il est enregistré et sera revu."}
 } as const;
 type W=(typeof T)[keyof typeof T];
@@ -173,6 +173,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   if(!r.ok){if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else setFailure(t.notRegistered+r.error);return;}
   setDone(r.data.patientId);onDone(t.registered);};
  return <Drawer title={t.registerTitle} onClose={onClose} lang={lang}>
+  <Acts><Btn icon={UserX} why={t.unknownNc}>{t.unknownPt}</Btn></Acts>
   {done?<><p role="status">{t.registered}</p><Acts>
    <PatientTaskLink screen="M01-S03" patient={done} className={cx.sm+" "+cx.p}>{t.openProfile}</PatientTaskLink>
    <Btn icon={X} onClick={onClose}>{t.cancel}</Btn></Acts></>:
@@ -220,7 +221,7 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
  const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false);
  const [confirming,setConfirming]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  useEffect(()=>{let live=true;void accessCall<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(live)setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
- const ok=picked.length>0&&reason.trim().length>=10&&ack;
+  const ok=picked.length>0&&reason.trim().length>=10&&ack;
  const activate=async()=>{setBusy(true);setError("");
   const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:patient||undefined,acknowledged:true}});
   setBusy(false);setConfirming(false);
@@ -235,12 +236,16 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
    </fieldset>
    <div className={cx.full}><PatientSelect id="pa-e-patient" label={t.concerned} value={patient} onChange={setPatient} patients={patients} t={t}/></div>
    <div className={cx.full}><Field label={t.reason+" *"} id="pa-e-reason"><textarea id="pa-e-reason" className={cx.in} minLength={10} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></div>
+   <div className={cx.full}><Field label={t.pinAgain} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" disabled aria-describedby="pa-e-pin-nc" value=""/></Field>
+    <p id="pa-e-pin-nc">{t.pinNc}</p></div>
    <label className={cx.full}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>
    <div className={cx.full}><Err text={error}/>
     {confirming?<><p role="alert">{t.confirm}</p><Acts><Btn icon={X} onClick={()=>setConfirming(false)}>{t.cancel}</Btn><Btn red icon={Check} busy={busy} onClick={()=>void activate()}>{t.confirmYes}</Btn></Acts></>
      :<Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn><Btn red type="submit" icon={LockOpen} why={Array.isArray(perms)&&perms.length===0?t.noPerms:null}>{t.activate}</Btn></Acts>}
    </div>
   </form>
+  <section className={cx.full} aria-label={t.review}><h3>{t.review}</h3><p>{t.reviewNc}</p>
+   <Acts><Btn icon={Check} why={t.reviewNc}>{t.justified}</Btn><Btn icon={Flag} why={t.reviewNc}>{t.question}</Btn></Acts></section>
  </Drawer>;
 }
 

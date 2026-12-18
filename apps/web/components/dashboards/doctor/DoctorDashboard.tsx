@@ -224,7 +224,7 @@ function DayButton({t,lang,now,timeZone,day,onDay}:{t:T;lang:Lang;now:Date;timeZ
  if(!today)return null;
  const shown=day??today;
  const short=new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(shown+"T00:00:00Z"));
- return <label className={styles.dayControl}><Calendar aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
+ return <label className={styles.dayControl}><Calendar aria-hidden="true"/><small>{t.dayLabel}</small>
   <span aria-hidden="true" suppressHydrationWarning>{shown===today?t.today+", "+short:short}</span><ChevronDown aria-hidden="true"/>
   <input type="date" value={shown} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own picker */}}}
    onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>;

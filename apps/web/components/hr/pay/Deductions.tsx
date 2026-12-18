@@ -23,6 +23,27 @@ function Components({r}:{r:RuleSet}){
    <td data-l={t("ded.type")}><div>{String(c.type??"—")}</div></td><td data-l={t("ded.values")}><div>{shown(c)||"—"}</div></td></tr>)}</tbody></table></div>;
 }
 
+
+/* 11-payroll drawn sections (18 Dec 2026 guide audit): Rates (Deduction · Employee · Employer · Up to (monthly)) and one band table each for IRPP, RAV and TDL
+   (Up to (monthly) · % · XAF), read from the stored, approved rule set. A value the rule set does not carry shows "—"; nothing is typed or invented here. */
+const val=(c:Comp,...keys:string[])=>{for(const k of keys){const v=c[k];if(v!==undefined&&v!==null&&v!=="")return String(v);}return "—";};
+function DrawnRates({r,cur}:{r:RuleSet;cur:string}){
+ const {lang}=usePay();const l=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const comps=Array.isArray((r.rules as {components?:unknown}|null)?.components)?((r.rules as {components:Comp[]}).components):[];
+ const upTo=l("Up to (monthly)","Jusqu’à (mensuel)");
+ const rates=comps.filter(c=>!Array.isArray(c.bands)&&String(c.kind??"").toUpperCase()!=="EARNING");
+ const band=(code:string)=>comps.find(c=>String(c.code??"").toUpperCase()===code&&Array.isArray(c.bands));
+ const tb=(label:string,cols:string[],rows:string[][])=>rows.length?<div className="cx-tb"><table className="list-rows" aria-label={label}><thead><tr>{cols.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+  <tbody>{rows.map((row,i)=><tr key={i}>{row.map((c,j)=><td key={j} data-l={cols[j]}><div>{j===0?<b>{c}</b>:c}</div></td>)}</tr>)}</tbody></table></div>
+  :<DwEmpty>{l("The approved rule set has no such entry.","Le jeu de règles approuvé n’a pas cette entrée.")}</DwEmpty>;
+ return <>
+  <DwCard title={l("Rates","Taux")}>{tb(l("Rates","Taux"),[l("Deduction","Retenue"),l("Employee","Salarié"),l("Employer","Employeur"),upTo],
+   rates.map(c=>[String(c.code??"—"),val(c,"employeeRate","employee","rate"),val(c,"employerRate","employer"),val(c,"ceiling","cap","upTo","limit")]))}</DwCard>
+  {["IRPP","RAV","TDL"].map(code=>{const c=band(code);const bands=(c?.bands as Comp[]|undefined)??[];
+   return <DwCard key={code} title={code}>{tb(code,[upTo,"%",cur||l("Amount","Montant")],bands.map(b=>[val(b,"upTo","limit","to"),val(b,"rate","percent"),val(b,"amount","value")]))}</DwCard>;})}
+ </>;
+}
+
 export function Deductions({embedded}:{embedded?:boolean}){
  const {t,lang,who}=usePay();
  const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
@@ -51,6 +72,7 @@ export function Deductions({embedded}:{embedded?:boolean}){
      [t("ded.effective"),fmtDay(current.effectiveFrom)],[t("ded.source"),current.sourceReference],[t("c.approved"),who(current.approvedBy)??"—"]]}/>
     <Components r={current}/></>}
   </DwCard>
+  {current&&<DrawnRates r={current} cur={String(current.currency??"").trim()}/>}
   {all.filter(x=>x!==current&&x.status!=="DRAFT").length>0&&<DwCard title={t("ded.earlier")}>
    <ul className="tl">{all.filter(x=>x!==current&&x.status!=="DRAFT").map(r=><li key={r.id}><b>{name(r)}</b><small>{fmtDay(r.effectiveFrom)} · {r.sourceReference}</small>
     <span><DwPill tone={r.status==="REJECTED"?"urg":"rou"}>{enumLabel(lang,"rules",r.status)}</DwPill></span></li>)}</ul></DwCard>}

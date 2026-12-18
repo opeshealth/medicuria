@@ -1,7 +1,7 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
-import {SIGN_IN_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
+import {PICKER_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
@@ -32,7 +32,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  if(!verifiedStaff){
   try{await opsDiscovery(opsConfig());available=true;}catch{/* Show retry control when issuer is unreachable. */}
  }
- const roleEntries=SIGN_IN_ROLES.map(({id,en,fr,portal,job,second,like})=>({id,en,fr,portal,job,second,like}));
+ const roleEntries=PICKER_ROLES.map(({id,en,fr,portal,job,second,like})=>({id,en,fr,portal,job,second,like}));
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>

@@ -9,7 +9,7 @@ const text={
  en:{pick:"Medicine from the approved formulary",none:"Select",loading:"Loading the formulary…",empty:"No approved formulary entry matched. Medicines must be entered in the formulary and approved by a second person before they can be prescribed.",fail:"The formulary list could not be read, so this does not mean it is empty. Enter the formulary reference below.",more:"The list is not complete. Search to narrow it.",search:"Search the formulary",ref:"Formulary entry reference",version:"Formulary version",kept:"Entry entered by reference"},
  fr:{pick:"Médicament du formulaire approuvé",none:"Choisir",loading:"Chargement du formulaire…",empty:"Aucune entrée approuvée du formulaire ne correspond. Les médicaments doivent être saisis dans le formulaire puis approuvés par une seconde personne avant d'être prescrits.",fail:"La liste du formulaire n'a pas pu être lue ; cela ne signifie pas qu'elle est vide. Saisissez la référence ci-dessous.",more:"La liste est incomplète. Faites une recherche pour la réduire.",search:"Rechercher dans le formulaire",ref:"Référence de l'entrée du formulaire",version:"Version du formulaire",kept:"Entrée saisie par référence"}
 };
-export function FormularyPicker({id,lang,entry,version,onChange,required}:{id:string;lang:"en"|"fr";entry:string;version:string;onChange:(entry:string,version:string)=>void;required?:boolean}){
+export function FormularyPicker({id,lang,entry,version,onChange,required,placeholder}:{id:string;lang:"en"|"fr";entry:string;version:string;onChange:(entry:string,version:string)=>void;required?:boolean;placeholder?:string}){
  const t=text[lang];
  const [q,setQ]=useState("");
  const [state,setState]=useState<{rows:Entry[];total:number;kind:"loading"|"ok"|"fail"}>({rows:[],total:0,kind:"loading"});
@@ -27,7 +27,7 @@ export function FormularyPicker({id,lang,entry,version,onChange,required}:{id:st
  },[q]);
  const listed=state.rows.some(r=>r.id===entry);
  return <>
-  {state.kind!=="fail"&&<><Field label={t.search} lang={lang} wide><input id={id+"-q"} type="search" value={q} maxLength={100} autoComplete="off" onChange={e=>setQ(e.target.value)}/></Field>
+  {state.kind!=="fail"&&<><Field label={t.search} lang={lang} wide><input id={id+"-q"} type="search" value={q} maxLength={100} autoComplete="off" placeholder={placeholder} onChange={e=>setQ(e.target.value)}/></Field>
    <Field label={t.pick} lang={lang} required={required} wide hint={state.kind==="loading"?t.loading:!state.rows.length?t.empty:state.total>state.rows.length?t.more:undefined}>
     <select id={id} value={entry} onChange={e=>{const row=state.rows.find(r=>r.id===e.target.value);onChange(row?row.id:"",row?String(row.versionNo):"");}}>
      <option value="">{t.none}</option>{entry&&!listed&&<option value={entry}>{t.kept}</option>}

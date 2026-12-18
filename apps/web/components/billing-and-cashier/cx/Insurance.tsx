@@ -243,7 +243,7 @@ export function InsurersRules(){
     s==="Active"&&{id:"susp",label:w("Suspend"),icon:<Pause aria-hidden="true"/>,...status("SUSPENDED")},
     s==="Proposed"&&{id:"activate",label:w("Second person: activate"),icon:<CheckCheck aria-hidden="true"/>,kind:"p" as const,...status("ACTIVE")},
     s==="Ended"&&{id:"reactivate",label:w("Reactivate"),icon:<RefreshCw aria-hidden="true"/>,...status("ACTIVE")}]} open={open} setOpen={setOpen} onDone={done}/></>;};
- const addRule:Act={id:"addrule",label:w("Add rule"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("Add rule"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
+ const addRule:Act={id:"addrule",label:w("Add rule"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("Add a payer rule"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
   fields:[{k:"p",label:w("Insurer"),type:"select",options:payers.rows.map(p=>({v:str(p.id),l:str(p.name)})),def:rp},{k:"kind",label:w("Rule"),type:"select",options:["CODE","AUTH_REQUIRED","APPEAL_GROUND"].map(k=>({v:k,l:k}))},
    {k:"system",label:w("Code system"),type:"text",optional:true},{k:"code",label:w("Code"),type:"text"},{k:"description",label:w("Description"),type:"text",optional:true}],
   run:async o=>{const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);

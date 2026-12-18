@@ -1,61 +1,111 @@
 "use client";
+/**
+ * The one staff identity card (front and back) used by every profile page that shows it: My profile and the doctor profile.
+ * Drawn in 2-doctor.html doctorPage() (waves, chip, seal, face, slot, micro, front, back; lines 1137-1161), styled by
+ * staff-id-card.module.css only. Everything printed comes from the signed-in staff record and the hospital profile (name, seal,
+ * address, telephone). What no service sends (photo, blood group, issue date, card validity check) shows "Not recorded".
+ * The QR code and barcode hold the public staff ID only, never a credential.
+ */
 import {Building2,Printer,User} from "lucide-react";
 import {useMemo} from "react";
 import qrcode from "qrcode-generator";
 import {Panel} from "../dashboards/kit";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {day} from "./profile-ui";
-import type {Contacts,Employment,Lang} from "./profile-ui";
-import styles from "./profile.module.css";
+import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
+import s from "./staff-id-card.module.css";
 
 const copy={
- en:{title:"Staff identity card, front and back",print:"Print card",card:"Staff identity card",staffId:"Staff ID",department:"Department",position:"Position",
-  joined:"Date joined",emergency:"Emergency contact",onFile:"On file",notRecorded:"Not recorded",holder:"Holder’s signature",authority:"Authorised signature",
-  qr:"QR code with the staff ID",qrNote:"The code holds the staff ID only. Checking that a card is still valid is not available yet.",
-  photo:"No staff photo is stored yet",belongs:"This card belongs to the hospital. Wear it visibly on duty. If found, please return it to the hospital.",
-  front:"Front",back:"Back",noHospital:"Hospital name not set in hospital settings"},
- fr:{title:"Carte d’identité professionnelle, recto et verso",print:"Imprimer la carte",card:"Carte d’identité professionnelle",staffId:"Matricule",department:"Service",position:"Poste",
-  joined:"Date d’entrée",emergency:"Personne à prévenir",onFile:"Enregistrée",notRecorded:"Non renseigné",holder:"Signature du titulaire",authority:"Signature autorisée",
-  qr:"Code QR contenant le matricule",qrNote:"Le code contient uniquement le matricule. La vérification de la validité d’une carte n’est pas encore disponible.",
-  photo:"Aucune photo du personnel n’est encore enregistrée",belongs:"Cette carte appartient à l’hôpital. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",
-  front:"Recto",back:"Verso",noHospital:"Nom de l’hôpital non défini dans les paramètres"}
+ en:{title:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",front:"front",back:"back",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
+  verify:"Scan to verify",qrOnly:"Not connected: card verification. The code holds the staff ID only.",council:"Licence or council no.",department:"Department",
+  issued:"Date issued",emergency:"Emergency contact",onFile:"On file",notRecorded:"Not recorded",holder:"Holder's signature",director:"Hospital Director",
+  belongs:"This card belongs to {h}. Wear it visibly on duty. If found, please return it to the hospital.",theHospital:"the hospital",
+  noHospital:"Hospital name not set in hospital settings",noContact:"Address and telephone not set in hospital settings",photo:"Photo not recorded",
+  qr:"QR code with the staff ID",bars:"Barcode with the staff ID"},
+ fr:{title:"Carte professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte professionnelle",front:"recto",back:"verso",staffId:"Matricule",blood:"Groupe",validTo:"Valable jusqu’au",
+  verify:"Scanner pour vérifier",qrOnly:"Non connecté : vérification de la carte. Le code contient uniquement le matricule.",council:"N° d’ordre ou d’autorisation",department:"Service",
+  issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistrée",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
+  belongs:"Cette carte appartient à {h}. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",theHospital:"l’hôpital",
+  noHospital:"Nom de l’hôpital non défini dans les paramètres",noContact:"Adresse et téléphone non définis dans les paramètres",photo:"Photo non enregistrée",
+  qr:"Code QR contenant le matricule",bars:"Code-barres contenant le matricule"}
 };
 
-/** The person's own staff card, built from the staff record and the hospital profile. Nothing on it is invented. */
-export function StaffIdCard({lang,employment,profile}:{lang:Lang;employment:Employment;profile:Contacts|null}){
+/* Code 39 (public staff ID only). Each symbol: 9 elements, wide = 1. */
+const C39:Record<string,string>={"0":"000110100","1":"100100001","2":"001100001","3":"101100000","4":"000110001","5":"100110000","6":"001110000","7":"000100101","8":"100100100","9":"001100100",
+ A:"100001001",B:"001001001",C:"101001000",D:"000011001",E:"100011000",F:"001011000",G:"000001101",H:"100001100",I:"001001100",J:"000011100",K:"100000011",L:"001000011",M:"101000010",
+ N:"000010011",O:"100010010",P:"001010010",Q:"000000111",R:"100000110",S:"001000110",T:"000010110",U:"110000001",V:"011000001",W:"111000000",X:"010010001",Y:"110010000",Z:"011010000",
+ "-":"010000101",".":"110000100"," ":"011000100","*":"010010100"};
+function Barcode({value,label}:{value:string;label:string}){
+ const text="*"+value.toUpperCase().replace(/[^0-9A-Z.\- ]/g,"-")+"*";
+ const rects:{x:number;w:number}[]=[];let x=0;
+ for(const ch of text){const p=C39[ch]??C39["-"];for(let i=0;i<9;i++){const w=p[i]==="1"?3:1;if(i%2===0)rects.push({x,w});x+=w;}x+=1;}
+ return <svg viewBox={`0 0 ${x} 34`} width="200" height="34" fill="var(--navy)" role="img" aria-label={label+" "+value} preserveAspectRatio="none">{rects.map((r,i)=><rect key={i} x={r.x} y="0" width={r.w} height="34"/>)}</svg>;
+}
+
+function Waves(){
+ const lines=(c:string,n:number,dy:number,amp:number,w:number)=><g stroke={c} strokeWidth={w}>{Array.from({length:n},(_,i)=>{const y=150+i*dy;return <path key={i} d={`M-10 ${y}C60 ${y-amp} 120 ${y+amp} 180 ${y}S300 ${y-amp} 350 ${y}`}/>;})}</g>;
+ const rose=(x:number,y:number,r:number,c:string)=><g stroke={c} strokeWidth=".7">{Array.from({length:30},(_,i)=><ellipse key={i} cx={x} cy={y} rx={r} ry={r*.34} transform={`rotate(${i*6} ${x} ${y})`}/>)}<circle cx={x} cy={y} r={r+4}/></g>;
+ return <svg className={s.waves} viewBox="0 0 340 540" preserveAspectRatio="none" fill="none" aria-hidden="true"><g opacity=".34">{lines("#0F8B9D",40,10,34,.8)}{lines("#104766",40,10,-34,.5)}</g><g opacity=".55">{rose(262,392,74,"#0F8B9D")}{rose(46,500,52,"#B8923B")}</g></svg>;
+}
+const Chip=()=><svg className={s.chip} width="46" height="36" viewBox="0 0 46 36" aria-hidden="true"><rect x=".5" y=".5" width="45" height="35" rx="6" fill="#D8B45A" stroke="#8C6D22"/><g stroke="#8C6D22" fill="none"><path d="M0 12h15M0 24h15M31 12h15M31 24h15M23 0v9M23 27v9"/><rect x="15" y="9" width="16" height="18" rx="4"/></g></svg>;
+const DrawnSeal=()=><svg className={s.seal} viewBox="0 0 70 70" aria-hidden="true"><g fill="none" stroke="#B8923B">{Array.from({length:12},(_,i)=><ellipse key={i} cx="35" cy="35" rx="32" ry="12" transform={`rotate(${i*15} 35 35)`} strokeWidth=".5"/>)}<circle cx="35" cy="35" r="33" strokeWidth="2"/></g><circle cx="35" cy="35" r="16" fill="#B8923B"/><path d="M32 26h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="#fff"/></svg>;
+function Face({label,children}:{label:string;children:React.ReactNode}){
+ return <article className={s.face} aria-label={label}><Waves/><div className={s.rule}/><div className={s.inner}>{children}<div className={s.slot} aria-hidden="true"/></div></article>;
+}
+
+/** Front and back faces only (no panel), for pages that wrap the card in their own section. */
+export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[]}){
  const t=copy[lang];
  const hospital=useFacilityProfile().values;
  const staffId=employment.staffId??employment.staffNumber;
- const name=employment.givenName+" "+employment.familyName;
- const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(staffId);q.make();return q.createDataURL(4,4);},[staffId]);
+ const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(staffId);q.make();return q.createDataURL(3,2);},[staffId]);
  const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
- const emergency=profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded;
+ const licence=credentials.find(c=>(c.kind==="LICENCE"||c.kind==="REGISTRATION")&&c.status!=="WITHDRAWN");
  const contact=[hospital.address,hospital.city,hospital.phone].filter(Boolean).join(" · ");
- return <Panel title={t.title} action={<button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>}>
-  <div className={styles.cards} data-print-card>
-   <article className={styles.card} aria-label={t.card+", "+t.front}>
-    <header className={styles.cardBand}>
-     {seal?<img src={seal} alt="" className={styles.cardSeal}/>:<Building2 aria-hidden="true" className="icon-md"/>}
-     <strong>{hospital.hospitalName??t.noHospital}</strong><span>{t.card}</span>
-    </header>
-    <div className={styles.cardPhoto} role="img" aria-label={t.photo}><User aria-hidden="true"/></div>
-    <p className={styles.cardName}>{name}</p>
-    <p>{employment.positionTitle||t.notRecorded}</p>
-    <p className={styles.cardRole}>{employment.departmentName||t.notRecorded}</p>
-    <dl className={styles.cardFacts}><div><dt>{t.staffId}</dt><dd>{staffId}</dd></div><div><dt>{t.joined}</dt><dd>{day(employment.hireDate)}</dd></div></dl>
-   </article>
-   <article className={styles.card} aria-label={t.card+", "+t.back}>
-    <div className={styles.cardQr}><img src={qr} alt={t.qr+" "+staffId}/><p>{t.qrNote}</p></div>
-    <dl className={styles.cardFacts}>
-     <div><dt>{t.position}</dt><dd>{employment.positionTitle||t.notRecorded}</dd></div>
-     <div><dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd></div>
-     <div><dt>{t.emergency}</dt><dd>{emergency}</dd></div>
+ const hName=hospital.hospitalName??t.noHospital;
+ const micro=(`${(hospital.hospitalName??"").toUpperCase()} · ${staffId} · `).repeat(8);
+ return <div className={s.cards} data-print-card="">
+  <Face label={t.card+", "+t.front}>
+   <div className={s.head}>
+    <svg className={s.headBg} viewBox="0 0 340 146" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H340V112C260 150 120 96 0 138Z" fill="#0F8B9D"/><path d="M0 0H340V96C250 136 130 78 0 120Z" fill="#104766"/></svg>
+    <div className={s.headText}><Building2 aria-hidden="true"/><b>{hName}</b><span>{t.card}</span></div>
+   </div>
+   <div className={s.photo} role="img" aria-label={t.photo}><User aria-hidden="true"/><small>{t.photo}</small></div>
+   {seal?<img className={s.seal} src={seal} alt=""/>:<DrawnSeal/>}
+   <Chip/>
+   <div className={s.name}><b>{employment.givenName} {employment.familyName}</b><span>{employment.departmentName||t.notRecorded}</span></div>
+   <div className={s.role}>{employment.positionTitle||t.notRecorded}</div>
+   <dl className={s.facts}>
+    <div><dt>{t.staffId}</dt><dd>{staffId}</dd></div>
+    <div><dt>{t.blood}</dt><dd>{t.notRecorded}</dd></div>
+    <div><dt>{t.validTo}</dt><dd>{licence?.expiresOn?day(licence.expiresOn):t.notRecorded}</dd></div>
+   </dl>
+   <div className={s.bars}><Barcode value={staffId} label={t.bars}/></div>
+   <div className={s.micro} aria-hidden="true">{micro}</div>
+  </Face>
+  <Face label={t.card+", "+t.back}>
+   <div className={s.backBar}/>
+   <div className={s.backBody}>
+    <div className={s.qrRow}><img src={qr} alt={t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{t.qrOnly}</span></div></div>
+    <dl className={s.backFacts}>
+     <dt>{t.council}</dt><dd>{licence?.number??t.notRecorded}</dd>
+     <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
+     <dt>{t.issued}</dt><dd>{t.notRecorded}</dd>
+     <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
     </dl>
-    <p className={styles.cardLine}>{t.holder}</p>
-    <p className={styles.cardLine}>{t.authority}</p>
-    <p>{t.belongs}</p>
-    {contact&&<footer className={styles.cardFoot}>{contact}</footer>}
-   </article>
-  </div>
+    <div className={s.sig}/><div className={s.muted}>{t.holder}</div>
+    <div className={s.sig2}/><div className={s.muted}>{t.director}</div>
+    <p className={s.belongs}>{t.belongs.replace("{h}",hospital.hospitalName??t.theHospital)}</p>
+   </div>
+   <div className={s.foot}>{contact||t.noContact}</div>
+  </Face>
+ </div>;
+}
+
+/** The card inside its own panel with the Print action (My profile). */
+export function StaffIdCard({lang,employment,profile,credentials}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[]}){
+ const t=copy[lang];
+ return <Panel title={t.title} action={<button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>}>
+  <StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/>
  </Panel>;
 }

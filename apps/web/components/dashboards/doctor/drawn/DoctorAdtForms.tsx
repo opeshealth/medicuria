@@ -24,9 +24,9 @@ import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWor
 
 const TEXT={
  en:{admissionTitle:"Admission assessment",transferTitle:"Transfer coordination",planningTitle:"Discharge planning",authorTitle:"Discharge authorisation",
-  patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
+  patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission *",breathing:"Breathing /min",oxygen:"Oxygen %",temperature:"Temperature °C",consented:"The patient or family consented to admission",needConsent:"Tick that the patient or family consented to admission.",condNow:"Condition now and care during the move *",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
   admit:"Admit",approve:"Approve admission",proposeBed:"Propose bed",bed:"Bed",chooseBed:"Choose a free bed in this ward.",
-  from:"From",to:"To",transferReason:"Reason",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"The transfer service keeps only the destination ward; a reason and an escort cannot be sent with the request.",
+  from:"From",to:"To",transferReason:"Reason for transfer *",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the request.",
   requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
   expectedDate:"Expected date",needsHome:"Needs at home",followVisit:"Follow-up visit",medsHome:"Medicines to take home",savePlan:"Save plan",
   dischargeCondition:"Condition at discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",summary:"Summary",authority:"Authorised by (name and title)",
@@ -41,9 +41,9 @@ const TEXT={
   noAdmission:"No admission is requested for this visit.",noTransfer:"No transfer is requested for this visit.",confirmApprove:"Approve this admission? You must not be the person who requested it.",
   confirmAccept:"Accept this transfer?",confirmCancel:"Cancel this transfer request?",confirmRecord:"Record that the patient has moved?",confirmAuthorise:"Authorise this discharge? Authorising ends the visit."},
  fr:{admissionTitle:"Évaluation d’admission",transferTitle:"Coordination des transferts",planningTitle:"Préparation de la sortie",authorTitle:"Autorisation de sortie",
-  patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
+  patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",needConsent:"Cochez que le patient ou la famille a consenti à l’admission.",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
   admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
-  from:"De",to:"Vers",transferReason:"Motif",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Le service des transferts ne garde que le service de destination ; un motif et une escorte ne peuvent pas être envoyés avec la demande.",
+  from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non connecté : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",
   requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
   expectedDate:"Date prévue",needsHome:"Besoins à la maison",followVisit:"Visite de suivi",medsHome:"Médicaments à emporter",savePlan:"Enregistrer le plan",
   dischargeCondition:"État à la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",summary:"Résumé",authority:"Autorisée par (nom et fonction)",
@@ -103,15 +103,22 @@ function useEncounterForms(lang:Lang){
 export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
  const [reason,setReason]=useState(""),[ward,setWard]=useState(""),[bed,setBed]=useState(""),[condition,setCondition]=useState("Stable"),[plan,setPlan]=useState("");
- const folded=[reason.trim(),t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():""].filter(Boolean).join("\n");
+ const [rr,setRr]=useState(""),[spo2,setSpo2]=useState(""),[temp,setTemp]=useState(""),[consent,setConsent]=useState(false);
+ // The drawn vital signs travel inside the admission reason (the admission request keeps one free-text reason).
+ const vitals=[[t.breathing,rr],[t.oxygen,spo2],[t.temperature,temp]].filter(([,v])=>v.trim()).map(([l,v])=>l+": "+v.trim()).join(" · ");
+ const folded=[reason.trim(),vitals,t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():""].filter(Boolean).join("\n");
  const active=e.summary&&e.summary.stage==="ACTIVE";
- return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}void e.run("encounter.request_admission",{reason:folded},t.requested);}}>
+ return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}if(!consent){e.setError(t.needConsent);return;}void e.run("encounter.request_admission",{reason:folded},t.requested);}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={1000} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
    <Field id="adm-condition" label={t.condition}><select id="adm-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Stable">{t.stable}</option><option value="Unstable">{t.unstable}</option></select></Field>
+   <Field id="adm-rr" label={t.breathing}><input id="adm-rr" type="number" inputMode="numeric" min={0} max={80} className={cx.in} value={rr} onChange={ev=>setRr(ev.target.value)}/></Field>
+   <Field id="adm-spo2" label={t.oxygen}><input id="adm-spo2" type="number" inputMode="numeric" min={0} max={100} className={cx.in} value={spo2} onChange={ev=>setSpo2(ev.target.value)}/></Field>
+   <Field id="adm-temp" label={t.temperature}><input id="adm-temp" type="number" inputMode="decimal" step="0.1" min={25} max={45} className={cx.in} value={temp} onChange={ev=>setTemp(ev.target.value)}/></Field>
    <div className={cx.full}><Field id="adm-plan" label={t.plan}><textarea id="adm-plan" className={cx.in} maxLength={1000} value={plan} onChange={ev=>setPlan(ev.target.value)}/></Field></div>
   </div>
+  <label><input type="checkbox" checked={consent} onChange={ev=>setConsent(ev.target.checked)}/> {t.consented}</label>
   <p>{t.chooseBed}</p>
   <WardBedFields lang={lang} ward={ward} setWard={v=>{setWard(v);setBed("");}} bed={bed} setBed={setBed}/>
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
@@ -155,6 +162,7 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
    <Field id="trf-from" label={t.from}><input id="trf-from" className={cx.in} value={from} readOnly aria-describedby="trf-why"/></Field>
    <div><WardPicker id="trf-to" lang={lang} label={t.to} value={ward} onChange={setWard}/></div>
    <div className={cx.full}><Field id="trf-reason" label={t.transferReason}><textarea id="trf-reason" className={cx.in} disabled aria-describedby="trf-why"/></Field></div>
+   <div className={cx.full}><Field id="trf-cond" label={t.condNow}><textarea id="trf-cond" className={cx.in} disabled aria-describedby="trf-why"/></Field></div>
    <Field id="trf-escort" label={t.escort}><select id="trf-escort" className={cx.in} disabled aria-describedby="trf-why"><option>{t.escortNo}</option><option>{t.escortYes}</option></select></Field>
   </div>
   <span id="trf-why" className={cx.why}>{t.transferWhy}</span>
