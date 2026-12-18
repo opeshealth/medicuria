@@ -62,7 +62,7 @@ public final class SignInServer {
     }
   }
 
-  private enum Stage { START, FIRST, PIN, CHANGE }
+  private enum Stage { START, FIRST, PIN, CHANGE, RECOVER_ID, RECOVER_CODE }
 
   private static final class Flow {
     final String id, state, csrf;
@@ -71,6 +71,7 @@ public final class SignInServer {
     volatile Stage stage = Stage.START;
     volatile String staffId;
     volatile UUID userRef;
+    volatile String method;
     Flow(String id, String state, String csrf, String lang, Instant expires) { this.id = id; this.state = state; this.csrf = csrf; this.lang = lang; this.expires = expires; }
   }
 
@@ -250,6 +251,99 @@ public final class SignInServer {
     html(x, status, Pages.changePin(f.lang, f.csrf, pinLength(), typed, errors));
   }
 
+  // ---- account recovery (drawing 22, G-S02) ----------------------------------------------------------------------------------
+  // Step 1 takes the staff ID and how the person will confirm; it answers the same whether or not the ID exists. Step 2 takes the
+  // one-time code a supervisor or the IT desk issued and the new PIN or password. No second factor: sign-in stays ID plus PIN or password.
+
+  private java.util.List<String> recoveryMethods() throws Exception {
+    var rs = store.recoverySettings(config.cell());
+    var methods = new java.util.ArrayList<String>(2);
+    if (rs.supervisorIssues()) methods.add(CredentialStore.RecoveryIssuer.SUPERVISOR.name());
+    if (rs.itDeskIssues()) methods.add(CredentialStore.RecoveryIssuer.IT_DESK.name());
+    return methods;
+  }
+
+  void recoverForm(Exchange x) throws Exception {
+    String lang = lang(form(x.rawQuery()).get("lang"), x.header("Accept-Language"));
+    Flow f = new Flow(token(), "", token(), lang, clock.instant().plus(FLOW_TTL));
+    f.stage = Stage.RECOVER_ID;
+    flows.put(f.id, f);
+    x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
+    html(x, 200, Pages.recoverStart(f.lang, f.csrf, recoveryMethods(), "", "", null));
+  }
+
+  void recoverStart(Exchange x) throws Exception {
+    Map<String, String> p = body(x);
+    Flow f = checked(x, p, Stage.RECOVER_ID);
+    if (f == null) return;
+    String typed = p.getOrDefault("staff_id", "").strip(), how = p.getOrDefault("how", "");
+    var methods = recoveryMethods();
+    if (typed.isEmpty() || !methods.contains(how)) {
+      html(x, 422, Pages.recoverStart(f.lang, f.csrf, methods, typed, how, Text.t(f.lang, "recover.fill")));
+      return;
+    }
+    f.staffId = typed;
+    f.method = how;
+    f.stage = Stage.RECOVER_CODE;
+    html(x, 200, Pages.recoverCode(f.lang, f.csrf, pinLength(), store.recoverySettings(config.cell()).codeMinutes(), Map.of()));
+  }
+
+  void recoverCode(Exchange x) throws Exception {
+    Map<String, String> p = body(x);
+    Flow f = checked(x, p, Stage.RECOVER_CODE);
+    if (f == null) return;
+    String code = p.getOrDefault("code", ""), first = p.getOrDefault("new_secret", ""), second = p.getOrDefault("new_secret2", "");
+    Map<String, String> errors = new HashMap<>();
+    if (code.isBlank()) errors.put("code", Text.t(f.lang, "recover.fill"));
+    if (first.isEmpty()) errors.put("new_secret", Text.t(f.lang, "recover.fill"));
+    else if (!first.equals(second)) errors.put("new_secret2", Text.t(f.lang, "recover.mismatch"));
+    int status = 422;
+    if (errors.isEmpty()) {
+      var r = store.recover(config.cell(), f.staffId, code, first.toCharArray(), clock.instant());
+      String n = String.valueOf(pinLength());
+      switch (r) {
+        case OK -> {
+          flows.remove(f.id);
+          x.response().addHeader("Set-Cookie", COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+          html(x, 200, Pages.recoverDone(f.lang));
+          return;
+        }
+        case REFUSED -> { status = 401; errors.put("code", Text.t(f.lang, "recover.refused")); }
+        case ACCOUNT_LOCKED -> { status = 403; errors.put("code", Text.t(f.lang, "recover.locked")); }
+        case PASSWORD_TOO_SHORT -> errors.put("new_secret", Text.t(f.lang, "recover.short").replace("{n}", n));
+        default -> errors.put("new_secret", Text.t(f.lang, r.name()).replace("{n}", n));
+      }
+    }
+    html(x, status, Pages.recoverCode(f.lang, f.csrf, pinLength(), store.recoverySettings(config.cell()).codeMinutes(), errors));
+  }
+
+  /**
+   * A supervisor or the IT desk gets a recovery code for a person (contracts/openapi/medicuria-staff-signin-v1.yaml). Only the web server calls
+   * it, with its back-channel secret, after it has checked that the signed-in person may issue codes; it names that person as issued_by.
+   * The code is in the answer once and is stored only as a hash.
+   */
+  void issueRecoveryCode(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    Map<String, String> p = body(x);
+    String ref = p.getOrDefault("user_ref", ""), by = p.getOrDefault("issued_by", ""), reason = p.getOrDefault("reason", "").strip();
+    CredentialStore.RecoveryIssuer kind;
+    try { kind = CredentialStore.RecoveryIssuer.valueOf(p.getOrDefault("kind", "")); }
+    catch (IllegalArgumentException e) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+    if (!USER_REF.matcher(ref).matches() || !USER_REF.matcher(by).matches() || reason.length() < 5 || reason.length() > 300) {
+      send(x, 400, "application/json", "{\"error\":\"invalid_request\"}");
+      return;
+    }
+    try {
+      var issued = store.issueRecoveryCode(config.cell(), UUID.fromString(ref), kind, UUID.fromString(by), reason, clock.instant());
+      send(x, 200, "application/json", "{\"code\":\"" + issued.code() + "\",\"expiresAt\":\"" + issued.expiresAt() + "\"}");
+    } catch (IllegalArgumentException e) {
+      send(x, 404, "application/json", "{\"error\":\"unknown_account\"}");
+    } catch (IllegalStateException e) {
+      send(x, 403, "application/json", "{\"error\":\"refused\"}");
+    }
+  }
+
   void redeem(Exchange x) throws Exception {
     String auth = x.header("Authorization");
     if (auth == null || !auth.startsWith("Bearer ") || !MessageDigest.isEqual(auth.substring(7).getBytes(StandardCharsets.UTF_8), config.redeemSecret().getBytes(StandardCharsets.UTF_8))) {
@@ -323,7 +417,7 @@ public final class SignInServer {
 
   /** Pages post to absolute paths; they are moved under basePath here so the browser reaches this service behind the edge. */
   private void html(Exchange x, int status, String page) throws IOException {
-    send(x, status, "text/html; charset=utf-8", page.replace(" action=\"/", " action=\"" + config.basePath() + "/"));
+    send(x, status, "text/html; charset=utf-8", page.replaceAll(" action=\"/(?!login)", java.util.regex.Matcher.quoteReplacement(" action=\"" + config.basePath() + "/")).replace(" href=\"/recover", " href=\"" + config.basePath() + "/recover"));
   }
 
   private void forbidden(Exchange x) throws IOException {

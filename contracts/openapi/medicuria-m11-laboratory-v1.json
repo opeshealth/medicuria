@@ -137,9 +137,17 @@
           "type": "string",
           "maxLength": 400
          },
+         "collectionNote": {
+          "type": "string",
+          "maxLength": 400
+         },
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "containerText": {
+          "type": "string",
+          "maxLength": 400
          },
          "display": {
           "type": "string",
@@ -152,6 +160,10 @@
          "lowerBound": {
           "type": "string",
           "maxLength": 400
+         },
+         "readyInMinutes": {
+          "type": "integer",
+          "minimum": 0
          },
          "reasonCode": {
           "type": "string",
@@ -167,6 +179,10 @@
            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
           },
           "description": "Required only for TEST proposals. Every listed analyte must be verified for release under the ordered revision."
+         },
+         "sectionCode": {
+          "type": "string",
+          "maxLength": 400
          },
          "sourceRef": {
           "type": "string",
@@ -197,6 +213,10 @@
           "maxLength": 400
          },
          "upperBound": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "volumeMl": {
           "type": "string",
           "maxLength": 400
          }

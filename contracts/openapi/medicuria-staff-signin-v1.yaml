@@ -3,7 +3,7 @@ info:
   title: Medicuria Staff Sign-in Back Channel API
   version: 1.0.0
   description: 'Back-channel addresses of services/staff-signin (docs/specs/SPEC-staff-id-and-pin.md). Engineering contract; NOT security
-    certification. The browser pages of the service (/start, /signin, /signin/first, /signin/pin, /change-pin) are HTML forms and are not
+    certification. The browser pages of the service (/start, /signin, /signin/first, /signin/pin, /change-pin, /recover, /recover/code) are HTML forms and are not
     described here. CALLERS: /internal/redeem is called only by the hospital sign-in issuer with the redeem secret; /internal/unlock and
     /internal/screen-lock-settings only by the Medicuria web server with its own unlock secret (MEDICURIA_SIGNIN_UNLOCK_SECRET, at least 32
     characters, never the redeem secret). Without an unlock secret both screen-lock addresses answer 404. SCREEN LOCK: the web server names
@@ -86,6 +86,56 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The screen lock is not configured (no unlock secret).
+  /internal/recovery-code:
+    post:
+      operationId: issueRecoveryCode
+      summary: Issue a one-time account-recovery code for a person who lost their PIN or password (drawing 22, G-S02)
+      description: 'Called only by the Medicuria web server with its back-channel secret, after it has checked on the server that the signed-in
+        person may issue recovery codes; that person is issued_by. Nobody may issue a code for their own account (403). The code is in the
+        answer once and is stored only as a hash; it works once, expires after the hospital''s recoveryCodeMinutes (default 10) and a new
+        code closes the one before it. After the hospital''s lock_after wrong tries the code is closed. The person redeems it on the browser
+        page /recover (staff ID, code, new PIN or password twice): no second factor is added, sign-in stays staff ID plus PIN or password.
+        Audited (RECOVERY_CODE_ISSUED with the issuer and reason; RECOVERY_DENIED; CREDENTIAL_RECOVERED). kind must be one the hospital
+        allows (recovery_supervisor_issues, recovery_it_desk_issues).'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, issued_by, kind, reason]
+              properties:
+                user_ref: {type: string, format: uuid, description: The account's user_ref (the person who lost the secret).}
+                issued_by: {type: string, format: uuid, description: The verified signed-in person who issues the code.}
+                kind: {type: string, enum: [SUPERVISOR, IT_DESK]}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200':
+          description: The code, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt]
+                properties:
+                  code: {type: string, pattern: '^[A-Z0-9]{4}-[A-Z0-9]{4}$', writeOnly: true}
+                  expiresAt: {type: string, format: date-time}
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Refused: the issuer is the account holder, or the hospital does not let that kind of issuer give codes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          description: No sign-in account has that user_ref, or the back channel is not configured.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /internal/redeem:
     post:
       operationId: redeemSignInCode
@@ -142,7 +192,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Invalid:
-      description: user_ref is not a UUID.
+      description: A required field is missing or malformed (user_ref and issued_by are UUIDs).
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

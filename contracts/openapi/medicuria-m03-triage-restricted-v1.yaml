@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M03 restricted triage HTTP contract
-  version: 0.57.0
+  version: 0.58.0
   description: Internal evidence-only contract. Requires verified production OIDC/RLS/clinical
     review before deployment; no clinical priority inference.
 servers:
@@ -377,6 +377,11 @@ components:
           format: uuid
         observation:
           $ref: '#/components/schemas/ObservationEvidence'
+          description: >-
+            One reading. OBSERVATION_RECORD is accepted while the first assessment is in progress (stage ASSESSING)
+            and while a repeat triage is in progress (REASSESSMENT_STARTED sent and REASSESSMENT_COMPLETED not yet
+            sent, stages ASSESSED, PRIORITIZED or ASSIGNED). Readings are append-only: replaces must be absent and
+            the id unused, so a repeat triage never alters the signed first assessment's readings.
     TriageWorklist:
       type: object
       additionalProperties: false

@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.*;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
-import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.http.StrictJson;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -80,7 +80,7 @@ public final class DeathConfirmationHttpHandler implements HttpHandler {
    byte[] raw=x.getRequestBody().readNBytes(8193);
    if(raw.length>8192||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    Map<String,Object> body;
-   try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   try{body=StrictJson.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    try{
     allow(body,Set.of("commandId","patientId","encounterId","identityConfirmed","examined","noSignsOfLife","causeDirect","manner","witnessName"),
      Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps"));

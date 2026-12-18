@@ -335,6 +335,154 @@ public final class CredentialStore {
     }
   }
 
+  // ---- account recovery (drawing 22, G-S02) ---------------------------------------------------------------------------------
+
+  /** Who hands out a recovery code: the person's supervisor, or the IT desk. A hospital setting says which of the two are allowed. */
+  public enum RecoveryIssuer { SUPERVISOR, IT_DESK }
+
+  /** What a recovery answers. Everything a stranger could probe (unknown ID, wrong or expired code) is the same {@link #REFUSED}. */
+  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
+
+  /**
+   * Hospital settings (registers/facility-settings.d/account-recovery.json, V005 column defaults): how long a code works, and whether a
+   * supervisor and the IT desk may issue one. The install defaults are in the migration, not here.
+   */
+  public record RecoverySettings(int codeMinutes, boolean supervisorIssues, boolean itDeskIssues) {
+    public RecoverySettings {
+      if (codeMinutes < 5 || codeMinutes > 60) throw new IllegalArgumentException("codeMinutes must be 5 to 60");
+      if (!supervisorIssues && !itDeskIssues) throw new IllegalArgumentException("at least one issuer must be allowed");
+    }
+    boolean allows(RecoveryIssuer who) { return who == RecoveryIssuer.SUPERVISOR ? supervisorIssues : itDeskIssues; }
+  }
+
+  /** The code is shown once, to the person who issues it; only its hash is kept. */
+  public record IssuedCode(String code, Instant expiresAt) {}
+
+  private static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  private final java.security.SecureRandom random = new java.security.SecureRandom();
+
+  public RecoverySettings recoverySettings(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
+      }
+    }
+  }
+
+  /**
+   * A supervisor or the IT desk issues a one-time code for a person who lost their PIN or password. The person is named by the
+   * account's user_ref; nobody may issue a code for their own account. A new code closes the one before it. The reason is audited.
+   */
+  public IssuedCode issueRecoveryCode(UUID cell, UUID userRef, RecoveryIssuer kind, UUID issuer, String reason, Instant now) throws Exception {
+    requireReason(reason);
+    if (userRef == null || issuer == null || kind == null) throw new IllegalArgumentException("account, issuer and kind are required");
+    if (issuer.equals(userRef)) throw new IllegalStateException("nobody issues a recovery code for their own account");
+    try (var c = tx()) {
+      RecoverySettings rs = recoverySettings(c, cell);
+      if (!rs.allows(kind)) throw new IllegalStateException("this hospital does not let that kind of issuer give recovery codes");
+      Row row = lockRowByUserRef(c, cell, userRef);
+      if (row == null) throw new IllegalArgumentException("unknown account");
+      update(c, "UPDATE medicuria_signin.recovery_codes SET closed_at=?,closed_how='REPLACED' WHERE cell_id=? AND staff_id=? AND closed_at IS NULL", Timestamp.from(now), cell, row.staffId);
+      StringBuilder code = new StringBuilder(9);
+      for (int i = 0; i < 8; i++) {
+        if (i == 4) code.append('-');
+        code.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
+      }
+      Instant expires = now.plus(Duration.ofMinutes(rs.codeMinutes()));
+      update(c, "INSERT INTO medicuria_signin.recovery_codes(cell_id,staff_id,code_hash,issuer_kind,issued_by,issued_at,expires_at) VALUES (?,?,?,?,?,?,?)",
+          cell, row.staffId, codeHash(row.staffId, code.toString()), kind.name(), issuer, Timestamp.from(now), Timestamp.from(expires));
+      audit(c, cell, row.staffId, "RECOVERY_CODE_ISSUED", null, issuer, reason.strip(), now);
+      c.commit();
+      return new IssuedCode(code.toString(), expires);
+    }
+  }
+
+  /**
+   * The person types their staff ID, the code and a new PIN or password. A value of exactly the PIN length made of digits is a PIN;
+   * anything else is a password (at least {@link #MIN_PASSWORD} characters). An account that signs in with a password only always
+   * gets a password. The code is checked first and every refusal about it reads the same; after the hospital's number of wrong tries
+   * the code is closed. A weak new secret does not use the code up. On success the code is closed, the sign-in lockout is cleared
+   * (an account locked by an administrator stays locked) and the recovery is audited. Other sessions are ended by the caller's
+   * session service from that audit entry; this store holds no sessions.
+   */
+  public RecoverResult recover(UUID cell, String typedId, String typedCode, char[] newSecret, Instant now) throws Exception {
+    try {
+      var id = StaffId.normalise(typedId);
+      String code = typedCode == null ? "" : typedCode.replaceAll("[\\s-]", "").toUpperCase(java.util.Locale.ROOT);
+      if (id.isEmpty() || code.length() != 8 || newSecret == null || newSecret.length == 0 || newSecret.length > 256) {
+        hasher.verifyAgainstNothing(newSecret == null ? new char[0] : newSecret);
+        return RecoverResult.REFUSED;
+      }
+      try (var c = tx()) {
+        Settings s = settings(c, cell);
+        Row row = lockRow(c, cell, id.get());
+        if (row == null) { hasher.verifyAgainstNothing(newSecret); return RecoverResult.REFUSED; }
+        String codeId = null, stored = null;
+        int failures = 0;
+        Instant expires = null;
+        try (var q = c.prepareStatement("SELECT code_id,code_hash,expires_at,failures FROM medicuria_signin.recovery_codes WHERE cell_id=? AND staff_id=? AND closed_at IS NULL FOR UPDATE")) {
+          q.setObject(1, cell);
+          q.setString(2, row.staffId);
+          try (var r = q.executeQuery()) {
+            if (r.next()) { codeId = r.getString(1); stored = r.getString(2); expires = r.getTimestamp(3).toInstant(); failures = r.getInt(4); }
+          }
+        }
+        if (codeId == null || now.isAfter(expires)) { hasher.verifyAgainstNothing(newSecret); return RecoverResult.REFUSED; }
+        String given = codeHash(row.staffId, code);
+        if (!java.security.MessageDigest.isEqual(given.getBytes(java.nio.charset.StandardCharsets.UTF_8), stored.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+          hasher.verifyAgainstNothing(newSecret);
+          failures++;
+          if (failures >= s.lockAfter()) update(c, "UPDATE medicuria_signin.recovery_codes SET failures=?,closed_at=?,closed_how='TRIES' WHERE code_id=?::uuid", failures, Timestamp.from(now), codeId);
+          else update(c, "UPDATE medicuria_signin.recovery_codes SET failures=? WHERE code_id=?::uuid", failures, codeId);
+          audit(c, cell, row.staffId, "RECOVERY_DENIED", null, null, null, now);
+          c.commit();
+          return RecoverResult.REFUSED;
+        }
+        if (row.adminLocked) return RecoverResult.ACCOUNT_LOCKED;
+        String candidate = new String(newSecret);
+        boolean asPin = !row.passwordOnly && candidate.length() == s.pinLength() && candidate.chars().allMatch(ch -> ch >= '0' && ch <= '9');
+        if (asPin) {
+          SetResult check = pinCheck(s, newSecret, row.staffId);
+          if (check != SetResult.OK) return RecoverResult.valueOf(check.name());
+          update(c, "UPDATE medicuria_signin.credentials SET pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+              hasher.hash(newSecret), cell, row.staffId);
+        } else {
+          if (newSecret.length < MIN_PASSWORD) return RecoverResult.PASSWORD_TOO_SHORT;
+          update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+              hasher.hash(newSecret), cell, row.staffId);
+        }
+        saveState(c, cell, row.staffId, SignInLimiter.State.FRESH);
+        update(c, "UPDATE medicuria_signin.recovery_codes SET closed_at=?,closed_how='USED' WHERE code_id=?::uuid", Timestamp.from(now), codeId);
+        audit(c, cell, row.staffId, "CREDENTIAL_RECOVERED", asPin ? Method.PIN.name() : Method.PASSWORD.name(), null, null, now);
+        c.commit();
+        return RecoverResult.OK;
+      }
+    } finally {
+      wipe(newSecret);
+    }
+  }
+
+  private static String codeHash(String staffId, String code) {
+    try {
+      byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest((staffId + ":" + code).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return java.util.HexFormat.of().formatHex(d);
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static RecoverySettings recoverySettings(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
+      }
+    }
+  }
+
   /** Marks an account as password-only (spec D6) or lifts that; audited with the reason. */
   public void adminSetPasswordOnly(UUID cell, String staffId, boolean passwordOnly, UUID actor, String reason) throws Exception {
     requireReason(reason);

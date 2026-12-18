@@ -110,6 +110,9 @@ public class Api {
  /** Read-only shift-authority feed for downstream fail-closed consumers (e.g. operations-core WorkforceAdmission). Server clock only. */
  @GetMapping("/shift-authority") public ResponseEntity<Map<String,Object>> shiftAuthority(@RequestParam(defaultValue="60")int horizonMinutes,@AuthenticationPrincipal Jwt j){return ok(time.shiftAuthority(actor(j),horizonMinutes));}
  @PostMapping("/rosters/{id}/revise") public ResponseEntity<Object> rosterRevise(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Transition b,@AuthenticationPrincipal Jwt j){return out(time.revise(actor(j),key(k),id,req(b)));}
+ @GetMapping("/roster-swaps") public ResponseEntity<Map<String,Object>> swaps(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listSwaps(actor(j),staffId,status,page,size));}
+ @PostMapping("/roster-swaps") public ResponseEntity<Object> swapRequest(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SwapRequest b,@AuthenticationPrincipal Jwt j){return out(time.requestSwap(actor(j),key(k),req(b)));}
+ @PostMapping("/roster-swaps/{id}/decision") public ResponseEntity<Object> swapDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Decision b,@AuthenticationPrincipal Jwt j){return out(time.decideSwap(actor(j),key(k),id,req(b)));}
 
  // ---- S04 attendance and leave
  @GetMapping("/attendance") public ResponseEntity<Map<String,Object>> attendance(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,

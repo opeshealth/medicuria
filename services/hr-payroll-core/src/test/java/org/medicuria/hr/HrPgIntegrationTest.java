@@ -1395,4 +1395,33 @@ class HrPgIntegrationTest {
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type IN ('VISITORPASS','VISITORBLOCK') AND (details::text LIKE '%Visitor%' OR details::text LIKE '%600%')",Integer.class));
   assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM medicuria_hr.visitor_passes"));
  }
+
+ // ---------------------------------------------------------------- V504: roster shift swaps
+ @Test void rosterSwapNeedsAnIndependentReviewerAndNeverMovesAShiftOtherwise(){
+  UUID s1=activeStaff("SW1","400000"),s2=activeStaff("SW2","400000");
+  UUID tpl=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("SWD","07:00",480)))));
+  LocalDate d=LocalDate.parse("2026-12-07");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d,d))));
+  UUID shift=id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,s1,d,false)))));
+  assertEquals("permission_denied",code(()->time.requestSwap(rosterRev,k(),new SwapRequest(s1,shift,s2,"synthetic reason"))));
+  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s2,"no"))),"a reason is required");
+  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s1,"synthetic reason"))),"not with oneself");
+  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s2,shift,s1,"synthetic reason"))),"only the rostered person can give a shift away");
+  UUID key=k();
+  Map<String,Object> req=body(ok(time.requestSwap(rosterMgr,key,new SwapRequest(s1,shift,s2,"synthetic reason"))));
+  assertEquals("REQUESTED",req.get("status"));
+  assertEquals(id(req),id(body(time.requestSwap(rosterMgr,key,new SwapRequest(s1,shift,s2,"synthetic reason")))),"retry after a lost reply");
+  assertEquals("duplicate_record",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s2,"synthetic reason"))),"one open request per shift");
+  assertEquals(1,((List<?>)time.listSwaps(rosterRev,s2,"REQUESTED",0,25).get("items")).size(),"the colleague sees it too");
+  Actor both=a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ);
+  assertEquals("decider_must_be_independent",code(()->time.decideSwap(both,k(),id(req),new TimeService.Decision(ver(req),true,null))));
+  assertEquals("stale_version",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(req)+5,true,null))));
+  assertEquals("reason_required",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(req),false,null))));
+  assertEquals(s1,admin.queryForObject("SELECT staff_id FROM medicuria_hr.roster_shifts WHERE id=?",UUID.class,shift),"nothing moved yet");
+  Map<String,Object> done=body(ok(time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(req),true,null))));
+  assertEquals("APPROVED",done.get("status"));
+  assertEquals(s2,admin.queryForObject("SELECT staff_id FROM medicuria_hr.roster_shifts WHERE id=?",UUID.class,shift));
+  assertEquals("invalid_transition",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(done),true,null))),"a decision is final");
+  assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM medicuria_hr.roster_swap_requests"));
+ }
 }

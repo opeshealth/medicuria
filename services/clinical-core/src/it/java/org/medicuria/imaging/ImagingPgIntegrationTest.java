@@ -267,6 +267,33 @@ final class ImagingPgIntegrationTest {
   assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.cancelled' AND payload->>'requestId'=?",req.toString()));
  }
 
+ @Test void aMissedAppointmentIsRecordedFreesTheRoomAndIsClearedByBookingAgain()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
+  UUID req=create(p,"CT","CLEARED");UUID b1=book(req,p,1);
+  java.time.Instant after=java.time.Instant.parse("2030-01-01T10:00:00Z");
+  refused("illegal_state",()->s.svc(rg()).noShow(rg(),UUID.randomUUID(),req,2,"DID_NOT_ATTEND",s.now));
+  refused("invalid_reason",()->s.svc(rg()).noShow(rg(),UUID.randomUUID(),req,2,"x",after));
+  refused("stale_version",()->s.svc(rg()).noShow(rg(),UUID.randomUUID(),req,1,"DID_NOT_ATTEND",after));
+  refused("permission_denied",()->{var x=s.who(s.requester,Set.of("imaging:read"));s.svc(x).noShow(x,UUID.randomUUID(),req,2,"DID_NOT_ATTEND",after);});
+  UUID cmd=UUID.randomUUID();s.svc(rg()).noShow(rg(),cmd,req,2,"DID_NOT_ATTEND",after);
+  assertTrue(s.svc(rg()).noShow(rg(),cmd,req,2,"DID_NOT_ATTEND",after).replayed());
+  assertEquals("RELEASED",s.str("SELECT status FROM imaging_bookings WHERE booking_id=?",b1));
+  assertEquals("NO_SHOW",s.str("SELECT release_reason_code FROM imaging_bookings WHERE booking_id=?",b1));
+  assertEquals("DID_NOT_ATTEND",s.str("SELECT no_show_reason_code FROM imaging_requests WHERE request_id=?",req));
+  assertEquals(1L,s.count("SELECT no_show_count FROM imaging_requests WHERE request_id=?",req));
+  assertEquals("REQUESTED,BOOKED,BOOKING_RELEASED,NO_SHOW",events(req));
+  assertEquals("SCHEDULED",s.str("SELECT lifecycle_state FROM imaging_requests WHERE request_id=?",req),"a request never goes backwards");
+  assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.no_show' AND payload->>'requestId'=?",req.toString()));
+  refused("illegal_state",()->s.svc(rg()).noShow(rg(),UUID.randomUUID(),req,3,"DID_NOT_ATTEND",after));
+  var checkIn=new ImagingJdbc.CheckInInput(true,true,true,"NOT_NEEDED");
+  refused("illegal_state",()->s.svc(rg()).checkIn(rg(),UUID.randomUUID(),req,3,checkIn,after));
+  UUID b2=book(req,p,3);
+  assertEquals("ACTIVE",s.str("SELECT status FROM imaging_bookings WHERE booking_id=?",b2));
+  assertEquals(1L,s.count("SELECT count(*) FROM imaging_requests WHERE request_id=? AND no_show_at IS NULL AND no_show_count=1",req),"booking again clears the current record and keeps the count");
+  s.svc(rg()).checkIn(rg(),UUID.randomUUID(),req,4,checkIn,after);
+  refused("already_arrived",()->s.svc(rg()).noShow(rg(),UUID.randomUUID(),req,5,"DID_NOT_ATTEND",after));
+ }
+
  @Test void concurrentVerificationAdmitsExactlyOneVerifier()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);
   UUID v=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(false),null,null,s.now).id();s.svc(rl()).submitReport(rl(),UUID.randomUUID(),v,1,s.now);

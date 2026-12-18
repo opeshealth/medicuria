@@ -168,7 +168,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         var page=gateway.history(identity.get(),proof.get(),scope,after,limit,now);
         String rows=String.join(",",page.rows().stream().map(row->"{\"revision\":"+row.revision()+
            ",\"operation\":"+json(row.operation())+",\"at\":"+json(row.at().toString())+
-           ",\"digest\":"+json(row.digest())+"}").toList());
+           ",\"digest\":"+json(row.digest())+",\"actor\":"+json(row.actor()==null?"":row.actor().toString())+"}").toList());
         response="{\"history\":["+rows+"],\"nextRevision\":"+page.nextRevision()+"}";
       }else if(route.resource.equals("note-index")){
         UUID after=route.query().containsKey("afterId")?canonicalUuid(route.query().get("afterId")):null;

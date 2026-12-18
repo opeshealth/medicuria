@@ -2356,6 +2356,85 @@
     }
    }
   },
+  "/api/v1/imaging/requests/{requestId}/no-show": {
+   "post": {
+    "operationId": "noShowImagingRequest",
+    "summary": "No show (V522): the patient did not come to the booked slot. Records the missed appointment with a coded reason (no_show_at, no_show_by, no_show_reason_code, no_show_count on the request, read back on every request list and detail), releases the booking so the room is free again and withdraws the scanner worklist entry; the ledger keeps a NO_SHOW event and the outbox imaging.no_show. The examination stays SCHEDULED until it is booked again, which clears the current record (the count and the ledger keep the history). Refused (409 illegal_state or already_arrived) once the patient arrived, before the booked slot has started, when there is no active booking, or when the no-show is already recorded. Requires imaging:schedule.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string"
+         },
+         "expectedVersion": {
+          "type": "string"
+         },
+         "reasonCode": {
+          "type": "string",
+          "description": "Closed code matching ^[A-Z][A-Z0-9_]{2,63}$, for example DID_NOT_ATTEND or NO_CONTACT"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (replay of an already applied command)"
+     },
+     "201": {
+      "description": "Recorded: {requestId, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, already arrived, request cancelled, replay with a different payload"
+     },
+     "422": {
+      "description": "Invalid reason code"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
   "/api/v1/imaging/requests/{requestId}/release": {
    "post": {
     "operationId": "releaseImagingResult",

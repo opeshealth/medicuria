@@ -199,12 +199,12 @@ public final class ImagingJdbc {
   return req;
  }
  private record Req(UUID patientId,UUID requesterId,String lifecycle,String screening,int version,boolean cancelled,String modality,String accession,
-   String vettingState,boolean arrived,boolean released){}
+   String vettingState,boolean arrived,boolean released,boolean noShow){}
  private Req lockRequest(Connection c,UUID id) throws SQLException {
-  var r=one(c,"SELECT patient_id,requester_id,lifecycle_state,screening_state,version,cancelled_at,modality_code,accession_number,vetting_state,arrived_at,released_at FROM imaging_requests WHERE request_id=? FOR UPDATE",id);
+  var r=one(c,"SELECT patient_id,requester_id,lifecycle_state,screening_state,version,cancelled_at,modality_code,accession_number,vetting_state,arrived_at,released_at,no_show_at FROM imaging_requests WHERE request_id=? FOR UPDATE",id);
   if(r==null)throw new ImagingRefusal("not_found");
   return new Req(uid(r.get("patientId")),uid(r.get("requesterId")),str(r.get("lifecycleState")),str(r.get("screeningState")),((Number)r.get("version")).intValue(),r.get("cancelledAt")!=null,str(r.get("modalityCode")),str(r.get("accessionNumber")),
-   str(r.get("vettingState")),r.get("arrivedAt")!=null,r.get("releasedAt")!=null);
+   str(r.get("vettingState")),r.get("arrivedAt")!=null,r.get("releasedAt")!=null,r.get("noShowAt")!=null);
  }
  private static void needAny(TrustedAccessContext a,String... capabilities){for(String cap:capabilities)if(a.capabilities().contains(cap))return;throw new ImagingRefusal("permission_denied");}
  private static void versionMatches(Req r,Integer expected){if(expected==null||expected!=r.version())throw new ImagingRefusal("stale_version");}
@@ -215,8 +215,10 @@ public final class ImagingJdbc {
   if("MERGED".equals(r.get("identityStatus")))throw new ImagingRefusal("patient_merged");
  }
  /** Moves the request row (version always +1) and returns the new version. */
- private int touch(Connection c,TrustedAccessContext a,UUID id,Req r,String newLifecycle,Instant now) throws SQLException {
-  if(exec(c,"UPDATE imaging_requests SET lifecycle_state=?,version=?,updated_at=? WHERE request_id=? AND version=?",newLifecycle,r.version()+1,now,id,r.version())!=1)throw new ImagingRefusal("stale_version");
+ private int touch(Connection c,TrustedAccessContext a,UUID id,Req r,String newLifecycle,Instant now) throws SQLException {return touch(c,a,id,r,newLifecycle,now,false);}
+ /** With clearNoShow (a new booking) the current missed-appointment record is cleared in the same update; the count and the ledger keep the history (V522). */
+ private int touch(Connection c,TrustedAccessContext a,UUID id,Req r,String newLifecycle,Instant now,boolean clearNoShow) throws SQLException {
+  if(exec(c,"UPDATE imaging_requests SET lifecycle_state=?,"+(clearNoShow?"no_show_at=NULL,no_show_by=NULL,no_show_reason_code=NULL,":"")+"version=?,updated_at=? WHERE request_id=? AND version=?",newLifecycle,r.version()+1,now,id,r.version())!=1)throw new ImagingRefusal("stale_version");
   return r.version()+1;
  }
 
@@ -368,7 +370,7 @@ public final class ImagingJdbc {
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_bookings (tenant_id,facility_id,booking_id,command_id,request_id,appointment_ref,resource_ref,starts_at,ends_at,status,booked_by,booked_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,appointmentRef,appt.resourceRef(),appt.startsAt(),appt.endsAt(),a.actorId(),now,ref);
-   int v=touch(c,a,requestId,r,"SCHEDULED",now);
+   int v=touch(c,a,requestId,r,"SCHEDULED",now,true);
    want(c,a,requestId,"PRESENT",now);
    event(c,a,ref,requestId,command,"BOOKED",now,m("bookingId",id.toString(),"appointmentRef",appointmentRef.toString(),"resourceRef",appt.resourceRef()));
    outbox(c,a,ref,requestId,v,"imaging.scheduled",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"modality",r.modality(),
@@ -960,12 +962,39 @@ public final class ImagingJdbc {
    if(seen(c,a,command,"ARRIVED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);versionMatches(r,expectedVersion);
    if(r.arrived())throw new ImagingRefusal("already_arrived");
+    if(r.noShow())throw new ImagingRefusal("illegal_state");
    if(!"SCHEDULED".equals(r.lifecycle())&&!("REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())))throw new ImagingRefusal("illegal_state");
    String checks=ImagingJson.render(m("nameConfirmed",true,"dobConfirmed",true,"examConfirmed",true));
    if(exec(c,"UPDATE imaging_requests SET arrived_at=?,arrived_by=?,identity_checks=?::jsonb,preparation_code=?,version=?,updated_at=? WHERE request_id=? AND version=?",
      java.sql.Timestamp.from(now),a.actorId(),checks,in.preparation(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
    event(c,a,ref,requestId,command,"ARRIVED",now,m("preparation",in.preparation()));
    outbox(c,a,ref,requestId,r.version()+1,"imaging.arrived",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString()));
+   return new Result(requestId,false);
+  });
+ }
+ /**
+  * The patient did not come to the booked slot (V522): the missed appointment is recorded with a coded reason, the booking is released so the room is free
+  * again, and the scanner worklist entry is withdrawn. The examination stays SCHEDULED until it is booked again (booking clears the current record; the
+  * count and the ledger keep the history). Refused once the patient arrived, before the booked slot has started, or when there is no active booking.
+  */
+ public Result noShow(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,String reasonCode,Instant now){
+  need(a,"imaging:schedule");
+  if(reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_reason");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"NO_SHOW",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);versionMatches(r,expectedVersion);
+   if(r.arrived())throw new ImagingRefusal("already_arrived");
+   if(r.noShow()||!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   var booking=one(c,"SELECT booking_id,(starts_at<=?) AS started FROM imaging_bookings WHERE request_id=? AND status='ACTIVE' FOR UPDATE",java.sql.Timestamp.from(now),requestId);
+   if(booking==null||!Boolean.TRUE.equals(booking.get("started")))throw new ImagingRefusal("illegal_state");
+   exec(c,"UPDATE imaging_bookings SET status='RELEASED',released_by=?,released_at=?,release_reason_code='NO_SHOW' WHERE booking_id=? AND status='ACTIVE'",a.actorId(),now,uid(booking.get("bookingId")));
+   event(c,a,ref,requestId,null,"BOOKING_RELEASED",now,m("bookingId",booking.get("bookingId"),"reasonCode","NO_SHOW"));
+   if(exec(c,"UPDATE imaging_requests SET no_show_at=?,no_show_by=?,no_show_reason_code=?,no_show_count=no_show_count+1,version=?,updated_at=? WHERE request_id=? AND version=?",
+     now,a.actorId(),reasonCode,r.version()+1,now,requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
+   want(c,a,requestId,"ABSENT",now);
+   event(c,a,ref,requestId,command,"NO_SHOW",now,m("reasonCode",reasonCode,"bookingId",booking.get("bookingId")));
+   outbox(c,a,ref,requestId,r.version()+1,"imaging.no_show",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"reasonCode",reasonCode));
    return new Result(requestId,false);
   });
  }
@@ -1194,7 +1223,7 @@ public final class ImagingJdbc {
    Set<String> seen=new LinkedHashSet<>();
    for(var r:resources){String key=str(r.get("resourceRef"));if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.getOrDefault(key,List.of())));}
    for(String key:byRoom.keySet())if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.get(key)));
-   var unbooked=rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
+   var unbooked=rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND (lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') OR lifecycle_state='SCHEDULED' AND no_show_at IS NOT NULL) ORDER BY created_at,request_id LIMIT 200");
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("day",day.toString());out.put("zone",zone.getId());out.put("rooms",rooms);out.put("unbooked",unbooked);
    return out;
@@ -1203,7 +1232,7 @@ public final class ImagingJdbc {
 
  // ---- reads (S01, S03, S04, S07) ---------------------------------------------------------------------------------------------------------------------
  private static final String REQ_COLS="request_id,accession_number,patient_id,encounter_id,requester_id,procedure_system,procedure_code,procedure_display,modality_code,priority,indication,contrast_required,screening_state,lifecycle_state,version,cancelled_at,cancel_reason_code,created_at,updated_at"
-   +",vetting_state,vetting_protocol,vetted_by,vetted_at,vetting_return_reason_code,arrived_at,arrived_by,identity_checks,preparation_code,released_at,released_by,released_to_code,release_collector_name,release_identity_checked";
+   +",vetting_state,vetting_protocol,vetted_by,vetted_at,vetting_return_reason_code,arrived_at,arrived_by,identity_checks,preparation_code,released_at,released_by,released_to_code,release_collector_name,release_identity_checked,no_show_at,no_show_by,no_show_reason_code,no_show_count";
  public List<Map<String,Object>> list(TrustedAccessContext a,String name){
   need(a,"imaging:read");
   if(!LISTS.contains(name))throw new ImagingRefusal("not_found");
@@ -1219,7 +1248,7 @@ public final class ImagingJdbc {
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
    // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
-   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
+   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
     org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn()));
    case "dose-log"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,a.acquisition_id,a.performed_by,a.performed_at,a.outcome,a.number_of_series,a.number_of_instances,"
      +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds"
