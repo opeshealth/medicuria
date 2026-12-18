@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-16T19:59:35+00:00",
-  "mainShaInspected": "71c7fd67463b619c6759619d51b8249485c48462",
+  "generatedAtUtc": "2026-12-18T16:03:29+00:00",
+  "mainShaInspected": "8dbd315346b6a8d52d0a4d413b8a6088829f5083",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,16 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 666,
-      "title": "feat(drawn): finish every drawn detail page, form and workflow (audit completion)",
-      "head": "5330f4038179186dbf19b39931c56001b4f942ad",
-      "branch": "claude/drawn-finish-2026-12-16",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
@@ -284,7 +275,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 27,
+      "codeSignals": 29,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -457,7 +448,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 21,
+      "codeSignals": 22,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -470,7 +461,7 @@
         "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql",
         "services/clinical-core/db/migration/V483__m11_lab_patient_calls.sql",
         "services/clinical-core/db/migration/V512__m11_lab_qc_equipment_settings.sql",
-        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql"
+        "services/clinical-core/db/migration/V523__m11_lab_test_catalogue_details.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -480,7 +471,7 @@
     },
     {
       "id": "M12",
-      "codeSignals": 21,
+      "codeSignals": 23,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
@@ -503,7 +494,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 12,
+      "codeSignals": 14,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -514,9 +505,9 @@
         "services/pharmacy-core/db/migration/V008__m13_statistics_config_kind.sql",
         "services/pharmacy-core/db/migration/V009__m13_foreign_key_indexes.sql",
         "services/pharmacy-core/db/migration/V010__m13_stock_counts_counselling.sql",
+        "services/pharmacy-core/db/migration/V011__m13_order_care_stock_transfers.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
-        "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql",
-        "services/pharmacy-core/db/runtime-authority/R003__m13_counts_counselling_authority.sql"
+        "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -617,7 +608,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 36,
+      "codeSignals": 37,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql",
@@ -677,13 +668,14 @@
     },
     {
       "id": "M22",
-      "codeSignals": 5,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
         "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql",
         "services/operations-core/db/migration/V027__m22_medication_boundary_guard.sql",
-        "services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql"
+        "services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql",
+        "services/operations-core/db/migration/V522__m22_department_stock_requests.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -713,7 +705,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 14,
+      "codeSignals": 15,
       "exampleSourcePaths": [
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
         "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
@@ -809,8 +801,9 @@
     },
     {
       "id": "M29",
-      "codeSignals": 8,
+      "codeSignals": 10,
       "exampleSourcePaths": [
+        "apps/web/components/dashboards/triage/emergency/ed-m29.ts",
         "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
         "services/operations-core/db/migration/V195__m29_facility_profile.sql",
@@ -818,7 +811,8 @@
         "services/operations-core/db/migration/V498__m29_hospital_areas_setting.sql",
         "services/operations-core/db/migration/V503__m29_emergency_status_setting.sql",
         "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql",
-        "services/operations-core/db/migration/V510__m29_casualty_sex_two_values.sql"
+        "services/operations-core/db/migration/V510__m29_casualty_sex_two_values.sql",
+        "services/operations-core/db/migration/V525__m29_profile_tax_and_authorisation_numbers.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
