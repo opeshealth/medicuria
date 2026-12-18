@@ -54,3 +54,6 @@
 .glass :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
 .reg :global(.cx-search),.reg :global(.cx-bar) :is(button,select,a.b),.reg :global(.cx-head) :is(button,a),.reg :global(.cx-acts) :is(button,a){min-height:44px}
 @media(max-width:700px){.reg :global(.cx-search),.reg :global(.cx-bar) :is(button,select,a.b),.reg :global(.cx-head) :is(button,a),.reg :global(.cx-acts) :is(button,a){min-height:48px}}
+
+/* Visual pass 19 Dec: the drawing's body has line-height normal; the app body's taller line made each count tile 80px instead of 72px (label 24px vs 15px). */
+.glass :global(.cx-kpis){line-height:normal}

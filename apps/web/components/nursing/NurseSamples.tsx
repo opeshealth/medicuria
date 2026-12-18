@@ -47,7 +47,7 @@ export const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
 
 export const SAMPLES_TEXT={
  en:{title:"Samples",sub:"Collect, label at the bedside, send to the laboratory",patient:"Patient",tests:"Tests",tube:"Tube",state:"State",action:"Action",
-  all:"All",requested:"Requested",again:"Collect again",collect:"Collect",sentTitle:"Sent to laboratory ({n})",sent:"Sent",pending:"Pending",
+  all:"All",requested:"Requested",again:"Collect again",againChip:"Haemolysed: collect again",collect:"Collect",sentTitle:"Sent to laboratory ({n})",sent:"Sent",pending:"Pending",
   printDispatch:"Print dispatch list",dispatchNot:"No dispatch list can be printed yet: the laboratory service has no dispatch sheet.",
   chartSamples:"Samples",today:"Today",samplesWord:"samples",toCollect:"To collect",tubesNeeded:"Tubes needed",
   none:"No sample is waiting.",loading:"Loading…",failed:"The samples to collect could not be loaded. This does not mean there are none.",retry:"Try again",
@@ -62,7 +62,7 @@ export const SAMPLES_TEXT={
   sentOk:"Sent to laboratory",refused:"Not sent: ",lost:"The answer did not arrive. Press Send to laboratory again: nothing is recorded twice.",
   mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
  fr:{title:"Prélèvements",sub:"Prélever, étiqueter au lit, envoyer au laboratoire",patient:"Patient",tests:"Examens",tube:"Tube",state:"État",action:"Action",
-  all:"Tous",requested:"Demandé",again:"À reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
+  all:"Tous",requested:"Demandé",again:"À reprélever",againChip:"Hémolysé : à reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
   printDispatch:"Imprimer le bordereau",dispatchNot:"Aucun bordereau ne peut encore être imprimé : le service du laboratoire n’en a pas.",
   chartSamples:"Prélèvements",today:"Aujourd’hui",samplesWord:"prélèvements",toCollect:"À prélever",tubesNeeded:"Tubes nécessaires",
   none:"Aucun prélèvement n’attend.",loading:"Chargement…",failed:"Les prélèvements à faire n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a pas.",retry:"Réessayer",
@@ -204,7 +204,7 @@ export function NurseSamples(){
   <section className={kit.listCard} aria-label={t.title} data-nurse-samples-list="">
    {blockedEl}
    {!blocked?<ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={waiting.length} chip={chip} onChip={setChip}
-    chips={[{id:"all",label:t.all,count:waiting.length},{id:"requested",label:t.requested,count:waiting.filter(o=>str(o.status)==="ACCEPTED").length},{id:"again",label:t.again,count:waiting.filter(o=>str(o.status)==="RECOLLECT_REQUIRED").length}]}/>:null}
+    chips={[{id:"all",label:t.all,count:waiting.length},{id:"requested",label:t.requested,count:waiting.filter(o=>str(o.status)==="ACCEPTED").length},{id:"again",label:t.againChip,count:waiting.filter(o=>str(o.status)==="RECOLLECT_REQUIRED").length}]}/>:null}
    {blocked?null:orders.failed?<p className={c.alert} role="alert">{t.failed} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>
    :orders.rows===null?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{heads.map((h,i)=><SortHead key={h} label={h} on={sort.col===i} dir={sort.dir===1?"asc":"desc"} onSort={()=>setSort(p=>({col:i,dir:p.col===i?(-p.dir as 1|-1):1}))}/>)}

@@ -21,18 +21,8 @@ import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {WARD_ROUTES} from "./ward-routes";
 
-export type WardRole="nurse"|"manager"|"doctor"|"midwife"|"clerk";
-/** Role menu profile (role-nav.json) to the drawn ward role. */
-export function wardRoleFor(profile:string|null|undefined,fallback:WardRole="nurse"):WardRole{
- switch(profile){
-  case "R06": return "nurse";
-  case "R07": return "manager";
-  case "R03": return "doctor";
-  case "R57": return "midwife";
-  case "R10": return "clerk";
-  default: return fallback;
- }
-}
+import {wardRoleFor,type WardRole} from "./ward-routes";
+export {wardRoleFor,type WardRole};
 const roleWord:Record<WardRole,[string,string]>={nurse:["Ward nurse","Infirmier de service"],manager:["Ward manager","Cadre de service"],doctor:["Ward doctor","Médecin de service"],midwife:["Midwife","Sage-femme"],clerk:["Admissions clerk","Agent des admissions"]};
 
 type WardRow={wardId:string;ward:string;name?:string;occupied:number;free:number;bedsInService:number};

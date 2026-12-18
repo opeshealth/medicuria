@@ -57,3 +57,5 @@
  .hoLevel{width:100%}
  .hoSbar{grid-template-columns:1fr}
 }
+/* Visual pass 19 Dec: drawing 3 Doctor's orders puts "Give dose" and "Cannot do" side by side (gap 10px) on desktop. */
+@media (min-width:768px){.rowActs{flex-wrap:nowrap;gap:10px}}

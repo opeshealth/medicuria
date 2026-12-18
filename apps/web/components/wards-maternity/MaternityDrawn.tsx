@@ -245,7 +245,7 @@ const w=(s:string)=>w14(locale,s);
      <Empty>{t.newbornNotYet}</Empty>
     </Card>
     <Card id="mat-ncare" title={w("Newborn care")}>
-     <Table caption={w("Newborn care")} cols={[w("Care"),w("Done"),""]} rows={([["vitk","Vitamin K"],["eye","Eye care"],["bf","Breastfeeding started"],["bcg","BCG"],["polio","Polio dose 0"],["hepb","Hepatitis B dose"]] as const).map(([k,n])=>({key:k,cells:[w(n),<span key="s" className="pill warn">{w("To do")}</span>,<button key="b" type="button" className="b s" disabled aria-disabled="true" title={noService}><Check aria-hidden="true"/>{w("Record")}</button>]}))}/>
+     <Table caption={w("Newborn care")} cols={[w("Care"),w("Done"),""]} rows={([["vitk","Vitamin K"],["eye","Eye care"],["bf","Breastfeeding started"],["bcg","BCG"],["polio","Polio dose 0"],["hepb","Hepatitis B dose"]] as const).map(([k,n])=>({key:k,cells:[w(n),<span key="s" className="pill warn">{w("To do")}</span>,<button key="b" type="button" className="button-secondary b" disabled aria-disabled="true" title={noService}><Check aria-hidden="true"/>{w("Record")}</button>]}))}/>
      <Line>{noService}</Line>
     </Card>
     <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>

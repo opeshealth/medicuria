@@ -3,9 +3,10 @@
 /* Page buttons above the head card, at the right: 8px apart, wrapping; the drawn .sm buttons (40px, 0 16px, radius 5, 14.5px semibold, icon 16px). */
 .top{display:flex;justify-content:flex-end;min-width:0}
 .top ul{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0;padding:0;list-style:none}
-.topButton.topButton{display:inline-flex;align-items:center;gap:8px;height:40px;min-height:0;padding:0 16px;border-radius:5px;font-size:14.5px;font-weight:600;text-decoration:none;white-space:nowrap}
-.topButton.topButton[data-first]{height:48px}
-.topButton svg{width:16px;height:16px;flex:none}
+/* 19 Dec measured (drawing 2 Inpatients): each 36px high (44px kept, AGENTS §6), 0 14px, radius 5, 13px semibold, icon 14px; all one height in one row. */
+.topButton.topButton{display:inline-flex;align-items:center;gap:8px;height:44px;min-height:0;padding:0 14px;border-radius:5px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.topButton svg{width:14px;height:14px;flex:none}
+@media(max-width:767px){.topButton.topButton{height:48px}}
 /* The generic page's tabs: links in the drawn .tabs look; the page shown is the selected (navy) one. */
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;min-width:0}
 .tabs a{text-decoration:none}

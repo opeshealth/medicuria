@@ -64,7 +64,9 @@ export function resolvePage(area:string,slug:string):{kind:"drawn";screen:Screen
 }
 
 /** The drawn role of a shell role profile (role-nav.json R51 to R55). A person whose profile is not one of the five is shown the programme lead's menu and the services decide. */
-const PROFILE_ROLE:Record<string,RoleId>={R51:"surv",R52:"clinician",R53:"coverage",R54:"finance",R55:"director",R55L:"lead",R51C:"community"};
+const PROFILE_ROLE:Record<string,RoleId>={R51:"surv",R52:"clinician",R53:"coverage",R54:"finance",R55:"director",R55L:"lead",R51C:"community",
+ // Owner decision 18 December 2026: the Doctor and Specialist doctor jobs have drawing 19's clinician access (grant programmesclinician in job-accounts.catalog).
+ "JOB-DOCTOR":"clinician","JOB-DOCTOR-2":"clinician","JOB-SPECIALISTDOCTOR":"clinician","JOB-SPECIALISTDOCTOR-2":"clinician"};
 export function roleOfProfile(profile:string|null|undefined):{role:RoleId;known:boolean}{
  const r=profile?PROFILE_ROLE[profile]:undefined;
  return r?{role:r,known:true}:{role:"lead",known:false};

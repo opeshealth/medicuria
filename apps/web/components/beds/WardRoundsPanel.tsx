@@ -261,7 +261,7 @@ export function WardRoundsPanel({
  /** The selected patient's work on another screen; the patient and the stay travel in memory, never in the address. */
  const bedsideNav=(target:"M05-S01"|"M06-S01"|"M09-S01",label:React.ReactNode)=>{
   if(!selectedBed?.patientId)return null;
-  return <PatientTaskLink screen={target} patient={selectedBed.patientId} encounter={selectedBed.encounterId} className="b s">{label}</PatientTaskLink>;
+  return <PatientTaskLink screen={target} patient={selectedBed.patientId} encounter={selectedBed.encounterId} className="button-secondary b">{label}</PatientTaskLink>;
  };
 
  const submitRound=async(e:React.FormEvent)=>{
@@ -357,7 +357,7 @@ export function WardRoundsPanel({
        {bedsideNav("M05-S01",<><FileText size={13} aria-hidden="true"/>{t.chart}</>)}
        {bedsideNav("M06-S01",<><Activity size={13} aria-hidden="true"/>{t.vitals}</>)}
        {bedsideNav("M09-S01",<><Pill size={13} aria-hidden="true"/>{t.mar}</>)}
-       {selectedBed.patientId&&<CareChartLink patient={selectedBed.patientId} encounter={selectedBed.encounterId} lang={lang} className="b s" iconSize={13}/>}
+       {selectedBed.patientId&&<CareChartLink patient={selectedBed.patientId} encounter={selectedBed.encounterId} lang={lang} className="button-secondary b" iconSize={13}/>}
       </div>
      </div>
      <span className={bb.roundFormMeta}>

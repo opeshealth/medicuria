@@ -18,7 +18,7 @@ import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,glassClass,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
-import {HOME_QUEUES,HomeQueue,RoleHomeFigures} from "./StockHomeQueues";
+import {HOME_QUEUES,HomeQueue,RoleHomeFigures,TAB_ICONS,useQueueCounts} from "./StockHomeQueues";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
@@ -111,7 +111,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const load=useCallback(()=>{if(role!=="storekeeper")return;listRequests({scope:"queue"}).then(setRows,e=>{void failure(e);setRows(null);});},[role]);
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
- const [tab,setTab]=useState(0);
+ const [tab,setTab]=useState(0);const queueCounts=useQueueCounts(role);
  // Alerts and latest activity from the recorded reads (reorder/expiry for stores, orders/three-way
  // for buying, audit trail for both). A failed read shows the honest line, never a zero figure.
  const [extra,setExtra]=useState<{low:number|null;expiring:number|null;orders:number|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;byClass:[string,number][]|null;activity:{at:string;who:string;what:string}[]|null}>(()=>({low:null,expiring:null,orders:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,vitalOut:null,stockValue:null,stockValueCurrency:"",byClass:null,activity:null}));
@@ -161,7 +161,8 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    :role==="storekeeper"&&i===3?(extra.low!==null?extra.low:"—"):role==="storekeeper"&&i===4?(extra.expiring!==null?extra.expiring:"—")
    :role==="procurement"&&i===1?(extra.orders!==null?extra.orders:"—"):role==="procurement"&&i===2?(extra.waiting!==null?extra.waiting:"—"):"—",sub:sub||undefined,
   href:role==="storekeeper"&&i<2?stockHref("picking-queue"):role==="storekeeper"&&i===2?stockHref("receiving-queue"):role==="storekeeper"&&i===3?stockHref("reorder"):role==="storekeeper"&&i===4?stockHref("batches-and-expiry"):role==="procurement"&&i===1?stockHref("purchase-orders"):role==="procurement"&&i===2?stockHref("invoice-matching"):undefined}));
- const tabs=w.tabs[role].map((label,i)=>({key:String(i),label,count:role==="storekeeper"&&rows&&i===0?open!.length:role==="storekeeper"&&rows&&i===1?toPick!.length+toIssue!.length:undefined}));
+ // Drawn tabs (queueCard() of 7-stock-office.html): an icon and a count on every tab (W4, 18 Dec).
+ const tabs=w.tabs[role].map((label,i)=>({key:String(i),label,icon:TAB_ICONS[role][i],count:role==="storekeeper"&&rows&&i===0?open!.length:role==="storekeeper"&&rows&&i===1?toPick!.length+toIssue!.length:queueCounts[i]}));
  const list=role==="storekeeper"&&tab===0?open:role==="storekeeper"&&tab===1&&toPick&&toIssue?[...toPick,...toIssue]:undefined;
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <div className={css.homeTop}>

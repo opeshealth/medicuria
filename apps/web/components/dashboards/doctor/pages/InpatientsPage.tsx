@@ -128,8 +128,8 @@ export function InpatientsPage({lang:asked,initialTab="mine"}:{lang?:Lang;initia
   </>)}
  </DrawnCard>;
  return <div className={drawnMore.page} data-drawn-inpatients="">
-  <TopButtons items={INPATIENT_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={BedDouble} title={t.title} line={t.line} id="ip-title" actions={admitHref&&<Link href={admitHref} prefetch={false} className={"button-primary "+drawn.headAction}><BedDouble aria-hidden="true"/>{t.admit}</Link>}/>
+  <TopButtons items={INPATIENT_TOP} lang={lang} label={t.top}/>
   <DrawnStrip label={t.tiles} tiles={[
    {key:"mine",icon:Users,label:t.mine,value:ready?visits.length:<NoFigure lang={lang}/>},
    {key:"see",icon:UserCheck,label:t.toSee,value:<NoFigure lang={lang}/>},

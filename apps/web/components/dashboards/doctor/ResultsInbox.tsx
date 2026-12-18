@@ -10,7 +10,7 @@
  * already reviewed and the record number have no read for this list yet: their drawn place says so.
  */
 import {useMemo,useState} from "react";
-import {AlertTriangle,BarChart3,Clock,FlaskConical,Flag,Hash,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck} from "lucide-react";
+import {AlertTriangle,BarChart3,Clock,FlaskConical,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck,Dot,IdCard} from "lucide-react";
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
 import {SOURCES,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -21,7 +21,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
-import {CountRing,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
 type Tab="review"|"critical"|"waiting"|"reviewed";
@@ -109,8 +109,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:shownAll.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.list}</caption>
-       <thead><tr><th scope="col"><ThIcon icon={Hash}/>{t.num}</th><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Hash}/>{t.mrn}</th>
-        <th scope="col"><ThIcon icon={FlaskConical}/>{t.result}</th><th scope="col"><ThIcon icon={Clock}/>{t.time}</th><th scope="col"><ThIcon icon={Flag}/>{t.flag}</th>
+       <thead><tr><th scope="col"><ThIcon icon={Dot}/>{t.num}</th><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={IdCard}/>{t.mrn}</th>
+        <th scope="col"><ThIcon icon={FlaskConical}/>{t.result}</th><th scope="col"><ThIcon icon={Clock}/>{t.time}</th><th scope="col"><ThIcon icon={Dot}/>{t.flag}</th>
         <th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
        <tbody>{shown.map((r,i)=>{const w=who[r.patientId];return <tr key={(r.source??"")+r.id}>
         <td data-label={t.num}>{i+1}</td>
@@ -137,7 +137,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
     {key:"lab",label:t.lab,value:all.filter(r=>resultKind(r)==="lab").length,tone:"navy"},{key:"us",label:t.us,value:all.filter(r=>resultKind(r)==="us").length,tone:"blue"},
     {key:"xray",label:t.xray,value:all.filter(r=>resultKind(r)==="xray").length,tone:"green"},
     {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/><NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
-   <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRing label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
+   <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
  </Dw2Page>;
 }

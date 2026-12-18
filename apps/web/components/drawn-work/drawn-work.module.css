@@ -139,3 +139,27 @@
 :global(.dw-13).root :global(.cx-head),:global(.dw-14).root :global(.cx-head),:global(.dw-13) .root :global(.cx-head),:global(.dw-14) .root :global(.cx-head){line-height:normal}
 :global(.dw-13).root :global(.cx-head h1),:global(.dw-14).root :global(.cx-head h1),:global(.dw-13) .root :global(.cx-head h1),:global(.dw-14) .root :global(.cx-head h1){font-weight:700}
 :global(.dw-13).root :global(.cx-card),:global(.dw-14).root :global(.cx-card),:global(.dw-13) .root :global(.cx-card),:global(.dw-14) .root :global(.cx-card){line-height:normal}
+
+/* 7-stock-office.html .hero>.b{flex:1}: the home actions share the row equally (drawing 217px each at 1366; the app left them at content width, 200/170px). W4, 18 Dec */
+:global(.dw-7) :global(.hero)>:global(.b){flex:1 1 0
+/* 7-stock-office.html .hero>.b{flex:1}: the home actions share the row equally (drawing 217px each at 1366; the app kept them at content
+ * width, 200/170px, because .b is flex:none above). W4, 18 Dec. */
+.root.root:global(.dw-7) :global(.hero)>:global(.b){flex:1 1 0%}
+/* drawn tab icon (queueCard(): Tabler icon at 16px) */
+.root.root:global(.dw-7) :global(.cx-chips.tabs button svg){inline-size:16px;block-size:16px;flex:none}
+
+/* Visual pass 19 Dec, drawing 13: the generated sheet lost the drawing's ":is(#mp-root,#mp-veil)" prefix on the My-profile button rule
+   (13-theatre.html line 1126), so every theatre button fell to 4px 12px, gap 6px, navy border. Measured on the theatre schedule at 375 and 1366:
+   drawing .b padding 8px 16px, gap 8px, border 1px rgb(100,116,139), line-height 20px; app 4px 12px, 6px, rgb(7,54,86), normal. Restore the drawing's .button rule outside My profile. */
+:global(.dw-13).root :is(:global(.button-primary),:global(.button-secondary)):not(:global(#mp-root) *,:global(#mp-veil) *){gap:var(--space-2);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:600;line-height:var(--lh-helper);min-height:44px}
+:global(.dw-13).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
+:global(.dw-13).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:32px}
+@media(max-width:700px){:global(.dw-13).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}
+
+/* Visual pass 19 Dec, drawing 14: same lost ":is(#mp-root,#mp-veil)" prefix as drawing 13 (14-wards-maternity.html line 1120), so every ward and
+   maternity button fell to 13px, 4px 12px, gap 6px. Measured at 375 and 1366: drawing .button-primary/.button-secondary 16px/600, padding 8px 16px,
+   gap 8px, line-height 20px, border rgb(100,116,139) (primary navy); app 13px/600, 4px 12px, 6px, normal. Restore the drawing's .button rule. */
+:global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)):not(:global(#mp-root) *,:global(#mp-veil) *){gap:var(--space-2);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:16px;font-weight:600;line-height:var(--lh-helper);min-height:44px}
+:global(.dw-14).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
+:global(.dw-14).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:32px}
+@media(max-width:700px){:global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}

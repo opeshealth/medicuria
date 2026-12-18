@@ -34,15 +34,17 @@ export function DoctorHelp({lang:asked}:{lang?:Lang}){
  const [open,setOpen]=useState<number|null>(null);
  const item=open===null?null:t.items[open];
  return <Page data-drawn-doctor="help">
-  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn></div>
-  <Head icon={CircleHelp} title={t.title} line={t.line} id="hp-title"/>
-  <Card icon={ListChecks} title={t.how} id="hp-how"><div className={cx.gap10+" "+cx.moreList}>{t.items.map(([label],i)=><Btn key={label} wide icon={CircleHelp} onClick={()=>setOpen(i)}>{label}</Btn>)}</div></Card>
+  <Head icon={CircleHelp} title={t.title} line={t.line} id="hp-title" back={<Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn>}/>
+  {/* 19 Dec measured: the drawing's help column is 735px of 1128 (65%), cards stacked; the list had gap10's height:10px, so its rows overlapped "Still stuck?". */}
+  <div className={cx.helpCol}>
+  <Card icon={ListChecks} title={t.how} id="hp-how"><div className={cx.helpList}>{t.items.map(([label],i)=><Btn key={label} wide icon={CircleHelp} onClick={()=>setOpen(i)}>{label}</Btn>)}</div></Card>
   <div className={cx.gap10}/>
   <Card icon={LifeBuoy} title={t.stuck} id="hp-stuck">
    <p className={cx.g}><span aria-hidden="true">—</span><span className={cx.why}>{t.noLine}</span></p>
    <Field id="hp-desc" label={t.describe}><textarea id="hp-desc" className={cx.in}/></Field>
    <Acts><Btn primary icon={Send} why={t.noSend}>{t.send}</Btn></Acts>
   </Card>
+  </div>
   <div className={cx.end}/>
   {item&&<Drawer title={item[0]} onClose={()=>setOpen(null)} lang={lang} width={560}><ol className={cx.lines}>{item[1].map((step,i)=><li key={step} className={cx.line}><b>{i+1}</b><span>{step}</span></li>)}</ol></Drawer>}
  </Page>;

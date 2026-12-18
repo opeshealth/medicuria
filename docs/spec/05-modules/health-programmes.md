@@ -192,3 +192,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 | Workflows | W-M01, W-M02, W-M03, W-M04, W-M05, W-M06, W-U01, W-U02, W-U03, W-U04, W-U05, W-F01, W-F02, W-F03, W-F04, W-F05, W-S01, W-S02, W-S03, W-S04, W-X01, W-X02, W-X03, W-X04 |
 | Controls | C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15, C16 |
 | Gates (all open) | G1, G2, G3, G4, G5, G6, G7, G8 |
+
+## Doctor access to health programmes (owner decision, 18 December 2026)
+
+The owner decided that the Doctor and Specialist doctor jobs open the health programmes as drawing 19's clinician (role profile R52) does.
+- Grant: the persona `programmesclinician` (`deploy/synthetic/init/personas.catalog`: `programmes:surveillance:read`, `programmes:surveillance:signal`, `programmes:coverage:read`, `programmes:inbox:read`) is a member of `jobdoctor` and `jobspecialistdoctor` in `job-accounts.catalog`. The programmes service still authorises every read and write by these permissions, with row-level security and facility isolation unchanged.
+- Menu: `role-nav.json` maps `programmesclinician` to R52, so `tools/build_job_menus.mjs` adds the Malaria care, Prevention and vaccination and Commodities and reports groups to those jobs' menus.
+- Drawn role: `lib/programmes/drawn/routes.ts` shows the JOB-DOCTOR and JOB-SPECIALISTDOCTOR profiles the clinician's pages.
+- Test: `tests/programmes_doctor_access.test.mjs` proves both jobs are allowed in and a job without the grant (Cashier) is still refused.
+- An existing demo stack picks the grant up after `init/refresh-personas.sh` and the job-account refresh. On live, a hospital gives the same access by assigning the grant to the job.

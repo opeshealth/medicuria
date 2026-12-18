@@ -24,6 +24,7 @@ import {NurseTaskPanel} from "./NurseTaskPanel";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {cx,ChartCard,ChartGrid,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
+import np from "./nurse-page.module.css";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Json=Record<string,unknown>;
@@ -126,8 +127,8 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const head=(k:typeof sort.key,label:string)=><SortHead label={label} on={sort.key===k} dir={sort.dir===1?"asc":"desc"} onSort={()=>setSort(s=>({key:k,dir:s.key===k?(-s.dir as 1|-1):1}))}/>;
  const tabs:[Tab,string][]=[["mine",t.mine],["verify",t.toVerify],["assigned",t.assigned],["completed",t.completed],["missed",t.missed]];
  return <div data-nurse-tasks="">
-  <ul className={kit.kpis} aria-label={t.tiles} data-nursing-kpis="">
-   {tiles.map(([label,value,Icon,tone])=><li key={label} className={cx(kit.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span>
+  <ul className={cx(kit.kpis,np.kpis,np.kpiList)} aria-label={t.tiles} data-nursing-kpis="">
+   {tiles.map(([label,value,Icon,tone])=><li key={label} className={cx(kit.kpi,np.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span>
     <div><small>{label}</small><b>{value}</b>{value==="—"&&<span className="visually-hidden">{t.figureNot}</span>}</div></li>)}
   </ul>
   <div className={d2.lineTabs} role="tablist" aria-label={t.tabs}>

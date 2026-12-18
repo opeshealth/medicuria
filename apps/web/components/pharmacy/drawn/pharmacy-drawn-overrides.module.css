@@ -126,3 +126,9 @@
  .host:global(.dw-5) :global(.b).row{height:auto;min-height:48px}
  .med{min-height:48px;display:inline-flex;align-items:center}
 }
+
+/* Visual pass 18 Dec (measured against 5-pharmacy.html at 1366): page heading 22px/700 var(--text) (app had 600, brand blue);
+   urgent pill keeps its red outline (COLOURS.md); header sort buttons stay at the 32px row-control size, not 44px. */
+.host:global(.dw-5) :global(.page)>h2{font-size:22px;font-weight:700;color:var(--text);margin:0 0 14px}
+.host:global(.dw-5) .tbl th button{min-height:32px;height:auto;padding:0;background:none;border:0}
+.host:global(.dw-5) :global(.page) h3{color:var(--text);font-weight:700}

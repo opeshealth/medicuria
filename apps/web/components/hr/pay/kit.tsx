@@ -328,7 +328,7 @@ export function PayList({title,exportName,cols,rows,loading,failure,onRetry,notC
  const off=notConnected?(notConnected===true?t("nc.noService"):notConnected):null;
  const paged=shown.slice(page*size,(page+1)*size);
  return <>
-  <div className="cx-card cx-list">
+  <div className="cx-card">
    {top}
    {kinds.length>0&&<DwChips label={t("c.state")} value={tab} onChange={setTab} chips={[{key:"",label:t("c.all"),count:rows.length},...kinds.map(k=>({key:k.key,label:k.label,count:k.n}))]}/>}
    <DwBar search={q} onSearch={setQ} searchLabel={t("c.search")}

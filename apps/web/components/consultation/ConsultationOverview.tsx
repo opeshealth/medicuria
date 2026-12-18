@@ -11,8 +11,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
  ArrowDownRight,ArrowRight,ArrowUpRight,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,ListOrdered,ArrowLeft,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
- type LucideIcon
-} from "lucide-react";
+ type LucideIcon,PenLine} from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
 import {bff} from "../../lib/clinical-bff";
@@ -83,7 +82,7 @@ const T={
   chart:"Patient chart",thisVisit:"This visit",otherVisit:"Another visit",unknownVisit:"Visit unconfirmed",visit:"Visit",bed:"Bed",ward:"Ward",outpatient:"Outpatient, no bed",admitted:"Admitted",notAdmitted:"Not admitted",since:"since",admissionUnknown:"Admission status could not be read",print:"Print summary",
   allergies:"Active allergies",high:"high risk",context:"Patient context",allergyState:"Allergy status",allergyUnread:"Allergies could not be read. Check the patient banner or the allergy screen.",
   sideVitals:"Latest vitals",sideMeds:"Medicines",seeVitals:"Vitals and trend",seeMeds:"All medicines",moreMeds:"more",
-  flow:"Consultation in seven steps",f_triage:"Triage",f_note:"History and examination",f_dx:"Diagnosis and plan",f_rx:"Prescription",f_lab:"Laboratory",f_img:"Imaging",f_blood:"Blood",
+  flow:"Consultation in five steps",f_tests:"Tests",f_sign:"Sign and finish",f_signHint:"Sign the note, then finish the visit",f_testsHint:"Laboratory, imaging, blood",f_triage:"Triage",f_note:"History & exam",f_dx:"Diagnosis and plan",f_rx:"Prescription",f_lab:"Laboratory",f_img:"Imaging",f_blood:"Blood",
   f_triageState:"Reason, assessment and vitals",f_bloodNotYet:"Not available yet: blood cannot be requested from the consultation.",f_current:"Next step",
   done_note:"Notes",done_tests:"Tests",done_dx:"Diagnosis",done_rx:"Prescription",doneLabel:"What this visit holds",
   steps:"Consultation steps",stepSaved:"Saved for this visit",stepTodo:"Not yet saved",progress:"steps saved for this visit",
@@ -120,7 +119,7 @@ const T={
   chart:"Dossier du patient",thisVisit:"Cette consultation",otherVisit:"Autre consultation",unknownVisit:"Consultation non confirmée",visit:"Consultation",bed:"Lit",ward:"Service",outpatient:"Ambulatoire, sans lit",admitted:"Hospitalisé",notAdmitted:"Non hospitalisé",since:"depuis le",admissionUnknown:"Le statut d’hospitalisation n’a pas pu être lu",print:"Imprimer le résumé",
   allergies:"Allergies actives",high:"risque élevé",context:"Contexte du patient",allergyState:"Statut allergique",allergyUnread:"Les allergies n’ont pas pu être lues. Vérifiez le bandeau du patient ou l’écran des allergies.",
   sideVitals:"Dernières constantes",sideMeds:"Médicaments",seeVitals:"Constantes et tendance",seeMeds:"Tous les médicaments",moreMeds:"de plus",
-  flow:"La consultation en sept étapes",f_triage:"Triage",f_note:"Anamnèse et examen",f_dx:"Diagnostic et conduite à tenir",f_rx:"Ordonnance",f_lab:"Laboratoire",f_img:"Imagerie",f_blood:"Sang",
+  flow:"La consultation en cinq étapes",f_tests:"Examens",f_sign:"Signer et terminer",f_signHint:"Signer la note, puis terminer la consultation",f_testsHint:"Laboratoire, imagerie, sang",f_triage:"Triage",f_note:"Anamnèse et examen",f_dx:"Diagnostic et conduite à tenir",f_rx:"Ordonnance",f_lab:"Laboratoire",f_img:"Imagerie",f_blood:"Sang",
   f_triageState:"Motif, évaluation et constantes",f_bloodNotYet:"Pas encore disponible : le sang ne peut pas être demandé depuis la consultation.",f_current:"Étape suivante",
   done_note:"Notes",done_tests:"Examens",done_dx:"Diagnostic",done_rx:"Ordonnance",doneLabel:"Ce que contient cette consultation",
   steps:"Étapes de la consultation",stepSaved:"Enregistré pour cette consultation",stepTodo:"Pas encore enregistré",progress:"étapes enregistrées pour cette consultation",
@@ -169,12 +168,10 @@ const STEPS=[
  ["discharge","M04-S06",LogOut,"a_discharge"],
 ] as const;
 
-/** FINAL-doctor.html (13 Dec): the consultation in seven numbered steps. Each opens what the chart already has for it: triage goes to the
- * reason card, the others open the same drawer as the action row did. Blood has no request from the consultation yet. */
-const FLOW:readonly {key:"triage"|"note"|"dx"|"rx"|"lab"|"img"|"blood";Icon:LucideIcon}[]=[
- {key:"triage",Icon:ClipboardCheck},{key:"note",Icon:Stethoscope},{key:"dx",Icon:ClipboardList},{key:"rx",Icon:Pill},
- {key:"lab",Icon:FlaskConical},{key:"img",Icon:Radiation},{key:"blood",Icon:Droplet}];
-/** Steps the seven-step strip opens: the bottom bar no longer repeats them. */
+/** The five drawn steps (2-doctor.html). */
+const FIVE:readonly {key:"note"|"tests"|"dx"|"rx"|"sign";Icon:LucideIcon}[]=[
+ {key:"note",Icon:Stethoscope},{key:"tests",Icon:FlaskConical},{key:"dx",Icon:ClipboardList},{key:"rx",Icon:Pill},{key:"sign",Icon:PenLine}];
+/** Steps the step strip opens: the bottom bar no longer repeats them. */
 const IN_FLOW=new Set(["note","dx","rx","lab","img"]);
 
 /** The reading before this one (same code, earlier, not withdrawn), to show which way a vital moved; null when there is none. */
@@ -738,17 +735,24 @@ export default function ConsultationOverview({
   {/* FINAL-doctor.html: the seven numbered steps, a check once this visit holds the step; the first step still to do is the next one. */}
   <p className="cvw-noprint"><button type="button" className="sm" onClick={()=>document.getElementById("cvw-steps")?.scrollIntoView({block:"start"})}><ListOrdered aria-hidden="true"/>{t.stepView}</button></p>
   <nav id="cvw-steps" className="cvw-flow cvw-noprint" aria-label={t.flow} data-consult-flow="">
-   <ol className="cvw-flow-list">{FLOW.map(({key,Icon},n)=>{
-    const state=key==="triage"||key==="blood"?null:stateOf(key);
-    const kind=INLINE_DRAWER_KEYS[key];
+   {/* 2-doctor.html consultation: five steps — History & exam → Tests → Diagnosis & plan → Prescription → Sign and finish.
+       Nothing of the former seven-step strip is removed: triage sits in step 1, laboratory, imaging and blood in step 2. */}
+   <ol className="cvw-flow-list" data-steps="5">{FIVE.map(({key,Icon},n)=>{
+    const state=key==="tests"?(stateOf("lab")==="saved"||stateOf("img")==="saved"?"saved":stateOf("lab")??stateOf("img")):key==="sign"?null:stateOf(key);
     const current=key===nextStep;
+    const sub=key==="tests"?t.f_testsHint:key==="sign"?t.f_signHint:state==="saved"?t.stepSaved:state==="todo"?t.stepTodo:"\u00a0";
     const head=<><span className="cvw-flow-n" aria-hidden="true">{state==="saved"?<Check/>:n+1}</span><Icon className="cvw-flow-icon" aria-hidden="true"/>
-     <span className="cvw-flow-text"><b>{t[("f_"+key) as "f_note"]}</b><small>{key==="triage"?t.f_triageState:key==="blood"?t.f_bloodNotYet:state==="saved"?t.stepSaved:state==="todo"?t.stepTodo:"\u00a0"}</small></span></>;
-    return <li key={key} className="cvw-flow-step" data-step-state={state??undefined} data-current={current||undefined}>
-     {key==="blood"?<button type="button" className="cvw-flow-card" disabled data-phase="not-connected">{head}</button>
-     :key==="triage"?<button type="button" className="cvw-flow-card" onClick={showTriage}>{head}</button>
-     :kind?<button type="button" className="cvw-flow-card" data-open-drawer={kind} aria-current={current?"step":undefined} onClick={()=>setDrawer(kind)}>{head}</button>
-     :<span className="cvw-flow-card">{head}</span>}</li>;
+     <span className="cvw-flow-text"><b>{t[("f_"+key) as "f_note"]}</b><small>{sub}</small></span></>;
+    return <li key={key} className="cvw-flow-step" data-step={key} data-step-state={state??undefined} data-current={current||undefined}>
+     {key==="tests"?<span className="cvw-flow-card cvw-flow-group">{head}</span>
+     :key==="sign"?<button type="button" className="cvw-flow-card" data-step-sign="" disabled={!finishAction} onClick={()=>{const el=document.getElementById("cvw-finish");el?.scrollIntoView({block:"center"});(el?.querySelector("button,a") as HTMLElement|null)?.focus();}}>{head}</button>
+     :<button type="button" className="cvw-flow-card" data-open-drawer={INLINE_DRAWER_KEYS[key]} aria-current={current?"step":undefined} onClick={()=>{const k=INLINE_DRAWER_KEYS[key];if(k)setDrawer(k);}}>{head}</button>}
+     {key==="note"&&<span className="cvw-flow-subs"><button type="button" className="sm" onClick={showTriage}><ClipboardCheck aria-hidden="true"/>{t.f_triage}</button></span>}
+     {key==="tests"&&<span className="cvw-flow-subs">
+      <button type="button" className="sm" data-open-drawer="lab" data-step-state={stateOf("lab")??undefined} onClick={()=>setDrawer("lab")}><FlaskConical aria-hidden="true"/>{t.f_lab}</button>
+      <button type="button" className="sm" data-open-drawer="img" data-step-state={stateOf("img")??undefined} onClick={()=>setDrawer("img")}><Radiation aria-hidden="true"/>{t.f_img}</button>
+      <button type="button" className="sm" disabled data-phase="not-connected" title={t.f_bloodNotYet}><Droplet aria-hidden="true"/>{t.f_blood}</button></span>}
+    </li>;
    })}</ol>
   </nav>
 
@@ -1085,7 +1089,7 @@ export default function ConsultationOverview({
     <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
     <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
     {extraActions}
-    <li className="cvw-step cvw-step-end">{finishAction}</li>
+    <li className="cvw-step cvw-step-end" id="cvw-finish">{finishAction}</li>
    </>}
    {!finishAction&&extraActions}
    </ol>

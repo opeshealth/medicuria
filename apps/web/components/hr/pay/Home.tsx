@@ -1,6 +1,6 @@
 "use client";
 /** My work (11-payroll.html "home"): a role's own start page. Every figure is read from the payroll service; a part with no service says so. */
-import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,PlayCircle,Plus,Receipt,Search,Users,Wallet} from "lucide-react";
+import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,Receipt,Search,Users,Wallet} from "lucide-react";
 import {useState} from "react";
 import {showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
@@ -9,7 +9,7 @@ import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
 import {NcForm,type NcKind} from "./forms";
 import {useAllAdjustments} from "./hooks";
-import {Failed,Kpis,Loading,NotConnected,PayBtn,PayHead,useApi,usePay,usePayRole} from "./kit";
+import {Failed,Kpis,NotConnected,PayBtn,PayHead,useApi,usePay,usePayRole} from "./kit";
 import {Payslips} from "./Misc";
 import {payHref} from "./routes";
 
@@ -43,7 +43,7 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   return <>
    <h1 className="visually-hidden">{l("My work","Mon travail")}</h1>
    <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())}</span></div>
-    <PayBtn kind="p" label={last?t("home.openMonth"):t("runs.title")} icon={PlayCircle} href={last?payHref("runs",last.id):payHref("runs")}/>
+    <PayBtn kind="p" label={last?t("home.openMonth"):t("home.runs")} icon={Play} href={last?payHref("runs",last.id):payHref("runs")}/>
     <PayBtn label={t("home.findStaff")} icon={Search} href={payHref("staff")}/>
     <PayBtn label={t("payslips.title")} icon={Receipt} href={payHref("payslips")}/></div>
    {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}
@@ -54,10 +54,10 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
     {label:t("home.waiting"),value:ready?waiting:"—",icon:Clock,tone:waiting>0?"warn":undefined,href:payHref("approvals")}]}/>
    <div className="home2"><div>
     <DwCard title={t("home.thisMonth")}>
-     {runs.phase==="loading"&&!runs.data?<Loading/>:<div className="cx-tb"><table className="list-rows" aria-label={t("home.thisMonth")}>
+     {/* Drawn as a plain table: the steps show at once; a state not yet read says so in its pill. */}<div className="cx-tb"><table className="list-rows" aria-label={t("home.thisMonth")}>
       <thead><tr><th scope="col">{t("home.step")}</th><th scope="col">{t("c.state")}</th></tr></thead>
       <tbody>{steps.map(([label,s],i)=><tr key={i}><td data-l={t("home.step")}><div><b>{i+1}.</b> {label}</div></td>
-       <td data-l={t("c.state")}><div>{s==="done"?<DwPill tone="ok">{t("c.done")}</DwPill>:s==="off"?<DwPill tone="rou">{t("nc.title")}</DwPill>:<DwPill tone="warn">{t("c.toDo")}</DwPill>}</div></td></tr>)}</tbody></table></div>}
+       <td data-l={t("c.state")}><div>{(runs.phase==="loading"||adj.phase==="loading")&&s!=="off"?<DwPill tone="rou">{t("c.loading")}</DwPill>:s==="done"?<DwPill tone="ok">{t("c.done")}</DwPill>:s==="off"?<DwPill tone="rou">{t("nc.title")}</DwPill>:<DwPill tone="warn">{t("c.toDo")}</DwPill>}</div></td></tr>)}</tbody></table></div>
      <p className="fnote">{t("home.stepsNote")}</p>
     </DwCard>
     <DwCard title={t("home.costByDept")}><NotConnected reason={t("reports.chartOff")}/></DwCard>

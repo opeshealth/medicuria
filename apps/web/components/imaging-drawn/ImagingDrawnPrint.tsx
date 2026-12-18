@@ -7,7 +7,7 @@
  */
 import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
-import {Eye,Printer} from "lucide-react";
+import {Printer} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {showTime} from "../../lib/facility-profile";
 import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
@@ -34,7 +34,7 @@ export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen}:{la
   <PrintFooter model={model} lang={lang} printedAt={printedAt?showTime(printedAt):null}/>
  </article>;
  return <>
-  <button type="button" className={cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Eye aria-hidden="true"/>{label}</button>
+  <button type="button" className={cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Printer aria-hidden="true"/>{label}</button>
   {preview&&<div className={css.card}>{sheet}
    <button type="button" className={cx("button-primary",css.btn)} disabled={!!printedAt} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print"}</button>
   </div>}

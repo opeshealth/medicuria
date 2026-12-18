@@ -5,7 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,BedDouble,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,Plus,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,Plus,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -18,6 +18,9 @@ type Locale="en"|"fr";
 const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
 const ARRIVAL_ORDER=["WALK_IN","REFERRAL","TRANSFER","APPOINTMENT"] as const;
 const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
+/** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. Ambulance is drawn but the server's closed set has no such
+ *  channel yet, so it is listed switched off with the reason (no other value is sent in its place). */
+const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as const;
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
 type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
 type FieldError="dob"|"age"|"name";
@@ -41,7 +44,10 @@ const dict={
   concern:"Presenting concern (optional)",concernHint:"Why the patient came. Choose a common concern or type up to 500 characters.",concernQuick:"Common emergency concerns",concernSave:"Save presenting concern",concernSaved:"Presenting concern saved on this case.",concernFail:"The presenting concern was not saved. Try again, or record it in the triage assessment.",
   errDob:"Enter a real date as YYYY-MM-DD, not in the future.",errAge:"Enter a whole number of years from 0 to 130.",errName:"Use 200 characters or fewer.",
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
-  e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival."},
+  e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival.",
+  dKnown:"Already registered? Choose the record",dKnownWhy:"Not connected: choosing an existing record at arrival needs the intake service to accept a record.",dArrival:"Arrival mode",ambulance:"Ambulance",ambulanceWhy:"Not connected: the intake service does not take Ambulance as an arrival mode yet.",
+  dName:"Name (leave empty if unknown)",dSex:"Sex (leave empty until examined)",male:"Male",female:"Female",dSexWhy:"Not connected: the intake service does not take the sex yet; it is recorded at triage.",
+  dAge:"Estimated age (years)",dConcern:"Presenting concern",dKin:"Accompanying person",dKinWhy:"Not connected: the intake service does not store an accompanying person yet.",dSubmit:"Register arrival"},
  fr:{title:"Admission en urgence",language:"Langue",
   arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
   birth:"Date de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Connue"} as Record<Birth,string>,
@@ -53,7 +59,10 @@ const dict={
   concern:"Motif d’arrivée (facultatif)",concernHint:"Pourquoi le patient est venu. Touchez un motif rapide ou saisissez jusqu'à 500 caractères.",concernQuick:"Motifs fréquents aux urgences",concernSave:"Enregistrer le motif d’arrivée",concernSaved:"Motif d’arrivée enregistré sur ce dossier.",concernFail:"Le motif d’arrivée n’a pas été enregistré. Réessayez ou saisissez-le dans l’évaluation de triage.",
   errDob:"Saisissez une date réelle au format AAAA-MM-JJ, non future.",errAge:"Saisissez un nombre entier d’années entre 0 et 130.",errName:"200 caractères au maximum.",
   retry:"Renvoyer la demande initiale",next:"Enregistrer un autre patient",reconcile:"Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
-  e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée."}
+  e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée.",
+  dKnown:"Déjà enregistré ? Choisir le dossier",dKnownWhy:"Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.",dArrival:"Mode d’arrivée",ambulance:"Ambulance",ambulanceWhy:"Non relié : le service d’admission ne prend pas encore « Ambulance » comme mode d’arrivée.",
+  dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Homme",female:"Femme",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
+  dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
 export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}){
@@ -69,10 +78,15 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  const concernId=useRef<{key:string;id:string}|null>(null);
  const resultRef=useRef<HTMLElement>(null),errorRef=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{if(done)resultRef.current?.focus();else if(notice&&ERRORS.has(notice))errorRef.current?.focus();},[done,notice]);
+ // Drawn form: the presenting concern typed before "Register arrival" is saved on the new case straight after (the ARRIVAL_REASON follow-up).
+ const autoConcern=useRef<string|null>(null);
+ useEffect(()=>{if(embedded&&done&&concern.trim()&&autoConcern.current!==done.caseId&&concernState===""){autoConcern.current=done.caseId;void saveConcern(done);}
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[done]);
  const locked=busy||pending!==null||done!==null;
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!locked)setF(s=>({...s,[k]:v}));};
  const body=()=>{
-  const name=f.name.trim();const out:Record<string,unknown>={commandId:uuidV4(),arrivalMode:f.arrival,birthInformation:f.birth,language:f.lang};
+  const name=f.name.trim();const out:Record<string,unknown>={commandId:uuidV4(),arrivalMode:f.arrival,birthInformation:f.birth,language:embedded?lang:f.lang};
   if(name)out.legalName=name;
   if(f.birth==="KNOWN")out.dateOfBirth=f.dob.trim();
   if(f.birth==="ESTIMATED_AGE")out.estimatedAgeYears=Number(f.age);
@@ -114,7 +128,8 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   finally{sending.current=false;setBusy(false);}
  };
  /** Follow-up ARRIVAL_REASON command on the registered case; the registration itself is never repeated. */
- const saveConcern=async()=>{
+ const saveConcern=async(on:Done|null=done)=>{
+  const done=on;
   const text=concern.trim();
   if(!done||!text||concernState==="busy")return;
   const key=done.caseId+"|"+text;
@@ -155,7 +170,24 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  return <section className={styles.root} lang={lang} data-screen-id="M03-S02" aria-label={embedded?t.title:undefined}>
   {!embedded&&<div className={styles.head}><h1>{t.title}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>}
-  {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
+  {!done&&embedded&&<form className="cx-form" id="arr" onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy} data-drawn-arrival="">
+   <fieldset disabled={locked} className={styles.fieldsetReset}>
+    <label><span>{t.dKnown}</span><select name="known" disabled title={t.dKnownWhy} aria-describedby="ei-nc"><option value="">—</option></select></label>
+    <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>
+     {DRAWN_ORDER.map(x=>x==="AMBULANCE"?<option key={x} value="" disabled title={t.ambulanceWhy}>{t.ambulance}</option>:<option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
+    <label htmlFor="ei-name"><span>{t.dName}</span><input id="ei-name" name="name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
+    <label><span>{t.dSex}</span><select name="sex" disabled title={t.dSexWhy} aria-describedby="ei-nc"><option value="">—</option><option>{t.male}</option><option>{t.female}</option></select></label>
+    <label htmlFor="ei-age"><span>{t.dAge}</span><input id="ei-age" name="age" type="number" min={0} max={130} step={1} inputMode="numeric" value={f.age} autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined}
+     onChange={e=>{const v=e.target.value;if(!locked)setF(s=>({...s,age:v,birth:v.trim()?"ESTIMATED_AGE":"UNKNOWN"}));}}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label>
+    <label htmlFor="ei-concern-in"><span>{t.dConcern}</span><input id="ei-concern-in" name="concern" list="ei-cl" maxLength={500} value={concern} autoComplete="off" onChange={e=>{setConcern(e.target.value);setConcernState("");}}/>
+     <datalist id="ei-cl">{CONCERN_PRESETS[lang].map(x=><option key={x} value={x}/>)}</datalist></label>
+    <label><span>{t.dKin}</span><input name="kin" type="text" disabled title={t.dKinWhy} aria-describedby="ei-nc"/></label>
+    <p id="ei-nc" className="visually-hidden">{[t.dKnownWhy,t.dSexWhy,t.dKinWhy].join(" ")}</p>
+   </fieldset>
+   <button className="button-primary b" type="submit" disabled={busy}><Check aria-hidden="true"/><span>{busy?t.sending:pending?t.retry:t.dSubmit}</span></button>
+   {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}
+  </form>}
+  {!done&&!embedded&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>
      {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=ARRIVAL_ICON[x];return <I aria-hidden="true"/>;})()}{t.arrivalNames[x]}</span></label>)}
@@ -189,7 +221,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    </div>
    <label className={styles.field} htmlFor="ei-concern">{t.concern} <span className={styles.hint}>{t.concernHint}</span>
     <textarea id="ei-concern" rows={2} maxLength={500} value={concern} disabled={concernState==="busy"||concernState==="ok"} onChange={e=>{setConcern(e.target.value);setConcernState("");}}/></label>
-   {concernState!=="ok"&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={concernState==="busy"||!concern.trim()} onClick={()=>void saveConcern()}><Save aria-hidden="true"/>{t.concernSave}</button></div>}
+   {concernState!=="ok"&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={concernState==="busy"||!concern.trim()} onClick={()=>void saveConcern(done)}><Save aria-hidden="true"/>{t.concernSave}</button></div>}
    <div aria-live="polite">{concernState==="ok"&&<p className={styles.notice}>{t.concernSaved}</p>}{concernState==="fail"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{t.concernFail}</p>}</div>
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>

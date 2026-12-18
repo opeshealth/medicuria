@@ -26,9 +26,11 @@ type Read={phase:Phase;rows?:ReturnType<typeof rowsOf>};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 const href=(target:string)=>target.startsWith("/")?target:screenPath(target);
 
+/** A read that has not answered within this time is shown as not read, with Try again, never as "…" for ever (W6, 18 Dec). */
+const READ_TIMEOUT_MS=20000;
 async function read(url:string):Promise<Read>{
  try{
-  const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(res.status===401)return {phase:"login"};
   if(res.status===403||res.status===404)return {phase:"denied"};
@@ -66,14 +68,14 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
  const data=useMemo(()=>{const d:Data={};for(const s of spec.sources){const r=reads[s.id];if(r?.phase==="ready"&&r.rows)d[s.id]=r.rows;}return d;},[reads,spec]);
  const unread=spec.sources.filter(s=>reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
  const loading=spec.sources.some(s=>!reads[s.id]||reads[s.id].phase==="loading");
- const areas=spec.areas.map(a=>({a,items:a.sources.every(id=>data[id])?a.pick(data):null}));
+ const areas=spec.areas.map(a=>({a,items:a.off?null:a.sources.every(id=>data[id])?a.pick(data):null}));
  const todo=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.needs).map(i=>({a,i})));
  const names=usePatientNames(todo.map(x=>x.i.patientRef));
  const open=(a:Area)=>href(a.target);
  const titleOf=(i:Item)=>i.patientRef?names(i.patientRef):i.title||i.ref||"";
  const first=todo.find(x=>x.i.urgent)??todo[0];
  // With nothing waiting the main button is labelled with the first screen: the same area is not offered again beside it under the same name.
- const second=(first?spec.areas:spec.areas.filter(a=>a.label[l]!==spec.first[l])).slice(0,2);
+ const second=spec.areas.slice(0,2);
  const phaseWords=(p:Phase)=>p==="login"?w.login:p==="denied"?w.denied:p==="off"?w.off:w.unread;
  const latest=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.at).map(i=>({a,i}))).sort((x,y)=>String(y.i.at).localeCompare(String(x.i.at))).slice(0,6);
  const bars=areas.map(({a,items})=>[a.label[l],(items??[]).filter(i=>i.needs).length] as [string,number]).filter(x=>x[1]);
@@ -82,31 +84,31 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
   <div data-support-home={spec.id} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>
    <div className="hero">
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l)}</span></div>
-    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.first[l]}</span></Link>
+    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{w.next}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
    </div>
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
-   {loading&&!unread.length&&<p className={css.state} role="status">{w.loading}</p>}
-   <div className="cx-kpis">
+   {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
+   <div className="cx-kpis" aria-busy={loading||undefined}>
     <div className={cx("cx-kpi",todo.length?"warn":"ok",css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></div>
-    {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{items?items.length:w.notRead}</b></div></Link>)}
+    {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">
     <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.work}</h2></div>
-     {todo.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-      <tbody>{todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
+     <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
+      <tbody>{todo.length?todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
        <td data-l={w.what}><div><b>{titleOf(i)}</b>{i.ref&&i.ref!==titleOf(i)&&<small>{i.ref}</small>}</div></td>
        <td data-l={w.where}><div>{a.label[l]}</div></td>
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
-       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
-     :!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
+       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)
+       :<tr><td colSpan={4}><div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div></td></tr>}</tbody></table></div>
     </div>
     <div className="grid2">
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.byArea}</h2></div>
-      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
+      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
      </div>
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.latest}</h2></div>
-      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{showTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
+      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{showTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
      </div>
     </div>
    </div>

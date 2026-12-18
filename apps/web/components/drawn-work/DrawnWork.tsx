@@ -97,14 +97,14 @@ export function Empty({children,icon=true}:{children:ReactNode;icon?:boolean}){
 }
 export function Line({children}:{children:ReactNode}){return <p className={cx("fnote",useVariant()==="imaging"&&ov.line)} role="status">{children}</p>;}
 
-export type Chip={key:string;label:string;count?:number};
+export type Chip={key:string;label:string;count?:number;icon?:Icon};
 /** Stock office chips (.cx-chips): label with its count; Urgent and Back-order are views of the same rows. */
 export function Chips({items,active,onChange,label,disabled}:{items:Chip[];active:string;onChange:(k:string)=>void;label:string;disabled?:boolean}){
-  return <div className="cx-chips" role="group" aria-label={label}>{items.map(c=><button key={c.key} type="button" aria-pressed={active===c.key} disabled={disabled} onClick={()=>onChange(c.key)}>{c.label}{c.count!==undefined&&<em>{c.count}</em>}</button>)}</div>;
+  return <div className="cx-chips" role="group" aria-label={label}>{items.map(c=><button key={c.key} type="button" aria-pressed={active===c.key} disabled={disabled} onClick={()=>onChange(c.key)}>{c.icon&&<c.icon aria-hidden="true"/>}{c.label}{c.count!==undefined&&<em>{c.count}</em>}</button>)}</div>;
 }
 /** Status tabs: imaging .tabs ("Label n", .on), the stock office draws them as .cx-chips.tabs. */
 export function Tabs({items,active,onChange,label,disabled}:{items:Chip[];active:string;onChange:(k:string)=>void;label:string;disabled?:boolean}){
-  if(useVariant()==="stock")return <div className="cx-chips tabs" role="group" aria-label={label}>{items.map(c=><button key={c.key} type="button" aria-pressed={active===c.key} disabled={disabled} onClick={()=>onChange(c.key)}>{c.label}{c.count!==undefined&&<em>{c.count}</em>}</button>)}</div>;
+  if(useVariant()==="stock")return <div className="cx-chips tabs" role="group" aria-label={label}>{items.map(c=><button key={c.key} type="button" aria-pressed={active===c.key} disabled={disabled} onClick={()=>onChange(c.key)}>{c.icon&&<c.icon aria-hidden="true"/>}{c.label}{c.count!==undefined&&<em>{c.count}</em>}</button>)}</div>;
   return <div className="tabs" role="group" aria-label={label}>{items.map(c=><button key={c.key} type="button" className={active===c.key?"on":undefined} aria-pressed={active===c.key} disabled={disabled} onClick={()=>onChange(c.key)}>{c.label}{c.count!==undefined&&<> <b>{c.count}</b></>}</button>)}</div>;
 }
 

@@ -446,6 +446,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    <NotConnected>{w.activityNone}</NotConnected>
   </section>
   {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
+  {routes.get("G-S05")&&<a className={styles.allFlows} href={routes.get("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
   <p className={styles.footer}>MEDICURIA · {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
  </section></Dw2>;
 }

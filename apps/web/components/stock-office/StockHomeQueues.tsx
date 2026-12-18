@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat,ShoppingCart,TrendingDown,CheckCheck,FilePlus,GitCompare,Inbox,ListOrdered,PackageCheck,Scale,Send,Signature,SquareCheck,Truck,Undo2,ZoomIn,type LucideIcon} from "lucide-react";
+import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat,ShoppingCart,TrendingDown,CheckCheck,FilePlus,GitCompare,Inbox,ListOrdered,PackageCheck,Receipt,Scale,Send,ShoppingBasket,Signature,SquareCheck,Truck,Undo2,ZoomIn,type LucideIcon} from "lucide-react";
 import {listRequests} from "../../lib/stock-requests/api";
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
@@ -100,4 +100,18 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
    :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}><Line>{NC}</Line></Card><Card id="mgr-issued" title={fr?"Servi aux services":"Issued to departments"}><Line>{NC}</Line></Card></>}
   </div>
   {(role!=="requester")&&<Line>{(fr?"Valeur du stock":"Stock value")+(role==="auditor"?(fr?" et pertes":" and losses"):"")+" — "+NC}</Line>}</>;
+}
+
+/** The drawn icon of each home queue tab (queues() in 7-stock-office.html, Tabler icons drawn with their Lucide counterparts). */
+export const TAB_ICONS:Record<"storekeeper"|"procurement"|"manager"|"auditor"|"requester",LucideIcon[]>={
+ storekeeper:[Inbox,ShoppingBasket,Truck,Undo2,ArrowLeftRight,ListOrdered],requester:[Inbox,PackageCheck,Layers],
+ procurement:[ShoppingCart,Scale,Send,Truck,Receipt],manager:[SquareCheck,Inbox,ZoomIn],auditor:[SquareCheck,Signature]};
+/** The count on every tab, as drawn (each tab shows how many rows wait in it); undefined while unread or when the queue has no service. */
+export function useQueueCounts(role:keyof typeof HOME_QUEUES):Record<number,number|undefined>{
+ const [n,setN]=useState<Record<number,number|undefined>>({});
+ useEffect(()=>{let live=true;(async()=>{const {call}=await import("../../lib/facility-configuration/api");
+  await Promise.all(Object.entries(HOME_QUEUES[role]).map(async([k,q])=>{if(!q.load&&!q.paths.length)return;
+   try{const all=q.load?await q.load():(await Promise.all(q.paths.map(p=>call<Row[]>(p)))).flat();if(live)setN(m=>({...m,[+k]:all.filter(q.keep).length}));}catch{/* unread: no count */}}));})();
+  return ()=>{live=false;};},[role]);
+ return n;
 }

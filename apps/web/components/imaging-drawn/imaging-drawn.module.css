@@ -1,3 +1,16 @@
 /* Imaging home "By stage" chart at 1440px: the eight stage labels touched; keep a 10px gutter and let each label wrap inside its column. */
 .stage :global(.cols){gap:10px}
 .stage :global(.cols span){display:block;padding:0 2px;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}
+/* Visual pass 19 Dec, measured against 8-imaging.html: the drawing's page text is 14px with normal line height (app inherited 16px/24px),
+   its page title is 22px/700 with no margin (app 28px/600/36px, margin 8px 0 16px from globals), its cards are blocks (globals made them
+   flex with a 12px gap), and its selects have an 8px radius, 8px 10px padding, the line border and normal weight. Control heights stay at
+   the AGENTS section 6 minimums (44px desktop, 48px phone). */
+.im.im{font-size:14px;line-height:normal}
+.im.im :global(.ph h1){font-size:22px;font-weight:700;line-height:normal;margin:0}
+.im.im :global(.card){display:block;gap:normal}
+.im.im :global(select){border-radius:8px;padding:8px 10px;font-weight:400;border:1px solid var(--line2,#CBD2D5)}
+/* Card titles 15.5px/700 (app 20px/600), pills 700 (app 600), filter tabs no flex gap (app 8px), buttons 8px 16px padding inline-flex (app 0 16px flex). */
+.im.im :global(.card>header h2){font-size:15.5px;font-weight:700;line-height:normal}
+.im.im :global(.pill){font-weight:700;display:inline-block}
+.im.im :global(.tabs button){gap:normal}
+.im.im :global(.b){display:inline-flex;padding-block:8px}

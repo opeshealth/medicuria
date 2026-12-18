@@ -55887,6 +55887,39 @@
    "reviewed": false
   },
   {
+   "key": "print.bound.confidentiality",
+   "en": "Confidential: protected medical information.",
+   "fr": "Confidentiel : informations médicales protégées.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.taxNumberLabel",
+   "en": "Tax number (NIU)",
+   "fr": "Numéro fiscal (NIU)",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.authorisationLabel",
+   "en": "Licence",
+   "fr": "Autorisation",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
    "key": "catalog.DOC-M18-01.titleFr",
    "en": "Patient portal visit summary",
    "fr": "Résumé de consultation du portail patient",

@@ -56,3 +56,6 @@
  .end .btn.btn{flex:0 1 auto}
 }
 @media(forced-colors:active){.pill{border:1px solid CanvasText}}
+/* Visual pass 19 Dec: drawn headers sit on one line ("Sent to" wrapped under its sort arrow at 1366); the waiting time and triaged time never wrap. */
+.page :global(table th){white-space:nowrap}
+.page :global(table td:nth-child(3)){white-space:nowrap}

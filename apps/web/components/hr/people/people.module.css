@@ -6,7 +6,20 @@
 .root *{box-shadow:none}
 .root :global(.cx-mark) svg{width:24px;height:24px}
 .root :global(.cx-empty) svg{width:34px;height:34px}
-.root :global(.cx-kpi)>span svg,.root :global(.tile) svg{width:22px;height:22px}
+.root :global(.cx-kpi)>span svg{width:22px;height:22px}
+/* Drawing 9 tile icon 24px, tile text line-height normal (measured 18 Dec: app 22px icon, 24px lines, tile 108px tall vs 93px). */
+.root :global(.tile) svg{width:24px;height:24px}
+.root :global(.tile),.root :global(.tile) *{line-height:normal}
+.root h1{font-weight:700}
+/* Drawing 9 .b: 8px 16px, 14px/20px (app 4px 12px, 13px/normal); search input square inside its framed box. */
+.root :global(.b){padding:8px 16px;font-size:14px;line-height:20px}
+.root :global(.cx-tb) td :global(.b){padding:4px 12px}
+.root :global(.cx-search) input{border-radius:0}
+/* Drawing 9 card title 17px/700/normal (app 600, 28px line); table cells 16px/24px (app 14px/20px). */
+.root :global(.cx-card) h2{font-weight:700;line-height:normal}
+.root :global(.cx-tb) td{font-size:16px;line-height:24px}
+/* Drawing 9 secondary .b border is --control-border #64748B (app navy). */
+.root :global(.b):not(:global(.button-primary)):not(:global(.p)):not(:global(.danger)){border-color:var(--control-border)}
 .root :global(.b) svg,.root :global(.ptabs) button svg,.root :global(.tbb) svg,.root :global(.cx-search) svg,.root :global(.nav) svg{width:18px;height:18px;flex:none}
 .root :global(.b),.root a:global(.b){min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
 .root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:32px}

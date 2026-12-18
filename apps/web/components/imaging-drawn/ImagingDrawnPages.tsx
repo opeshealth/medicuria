@@ -342,7 +342,6 @@ function Patients(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  return <ImagingShell>
   <Head variant="imaging" icon={Users} title={title} sub={sub}/>
-  <PatientExtras lang={lang}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
@@ -354,6 +353,8 @@ function Patients(){
      sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identities[id]?.age??"—","—",os.length,<GoButton key="o" row href={openHref(os[0])} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
+  {/* Drawing order: the patient list first; the per-patient cards follow it (visual pass 19 Dec). */}
+  <PatientExtras lang={lang}/>
  </ImagingShell>;
 }
 
@@ -416,7 +417,8 @@ function DoseLogPage(){
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const shown=all.filter(r=>test(r)&&(!n||[r.accessionNumber,r.procedureDisplay,nameOf(r.patientId)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
- const cols=[t.order,t.patient,t.exam,t.date,t.doseLabel,t.contrastAgentWord,t.orderedBy,t.action];
+ // Drawing columns (8-imaging INTEGRATION): Order · Patient · Examination · Dose · By · Action. The date sits under the order and the contrast under the dose.
+ const cols=[t.order,t.patient,t.exam,t.doseLabel,t.orderedBy,t.action];
  const printLines=doseLines(shown,nameOf,lang,t);
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["radiation-dose-log"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le registre des doses":"Print dose register"} title={lang==="fr"?"Registre des doses":"Dose register"} head={[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord]} lines={printLines}/>}/>
@@ -428,7 +430,7 @@ function DoseLogPage(){
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.acquisitionId??r.requestId,cells:[
       <span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{when(r.performedAt)}</small></span>,
       <span key="p"><b>{nameOf(r.patientId)}</b><small className={css.sub}>{recordNumber(r.patientId)}</small></span>,r.procedureDisplay,
-      when(r.performedAt),doseText(r,lang),contrastText(r,lang),staffName(staff,r.performedBy,lang),
+      <span key="d">{doseText(r,lang)}<small className={css.sub}>{contrastText(r,lang)}</small></span>,staffName(staff,r.performedBy,lang),
       <GoButton key="a" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
@@ -448,7 +450,8 @@ function RepeatRejectPage(){
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const shown=all.filter(r=>test(r)&&(!n||[r.accessionNumber,r.procedureDisplay,stateLabel(r.reasonCode,lang),nameOf(r.patientId)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
- const cols=[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy,t.action];
+ // Drawing columns: Entry · Order · Modality · Reason · By · Action. The entry is dated; the rejected count sits under the reason.
+ const cols=[lang==="fr"?"Entrée":"Entry",t.order,t.modalityLabel,t.reasonLabel,t.orderedBy,t.action];
  const printLines=shown.map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}));
  const chosen=selReq||acquired?.[0]?.requestId||"";
  return <ImagingShell>
@@ -460,7 +463,7 @@ function RepeatRejectPage(){
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.repeatId,cells:[
       when(r.recordedAt),<span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{nameOf(r.patientId)}</small></span>,MODALITY[lang][modOf(r.modalityCode)],
-      stateLabel(r.reasonCode,lang),r.rejectedCount,staffName(staff,r.recordedBy,lang),
+      <span key="r">{stateLabel(r.reasonCode,lang)}<small className={css.sub}>{t.countLabel}: {r.rejectedCount}</small></span>,staffName(staff,r.recordedBy,lang),
       <GoButton key="a" row href={recordPath("imagingRequest",r.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
@@ -965,8 +968,6 @@ function Registers(){
  const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
  return <ImagingShell>
   <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
-  <RegisterExtras lang={lang}/>
-  <ChartExtras lang={lang} orders={orders} repeats={lists.repeats??null} screening={lists.screening??null} dose={lists.dose??null}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
@@ -980,6 +981,9 @@ function Registers(){
     :<Table caption={kindName} cols={doc.head} rows={shownRows.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.key,cells:r.cells}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shownRows.length} shown={shownRows.length?[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shownRows.length)]:[0,0]} onPage={setPg}/>
   </div>
+  {/* Drawing order: the register list first, then the extra cards (visual pass 19 Dec). */}
+  <RegisterExtras lang={lang}/>
+  <ChartExtras lang={lang} orders={orders} repeats={lists.repeats??null} screening={lists.screening??null} dose={lists.dose??null}/>
  </ImagingShell>;
 }
 
@@ -1120,7 +1124,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","To verify","Verified","Released"];
  return <div className={seal.on?glassClass:undefined} style={seal.style}><ImagingShell><div data-imaging-home={role}>
   <div className={css.homeTop}>
-   <div className={css.welcome}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</span></div>
+   <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={t.nothingForYou}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <Link className={cx("button-secondary",css.big)} href={imagingHref("registers")}><Search aria-hidden="true"/>{t.find}</Link>

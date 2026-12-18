@@ -22,3 +22,12 @@
 .root .settingsGrid{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:12px;align-items:start}
 @media(max-width:767px){.root .settingsGrid{grid-template-columns:minmax(0,1fr)}.root .settingsRow{grid-template-columns:minmax(0,1fr)}.root .settingsVal{text-align:start}}
 .root .noscroll{overflow-x:visible}
+/* Visual pass 19 Dec, measured against 19-health-programmes.html at 1366 and 375 (drawing vs app):
+   page title weight 700 vs 600; search icon 15px vs 23px (input started at x+7); search input radius 0 vs 6px; count line 16px vs 24px tall;
+   sort select 13.33px vs 12.5px text; button icons 18px (the drawing's .b i) vs 20px. */
+.root h1{font-weight:700}
+.root :global(.cx-search) svg{width:15px;height:15px;flex:none}
+.root :global(.cx-search) input{border-radius:0}
+.root :global(.cx-count){line-height:normal}
+.root :global(.fsel) select{font-size:13.333px}
+.root :global(.b) svg{width:18px;height:18px;flex:none}

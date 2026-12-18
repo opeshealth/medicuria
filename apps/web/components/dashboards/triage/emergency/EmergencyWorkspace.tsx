@@ -6,6 +6,7 @@
  * profile; `?role=` previews another job. Real data: the M03 queue, M29 status and casualties, statistics figures, M22 stock requests, the M37 inbox.
  * Everything else the drawing shows is drawn in full with a "Not connected" line and disabled actions (see docs/drawings/contracts-needed/10-emergency.yaml).
  */
+import ems from "./emergency.module.css";
 import {ShieldAlert,WifiOff} from "lucide-react";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Btn,Dw,DwCtx,Head,NotConnected,useAddress} from "../../dw/dw";
@@ -79,7 +80,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   default:body=<HelpView/>;
  }
  const ctx=useMemo(()=>({L,doc:(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);}}),[L,sheet]);
- return <>
+ return <div className={ems.ws}>
   <Dw n="10" home={view==="home"&&!caseId} attrs={{"data-emergency-workspace":"","data-view":view,lang:L}}>
    <DwCtx.Provider value={ctx}><EdProvider value={value}>
     {(!profile||askedRole)&&<label className="fsel" style={{marginBottom:8}}>{L==="fr"?"Écrans du poste":"Screens of the job"}
@@ -90,5 +91,5 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}
    </EdProvider></DwCtx.Provider>
   </Dw>
-  {sheet.sheet(docTitle,docNode)}</>;
+  {sheet.sheet(docTitle,docNode)}</div>;
 }

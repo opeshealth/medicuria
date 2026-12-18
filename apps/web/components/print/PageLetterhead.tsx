@@ -1,0 +1,23 @@
+"use client";
+import {useEffect,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {PrintFooter,PrintLetterhead,usePrintLetterhead} from "./Letterhead";
+
+/**
+ * Drawing 0 (0-letterhead.html) on every page printed with the browser's own print (window.print()) that does not build its own paper.
+ * Hidden on screen. In print it puts the hospital letterhead above the page and the footer below it, unless the page already holds a
+ * lettered document (.mc-lh-paper), so no document gets two letterheads. Identity comes from the hospital profile; nothing is invented.
+ */
+const CSS="@media screen{.mc-auto-lh{display:none!important}}@media print{.mc-auto-lh{display:block}body:has(.mc-lh-paper) .mc-auto-lh,body:has([data-m28-print]) .mc-auto-lh{display:none!important}.mc-auto-lh-foot{margin-top:18px;break-inside:avoid}}";
+
+/** part "head" goes before the page content, "foot" after it. */
+export function PageLetterhead({part}:{part:"head"|"foot"}){
+ const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
+ const model=usePrintLetterhead(l);
+ const [at,setAt]=useState<string|null>(null);
+ useEffect(()=>{const on=()=>setAt(new Date().toISOString());window.addEventListener("beforeprint",on);return()=>window.removeEventListener("beforeprint",on);},[]);
+ return part==="head"?<>
+  <style data-page-letterhead="">{CSS}</style>
+  <div className="mc-auto-lh mc-lh" aria-hidden="true" data-print-letterhead="head"><PrintLetterhead model={model} lang={l}/></div>
+ </>:<div className="mc-auto-lh mc-auto-lh-foot mc-lh" aria-hidden="true" data-print-letterhead="foot"><PrintFooter model={model} lang={l} printedAt={at}/></div>;
+}

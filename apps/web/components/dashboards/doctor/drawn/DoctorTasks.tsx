@@ -132,7 +132,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
    {key:"waiting",icon:Send,label:t.waitingFor,value:readyGiven?givenOpen.length:null,why:t.whatMine,onSelect:()=>pick("assigned"),selected:tab==="assigned"&&!urgentOnly},
    {key:"done",icon:CircleCheck,label:t.completed,value:ready&&readyGiven?completed.length:null,why:t.what,onSelect:()=>pick("completed"),selected:tab==="completed"&&!urgentOnly}]}/>
   <Tabs idPrefix="tk" label={t.tabs} active={tab} onChange={pick} tabs={[
-   {key:"mine",label:t.mine,icon:ListChecks,count:ready?myOpen.length:null},{key:"missed",label:t.missed,icon:ListChecks,tone:"amber",count:ready&&readyGiven?missed.length:null},
+   {key:"mine",label:t.mine,icon:ListChecks,count:ready?myOpen.length:null},{key:"missed",label:t.missed,icon:ListChecks,count:ready&&readyGiven?missed.length:null},
    {key:"assigned",label:t.assigned,icon:ListChecks,count:readyGiven?givenOpen.length:null},{key:"completed",label:t.completed,icon:ListChecks,count:ready&&readyGiven?completed.length:null}]}/>
   <Panel idPrefix="tk" active={tab}>
    <Unread phase={phase} lang={lang} what={tab==="assigned"?t.whatMine:t.what}/>

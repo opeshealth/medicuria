@@ -17,6 +17,10 @@ export {css,drawnOverrides} from "./dw-classes";
 export type Row=Record<string,unknown>;
 export type Lang="en"|"fr";
 export const s=(v:unknown)=>v==null?"":String(v);
+/** A quantity as people write it: 10.0000 from the service reads 10. */
+export const qty=(v:unknown)=>{const x=Number(v);return v!=null&&v!==""&&Number.isFinite(x)?String(+x.toFixed(3)):s(v);};
+/** A date as the drawing writes an expiry: MM/YYYY (2028-12-31 reads 12/2028). */
+export const monthYear=(v:unknown)=>{const m=/^(\d{4})-(\d{2})/.exec(s(v));return m?`${m[2]}/${m[1]}`:s(v)||"—";};
 export const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 
 /** Words: English and French side by side. */

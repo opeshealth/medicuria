@@ -1,0 +1,13 @@
+/* Visual pass 19 Dec: only what the measured demo differed from 12-director.html by (drawing vs app), inside the .dw-12 sheet.
+   h1 28px/700 (app 600); card h2 17px/700, line-height normal (app 600/28px); list cells 16px/24px (app 14px/20px);
+   buttons 8px 16px, 14px/20px, gap 8px (app 4px 12px, 13px/normal, 6px), row buttons take the cell size; secondary border slate #64748B (app navy);
+   text line-height normal (app 24px). AGENTS section 6: controls at least 44px on desktop and 48px on a phone. */
+.page{display:contents;line-height:normal}
+.page h1{font-weight:700}
+.page h2{font-weight:700;line-height:normal}
+.page :global(table.list-rows) td{font-size:var(--type-body);line-height:var(--lh-body)}
+.page :global(.b){padding:8px 16px;font-size:14px;line-height:20px;gap:8px;min-height:44px}
+.page :global(.cx-tb) td :global(.b){font-size:inherit}
+.page :global(.button-secondary.b){border-color:var(--control-border)}
+.page :global(.cx-search) input{min-height:44px}
+@media(max-width:900px){.page :global(.b),.page :global(.cx-search) input{min-height:48px}}

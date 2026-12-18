@@ -116,3 +116,9 @@
 .pick select{width:100%;height:44px;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;background:var(--surface);font:inherit;font-size:13px}
 .pick p{color:var(--muted);font-size:12px;margin:4px 0 0}
 @media(max-width:767px),(pointer:coarse){.pick select{height:48px;font-size:16px}}
+
+/* Visual pass 18 Dec (measured against 6-laboratory.html at 1366): page heading 22px/700 var(--text) (app had 600 in brand blue);
+   rows keep the drawing's normal line height (app inherited 24px, so a two-line row grew from 54px to 94px). */
+.host:global(.dw-6) :global(.page) h2{font-weight:700;color:var(--text)}
+.host:global(.dw-6) :global(.page) h3{color:var(--text)}
+.host:global(.dw-6) :global(.row),.host:global(.dw-6) :global(.row) :is(b,small,span){line-height:normal}

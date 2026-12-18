@@ -46,8 +46,8 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
  const w=(x:string)=>w14(l,x);
  const off=l==="fr"?"Non connecté : aucun service n'enregistre encore les relèves.":"Not connected: no service stores ward handovers yet.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
-  <button type="button" className="b p" disabled aria-disabled="true" title={off}><Check aria-hidden="true"/>{w("Accept")}</button>
-  <button type="button" className="b s" disabled aria-disabled="true" title={off}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
+  <button type="button" className="button-primary b" disabled aria-disabled="true" title={off}><Check aria-hidden="true"/>{w("Accept")}</button>
+  <button type="button" className="button-secondary b" disabled aria-disabled="true" title={off}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
   <p className="fnote">{w("Another person accepts.")}</p>
   <h3>{w("Message")}</h3><Empty>{off}</Empty>
   <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={[]}/>

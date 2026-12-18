@@ -52,12 +52,13 @@ export function NotConnected({lang,text,why}:{lang:Lang;text:string;why?:string}
  return <div className={css.nc} role="note"><TriangleAlert aria-hidden="true"/><div><b>{t.notConnected}</b><span>{text}</span>{why&&<span>{t.notConnectedWhy}{why}</span>}</div></div>;
 }
 /** A list that could not be read says so in words; it is never shown as empty. */
-export function PhaseMessage({phase,lang,onRetry}:{phase:Exclude<Phase,"ready"|"none">;lang:Lang;onRetry?:()=>void}){
+export function PhaseMessage({phase,lang,onRetry,bare}:{phase:Exclude<Phase,"ready"|"none">;lang:Lang;onRetry?:()=>void;bare?:boolean}){
  const t=TEXT[lang];
  const m=phase==="loading"?[Loader,t.loading,""]:phase==="offline"?[WifiOff,t.offline,t.offlineNote]:phase==="signin"?[LogIn,t.signedOut,t.signedOutNote]:phase==="forbidden"?[Ban,t.denied,t.deniedNote]:phase==="off"?[Lock,t.denied,lang==="fr"?"Cette rubrique n’est pas activée pour cet hôpital.":"This area is not switched on for this hospital."]:[CircleAlert,t.failed,t.failedNote];
  const Icon=m[0] as typeof Loader;
- return <div className="cx-card"><div className={css.state} role={phase==="loading"?"status":"alert"}><Icon aria-hidden="true"/><b>{m[1] as string}</b>{m[2]&&<span>{m[2] as string}</span>}
-  {onRetry&&phase!=="loading"&&phase!=="signin"&&phase!=="forbidden"&&phase!=="off"&&<button type="button" className="button-secondary b" onClick={onRetry}><Ico name="refresh"/><span>{t.retry}</span></button>}</div></div>;
+ const inner=<div className={css.state} role={phase==="loading"?"status":"alert"}><Icon aria-hidden="true"/><b>{m[1] as string}</b>{m[2]&&<span>{m[2] as string}</span>}
+  {onRetry&&phase!=="loading"&&phase!=="signin"&&phase!=="forbidden"&&phase!=="off"&&<button type="button" className="button-secondary b" onClick={onRetry}><Ico name="refresh"/><span>{t.retry}</span></button>}</div>;
+ return bare?inner:<div className="cx-card">{inner}</div>;
 }
 
 /** The drawing's dialog (#veil > #box): focus goes in, Tab stays inside, Escape and the shaded area close it, focus returns to the button that opened it. */

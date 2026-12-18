@@ -12,7 +12,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X} from "lucide-react";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
 import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -315,7 +315,15 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  };
 
  const workstationTitle=surgeryModule.screens.find(task=>task.id===screen)?.[locale]??surgeryModule[locale];
- const pageHead=<Head variant="stock" icon={Scissors} title={workstationTitle} actions={<OutsideShell><label className="fsel"><span>{t.lang}</span>
+ // Page heads as drawn (13-theatre.html head(...) calls): title, icon and one-line subtitle per screen; screens the drawing has no page for keep their M14 title.
+ const drawnHead=({
+  "M14-S01":{icon:Calendar,en:["Theatre schedule","By room and time. Emergencies first."],fr:["Programme opératoire","Par salle et heure."]},
+  "M14-S02":{icon:CalendarPlus,en:["Book a procedure","Procedure, side, surgeon, room, time and priority."],fr:["Programmer un acte","Acte, côté, chirurgien, salle, heure et priorité."]},
+  "M14-S03":{icon:ClipboardCheck,en:["Readiness before theatre","Identity, consent, assessment, tests, fasting and sterile set."],fr:["Préparation avant le bloc","Identité, consentement, évaluation, examens, jeûne, boîte."]},
+  "M14-S04":{icon:ChartLine,en:["Anaesthesia chart","Readings every few minutes, drawn as a chart."],fr:["Feuille d’anesthésie","Constantes en courbes."]},
+  "M14-S06":{icon:Bed,en:["Recovery and handover","Observe, score, then hand over to a named person who accepts."],fr:["Réveil et transmission","Surveiller, puis transmettre à une personne qui accepte."]},
+ } as Record<string,{icon:typeof Scissors;en:[string,string];fr:[string,string]}>)[screen];
+ const pageHead=<Head variant="stock" icon={drawnHead?.icon??Scissors} title={drawnHead?drawnHead[locale][0]:workstationTitle} sub={drawnHead?.[locale][1]} actions={<OutsideShell><label className="fsel"><span>{t.lang}</span>
   <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>}/>;
  const stateFrame=(children:ReactNode)=><section lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}><TheatreShell><span id="m14-h" className="visually-hidden" data-screen-id={screen}>{workstationTitle}</span>{pageHead}{children}</TheatreShell></section>;
  if(phase==="loading")return stateFrame(<StateMessage kind="loading" message={t.loading}/>);

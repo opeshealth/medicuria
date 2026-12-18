@@ -37,3 +37,11 @@
 .glass :global(.cx-card),.glass :global(.cx-kpi){background-color:rgba(255,255,255,.55)}
 @media print{.glass::before{display:none}}
 .root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
+
+/* Drawing 21 only, visual pass 19 Dec (measured against 21-records-corrections.html at 1366): page text 14px with line-height normal
+   (app inherited 24px), title weight 700 (app 600), search icon 14px (app 22x24), sort select 13.33px (app 12.5px), and the drawing's
+   main pads 18px 22px against the shell's 8px 16px 21px, so the drawn page sits 10px lower and 6px further from the right edge. */
+:global(.dw-21).root{font-size:14px;line-height:normal}
+:global(.dw-21).root h1{font-weight:700}
+:global(.dw-21).root :global(.cx-search) svg{width:14px;height:14px;flex:none}
+:global(.dw-21).root :global(.fsel) select{font-size:13.33px}

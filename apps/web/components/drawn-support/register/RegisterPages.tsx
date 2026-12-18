@@ -9,6 +9,7 @@ import {useState} from "react";
 import {Bell,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
+import {shellClass} from "../../drawn-work/DrawnWork";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {usePreview} from "../DualPreview";
 import css from "../support.module.css";
@@ -21,8 +22,10 @@ import type {RegScreen,RegSpec} from "./types";
 import type {Lang} from "../support-text";
 
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
-const Wrap=({dw,children}:{dw:16|17;children:React.ReactNode})=>dw===16?<Dw16>{children}</Dw16>:<Dw17>{children}</Dw17>;
-const Head=({icon,title,sub}:{icon:string;title:string;sub:string})=>{const I=iconOf(icon);return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div></div>;};
+const Wrap=({dw,children}:{dw:16|17;children:React.ReactNode})=>dw===16?<Dw16 className={shellClass}>{children}</Dw16>:<Dw17>{children}</Dw17>;
+// The drawings set page headings at weight 700; the app's base h1 uses the lighter title weight.
+const H1={fontWeight:700} as const;
+const Head=({icon,title,sub}:{icon:string;title:string;sub:string})=>{const I=iconOf(icon);return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1 style={H1}>{title}</h1><p>{sub}</p></div></div></div>;};
 const screensOf=(spec:RegSpec,area:Area)=>REPORT_SCOPE[area].map(id=>spec.screens.find(s=>s.id===id)).filter((s):s is RegScreen=>!!s);
 
 function ReportCard({spec,screen,lang}:{spec:RegSpec;screen:RegScreen;lang:Lang}){
@@ -87,7 +90,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
 export function RegisterNotifications({area,workingSettings}:{area:Area;workingSettings?:string}){
  const lang=useLang(),r=R[lang],dw=AREA_DW[area];
  return <Wrap dw={dw}><div data-register-page="notifications">
-  <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Bell aria-hidden="true"/></span><div><h1>{r.notifications}</h1><p>{r.notificationsSub}</p></div></div>
+  <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Bell aria-hidden="true"/></span><div><h1 style={H1}>{r.notifications}</h1><p>{r.notificationsSub}</p></div></div>
    <div className="cx-acts">{workingSettings?<Link className="button-secondary b" href={workingSettings}><Settings aria-hidden="true"/><span>{r.settings}</span></Link>:<button type="button" className="button-secondary b" disabled><Settings aria-hidden="true"/><span>{r.settings}</span></button>}
     <button type="button" className="button-secondary b" disabled><CheckCheck aria-hidden="true"/><span>{r.markAllRead}</span></button></div></div>
   <p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}:</b> {r.notifOff}</p>

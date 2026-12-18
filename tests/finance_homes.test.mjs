@@ -59,7 +59,7 @@ test("cashier home: the drawn blocks in order, one primary action, and the only 
  const nav=html.slice(html.indexOf("data-home-actions"),html.indexOf("</nav>"));assert.equal((nav.match(/data-primary="true"/g)||[]).length,1);
  assert.match(html,/To collect, by category/);assert.match(html,/18,000\sFCFA/);assert.match(html,/5,000\sFCFA/);assert.match(html,/Take payment/);
  assert.match(html,/Your shift is closed/,"no open shift of mine is an alert");
- assert.match(html,/Not available yet: the list of unpaid bills does not say which service/,"no category in the read: said, not invented");
+ assert.match(html,/The unpaid bills do not say which service they are for/,"no category in the read: said, not invented");
  assert.match(html,/list-rows/);
 });
 test("cashier home: a failed or refused read is said, never shown as zero",()=>{
@@ -73,8 +73,8 @@ test("cashier home in French",()=>{
  assert.doesNotMatch(html,/Take next payment|Quick actions|Latest receipts/);
 });
 // Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
-test("cashier home: the six drawn quick actions, Print a report last, opening the drawn Reports page",()=>{
- for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Cover & permission","Print a report"]],["fr",["Encaisser un paiement","Ma session de caisse","Réimprimer ou rembourser","Vérifier un prix","Couverture et accord","Imprimer un rapport"]]]){
+test("cashier home: the drawn quick actions the cashier may use (five: Cover & permission is not in the cashier menu, W4 18 Dec), Print a report last, opening the drawn Reports page",()=>{
+ for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Print a report"]],["fr",["Encaisser un paiement","Ma session de caisse","Réimprimer ou rembourser","Vérifier un prix","Imprimer un rapport"]]]){
   const html=cashier(base,lang),start=html.indexOf('data-finance-card="quick"'),quick=html.slice(start,html.indexOf("</ul>",start));
   assert.deepEqual([...quick.matchAll(/<span>([^<]*)<\/span><\/a>/g)].map(m=>m[1].replaceAll("&amp;","&")),words,lang);
   assert.match(quick,/<a[^>]*href="\/workforce\/billing\/billing-account\?tab=reports"[^>]*>[\s\S]*?<span>(?:Print a report|Imprimer un rapport)<\/span><\/a><\/li>$/);
@@ -192,7 +192,7 @@ test("drawn billing screens: drawn classes sit alongside the existing ones, toke
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|gradient|box-shadow/);
  const read=f=>readFileSync(path.join(b,f),"utf8");
  for(const f of ["ExpensesReconciliationScreen.tsx","PatientFoliosScreen.tsx","ApprovalsScreen.tsx","PrintPreview.tsx","ConsultationFeeQueue.tsx","Screens.tsx"])
-  assert.match(read(f),/import drawn from "\.\/drawn\.module\.css";/,f);
+  assert.match(read(f),/import drawn from "\.\/drawn(\.module\.css|-classes)";/,f);
  // the journal fix stays: journal lines are read through the shared helper
  assert.match(read("ExpensesReconciliationScreen.tsx"),/journalItems, netOnAccount, toJournalEntry/);
  // Expenses and Bank reconciliation are separate drawn pages: no sub-view strip; the forms open from the drawn "New bill" and "New" buttons
