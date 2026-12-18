@@ -88,7 +88,7 @@ async function readPreferenceCases(browser, page) {
   }});
   try {
     const oldPage = await legacy.newPage();
-    await oldPage.goto(new URL("/workforce/clinical/G-S01", origin).href);
+    await oldPage.goto(new URL("/workforce/workspace/sign-in", origin).href);
     await oldPage.waitForFunction(() => document.documentElement.lang === "fr");
     const markup = await (await oldPage.reload()).text();
     const migrated = await oldPage.evaluate(html => {

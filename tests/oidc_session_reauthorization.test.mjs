@@ -61,7 +61,7 @@ function sessionDb(){
  }};
  return createPostgresStaffSessionStore(client,{env,now:()=>now});
 }
-const req=ref=>new Request("https://staff.medicuria.org/workforce/clinical/G-S03",
+const req=ref=>new Request("https://staff.medicuria.org/workforce/workspace/facility-role-and-shift-selection",
  {headers:{Cookie:STAFF_TICKET_COOKIE+"="+ref}});
 const call=(ref,store,fx)=>reauthorizeClinicalStaffRequest(req(ref),{
  sessionStore:store,nowMs:now,introspectionConfig,workforceConfig,fetcher:fx

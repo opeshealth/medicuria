@@ -22,7 +22,7 @@ async function run() {
         const writes = [];
         page.on("request", request => { if (new URL(request.url()).origin === origin.origin && request.method() === "POST") writes.push(new URL(request.url()).pathname); });
         for (const screen of screens) {
-          assert.equal(screen.route, "/workforce/clinical/" + screen.id);
+          assert.doesNotMatch(screen.route, /^\/workforce\/clinical\//, screen.id + " has a plain-word address");
           const response = await page.goto(origin.origin + screen.legacyRoute + "?lang=" + language);
           assert.equal(response.status(), 200, screen.id);
           const hop = response.request().redirectedFrom();
@@ -47,7 +47,7 @@ async function run() {
         }
         const episode = "17200000-0000-4000-8000-000000000001";
         await page.goto(origin.origin + "/workforce/specialties/M17-S03?episode=" + episode + "&lang=" + language);
-        await page.waitForURL(origin.origin + "/workforce/clinical/M17-S03?lang=" + language);
+        await page.waitForURL(origin.origin + "/workforce/specialties/specialty-longitudinal-overview?lang=" + language);
         for (const path of api) {
           const {status, error} = await page.evaluate(async path => {
             const result = await fetch(path, {cache: "no-store"});
@@ -55,7 +55,7 @@ async function run() {
           }, path);
           assert.ok([401, 403, 503].includes(status) && typeof error === "string", path + " must refuse the unsigned request");
         }
-        await page.goto(origin.origin + "/workforce/clinical/G-S07");
+        await page.goto(origin.origin + "/workforce/workspace/session-locked");
         await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);

@@ -138,7 +138,7 @@ async function encounterFromM04(page, lang) {
   const patient = sql("privacy_synthetic_test", "SELECT subject_ref FROM medicuria_privacy.authority_evidence LIMIT 1");
   if (!patient) throw new Blocked("no seeded synthetic patient");
   await signIn(page, "wardclerk");
-  await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/admissions/encounter-worklist", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
   await page.locator("[data-open-new-visit]").click();
   await page.locator("#wl-patient").selectOption(patient);
@@ -152,7 +152,7 @@ async function encounterFromM04(page, lang) {
     (await fetch("/api/beds/proxy/encounter-worklist-patient/" + patientId, {cache: "no-store"})).status, patient);
   if (denied !== 403) throw new Error("ward manager without encounter.worklist received HTTP " + denied);
   await signIn(page, "chartclinician");
-  await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/admissions/encounter-worklist", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
   await page.locator(`tr[data-worklist-encounter="${encounter}"]`).getByRole("link").click();
   const overview = page.locator('main[data-real-screen-id="M04-S02"]');
@@ -230,7 +230,7 @@ async function journey(page, lang, ctx) {
 }
 // 3b. Note review -> diagnoses for the same encounter (M05-S04 -> M05-S03): context carried, and the diagnosis read answered by the server.
 async function toDiagnoses(page, lang, ctx) {
-  await page.goto(WEB + "/workforce/clinical/M05-S04", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/clinical-notes/note-signing-review", { waitUntil: "domcontentloaded" });
   const s04 = page.locator('main[data-real-screen-id="M05-S04"]');
   await selectNote(s04, ctx);
   await s04.getByRole("button", { name: /^(Load authorized record|Charger le dossier autorisé)$/ }).click();
@@ -268,7 +268,7 @@ async function requireNoteDenials(browser, lang, ctx, persona, allowedStatuses) 
   try {
     const page = await session.newPage();
     await signIn(page, persona);
-    await page.goto(WEB + "/workforce/clinical/M05-S04");
+    await page.goto(WEB + "/workforce/clinical-notes/note-signing-review");
     await shellLang(page, lang);
     if (persona === "wardclerk") {
       const worklist = await page.evaluate(async patient => {
@@ -293,7 +293,7 @@ async function requireNoteDenials(browser, lang, ctx, persona, allowedStatuses) 
 }
 async function refusals(browser, lang, ctx) {
   if (!ctx.note) throw new Blocked("no saved note for the access checks");
-  const route = WEB + "/workforce/clinical/M05-S04";
+  const route = WEB + "/workforce/clinical-notes/note-signing-review";
   await requireNoteDenials(browser, lang, ctx, "procurement", [401]);
   await requireNoteDenials(browser, lang, ctx, "wardclerk", [403, 404]);
   const authorized = await browser.newContext({ignoreHTTPSErrors: true});

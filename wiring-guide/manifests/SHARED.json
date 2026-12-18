@@ -58,7 +58,7 @@
     },
     {
       "id": "G-S02",
-      "route": "/workforce/workspace/mfa-and-account-recovery",
+      "route": "/workforce/workspace/forgot-pin",
       "name": "MFA and account recovery",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "G-S07",
-      "route": "/workforce/workspace/session-lock-and-reauthentication",
+      "route": "/workforce/workspace/session-locked",
       "name": "Session lock and reauthentication",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

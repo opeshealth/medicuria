@@ -26,7 +26,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function ready(){
  for(let attempt=0;attempt<120;attempt++){
   if(server.exitCode!==null)throw Error(`Next.js exited before becoming ready (${server.exitCode})`);
-  try{const response=await fetch(origin+"/workforce/clinical/G-S01");if(response.ok)return;}catch{}
+  try{const response=await fetch(origin+"/workforce/workspace/sign-in");if(response.ok)return;}catch{}
   await wait(500);
  }
  throw Error("Next.js did not become ready");
@@ -75,7 +75,7 @@ try{
     await taskNav.locator("summary").click();
     scenarios.push({id,language,width,overflow,passed:true});
    }
-   await page.goto(origin+"/workforce/clinical/G-S01",{waitUntil:"domcontentloaded"});
+   await page.goto(origin+"/workforce/workspace/sign-in",{waitUntil:"domcontentloaded"});
    const sharedPage=page.locator("main.ops001-page");
    const nextLanguage=language==="en"?"fr":"en";
    await sharedPage.getByRole("button",{name:nextLanguage.toUpperCase(),exact:true}).click();
@@ -117,7 +117,7 @@ try{
  }
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  const page=await context.newPage();
- await page.goto(origin+"/workforce/clinical/G-S04",{waitUntil:"domcontentloaded"});
+ await page.goto(origin+"/workforce/workspace/role-home-and-task-hub",{waitUntil:"domcontentloaded"});
  await page.evaluate(()=>{document.documentElement.style.fontSize="200%";});
  await page.locator("details.ops001-task-nav summary").click();
  const scaledOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);

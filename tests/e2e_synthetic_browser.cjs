@@ -395,7 +395,7 @@ async function M06(page, lang) {
 async function M21(page, lang) {
   await signIn(page, "procurement");
   const title = `SYNTHETIC-E2E requisition ${lang} ${uniq}`;
-  await page.goto(WEB + "/workforce/clinical/M21-S02", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/procurement/requisition-editor", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1200);
   // The operations workbench takes its language from the browser locale (fr-FR context) or its own switch; verify rather than assume.
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });

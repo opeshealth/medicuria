@@ -125,7 +125,7 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
  // Outside the shell there is no other owner, so the controls stay.
  const page=await browser.newPage();page.on("pageerror",error=>errors.push(error.message));
  await page.route("https://fixture.invalid/**",route=>route.fulfill(new URL(route.request().url()).pathname.startsWith("/workforce/")?{contentType:"text/html",body:'<!doctype html><html lang="en"><body><div id="root"></div></body></html>'}:{status:403,contentType:"application/json",body:'{"error":"synthetic_not_authorized"}'}));
- await page.goto("https://fixture.invalid/workforce/clinical/M21-S02?standalone");await page.addScriptTag({content:bundle});
+ await page.goto("https://fixture.invalid/workforce/procurement/requisition-editor?standalone");await page.addScriptTag({content:bundle});
  await page.locator(".ops-lang-switch").first().waitFor({timeout:8000});
  check(await page.getByRole("button",{name:"Sign out"}).count()===1,"a page without the shell lost its sign-out");
  assert.deepEqual(errors,[]);

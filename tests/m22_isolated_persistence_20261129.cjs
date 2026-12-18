@@ -35,7 +35,7 @@ const bounded = (promise, label) => { let timer; return Promise.race([promise, n
         await account.click();
         await page.waitForURL(url => url.pathname.startsWith('/workforce'));
         pass('normal existing storesclerk authorization-code sign-in');
-        await page.goto(origin + '/workforce/clinical/M22-S01?lang=en');
+        await page.goto(origin + '/workforce/stores/stores-inventory?lang=en');
         const form = page.locator('form:has(input[name="title"])');
         await form.waitFor();
         const title = 'SYNTHETIC-ISOLATED-STATIONERY-RETRY-' + crypto.randomUUID();
@@ -116,8 +116,8 @@ const bounded = (promise, label) => { let timer; return Promise.race([promise, n
             pass('ordinary visible stationery save accepted QUARANTINED version1');
         }
         await page.getByRole('heading', { name: title, exact: true }).waitFor();
-        await page.goto(origin + '/workforce/clinical/M22-S04?lang=en');
-        await page.goto(origin + '/workforce/clinical/M22-S01?lang=en');
+        await page.goto(origin + '/workforce/stores/stock-transfer-and-return?lang=en');
+        await page.goto(origin + '/workforce/stores/stores-inventory?lang=en');
         await page.getByRole('button').filter({ hasText: title }).first().click();
         await page.getByRole('heading', { name: title, exact: true }).waitFor();
         pass('leave and return preserves saved record');

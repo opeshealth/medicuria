@@ -8,7 +8,7 @@ await withIntakeBrowser(async({browser,origin})=>{
     await context.addInitScript(language=>window.localStorage.setItem("synq_lang",language),lang);
     const page=await context.newPage();page.setDefaultTimeout(7000);
     const errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
-    await page.goto(origin+"/workforce/clinical/M03-S01");
+    await page.goto(origin+"/workforce/triage/triage-queue");
     // The queue no longer carries its own link to emergency intake: the sidebar is the one place for it (32b074062). The queue must
     // not offer a second one, and the test opens the intake page at its own address.
     await page.getByRole("heading").first().waitFor();

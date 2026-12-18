@@ -137,7 +137,7 @@ async function expiry(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, NAV_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "networkidle" });
+    await page.goto(WEB + "/workforce/admissions/encounter-worklist", { waitUntil: "networkidle" });
     await ctx.clearCookies();
     const read = page.waitForResponse(r => new URL(r.url()).pathname.startsWith("/api/beds/proxy/encounter-worklist"), { timeout: 20000 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -153,17 +153,17 @@ async function worklistToRecord(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, NAV_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "networkidle" });
+    await page.goto(WEB + "/workforce/admissions/encounter-worklist", { waitUntil: "networkidle" });
     const row = page.locator("[data-worklist-encounter]").first();
     if (!(await row.count())) throw new Blocked("no encounter on the M04-S01 worklist in this synthetic run");
     const encounter = await row.getAttribute("data-worklist-encounter");
-    await Promise.all([page.waitForURL(u => u.pathname === "/workforce/clinical/M04-S02", { timeout: 15000 }), row.locator('a[href="/workforce/clinical/M04-S02"]').click()]);
+    await Promise.all([page.waitForURL(u => u.pathname === "/workforce/admissions/encounter-overview", { timeout: 15000 }), row.locator('a[href="/workforce/admissions/encounter-overview"]').click()]);
     await realTask(page, "M04-S02");
     const carried = await page.locator(`input[value="${encounter}"]`).count();
     if (!carried) throw new Broken("encounter context did not carry from the M04-S01 row into M04-S02");
     if (page.url().includes(encounter)) throw new Broken("encounter identifier placed in the URL");
     await page.goBack({ waitUntil: "domcontentloaded" });
-    if (new URL(page.url()).pathname !== "/workforce/clinical/M04-S01") throw new Broken("Back from the record did not return to the worklist");
+    if (new URL(page.url()).pathname !== "/workforce/admissions/encounter-worklist") throw new Broken("Back from the record did not return to the worklist");
     await realTask(page, "M04-S01");
     return "row -> M04-S02 with context, no identifier in URL, Back to worklist";
   } finally { await ctx.close(); }
