@@ -99,14 +99,14 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
        <td data-l={w.where}><div>{a.label[l]}</div></td>
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
        <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
-     :!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:null}
+     :!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
     </div>
     <div className="grid2">
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.byArea}</h2></div>
-      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:null}
+      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
      </div>
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.latest}</h2></div>
-      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{showTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:null}
+      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{showTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:!loading&&!unread.length?<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{w.nothing}</b></div>:unread.length?<div className="cx-empty"><b>{w.notRead}</b></div>:null}
      </div>
     </div>
    </div>

@@ -410,7 +410,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
      </div>
     </section>}
     <section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
-     <CardHead id="doctor-followups-title" icon={Calendar} title={<>{t.followUpsTitle} <span className={styles.titleWhen}>{t.followUpsWhen}</span></>} action={<ViewAll t={t} href={followUpsHref}/>}/>
+     <CardHead id="doctor-followups-title" icon={Calendar} title={<span className={styles.titleText}>{t.followUpsTitle} <span className={styles.titleWhen}>{t.followUpsWhen}</span></span>} action={<ViewAll t={t} href={followUpsHref}/>}/>
      <FollowUpsToday lang={lang} t={t} timeZone={timeZone} now={now}/>
     </section>
    </div>

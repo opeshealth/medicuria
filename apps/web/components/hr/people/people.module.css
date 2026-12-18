@@ -1,7 +1,8 @@
 /* Only what differs from the drawing's own sheet (styles/drawn/9-hr.css, generated, never edited): AGENTS section 6.
    Flat (1px borders, no shadow), Lucide icons on one scale, 44px controls on a desktop and 48px on a phone, 32px / 48px in rows,
    a visible focus ring, a thin urgent edge on a row, and colour from the stored status (COLOURS.md), never from the word. */
-.root{min-width:0;color:var(--text)}
+/* The drawing body: Inter 14px, line-height normal, tabular figures (measured 18 Dec: app inherited 16px/24px from the shell). */
+.root{min-width:0;color:var(--text);font-size:14px;line-height:normal;font-variant-numeric:tabular-nums}
 .root *{box-shadow:none}
 .root :global(.cx-mark) svg{width:24px;height:24px}
 .root :global(.cx-empty) svg{width:34px;height:34px}

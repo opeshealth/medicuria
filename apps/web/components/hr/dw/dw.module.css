@@ -1,6 +1,7 @@
 /* Only what differs from the drawings' own sheets (styles/drawn/9-hr.css, 11-payroll.css, generated and never edited):
    AGENTS section 6 - flat (no shadow), Lucide icons sized as one scale, 44px controls on desktop and 48px on a phone, row controls 32px / 48px. */
-.root{min-width:0;color:var(--text)}
+/* The drawings' body: Inter 14px, line-height normal, tabular figures (measured 18 Dec: app inherited 16px/24px from the shell). */
+.root{min-width:0;color:var(--text);font-size:14px;line-height:normal;font-variant-numeric:tabular-nums}
 .root *{box-shadow:none}
 .root :global(.cx-mark) svg{width:24px;height:24px}
 .root :global(.cx-empty) svg{width:34px;height:34px}

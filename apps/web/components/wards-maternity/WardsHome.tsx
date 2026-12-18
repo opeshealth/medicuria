@@ -15,7 +15,7 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {Bars,Card,Empty,Kpis,Pill,Table} from "../drawn-work/DrawnWork";
+import {Bars,Card,Empty,Kpis,Pill,Table,glassClass} from "../drawn-work/DrawnWork";
 import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
@@ -65,7 +65,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
- const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell>{c}</WardShell></div>;
+ const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell glass={glassClass}>{c}</WardShell></div>;
  const reason=(what:string)=>pick(l,`${what} has no service that lists it yet, so nothing is shown here.`,`${what} n'a pas encore de service qui le liste : rien n'est affiché ici.`);
  if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"Your role cannot view the wards.","Votre rôle ne permet pas de consulter les services.")} lang={l}/>);

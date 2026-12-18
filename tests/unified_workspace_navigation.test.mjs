@@ -514,3 +514,12 @@ test("shell widths follow the drawings: sidebar 254, bar 68, rail 72, the bar ac
  assert.match(css,/\.sideFoot\{margin-top:auto;/);assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:calc\(1px \+ var\(--item-gap,0px\)\);/);
  assert.match(css,/@media\(max-width:479px\)\{\.tools>\[data-shell-lock\]\{display:none\}\}/);
 });
+// Added 2026-12-18 (drawings #mbar): a drawn menu gets the phone menu bar: My work, the menu's first page, and a Menu button that opens the sidebar.
+test("drawn menus carry the phone menu bar of the drawings",()=>{
+ const html=render({statuses:allAvailable(),extra:{roleProfile:"R11"}});
+ const bar=html.match(/<nav[^>]*data-shell-mbar[^>]*>([\s\S]*?)<\/nav>/);
+ assert.ok(bar,"phone menu bar rendered");
+ assert.equal([...bar[1].matchAll(/<a /g)].length,2);
+ assert.match(bar[1],/<button[^>]*aria-controls="app-sidebar"/);
+ assert.match(css,/\.mbar\{display:none\}/);
+});

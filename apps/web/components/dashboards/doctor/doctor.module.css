@@ -85,7 +85,9 @@
 .cardHead h2{display:flex;align-items:center;gap:8px;min-width:0;margin:0;font-size:16px;font-weight:700;line-height:normal;color:var(--navy)}
 .cardHead h2 svg{width:16px;height:16px;flex:none}
 /* Drawn "Follow-ups (Today)": "(Today)" at medium weight. */
-.titleWhen{font-weight:500}
+.titleWhen{font-weight:500;white-space:nowrap}
+/* The title and its "(Today)" stay one inline run inside the flex heading, so they wrap as words, never as two columns. */
+.titleText{min-width:0;overflow-wrap:break-word}
 /* Where the drawing shows data that no API sends yet: one short muted line with an open circle inside the card, never a banner. */
 .none{display:flex;align-items:flex-start;gap:8px;margin:0;padding:6px 2px;font-size:13.5px;line-height:1.35;color:var(--muted)}
 .none svg{width:16px;height:16px;flex:none;margin-top:1px}

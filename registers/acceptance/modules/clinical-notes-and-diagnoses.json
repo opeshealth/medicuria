@@ -489,6 +489,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-12-18 engineering only, no requirement status changed (unverified): measured visual pass against the drawings (page padding, phone bottom bar, card and tile sizes, heading weights, line height, greeting wording, transport route). Run: apps/web tsc clean; related node tests pass. Partial: most screens not yet measured on the demo; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): integration-guide pass: drawing 2 integration-guide items built (incident form, consultation labels, result review, records, documents, profile tabs). Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): responsive and unbuilt-items pass: doctor screens fit narrow screens (no fixed widths). Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-12-08 clinical-workspaces repair. Browser fixtures checked doctor queue to chart, note edit and lab request with patient and encounter context. Signed notes, full clinical review and installed release remain separate gates. Independent acceptance remains pending.",
