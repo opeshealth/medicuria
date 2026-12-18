@@ -59,3 +59,35 @@
  .root :global(.cx-tb) table tr[data-urgent] td{border:0}
  .root :global(.cx-search){max-width:none}
 }
+
+/* "Not connected": one plain line with the reason, never a sample. */
+.nc{display:flex;gap:8px;align-items:flex-start;margin:6px 0 12px;padding:8px 12px;border:1px solid var(--neutral-border);border-radius:var(--radius-control);background:var(--neutral-bg);color:var(--neutral-fg);font-size:14px;line-height:1.45}
+.nc svg{width:16px;height:16px;flex:none;margin-top:2px}
+.ncCell{color:var(--neutral-fg);font-size:14px}
+.root :global(.cx-tb) td.ncCell{white-space:normal}
+.kvRow{display:contents}
+
+/* The platform's CriticalAlert, kept inside its red box: the drawing's sheet resets padding and margin on every element (.dw-n *), which
+   would squash the banner and push its Open button over the border. Attribute selectors outrank that reset. */
+.alerts{min-width:0;margin:0 0 12px}
+.alerts :global(ul){margin:0;padding:0;list-style:none}
+.alerts li[data-critical-alert]{padding:8px 16px;margin:0;gap:8px 16px;box-sizing:border-box;max-width:100%}
+.alerts li[data-critical-alert]>strong{margin:0;padding:0}
+.alerts li[data-critical-alert]>span{margin:0;padding:0 0 0 16px}
+.alerts li[data-critical-alert]>a{margin:0 0 0 auto;padding:0 16px;box-sizing:border-box;max-width:100%;min-height:44px;white-space:nowrap;flex:none}
+@media(max-width:767px){.alerts li[data-critical-alert]>span{padding:0}.alerts li[data-critical-alert]>a{width:100%;margin:0;justify-content:center}}
+
+/* Drawn dialog and forms: 44px controls, a read-only form looks read only. */
+.root :global(#box) :global(.cx-form) input,.root :global(#box) :global(.cx-form) select,.root :global(#box) :global(.cx-form) textarea{min-height:44px}
+.root :global(#box) :global(.cx-form) input:disabled,.root :global(#box) :global(.cx-form) select:disabled,.root :global(#box) :global(.cx-form) textarea:disabled{background:var(--neutral-bg);color:var(--neutral-fg)}
+.root :global(#box) :global(.b):focus-visible,.root :global(#box) input:focus-visible,.root :global(#box) select:focus-visible,.root :global(#box) textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.root :global(.su-bar) input:disabled{background:var(--neutral-bg)}
+.root :global(.su-sw) input:disabled+span{opacity:.6}
+.root :global(.crumb) :global(.lnk){background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer;min-height:0}
+.root :global(.tile){cursor:pointer;font:inherit;color:inherit}
+.root div:global(.tile){cursor:default}
+.root :global(.tile) svg{width:24px;height:24px}
+.root :global(.ptabs) button svg{width:16px;height:16px;flex:none}
+.root :global(.ptabs) button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.root :global(.who360) h1{margin:0}
+@media(max-width:640px){.root :global(.ptabs) button{min-height:48px}}

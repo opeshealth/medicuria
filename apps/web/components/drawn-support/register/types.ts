@@ -1,0 +1,63 @@
+/**
+ * The register engine of drawings 16 and 17 (blood bank and mortuary; insurance, referrals and transport). A screen is data: fields,
+ * states, steps. The data in spec16.ts and spec17.ts is the drawing's own (labels, states, steps), without its sample rows.
+ */
+export type Bi={en:string;fr:string};
+export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
+export type FieldType="text"|"area"|"number"|"date"|"time"|"tel"|"select"|"check";
+export type Field={k:string;l:Bi;t:FieldType;o?:{v:string;l:Bi}[];r:boolean};
+export type Step={id:string;l:Bi;icon:string;from:string[];to:string;by:string[];second:boolean;reason:boolean;confirm:boolean};
+export type RegScreen={
+ id:string;n:Bi;sub:Bi;icon:string;pre:string;start:string;
+ create:{l:Bi;by:string[]}|null;f:Field[];acts:Step[];
+};
+export type Role={id:string;l:Bi;menu:string[]};
+export type SettingRow={k:string;type:string;unit?:Bi;label:Bi};
+export type SettingSection={id:string;icon:string;name:Bi;desc?:Bi;rows:SettingRow[]};
+export type RegSpec={
+ dw:16|17;key:string;setters:string[];done:string[];
+ states:Record<string,{l:Bi;tone:Tone|string}>;
+ roles:Role[];screens:RegScreen[];settings:SettingSection[];
+};
+
+/** One row of a register as shown: the reference the staff read, the drawn state, the drawn fields. */
+export type RegRow={
+ /** The reference printed on the row and the record page (not necessarily the server id). */
+ id:string;
+ /** What the server calls the record, used for the call; the engine never shows it. */
+ key:string;
+ st:string;
+ v:Record<string,string>;
+ /** Who recorded it, and when. */
+ by?:string;at?:string|null;
+ version?:number;
+ log?:{at:string|null;by?:string;what:Bi;note?:string}[];
+ raw?:unknown;
+ /** The patient the row is about, when the server gives one: the engine shows the name, never the id. */
+ patientRef?:string;
+};
+
+export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
+export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown}|{phase:Exclude<Phase,"loading"|"ready">};
+export type ActResult={ok:true}|{ok:false;error:string;status:number};
+export type Input=Record<string,string|boolean>;
+export type ActFn=(row:RegRow,input:Input,ctx:unknown)=>Promise<ActResult>;
+export type CreateFn=(input:Input,ctx:unknown)=>Promise<ActResult>;
+/**
+ * How a register screen is joined to what the services already offer. A step with no function is drawn but not connected: it says why
+ * (its own reason, or the screen's). Nothing is faked: a disconnected step never changes a row.
+ */
+export type Connector={
+ read?:()=>Promise<ReadResult>;
+ act?:Record<string,ActFn|undefined>;
+ create?:CreateFn;
+ /** Why the screen's list, or its steps, are not connected. */
+ reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
+ /** More about one open record: its history and extra details (read when a record is opened). */
+ detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:[Bi,string][]}|null>;
+ /** One record by its key, for an address that names a record the list did not carry. */
+ one?:(key:string)=>Promise<RegRow|null>;
+ /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */
+ classic?:string;
+};
+export type Connectors=Record<string,Connector>;

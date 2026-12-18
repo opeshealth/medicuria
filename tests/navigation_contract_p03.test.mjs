@@ -77,7 +77,9 @@ test("portal language navigation preserves the current non-sensitive task",()=>{
  const p=read("apps/web/components/patient-portal/PatientPortal.tsx");
  const gate=read("apps/web/components/patient-portal/PatientPortalGate.tsx");
  const entry=read("apps/web/components/patient-portal/PatientPortalEntry.tsx");
- assert.ok(l.includes('screenPath("M18-"+screen)+"?lang="+next'));
+ // The link keeps the address the person is on (the screen is part of that address) and changes only ?lang; no identifier or form value is added to it.
+ assert.ok(l.includes('u.searchParams.set("lang",next)')&&l.includes("u.pathname+u.search"));
+ assert.ok(!/localStorage|sessionStorage|cookie/.test(l));
  assert.ok(l.includes("medicuria:navigation-change"));
  assert.ok(gate.includes("(await cookies()).has(name)"));
  assert.ok(gate.includes("<PatientPortalEntry locale={locale} initial={initial} present={present} configured={name!==null}"));

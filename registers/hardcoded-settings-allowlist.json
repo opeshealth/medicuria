@@ -3951,14 +3951,6 @@
    "reason": "Expiry report fetch window covering the drawn 30/90/180-day buckets; grouping of server data only, the warning threshold itself is the expiry_warning_days setting."
   },
   {
-   "file": "apps/web/components/analytics/director/director-text.ts",
-   "kind": "hospital_name",
-   "text": "Open Hospital",
-   "count": 1,
-   "category": "example_text",
-   "reason": "The words 'Open Hospital activity' (a screen name in the help text), not a hospital name."
-  },
-  {
    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
    "kind": "duration",
    "text": "days\":\"7",
@@ -3981,6 +3973,94 @@
    "count": 1,
    "category": "example_text",
    "reason": "Test input typed into a form to check the body that is sent; not a default."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/Text.java",
+   "kind": "hospital_name",
+   "text": "Integrated Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Product subtitle 'Integrated Hospital Information System (IHIS)' on the sign-in page, not a hospital name."
+  },
+  {
+   "file": "apps/web/app/login/login-text.ts",
+   "kind": "hospital_name",
+   "text": "Integrated Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Product subtitle 'Integrated Hospital Information System', not a hospital name."
+  },
+  {
+   "file": "apps/web/components/app-shell/ScreenLock.tsx",
+   "kind": "hospital_name",
+   "text": "Integrated Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Product subtitle 'Integrated Hospital Information System' on the lock screen, not a hospital name."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/text.ts",
+   "kind": "hospital_name",
+   "text": "Open Hospital",
+   "count": 1,
+   "category": "example_text",
+   "reason": "The words 'Open Hospital settings' (a link label), not a hospital name."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "currency",
+   "text": "INR",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "'INR' is the ID prefix of interruption records (INR-0001), not the Indian rupee."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "currency",
+   "text": "NGN",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Currency choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Currency choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "currency",
+   "text": "XOF",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Currency choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "time_zone",
+   "text": "Africa/Abidjan",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Time zone choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 3,
+   "category": "validation_bound",
+   "reason": "Time zone choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/spec.ts",
+   "kind": "time_zone",
+   "text": "Africa/Lagos",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Time zone choices offered in the hospital settings form (reference list to choose from)."
   }
  ]
 }

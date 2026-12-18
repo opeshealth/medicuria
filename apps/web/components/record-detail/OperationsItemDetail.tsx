@@ -6,7 +6,7 @@
  * Transitions and stock movements stay on the existing workbench.
  */
 import {useCallback} from "react";
-import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
+import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {codeLabel,columnLabel,type TFn} from "../OpsLang";
 import {hasKey,lookup,type Key} from "../../lib/ops-lang/i18n";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";

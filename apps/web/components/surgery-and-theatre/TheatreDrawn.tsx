@@ -25,6 +25,7 @@ import {useNurseSheet} from "../nursing/NursePrintSheet";
 import type {CaseRow,ConfigRow,Details,Locale} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
+import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,screenForState,type Phase} from "./theatre-data";
 
 const T={
  en:{title:"Theatre — my work",sub:"Today's list, who is ready, and who is in recovery",
@@ -63,34 +64,6 @@ const T={
   readyWord:"Prêt pour le bloc",bookedWord:"Réservé — pas encore prêt"},
 } as const;
 
-const base="/api/operations/proxy/M14/";
-type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
-const OPEN_STATES=["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"];
-const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
-/** The existing M14 screen that works this case at its current state. */
-export function screenForState(state:string):string{
- switch(state){
-  case "BOOKED": case "PRE_OP_VERIFIED": return "M14-S03";
-  case "IN_PROCEDURE": return "M14-S05";
-  case "RECOVERY": case "COMPLETED": return "M14-S06";
-  default: return "M14-S01";
- }
-}
-async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;data:T}|{ok:false;status:number;error:string}>{
- try{
-  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal});
-  let value:unknown=null; try{value=await res.json();}catch{/* generic below */}
-  if(!res.ok)return {ok:false,status:res.status,error:value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"unavailable"};
-  return {ok:true,data:value as T};
- }catch{return {ok:false,status:0,error:"unavailable"};}
-}
-function csv(name:string,head:string[],rows:string[][]){
- const esc=(v:string)=>`"${v.replaceAll('"','""')}"`;
- const body=[head,...rows].map(r=>r.map(esc).join(",")).join("\r\n");
- const url=URL.createObjectURL(new Blob(["\ufeff"+body],{type:"text/csv;charset=utf-8"}));
- const a=document.createElement("a"); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
-}
-const dash=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 
 export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
  useFacilityProfile();
@@ -106,7 +79,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   if(signal?.aborted)return;
   if(!c.ok||!st.ok){
    const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
-   setPhase(bad.status===401?"unauth":bad.status===403?"denied":bad.status===503&&/module|not_authori|disabled/i.test(bad.error)?"dark":"unavailable");
+   setPhase(phaseOf(bad.status,bad.error));
    return;
   }
   setConfig(Array.isArray(c.data)?c.data:[]); setCases(Array.isArray(st.data)?st.data:[]); setPhase("ready");
@@ -174,7 +147,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>{setPhase("loading");void load();}} retryLabel={t.retry}/>);
 
   const booked=openCases.filter(c=>c.state==="BOOKED");
-  const openLink=(c:CaseRow)=><Link className="button-secondary b" href={screenPath(screenForState(c.state))}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>;
+  const openLink=(c:CaseRow)=><Link className="button-secondary b" href={screenPath(screenForState(c.state))+"?case="+c.caseId}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>;
   const printBtn=<button type="button" className="button-secondary b" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
   const exportBtn=<button type="button" className="button-secondary b" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
   return frame(<>
@@ -194,8 +167,8 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
       return <Pill key={ph} tone={st==="OK"||st==="COMPLETE"?"done":"waiting"}>{label}: {st?stateLabel(st,locale):"—"}</Pill>;})}
     </div>}
     <div className="cx-row">
-     <Link className="button-primary b" href={screenPath("M14-S03")}><ShieldCheck aria-hidden="true"/><span>{t.openChecklist}</span></Link>
-     <Link className="button-secondary b" href={screenPath("M14-S04")}><Activity aria-hidden="true"/><span>{t.openAnaesthesia}</span></Link>
+     <Link className="button-primary b" href={screenPath("M14-S03")+"?case="+nextCase.caseId}><ShieldCheck aria-hidden="true"/><span>{t.openChecklist}</span></Link>
+     <Link className="button-secondary b" href={screenPath("M14-S04")+"?case="+nextCase.caseId}><Activity aria-hidden="true"/><span>{t.openAnaesthesia}</span></Link>
     </div></Card>}
 
    <section className="cx-card" aria-labelledby="th-today">

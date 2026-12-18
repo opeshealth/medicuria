@@ -1,20 +1,19 @@
 "use client";
 import Link from "next/link";
-import {ChevronRight,MapPin,UserCheck} from "lucide-react";
+import {MapPin,UserCheck} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {KINDS,areaHref,areaName,isMine,kindLabel,sortAreas,type Area} from "../../lib/hospital-areas/areas.mjs";
-import {Badge,StateMessage} from "../dashboards/kit";
 import {useHospitalAreas,useMyPlaces} from "./data";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
-import styles from "./hospital-areas.module.css";
+import {Dw,DwCard,DwHead,Msg,Tag} from "./drawn";
 
-function AreaCard({area,lang,t,mine}:{area:Area;lang:Lang;t:Text;mine:boolean}){
- const Icon=KIND_ICONS[area.kind];
- return <li><Link className={styles.card} href={areaHref(area.code)}>
-  <Icon aria-hidden="true"/>
-  <div><strong>{areaName(area,lang)}</strong><span>{kindLabel(area.kind,lang)}</span></div>
-  <div className={styles.cardEnd}>{mine&&<Badge tone="info" icon={UserCheck}>{t.mineHint}</Badge>}<ChevronRight aria-hidden="true"/></div>
- </Link></li>;
+function AreaTable({title,icon,areas,lang,t,places}:{title:string;icon:typeof MapPin;areas:Area[];lang:Lang;t:Text;places:{pointIds:string[];wardIds:string[]}}){
+ return <DwCard title={title} icon={icon}><div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{title}</caption>
+  <thead><tr><th scope="col">{t.title}</th><th scope="col">{lang==="fr"?"Type":"Kind"}</th><th scope="col"><span className="visually-hidden">{t.openArea}</span></th></tr></thead>
+  <tbody>{areas.map(a=>{const Icon=KIND_ICONS[a.kind];return <tr key={a.code}>
+   <td data-l={t.title}><div><b><Icon aria-hidden="true" width={16} height={16}/> {areaName(a,lang)}</b>{isMine(a,places)&&<> <Tag tone="info">{t.mineHint}</Tag></>}</div></td>
+   <td data-l={lang==="fr"?"Type":"Kind"}><div>{kindLabel(a.kind,lang)}</div></td>
+   <td><div><Link className="button-secondary b" href={areaHref(a.code)}>{t.openArea}</Link></div></td></tr>;})}</tbody></table></div></DwCard>;
 }
 
 /** Every active area of the hospital, grouped by kind; the person's own areas first. */
@@ -25,23 +24,16 @@ export function AreasDirectory({reads}:{reads?:{points:boolean;shifts:boolean}}=
  const places=useMyPlaces(reads);
  const areas=state.phase==="ready"?sortAreas(state.areas,l):[];
  const mine=areas.filter(a=>isMine(a,places));
- return <div className={styles.page}>
-  <header className={styles.head}><div><h1><MapPin aria-hidden="true"/>{t.title}</h1><p className={styles.lead}>{t.lead}</p></div></header>
-  {state.phase==="loading"&&<StateMessage kind="loading" lang={l} message={t.loading}/>}
-  {state.phase==="failed"&&<StateMessage kind="unavailable" lang={l} message={t.failed} onRetry={reload} retryLabel={t.retry}/>}
-  {state.phase==="ready"&&areas.length===0&&<StateMessage kind="empty" lang={l} message={t.notConfigured}/>}
-  {mine.length>0&&<section className={styles.kind} aria-labelledby="areas-mine">
-   <h2 id="areas-mine"><UserCheck aria-hidden="true"/>{t.mine}</h2>
-   <ul className={styles.cards}>{mine.map(a=><AreaCard key={a.code} area={a} lang={l} t={t} mine/>)}</ul>
-  </section>}
+ return <Dw>
+  <DwHead icon={MapPin} title={t.title} sub={t.lead}/>
+  {state.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
+  {state.phase==="failed"&&<Msg kind="unavailable" message={t.failed} onRetry={reload} retryLabel={t.retry}/>}
+  {state.phase==="ready"&&areas.length===0&&<Msg kind="empty" message={t.notConfigured}/>}
+  {mine.length>0&&<AreaTable title={t.mine} icon={UserCheck} areas={mine} lang={l} t={t} places={places}/>}
   {KINDS.map(k=>{
    const list=areas.filter(a=>a.kind===k.kind);
    if(!list.length)return null;
-   const Icon=KIND_ICONS[k.kind];
-   return <section key={k.kind} className={styles.kind} aria-labelledby={"areas-"+k.kind}>
-    <h2 id={"areas-"+k.kind}><Icon aria-hidden="true"/>{l==="fr"?k.fr:k.en}</h2>
-    <ul className={styles.cards}>{list.map(a=><AreaCard key={a.code} area={a} lang={l} t={t} mine={isMine(a,places)}/>)}</ul>
-   </section>;
+   return <AreaTable key={k.kind} title={l==="fr"?k.fr:k.en} icon={KIND_ICONS[k.kind]} areas={list} lang={l} t={t} places={places}/>;
   })}
- </div>;
+ </Dw>;
 }

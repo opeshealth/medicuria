@@ -6,7 +6,8 @@ import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mj
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Button,SearchFilterBar,StateMessage} from "../../../components/dashboards/kit";
 import "./clinical-read.css";
-import {DrawnHead,drawnStyles} from "../../../components/nursing/NursePage";
+import {DrawnHead} from "../../../components/nursing/NurseKit";
+import {Dw3Page} from "../../../components/nursing/Dw3Page";
 import {MoreCard,moreStyles} from "../../../components/dashboards/nurse/NurseMorePages";
 
 /** Help topics (G-S11) and the page shown for an address that no longer exists (G-S12). No patient record is shown here. */
@@ -44,21 +45,21 @@ export default function HelpAndSafeNavigation({mode,role}:{mode:"help"|"notFound
  </section>;
  if(mode==="help"&&role==="nurse"){
   const open=nurseTopics.find(x=>x.id===topic);
-  return <section className={drawnStyles.page} lang={lang} data-real-screen-id={screenId} data-help-nurse="">
+  return <Dw3Page lang={lang} data-real-screen-id={screenId} data-help-nurse="">
    <DrawnHead back={t.back} icon={CircleHelp} title={screenLabel(screenId,lang)} sub={t.common}/>
    <MoreCard icon={ListTodo} title={open?(lang==="fr"?open.titleFr:open.title):t.howTo} id="help-how-to" narrow data-help-how-to="">
     {open?<>
      <ol className={moreStyles.steps}>{(lang==="fr"?open.summaryFr:open.summary).split(/(?<=\.)\s+/).filter(Boolean).map((x,k)=><li key={k}>{x}</li>)}</ol>
-     <div className={moreStyles.acts}>{open.href&&<Link className="button-primary" href={open.href}><ArrowRight aria-hidden="true"/>{t.open}</Link>}
+     <div className="cx-row">{open.href&&<Link className="button-primary" href={open.href}><ArrowRight aria-hidden="true"/>{t.open}</Link>}
       <button type="button" className="button-secondary" onClick={()=>setTopic(null)}><ListTodo aria-hidden="true"/>{t.allGuides}</button></div>
-    </>:<ul className={moreStyles.topics}>{nurseTopics.map(x=><li key={x.id}><button type="button" className={moreStyles.topic} onClick={()=>setTopic(x.id)}><CircleHelp aria-hidden="true"/>{lang==="fr"?x.titleFr:x.title}</button></li>)}</ul>}
+    </>:<ul className="cx-tiles">{nurseTopics.map(x=><li key={x.id}><button type="button" className="cx-tile" onClick={()=>setTopic(x.id)}><span aria-hidden="true"><CircleHelp/></span><div><b>{lang==="fr"?x.titleFr:x.title}</b></div></button></li>)}</ul>}
    </MoreCard>
    <MoreCard icon={LifeBuoy} title={t.stuck} id="help-stuck" narrow data-help-stuck="">
-    <p className={moreStyles.plain}>{t.stuckText}</p>
-    <label className={moreStyles.field}><span><ClipboardPen aria-hidden="true"/>{t.describe}</span><textarea value={problem} maxLength={2000} onChange={e=>setProblem(e.target.value)}/></label>
-    <Button variant="primary" icon={Send} disabled aria-describedby="help-stuck-why">{t.sendSupport}</Button><p id="help-stuck-why" className="visually-hidden">{t.notBuilt}</p>
+    <p>{t.stuckText}</p>
+    <div className="cx-fields"><label className="w"><span><ClipboardPen aria-hidden="true"/>{t.describe}</span><textarea className="in" value={problem} maxLength={2000} onChange={e=>setProblem(e.target.value)}/></label></div>
+    <div className="cx-row"><button type="button" className="button-primary" disabled aria-describedby="help-stuck-why"><Send aria-hidden="true"/><span>{t.sendSupport}</span></button></div><p id="help-stuck-why" className="visually-hidden">{t.notBuilt}</p>
    </MoreCard>
-  </section>;
+  </Dw3Page>;
  }
  const term=search.toLowerCase().trim();
  const all=helpTopics;

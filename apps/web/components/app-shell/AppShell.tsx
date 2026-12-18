@@ -593,7 +593,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // Icon rail (1024 to 1279 px): the focused or hovered row's label shows as a tooltip beside the rail; this records where the row is.
  const placeRailTip=(event:{target:EventTarget})=>{const row=(event.target as HTMLElement).closest?.("a,button");if(row instanceof HTMLElement){const box=row.getBoundingClientRect();row.style.setProperty("--tip-top",(box.top+box.height/2)+"px");}};
  return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} data-screen-locked={locked||undefined} data-drawn-bar={drawnBar?"":undefined} data-drawn-role={drawn?.role} data-drawn-set={drawn?.set} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
-  {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} idleMinutes={lockSettings?.idleMinutes??null}
+  {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} idleMinutes={lockSettings?.idleMinutes??null} hospital={{name:facility.hospitalName,city:facility.city,sealMediaType:facility.sealMediaType,sealBase64:facility.sealBase64}}
    onUnlocked={()=>{setLocked(false);try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
    onSignedOut={()=>{forgetSession();try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>

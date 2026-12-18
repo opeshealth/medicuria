@@ -9,7 +9,8 @@
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ClipboardList,ExternalLink,FolderOpen,History,Link2,type LucideIcon} from "lucide-react";
-import {Panel,PatientBanner,StateMessage} from "../dashboards/kit";
+import {PatientBanner} from "../dashboards/kit";
+import {DRAWING_OF,DrawnBack,DrawnFacts,DrawnFrame,DrawnHead,DrawnLinks,DrawnTable,DrawnTimeline,Panel,StateMessage,useVariant} from "./drawn-kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber,sexShort} from "../../lib/registry/patient-search";
@@ -119,6 +120,18 @@ export function RecordPage({kind,title,lead,state,onRetry,actions,children}:{
 }){
  const {lang,t}=useDetailText();
  const list=RECORD_PAGES[kind].list;
+ const drawn=DRAWING_OF[kind];
+ if(drawn)return <DrawnFrame drawing={drawn.drawing} variant={drawn.variant}>
+  <article lang={lang} data-record-kind={kind} data-drawing={drawn.drawing}>
+   <DrawnBack href={screenPath(list)} label={t.backTo+" "+screenLabel(list,lang).toLowerCase()} icon={ArrowLeft}/>
+   <DrawnHead icon={ClipboardList} title={title} lead={lead} actions={state.kind==="ready"?actions:undefined}/>
+   <div aria-live="polite">
+    {state.kind==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
+    {state.kind==="failed"&&<FailureMessage failure={state.failure} onRetry={onRetry}/>}
+   </div>
+   {state.kind==="ready"&&children}
+  </article>
+ </DrawnFrame>;
  return <article className={css.page} lang={lang} data-record-kind={kind}>
   <Link className={"button-quiet "+css.back} href={screenPath(list)}><ArrowLeft aria-hidden="true"/>{t.backTo} {screenLabel(list,lang).toLowerCase()}</Link>
   <header className={css.head}>
@@ -138,6 +151,8 @@ export type Fact={label:string;value:ReactNode;hidden?:boolean};
 export function Facts({title,icon=ClipboardList,facts}:{title?:string;icon?:LucideIcon;facts:Fact[]}){
  const {t}=useDetailText();
  const shown=facts.filter(f=>!f.hidden);
+ const drawn=useVariant();
+ if(drawn)return <Panel title={title??t.summary} icon={icon}><DrawnFacts facts={shown.map(f=>({label:f.label,value:f.value===""||f.value==null?t.notRecorded:f.value}))}/></Panel>;
  return <Panel title={title??t.summary} icon={icon}>
   <dl className={css.facts}>{shown.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.value===""||f.value==null?<span className={css.empty}>{t.notRecorded}</span>:f.value}</dd></div>)}</dl>
  </Panel>;
@@ -149,10 +164,12 @@ export function Timeline({title,icon=History,events,state,onRetry}:{title?:strin
  const {lang,t}=useDetailText();
  const when=useWhen();
  const sorted=[...events].sort((a,b)=>(Date.parse(s(a.at))||0)-(Date.parse(s(b.at))||0));
+ const drawn=useVariant();
  return <Panel title={title??t.history} icon={icon}>
   {state?.kind==="loading"?<StateMessage kind="loading" message={t.loading} lang={lang}/>
    :state?.kind==="failed"?<StateMessage kind="unavailable" message={t.sectionFailed} lang={lang} onRetry={onRetry} retryLabel={t.retry}/>
    :!sorted.length?<StateMessage kind="empty" message={t.noHistory} lang={lang}/>
+   :drawn?<DrawnTimeline events={sorted.map(e=>({key:e.key,when:when(e.at),title:e.title,detail:e.detail}))}/>
    :<ol className={css.timeline}>{sorted.map(e=><li key={e.key}><time dateTime={s(e.at)||undefined}>{when(e.at)}</time><div><strong>{e.title}</strong>{e.detail&&<p>{e.detail}</p>}</div></li>)}</ol>}
  </Panel>;
 }
@@ -163,8 +180,16 @@ export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:stri
  const id=s(patientId).toLowerCase(),known=validRecordId(id);
  const who=usePatientIdentities(known?[id]:[]);
  const allergy=usePatientAllergyStatus(known?id:null,lang);
+ const drawn=useVariant();
  if(!known)return null;
  const person=who[id],sex=sexShort(person?.sex,lang);
+ if(drawn){
+  const allergyWords=allergy.status==="present"?(lang==="fr"?"Allergies : ":"Allergies: ")+(allergy.summary??""):allergy.status==="none"?(lang==="fr"?"Aucune allergie connue":"No known allergies"):(lang==="fr"?"Allergies non vérifiées":"Allergies not verified");
+  return <Panel title={t.patient} icon={FolderOpen} action={<Link className={drawn==="nt"?"nt-b":"button-secondary b"} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/><span>{t.openChart}</span></Link>}>
+   <DrawnFacts facts={[{label:t.patient,value:<b>{person?.name??patientLabel(person,lang)}</b>},{label:lang==="fr"?"Âge et sexe":"Age and sex",value:[person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):"",sex].filter(Boolean).join(" · ")||t.notRecorded},
+    {label:lang==="fr"?"N° de dossier":"Record no.",value:recordNumber(id)},{label:lang==="fr"?"Allergies":"Allergies",value:allergyWords}]}/>
+  </Panel>;
+ }
  // The one patient banner: name, age, sex, record number and allergies (UI_RULES 3.5).
  return <PatientBanner name={person?.name??patientLabel(person,lang)} age={person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):undefined} sex={sex||undefined}
   identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
@@ -175,6 +200,10 @@ export type RowColumn<T>={key:string;label:string;render:(row:T)=>ReactNode;prim
 /** Lines of a record (medicine lines, dispenses, batches, versions) in the shared list rows: one bordered strip per row on wide
  * screens, one labelled block per row below 768 px, so nothing scrolls sideways at 320 px. */
 export function RecordRows<T>({caption,rows,rowKey,columns}:{caption:string;rows:T[];rowKey:(row:T)=>string;columns:RowColumn<T>[]}){
+ const drawn=useVariant();
+ if(drawn)return <DrawnTable caption={caption} heads={columns.map(c=>({key:c.key,label:c.label}))}>
+  {rows.map(r=><tr key={rowKey(r)}>{columns.map(c=><td key={c.key} data-l={c.label} data-label={c.label}><div>{c.render(r)}</div></td>)}</tr>)}
+ </DrawnTable>;
  return <div className="list-rows-wrap"><table className="list-rows">
   <caption className="visually-hidden">{caption}</caption>
   <thead><tr>{columns.map(c=><th key={c.key} scope="col">{c.label}</th>)}</tr></thead>
@@ -186,7 +215,9 @@ export type RelatedLink={href:string;label:string;onClick?:()=>void};
 /** Related work: the source list and other records this one points to. */
 export function Related({links}:{links:RelatedLink[]}){
  const {t}=useDetailText();
+ const drawn=useVariant();
  if(!links.length)return null;
+ if(drawn)return <Panel title={t.related} icon={Link2}><DrawnLinks links={links}/></Panel>;
  return <Panel title={t.related} icon={Link2}>
   <ul className={css.links}>{links.map(l=><li key={l.href+l.label}><Link className={css.link} href={l.href} onClick={l.onClick}><ExternalLink aria-hidden="true"/>{l.label}</Link></li>)}</ul>
  </Panel>;

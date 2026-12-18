@@ -1,25 +1,34 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Lock,LockOpen,LogOut} from "lucide-react";
+import {Lock,LockOpen,LogOut,UserRound} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {SCREEN_LOCK_ROUTE,unlockAnswer} from "./screen-lock.mjs";
+import {Seal} from "../brand/Brand";
+import {Dw2} from "../drawn/Dw2";
+import "../../styles/gate.css";
 import styles from "./app-shell.module.css";
 
 const T={
- en:{title:"Screen locked",kept:"Your work is kept. Patient details are hidden.",pin:"Your PIN",unlock:"Unlock",checking:"Checking…",notMe:"Not me: sign out",
+ en:{title:"Screen locked",kept:"Your work is kept. Patient details are hidden.",pin:"Your PIN",unlock:"Unlock",checking:"Checking.",notMe:"Not me: sign out",
   refused:"That PIN is not right. Try again.",signOut:"The screen cannot be unlocked. Sign in again.",unavailable:"Unlock is not available right now. Sign out and sign in again.",
-  empty:"Type your PIN.",idle:(n:number)=>`The screen locks by itself after ${n} minutes without use (hospital setting).`,signedIn:"Signed in as"},
- fr:{title:"Écran verrouillé",kept:"Votre travail est conservé. Les données des patients sont masquées.",pin:"Votre code PIN",unlock:"Déverrouiller",checking:"Vérification…",notMe:"Ce n’est pas moi : se déconnecter",
+  empty:"Type your PIN.",idle:(n:number)=>`The screen locks by itself after ${n} minutes without use (hospital setting).`,signedIn:"Signed in as",
+  descriptor:"Integrated Hospital Information System",note:"Authorised staff only. Every access is recorded."},
+ fr:{title:"Écran verrouillé",kept:"Votre travail est conservé. Les données des patients sont masquées.",pin:"Votre code PIN",unlock:"Déverrouiller",checking:"Vérification.",notMe:"Ce n’est pas moi : se déconnecter",
   refused:"Ce code PIN n’est pas correct. Réessayez.",signOut:"L’écran ne peut pas être déverrouillé. Reconnectez-vous.",unavailable:"Le déverrouillage n’est pas disponible pour le moment. Déconnectez-vous puis reconnectez-vous.",
-  empty:"Saisissez votre code PIN.",idle:(n:number)=>`L’écran se verrouille seul après ${n} minutes sans utilisation (paramètre de l’hôpital).`,signedIn:"Connecté en tant que"},
+  empty:"Saisissez votre code PIN.",idle:(n:number)=>`L’écran se verrouille seul après ${n} minutes sans utilisation (paramètre de l’hôpital).`,signedIn:"Connecté en tant que",
+  descriptor:"Système intégré d’information hospitalière",note:"Réservé au personnel autorisé. Chaque accès est enregistré."},
 } as const;
+
+type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null};
 
 /**
  * The lock screen of the doctor and nurse drawings (gate "lock"): it covers the whole shell, keeps the work underneath, and opens only
- * with the person's own PIN, checked by the staff sign-in service through the same-origin route. It cannot be dismissed: the only ways
+ * with the person’s own PIN, checked by the staff sign-in service through the same-origin route. It cannot be dismissed: the only ways
  * out are the right PIN or signing out. The answer never says why a PIN was refused.
+ * The look is the drawing’s gate (class names gbrand, gform, gseal, gclock, gwho, gfield, gnote and sm are the drawing’s). The seal and
+ * name are the hospital’s own facility settings, read by the shell once the person has signed in.
  */
-export function ScreenLock({lang,personName,idleMinutes,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;idleMinutes:number|null;onUnlocked:()=>void;onSignedOut:()=>void}){
+export function ScreenLock({lang,personName,idleMinutes,hospital,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;idleMinutes:number|null;hospital?:Hospital;onUnlocked:()=>void;onSignedOut:()=>void}){
  const t=T[lang];
  const dialog=useRef<HTMLDialogElement>(null);
  const input=useRef<HTMLInputElement>(null);
@@ -27,6 +36,7 @@ export function ScreenLock({lang,personName,idleMinutes,onUnlocked,onSignedOut}:
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState<string|null>(null);
  const [ended,setEnded]=useState(false);
+ const [now,setNow]=useState<Date|null>(null);
  useEffect(()=>{
   const d=dialog.current;
   if(d&&!d.open&&typeof d.showModal==="function")d.showModal();
@@ -35,6 +45,11 @@ export function ScreenLock({lang,personName,idleMinutes,onUnlocked,onSignedOut}:
   const stay=(event:Event)=>event.preventDefault();
   d?.addEventListener("cancel",stay);
   return()=>d?.removeEventListener("cancel",stay);
+ },[]);
+ useEffect(()=>{
+  setNow(new Date());
+  const tick=window.setInterval(()=>setNow(new Date()),15000);
+  return()=>window.clearInterval(tick);
  },[]);
  const signOut=async()=>{
   setBusy(true);
@@ -57,21 +72,39 @@ export function ScreenLock({lang,personName,idleMinutes,onUnlocked,onSignedOut}:
   setMessage(outcome==="refused"?t.refused:t.unavailable);
   input.current?.focus();
  };
+ const locale=lang==="fr"?"fr-FR":"en-GB";
  return <dialog ref={dialog} className={styles.lockScreen} aria-labelledby="screen-lock-title" data-screen-lock>
-  <div className={styles.lockBox}>
-   <Lock size={32} aria-hidden="true" className={styles.lockIcon}/>
-   <h2 id="screen-lock-title">{t.title}</h2>
-   {personName&&<p className={styles.lockWho}><span className="visually-hidden">{t.signedIn} </span><strong>{personName}</strong></p>}
-   <p className={styles.lockKept}>{t.kept}</p>
-   {!ended&&<form onSubmit={submit} noValidate>
-    <label htmlFor="screen-lock-pin">{t.pin}</label>
-    <input ref={input} id="screen-lock-pin" name="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} maxLength={256}
-     onChange={event=>setPin(event.target.value)} aria-invalid={message===t.refused||message===t.empty||undefined} aria-describedby={message?"screen-lock-message":undefined} disabled={busy}/>
-    <button type="submit" className={styles.lockPrimary} disabled={busy} data-screen-unlock><LockOpen size={20} aria-hidden="true"/>{busy?t.checking:t.unlock}</button>
-   </form>}
-   {message&&<p id="screen-lock-message" className={styles.lockMessage} role="alert">{message}</p>}
-   <button type="button" className={styles.lockSecondary} onClick={()=>void signOut()} disabled={busy&&!ended} data-screen-lock-signout><LogOut size={20} aria-hidden="true"/>{t.notMe}</button>
-   {idleMinutes&&<p className={styles.lockNote}>{t.idle(idleMinutes)}</p>}
-  </div>
+  <Dw2>
+   <div id="gate" className="gx">
+    <div className="gbrand">
+     <div><Seal hospitalName={hospital?.name} city={hospital?.city} sealMediaType={hospital?.sealMediaType} sealBase64={hospital?.sealBase64} size={112} id="lock-seal" className="gseal"/></div>
+     <div>
+      <h1>{hospital?.name||"Medicuria"}</h1>
+      <p>{t.descriptor}</p>
+     </div>
+    </div>
+    <div className="gform">
+     {now&&<>
+      <p className="gclock" aria-hidden="true">{String(now.getHours()).padStart(2,"0")}:{String(now.getMinutes()).padStart(2,"0")}</p>
+      <p className="gsub" aria-hidden="true">{now.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>
+     </>}
+     <h2 id="screen-lock-title">{t.title}</h2>
+     <p className="gsub">{t.kept}</p>
+     {personName&&<div className="gwho"><span aria-hidden="true"><UserRound size={24}/></span><div><b><span className="visually-hidden">{t.signedIn} </span>{personName}</b></div></div>}
+     {!ended&&<form onSubmit={submit} noValidate>
+      <label htmlFor="screen-lock-pin">{t.pin}<span className="gfield">
+       <input ref={input} id="screen-lock-pin" name="pin" type="password" inputMode="numeric" autoComplete="off" className="in gx-pin" value={pin} maxLength={256}
+        onChange={event=>setPin(event.target.value)} aria-invalid={message===t.refused||message===t.empty||undefined} aria-describedby={message?"screen-lock-message":undefined} disabled={busy}/>
+       <Lock size={20} aria-hidden="true"/>
+      </span></label>
+      <button type="submit" className="sm p" disabled={busy} data-screen-unlock><LockOpen size={20} aria-hidden="true"/>{busy?t.checking:t.unlock}</button>
+     </form>}
+     {message&&<p id="screen-lock-message" className="gx-msg" role="alert">{message}</p>}
+     <button type="button" className="sm alt" onClick={()=>void signOut()} disabled={busy&&!ended} data-screen-lock-signout><LogOut size={20} aria-hidden="true"/>{t.notMe}</button>
+     {idleMinutes&&<small className="gx-note">{t.idle(idleMinutes)}</small>}
+     <p className="gnote">{t.note}</p>
+    </div>
+   </div>
+  </Dw2>
  </dialog>;
 }

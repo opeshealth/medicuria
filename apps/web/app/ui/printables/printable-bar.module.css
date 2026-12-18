@@ -1,0 +1,7 @@
+/* The drawn toolbar of a blank-template proof: it is not part of the paper, so it never prints (AGENTS section 6: tokens, 44px controls, focus ring). */
+.bar{margin-bottom:var(--space-3)}
+.bar :global(.cx-card){margin-bottom:0}
+.bar :global(.cx-row){margin-top:0;justify-content:space-between}
+.bar :global(.button-secondary),.bar :global(.button-primary),.bar :global(.cx-chips button){min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2)}
+.bar :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media print{.bar{display:none!important}}

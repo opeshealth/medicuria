@@ -1,0 +1,71 @@
+"use client";
+/** Waiting for approval (11-payroll.html "Approvals"): one card per kind of request. Runs, changes of the month, payment accounts and rate proposals are connected; the others say so. */
+import {Check,CheckSquare,Eye,X} from "lucide-react";
+import {useState} from "react";
+import {call,showMoney} from "../../../lib/hr/client";
+import type {Page} from "../../../lib/hr/client";
+import {enumLabel} from "../../../lib/hr/i18n";
+import {DwCard,DwEmpty,DwPill,DwTable,DwWho} from "../dw/Dw";
+import {fmtDay} from "../ui";
+import {runPeriod,runTone,type AccountChange,type Run,type RuleSet} from "./data";
+import {useAllAdjustments} from "./hooks";
+import {Acts,ActionFail,Failed,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
+import {payHref} from "./routes";
+
+type Dec={kind:"adj"|"acct"|"rules"|"run";id:string;version:number}|null;
+type Row={key:string;who:React.ReactNode;what:React.ReactNode;by:string;acts:React.ReactNode};
+
+function Group({title,rows,loading,failure,onRetry,off}:{title:string;rows:Row[];loading?:boolean;failure?:Parameters<typeof Failed>[0]["failure"]|null;onRetry?:()=>void;off?:string}){
+ const {t}=usePay();
+ return <DwCard title={title}>
+  {off?<NotConnected reason={off}/>:failure?<Failed failure={failure} onRetry={onRetry}/>:loading&&rows.length===0?<Loading/>:rows.length===0?<DwEmpty>{t("c.nothingWaiting")}</DwEmpty>:
+   <DwTable label={title} keys={rows.map(r=>r.key)} cols={[t("c.employee"),t("c.what"),t("c.askedBy"),""]} rows={rows.map(r=>[r.who,r.what,r.by,r.acts])}/>}
+ </DwCard>;
+}
+
+export function PayApprovals({embedded}:{embedded?:boolean}){
+ const {t,lang,who}=usePay();
+ const runs=useApi<Page<Run>>("runs",{status:"SUBMITTED",page:0,size:50},[],true);
+ const adj=useAllAdjustments();
+ const accts=useApi<Page<AccountChange>>("payment-account-changes",{status:"REQUESTED",size:50},[],true);
+ const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
+ const cmd=useCommand();
+ const [dec,setDec]=useState<Dec>(null);
+ const reload=()=>{runs.reload();adj.reload();accts.reload();rules.reload();};
+ const decide=(kind:NonNullable<Dec>["kind"],id:string,version:number,approve:boolean,note?:string)=>{
+  const path=kind==="adj"?`adjustments/${id}/decision`:kind==="acct"?`payment-account-changes/${id}/decision`:kind==="rules"?`rule-sets/${id}/decision`:`runs/${id}/decision`;
+  return call("POST",path,{body:{expectedVersion:version,approve,...(note?{note}:{})}});
+ };
+ const approve=(kind:NonNullable<Dec>["kind"],id:string,version:number,what:string)=>({
+  need:kind==="acct"?M24.contractApprove:kind==="rules"?M24.rulesApprove:M24.payrollApprove,
+  onClick:()=>void cmd.run(()=>decide(kind,id,version,true),reload,t("c.approved")),confirmFor:what,busy:cmd.busy});
+ const buttons=(kind:NonNullable<Dec>["kind"],id:string,version:number,what:string,pending:boolean)=>{
+  const need=kind==="acct"?M24.contractApprove:kind==="rules"?M24.rulesApprove:M24.payrollApprove;
+  return <Acts><PayBtn label={t("c.approve")} icon={Check} {...approve(kind,id,version,what)} reason={pending?null:t("c.notPending")}/>
+   <PayBtn label={t("c.refuse")} icon={X} need={need} reason={pending?null:t("c.notPending")} onClick={()=>setDec({kind,id,version})}/></Acts>;
+ };
+ const runRows:Row[]=(runs.data?.items??[]).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}<small><DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill></small></>,
+  by:who(r.submittedBy)??"—",acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/>{buttons("run",r.id,r.version,`${runPeriod(r)}`,true)}</Acts>}));
+ const pendAdj=adj.items.filter(a=>a.status==="REQUESTED");
+ const adjRows:Row[]=pendAdj.map(a=>({key:a.id,who:<DwWho name={a.familyName??"—"} sub={a.staffNumber}/>,what:<>{enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}<small>{a.reason}</small></>,
+  by:who(a.requestedBy)??"—",acts:buttons("adj",a.id,a.version,`${a.familyName??""} · ${enumLabel(lang,"adj",a.kind)} · ${showMoney(a.amount,lang)}`,true)}));
+ const acctRows:Row[]=(accts.data?.items??[]).map(a=>({key:a.id,who:<DwWho name={[a.familyName,a.givenName].filter(Boolean).join(" ")||"—"} sub={a.staffNumber}/>,what:<>{a.accountMask??"—"}</>,
+  by:who(a.requestedBy)??"—",acts:buttons("acct",a.id,a.version,`${a.familyName??""} · ${t("accounts.title")}`,true)}));
+ const draftRules=(rules.data??[]).filter(x=>x.status==="DRAFT");
+ const ruleRows:Row[]=draftRules.map(x=>({key:x.id,who:<b>{x.countryCode} · {x.employerCode}</b>,what:<>{t("ded.version",{v:x.ruleVersion})} · {String(x.currency).trim()} · {fmtDay(x.effectiveFrom)}<small>{x.sourceReference}</small></>,
+  by:who(x.createdBy)??"—",acts:buttons("rules",x.id,x.version,`${x.countryCode} · ${x.employerCode} · ${fmtDay(x.effectiveFrom)}`,true)}));
+ return <>
+  {!embedded&&<PayHead title={t("approvals.title")} sub={t("approvals.sub")} icon={CheckSquare}/>}
+  <ActionFail failure={cmd.failure} onReload={()=>{reload();cmd.clear();}}/>
+  <Group title={t("approvals.runs")} rows={runRows} loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}/>
+  <Group title={t("approvals.grades")} rows={[]} off={t("nc.grades")}/>
+  <Group title={t("approvals.rates")} rows={ruleRows} loading={rules.phase==="loading"} failure={rules.phase==="failed"?rules.failure:null} onRetry={rules.reload}/>
+  <Group title={t("approvals.overtime")} rows={[]} off={t("nc.overtime")}/>
+  <Group title={t("approvals.changes")} rows={adjRows} loading={adj.phase==="loading"} failure={adj.phase==="failed"?adj.failure:null} onRetry={adj.reload}/>
+  <Group title={t("approvals.allowances")} rows={[]} off={t("nc.allowances")}/>
+  <Group title={t("approvals.advances")} rows={[]} off={t("nc.advances")}/>
+  <Group title={t("approvals.accounts")} rows={acctRows} loading={accts.phase==="loading"} failure={accts.phase==="failed"?accts.failure:null} onRetry={accts.reload}/>
+  {dec&&<PayForm title={t("c.refuse")} fields={[{name:"why",label:t("c.reason"),type:"area",required:true,maxLength:300}]} submit={t("c.save")} onClose={()=>setDec(null)}
+   onSubmit={async v=>{const r=await decide(dec.kind,dec.id,dec.version,false,v.why.trim());if(r.ok){reload();return null;}return refusal(lang,r);}}/>}
+ </>;
+}

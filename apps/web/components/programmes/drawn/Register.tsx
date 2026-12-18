@@ -1,0 +1,183 @@
+﻿"use client";
+/**
+ * A drawn register of 19-health-programmes: the list (state chips, search, sort, count, table, Export, Print list) and the record page (details, attachments,
+ * history), with every drawn form. It reads through the programmes BFF where a service exists (lib/programmes/drawn/connectors.ts) and otherwise keeps the
+ * drawn layout and says "Not connected: <reason>"; it never shows a sample row. Colours come from the stored status.
+ */
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
+import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
+import {SPEC,type Screen,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
+import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
+import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
+import {canOpen,hrefOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
+import {W} from "../../../lib/programmes/drawn/words";
+import {call} from "../../../lib/programmes/client";
+import {errorText} from "../../../lib/programmes/pages";
+import {intentIds,requestIntent} from "../../../lib/uuid";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {iconOf} from "./icons";
+import {Card,Crumb,Empty,Head,Kv,NotConnected,Pill,ReadNotice,Timeline,cx} from "./parts";
+import {Frame} from "./Frame";
+import {FormDrawer,type FormSpec} from "./FormDrawer";
+import {recordDoc,registerDoc} from "./docs";
+import {useRegisterRead} from "./useRead";
+import css from "./drawn.module.css";
+
+const CASE_SCREENS=["mcase","classify","caselist","notify"];
+
+function useLang():Lang{const [l]=useShellLanguage();return l==="fr"?"fr":"en";}
+
+export function NotAllowed({lang}:{lang:Lang}){
+ const w=W[lang];
+ return <div data-programmes-state="not-allowed"><Head icon="lock" title={w.notAllowedTitle} sub={w.notAllowedLine}><Link className="button-primary b" href="/workforce/programmes"><span>{w.backToWork}</span></Link></Head></div>;
+}
+
+/** Case history from the surveillance service (read only); other records have no history service yet. */
+function useCaseHistory(id:string,item:Item|null){
+ const [rows,setRows]=useState<{at:string;what:string;note?:string}[]|null>(null);
+ const on=CASE_SCREENS.includes(id)&&!!item;
+ const itemId=item?.id;
+ useEffect(()=>{
+  if(!on||!itemId){setRows(null);return;}
+  let live=true;
+  void call<{history?:Record<string,unknown>[]}>("GET","sur/cases/"+itemId).then(r=>{
+   if(!live)return;
+   if(!r.ok){setRows(null);return;}
+   const h=Array.isArray(r.data.history)?r.data.history:[];
+   setRows(h.map(x=>({at:String(x.recordedAt??""),what:[x.action,x.state,x.classification].filter(Boolean).map(String).join(" - "),note:x.reason?String(x.reason):undefined})).reverse());
+  });
+  return()=>{live=false;};
+ },[on,itemId]);
+ return rows;
+}
+
+export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;role:RoleId;known:boolean;recordKey?:string|null;detailedHref?:string|null}){
+ const lang=useLang(),w=W[lang],s=localiseDeep(SPEC.screens[id],useCurrencyCode());
+ const allowed=!known||canOpen(role,id);
+ const read=useRegisterRead(allowed?id:null);
+ const conn=connectorOf(id);
+ const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
+ const [form,setForm]=useState<FormSpec|null>(null),[said,setSaid]=useState("");
+ const preview=usePreview(lang);
+ const keys=useRef(intentIds()).current;
+ const item=recordKey?read.items.find(x=>x.id===recordKey)??null:null;
+ const history=useCaseHistory(id,item);
+ const say=useCallback((m:string)=>{setSaid(m);window.setTimeout(()=>setSaid(""),4000);},[]);
+ useEffect(()=>{setTab("All");setQ("");setSort("");},[id]);
+
+ const cols=s.f.slice(0,3);
+ const titleOf=(r:Item)=>showValue(titleField(s),r.v[titleField(s).k],lang,w);
+ const stepsOf=(r:Item)=>known?stepsFor(s,r.st,role):s.acts.filter(a=>a.from.includes(r.st));
+ const may=known?canCreate(s,role):!!s.create;
+
+ const sendWrite=(step:Step,r:Item)=>async(vals:Record<string,string>):Promise<string|null>=>{
+  const wr=stepWrite(id,step.id);
+  if(!wr||(wr.when&&!wr.when(r)))return w.refused+whyNoStep(id)[lang==="en"?0:1];
+  const body=wr.body(vals,r);
+  if(!body)return w.refused;
+  const path=wr.path(r),intent=requestIntent("POST",path,body);
+  const out=await call<unknown>("POST",path,body,keys.id(intent));
+  keys.settle(intent,out.ok?200:out.status);
+  if(out.ok){read.reload();say(w.saved);return null;}
+  return errorText(lang,out.code)+(out.details.length?" "+out.details.join(" · "):"");
+ };
+ const openStep=(step:Step,r:Item)=>{
+  const wr=stepWrite(id,step.id),usable=!!wr&&(!wr.when||wr.when(r));
+  setForm({title:stepLabel(step,lang),fields:[],confirm:step.confirm,reason:step.reason,submit:stepLabel(step,lang),
+   intro:titleOf(r),notConnected:usable?null:whyNoStep(id)[lang==="en"?0:1],send:sendWrite(step,r)});
+ };
+ const openCreate=()=>{
+  if(!s.create)return;
+  setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:whyNoCreate(id)[lang==="en"?0:1],send:async()=>w.refused});
+ };
+ const openCorrect=(r:Item)=>setForm({title:w.correct,fields:s.f,values:r.v,reason:true,reasonLabel:w.correctReason,submit:w.save,notConnected:WHY_CORRECT[lang==="en"?0:1],send:async()=>w.refused});
+ const openAttach=()=>setForm({title:w.attachFile,fields:[],file:true,submit:w.attach,notConnected:WHY_ATTACH[lang==="en"?0:1],send:async()=>w.refused});
+
+ const exportCsv=(rows:Item[])=>{
+  const data=csvOf([[w.what,...cols.map(c=>fieldLabel(c,lang)),w.state],...rows.map(r=>[r.ref||r.id,...cols.map(c=>showValue(c,r.v[c.k],lang,w)),stateLabel(r.st,lang).text])]);
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download=s.id+".csv";a.click();URL.revokeObjectURL(a.href);say(lang==="en"?"File downloaded":"Fichier téléchargé");
+ };
+
+ const kinds=useMemo(()=>[...stateCounts(read.items).entries()],[read.items]);
+ const shown=useMemo(()=>{
+  let r=read.items.filter(x=>(tab==="All"||x.st===tab)&&(!q||searchText(x.ref,x.v,lang).includes(q.toLowerCase())));
+  if(sort==="name")r=[...r].sort((a,b)=>titleOf(a).localeCompare(titleOf(b)));
+  return r;
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[read.items,tab,q,sort,lang]);
+
+ if(!allowed)return <Frame area="programmes"><NotAllowed lang={lang}/></Frame>;
+ const I=iconOf(s.icon);void I;
+ const why=whyNoRead(id)[lang==="en"?0:1];
+ const title=pick(s.n,lang),sub=pick(s.sub,lang);
+ const toolRow=<div className="listtools">
+  <button type="button" className="button-secondary b" onClick={()=>exportCsv(shown)} disabled={!shown.length} title={shown.length?undefined:w.nothingHere}><Download aria-hidden="true"/><span>{w.export}</span></button>
+  <button type="button" className="button-secondary b" onClick={()=>preview.open(registerDoc(s,shown,lang))} disabled={!shown.length} title={shown.length?undefined:w.noRow}><Printer aria-hidden="true"/><span>{w.printList}</span></button></div>;
+ const detailedLink=detailedHref?<Link className="button-secondary b" href={detailedHref}><span>{w.detailed}</span></Link>:null;
+
+ // ---------- record ----------
+ if(recordKey){
+  const back=hrefOf(id);
+  if(read.phase==="loading")return <Frame area="programmes"><Crumb label={title} href={back} id={recordKey}/><p className={css.busy} role="status">{w.loading}</p></Frame>;
+  if(!item){
+   return <Frame area="programmes"><Crumb label={title} href={back} id={recordKey}/><ReadNotice phase={read.phase} lang={lang} retry={read.reload}/>
+    {read.phase==="ready"&&<p className={css.nc} role="status">{w.notFound}</p>}
+    {read.phase==="none"&&<NotConnected lang={lang} why={why}/>}</Frame>;
+  }
+  const acts=stepsOf(item);
+  return <Frame area="programmes"><div data-record={item.id}>
+   <Crumb label={title} href={back} id={item.ref||item.id}/>
+   <Head icon={s.icon} title={titleOf(item)} sub={item.ref||undefined}>
+    <Pill st={item.st} lang={lang}/>
+    {acts.map((a,i)=>{const I2=iconOf(a.icon);return <button key={a.id} type="button" className={cx(i?"button-secondary":"button-primary","b")} onClick={()=>openStep(a,item)}><I2 aria-hidden="true"/><span>{stepLabel(a,lang)}</span></button>;})}
+    {may&&<button type="button" className="button-secondary b" onClick={()=>openCorrect(item)}><Pencil aria-hidden="true"/><span>{w.correct}</span></button>}
+    <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
+    {detailedLink}
+   </Head>
+   {said&&<p className={css.busy} role="status">{said}</p>}
+   <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string])]}/></Card>
+   <Card title={w.attachments} extra={<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
+   <Card title={w.history}>{CASE_SCREENS.includes(id)
+    ?<Timeline items={history??[]} empty={w.noneRecorded}/>
+    :<><NotConnected lang={lang} why={lang==="en"?"No service gives the history of this record yet.":"Aucun service ne donne encore l'historique de cet enregistrement."}/></>}</Card>
+  </div>{form&&<FormDrawer spec={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}</Frame>;
+ }
+
+ // ---------- list ----------
+ const create=may?s.create:null;
+ return <Frame area="programmes">
+  <Head icon={s.icon} title={title} sub={sub}>
+   {create&&<button type="button" className="button-primary b" onClick={openCreate}><Plus aria-hidden="true"/><span>{pick(create,lang)}</span></button>}
+   {detailedLink}
+  </Head>
+  {!conn&&<NotConnected lang={lang} why={why}/>}
+  <ReadNotice phase={read.phase} lang={lang} retry={read.reload}/>
+  {said&&<p className={css.busy} role="status">{said}</p>}
+  <div className="cx-card">
+   {kinds.length>0&&<div className="cx-chips" role="group" aria-label={w.state}>
+    {["All",...kinds.map(k=>k[0])].map(k=><button key={k||"-"} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)}>
+     {k==="All"?w.all:stateLabel(k,lang).text}<em>{k==="All"?read.items.length:kinds.find(x=>x[0]===k)?.[1]}</em></button>)}</div>}
+   <div className="cx-bar fil">
+    <label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={w.search} aria-label={w.search}/></label>
+    <label className="fsel">{w.sort}<select value={sort} onChange={e=>setSort(e.target.value)}><option value="">{w.asListed}</option><option value="name">{w.byName}</option></select></label>
+    <span className="cx-count" aria-live="polite">{shown.length} / {read.items.length}</span>
+   </div>
+   {shown.length?<div className="cx-tb"><table className="list-rows"><thead><tr>
+     {cols.map(c=><th key={c.k} scope="col">{fieldLabel(c,lang)}</th>)}<th scope="col">{w.state}</th><th scope="col"><span className={css.sr}>{w.open}</span></th></tr></thead>
+    <tbody>{shown.map(r=>{const first=stepsOf(r)[0],FI=first?iconOf(first.icon):null;
+     return <tr key={r.id} className={r.st==="ALERT"||r.st==="HELD"?css.rurg:undefined}>
+      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?showValue(c,r.v[c.k],lang,w):<><b>{showValue(c,r.v[c.k],lang,w)}</b>{r.ref&&<small>{r.ref}</small>}</>}</div></td>)}
+      <td data-l={w.state}><div><Pill st={r.st} lang={lang}/></div></td>
+      <td data-l={w.open}><div><Link className="button-secondary b" href={hrefOf(id,r.id)}><Eye aria-hidden="true"/><span>{w.open}</span></Link>
+       {first&&FI&&<button type="button" className="button-primary b" onClick={()=>openStep(first,r)}><FI aria-hidden="true"/><span>{stepLabel(first,lang)}</span></button>}</div></td></tr>;})}</tbody></table></div>
+   :read.phase==="ready"?<Empty text={read.items.length?w.nothingHere:w.nothingYet}/>:null}
+  </div>
+  {toolRow}
+  {form&&<FormDrawer spec={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}
+ </Frame>;
+}
+
+

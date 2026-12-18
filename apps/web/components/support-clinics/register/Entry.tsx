@@ -1,0 +1,25 @@
+"use client";
+/** Picks the drawn screen for an address: the register, home, reports, notifications, help or settings. The record is addressed by ?record=. */
+import {Suspense} from "react";
+import {useSearchParams} from "next/navigation";
+import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
+import {Workspace} from "./Workspace";
+import type {Conns,DrawnSpec} from "./types";
+
+export type EntryProps={
+ dw:18|21;spec:DrawnSpec;conns:Conns;routes:Record<string,string>;slugs:Record<string,string>;
+ /** The address segment (a slug), or a screen id. */
+ slug:string;recordId?:string|null;role?:string|null;settingsWhy:readonly [string,string];
+};
+function Inner(p:EntryProps){
+ const sp=useSearchParams();
+ const spec=localiseDeep(p.spec,useCurrencyCode());
+ const screen=p.slugs[p.slug]??p.slug;
+ const record=p.recordId??sp?.get("record")??null;
+ const role=p.role??sp?.get("role")??null;
+ const href=(s:string,rec?:string)=>(p.routes[s]??"/workforce")+(rec?"?record="+encodeURIComponent(rec):"");
+ return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} href={href} settingsWhy={p.settingsWhy}/>;
+}
+export function DrawnEntry(p:EntryProps){
+ return <Suspense fallback={null}><Inner {...p}/></Suspense>;
+}

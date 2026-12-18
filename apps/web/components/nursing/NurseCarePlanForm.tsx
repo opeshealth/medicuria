@@ -28,7 +28,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
-import {listClass} from "./NursePage";
+import {listClass} from "./NurseKit";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 

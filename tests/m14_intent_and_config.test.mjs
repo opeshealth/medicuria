@@ -21,11 +21,11 @@ test('W3-03: config kinds match M14Service and every required kind has an EN/FR 
 });
 test('W3-05 and R-W1-01: theatre banner and identity confirmations',()=>{
  const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
- assert.match(src,/usePatientAllergyStatus\(/);assert.match(src,/allergy=\{caseAllergy\}/);assert.match(src,/recordNumber\(caseRef\)/);
+ assert.match(src,/usePatientAllergyStatus\(/);assert.match(src,/caseAllergy\.status==="present"/);assert.match(src,/recordNumber\(caseRef\)/);
  assert.ok(!src.includes('crypto.randomUUID()'),'no fresh id per submit');
  // Identity ticks only render, and their actions only enable, when name, birth date or age and record number are shown.
- assert.match(src,/idOk\(caseRow\.patientRef\)&&<CheckField label=\{t\.identity\}/);
- assert.match(src,/idOk\(h\.patientRef\)&&<FormSection legend=\{t\.completeHandover\}/);
+ assert.match(src,/idOk\(caseRow\.patientRef\)&&chk\(t\.identity\+" \*"/);
+ assert.match(src,/idOk\(h\.patientRef\)&&<>/);
  assert.match(src,/busy\|\|identity\[key\]!==true\|\|!idOk\(h\.patientRef\)/);
  assert.match(src,/disabled=\{busy\|\|!idOk\(caseRow\.patientRef\)\}/);
 });
@@ -44,7 +44,7 @@ test('SY-03: an older theatre read is fenced out and aborted; only the selected 
 test('menu anchor #theatre-configuration opens the configuration section',()=>{
  const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
  assert.equal((src.match(/id="theatre-configuration"/g)||[]).length,2,'both placements carry the anchor');
- assert.match(src,/window\.location\.hash==="#theatre-configuration"/);assert.match(src,/<InFrontDialog open=\{configOpen\}/,'the configuration opens in front of the page, not inline');
+ assert.match(src,/window\.location\.hash==="#theatre-configuration"/);assert.match(src,/configOpen&&<DrawnDialog/,'the configuration opens in front of the page, not inline');
 });
 test('AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads the open case',()=>{
  const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');

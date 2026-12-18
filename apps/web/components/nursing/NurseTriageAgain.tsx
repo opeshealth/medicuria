@@ -31,7 +31,7 @@ import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {NURSE_TRIAGE_TEXT} from "./NurseTriage";
 import {VITALS,newsReadings} from "./NurseVitalsRecord";
 import {againSteps} from "../../lib/nursing/carry-out.mjs";
-import {DrawnHead,drawnStyles} from "./NursePage";
+import {DrawnHead,kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -145,7 +145,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
  const opt=(id:keyof Form,label:string,Icon:typeof Flag,options:[string,string][])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
- return <Dw3Page className={drawnStyles.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
   <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",String(waited)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}

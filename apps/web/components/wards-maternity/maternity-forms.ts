@@ -1,0 +1,40 @@
+/**
+ * The drawn maternity forms of 14-wards-maternity.html (field names, order and choices as drawn; English and French from the drawing's own pairs).
+ * No service stores a pregnancy visit, a labour reading, a birth or a newborn record yet, so each form is shown with its fields and cannot be saved.
+ */
+import type {FieldSpec,L} from "../drawn-work/DrawnKit";
+import {w14} from "../drawn-work/words14";
+
+export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag";
+const opt=(l:L,xs:string[]):[string,string][]=>xs.map(x=>[x,w14(l,x)]);
+export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fields:FieldSpec[]}{
+ const w=(s:string)=>w14(l,s);
+ switch(k){
+  case "pregnancy":return {title:w("Register a pregnancy"),ok:w("Save"),fields:[
+   {name:"record",label:w("Record number"),required:true},{name:"age",label:w("Age"),type:"number",required:true,min:10,max:60},
+   {name:"g",label:w("Pregnancies (gravida)"),type:"number",required:true,min:1},{name:"p",label:w("Births (para)"),type:"number",required:true,min:0},
+   {name:"edd",label:w("Due date"),type:"date",required:true},{name:"blood",label:w("Blood group"),type:"select",required:true,options:opt(l,["O+","O-","A+","A-","B+","B-","AB+","AB-"])}]};
+  case "background":return {title:w("Background"),ok:w("Save"),fields:[
+   {name:"hiv",label:w("HIV"),type:"select",options:opt(l,["Negative","Positive","Not tested"])},{name:"risk",label:w("Risk"),type:"textarea"}]};
+  case "visit":return {title:w("Antenatal visit"),ok:w("Save"),fields:[
+   {name:"bp",label:w("Blood pressure"),required:true},{name:"weight",label:w("Weight (kg)"),type:"number",required:true},
+   {name:"fundal",label:w("Fundal height (cm)"),type:"number",required:true},{name:"fhr",label:w("Fetal heart rate"),type:"number",required:true},
+   {name:"note",label:w("Note and advice"),type:"textarea"},{name:"next",label:w("Next visit"),type:"date",required:true}]};
+  case "reading":return {title:w("Labour reading"),ok:w("Save"),fields:[
+   {name:"cm",label:w("Dilation (cm, 0 to 10)"),type:"number",required:true,min:0,max:10},{name:"fhr",label:w("Fetal heart rate"),type:"number",required:true},
+   {name:"contr",label:w("Contractions in 10 minutes"),type:"number",required:true},{name:"bp",label:w("Blood pressure"),required:true},{name:"note",label:w("Note"),type:"textarea"}]};
+  case "birth":return {title:w("Record the birth"),ok:w("Save"),fields:[
+   {name:"how",label:w("How"),type:"select",required:true,options:opt(l,["Normal","Assisted","Caesarean"])},
+   {name:"outcome",label:w("Outcome"),type:"select",required:true,options:opt(l,["Live birth","Stillbirth"])},
+   {name:"sex",label:w("Sex of the baby"),type:"select",required:true,options:[["F",w("Female")],["M",w("Male")]]},
+   {name:"weight",label:w("Weight (g)"),type:"number",required:true},{name:"a1",label:w("Apgar 1 min"),type:"number",required:true,min:0,max:10},
+   {name:"a5",label:w("Apgar 5 min"),type:"number",required:true,min:0,max:10},{name:"loss",label:w("Blood loss (mL)"),type:"number",required:true},
+   {name:"placenta",label:w("Placenta complete"),type:"checkbox"},{name:"perineum",label:w("Perineum"),type:"text"}]};
+  case "caesarean":return {title:w("Call for caesarean"),ok:w("Send to theatre"),fields:[]};
+  case "newbornRegister":return {title:w("Register a birth"),ok:w("Save"),fields:[
+   {name:"date",label:w("Birth date"),type:"date",required:true},{name:"time",label:w("Time"),type:"time",required:true},
+   {name:"sex",label:w("Sex"),type:"select",required:true,options:[["F",w("Female")],["M",w("Male")]]},{name:"weight",label:w("Weight (g)"),type:"number",required:true},
+   {name:"baby",label:w("Baby name"),type:"text"},{name:"babyRecord",label:w("Baby record number"),type:"text"}]};
+  case "tag":return {title:w("Check mother and tag"),ok:w("Check mother and tag"),fields:[]};
+ }
+}

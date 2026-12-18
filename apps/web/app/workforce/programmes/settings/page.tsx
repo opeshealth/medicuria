@@ -1,0 +1,8 @@
+﻿import {SettingsPage} from "../../../../components/programmes/drawn/Pages";
+import {programmeViewer} from "../../../../components/programmes/drawn/areaPage";
+
+export default async function ProgrammesSettings({searchParams}:{searchParams:Promise<{section?:string|string[]}>}){
+ const v=await programmeViewer(),s=(await searchParams).section;
+ return <SettingsPage role={v.role} known={v.known} sectionId={typeof s==="string"?s:undefined}/>;
+}
+

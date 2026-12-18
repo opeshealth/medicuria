@@ -85,7 +85,12 @@ test("one refused resource no longer closes the whole patient portal (live defec
  assert.equal(losesScope(f(503,"portal_unavailable")),false);
  const portal=read("apps/web/components/patient-portal/PatientPortal.tsx");
  assert.ok(!portal.includes("[401,403,404].includes("),"every scope-loss decision goes through losesScope");
- assert.equal((portal.match(/losesScope\(/g)??[]).length,4);
+ // The shared load hook moved to portal-core.tsx (one decision there); the screen file keeps the other three. Same four decisions, none written inline anywhere in the portal.
+ const core=read("apps/web/components/patient-portal/portal-core.tsx");
+ assert.ok(!core.includes("[401,403,404].includes("));
+ assert.equal((portal.match(/losesScope\(/g)??[]).length,3);
+ assert.equal((core.match(/losesScope\(/g)??[]).length,1);
  const nav=portal.slice(portal.indexOf("const navigate=useCallback"),portal.indexOf("},[guardLeave]);",portal.indexOf("const navigate=useCallback")));
- assert.ok(nav.includes("lost.current=false;setScopeLoss(null);setScreen(next);"),"a new screen asks again instead of staying closed");
+ // The screen change now also sets the one-record target (drawn record pages) before setScreen(to); the reset still comes first and is unconditional.
+ assert.ok(nav.includes("lost.current=false;setScopeLoss(null);")&&nav.indexOf("lost.current=false;setScopeLoss(null);")<nav.indexOf("setScreen(to);"),"a new screen asks again instead of staying closed");
 });

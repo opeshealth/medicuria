@@ -1,0 +1,160 @@
+# Contracts needed by the wards and maternity drawing (14-wards-maternity.html, 16 December 2026) that no service offers yet.
+# Written by the frontend slice B4 for a backend model to build. NOT live contracts: nothing under contracts/openapi describes these.
+# Base path (as the clinical core, bed management M04 and maternity): /api/v1/clinical. Every write takes a commandId (uuid, idempotent replay), a closed
+# JSON body, and writes its audit record and outbox event in the same transaction. Scope (tenant, facility, actor) comes only from the verified bearer.
+# Warning limits, the partograph alert line, newborn care lists and times in the drawing are samples for clinicians to set: they are facility settings.
+# The web screens that wait for these: apps/web/components/wards-maternity/MaternityDrawn.tsx (labour, births, newborn: "Not connected"), WardsHome.tsx
+# (waiting for a bed, discharges to authorise, in labour), WardScreens.tsx (handover, orders, registers).
+drawing: 14-wards-maternity
+module: M04
+items:
+
+  # ---------------------------------------------------------------- Antenatal care
+  - id: pregnancy-register
+    drawn: Antenatal care, form "Register a pregnancy" (Record number, Age, Pregnancies (gravida), Births (para), Due date, Blood group)
+    path: /maternity/pregnancies
+    method: POST
+    body: {commandId: uuid, patientId: uuid, gravida: "integer 1..30", para: "integer 0..30", dueDate: date, bloodGroup: "O+|O-|A+|A-|B+|B-|AB+|AB-"}
+    rules: the patient must be female; the record number is read from the patient, never typed in. Today pregnancies exist only as M17 obstetrics episodes.
+    permission: maternity:write
+    audit_event: maternity.pregnancy.registered
+
+  - id: pregnancy-background
+    drawn: Antenatal record card Background, form "Background" (HIV, risk)
+    path: /maternity/pregnancies/{pregnancyId}/background
+    method: POST
+    body: {commandId: uuid, expectedVersion: integer, hivStatus: "NEGATIVE | POSITIVE | NOT_TESTED", risk: "string|null"}
+    permission: maternity:write
+    audit_event: maternity.pregnancy.background_changed
+
+  - id: antenatal-visit
+    drawn: Antenatal record table Date / Weeks / Pressure / Weight / Fundal height / Fetal heart / Note / Next; form "Antenatal visit"
+    path: /maternity/pregnancies/{pregnancyId}/visits
+    method: GET | POST
+    body: {commandId: uuid, bloodPressure: "string systolic/diastolic", weightKg: number, fundalHeightCm: number, fetalHeartRate: integer, note: "string|null", nextVisitOn: date}
+    permission: maternity:write
+    audit_event: maternity.visit.recorded
+    note: append only.
+
+  # ---------------------------------------------------------------- Labour ward and partograph
+  - id: labour-list
+    drawn: Labour ward table Woman / Since / Dilation / Fetal heart / State
+    path: /maternity/labours
+    method: GET
+    query: {state: "ACTIVE | DELIVERED | TRANSFERRED (optional)"}
+    response: {items: [{labourId: uuid, pregnancyId: uuid, patientId: uuid, startedAt: date-time, lastDilationCm: "number|null", lastFetalHeartRate: "integer|null", state: string}]}
+    permission: maternity:read
+
+  - id: labour-reading
+    drawn: Labour record, form "Labour reading" (Dilation 0 to 10, Fetal heart rate, Contractions in 10 minutes, Blood pressure, Note); Partograph chart and Readings table
+    path: /maternity/labours/{labourId}/readings
+    method: GET | POST
+    body: {commandId: uuid, dilationCm: "number 0..10", fetalHeartRate: integer, contractionsPer10Min: integer, bloodPressure: string, note: "string|null"}
+    rules: append only; a reading beyond the facility's alert line raises a notification to the doctor (the alert line is a setting).
+    permission: maternity:write
+    audit_event: maternity.labour.reading_recorded
+    outbox_event: maternity.labour.alert_raised
+
+  - id: birth-record
+    drawn: Labour record, form "Record the birth" (How, Outcome, Sex of the baby, Weight, Apgar 1 and 5 min, Blood loss, Placenta complete, Perineum)
+    path: /maternity/labours/{labourId}/birth
+    method: POST
+    body: {commandId: uuid, mode: "NORMAL | ASSISTED | CAESAREAN", outcome: "LIVE_BIRTH | STILLBIRTH", babySex: "F | M", weightGrams: integer, apgar1: "0..10", apgar5: "0..10", bloodLossMl: integer, placentaComplete: boolean, perineum: "string|null"}
+    rules: sex is female or male only. A birth closes the labour and opens the newborn record. Never edited afterwards; a correction is a new entry.
+    permission: maternity:write
+    audit_event: maternity.birth.recorded
+    outbox_event: maternity.birth.recorded (births register, notification)
+
+  - id: caesarean-call
+    drawn: Labour record, "Call for caesarean" (Send to theatre)
+    path: /maternity/labours/{labourId}/caesarean-call
+    method: POST
+    body: {commandId: uuid}
+    effect: creates an EMERGENCY booking in M14 for the woman (cases) so the theatre sees it at once.
+    permission: maternity:write
+    audit_event: maternity.labour.caesarean_called
+    outbox_event: m14.case.emergency_requested
+
+  # ---------------------------------------------------------------- Births and newborns
+  - id: birth-list
+    drawn: Births and newborns table Mother / Time / Baby / Notified
+    path: /maternity/births
+    method: GET
+    response: {items: [{birthId: uuid, motherPatientId: uuid, bornAt: date-time, babyRecordNo: "string|null", notified: boolean}]}
+    permission: maternity:read
+
+  - id: birth-notification
+    drawn: Births and newborns, birth notification
+    path: /maternity/births/{birthId}/notification
+    method: POST
+    body: {commandId: uuid}
+    permission: maternity:write
+    audit_event: maternity.birth.notified
+
+  - id: newborn-register
+    drawn: Newborn records, form "Register a birth" (Birth date, Time, Sex, Weight, Baby name, Baby record number); table Time / Mother / Baby / By
+    path: /maternity/newborns
+    method: GET | POST
+    body: {commandId: uuid, birthId: uuid, bornAt: date-time, sex: "F | M", weightGrams: integer, name: "string|null"}
+    rules: the baby record number comes from the Health ID service (OHN) when one exists, else a local number issued by the service; it is never typed in.
+    permission: maternity:write
+    audit_event: maternity.newborn.registered
+
+  - id: newborn-tag-check
+    drawn: Newborn records, form "Check mother and tag"
+    path: /maternity/newborns/{newbornId}/tag-check
+    method: POST
+    body: {commandId: uuid, motherChecked: boolean, tagApplied: boolean}
+    permission: maternity:write
+    audit_event: maternity.newborn.tag_checked
+
+  # ---------------------------------------------------------------- Ward work lists that have no service
+  - id: admission-requests
+    drawn: Admissions "Waiting for a bed", My work tile "Waiting for a bed"; form "Request an admission" (Record number, Sex, Age, Ward, Doctor, Reason)
+    path: /admissions/requests
+    method: GET | POST
+    query: {state: "REQUESTED (optional)", wardId: "uuid (optional)"}
+    note: encounters carry admission approval and proposed bed (encounter.propose_bed) but there is no list of requests waiting for a bed.
+    permission: encounter:read | encounter:admit
+
+  - id: discharges-to-authorise
+    drawn: Discharges "To authorise" / "Left"; My work tile "Discharges to authorise"; two people authorise (never the planner)
+    path: /discharges
+    method: GET
+    query: {state: "PLANNED | AUTHORISED | LEFT"}
+    permission: encounter:read
+
+  - id: ward-handover
+    drawn: Ward handover list (Ward / From / State), card Patients on this ward, form "Ward handover" (Risks, pending work and changes), Accept
+    path: /wards/{wardId}/handovers
+    method: GET | POST
+    body: {commandId: uuid, message: "string 3..4000"}
+    accept: POST /wards/{wardId}/handovers/{handoverId}/accept   # the receiving nurse, never the writer
+    permission: ward:handover
+    audit_event: ward.handover.written | ward.handover.accepted
+
+  - id: ward-orders
+    drawn: Tests, imaging and blood: list (What / Where / State), form "New order" (Kind, What is asked, Urgency, Result), "Attach a file", "Send"
+    path: /wards/{wardId}/orders
+    method: GET | POST
+    note: the ward should place these through the laboratory (M11), imaging (M12) and blood bank (M15) services, not store them again. This is a list that joins the three for one ward.
+    permission: ward:orders
+
+  - id: ward-registers
+    drawn: Registers and reports (Documents, By ward, Bed states, Admission states)
+    path: /wards/registers
+    method: GET
+    query: {from: date, to: date}
+    permission: ward:read
+
+  - id: ward-stock-request
+    drawn: Stock requests, form "New stock request" (Item, Quantity, Reason)
+    note: use the stock office request contract (7-stock-office); the ward only needs its department set to the ward.
+
+  - id: nurse-task-rules
+    drawn: Ward settings, form "Propose a rule" (Minutes before overdue, Critical task, Minutes overdue before escalation, A second nurse must verify, Hospital policy document), "Retire the rule"
+    note: ward round frequency and nurse assignments already exist (clinical wards rounds, nurse-assignments); task category rules do not.
+    path: /wards/task-rules
+    method: GET | POST
+    permission: ward:config (a second person approves)
+    audit_event: ward.task_rule.proposed | ward.task_rule.decided

@@ -1,62 +1,104 @@
 "use client";
 /**
- * The drawn director workspace (12-director.html) in the drawing's own markup and scoped sheet (.dw-12, via Dw12), on the statistics and shell reads that exist:
- *  - hospital activity, money and departments are the statistics service's areas (outpatient, triage, inpatient, surgery, finance) for a chosen period;
- *  - a tile or card whose area the server refuses to this person is left out; one that cannot be read says so with "Try again"; a figure the service did not send is a word, never zero;
- *  - approvals, staff, supplies, quality and reports are links to the screens that own them, shown only when the shell says this session may open the module;
- *  - announcements, action follow-up, delegation, the director's account, cash and bank, supplier debts and budgets have no service: those screens say so and offer no form.
- * The screen is chosen with ?view=; the shell's role menu is not changed here.
+ * The drawn director workspace (12-director.html) in the drawing's own markup and scoped sheet (.dw-12, via Dw12). The sidebar (role-nav.json, R38 drawn
+ * entries) is the navigation: an item opens `?view=<id>` and this page follows the address. The job (hospital director, acting director, deputy for the
+ * second signature) comes from the shell's role profile; `?role=acting|deputy` previews another. Real reads: the statistics service (activity, money,
+ * departments, reports), the facility profile (hospital settings), the incidents list, the M37 inbox. A tile or card whose area the server refuses to
+ * this person is left out; a figure the service did not send is a word, never zero. Approvals, announcements, follow-up, delegation, the director's
+ * account, cash and bank, supplier debts, staff figures and budgets have no service: they are drawn in full, "Not connected", actions disabled
+ * (see docs/drawings/contracts-needed/12-director.yaml). Links to other modules open the drawn page when one exists.
  */
-import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Info,ListChecks,Megaphone,PackageOpen,Play,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,type LucideIcon} from "lucide-react";
-import Link from "next/link";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
-import {CriticalAlert,CriticalAlerts,StateMessage} from "../../dashboards/kit";
-import {Bars,Card,Dw,Empty,Head,Kpis,Pill,Table,Tabs,type Kpi} from "../../dashboards/dw/dw";
+import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,type LucideIcon} from "lucide-react";
+import {Suspense,useEffect,useMemo,useState,type ReactNode} from "react";
+import {CriticalAlert,StateMessage} from "../../dashboards/kit";
+import {Alerts,Banner,Bars,Btn,Card,Crumb,Chips,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
+import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {localiseCurrency} from "../../../lib/facility-currency";
+import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {displayValue,flatRows,statusLabel} from "../../../lib/statistics/table.mjs";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
+import {useNurseSheet} from "../../nursing/NursePrintSheet";
 import {DepartmentActivity} from "../../statistics/DepartmentTable";
 import {FigureTable} from "../../statistics/FigureTable";
 import {PeriodPicker,chosenRange,type PeriodChoice} from "../../statistics/PeriodPicker";
 import {monthOf} from "../../statistics/periods";
 import {useAreaData,type AreaData} from "../../statistics/useAreaData";
-import {Busy,StatProvider,failKey,isOff,useStat} from "../../statistics/ui";
-import {DT,type DText} from "./director-text";
+import {Busy,StatProvider,isOff,useStat} from "../../statistics/ui";
 
-type View="home"|"approvals"|"money"|"activity"|"departments"|"staff"|"supplies"|"quality"|"followup"|"announce"|"delegation"|"reports"|"settings"|"account"|"notices"|"help";
-const VIEWS:{id:View;icon:LucideIcon;off?:boolean}[]=[
- {id:"home",icon:ClipboardCheck},{id:"approvals",icon:Signature},{id:"money",icon:Wallet},{id:"activity",icon:Activity},{id:"departments",icon:Building2},{id:"staff",icon:Users},
- {id:"supplies",icon:PackageOpen},{id:"quality",icon:ShieldAlert},{id:"followup",icon:ListChecks,off:true},{id:"announce",icon:Megaphone,off:true},{id:"delegation",icon:UserCog,off:true},
- {id:"reports",icon:FileText},{id:"settings",icon:Settings},{id:"account",icon:Banknote,off:true},{id:"notices",icon:Bell},{id:"help",icon:CircleHelp},
-];
-const TEXT_KEY:Record<View,keyof DText>={home:"v_home",approvals:"v_approvals",money:"v_money",activity:"v_activity",departments:"v_departments",staff:"v_staff",supplies:"v_supplies",quality:"v_quality",
- followup:"v_followup",announce:"v_announce",delegation:"v_delegation",reports:"v_reports",settings:"v_settings",account:"v_account",notices:"v_notices",help:"v_help"};
-const isView=(v:string|null):v is View=>VIEWS.some(x=>x.id===v);
+export type View="home"|"approvals"|"money"|"activity"|"departments"|"staff"|"supplies"|"quality"|"followup"|"announce"|"delegation"|"reports"|"settings"|"account"|"notices"|"help";
+type Role="director"|"acting"|"deputy";
+const PAGE:Record<View,{icon:LucideIcon;en:string;fr:string}>={
+ home:{icon:ClipboardCheck,en:"My work",fr:"Mon travail"},approvals:{icon:Signature,en:"Approvals",fr:"Approbations"},money:{icon:Wallet,en:"Money",fr:"Finances"},activity:{icon:Activity,en:"Hospital activity",fr:"Activité de l’hôpital"},
+ departments:{icon:Building2,en:"Departments",fr:"Services"},staff:{icon:Users,en:"Staff",fr:"Personnel"},supplies:{icon:PackageOpen,en:"Supplies",fr:"Approvisionnement"},quality:{icon:ShieldAlert,en:"Quality and safety",fr:"Qualité et sécurité"},
+ followup:{icon:ListChecks,en:"Action follow-up",fr:"Suivi des actions"},announce:{icon:Megaphone,en:"Announcements",fr:"Annonces"},delegation:{icon:UserCog,en:"Delegation",fr:"Délégation"},reports:{icon:FileText,en:"Reports",fr:"Rapports"},
+ settings:{icon:Settings,en:"Hospital settings",fr:"Paramètres de l’hôpital"},account:{icon:Banknote,en:"Director’s account",fr:"Compte du directeur"},notices:{icon:Bell,en:"Notifications",fr:"Notifications"},help:{icon:CircleHelp,en:"Help",fr:"Aide"},
+};
+const ALL:View[]=["home","approvals","money","activity","departments","staff","supplies","quality","followup","announce","delegation","reports","settings","account","notices","help"];
+const MENUS:Record<Role,View[]>={director:ALL,acting:ALL.filter(v=>v!=="settings"),deputy:["home","approvals","settings","account","notices","help"]};
+const isView=(v:string|null):v is View=>!!v&&(ALL as string[]).includes(v);
+const roleOf=(_profile:string|null|undefined,asked:string|null):Role=>asked==="acting"||asked==="deputy"||asked==="director"?asked:"director";
+const TITLE:Record<Role,[string,string]>={director:["Hospital director","Directrice"],acting:["Acting director","Directrice par intérim"],deputy:["Deputy director (second signature)","Directeur adjoint"]};
 const AREAS:readonly StatArea[]=["outpatient","triage","inpatient","surgery","finance"];
 
 type ScreenInfo={id:string;en:string;fr:string;route:string};
 const SCREENS=new Map<string,ScreenInfo>((catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)) as ScreenInfo[]).map(s=>[s.id,s]));
-const LINKS:Partial<Record<View,string[]>>={
- approvals:["M29-S01","M24-S06","M21-S03","M19-S08","M24-S04"],staff:["M24-S01","M24-S02","M24-S03","M24-S04"],supplies:["M22-S01","M22-S03","M21-S01","M21-S03"],
- quality:["M33-S07","M34-S01","M34-S03"],reports:["M28-S24","M28-S25","M28-S27","M28-S22","M28-S21"],settings:["M29-S01","M19-S08"],notices:["M37-S01"],
+/** Screens that own each kind of work. A drawn page of its own is preferred where one exists (HR, stores); else the catalogue screen. */
+type Link={label:[string,string];href:string;module?:string};
+const LINKS:Partial<Record<View,Link[]>>={
+ approvals:[{label:["Staff approvals (payroll, leave, recruitment)","Approbations du personnel (paie, congés, recrutement)"],href:"/workforce/hr/approval",module:"M24"},{label:["Purchase requests","Demandes d’achat"],href:screenPath("M21-S03"),module:"M21"},{label:["Billing and price approvals","Approbations de facturation et de tarifs"],href:screenPath("M19-S08"),module:"M19"},{label:["Hospital settings approvals","Approbations des paramètres"],href:screenPath("M29-S01"),module:"M29"}],
+ staff:[{label:["Staff directory","Annuaire du personnel"],href:"/workforce/hr/directory",module:"M24"},{label:["Roster","Planning"],href:"/workforce/hr/roster",module:"M24"},{label:["Attendance","Présences"],href:"/workforce/hr/attendance",module:"M24"},{label:["Employment","Emploi"],href:"/workforce/hr/employment",module:"M24"}],
+ supplies:[{label:["Stock requests of the stores","File des demandes du magasin"],href:"/workforce/stores/request-queue",module:"M22"},{label:["Stock items","Articles en stock"],href:"/workforce/stores/items",module:"M22"},{label:["Purchase requests","Demandes d’achat"],href:screenPath("M21-S03"),module:"M21"}],
+ quality:[{label:["Emergency access review","Revue des accès d’urgence"],href:screenPath("M33-S07"),module:"M33"},{label:["Audit log","Journal d’audit"],href:screenPath("M34-S01"),module:"M34"},{label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32"}],
+ reports:[{label:["Daily report","Rapport du jour"],href:screenPath("M28-S24"),module:"M28"},{label:["Activity report","Rapport d’activité"],href:screenPath("M28-S25"),module:"M28"},{label:["Reports waiting to be sent","Rapports à envoyer"],href:screenPath("M28-S27"),module:"M28"}],
+ money:[{label:["Billing and finance","Facturation et finance"],href:screenPath("M19-S08"),module:"M19"}],
+ settings:[{label:["Hospital settings (facility)","Paramètres de l’hôpital (établissement)"],href:screenPath("M29-S01"),module:"M29"},{label:["Price list","Tarifs"],href:screenPath("M19-S08"),module:"M19"}],
 };
-const NOTE_KEY:Partial<Record<View,keyof DText>>={approvals:"waitingNote",staff:"staffNote",supplies:"suppliesNote",quality:"qualityNote",reports:"reportsNote",settings:"settingsNote",followup:"followNote",announce:"announceNote",delegation:"delegationNote",account:"accountNote"};
-
 const rowOf=(rows:FlatRow[],key:string)=>rows.find(r=>r.indicatorKey===key&&r.breakdown==="");
 const num=(r:FlatRow|undefined)=>r&&r.status==="OBSERVED"&&r.value!==""&&Number.isFinite(Number(r.value))?Number(r.value):null;
 const bucketsOf=(rows:FlatRow[],key:string,dim:string)=>rows.filter(r=>r.indicatorKey===key&&r.status==="OBSERVED"&&Object.keys(r.dims).length===1&&r.dims[dim]!==undefined);
 
-function Body({state}:{state:ShellState}){
+type Incident={incidentId:string;category:string;severity:string;harm:string|null;description:string;occurredAt:string;reportedAt:string;status:string;place:string|null};
+function useIncidents(on:boolean){
+ const [rows,setRows]=useState<Incident[]|null|"denied"|"unavailable">(null);
+ useEffect(()=>{
+  if(!on)return;
+  const c=new AbortController();
+  void (async()=>{try{
+   const r=await fetch("/api/clinical/incidents?scope=unit&limit=50",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+   if(r.status===401||r.status===403||r.status===404){setRows("denied");return;}
+   const b=await r.json().catch(()=>null) as {incidents?:Incident[]}|null;
+   setRows(r.ok&&Array.isArray(b?.incidents)?b!.incidents!:"unavailable");
+  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
+  return()=>c.abort();
+ },[on]);
+ return rows;
+}
+
+function Body({state,profile}:{state:ShellState;profile:string|null}){
  const {lang,today,zone,facility}=useStat();
- const t=DT[lang] as DText;
- const [view,setView]=useState<View>("home");
+ const L=lang as "en"|"fr";
+ const tr=(en:string,fr:string)=>L==="fr"?fr:en;
+ const {params,navigate}=useAddress();
+ const askedRole=params.get("role");
+ const role=roleOf(profile,askedRole);
+ const asked=params.get("view");
+ const view:View=isView(asked)?asked:"home";
+ const key=params.get("key");
+ const go=(v:View,k:string|null=null)=>navigate({view:v==="home"?null:v,role:askedRole,key:k});
+ const hospital=useFacilityProfile();
+ const inCurrency=(text:string)=>localiseCurrency(text,hospital.values.defaultCurrency);
  const [choice,setChoice]=useState<PeriodChoice>({preset:"thisMonth",from:"",to:""});
- const [detail,setDetail]=useState<StatArea|null>(null);
- useEffect(()=>{const v=new URLSearchParams(window.location.search).get("view");if(isView(v))setView(v);},[]);
- const go=(v:View)=>{setView(v);const u=new URL(window.location.href);if(v==="home")u.searchParams.delete("view");else u.searchParams.set("view",v);window.history.replaceState(null,"",u.toString());};
+ const [dlg,setDlg]=useState<{title:string;body:ReactNode}|null>(null);
+ const [form,setForm]=useState<FormSpec|null>(null);
+ const [tabAt,setTabAt]=useState("prof");
+ const [chip,setChip]=useState("all");
+ const sheet=useNurseSheet(L);
+ const [docNode,setDocNode]=useState<ReactNode>(null);const [docTitle,setDocTitle]=useState("");
+ const doc=(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);};
 
  const day=useAreaData(AREAS,today?{from:today,to:today}:null,zone);
  const range=chosenRange(choice,today);
@@ -65,117 +107,268 @@ function Body({state}:{state:ShellState}){
  const dayRows=useMemo(()=>flatRows(day.responses,facility,lang) as FlatRow[],[day.responses,facility,lang]);
  const perRows=useMemo(()=>flatRows(period.responses,facility,lang) as FlatRow[],[period.responses,facility,lang]);
  const monRows=useMemo(()=>flatRows(month.responses,facility,lang) as FlatRow[],[month.responses,facility,lang]);
+ const incidents=useIncidents(view==="quality");
 
- const allowed=(id:string)=>{const s=SCREENS.get(id);return !!s&&isNavigableStatus(state.statuses[id.split("-")[0]]);};
- const name=(id:string)=>{const s=SCREENS.get(id);return s?s[lang]??s.en:id;};
- const linkRows=(v:View)=>(LINKS[v]??[]).filter(allowed);
+ const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
+ const links=(v:View)=>(LINKS[v]??[]).filter(l=>allowedModule(l.module));
+ const linksCard=(v:View)=>{const ls=links(v);return <Card title={tr("Where this is done today","Où cela se fait aujourd’hui")} id={"dr-links-"+v}>{ls.length===0?<Empty>{tr("No screen of this kind is open to your job.","Aucun écran de ce type n’est ouvert à votre poste.")}</Empty>
+  :<Table cols={[tr("Screen","Écran"),""]} rows={ls.map(l=>({key:l.href,cells:[<b key="n">{l.label[L==="fr"?1:0]}</b>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={l.href}/>]}))}/>}</Card>;};
 
- /** One statistics area of a read: "hide" when the server refuses it to this person, else its state. */
  const areaState=(d:AreaData,a:StatArea)=>{
   const s=d.states.find(x=>x.area===a);
   if(!s||s.phase==="loading")return {kind:"loading" as const};
-  if(s.phase==="failed")return s.failure.kind==="forbidden"?{kind:"hide" as const}:{kind:"fail" as const,off:isOff(s.failure),text:isOff(s.failure)?t.moduleOff:t.unread};
+  if(s.phase==="failed")return s.failure.kind==="forbidden"?{kind:"hide" as const}:{kind:"fail" as const,off:isOff(s.failure),text:isOff(s.failure)?tr("Not switched on","Non activé"):tr("Could not be read","N’a pas pu être lu")};
   return {kind:"ready" as const};
  };
- const kpi=(d:AreaData,rows:FlatRow[],a:StatArea,key:string,label:string,icon:LucideIcon,extra?:Partial<Kpi>):Kpi|null=>{
+ const kpi=(d:AreaData,rows:FlatRow[],a:StatArea,k:string,label:string,icon:LucideIcon,extra?:Partial<Kpi>):Kpi|null=>{
   const st=areaState(d,a);
   if(st.kind==="hide")return null;
   if(st.kind==="loading")return {label,value:"…",icon,...extra};
   if(st.kind==="fail")return {label,value:"—",icon,tone:"off",hint:st.text};
-  const r=rowOf(rows,key);
-  return {label,value:r?displayValue(r,lang):statusLabel("MISSING",lang),icon,...extra};
+  const r=rowOf(rows,k);
+  return {label,value:r?displayValue(r,L):statusLabel("MISSING",L),icon,...extra};
  };
  const shown=(items:(Kpi|null)[])=>items.filter((k):k is Kpi=>k!==null);
- const retryBar=(d:AreaData)=>d.failed.some(f=>f.failure.kind!=="forbidden"&&!isOff(f.failure))?<StateMessage kind="error" message={t.unread} lang={lang} onRetry={d.reload} retryLabel={t.retry}/>:null;
- const linksTable=(v:View)=>{const ids=linkRows(v);return ids.length===0?<Empty>{t.noLinks}</Empty>:
-  <Table cols={[t.screen,""]} rows={ids.map(id=>({key:id,cells:[<b key="n">{name(id)}</b>,<Link key="o" className="button-secondary b" href={screenPath(id)}><span>{t.open}</span></Link>]}))}/>;};
+ const retryBar=(d:AreaData)=>d.failed.some(f=>f.failure.kind!=="forbidden"&&!isOff(f.failure))?<StateMessage kind="error" message={tr("Could not be read","N’a pas pu être lu")} lang={L} onRetry={d.reload} retryLabel={tr("Try again","Réessayer")}/>:null;
+ const waitFor=(d:AreaData,a:StatArea,body:ReactNode)=>{const s=areaState(d,a);return s.kind==="hide"?null:s.kind==="loading"?<Busy/>:s.kind==="fail"?<StateMessage kind={s.off?"unavailable":"error"} message={s.text} lang={L} onRetry={s.off?undefined:d.reload} retryLabel={tr("Try again","Réessayer")}/>:body;};
+ const periodBar=<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>;
+ const ncWhy=tr("No service holds this yet, so nothing is shown or saved here.","Aucun service ne le détient encore : rien n’est affiché ni enregistré ici.");
  const quality=day.states.reduce((n,s)=>s.phase==="ready"?n+s.data.quality.reduce((m,q)=>m+(q.count>0?q.count:0),0):n,0);
+ const openForm=(spec:FormSpec)=>setForm(spec);
+ const F=(k:string,label:string,type:Field["type"]="text",req=false,options?:[string,string][]):Field=>({k,label,type,req,options});
+
+ /* ---------- the drawn forms (15) ---------- */
+ const off=(en:string,fr:string)=>tr(en,fr);
+ const noApprovals=off("No approvals service gathers the requests that need the director yet, so a decision cannot be saved here.","Aucun service d’approbations ne rassemble encore les demandes qui exigent le directeur : une décision ne peut pas être enregistrée ici.");
+ const SPEC:Record<string,()=>FormSpec>={
+  approve:()=>({title:tr("Approve","Approuver"),submit:tr("Approve","Approuver"),off:noApprovals,fields:[F("note",tr("Note (optional)","Note"),"textarea")]}),
+  refuse:()=>({title:tr("Refuse","Refuser"),submit:tr("Save","Enregistrer"),off:noApprovals,fields:[F("why",tr("Reason","Motif"),"textarea",true)]}),
+  ask:()=>({title:tr("Ask for more information","Demander un complément"),submit:tr("Save","Enregistrer"),off:noApprovals,fields:[F("q",tr("What you need","Ce qu’il faut"),"textarea",true)]}),
+  action:()=>({title:tr("New action","Nouvelle action"),submit:tr("Save","Enregistrer"),off:off("Actions given by the director have no service yet.","Les actions confiées par le directeur n’ont pas encore de service."),fields:[F("text",tr("What to do","Quoi faire"),"text",true),F("owner",tr("Who","Qui"),"text",true),F("due",tr("By when","Échéance"),"date",true)]}),
+  markDone:()=>({title:tr("Mark done","Marquer fait"),submit:tr("Save","Enregistrer"),off:off("Actions given by the director have no service yet.","Les actions confiées par le directeur n’ont pas encore de service."),fields:[F("note",tr("What was done","Ce qui a été fait"),"textarea",true)]}),
+  incident:()=>({title:tr("Report an incident","Signaler un incident"),submit:tr("Save","Enregistrer"),off:off("An incident is reported with its category, harm and place on the incident screen of the care units; this short form has no service.","Un incident se déclare avec sa catégorie, son dommage et son lieu sur l’écran des incidents des unités de soins ; ce formulaire court n’a pas de service."),
+   fields:[F("title",tr("In one line","En une ligne"),"text",true),F("level",tr("Level","Gravité"),"select",true,[["near",tr("Near miss","Quasi-incident")],["minor",tr("Minor","Mineur")],["moderate",tr("Moderate","Modéré")],["serious",tr("Serious","Grave")]]),
+    F("dept",tr("Department","Service"),"select",true,[["OPD",tr("Outpatients","Consultations externes")],["ED",tr("Emergency","Urgences")],["WRD",tr("Wards","Hospitalisation")],["THR",tr("Theatre","Bloc opératoire")],["MAT",tr("Maternity","Maternité")],["LAB",tr("Laboratory","Laboratoire")],["IMG",tr("Imaging","Imagerie")],["PHA",tr("Pharmacy","Pharmacie")]]),F("notes",tr("What happened","Faits"),"textarea",true)]}),
+  review:()=>({title:tr("Review emergency access","Revoir l’accès d’urgence"),submit:tr("Save","Enregistrer"),off:off("Emergency accesses are reviewed on the access review screen.","Les accès d’urgence se revoient sur l’écran de revue des accès."),link:{href:screenPath("M33-S07"),label:tr("Open the access review","Ouvrir la revue des accès")},fields:[F("v",tr("Finding","Conclusion"),"select",true,[["ok",tr("Justified","Justifié")],["no",tr("Not justified","Non justifié")]]),F("n",tr("Note","Note"),"textarea")]}),
+  message:()=>({title:tr("New announcement","Nouvelle annonce"),submit:tr("Send","Envoyer"),off:off("Announcements to staff have no service yet.","Les annonces au personnel n’ont pas encore de service."),fields:[F("title",tr("Title","Titre"),"text",true),F("text",tr("Message","Message"),"textarea",true),F("to",tr("To","À"),"select",true,[["all",tr("All staff","Tout le personnel")],["OPD",tr("Outpatients","Consultations externes")],["ED",tr("Emergency","Urgences")],["WRD",tr("Wards","Hospitalisation")],["THR",tr("Theatre","Bloc opératoire")],["MAT",tr("Maternity","Maternité")],["LAB",tr("Laboratory","Laboratoire")],["IMG",tr("Imaging","Imagerie")],["PHA",tr("Pharmacy","Pharmacie")]])]}),
+  delegate:()=>({title:tr("Name an acting director","Désigner un intérimaire"),submit:tr("Save","Enregistrer"),off:off("Naming an acting director has no service yet.","La désignation d’un directeur par intérim n’a pas encore de service."),fields:[F("who",tr("Person","Personne"),"select",true,[]),F("from",tr("From","Du"),"date",true),F("to",tr("To","Au"),"date",true)]}),
+  entry:()=>({title:tr("Record an entry","Saisir une écriture"),submit:tr("Save","Enregistrer"),off:off("The director’s own account of money advanced or paid back has no service yet.","Le compte propre du directeur (argent avancé ou rendu) n’a pas encore de service."),fields:[F("date",tr("Date","Date"),"date",true),F("kind",tr("Kind","Type"),"select",true,[["adv",tr("Advance to director","Avance au directeur")],["back",tr("Paid back by director","Remboursement par le directeur")],["paid",tr("Paid by director for hospital","Payé par le directeur pour l’hôpital")],["rep",tr("Repaid to director","Remboursé au directeur")]]),F("amount",inCurrency(tr("Amount ({currency})","Montant ({currency})")),"number",true),F("purpose",tr("Purpose","Objet"),"textarea",true),F("proof",tr("Proof","Justificatif"))]}),
+  head:()=>({title:tr("Change head of department","Changer de responsable"),submit:tr("Save","Enregistrer"),off:off("Heads of department are held by HR; they cannot be changed from here yet.","Les chefs de service sont tenus par les RH ; ils ne peuvent pas encore être changés d’ici."),fields:[F("head",tr("New head","Nouveau responsable"),"text",true)]}),
+  assign:()=>({title:tr("Assign","Confier"),submit:tr("Save","Enregistrer"),off:off("Following up an incident has no service for the director yet.","Le suivi d’un incident n’a pas encore de service pour le directeur."),fields:[F("owner",tr("Who follows it up","Qui suit"),"text",true)]}),
+  correct:()=>({title:tr("Correct details","Corriger"),submit:tr("Save","Enregistrer"),off:off("The director’s own account has no service yet.","Le compte propre du directeur n’a pas encore de service."),fields:[F("date",tr("Date","Date"),"date",true),F("kind",tr("Kind","Type"),"select",true,[["adv",tr("Advance to director","Avance au directeur")],["back",tr("Paid back by director","Remboursement par le directeur")],["paid",tr("Paid by director for hospital","Payé par le directeur pour l’hôpital")],["rep",tr("Repaid to director","Remboursé au directeur")]]),F("amount",inCurrency(tr("Amount ({currency})","Montant ({currency})")),"number",true),F("purpose",tr("Purpose","Objet"),"textarea",true),F("proof",tr("Proof","Justificatif")),F("why",tr("Reason for the correction","Motif de la correction"),"textarea",true)]}),
+  attach:()=>({title:tr("Attach a file","Joindre un fichier"),submit:tr("Attach","Joindre"),off:off("The director’s own account has no service yet, so no file can be stored.","Le compte propre du directeur n’a pas encore de service : aucun fichier ne peut être conservé."),fields:[F("file",tr("File","Fichier"),"file",true)]}),
+  confirm:()=>({title:tr("Confirm","Confirmer"),submit:tr("Confirm","Confirmer"),off:off("The director’s own account has no service yet, so a second person cannot confirm an entry.","Le compte propre du directeur n’a pas encore de service : une seconde personne ne peut pas confirmer une écriture."),fields:[F("ok",tr("I have checked this","J’ai vérifié"),"checkbox")]}),
+  askStores:()=>({title:tr("New action","Nouvelle action"),submit:tr("Save","Enregistrer"),off:off("Actions given by the director have no service yet.","Les actions confiées par le directeur n’ont pas encore de service."),fields:[F("text",tr("What to do","Quoi faire"),"text",true),F("owner",tr("Who","Qui"),"text",true),F("due",tr("By when","Échéance"),"date",true)]}),
+ };
+ const form_=(id:keyof typeof SPEC)=>()=>openForm(SPEC[id]());
+ const dialog=(title:string,body:ReactNode)=>setDlg({title,body});
+
+ /* ---------- documents (letterhead; only figures the service sent) ---------- */
+ const figureDoc=(title:string,rows:FlatRow[],area?:StatArea)=>doc(title,<DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]} rows={rows.filter(r=>r.breakdown===""&&(!area||r.area===area)&&r.status!=="NOT_CAPTURED").map(r=>[r.indicator,displayValue(r,L)])}/>);
 
  /* ---------- My work ---------- */
- const nextApproval=linkRows("approvals")[0];
  const bars=bucketsOf(monRows,"outpatient.consultations_completed","clinic").map(r=>[r.dims.clinic,num(r)??0] as [string,number]).sort((a,b)=>b[1]-a[1]);
  const monthState=areaState(month,"outpatient");
+ const nextApproval=links("approvals")[0];
  const home=<>
+  {role==="acting"&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>{tr("You can read, not decide, until the director names you.","Lecture seule tant que le directeur ne vous a pas désigné.")}</Banner>}
   <div className="hero">
-   <div className="greet"><span>{t.welcome}</span><b>{t.v_home}</b></div>
-   {nextApproval?<Link className="button-primary b" href={screenPath(nextApproval)}><Play aria-hidden="true"/><span>{t.nextApproval}</span></Link>:<button type="button" className="button-primary b" disabled><Play aria-hidden="true"/><span>{t.nextApproval}</span></button>}
-   <button type="button" className="button-secondary b" disabled title={t.announceNote}><Megaphone aria-hidden="true"/><span>{t.announce}</span></button>
-   {allowed("M28-S24")?<Link className="button-secondary b" href={screenPath("M28-S24")}><FileText aria-hidden="true"/><span>{t.dailyReport}</span></Link>:<button type="button" className="button-secondary b" disabled><FileText aria-hidden="true"/><span>{t.dailyReport}</span></button>}
+   <div className="greet"><span>{tr("Welcome back","Bon retour")}</span><b>{state.user??PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today??""}</span></div>
+   {nextApproval?<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} href={nextApproval.href}/>:<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals")}/>}
+   <Btn icon={Megaphone} label={tr("Announce to staff","Informer le personnel")} onClick={()=>go("announce")}/>
+   <Btn icon={FileText} label={tr("Daily report","Rapport du jour")} onClick={()=>go("reports")}/>
   </div>
   <Kpis items={[
-   {label:t.kWaiting,value:"—",icon:Signature,tone:"off",hint:t.notConnected,go:()=>go("approvals")},
-   ...shown([kpi(day,dayRows,"finance","finance.collected_amount",t.kCash,Wallet,{go:()=>go("money")})]),
-   ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",t.kBeds,BedDouble,{go:()=>go("activity"),hint:(()=>{const b=rowOf(dayRows,"inpatient.beds_in_service");return b?"/ "+displayValue(b,lang):undefined;})()})]),
-   {label:t.kSafety,value:"—",icon:ShieldAlert,tone:"off",hint:t.notConnected,go:()=>go("quality")},
+   {label:tr("Waiting for you","En attente de vous"),value:"—",icon:Signature,tone:"off",hint:tr("Not connected","Non relié"),go:()=>go("approvals")},
+   ...shown([kpi(day,dayRows,"finance","finance.collected_amount",tr("Cash received today","Encaissements du jour"),Wallet,{go:()=>go("money")})]),
+   ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:()=>go("activity"),hint:(()=>{const b=rowOf(dayRows,"inpatient.beds_in_service");return b?"/ "+displayValue(b,L):undefined;})()})]),
+   {label:tr("Open safety matters","Incidents ouverts"),value:"—",icon:ShieldAlert,tone:"off",hint:tr("Not connected","Non relié"),go:()=>go("quality")},
   ]}/>
-  <div className="home2">
-   <div>
-    <Card title={t.waitingCard} id="dr-wait"><p className="note">{t.waitingNote}</p>{linksTable("approvals")}</Card>
-    {monthState.kind!=="hide"&&<Card title={t.byDept} id="dr-dept">
-     {monthState.kind==="loading"?<Busy/>:monthState.kind==="fail"?<StateMessage kind={monthState.off?"unavailable":"error"} message={monthState.text} lang={lang} onRetry={monthState.off?undefined:month.reload} retryLabel={t.retry}/>:<Bars items={bars} empty={t.aNone}/>}
-    </Card>}
-   </div>
-   <div>
-    <Card title={t.attention} id="dr-attn">
-     {day.loading?<Busy/>:quality>0?<CriticalAlerts label={t.attention}><CriticalAlert id="stat-attention" title={t.attentionN.replace("{n}",String(quality))} href={allowed("M28-S23")?screenPath("M28-S23"):undefined} actionLabel={t.attentionOpen}/></CriticalAlerts>:<Empty>{t.attentionNone}</Empty>}
-    </Card>
-    <Card title={t.money5} id="dr-money5"><p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.money5None}</p></Card>
-   </div>
-  </div></>;
+  <div className="home2"><div>
+   <Card title={tr("Waiting for your decision","Votre décision")} id="dr-wait" extra={<Btn icon={Eye} label={tr("View all","Tout voir")} onClick={()=>go("approvals")}/>}>
+    <NcTable cols={[tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""]} why={tr("Not connected: no single approvals inbox exists yet, so no request is listed or counted. Each is decided on the screen that owns it (see Approvals).","Non relié : il n’existe pas encore de boîte d’approbations unique ; aucune demande n’est listée ni comptée. Chacune se décide sur l’écran qui la gère (voir Approbations).")}/></Card>
+   {monthState.kind!=="hide"&&<Card title={tr("Patients by department this month","Patients par service ce mois-ci")} id="dr-dept">
+    {monthState.kind==="loading"?<Busy/>:monthState.kind==="fail"?<StateMessage kind={monthState.off?"unavailable":"error"} message={monthState.text} lang={L} onRetry={monthState.off?undefined:month.reload} retryLabel={tr("Try again","Réessayer")}/>:<Bars items={bars} empty={tr("No figure for this period.","Aucun chiffre pour cette période.")}/>}</Card>}
+  </div><div>
+   <Card title={tr("Needs attention","À traiter")} id="dr-attn">
+    {day.loading?<Busy/>:quality>0?<Alerts label={tr("Needs attention","À traiter")}><CriticalAlert id="stat-attention" title={tr(quality+" records need attention in the statistics areas",quality+" dossiers à vérifier dans les domaines de statistiques")} href={isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined} actionLabel={tr("Open","Ouvrir")}/></Alerts>:<Empty>{tr("Nothing needs attention.","Rien à traiter.")}</Empty>}
+    <NotConnected why={tr("Stock below the agreed level, overdue actions and open complaints are not listed: no service holds them.","Le stock sous le seuil, les actions en retard et les réclamations ouvertes ne sont pas listés : aucun service ne les détient.")}/></Card>
+   <Card title={tr("Money, last 5 days","Trésorerie, 5 jours")} id="dr-money5"><NotConnected why={tr("A day-by-day money figure is not connected yet. The totals for the period are on the Money screen.","Le chiffre jour par jour n’est pas encore relié. Les totaux de la période sont sur l’écran Argent.")}/></Card>
+  </div></div></>;
 
- /* ---------- Period bar ---------- */
- const periodBar=<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>;
- const waitFor=(d:AreaData,a:StatArea,body:ReactNode)=>{const s=areaState(d,a);return s.kind==="hide"?null:s.kind==="loading"?<Busy/>:s.kind==="fail"?<StateMessage kind={s.off?"unavailable":"error"} message={s.text} lang={lang} onRetry={s.off?undefined:d.reload} retryLabel={t.retry}/>:body;};
+ /* ---------- Approvals ---------- */
+ const approvalCols=[tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""];
+ const approvals=key?<>
+  <Crumb items={[{label:PAGE.approvals[L],go:()=>go("approvals")}]} current={key}/>
+  <Head icon={Signature} title={key} sub="—"><Btn primary icon={Check} label={tr("Approve","Approuver")} onClick={form_("approve")}/><Btn icon={X} label={tr("Refuse","Refuser")} onClick={form_("refuse")}/><Btn icon={MessageCircleQuestion} label={tr("Ask for more","Demander un complément")} onClick={form_("ask")}/><Btn icon={Printer} label={tr("Print","Imprimer")} why={noApprovals}/></Head>
+  <div className="home2"><div><Card title={tr("Request","Demande")} id="ap-req"><NotConnected why={noApprovals}/></Card></div><div><Card title={tr("History","Historique")} id="ap-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card><Card title={tr("Attachments","Pièces jointes")} id="ap-a"><Empty>{tr("No file.","Aucun fichier.")}</Empty></Card></div></div></>
+  :<>
+  <Head icon={Signature} title={PAGE.approvals[L]} sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur. Personne n’approuve sa propre demande.")}/>
+  <div className="cx-card"><Chips label={PAGE.approvals[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"wait",label:tr("Waiting","En attente"),n:"—"},{id:"ok",label:tr("Approved","Approuvé"),n:"—"}]}/>
+   <div className="cx-bar fil"><label className="cx-search"><Eye aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><label className="fsel">{tr("Sort","Trier")}<select disabled><option>{tr("As listed","Ordre initial")}</option><option>{tr("By name","Par nom")}</option></select></label><span className="cx-count">0 / 0</span></div>
+   <NcTable cols={approvalCols} why={noApprovals}/></div>
+  <ListTools><Btn icon={Download} label={tr("Export","Exporter")} why={noApprovals}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={noApprovals}/></ListTools>
+  {linksCard("approvals")}</>;
 
  /* ---------- Money ---------- */
  const byDept=perRows.filter(r=>r.indicatorKey==="finance.charges_by_department"&&r.status==="OBSERVED"&&r.breakdown!=="");
- const money=<>
+ const moneyKpi=(k:Kpi|null,body?:ReactNode):Kpi|null=>k?{...k,go:()=>dialog(k.label,body??<Kv rows={[[tr("Figure","Chiffre"),k.value]]}/>)}:null;
+ const ncKpi=(label:string,icon:LucideIcon):Kpi=>({label,value:"—",icon,tone:"off",hint:tr("Not connected","Non relié"),go:()=>dialog(label,<NotConnected why={tr("No service holds this figure yet.","Aucun service ne détient encore ce chiffre.")}/>)});
+ const money=key?<>
+  <Crumb items={[{label:PAGE.money[L],go:()=>go("money")}]} current={key}/>
+  <Head icon={Wallet} title={tr("Closing of ","Clôture du ")+key} sub={tr("Counted by the cashier, checked by finance.","Compté par la caisse, contrôlé par la finance.")}><Btn icon={Printer} label={tr("Print","Imprimer")} why={ncWhy}/></Head>
+  <Card title={tr("Figures","Chiffres")} id="mo-fig"><NotConnected why={tr("Daily closings are not connected: the cashier’s closing is not published to this screen.","Les clôtures journalières ne sont pas reliées : la clôture de la caisse n’est pas publiée à cet écran.")}/></Card></>
+  :<>
+  <Head icon={Wallet} title={PAGE.money[L]} sub={tr("Takings, spending, debts and budget. Read only here; the cashier and finance record it.","Recettes, dépenses, créances. Lecture seule ici ; la caisse et la finance les enregistrent.")}><Btn icon={Printer} label={tr("Monthly finance summary","Synthèse financière")} onClick={()=>figureDoc(tr("Finance summary","Synthèse financière"),perRows,"finance")} disabled={!perRows.length}/></Head>
   {periodBar}{retryBar(period)}
-  <Kpis items={shown([
-   kpi(period,perRows,"finance","finance.collected_amount",t.mRevenue,Wallet),kpi(period,perRows,"finance","finance.invoiced_amount",t.mInvoiced,FileText),
-   kpi(period,perRows,"finance","finance.outstanding_patient_amount",t.mOwedPatients,Users,{tone:"warn"}),kpi(period,perRows,"finance","finance.outstanding_payer_amount",t.mOwedInsurers,Building2,{tone:"warn"})])}/>
-  {areaState(period,"finance").kind!=="hide"&&<Card title={t.mByDept} id="dr-bydept">{waitFor(period,"finance",byDept.length===0?<Empty>{t.aNone}</Empty>:
-   <Table cols={[t.v_departments,t.value]} rows={byDept.map(r=>({key:r.breakdown,cells:[Object.values(r.dims).join(" · "),displayValue(r,lang)]}))}/>)}</Card>}
-  <Card title={t.notConnected} id="dr-money-nc"><p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.mNotConnected}</p></Card></>;
+  <Kpis items={[...shown([moneyKpi(kpi(period,perRows,"finance","finance.collected_amount",tr("Revenue this period","Recettes de la période"),Wallet)),moneyKpi(kpi(period,perRows,"finance","finance.invoiced_amount",tr("Invoiced","Facturé"),FileText)),
+   moneyKpi(kpi(period,perRows,"finance","finance.outstanding_payer_amount",tr("Owed by insurers","Dû par les assureurs"),Clock,{tone:"warn"})),moneyKpi(kpi(period,perRows,"finance","finance.outstanding_patient_amount",tr("Owed by patients","Dû par les patients"),Users,{tone:"warn"}))]),
+   ncKpi(tr("Cash and bank","Caisse et banque"),Banknote),ncKpi(tr("Owed to suppliers","Dû aux fournisseurs"),PackageOpen)]}/>
+  <Card title={tr("Daily closings","Clôtures journalières")} id="mo-close"><NcTable cols={[tr("Day","Jour"),tr("Received","Encaissé"),tr("Paid out","Décaissé"),tr("Net","Solde"),""]} why={tr("Not connected: the daily closings of the cashier are not published to this screen.","Non relié : les clôtures journalières de la caisse ne sont pas publiées à cet écran.")}/></Card>
+  <Grid n={2}>{areaState(period,"finance").kind!=="hide"&&<Card title={tr("Revenue by department","Recettes par service")} id="mo-dept">{waitFor(period,"finance",byDept.length===0?<Empty>{tr("No figure for this period.","Aucun chiffre pour cette période.")}</Empty>:<Table cols={[tr("Department","Service"),tr("Value","Valeur")]} rows={byDept.map(r=>({key:r.breakdown,cells:[Object.values(r.dims).join(" · "),displayValue(r,L)]}))}/>)}</Card>}
+   <Card title={tr("Budget used this year","Budget utilisé")} id="mo-bud"><NotConnected why={tr("The budget used is not connected: no service holds budgets.","Le budget utilisé n’est pas relié : aucun service ne détient les budgets.")}/></Card></Grid>
+  {linksCard("money" as View)}</>;
 
  /* ---------- Hospital activity ---------- */
- const tiles:{a:StatArea;key:string;label:string;icon:LucideIcon}[]=[
-  {a:"outpatient",key:"outpatient.consultations_completed",label:t.aOut,icon:Stethoscope},{a:"triage",key:"triage.emergency_registrations",label:t.aEmerg,icon:ShieldAlert},
-  {a:"inpatient",key:"inpatient.admissions",label:t.aAdm,icon:BedDouble},{a:"surgery",key:"surgery.cases_completed",label:t.aOps,icon:Activity}];
+ const tiles:{a:StatArea;k:string;label:string;icon:LucideIcon}[]=[
+  {a:"outpatient",k:"outpatient.consultations_completed",label:tr("Outpatients","Consultants"),icon:Stethoscope},{a:"triage",k:"triage.emergency_registrations",label:tr("Emergencies","Urgences"),icon:ShieldAlert},
+  {a:"inpatient",k:"inpatient.admissions",label:tr("Admissions","Admissions"),icon:BedDouble},{a:"surgery",k:"surgery.cases_completed",label:tr("Operations","Interventions"),icon:Activity}];
  const wards=bucketsOf(perRows,"inpatient.bed_occupancy_rate","ward");
  const waits=["outpatient.wait","triage.emergency_wait"].map(k=>rowOf(perRows,k)).filter((r):r is FlatRow=>!!r);
- const sexes=bucketsOf(perRows,"outpatient.registrations","sex").map(r=>[r.dims.sex==="male"?t.male:r.dims.sex==="female"?t.female:t.notRecorded,num(r)??0] as [string,number]);
- const detailRows=detail?perRows.filter(r=>r.area===detail):[];
+ const sexes=bucketsOf(perRows,"outpatient.registrations","sex").map(r=>[r.dims.sex==="male"?tr("Male","Hommes"):r.dims.sex==="female"?tr("Female","Femmes"):tr("Not recorded","Non renseigné"),num(r)??0] as [string,number]);
  const activity=<>
+  <Head icon={Activity} title={PAGE.activity[L]} sub={tr("This period.","Cette période.")}><Btn icon={Printer} label={tr("Activity report","Rapport d’activité")} onClick={()=>figureDoc(tr("Activity report","Rapport d’activité"),perRows)} disabled={!perRows.length}/></Head>
   {periodBar}{retryBar(period)}
-  <Kpis items={shown(tiles.map(x=>kpi(period,perRows,x.a,x.key,x.label,x.icon,{go:()=>setDetail(detail===x.a?null:x.a)})))}/>
-  {detail&&<Card title={t.aDetail} id="dr-detail">{detailRows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={detailRows} caption={t.aDetail} showArea={false}/>:<Empty>{t.aNone}</Empty>}</Card>}
-  {areaState(period,"inpatient").kind!=="hide"&&<Card title={t.aWards} id="dr-wards">{waitFor(period,"inpatient",wards.length===0?<Empty>{t.aNone}</Empty>:
-   <Table cols={[t.v_departments,t.value]} rows={wards.map(r=>({key:r.dims.ward,cells:[r.dims.ward,displayValue(r,lang)]}))}/>)}</Card>}
-  <div className="home2"><Card title={t.aWait} id="dr-wait2">{waits.length===0?<Empty>{t.aNone}</Empty>:<Table cols={[t.indicator,t.value]} rows={waits.map(r=>({key:r.indicatorKey,cells:[r.indicator,displayValue(r,lang)]}))}/>}</Card>
-   {areaState(period,"outpatient").kind!=="hide"&&<Card title={t.aSex} id="dr-sex"><Bars items={sexes} empty={t.aNone}/></Card>}</div></>;
+  <Kpis items={shown(tiles.map(x=>{const k=kpi(period,perRows,x.a,x.k,x.label,x.icon);if(!k)return null;const rows=perRows.filter(r=>r.area===x.a);return {...k,go:()=>dialog(x.label,rows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={rows} caption={x.label} showArea={false}/>:<Empty>{tr("No figure for this period.","Aucun chiffre pour cette période.")}</Empty>)};}))}/>
+  <Grid n={3}>
+   {areaState(period,"inpatient").kind!=="hide"&&<Card title={tr("Bed occupancy by ward","Occupation des lits")} id="ac-wards">{waitFor(period,"inpatient",wards.length===0?<Empty>{tr("No figure for this period.","Aucun chiffre pour cette période.")}</Empty>:<Table cols={[tr("Ward","Service"),tr("Value","Valeur")]} rows={wards.map(r=>({key:r.dims.ward,cells:[r.dims.ward,displayValue(r,L)]}))}/>)}</Card>}
+   <Card title={tr("Average wait (minutes)","Attente moyenne")} id="ac-wait">{waits.length===0?<Empty>{tr("No figure for this period.","Aucun chiffre pour cette période.")}</Empty>:<Table cols={[tr("Indicator","Indicateur"),tr("Value","Valeur")]} rows={waits.map(r=>({key:r.indicatorKey,cells:[r.indicator,displayValue(r,L)]}))}/>}</Card>
+   {areaState(period,"outpatient").kind!=="hide"&&<Card title={tr("Patients by sex","Patients par sexe")} id="ac-sex"><Bars items={sexes} empty={tr("No figure for this period.","Aucun chiffre pour cette période.")}/></Card>}</Grid></>;
 
  /* ---------- Departments ---------- */
- const departments=<>{periodBar}<Card title={t.v_departments} id="dr-deps"><p className="note">{t.dNote}</p>
-  <DepartmentActivity rows={perRows} states={period.states} onRetry={period.retry}/></Card></>;
+ const departments=key?<>
+  <Crumb items={[{label:PAGE.departments[L],go:()=>go("departments")}]} current={key}/>
+  <Head icon={Building2} title={key} sub="—"><Btn primary icon={Plus} label={tr("Give an action","Confier une action")} onClick={form_("action")}/><Btn icon={Pencil} label={tr("Change head","Changer de responsable")} onClick={form_("head")}/></Head>
+  <Card title={tr("This month","Ce mois")} id="de-m"><NotConnected why={ncWhy}/></Card>
+  <Card title={tr("Incidents","Incidents")} id="de-i"><NcTable cols={[tr("Incident","Incident"),tr("State","État"),""]} why={ncWhy}/></Card>
+  <Card title={tr("History","Historique")} id="de-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card></>
+  :<>
+  <Head icon={Building2} title={PAGE.departments[L]} sub={tr("Head, activity and open matters.","Responsable, activité et dossiers ouverts.")}/>
+  {periodBar}
+  <Card title={PAGE.departments[L]} id="dr-deps"><p className="note">{tr("One row per ward and per clinic. Staff and revenue by department are not in the statistics service.","Une ligne par unité de soins et par consultation. Le personnel et les recettes par service ne sont pas dans le service de statistiques.")}</p>
+   <DepartmentActivity rows={perRows} states={period.states} onRetry={period.retry}/></Card>
+  <ListTools><Btn icon={Download} label={tr("Export","Exporter")} why={tr("Use Export on the statistics table.","Utilisez Exporter sur le tableau de statistiques.")}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} onClick={()=>figureDoc(tr("Departments","Services"),perRows)} disabled={!perRows.length}/></ListTools></>;
 
- /* ---------- Link screens and screens without a service ---------- */
- const linkScreen=(v:View)=><Card title={t[TEXT_KEY[v]] as string} id={"dr-"+v}>{NOTE_KEY[v]&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t[NOTE_KEY[v]!] as string}</p>}{(LINKS[v]?.length??0)>0&&<><h3>{t.linksTitle}</h3>{linksTable(v)}</>}</Card>;
- const notConnected=(v:View)=><Card title={t[TEXT_KEY[v]] as string} id={"dr-"+v}><p className="note" role="status"><Info aria-hidden="true" width={14} height={14}/> <b>{t.notConnected}.</b> {t[NOTE_KEY[v]!] as string} {t.ncWhy}</p></Card>;
- const help=<Card title={t.helpTitle} id="dr-help"><ul className="linked">{([[t.h1,t.h1d,()=>go("approvals")],[t.h2,t.h2d,()=>go("activity")],[t.h3,t.h3d,()=>go("reports")]] as [string,string,()=>void][]).map(([a,b,fn])=>
-  <li key={a}><button type="button" className="button-secondary b" onClick={fn}><span>{a}</span></button><p className="note">{b}</p></li>)}</ul></Card>;
+ /* ---------- Staff ---------- */
+ const staffKpi=(label:string,icon:LucideIcon,tone?:Kpi["tone"]):Kpi=>({label,value:"—",icon,tone:"off",hint:tr("Not connected","Non relié"),go:()=>dialog(label,<NotConnected why={tr("Staff figures are not published to the statistics service. The staff records and roster screens hold the people.","Les chiffres du personnel ne sont pas publiés au service de statistiques. Les écrans des dossiers et du planning détiennent les personnes.")}/>)});
+ const staff=<>
+  <Head icon={Users} title={PAGE.staff[L]} sub={tr("Numbers only; the staff files are with HR.","Effectifs ; les dossiers sont aux RH.")}><Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} why={ncWhy}/></Head>
+  <Kpis items={[staffKpi(tr("Employed","Employés"),Users),staffKpi(tr("On duty now","En service"),Clock),staffKpi(tr("On leave today","En congé"),UserCog),staffKpi(tr("Posts vacant","Postes vacants"),UserPlus)]}/>
+  <Grid n={3}>{[[tr("By department","Par service")],[tr("Expiring in 90 days","Expire sous 90 jours")],[tr("Absence this month","Absences")]].map(([t0])=><Card key={t0} title={t0} id={"st-"+t0}><NotConnected why={ncWhy}/></Card>)}</Grid>
+  {linksCard("staff")}</>;
 
- const body:Record<View,ReactNode>={home,money,activity,departments,help,
-  approvals:linkScreen("approvals"),staff:linkScreen("staff"),supplies:linkScreen("supplies"),quality:linkScreen("quality"),reports:linkScreen("reports"),settings:linkScreen("settings"),notices:linkScreen("notices"),
-  followup:notConnected("followup"),announce:notConnected("announce"),delegation:notConnected("delegation"),account:notConnected("account")};
- const icon=VIEWS.find(v=>v.id===view)!.icon;
- return <Dw n="12" home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang}}>
-  <Head icon={icon} title={t[TEXT_KEY[view]] as string} sub={t.sub}><Pill tone="rou">{facility||t.title}</Pill></Head>
-  <Tabs label={t.menu} value={view} onChange={v=>go(v as View)} items={VIEWS.map(v=>({id:v.id,label:t[TEXT_KEY[v.id]] as string,icon:v.icon,note:v.off?t.notConnected:undefined}))}/>
-  {body[view]}
- </Dw>;
+ /* ---------- Supplies ---------- */
+ const supplies=<>
+  <Head icon={PackageOpen} title={PAGE.supplies[L]} sub={tr("What is short and what was ordered.","Ce qui manque et ce qui est commandé.")}/>
+  <Card title={tr("Below the agreed level","Sous le seuil")} id="su-low"><NcTable cols={[tr("Item","Article"),tr("Left","Reste"),tr("Level","Seuil"),""]} why={tr("Not connected: the items below the agreed level are not published here. The stores hold them.","Non relié : les articles sous le seuil ne sont pas publiés ici. Les stocks les détiennent.")}/>
+   <Row><Btn icon={Send} label={tr("Ask stores","Demander au magasin")} onClick={form_("askStores")}/></Row></Card>
+  <Card title={tr("Purchases","Achats")} id="su-buy"><NcTable cols={approvalCols} why={noApprovals}/></Card>
+  {linksCard("supplies")}</>;
+
+ /* ---------- Quality and safety ---------- */
+ const incRows=Array.isArray(incidents)?incidents:[];
+ const one=key&&Array.isArray(incidents)?incidents.find(i=>i.incidentId===key):null;
+ const qualityV=key?<>
+  <Crumb items={[{label:PAGE.quality[L],go:()=>go("quality")}]} current={one?one.incidentId.slice(0,8):key}/>
+  <Head icon={ShieldAlert} title={one?one.description.slice(0,80):key} sub={one?one.severity+" · "+showTime(one.occurredAt):"—"}>
+   {one&&<Pill tone={one.status==="OPEN"||one.status==="REPORTED"?"warn":"ok"}>{one.status}</Pill>}
+   <Btn icon={UserCog} label={tr("Assign","Confier")} onClick={form_("assign")}/><Btn primary icon={Check} label={tr("Close incident","Clore")} why={tr("Closing an incident is done on the incident review screen of the care units.","La clôture d’un incident se fait sur l’écran de revue des incidents des unités de soins.")}/><Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!one} onClick={()=>one&&doc(tr("Incident report","Fiche d’incident"),<DocTable head={[tr("Item","Élément"),tr("Detail","Détail")]} rows={[[tr("Incident","Incident"),one.description],[tr("Category","Catégorie"),one.category],[tr("Severity","Gravité"),one.severity],[tr("Place","Lieu"),one.place??"—"]]}/>)}/></Head>
+  <Card title={tr("Details","Détails")} id="qu-d">{one?<Kv rows={[[tr("Category","Catégorie"),one.category],[tr("Severity","Gravité"),one.severity],[tr("Harm","Dommage"),one.harm??"—"],[tr("Place","Lieu"),one.place??"—"],[tr("What happened","Faits"),one.description]]}/>:<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}</Card>
+  <Card title={tr("History","Historique")} id="qu-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={one?[{key:"r",what:tr("Reported","Signalé"),meta:showTime(one.reportedAt)}]:[]}/></Card></>
+  :<>
+  <Head icon={ShieldAlert} title={PAGE.quality[L]} sub={tr("Incidents, complaints and every emergency access to a record.","Incidents, réclamations et accès d’urgence.")}><Btn primary icon={Plus} label={tr("Report an incident","Signaler un incident")} onClick={form_("incident")}/></Head>
+  <Card title={tr("Incidents","Incidents")} id="qu-inc">{incidents===null?<Busy/>:incidents==="denied"?<StateMessage kind="denied" message={tr("You do not have access to the incident list.","Vous n’avez pas accès à la liste des incidents.")} lang={L}/>:incidents==="unavailable"?<StateMessage kind="unavailable" message={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")} lang={L}/>
+   :incRows.length===0?<Empty>{tr("No incident reported.","Aucun incident signalé.")}</Empty>
+   :<Table cols={[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""]} rows={incRows.map(i=>({key:i.incidentId,cells:[<><b>{i.description.slice(0,90)}</b><small>{showTime(i.occurredAt)}</small></>,i.severity,<Pill key="s" tone={i.status==="OPEN"||i.status==="REPORTED"?"warn":"ok"}>{i.status}</Pill>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("quality",i.incidentId)}/>]}))}/>}</Card>
+  <Card title={tr("Complaints","Réclamations")} id="qu-cpl"><NcTable cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} why={ncWhy}/></Card>
+  <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc"><NcTable cols={[tr("Who","Qui"),tr("Record","Dossier"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency accesses are listed on the access review screen.","Non relié : les accès d’urgence sont listés sur l’écran de revue des accès.")}/><Row><Btn icon={Eye} label={tr("Review","Revoir")} onClick={form_("review")}/></Row></Card>
+  <Card title={tr("Audit log, latest","Journal d’audit")} id="qu-aud"><NcTable cols={[tr("When","Quand"),tr("Who","Qui"),tr("What","Action")]} why={tr("Not connected: the audit log is read on its own screen.","Non relié : le journal d’audit se lit sur son propre écran.")}/></Card>
+  {linksCard("quality")}</>;
+
+ /* ---------- Follow-up, announcements, delegation, account ---------- */
+ const followWhy=tr("Actions given by the director have no service yet.","Les actions confiées par le directeur n’ont pas encore de service.");
+ const followup=<>
+  <Head icon={ListChecks} title={PAGE.followup[L]} sub={tr("What you asked people to do.","Ce que vous avez demandé.")}><Btn primary icon={Plus} label={tr("New action","Nouvelle action")} onClick={form_("action")}/></Head>
+  <div className="cx-card"><Chips label={PAGE.followup[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"open",label:tr("Open","Ouvert"),n:"—"},{id:"late",label:tr("Late","En retard"),n:"—"}]}/>
+   <div className="cx-bar fil"><label className="cx-search"><Eye aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><span className="cx-count">0 / 0</span></div>
+   <NcTable cols={[tr("Action","Action"),tr("Owner","Responsable"),tr("Due","Échéance"),""]} why={followWhy}/></div>
+  <ListTools><Btn icon={Check} label={tr("Mark done","Marquer fait")} onClick={form_("markDone")}/><Btn icon={Download} label={tr("Export","Exporter")} why={followWhy}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={followWhy}/></ListTools></>;
+ const announce=<>
+  <Head icon={Megaphone} title={PAGE.announce[L]} sub={tr("Messages to staff.","Messages au personnel.")}><Btn primary icon={Plus} label={tr("New announcement","Nouvelle annonce")} onClick={form_("message")}/></Head>
+  <div className="cx-card"><NcTable cols={[tr("Title","Titre"),tr("To","À"),tr("Sent","Envoyée"),""]} why={tr("Announcements to staff have no service yet.","Les annonces au personnel n’ont pas encore de service.")}/></div>
+  <ListTools><Btn icon={Printer} label={tr("Print notice","Imprimer")} why={ncWhy}/></ListTools></>;
+ const delegation=<>
+  <Head icon={UserCog} title={PAGE.delegation[L]} sub={tr("Who decides while you are away. Recorded, dated and limited.","Qui décide en votre absence.")}>{role==="director"&&<Btn primary icon={Plus} label={tr("Name an acting director","Désigner un intérimaire")} onClick={form_("delegate")}/>}</Head>
+  <div className="cx-card"><NcTable cols={[tr("Person","Personne"),tr("From","Du"),tr("To","Au"),tr("State","État"),""]} why={tr("Naming an acting director has no service yet.","La désignation d’un directeur par intérim n’a pas encore de service.")}/></div></>;
+ const accountWhy=tr("The director’s own account of money advanced or paid back has no service yet.","Le compte propre du directeur (argent avancé ou rendu) n’a pas encore de service.");
+ const account=key?<>
+  <Crumb items={[{label:PAGE.account[L],go:()=>go("account")}]} current={key}/>
+  <Head icon={Banknote} title={key} sub="—"><Btn icon={Pencil} label={tr("Correct details","Corriger")} onClick={form_("correct")}/><Btn icon={Printer} label={tr("Print","Imprimer")} why={accountWhy}/><Btn icon={Plus} label={tr("Attach","Joindre")} onClick={form_("attach")}/></Head>
+  <Card title={tr("Details","Détails")} id="ac-d"><NotConnected why={accountWhy}/></Card>
+  <Card title={tr("History (added to, never edited)","Historique (ajouts seulement)")} id="ac-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card></>
+  :<>
+  <Head icon={Banknote} title={PAGE.account[L]} sub={tr("Money advanced to or by the director, with proof. Added to, never edited.","Avances et apports, avec justificatifs. Ajouts seulement.")}><Btn primary icon={Plus} label={tr("Record an entry","Saisir une écriture")} onClick={form_("entry")}/></Head>
+  <div className="cx-card"><Chips label={PAGE.account[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"wait",label:tr("Waiting for a second person","En attente d’une seconde personne"),n:"—"}]}/>
+   <NcTable cols={[tr("Date","Date"),tr("Kind","Type"),inCurrency(tr("Amount ({currency})","Montant ({currency})")),tr("State","État"),""]} why={accountWhy}/></div>
+  <ListTools><Btn icon={Check} label={tr("Confirm","Confirmer")} onClick={form_("confirm")}/><Btn icon={Download} label={tr("Export","Exporter")} why={accountWhy}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={accountWhy}/></ListTools></>;
+
+ /* ---------- Reports ---------- */
+ const reports=<>
+  <Head icon={FileText} title={PAGE.reports[L]} sub={tr("Documents first. A report leaves the hospital only after approval.","Un rapport ne sort qu’après approbation.")}/>
+  {periodBar}
+  <Card title={tr("Documents","Documents")} id="rp-docs"><Row>
+   <Btn icon={Printer} label={tr("Daily report","Rapport du jour")} onClick={()=>figureDoc(tr("Daily report","Rapport journalier"),dayRows)} disabled={!dayRows.length}/>
+   <Btn icon={Printer} label={tr("Activity report","Rapport d’activité")} onClick={()=>figureDoc(tr("Activity report","Rapport d’activité"),perRows)} disabled={!perRows.length}/>
+   <Btn icon={Printer} label={tr("Finance summary","Synthèse financière")} onClick={()=>figureDoc(tr("Finance summary","Synthèse financière"),perRows,"finance")} disabled={!perRows.length}/>
+   <Btn icon={Printer} label={tr("Staff summary","Personnel")} why={tr("Staff figures are not connected.","Les chiffres du personnel ne sont pas reliés.")}/>
+   <Btn icon={Printer} label={tr("Register of decisions","Registre des décisions")} why={noApprovals}/></Row>
+   <Fnote>{tr("Only figures the statistics service sent are printed.","Seuls les chiffres envoyés par le service de statistiques sont imprimés.")}</Fnote></Card>
+  <Card title={tr("Reports waiting to leave","Rapports en attente")} id="rp-wait"><NcTable cols={approvalCols} why={noApprovals}/></Card>
+  {linksCard("reports")}</>;
+
+ /* ---------- Hospital settings (read from the facility profile) ---------- */
+ const hv=(hospital?.values??{}) as Record<string,unknown>;
+ const hs=(k:string)=>typeof hv[k]==="string"?hv[k] as string:"";
+ const settingsOff=tr("Not connected: a change is proposed and approved on the facility settings screen. Here the profile is read only.","Non relié : un changement se propose et s’approuve sur l’écran des paramètres de l’établissement. Ici le profil est en lecture seule.");
+ const sections:SetSection[]=[
+  {id:"prof",name:tr("Hospital profile","Profil"),icon:Building2,desc:tr("Shown on every printed document.","Figure sur chaque document."),rows:[
+   {k:"name",label:tr("Name","Nom"),type:"text",value:hs("hospitalName")||hs("name")||facility||""},{k:"city",label:tr("City","Ville"),type:"text",value:hs("city")},{k:"phone",label:tr("Telephone","Téléphone"),type:"text",value:hs("phone")||hs("telephone")},{k:"zone",label:tr("Time zone","Fuseau"),type:"text",value:zone??""}]},
+  {id:"appr",name:tr("Approvals","Approbations"),icon:Signature,rows:[{k:"limit",label:tr("Two signatures above","Deux signatures au-delà de"),type:"info",info:<span>{tr("Not connected","Non relié")}</span>},{k:"self",label:tr("Nobody approves their own request","Personne n’approuve sa propre demande"),type:"lock"}]},
+  {id:"fees",name:tr("Main fees","Principaux tarifs"),icon:Banknote,desc:tr("Prices come from the price list.","Les prix viennent du tarif."),rows:[{k:"gen",label:tr("General consultation","Consultation générale"),type:"info",info:<span>{tr("Not connected","Non relié")}</span>},{k:"spec",label:tr("Specialist consultation","Consultation spécialiste"),type:"info",info:<span>{tr("Not connected","Non relié")}</span>},{k:"del",label:tr("Delivery","Accouchement"),type:"info",info:<span>{tr("Not connected","Non relié")}</span>}]},
+ ];
+ const settings=<>
+  <SetupPage icon={Settings} title={PAGE.settings[L]} sub={tr("A change is proposed, then approved by a second person.","Un changement est proposé puis approuvé par une seconde personne.")} sections={sections} at={tabAt} onAt={setTabAt} off={settingsOff}/>
+  {linksCard("settings")}</>;
+
+ const help=<>
+  <Head icon={CircleHelp} title={PAGE.help[L]} sub={tr("How this workspace works.","Fonctionnement.")}/>
+  <Card title={tr("Common tasks","Tâches courantes")} id="dr-help"><Kv rows={[[tr("Decide a request","Décider"),tr("Approvals, open it, approve, refuse or ask for more.","Approbations, ouvrir, décider.")],[tr("Be away","S’absenter"),tr("Delegation, name an acting director with dates.","Délégation, désigner un intérimaire.")],[tr("Large purchases","Gros achats"),tr("Two signatures above the limit.","Deux signatures au-delà du seuil.")]]}/></Card></>;
+
+ const body:Record<View,ReactNode>={home,approvals,money,activity,departments,staff,supplies,quality:qualityV,followup,announce,delegation,reports,settings,account,notices:<NotificationsView/>,help};
+ const allowed=MENUS[role].includes(view);
+ const ctx={L,doc};
+ return <>
+  <Dw n="12" home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang:L}}>
+   <DwCtx.Provider value={ctx}>
+    {askedRole&&<p className="note">{TITLE[role][L==="fr"?1:0]}</p>}
+    {allowed?body[view]:<Head icon={ShieldAlert} title={tr("Not allowed","Non autorisé")} sub={tr("Your job cannot open this page.","Votre poste ne permet pas d’ouvrir cette page.")}><Btn primary icon={ArrowLeft} label={tr("Back to work","Revenir")} onClick={()=>go("home")}/></Head>}
+    {form&&<FormDrawer spec={form} onClose={()=>setForm(null)}/>}
+    {dlg&&<Drawer title={dlg.title} onClose={()=>setDlg(null)}>{dlg.body}</Drawer>}
+   </DwCtx.Provider>
+  </Dw>
+  {sheet.sheet(docTitle,docNode)}</>;
 }
 
 export function DirectorWorkspace({state}:{state:ShellState}){
- return <StatProvider screen="M28-S01"><Body state={state}/></StatProvider>;
+ return <Suspense fallback={null}><StatProvider screen="M28-S01"><Body state={state} profile={state.roleProfile??null}/></StatProvider></Suspense>;
 }

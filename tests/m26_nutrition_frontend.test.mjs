@@ -126,7 +126,8 @@ test("the four canonical routes and the guarded proxy exist", () => {
   assert.ok(read(page).includes(`redirect(screenPath("${id}"))`), `${page} must redirect to the canonical route`);
   // Static import, or the lazy (next/dynamic) import of the same named export from the same module.
   assert.ok(canonical.includes(`import {${comp}}`) || canonical.includes(`const ${comp}=nextDynamic(()=>import("../../../../components/nutrition/${comp}").then(m=>m.${comp}));`), `canonical page imports ${comp}`);
-  assert.ok(canonical.includes(`"${id}":${comp}`), `${id} must map to ${comp}`);
+  // Changed on purpose (drawing 18): the screen id shows the drawn SupportClinicsScreen page, and the old component stays mounted under it as `Old`.
+  assert.ok(canonical.includes(`"${id}":{page:`) && canonical.includes(`Old:${comp}}`), `${id} must keep ${comp} under the drawn page`);
   assert.ok(existsSync(join(web, `components/nutrition/${comp}.tsx`)));
  }
  const proxy = read("app/api/nutrition/proxy/[...segments]/route.ts");

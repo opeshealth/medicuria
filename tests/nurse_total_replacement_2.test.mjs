@@ -20,7 +20,7 @@ test("My work for R06: arrival reason as the Why, drawn Latest activity table, o
  assert.match(d,/useArrivalReasons\(nurseR06&&page==="home"/);
  assert.match(d,/<LatestActivity lang=\{lang\}\/>/);
  const parts=read("apps/web/components/nursing/NurseMyWorkParts.tsx");
- assert.match(parts,/table className=\{`list-rows /);
+ assert.match(parts,/table className="list-rows cx-tb"/);
  assert.match(parts,/Activité récente/);
 });
 

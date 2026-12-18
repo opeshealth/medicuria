@@ -1,0 +1,43 @@
+/* Only what differs from the drawing's own sheet (styles/drawn/11-payroll.css, generated, never edited) - AGENTS section 6:
+   flat 1px borders (no shadows), one Lucide icon scale, 44px controls on desktop and 48px on a phone, a visible focus ring,
+   a colour from the stored status. Imported after the drawing sheet. */
+.page{min-width:0;color:var(--text)}
+.page :global(.cx-head) h1{margin:0}
+.page :global(.cx-mark) svg{width:24px;height:24px}
+.page :global(.b) svg,.page :global(.lnk) svg{width:18px;height:18px;flex:none}
+.page :global(.b){min-height:44px}
+.page :global(.cx-kpi)>span svg{width:21px;height:21px}
+.page a:global(.cx-kpi){text-decoration:none;color:inherit}
+.page :global(.crit)>svg,.page :global(.tbb)>svg{width:20px;height:20px;flex:none}
+.page :global(.cx-empty) svg{width:34px;height:34px}
+.page :global(.cx-search) svg{flex:none}
+.page :global(.cx-form) input,.page :global(.cx-form) select,.page :global(.cx-form) textarea{min-height:44px}
+.page :global(.cx-form) textarea{min-height:88px}
+.page button:focus-visible,.page a:focus-visible,.page input:focus-visible,.page select:focus-visible,.page textarea:focus-visible,
+.page summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.page :global(.cx-card),.page :global(.cx-kpi),.page :global(.cx-form),.page :global(.tbb),.page :global(.crit),.page :global(.hero) :global(.greet){box-shadow:none}
+.page :global(.cx-tb){overflow-x:auto}
+.page :global(.cx-tb) table{min-width:0}
+.page :global(.cx-chips) button{min-height:44px}
+.page :global(.fsel) select{min-height:44px}
+.page :global(.cx-search) input{min-height:44px}
+.page :global(.cx-pages) button{min-height:44px}
+.action{display:inline-grid;gap:4px;min-width:0;align-content:start}
+.why{font-size:12.5px;color:var(--muted);max-width:34ch}
+.stackActs{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.dim{color:var(--muted)}
+.err{color:var(--danger);font-weight:700;margin-top:8px}
+.langBar{display:flex;justify-content:flex-end;margin-bottom:8px}
+.stepRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.json{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.hint{font-size:12.5px;color:var(--muted)}
+.ncBox{display:flex;gap:10px;align-items:flex-start}
+.kvTight dd{overflow-wrap:anywhere}
+.sheetHold{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+@media(max-width:900px){
+ .page :global(.b),.page :global(.cx-form) input,.page :global(.cx-form) select,.page :global(.cx-form) textarea,.page :global(.fsel) select,
+ .page :global(.cx-search) input,.page :global(.cx-chips) button,.page :global(.cx-pages) button{min-height:48px}
+ .page :global(.cx-tb) td :global(.b){min-height:48px}
+}

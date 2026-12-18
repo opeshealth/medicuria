@@ -263,9 +263,9 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
  const open=Object.fromEntries([...modules].map(id=>[id,"available"]));
  const signIn=(roleProfile,statuses=open)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:true,identityReady:true,user:"u",facility:"f",statuses,roleProfile}}));
  for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["JOB-MEDICALRECORDSOFFICER","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
-  ["JOB-HROFFICER","hr"],["JOB-PAYROLLOFFICER","hr"],["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
+  ["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
- // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.
+ // 2026-12-18: HR and payroll open their own My work pages (checked in unified_workspace_home), so they are no office boards here. // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.
  for(const [profile,home] of [["JOB-STOREKEEPER","storekeeper"],["JOB-PROCUREMENTOFFICER","procurement"]])assert.match(signIn(profile),new RegExp('data-stock-home="'+home+'"'),profile);
  // Unknown role or the role's own area closed: the general home stays.
  for(const html of [signIn(undefined),signIn("JOB-RECEPTIONIST",{...open,M01:"role"}),signIn("JOB-CASHIER",{...open,M19:"unreachable"})])assert.doesNotMatch(html,/data-office-dashboard/);

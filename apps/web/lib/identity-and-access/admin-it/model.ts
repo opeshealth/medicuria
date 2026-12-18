@@ -1,0 +1,101 @@
+import {SPEC} from "./spec.ts";
+import type {ActDef,FieldDef,ScreenDef} from "./spec-types.ts";
+
+export type Lang="en"|"fr";
+export type RoleKey="admin"|"security"|"content"|"it"|"director";
+export const ROLE_KEYS:RoleKey[]=["admin","security","content","it","director"];
+export type FixedPage="home"|"reports"|"settings"|"notices"|"help";
+
+/** One line of a record's history. The service writes it; nothing here edits or removes one. */
+export type LogLine={at:string;by:string;what:string;note?:string};
+/** A record as a drawn register shows it. `v` holds ready-to-show text per field key; `key` is the service's own identifier and is never shown. */
+export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][]};
+
+export const isRegister=(page:string)=>Object.hasOwn(SPEC.screens,page);
+export const screenOf=(page:string):ScreenDef|null=>isRegister(page)?SPEC.screens[page]:null;
+
+/** The menu a role sees, in the drawing's order: My work, its registers, Reports, Settings (setters only), Notifications, Help. */
+export function menuFor(role:RoleKey):string[]{
+ const p=SPEC.people.find(x=>x.id===role);
+ if(!p)return ["home"];
+ return ["home",...p.menu,"reports",...(SPEC.setters.includes(role)?["settings"]:[]),"notices","help"];
+}
+export const registersFor=(role:RoleKey)=>menuFor(role).filter(isRegister);
+export const roleWords=(role:RoleKey,lang:Lang)=>{const p=SPEC.people.find(x=>x.id===role);return p?(lang==="fr"?p.fr:p.en):role;};
+export const canOpen=(role:RoleKey,page:string)=>menuFor(role).includes(page);
+export const allowed=(by:string[]|undefined,role:RoleKey)=>!by||by.length===0||by.includes(role);
+
+/** Which screens of the register of screens open which drawn page. A shared screen can name its page with ?view=. */
+const PAGE_OF_SCREEN:Record<string,string>={
+ "M33-S01":"accounts","M33-S02":"onboarding","M33-S03":"roles","M33-S04":"privileges","M33-S05":"reviews","M33-S06":"sessions","M33-S07":"emergency",
+ "M29-S01":"facility","M29-S02":"locations","M29-S03":"services","M29-S04":"publications",
+ "M31-S01":"templates","M31-S02":"templates","M31-S03":"templates",
+ "M34-S01":"audit","M34-S02":"audit","M34-S03":"provenance","M34-S04":"exports","M34-S05":"retention",
+ "M32-S01":"privacy","M32-S02":"consents","M32-S03":"consents","M32-S04":"disclosures","M32-S05":"privacy",
+ "M30-S01":"terms","M30-S02":"formulary","M30-S03":"rules","M30-S04":"validations","M30-S05":"validations",
+ "M37-S01":"notices","M37-S02":"notices","M37-S03":"messages","M37-S04":"delivery",
+ "M36-S01":"devices","M36-S05":"devices","M36-S02":"enrolments","M36-S03":"associations","M36-S04":"quarantine",
+ "M35-S01":"partners","M35-S02":"apps","M35-S03":"apps","M35-S04":"integration","M35-S05":"mappings","M35-S06":"replay",
+ "M38-S01":"sync","M38-S02":"sync","M38-S03":"conflicts","M38-S04":"transfers","M38-S05":"interruptions",
+ "M40-S01":"health","M40-S02":"incidents","M40-S03":"backups","M40-S07":"backups","M40-S04":"recovery","M40-S05":"recovery",
+ "M39-S01":"fleet","M39-S02":"provisioning","M39-S04":"rollout",
+ "M28-S04":"reports","M28-S05":"reports","G-S04":"home","G-S11":"help"
+};
+export const ADMIN_IT_SCREEN_IDS=Object.keys(PAGE_OF_SCREEN);
+export function pageFor(screenId:string,view?:string|null):string|null{
+ const v=(view||"").trim();
+ if(v&&(isRegister(v)||["home","reports","settings","notices","help"].includes(v))&&PAGE_OF_SCREEN[screenId])return v;
+ return Object.hasOwn(PAGE_OF_SCREEN,screenId)?PAGE_OF_SCREEN[screenId]:null;
+}
+
+/** The drawing's role for the shell's role profile (R-code or job code). Anything else is not one of these five. */
+const ROLE_OF_PROFILE:Record<string,RoleKey>={R39:"admin",R43:"admin",R43C:"admin",R41:"security",R42:"security",R40:"content",R44:"it",R45:"it",R47:"it",R60:"it",R38:"director"};
+export const roleForProfile=(id:string|null|undefined):RoleKey|null=>id&&Object.hasOwn(ROLE_OF_PROFILE,id)?ROLE_OF_PROFILE[id]:null;
+
+/** Text written "English|French" in the drawing is shown in the chosen language. */
+export const L2=(v:unknown,lang:Lang)=>{const s=String(v??"");const i=s.indexOf("|");return i<0?s:lang==="en"?s.slice(0,i):s.slice(i+1);};
+export const bi=(p:readonly [string,string]|undefined,lang:Lang)=>p?p[lang==="en"?0:1]:"";
+export const fieldLabel=(f:FieldDef,lang:Lang)=>lang==="fr"?f.fr:f.en;
+export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en;
+export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
+/** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */
+export const optionCode=(v:string)=>{const i=v.indexOf("|");return i<0?v:v.slice(0,i);};
+
+/** Colour and words of a state, from the stored state code (never from the word). Unknown codes keep their own text. */
+export type StateLook={en:string;fr:string;tone:"rou"|"warn"|"ok"|"urg"|"off"};
+const GREY=new Set(["DRAFT","CLOSED","RETIRED"]);
+export function stateLook(code:string):StateLook{
+ const d=SPEC.st[code];
+ if(!d)return {en:code,fr:code,tone:"rou"};
+ return {en:d[0],fr:d[1],tone:GREY.has(code)?"off":(d[2] as StateLook["tone"])};
+}
+export const stateWord=(code:string,lang:Lang)=>{const s=stateLook(code);return lang==="fr"?s.fr:s.en;};
+export const isDone=(st:string)=>SPEC.done.includes(st);
+
+export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
+export const canCreate=(s:ScreenDef,role:RoleKey)=>!!s.create&&allowed(s.create.by,role);
+
+/** What the person must still give before a form can be sent; null when it is complete. */
+export type FormError={field:string;why:"required"|"number"|"date"|"time"|"confirm"};
+const DATE=/^\d{4}-\d{2}-\d{2}$/,TIME=/^([01]\d|2[0-3]):[0-5]\d$/;
+export function checkForm(fields:FieldDef[],values:Record<string,string|boolean|File|null|undefined>,opts?:{reason?:boolean;confirm?:boolean}):FormError|null{
+ for(const f of fields){
+  const raw=values[f.k];
+  if(f.type==="check"){continue;}
+  if(f.type==="file"){if(f.req&&!raw)return {field:f.k,why:"required"};continue;}
+  const v=typeof raw==="string"?raw.trim():"";
+  if(!v){if(f.req)return {field:f.k,why:"required"};continue;}
+  if(f.type==="number"&&!(Number.isFinite(Number(v))&&Number(v)>=0))return {field:f.k,why:"number"};
+  if(f.type==="date"&&!DATE.test(v))return {field:f.k,why:"date"};
+  if(f.type==="time"&&!TIME.test(v))return {field:f.k,why:"time"};
+ }
+ if(opts?.reason&&!(typeof values.why==="string"&&values.why.trim()))return {field:"why",why:"required"};
+ if(opts?.confirm&&values.ok!==true)return {field:"ok",why:"confirm"};
+ return null;
+}
+
+/** A spreadsheet-safe value: a leading = + - @ is made harmless. */
+export const csvCell=(v:string)=>'"'+(/^[=+\-@]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"';
+export const csvText=(cols:string[],rows:string[][])=>"\ufeff"+[cols,...rows].map(r=>r.map(csvCell).join(";")).join("\r\n");
+
+export const registerText=(s:ScreenDef,r:Row,lang:Lang)=>[r.title??"",...s.f.map(f=>r.v[f.k]??"")].join(" ").toLowerCase();

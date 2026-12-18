@@ -1,19 +1,30 @@
 "use client";
 /**
- * The drawing's own building blocks (head, card, kpis, table, pill, bars, timeline, empty) as React, emitting the drawing's class names so its scoped sheet
- * (styles/drawn/<n>-<name>.css, wrapped in .dw-<n>) applies as drawn. The caller imports that sheet BEFORE this file so the overrides below it win.
- * Data and every command come from the screens; nothing here invents a figure.
+ * The drawing's own building blocks (head, card, kpis, table, pill, bars, timeline, empty, crumb, key/value, tiles, drawer forms, "Not connected" line)
+ * as React, emitting the drawing's class names so its scoped sheet (styles/drawn/<n>-<name>.css, wrapped in .dw-<n>) applies as drawn.
+ * The caller imports that sheet BEFORE this file so the overrides in dw.module.css win. Data and every command come from the screens; nothing
+ * here invents a figure. A screen with no service says so ("Not connected", with the reason) and its action is disabled; it never shows a sample.
  */
-import type {CSSProperties,ReactNode} from "react";
+import {createContext,useContext,useEffect,useId,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
-import {CircleCheck} from "lucide-react";
+import {CircleCheck,Info,X,Check} from "lucide-react";
+import Link from "next/link";
+import {useSearchParams} from "next/navigation";
 import {Dw10} from "../../drawn/Dw10";
 import {Dw12} from "../../drawn/Dw12";
 import {useFacilityProfile} from "../../../lib/facility-profile";
+import {CriticalAlerts} from "../kit";
 import m from "./dw.module.css";
 
 export const dwm=m;
 export type PillTone="crit"|"urg"|"warn"|"ok"|"rou"|"off";
+export type Lang="en"|"fr";
+
+/** Language and document opener shared by every drawn screen of one workspace. `doc` opens the letterhead preview (Print preview first, then On screen). */
+export const DwCtx=createContext<{L:Lang;doc:(title:string,node:ReactNode)=>void}>({L:"en",doc:()=>{}});
+export const useDw=()=>useContext(DwCtx);
+/** The drawing writes every word twice, English then French. */
+export const useTr=()=>{const {L}=useDw();return (en:string,fr:string)=>L==="fr"?fr:en;};
 
 /** The wrapper of a drawn screen: dw-<n> carries the drawing's tokens and every rule. `home` puts the hospital seal behind the screen (facility setting). */
 export function Dw({n,home,children,attrs}:{n:"10"|"12";home?:boolean;children:ReactNode;attrs?:Record<string,string>}){
@@ -43,7 +54,197 @@ export function Table({cols,rows,urgent}:{cols:string[];rows:{key:string;cells:R
  return <div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map((c,i)=><th key={i} scope="col">{c||<span className={m.sr}>{" "}</span>}</th>)}</tr></thead>
   <tbody>{rows.map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>{r.cells.map((c,i)=><td key={i} data-l={cols[i]} data-label={cols[i]} data-primary={i===0?"":undefined}><div>{c}</div></td>)}</tr>)}</tbody></table></div>;
 }
+/** A table that has no rows because nothing is connected: its drawn column headings stay, the single row says why. */
+export function NcTable({cols,why}:{cols:string[];why:string}){
+ return <div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map((c,i)=><th key={i} scope="col">{c||<span className={m.sr}>{" "}</span>}</th>)}</tr></thead>
+  <tbody><tr><td colSpan={cols.length} data-label="" className={m.ncCell}><div>{why}</div></td></tr></tbody></table></div>;
+}
 export const Chips=({items,value,onChange,label}:{items:{id:string;label:string;n:number|string}[];value:string;onChange:(id:string)=>void;label:string})=>
  <div className="cx-chips" role="group" aria-label={label}>{items.map(c=><button key={c.id} type="button" aria-pressed={value===c.id} onClick={()=>onChange(c.id)}>{c.label}<em>{c.n}</em></button>)}</div>;
 export const Tabs=({items,value,onChange,label}:{items:{id:string;label:string;icon:LucideIcon;note?:string}[];value:string;onChange:(id:string)=>void;label:string})=>
- <div className="cx-tabs" role="tablist" aria-label={label}>{items.map(t=><button key={t.id} type="button" role="tab" className={m.tab} aria-selected={value===t.id} onClick={()=>onChange(t.id)}><t.icon aria-hidden="true"/>{t.label}{t.note&&<span className={m.tabNote}>· {t.note}</span>}</button>)}</div>;
+ <div className="cx-tabs" role="tablist" aria-label={label}>{items.map(t=><button key={t.id} type="button" role="tab" className={m.tab} aria-selected={value===t.id} onClick={()=>onChange(t.id)}><t.icon aria-hidden="true"/>{t.label}{t.note&&<span className={m.tabNote}>{" · "+t.note}</span>}</button>)}</div>;
+
+/* ---------- more of the drawing's own pieces ---------- */
+export const Crumb=({items,current}:{items:{label:string;go:()=>void}[];current:string})=>
+ <p className="crumb">{items.map(i=><span key={i.label}><button type="button" className="lnk" onClick={i.go}>{i.label}</button> / </span>)}{current}</p>;
+export const Kv=({rows}:{rows:[string,ReactNode][]})=><dl className="cx-kv">{rows.map(([k,v])=><div key={k} className={m.kvRow}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+export const Fnote=({children}:{children:ReactNode})=><p className="fnote">{children}</p>;
+export const Row=({children}:{children:ReactNode})=><div className="cx-row">{children}</div>;
+export const Grid=({n,children}:{n:2|3;children:ReactNode})=><div className={"grid"+n}>{children}</div>;
+export const ListTools=({children}:{children:ReactNode})=><div className="listtools">{children}</div>;
+export const Stack=({children}:{children:ReactNode})=><div className="stack">{children}</div>;
+export const Due=({children,action}:{children:ReactNode;action?:ReactNode})=><div className="due"><div>{children}</div>{action}</div>;
+export const Banner=({icon:I,title,children,action}:{icon:LucideIcon;title:string;children?:ReactNode;action?:ReactNode})=>
+ <div className="tbb" role="status"><I aria-hidden="true"/><b>{title}</b>{children&&<span>{children}</span>}{action}</div>;
+export const Tile=({icon:I,title,lines,tone,onClick}:{icon:LucideIcon;title:string;lines:string[];tone?:"od";onClick?:()=>void})=>{
+ const body=<><I aria-hidden="true"/><b>{title}</b>{lines.map(l=><small key={l}>{l}</small>)}</>;
+ return onClick?<button type="button" className={"tile"+(tone?" "+tone:"")} onClick={onClick}>{body}</button>:<div className={"tile"+(tone?" "+tone:"")}>{body}</div>;
+};
+export const Tiles=({children}:{children:ReactNode})=><div className="tiles">{children}</div>;
+/** Urgent banners: the platform's one CriticalAlert, kept inside its box (the scoped sheet's `*{padding:0}` reset would otherwise squash it). */
+export const Alerts=({label,children}:{label:string;children:ReactNode})=><div className={m.alerts}><CriticalAlerts label={label}>{children}</CriticalAlerts></div>;
+
+/** A button in the drawing's two kinds. A disabled one says why in its title and to a screen reader. */
+export function Btn({icon:I,label,onClick,primary,why,href,type="button",disabled}:{icon?:LucideIcon;label:string;onClick?:()=>void;primary?:boolean;why?:string;href?:string;type?:"button"|"submit";disabled?:boolean}){
+ const cls=(primary?"button-primary":"button-secondary")+" b";
+ const id=useId();
+ if(href&&!why)return <Link className={cls} href={href}>{I&&<I aria-hidden="true"/>}<span>{label}</span></Link>;
+ return <><button type={type} className={cls} onClick={onClick} disabled={!!why||disabled} title={why} aria-describedby={why?id:undefined}>{I&&<I aria-hidden="true"/>}<span>{label}</span></button>{why&&<span id={id} className={m.sr}>{why}</span>}</>;
+}
+
+/** The one "Not connected" line of a screen with no service: what is missing and why nothing can be shown or saved. */
+export function NotConnected({why,title}:{why:string;title?:string}){
+ const tr=useTr();
+ return <p className={m.nc} role="status"><Info aria-hidden="true"/><span><b>{title??tr("Not connected","Non relié")}.</b> {why}</span></p>;
+}
+
+/* ---------- dialogs and forms (drawn #veil > #box) ---------- */
+function useDialog(onClose:()=>void){
+ const box=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const prev=document.activeElement as HTMLElement|null;
+  const el=box.current;
+  (el?.querySelector<HTMLElement>("input,select,textarea")??el?.querySelector<HTMLElement>("button"))?.focus();
+  const key=(e:KeyboardEvent)=>{
+   if(e.key==="Escape"){e.stopPropagation();onClose();return;}
+   if(e.key!=="Tab"||!el)return;
+   const f=[...el.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])")];
+   if(!f.length)return;
+   const first=f[0],last=f[f.length-1];
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  };
+  document.addEventListener("keydown",key);
+  return()=>{document.removeEventListener("keydown",key);prev?.focus?.();};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ return box;
+}
+export function Drawer({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){
+ const tr=useTr();const box=useDialog(onClose);
+ return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+  <div id="box" className="page cx" role="dialog" aria-modal="true" aria-label={title} ref={box}>
+   <div className="ch"><h2>{title}</h2><button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{tr("Close","Fermer")}</span></button></div>
+   {children}
+  </div></div>;
+}
+
+export type Field={k:string;label:string;type?:"text"|"number"|"textarea"|"select"|"date"|"time"|"file"|"checkbox";req?:boolean;options?:[string,string][];value?:string;min?:number;max?:number};
+export type FormSpec={title:string;fields:Field[];submit:string;intro?:string;
+ /** Present when no service can save this form: its fields show as drawn, are read only, and the submit button is disabled. */
+ off?:string;
+ /** Saves the values; returns an error sentence, or nothing when saved. Present only for a connected form. */
+ run?:(v:Record<string,string>)=>Promise<string|void>|string|void;
+ /** An existing screen that does the same work, offered when the form here cannot. */
+ link?:{href:string;label:string};
+ /** Extra words under the fields (for example a count). */
+ note?:ReactNode};
+/** A drawn form dialog: required fields marked *, the drawn "Fill in: ..." refusal, one command per open dialog. */
+export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>void;onSaved?:()=>void}){
+ const tr=useTr();
+ const [v,setV]=useState<Record<string,string>>(()=>Object.fromEntries(spec.fields.map(f=>[f.k,f.value??(f.type==="select"?"":"")])));
+ const [err,setErr]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false);
+ const set=(k:string,x:string)=>setV(p=>({...p,[k]:x}));
+ const off=!!spec.off||!spec.run;
+ const submit=async(e:FormEvent)=>{
+  e.preventDefault();
+  if(off||busy)return;
+  const miss=spec.fields.find(f=>f.req&&f.type!=="checkbox"&&!(v[f.k]??"").trim());
+  if(miss){setErr(tr("Fill in: ","Renseignez : ")+miss.label);return;}
+  setBusy(true);setErr("");
+  const bad=await spec.run!(v);
+  setBusy(false);
+  if(bad){setErr(bad);return;}
+  setDone(true);onSaved?.();
+ };
+ return <Drawer title={spec.title} onClose={onClose}>
+  <form className="cx-form" noValidate onSubmit={submit}>
+   {spec.intro&&<p className="fnote">{spec.intro}</p>}
+   {off&&<NotConnected why={spec.off??""}/>}
+   {spec.fields.map(f=>{
+    const id="f-"+f.k;
+    const common={id,name:f.k,disabled:off||done,"aria-required":f.req||undefined};
+    return f.type==="checkbox"
+     ?<label key={f.k} className="chk"><input type="checkbox" {...common} checked={v[f.k]==="1"} onChange={e=>set(f.k,e.target.checked?"1":"")}/> {f.label}</label>
+     :<label key={f.k} htmlFor={id}><span>{f.label}{f.req?" *":""}</span>
+      {f.type==="textarea"?<textarea {...common} rows={3} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
+       :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
+       :f.type==="file"?<input {...common} type="file"/>
+       :<input {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
+     </label>;
+   })}
+   {spec.note}
+   {spec.link&&<Row><Link className="button-secondary b" href={spec.link.href}><span>{spec.link.label}</span></Link></Row>}
+   <p id="ferr" role="alert">{err}</p>
+   {done&&<p className={m.msg} data-tone="good" role="status"><Check aria-hidden="true" width={14} height={14}/> {tr("Saved","Enregistré")}</p>}
+   <button type="submit" className="button-primary b wide" disabled={off||busy||done} title={off?spec.off:undefined}><Check aria-hidden="true"/><span>{spec.submit}</span></button>
+  </form></Drawer>;
+}
+
+/** The screen-level state of one open drawer, so a screen can open any form with one call. */
+export function useForms(){
+ const [spec,setSpec]=useState<FormSpec|null>(null);
+ const [bump,setBump]=useState(0);
+ return {open:setSpec,node:spec?<FormDrawer key={spec.title} spec={spec} onClose={()=>setSpec(null)} onSaved={()=>setBump(n=>n+1)}/>:null,saved:bump,close:()=>setSpec(null)};
+}
+
+/** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */
+export type SetRow={k:string;label:string;help?:string;type:"number"|"text"|"toggle"|"chips"|"lock"|"info"|"select";unit?:string;value?:string|number|boolean|string[];info?:ReactNode;options?:[string,string][]};
+export type SetSection={id:string;name:string;icon:LucideIcon;desc?:string;rows:SetRow[]};
+export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;children?:ReactNode}){
+ const tr=useTr();
+ const sec=sections.find(s=>s.id===at)??sections[0];
+ const ctl=(r:SetRow)=>{
+  const lab=r.label;
+  if(r.type==="lock")return <span className="su-lock"><Info aria-hidden="true"/>{tr("Always on","Toujours actif")}</span>;
+  if(r.type==="info")return <div>{r.info}</div>;
+  if(r.type==="toggle")return <label className="su-sw"><input type="checkbox" checked={!!r.value} disabled aria-label={lab} readOnly/><span/><em>{r.value?tr("Yes","Oui"):tr("No","Non")}</em></label>;
+  if(r.type==="chips")return <div className="su-chips">{(r.value as string[]??[]).map(x=><span key={x}>{x}</span>)}</div>;
+  if(r.type==="select")return <select disabled aria-label={lab} value={String(r.value??"")}>{(r.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>;
+  return <div className="su-in"><input type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
+ };
+ return <>
+  <Head icon={I} title={title} sub={sub}/>
+  {children}
+  <div className="su"><nav className="su-nav" aria-label={tr("Settings sections","Sections")}>{sections.map(s=><button key={s.id} type="button" aria-current={s===sec} onClick={()=>onAt(s.id)}><s.icon aria-hidden="true"/><span>{s.name}</span></button>)}</nav>
+   <div className="su-body"><section className="cx-card su-panel"><header><h2>{sec.name}</h2>{sec.desc&&<p>{sec.desc}</p>}</header>
+    <p className="su-note"><Info aria-hidden="true"/>{off}</p>
+    {sec.rows.map(r=><div key={r.k} className={"su-row"+(r.type==="chips"?" wide_":"")}><div><b>{r.label}</b>{r.help&&<small>{r.help}</small>}</div>{ctl(r)}</div>)}
+   </section>
+   <div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
+    <input placeholder={tr("Reason for the change","Motif du changement")} aria-label={tr("Reason","Motif")} disabled/>
+    <Btn label={tr("Discard","Annuler")} why={off}/><Btn primary label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
+   </div></div></>;
+}
+
+/** A table on a printed sheet (the letterhead sheet styles plain th/td). Empty rows print one dash row, as drawn. */
+export function DocTable({head,rows}:{head:string[];rows:ReactNode[][]}){
+ return <table><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{"\u2014"}</td></tr>}</tbody></table>;
+}
+
+/**
+ * The address is the one source of the screen: a sidebar item opens `?view=<id>` and the workspace follows it. Reads useSearchParams and also listens
+ * to the shell's `medicuria:navigation-change` event and to back/forward, so a sidebar click updates the page without a reload. `navigate` pushes a
+ * new address (never replaceState) and announces it.
+ */
+export function useAddress(){
+ const sp=useSearchParams();
+ const [qs,setQs]=useState(()=>sp.toString());
+ useEffect(()=>{setQs(sp.toString());},[sp]);
+ useEffect(()=>{
+  const sync=()=>setQs(window.location.search.replace(/^\?/,""));
+  window.addEventListener("medicuria:navigation-change",sync);window.addEventListener("popstate",sync);
+  sync();
+  return()=>{window.removeEventListener("medicuria:navigation-change",sync);window.removeEventListener("popstate",sync);};
+ },[]);
+ const params=new URLSearchParams(qs);
+ const navigate=(next:Record<string,string|null>,keep=false)=>{
+  const u=new URL(window.location.href);
+  if(!keep)u.search="";
+  for(const [k,v] of Object.entries(next)){if(v===null||v==="")u.searchParams.delete(k);else u.searchParams.set(k,v);}
+  window.history.pushState(null,"",u.pathname+u.search);
+  window.dispatchEvent(new Event("medicuria:navigation-change"));
+  window.scrollTo({top:0});
+ };
+ return {params,navigate};
+}

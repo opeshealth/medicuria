@@ -22,6 +22,7 @@ import {readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/be
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
 import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./BloodBankWorkbenchPrint";
+import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
 import {type Screen} from "../../lib/blood-bank/screens";
 import {BloodPolicySettings} from "./BloodPolicySettings";
 import ui from "../lab/lab-workspace.module.css";
@@ -191,7 +192,11 @@ function screeningResults(lines:ScreenRow[]):ScreenRow[]|null{
 }
 const stateTone=(state:string):Tone|undefined=>state==="AVAILABLE"?"good":state==="QUARANTINED"||state==="RETURNED"?"warning":state==="DISCARDED"?undefined:"info";
 
+/** The drawn register of the drawing (16-blood-bank-mortuary); the working screen below stays at ?classic=1 for the steps the drawn forms cannot carry yet. */
 export function BloodBankWorkbench({screen}:{screen:Screen}){
+ return <DrawnOrClassic id={CATALOGUE_REGISTER[screen]}><ClassicBloodBankWorkbench screen={screen}/></DrawnOrClassic>;
+}
+function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=d[lang];
  // Confirmations asked while a unit is open in front of the page use that dialog's own bar (no stacked modal).

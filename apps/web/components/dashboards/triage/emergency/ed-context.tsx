@@ -1,0 +1,79 @@
+"use client";
+/** What every emergency screen shares: the signed-in job, the language, the real triage queue and its helpers. One Provider in the workspace. */
+import {createContext,useContext,type ReactNode} from "react";
+import {AlertTriangle,ArrowRight,Lock,Siren,type LucideIcon} from "lucide-react";
+import Link from "next/link";
+import type {StateProps} from "../../kit";
+import {Pill,useDw,type PillTone} from "../../dw/dw";
+import {isEncounterNavigation} from "../../../encounters/encounter-context";
+import {setPatientHandoff} from "../../../encounters/patient-handoff";
+import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
+import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
+import type {EmText,Lang} from "./emergency-text";
+import type {Role,View} from "./ed-config";
+import type {Loaded} from "./useEmergencyReads";
+
+export type Nav=(view:View,params?:Record<string,string|null>)=>void;
+export type EdValue={
+ role:Role;L:Lang;t:EmText;
+ loaded:Loaded;labels:AcuityLabel[]|null|undefined;queue:QueueRow[];handovers:QueueRow[];queueState:StateProps|null;handoverState:StateProps|null;
+ nameOf:(patientId:string)=>string;labelOf:(r:QueueRow)=>string;priorityName:(code:string|null)=>string|null;now:Date;
+ params:URLSearchParams;go:Nav;reload:()=>void;person:string|null;
+};
+const Ctx=createContext<EdValue|null>(null);
+export const EdProvider=({value,children}:{value:EdValue;children:ReactNode})=><Ctx.Provider value={value}>{children}</Ctx.Provider>;
+export function useEd(){const v=useContext(Ctx);if(!v)throw new Error("EdProvider missing");return v;}
+
+export const BEFORE_CALL=new Set(["ARRIVED","WAITING"]);
+export const TRIAGE_STAGES=new Set(["ARRIVED","WAITING","CALLED"]);
+export const BEING_STAGES=new Set(["ASSESSING","ASSESSED"]);
+export const DOCTOR_STAGES=new Set(["PRIORITIZED","ASSIGNED"]);
+export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
+
+/** Colour from what is stored: the emergency flag, else the rank of the priority in the hospital's own policy. Never from the word. */
+export function priorityTone(r:QueueRow,labels:AcuityLabel[]|null|undefined):PillTone{
+ if(r.emergency)return "crit";
+ if(!r.priorityCode)return "warn";
+ const i=(labels??[]).findIndex(l=>l.code===r.priorityCode);
+ return i<0?"rou":i<2?"urg":i===2?"warn":"rou";
+}
+export function stageTone(r:QueueRow):PillTone{
+ if(r.safetyHold||r.manualEscalation)return "urg";
+ if(r.stage==="HANDED_OVER")return "ok";
+ if(r.stage==="CLOSED")return "off";
+ if(BEING_STAGES.has(r.stage))return "rou";
+ return "warn";
+}
+export const isUrgentRow=(r:QueueRow)=>queueRowTone(r)==="urgent"||r.safetyHold||r.manualEscalation;
+const qs=(screen:string,caseId:string,patientId:string)=>screenRoute(screen)+"?"+new URLSearchParams({patient:patientId,case:caseId}).toString();
+/** The existing screen that does the next step for this row. */
+export function targetOf(r:QueueRow){
+ if(BEFORE_CALL.has(r.stage))return qs(SCREENS.queue,r.caseId,r.patientId);
+ if(DOCTOR_STAGES.has(r.stage))return qs(SCREENS.handover,r.caseId,r.patientId);
+ return caseRoute(r.caseId,r.patientId);
+}
+export const reassessHref=(r:QueueRow)=>qs(SCREENS.reassess,r.caseId,r.patientId);
+export const triageHref=(r:QueueRow)=>qs(SCREENS.assess,r.caseId,r.patientId);
+
+export function OpenLink({href,patientId,label,primary,icon:I=ArrowRight}:{href:string;patientId:string;label:string;primary?:boolean;icon?:LucideIcon}){
+ return <Link className={(primary?"button-primary":"button-secondary")+" b"} href={href} onClick={e=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);workspaceNavigationIntent(e,href);}}><I aria-hidden="true"/><span>{label}</span></Link>;
+}
+/** The drawn "Open" button of a row: opens the emergency patient file of this workspace. */
+export function OpenCase({r,label}:{r:QueueRow;label?:string}){
+ const ed=useEd();
+ return <button type="button" className="button-secondary b" onClick={()=>ed.go("patients",{case:r.caseId,patient:r.patientId,tab:null,key:null})}><ArrowRight aria-hidden="true"/><span>{label??ed.t.open}</span></button>;
+}
+export function PriorityPill({r}:{r:QueueRow}){
+ const ed=useEd();
+ return r.emergency||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={r.emergency?Siren:undefined}>{r.emergency&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
+}
+export function StagePill({r}:{r:QueueRow}){
+ const {t}=useEd();
+ return r.safetyHold?<Pill tone="urg" icon={Lock}>{t.hold}</Pill>:r.manualEscalation?<Pill tone="urg" icon={AlertTriangle}>{t.escalated}</Pill>:<Pill tone={stageTone(r)}>{t[("st"+r.stage) as keyof EmText] as string}</Pill>;
+}
+export function Wait({r}:{r:QueueRow}){
+ const ed=useEd();const m=waitMinutes(r.arrivedAt,ed.now);
+ return <span className={m!==null&&m>=60?"wait-urg":m!==null&&m>=30?"wait-warn":undefined}>{durationText(m,ed.L)}</span>;
+}
+export function Who({r}:{r:QueueRow}){const ed=useEd();return <><b>{ed.nameOf(r.patientId)}</b><small>{ed.labelOf(r)}</small></>;}
+export const useTrEd=()=>{const {L}=useDw();return (en:string,fr:string)=>L==="fr"?fr:en;};

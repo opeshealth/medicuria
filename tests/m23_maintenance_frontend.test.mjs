@@ -68,9 +68,10 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  assert.deepEqual(Object.keys(flows).filter(k=>k.startsWith("M23")),["M23-S01","M23-S02","M23-S03","M23-S04","M23-S05"]);
  const created=readdirSync(new URL("apps/web/components/maintenance/",root));
  assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePlans.tsx","MaintenancePolicyForm.tsx"],"four components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form, S03 plans and planner), no duplicate screens");
- // No parallel module URL: the only page under /workforce/maintenance is the one-record work order page (tests/detail_pages.test.mjs).
+ // No parallel module URL: under /workforce/maintenance there are only drawing 18's equipment-group screens ([screen], with the work orders list and
+ // the one-record work order page). Drawing 18 added these on purpose; the five canonical M23 screens above are still the only M23 screens.
  const maintenanceDir=new URL("apps/web/app/workforce/maintenance/",root);
- assert.ok(!existsSync(maintenanceDir)||JSON.stringify(readdirSync(maintenanceDir))==='["work-orders"]'&&JSON.stringify(readdirSync(new URL("work-orders/",maintenanceDir)))==='["[workOrderId]"]',"no parallel module URL");
+ assert.ok(!existsSync(maintenanceDir)||JSON.stringify(readdirSync(maintenanceDir).sort())==='["[screen]","work-orders"]'&&JSON.stringify(readdirSync(new URL("work-orders/",maintenanceDir)).sort())==='["[workOrderId]","page.tsx"]',"no parallel module URL");
 });
 test("the technician field now states it is a workforce member, matching the server-side shift check",()=>{
  assert.ok(read("apps/web/components/OperationsWorkbench.tsx").includes("Assigned technician (workforce member ID on shift)"));

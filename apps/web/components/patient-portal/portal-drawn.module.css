@@ -1,0 +1,39 @@
+/* Deviations from the drawn sheet (AGENTS section 6) for the patient portal, after the verbatim scoped sheet: a visible focus ring, the 44px and 48px
+   controls, one line for form errors, the "Not connected" line, and the shell parts the drawing fixes to the window. Tokens only. */
+.check{display:flex;flex-direction:row!important;align-items:center;gap:var(--space-2)}
+.formError{min-height:0;margin:0;color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.formError:empty{display:none}
+.fieldError{color:var(--danger);font-weight:400}
+.notConnected{margin:0 0 var(--space-3)}
+.notConnected b{color:inherit}
+
+.shell{min-height:100vh;background:var(--canvas)}
+.topin{display:flex;align-items:center;gap:var(--space-3);flex:1;min-width:0}
+.topin>:first-child{flex:none}
+.tools{display:flex;align-items:center;gap:var(--space-2);margin-inline-start:auto;min-width:0}
+.tools select,.tools button{min-height:var(--control-height)}
+.lang{display:flex;align-items:center;gap:var(--space-1)}
+.lang>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bell{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);min-height:var(--control-height);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);padding:0 var(--space-2);gap:var(--space-1)}
+.bell b{font-size:var(--type-helper)}
+.whoBox{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.whoBox span{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.acting{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-bottom:var(--space-3)}
+.acting p{margin:0;flex:1 1 260px;min-width:0}
+
+.shell :global(.top) button:focus-visible,.shell :global(.top) select:focus-visible,.shell :global(#side) button:focus-visible,.shell :global(.cx-card) button:focus-visible,.shell :global(.cx-form) :focus-visible,.shell :global(.cx-chips) button:focus-visible,.shell :global(#mbar) button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.slot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--border)}
+.slotSelected{background:var(--selected-bg)}
+.threadList{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.threadList li{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-3);background:var(--surface-subtle)}
+.threadList p{margin:var(--space-1) 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.fieldset{border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-3);margin-bottom:var(--space-3)}
+.fieldset legend{font-weight:600;font-size:var(--type-helper);padding:0 var(--space-1)}
+.gap{display:grid;gap:var(--space-3)}
+.sheetWrap{overflow:auto}
+
+@media(max-width:767px){
+ .tools select,.tools button,.bell{min-height:var(--control-height-bedside)}
+ .topin{gap:var(--space-2)}
+}

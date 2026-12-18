@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the support services and clinics drawing (18-support-services-clinics.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn registers (apps/web/components/support-clinics, spec-18.ts, connections-18.ts) read what services already give:
+    nutrition worklist, orders, batches, trays and incidents (/api/nutrition/proxy); equipment and work orders (operations M23 items); specialty episodes
+    (/api/specialty/proxy list); statistics areas; analytics reports, exports, stat reports, manual entries and corrections (/api/analytics/proxy).
+    Connected steps: Check restrictions and allergies, Stop the diet, Close the list at cut-off, Ready, Resolve (incident), Send for approval, Approve and Send back (statistical report).
+    Everything below is what the other drawn forms and registers need. Where a service exists but wants more than the drawn form carries, the screen shows
+    "Not connected: <reason>", keeps the form readable, disables its submit and links to the working screen. The screens never show a sample row.
+    A backend model builds each path (contract first, handler, migration with row-level security, tests). Every state change writes its audit record in the
+    same transaction and is idempotent by Idempotency-Key.
+servers:
+  - url: /api/v1/supportclinics
+x-write-gaps:
+  - Add a patient and Update fasting (diets): the nutrition service takes diet context and fasting instructions as feeds from the ward record (PUT /feed/patients/{ref}/context, /feed/fasting/{ref}); a dietitian command with a reason and an audit line does not exist.
+  - New diet order: the service takes patientRef, a coded diet, texture, meal timing and restrictions; the drawn form has free text for diet and texture. Decide whether the drawing adds pickers for the coded lists.
+  - Change the diet (amend) and Meal substitutions: amend exists (POST /orders/{id}/amend) but needs the whole order content; substitutions have no list endpoint (they are read inside a batch).
+  - Confirm delivered / Not delivered / Wrong tray / Replaced: the service delivers on a wristband scan (identity method) and records exceptions on a tray; the drawn form is a confirmation only.
+  - Kitchen incidents: no create from the drawn form (incident is raised on a tray); Escalate needs the target role.
+  - Equipment steps (Register equipment, Commission, Record tests, Write a record, Sign the record, Ask for return, Return to service, Retire, Mark unsafe, Report a fault, Start work, Escalate overdue, Resume work) are operations items with evidence references (inspectionRef, workOrderRef) and a second person; the drawn forms carry only a note or a tick. Decide whether the drawn forms gain the evidence fields.
+  - Specialty clinics: enrol needs patient, approved pathway and responsible clinician; Sign the assessment, Record treatment and Record follow-up use typed forms of the clinic package. The list does not carry sex, referral or next visit for every row.
+  - Indicators and Report schedules have no service (definitions with second-person approval; a list of schedules with Stop and Start again).
+  - Reports: Run the report needs a period and the report's parameters; Add a report, Approve/Refuse an export, Retire and New version of a form go through approval in the analytics workbench.
+  - Reporting areas and Data needing attention: paper register totals and corrections carry ward, indicator and coverage; Corrected and Ask for correction need a resolution text.
+  - Settings (meals, equipment, clinics, reporting): facility settings are held by each service; no single read or approval path exists for the drawn page.
+  - Correct details and Attach a file on every register: a correction that adds a revision with a reason and keeps the old one; attachments through the attachments module.
+paths:
+  /diet-patients:
+    post: {operationId: dietPatientAdd, summary: Add a patient to the diet list (location, diet, restrictions, fasting; reason), x-screens: [Patients and diets], responses: {"201": {description: added}}}
+  /diet-patients/{ref}/fasting:
+    post: {operationId: dietPatientFasting, summary: Update fasting (reason or note; second person optional by setting), x-screens: [Patients and diets], responses: {"200": {description: updated}}}
+  /diet-patients/{ref}/close:
+    post: {operationId: dietPatientClose, summary: Discharged - close (reason), x-screens: [Patients and diets], responses: {"200": {description: closed}}}
+  /meal-substitutions:
+    get: {operationId: substitutionList, summary: List substitutions (patient, planned meal, replacement, state), x-screens: [Meal substitutions], responses: {"200": {description: page}}}
+  /kitchen-incidents:
+    post: {operationId: kitchenIncidentRaise, summary: Report an incident (what happened, severity, meal or ward), x-screens: [Kitchen incidents], responses: {"201": {description: raised}}}
+  /equipment/{id}/mark-unsafe:
+    post: {operationId: equipmentMarkUnsafe, summary: Mark unsafe (reason; places an out-of-service hold), x-screens: [Equipment register], responses: {"200": {description: held}}}
+  /equipment/{id}/return-request:
+    post: {operationId: equipmentReturnRequest, summary: Ask for return to service or retirement (safety tests, restrictions, disposal evidence), x-screens: [Return to service or retirement], responses: {"201": {description: asked}}}
+  /clinics/{clinic}/episodes/{id}/sign-assessment:
+    post: {operationId: clinicSignAssessment, summary: Sign the assessment (tick), x-screens: [Specialty clinics], responses: {"200": {description: signed}}}
+  /indicator-definitions:
+    get: {operationId: indicatorDefinitionList, summary: List indicator definitions (indicator, numerator, denominator, frequency, state), x-screens: [Indicators], responses: {"200": {description: page}}}
+    post: {operationId: indicatorDefinitionPropose, summary: Propose an indicator (a second person approves), x-screens: [Indicators], responses: {"201": {description: proposed}}}
+  /report-schedules:
+    get: {operationId: reportScheduleList, summary: List report schedules (report, frequency, next run, recipients), x-screens: [Report schedules], responses: {"200": {description: page}}}
+  /report-schedules/{id}/stop:
+    post: {operationId: reportScheduleStop, summary: Stop or start again (reason), x-screens: [Report schedules], responses: {"200": {description: changed}}}
+  /settings/support-clinics:
+    get: {operationId: supportClinicsSettingsRead, summary: Read the meal, equipment, clinic and reporting settings, x-screens: [Settings], responses: {"200": {description: settings}}}
+    post: {operationId: supportClinicsSettingsPropose, summary: Send a change for approval by a second person (reason), x-screens: [Settings], responses: {"202": {description: waiting}}}

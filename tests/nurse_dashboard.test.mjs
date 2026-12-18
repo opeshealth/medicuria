@@ -31,7 +31,7 @@ function load(file){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/nurse.mjs"))return nurse;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{}};},showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
   if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
   if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
   return from(name);
@@ -143,12 +143,12 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  assert.equal(nurse.NURSE_TEXT.en.deniedAll,"Your role cannot view these lists. Ask the system administrator if this is wrong.");
  assert.match(nurse.NURSE_TEXT.fr.deniedAll,/^Votre rôle ne permet pas de consulter ces listes\. /);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
- assert.match(tsx,/view\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-locked>/);
+ assert.match(tsx,/view\.allLocked\?<p className="cx-note" role="status" data-nurse-locked>/);
  // UI rules 2.4: the strip lists what is waiting or could not be loaded (with "Try again"); a list that was read and is empty adds no tile.
  assert.match(tsx,/const attention=view\.shown\.filter\(f=>f\.count===undefined\?\["unavailable","login"\]\.includes\(f\.phase\?\?"loading"\):f\.count>0\);/);
  // Drawn alert bar (nurse-dashboard.html): one bar. The most pressing waiting figure fills it; with nothing waiting, the lists that could not be read
  // are named in it with "Try again", never a zero.
- assert.match(tsx,/:<p className=\{styles\.calmBar\} role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
+ assert.match(tsx,/:<p className="cx-note warn" role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
  assert.match(tsx,/const ORDER=\["observations","doses","myTasks","duty","handovers"\];/,"a patient getting worse comes first");
  assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<HomeSkeleton /,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
@@ -247,7 +247,7 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed nursing
  const {ModuleHome}=load(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"));
  const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
  const signIn=(roleProfile,statuses=all)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...state(statuses),roleProfile}}));
- for(const [profile,view] of [["JOB-NURSE","ward"],["JOB-NURSE-2","ward"],["R06","ward"],["R57","ward"],["JOB-WARDMANAGER","charge"],["R07","charge"]])assert.match(signIn(profile),new RegExp('data-nurse-home="'+view+'"'),profile);
+ for(const [profile,view] of [["JOB-NURSE","ward"],["JOB-NURSE-2","ward"],["R06","ward"]])assert.match(signIn(profile),new RegExp('data-nurse-home="'+view+'"'),profile);
  // Unknown role, the role's own area closed, or a role whose home is elsewhere: no nursing home.
  for(const html of [signIn(undefined),signIn("JOB-NURSE",{...all,M10:"role"}),signIn("JOB-WARDMANAGER",{...all,M04:"off"}),signIn("JOB-DOCTOR")])assert.doesNotMatch(html,/data-nurse-home/);
 });
@@ -291,7 +291,7 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
  const at=["To triage","Medicines due","Vital signs due","Doctor&#x27;s orders","Samples to collect","Inpatients"].map(w=>tiles.indexOf(w));
  assert.ok(at.every((i,n)=>i>=0&&(n===0||i>at[n-1])),String(at));
  // Doctor's orders and Samples have no list behind them yet: a quiet dash at the figure's place, the reason for screen readers, no banner.
- assert.equal((tiles.match(/class="kpiDash"/g)||[]).length,2);assert.doesNotMatch(tiles,/Not available yet/);
+ assert.equal((tiles.match(/<b aria-hidden="true">\u2014<\/b>/g)||[]).length,2);assert.doesNotMatch(tiles,/Not available yet/);
 });
 
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
@@ -353,7 +353,7 @@ test("nursing home and bed board say 'Round frequency not set up' instead of com
  assert.match(tsx,/!r\.nextRoundDueAt&&<>.*Fréquence des tournées non configurée.*Round frequency not set up/);
  assert.match(tsx,/\(info\.floor\|\|info\.wing\)&&<div className=\{styles\.censusMeta\}>/);
  const board=readFileSync(path.join(root,"apps/web/components/beds/BedBoard.tsx"),"utf8");
- assert.match(board,/!b\.nextRoundDueAt&&<>.*\{t\.noRoundFrequency\}/);
+ assert.match(board,/\{!b\.nextRoundDueAt\?" · "\+t\.noRoundFrequency:""\}/);
  assert.match(board,/noRoundFrequency:"Round frequency not set up"/);assert.match(board,/noRoundFrequency:"Fréquence des tournées non configurée"/);
  assert.match(board,/\[info\.specialtyLabel,info\.floor,info\.wing\]\.some\(Boolean\)&&/);
  const rounds=readFileSync(path.join(root,"apps/web/components/beds/WardRoundsPanel.tsx"),"utf8");

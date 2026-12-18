@@ -82,11 +82,11 @@ const referrals:HomeSpec={id:"M16",dw:17,role:b("Referral coordinator","Coordina
 const TRANSPORT:Source={id:"trips",url:"/api/operations/proxy/M25/items?limit=100"};
 const trip=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.id)||str(r.recordId)||label(r),title:label(r),ref:short(r.id),state,tone,needs,at:str(r.updatedAt)||str(r.createdAt)||null});
 const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur des transports"),first:b("Transport dispatch board","Tableau de régulation"),sources:[TRANSPORT],areas:[
- {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:Ambulance,target:"M25-S01",sources:["trips"],
+ {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:Ambulance,target:"/workforce/transport/dispatch-board",sources:["trips"],
   pick:d=>d.trips.filter(r=>["REQUESTED","OPEN","PENDING","SCHEDULED"].includes(upper(r.status))).map(r=>trip(r,b("To dispatch","À affecter"),"warn",true))},
- {id:"active",label:b("Trips and handover","Courses et remise"),icon:Send,target:"M25-S04",sources:["trips"],
+ {id:"active",label:b("Trips and handover","Courses et remise"),icon:Send,target:"/workforce/transport/trips-and-handover",sources:["trips"],
   pick:d=>d.trips.filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))},
- {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:Clock,target:"M25-S05",sources:["trips"],
+ {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:Clock,target:"/workforce/transport/delays-and-exceptions",sources:["trips"],
   pick:d=>d.trips.filter(r=>["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,upper(r.status)==="CANCELLED"?b("Cancelled","Annulée"):b("Completed","Terminée"),upper(r.status)==="CANCELLED"?"off":"ok",false))},
 ]};
 
@@ -112,6 +112,48 @@ const programmes:HomeSpec={id:"programmes",dw:19,role:b("Programme lead","Respon
   pick:d=>d.exc.map(r=>prog(r,b("Open","Ouverte"),"urg",true))},
 ]};
 
-const SPECS:Record<string,HomeSpec>={M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes};
+// ---- The other roles of drawings 16 and 17: the same home, built from the registers each role's menu lists (INTEGRATION.md "Roles and menus").
+const area=(spec:HomeSpec,id:string):Area=>{const a=spec.areas.find(x=>x.id===id);if(!a)throw new Error("home area "+id);return a;};
+const LABS:Source={id:"labs",url:"/api/blood-bank/proxy/lab-results?limit=200"};
+const compatArea:Area={id:"compat",label:b("Compatibility and reservation","Compatibilité et réservation"),icon:TestTube,target:"M15-S03",sources:["labs"],
+ pick:d=>d.labs.filter(x=>upper(x.status)==="RECORDED").map(x=>({key:str(x.resultId),title:str(x.sampleRef),patientRef:str(x.patientRef),state:b("Waiting for a second person","En attente d’une deuxième personne"),tone:"warn",needs:true,at:str(x.recordedAt)||null} as Item))};
+const verifyArea:Area={id:"verify",label:b("Bedside verification","Vérification au chevet"),icon:UserCheck,target:"M15-S05",sources:["units"],
+ pick:d=>d.units.filter(u=>upper(u.state)==="ISSUED").map(u=>{
+  const done=Number((u.reservation as Row|null)?.bedsideChecksPassed)>=2;
+  return unit(u,done?b("Checked by two people","Contrôlée par deux personnes"):b("Waiting for a second person","En attente d’une deuxième personne"),done?"ok":"warn",!done);})};
+const monitorArea:Area={id:"monitor",label:b("Transfusion monitoring","Surveillance transfusionnelle"),icon:Eye,target:"M15-S06",sources:["units"],
+ pick:d=>d.units.filter(u=>upper(u.state)==="ADMINISTERED").map(u=>unit(u,b("In progress","En cours"),"rou",false))};
+const bloodLead:HomeSpec={id:"M15-lead",dw:16,role:b("Blood bank lead","Responsable de la banque de sang"),first:b("Blood unit inventory","Stock de sang"),sources:[UNITS,REACTIONS,LABS],
+ areas:[area(blood,"inventory"),area(blood,"intake"),compatArea,area(blood,"reactions")]};
+const bloodNurse:HomeSpec={id:"M15-nurse",dw:16,role:b("Nurse","Infirmier"),first:b("Bedside verification","Vérification au chevet"),sources:[UNITS,REACTIONS],
+ areas:[verifyArea,monitorArea,area(blood,"reactions")]};
+const mortuaryDirector:HomeSpec={id:"M27-director",dw:16,role:b("Hospital director","Directeur"),first:b("Release review","Examen de la remise"),sources:[CASES,REACTIONS],
+ areas:[area(mortuary,"release"),area(mortuary,"register"),area(blood,"reactions")]};
+
+const AUTHS:Source={id:"auths",url:"/api/insurance/proxy/authorizations?limit=200"};
+const CLAIMS:Source={id:"claims",url:"/api/insurance/proxy/claims?limit=200"};
+const COVERS:Source={id:"covers",url:"/api/insurance/proxy/coverages?limit=200"};
+const ins=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.id),title:short(r.id),patientRef:str(r.patient_ref),state,tone,needs,urgent,at:str(r.updated_at)||str(r.created_at)||null});
+const DESK="/workforce/insurance/desk/";
+const eligibilityArea:Area={id:"eligibility",label:b("Eligibility","Vérification des droits"),icon:UserCheck,target:DESK+"eligibility",sources:["covers"],
+ pick:d=>d.covers.filter(r=>!["ACTIVE","ELIGIBLE","VERIFIED"].includes(upper(r.status))).map(r=>ins(r,b("New","Nouveau"),"warn",true))};
+const authArea:Area={id:"auth",label:b("Authorisation requests","Demandes de prise en charge"),icon:Send,target:DESK+"authorisation-requests",sources:["auths"],
+ pick:d=>d.auths.filter(r=>upper(r.status)==="DRAFT").map(r=>ins(r,b("New","Nouveau"),"warn",true))};
+const trackArea:Area={id:"track",label:b("Authorisation tracking","Suivi des accords"),icon:Hourglass,target:DESK+"authorisation-tracking",sources:["auths"],
+ pick:d=>d.auths.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("In progress","En cours"),"rou",false))};
+const claimArea:Area={id:"claims",label:b("Claim preparation","Préparation des factures assurance"),icon:FolderCheck,target:DESK+"claim-preparation",sources:["claims"],
+ pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))};
+const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et règlement"),icon:Inbox,target:DESK+"appeals-and-settlement",sources:["claims"],
+ pick:d=>d.claims.filter(r=>["DENIED","PARTIALLY_PAID","REJECTED"].includes(upper(r.status))).map(r=>ins(r,b("New","Nouveau"),"urg",true,true))};
+const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Eligibility","Vérification des droits"),sources:[COVERS,AUTHS,CLAIMS],
+ areas:[eligibilityArea,authArea,trackArea,claimArea,appealArea]};
+const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Claim preparation","Préparation des factures assurance"),sources:[CLAIMS],areas:[claimArea,appealArea]};
+const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Referral preparation","Préparer une référence"),sources:[REFERRALS,AUTHS],
+ areas:[authArea,area(referrals,"toSend"),area(referrals,"waiting"),area(referrals,"followup")]};
+const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT],
+ areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history")]};
+
+const SPECS:Record<string,HomeSpec>={M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,
+ "M15-lead":bloodLead,"M15-nurse":bloodNurse,"M27-director":mortuaryDirector,M20:insurance,"M20-director":insuranceDirector,"M16-doctor":referralsDoctor,"M25-crew":transportCrew};
 export const supportHomeFor=(workArea?:string|null):HomeSpec|null=>workArea&&Object.hasOwn(SPECS,workArea)?SPECS[workArea]:null;
 export const SUPPORT_HOME_AREAS=Object.keys(SPECS);

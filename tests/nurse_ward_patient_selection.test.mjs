@@ -82,7 +82,7 @@ test("bed board, ward rounds, nursing and MAR screens open the handed-over patie
  for(const [name,src] of [["BedBoard",board],["NursingWorkbench",nursing],["DoseAdministrationWorkbench",mar]])assert.ok(src.includes("takeActivePatient("),name+" reads the shared hand-over");
  assert.ok(rounds.includes("initialPatient?:string")&&board.includes("initialPatient={handedPatient||bed?.patientId||undefined}"));
  assert.ok(board.includes('screen!=="M04-S04"')&&board.includes("autoSelected.current===ward"),"the bed board opens the ward's urgent bed once, never on the movement screen");
- assert.ok(board.includes("bedOccupantBtn"),"the occupant name is a tap target");
+ assert.ok(board.includes('className={cx("tile"')&&board.includes("onClick={()=>selectBed(b)}"),"the occupant tile is one tap target");
  assert.ok(nursing.includes("initialWard={f.ward}")&&nursing.includes("t.changePatient"),"the nursing picker starts on the chosen ward and hides behind Change patient");
  assert.ok(mar.includes('t("changePatient")')&&mar.includes("patientChoice"),"the MAR shows Change patient instead of a second search");
 });

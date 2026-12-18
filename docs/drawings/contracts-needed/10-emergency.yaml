@@ -1,0 +1,448 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the emergency drawing (10-emergency.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn emergency items that have no service today. The screens show the drawn layout with a
+    "Not connected" line and never fake data. A backend model builds each path below (contract first, then handler, migration with
+    row-level security, runtime-authority grants, tests). Permission names are proposals; reuse an existing one where it fits.
+    Every state change writes its audit record in the same transaction; commands are idempotent by commandId; a recorded event is only
+    ever added to. Connected today: the M03 facility queue (lists, Take next, triage and reassessment screens), M03 emergency intake
+    (New arrival), M29 emergency status and casualties (Mass casualty), the statistics triage area (Reports), M22 department stock
+    requests (Stock requests), M37 inbox (Notifications).
+servers:
+  - url: /api/v1/clinical
+paths:
+  /emergency/files/{caseId}:
+    get:
+      operationId: getEmergencyFile
+      summary: The emergency file of one triage case (drawn patient file: Summary, Arrival and identity, Timeline)
+      description: >-
+        Concern, arrival mode, doctor and nurse in charge, allergies, next of kin, telephone, date of birth, language, stage
+        (WAITING_TRIAGE, WAITING_DOCTOR, IN_TREATMENT, IN_OBSERVATION, LEAVING, LEFT) and the timeline of steps. Sex is MALE, FEMALE or absent.
+        Reception reads identity and times only; clinical tabs need emergency:read_clinical.
+      x-module: M03
+      x-permission: emergency:read
+      x-screens: [My work, Emergency patients, patient file]
+      parameters:
+        - {name: caseId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/EmergencyFile"}}}}
+        "403": {description: Permission denied}
+        "404": {description: Not found in the caller's facility}
+    patch:
+      operationId: updateEmergencyIdentity
+      summary: Identity and contacts, More details (drawn forms "Identity and contacts" and the Edit of More details)
+      description: A recorded sex cannot be emptied. Age 0 to 130. Each change is a new history entry.
+      x-module: M03
+      x-permission: emergency:update_identity
+      x-audit-event: EMERGENCY_IDENTITY_UPDATED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, expectedVersion]
+              properties:
+                commandId: {type: string, format: uuid}
+                expectedVersion: {type: integer}
+                name: {type: string, maxLength: 200}
+                sex: {type: string, enum: [MALE, FEMALE]}
+                age: {type: integer, minimum: 0, maximum: 130}
+                birthDate: {type: string, format: date}
+                language: {type: string}
+                telephone: {type: string}
+                nextOfKin: {type: string}
+                allergies: {type: string}
+      responses:
+        "200": {description: Updated}
+        "409": {description: Stale version or commandId reused with different content}
+        "422": {description: Validation refused}
+  /emergency/files/{caseId}/record-link:
+    post:
+      operationId: linkEmergencyFileToRecord
+      summary: Link a provisional record to an existing patient record (drawn form "Link to an existing record")
+      description: Needs the patient found by the M01 search and a sentence saying how identity was checked. The provisional number stays in the history.
+      x-module: M03
+      x-permission: emergency:link_record
+      x-audit-event: EMERGENCY_FILE_LINKED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, patientId, identityCheck]
+              properties:
+                commandId: {type: string, format: uuid}
+                patientId: {type: string, format: uuid}
+                identityCheck: {type: string, maxLength: 500}
+      responses:
+        "200": {description: Linked}
+        "409": {description: The person already has an open emergency file}
+  /emergency/files/{caseId}/notes:
+    post:
+      operationId: addEmergencyCareNote
+      summary: Care note (drawn form "Care note"); listed newest first under Orders and treatment
+      x-module: M03
+      x-permission: emergency:note
+      x-audit-event: EMERGENCY_NOTE_ADDED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, note], properties: {commandId: {type: string, format: uuid}, note: {type: string, maxLength: 2000}}}}}
+      responses:
+        "201": {description: Added}
+  /emergency/files/{caseId}/orders:
+    get:
+      operationId: listEmergencyOrders
+      summary: Orders of one emergency file with their result or dose given (drawn "Orders")
+      x-module: M03
+      x-permission: emergency:read_clinical
+      responses:
+        "200": {description: OK}
+    post:
+      operationId: createEmergencyOrder
+      summary: Laboratory, imaging, medicine or procedure order from the emergency doctor
+      description: >-
+        Reuses the M11, M12 and M08 order services where they exist; this path only ties the order to the emergency file and refuses a medicine
+        order when an allergy is recorded and not acknowledged (the drawn "I have checked the allergy").
+      x-module: M03
+      x-permission: emergency:order
+      x-audit-event: EMERGENCY_ORDER_CREATED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, kind, text], properties: {commandId: {type: string, format: uuid}, kind: {type: string, enum: [LAB, IMAGING, MEDICINE, PROCEDURE]}, text: {type: string, maxLength: 1000}, allergyChecked: {type: boolean}}}}}
+      responses:
+        "201": {description: Created}
+        "422": {description: Medicine ordered for a recorded allergy without the check}
+  /emergency/files/{caseId}/orders/{orderId}/done:
+    post:
+      operationId: recordEmergencyOrderDone
+      summary: Record done (drawn forms "Record done" and "Record dose given": dose, route and reaction)
+      description: Append-only. A dose record is never edited; a correction is a new record.
+      x-module: M03
+      x-permission: emergency:record_done
+      x-audit-event: EMERGENCY_ORDER_DONE
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, result], properties: {commandId: {type: string, format: uuid}, result: {type: string, maxLength: 1000}}}}}
+      responses:
+        "201": {description: Recorded}
+  /emergency/files/{caseId}/escalations:
+    post:
+      operationId: escalateEmergencyFile
+      summary: Escalate to the emergency doctor or the charge nurse (drawn form "Escalate")
+      description: Raises an urgent notification (M37) and a banner on the file. Distinct from the M03 manualEscalation flag, which it also sets.
+      x-module: M03
+      x-permission: emergency:escalate
+      x-audit-event: EMERGENCY_ESCALATED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, to, reason], properties: {commandId: {type: string, format: uuid}, to: {type: string, enum: [EMERGENCY_DOCTOR, CHARGE_NURSE]}, reason: {type: string, maxLength: 1000}}}}}
+      responses:
+        "201": {description: Sent}
+  /emergency/files/{caseId}/second-opinions:
+    post:
+      operationId: recordPrioritySecondOpinion
+      summary: Second opinion on the priority (drawn form "Second opinion on priority")
+      description: Refused when the same person made the assessment. Adds an assessment of kind SECOND; the system never chooses the priority.
+      x-module: M03
+      x-permission: emergency:second_opinion
+      x-audit-event: EMERGENCY_SECOND_OPINION
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, priorityCode, reason], properties: {commandId: {type: string, format: uuid}, priorityCode: {type: string}, reason: {type: string, maxLength: 1000}}}}}
+      responses:
+        "201": {description: Recorded}
+        "409": {description: Same person as the assessor}
+  /emergency/files/{caseId}/restricted-record-access:
+    post:
+      operationId: openRestrictedRecordInEmergency
+      summary: Emergency access to an earlier restricted record (drawn form "Emergency access")
+      description: Needs a reason. Written to the audit log and queued for review by the medical director (M33 emergency access review) afterwards.
+      x-module: M33
+      x-permission: record:emergency_access
+      x-audit-event: RECORD_EMERGENCY_ACCESS
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, reason], properties: {commandId: {type: string, format: uuid}, reason: {type: string, maxLength: 1000}}}}}
+      responses:
+        "201": {description: Access opened and queued for review}
+  /emergency/files/{caseId}/attachments:
+    get:
+      operationId: listEmergencyAttachments
+      summary: Attached files of the emergency file (drawn "Attached files")
+      responses: {"200": {description: OK}}
+    post:
+      operationId: attachEmergencyFile
+      summary: Attach file (drawn form "Attach file"); M05 attachments authority stores the bytes
+      requestBody:
+        required: true
+        content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}
+      responses: {"201": {description: Attached}}
+  /emergency/files/{caseId}/resuscitation:
+    get:
+      operationId: getResuscitationRecord
+      summary: The resuscitation record of a file (drawn tab "Resuscitation"; also feeds the Resuscitation list and the home counts)
+      x-module: M03
+      x-permission: emergency:read_clinical
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ResuscitationRecord"}}}}}
+    post:
+      operationId: startResuscitation
+      summary: Start resuscitation (drawn form "Start resuscitation": team leader)
+      description: Raises an urgent notification to the doctor, charge nurse and nurses. Ending the visit closes a running record.
+      x-module: M03
+      x-permission: emergency:resuscitate
+      x-audit-event: RESUSCITATION_STARTED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, leaderStaffId], properties: {commandId: {type: string, format: uuid}, leaderStaffId: {type: string, format: uuid}}}}}
+      responses: {"201": {description: Started}}
+  /emergency/files/{caseId}/resuscitation/entries:
+    post:
+      operationId: addResuscitationEntry
+      summary: Add timed entry (drawn form "Timed entry"). Entries are only added; a correction is a new entry.
+      x-module: M03
+      x-permission: emergency:resuscitate
+      x-audit-event: RESUSCITATION_ENTRY_ADDED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, kind, note], properties: {commandId: {type: string, format: uuid}, kind: {type: string, enum: [AIRWAY, BREATHING, CIRCULATION, MEDICINE_GIVEN, READING, OTHER]}, note: {type: string, maxLength: 1000}}}}}
+      responses: {"201": {description: Added}}
+  /emergency/files/{caseId}/resuscitation/end:
+    post:
+      operationId: endResuscitation
+      summary: End resuscitation (drawn form "End resuscitation": STABILISED, TRANSFERRED_THEATRE_OR_ICU, DIED)
+      x-module: M03
+      x-permission: emergency:resuscitate
+      x-audit-event: RESUSCITATION_ENDED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, result], properties: {commandId: {type: string, format: uuid}, result: {type: string, enum: [STABILISED, TRANSFERRED_THEATRE_OR_ICU, DIED]}}}}}
+      responses: {"200": {description: Ended}}
+  /emergency/resuscitations:
+    get:
+      operationId: listResuscitations
+      summary: Resuscitations running and ended today (drawn list "Resuscitation": Patient, Priority, Waiting, Concern, Resuscitation)
+      x-module: M03
+      x-permission: emergency:read_clinical
+      responses: {"200": {description: OK}}
+  /emergency/observation-beds:
+    get:
+      operationId: listObservationBeds
+      summary: Each observation bed, its patient, plan and next review time, with overdue marked by the server (drawn "Observation beds")
+      x-module: M03
+      x-permission: emergency:read_clinical
+      responses: {"200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ObservationBed"}}}}}}
+  /emergency/files/{caseId}/observation:
+    post:
+      operationId: moveToObservation
+      summary: Move to observation (bed, review in minutes 1 to 1440, plan)
+      x-module: M03
+      x-permission: emergency:observe
+      x-audit-event: EMERGENCY_OBSERVATION_STARTED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, bed, reviewInMinutes, plan], properties: {commandId: {type: string, format: uuid}, bed: {type: string}, reviewInMinutes: {type: integer, minimum: 1, maximum: 1440}, plan: {type: string}}}}}
+      responses: {"201": {description: Started}}
+  /emergency/files/{caseId}/observation/reviews:
+    post:
+      operationId: recordObservationReview
+      summary: Observation review (drawn form: findings, next review in minutes)
+      x-module: M03
+      x-permission: emergency:observe
+      x-audit-event: EMERGENCY_OBSERVATION_REVIEWED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, findings, nextReviewInMinutes], properties: {commandId: {type: string, format: uuid}, findings: {type: string}, nextReviewInMinutes: {type: integer, minimum: 1, maximum: 1440}}}}}
+      responses: {"201": {description: Recorded}}
+  /emergency/files/{caseId}/observation/bed:
+    post:
+      operationId: changeObservationBed
+      summary: Change bed (drawn form; only a free bed is offered)
+      x-module: M03
+      x-permission: emergency:observe
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, bed], properties: {commandId: {type: string, format: uuid}, bed: {type: string}}}}}
+      responses: {"200": {description: Changed}, "409": {description: Bed in use}}
+  /emergency/files/{caseId}/observation/back-to-treatment:
+    post:
+      operationId: backToTreatment
+      summary: Back to treatment (drawn form: why)
+      x-module: M03
+      x-permission: emergency:observe
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, reason], properties: {commandId: {type: string, format: uuid}, reason: {type: string}}}}}
+      responses: {"200": {description: Moved}}
+  /emergency/files/{caseId}/outcome:
+    post:
+      operationId: decideEmergencyOutcome
+      summary: Decide outcome (DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, LEFT_AGAINST_ADVICE) with destination and summary
+      description: >-
+        DECEASED needs time and certified cause; TRANSFERRED needs hospital, transport and who agreed. Moves the file to LEAVING.
+        Orders still waiting are returned as a warning. Death records are never edited.
+      x-module: M03
+      x-permission: emergency:decide_outcome
+      x-audit-event: EMERGENCY_OUTCOME_DECIDED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/OutcomeDecision"}}}
+      responses: {"201": {description: Decided}}
+  /emergency/files/{caseId}/outcome/confirmation:
+    post:
+      operationId: confirmEmergencyOutcome
+      summary: Second person confirms the outcome (setting secondPersonConfirmsOutcome); refused for the person who decided it
+      x-module: M03
+      x-permission: emergency:confirm_outcome
+      x-audit-event: EMERGENCY_OUTCOME_CONFIRMED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, expectedVersion], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}}}}}
+      responses: {"200": {description: Confirmed, the file leaves the department}, "403": {description: Same person}}
+  /emergency/outcomes:
+    get:
+      operationId: listEmergencyOutcomes
+      summary: Decided, to confirm and gone today (drawn list "Leaving the department"); also the director's "Outcomes to confirm"
+      x-module: M03
+      x-permission: emergency:read_clinical
+      responses: {"200": {description: OK}}
+  /emergency/files/{caseId}/transfer:
+    post:
+      operationId: sendWardHandover
+      summary: Handover to the receiving team (admission or transfer out) and its acceptance by another person
+      x-module: M03
+      x-permission: emergency:handover
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, note], properties: {commandId: {type: string, format: uuid}, note: {type: string}}}}}
+      responses: {"201": {description: Sent}}
+  /emergency/shift-handovers:
+    get:
+      operationId: listShiftHandovers
+      summary: Shift handovers (drawn "Shift handover": Reference, From, Patients, Status)
+      x-module: M03
+      x-permission: emergency:read
+      responses: {"200": {description: OK}}
+    post:
+      operationId: writeShiftHandover
+      summary: Write handover (drawn form: message for the next shift; all patients present are attached by the server)
+      x-module: M03
+      x-permission: emergency:handover
+      x-audit-event: SHIFT_HANDOVER_WRITTEN
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, message], properties: {commandId: {type: string, format: uuid}, message: {type: string, maxLength: 2000}}}}}
+      responses: {"201": {description: Written}}
+  /emergency/shift-handovers/{handoverId}/acceptance:
+    post:
+      operationId: acceptShiftHandover
+      summary: Accept handover; refused for the person who wrote it
+      x-module: M03
+      x-permission: emergency:handover
+      x-audit-event: SHIFT_HANDOVER_ACCEPTED
+      responses: {"200": {description: Accepted}, "403": {description: Same person}}
+  /emergency/pre-alerts:
+    get:
+      operationId: listAmbulancePreAlerts
+      summary: Ambulances on the way (drawn card on New arrival and the banner on My work)
+      x-module: M03
+      x-permission: emergency:read
+      responses: {"200": {description: OK}}
+    post:
+      operationId: recordAmbulancePreAlert
+      summary: Record pre-alert (drawn form: what is coming, from, minutes to arrival 0 to 600); notifies triage, charge nurse, doctor, nurses
+      x-module: M03
+      x-permission: emergency:pre_alert
+      x-audit-event: AMBULANCE_PRE_ALERT
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, what, from, minutesToArrival], properties: {commandId: {type: string, format: uuid}, what: {type: string}, from: {type: string}, minutesToArrival: {type: integer, minimum: 0, maximum: 600}}}}}
+      responses: {"201": {description: Recorded}}
+  /emergency/pre-alerts/{alertId}/arrival:
+    post:
+      operationId: markPreAlertArrived
+      summary: Has arrived: registers the arrival (M03 emergency intake, mode AMBULANCE) and closes the pre-alert
+      responses: {"200": {description: Registered}}
+  /emergency/settings:
+    get:
+      operationId: getEmergencySettings
+      summary: Priority target times, observation beds, common concerns, second-person confirmation (drawn "Emergency settings"). Priority names stay in the M03 acuity policy.
+      x-module: M03
+      x-permission: emergency:settings_read
+      responses: {"200": {description: OK}}
+  /emergency/settings/proposals:
+    post:
+      operationId: proposeEmergencySettings
+      summary: Send for approval (drawn bar: changes plus a reason). A second person approves or refuses; nobody approves their own proposal.
+      description: A bed in use cannot be removed; target times may not shorten from one level to the next. The safety rules are locked and not settings.
+      x-module: M03
+      x-permission: emergency:settings_propose
+      x-audit-event: EMERGENCY_SETTINGS_PROPOSED
+      responses: {"201": {description: Proposed}}
+  /emergency/registers/{register}:
+    get:
+      operationId: getEmergencyRegister
+      summary: Emergency register and deaths register for printing and export (drawn Reports and registers). register is EMERGENCY or DEATHS.
+      x-module: M03
+      x-permission: emergency:register_read
+      responses: {"200": {description: OK}}
+  /emergency/figures:
+    get:
+      operationId: getEmergencyBreakdowns
+      summary: Arrivals by mode, outcomes, by sex, waiting beyond target now (drawn cards of Reports and registers); the statistics service may publish these instead
+      x-module: M28
+      x-permission: m28:read
+      responses: {"200": {description: OK}}
+components:
+  schemas:
+    EmergencyFile:
+      type: object
+      required: [caseId, stage, arrivedAt, version]
+      properties:
+        caseId: {type: string, format: uuid}
+        version: {type: integer}
+        stage: {type: string, enum: [WAITING_TRIAGE, WAITING_DOCTOR, IN_TREATMENT, IN_OBSERVATION, LEAVING, LEFT]}
+        arrivedAt: {type: string, format: date-time}
+        arrivalMode: {type: string, enum: [WALK_IN, AMBULANCE, REFERRAL, TRANSFER, APPOINTMENT]}
+        concern: {type: string}
+        doctorStaffId: {type: string, format: uuid}
+        nurseStaffId: {type: string, format: uuid}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        age: {type: integer}
+        allergies: {type: string}
+        timeline: {type: array, items: {type: object}}
+    ResuscitationRecord:
+      type: object
+      properties:
+        startedAt: {type: string, format: date-time}
+        leaderStaffId: {type: string, format: uuid}
+        endedAt: {type: string, format: date-time}
+        result: {type: string}
+        entries: {type: array, items: {type: object, properties: {at: {type: string, format: date-time}, by: {type: string}, kind: {type: string}, note: {type: string}}}}
+    ObservationBed:
+      type: object
+      properties:
+        bed: {type: string}
+        caseId: {type: string, format: uuid}
+        reviewDueAt: {type: string, format: date-time}
+        overdue: {type: boolean}
+        plan: {type: string}
+    OutcomeDecision:
+      type: object
+      additionalProperties: false
+      required: [commandId, kind, destination, summary]
+      properties:
+        commandId: {type: string, format: uuid}
+        kind: {type: string, enum: [DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, LEFT_AGAINST_ADVICE]}
+        destination: {type: string}
+        summary: {type: string}
+        timeOfDeath: {type: string, format: time}
+        certifiedCause: {type: string}
+        receivingHospital: {type: string}
+        transportAndEscort: {type: string}
+        acceptedBy: {type: string}

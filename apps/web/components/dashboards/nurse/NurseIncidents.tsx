@@ -19,9 +19,7 @@ import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
-import {listClass} from "../../nursing/NursePage";
-import styles from "./nurse.module.css";
-import more from "./nurse-more.module.css";
+import {listClass} from "../../nursing/NurseKit";
 
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
@@ -86,28 +84,29 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  }
- const field=(id:string,label:string,control:React.ReactNode,required=false)=><div className={more.field}><span id={id+"-l"}>{label}{required?" *":""}</span>{control}</div>;
+ const field=(id:string,label:string,control:React.ReactNode,required=false)=><label className="w"><span id={id+"-l"}>{label}{required?" *":""}</span>{control}</label>;
  return <span>
   <button type="button" className="button-primary" aria-expanded={open} onClick={()=>toggle(!open)} data-nurse-report-incident="">
    <CircleAlert aria-hidden="true"/>{t.report}</button>
-  {open&&<form className={styles.card} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
-   {field("inc-kind",t.kind,<select id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
+  {open&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
+   <div className="cx-fields">{field("inc-kind",t.kind,<select className="in" id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
     <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
-   <div className={more.two}>
-    {field("inc-when",t.when,<input id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
-    {field("inc-where",t.where,<select id="inc-where" aria-labelledby="inc-where-l" value={where} onChange={e=>setWhere(e.target.value)}>
+   <>
+    {field("inc-when",t.when,<input className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
+    {field("inc-where",t.where,<select className="in" id="inc-where" aria-labelledby="inc-where-l" value={where} onChange={e=>setWhere(e.target.value)}>
      {t.places.map(p=><option key={p} value={p}>{p}</option>)}</select>)}
-   </div>
-   {field("inc-harm",t.harm,<select id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
+   </>
+   {field("inc-harm",t.harm,<select className="in" id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
     <option value="">{t.harm}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
-   {field("inc-what",t.what,<textarea id="inc-what" rows={4} maxLength={2000} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
-   {field("inc-did",t.did,<textarea id="inc-did" rows={3} maxLength={1000} aria-labelledby="inc-did-l" value={did} onChange={e=>setDid(e.target.value)}/>)}
-   {field("inc-why",t.why,<textarea id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
-    {field("inc-witness",t.witness,<input id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
-   <label className={more.field}><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
-   <p className={styles.calmBar} role="note" data-not-connected="incident-sections"><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
+   {field("inc-what",t.what,<textarea className="in" id="inc-what" rows={4} maxLength={2000} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
+   {field("inc-did",t.did,<textarea className="in" id="inc-did" rows={3} maxLength={1000} aria-labelledby="inc-did-l" value={did} onChange={e=>setDid(e.target.value)}/>)}
+   {field("inc-why",t.why,<textarea className="in" id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
+    {field("inc-witness",t.witness,<input className="in" id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
+   <label className="c w"><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
+   </div>
+    <p className="cx-note" role="note" data-not-connected="incident-sections"><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
    <p role="status" aria-live="polite">{msg}</p>
-   <div className={more.acts}>
+   <div className="cx-row end">
     <button type="button" className="button-secondary" disabled={busy} onClick={()=>toggle(false)}><X aria-hidden="true"/>{t.cancel}</button>
     <button type="button" className="button-secondary" disabled={busy} data-nurse-incident-draft="" onClick={()=>{keptDraft={kind,harm,when,where,what,did,why,witness,hideName};setBad("");setMsg(t.draftKept);}}><Save aria-hidden="true"/>{t.draft}</button>
     <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><CircleAlert aria-hidden="true"/>{busy?t.sending:t.send}</button>
@@ -128,14 +127,14 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
   return()=>{live=false;};},[scope,tick,reloadKey]);
  const who=usePatientIdentities((read.rows??[]).map(r=>r.patientId).filter((x):x is string=>!!x&&UUID.test(x)));
  const word=(code:string,list:readonly {code:string;en:string;fr:string}[])=>list.find(c=>c.code===code)?(lang==="fr"?list.find(c=>c.code===code)!.fr:list.find(c=>c.code===code)!.en):code;
- if(read.rows===null&&!read.failed)return <div className="list-rows-wrap"><table className={listClass+" "+styles.tb}>
+ if(read.rows===null&&!read.failed)return <div className="list-rows-wrap"><table className={listClass}>
    <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
    <tbody><tr><td colSpan={7}><p role="status">{t.loading}</p></td></tr></tbody></table></div>;
  if(read.failed||read.rows===null)return <p role="alert">{t.unavailable} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>;
  if(!read.rows.length)return <p role="status">{t.none}</p>;
  const sel=read.rows.find(r=>r.id===openId)??null;
  const timelineOf=(r:IncidentRow):[string,string|null][]=>[[t.occurred,r.occurredAt??r.createdAt],[t.reported,r.createdAt],[t.reviewDue,r.reviewDueAt]];
- return <><div className="list-rows-wrap"><table className={listClass+" "+styles.tb}>
+ return <><div className="list-rows-wrap"><table className={listClass}>
   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
   <tbody>{read.rows.map(r=><tr key={r.id} data-incident-id={r.id}>
    <td data-label={t.number}>{r.id}</td>
@@ -146,8 +145,8 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
    <td data-label={t.review}>{stateLabel(r.status,lang)}</td>
    <td data-label={t.action} data-action><button type="button" className="button-secondary" aria-expanded={openId===r.id} onClick={()=>setOpenId(openId===r.id?null:r.id)} data-incident-open=""><Eye aria-hidden="true"/>{t.open}</button></td>
   </tr>)}</tbody></table></div>
- {sel&&<section className={styles.card} aria-labelledby="inc-detail-title" data-incident-detail={sel.id}>
-  <div className={more.acts}><h2 id="inc-detail-title">{word(sel.category,INCIDENT_CATEGORIES)} · {sel.id}</h2>
+ {sel&&<section className="cx-card" aria-labelledby="inc-detail-title" data-incident-detail={sel.id}>
+  <div className="cx-row between"><h2 id="inc-detail-title">{word(sel.category,INCIDENT_CATEGORIES)} · {sel.id}</h2>
    <button type="button" className="button-secondary" onClick={()=>setOpenId(null)}><X aria-hidden="true"/>{t.close}</button></div>
   <h3>{t.whatHappened}</h3><p>{sel.description}</p>
   <p><b>{t.doneStraight}:</b> {sel.immediateAction||t.notRecorded}</p>

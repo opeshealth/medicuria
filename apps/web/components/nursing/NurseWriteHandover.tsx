@@ -26,7 +26,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {drawnStyles} from "./NursePage";
+import {kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -128,7 +128,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
   return <label className={c.hoArea} htmlFor={id}>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
  const wardWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
- return <Dw3Page className={drawnStyles.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
   <div className={c.hoBar}>
    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.back}</button>
    <h1>{t.title}</h1>

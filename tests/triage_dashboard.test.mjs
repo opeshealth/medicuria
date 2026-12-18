@@ -55,7 +55,7 @@ test("area M03 and the triage-nurse demo role choose this home; other areas do n
  // The server-confirmed role picks the triage home (triage nurse menu R05); the work area decides only when the role is unknown.
  assert.equal(r.menu,"R05");
  assert.match(mh,/const triage=home&&\(profile\?profile==="R05":isTriageArea\(workArea\)/);
- assert.match(mh,/const doctor=home&&!triage&&!nurse/);
+ assert.match(mh,/const doctor=home&&!triage&&!specialHome&&!nurse/);
 });
 
 test("every read is the existing facility-queue view and every link is a canonical M03 screen",()=>{

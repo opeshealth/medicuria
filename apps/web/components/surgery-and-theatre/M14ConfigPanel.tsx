@@ -1,7 +1,10 @@
 "use client";
-import {Archive,Check,RefreshCw,Send} from "lucide-react";
+import {Archive,Check,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Badge,CheckField,Field,FormActions,FormSection,Panel,PanelAction,RequiredNote,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {Pill} from "../drawn-work/DrawnWork";
+import {NotConnected} from "../drawn-work/DrawnKit";
+import {w13} from "../drawn-work/words13";
 import {useStaffNames} from "../notes/use-staff-names";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
@@ -50,72 +53,94 @@ async function call<V>(path:string,body?:unknown,signal?:AbortSignal):Promise<V>
  return value as V;
 }
 const ALL_SCREENS:ScreenId[]=["M14-S01","M14-S02","M14-S03","M14-S04","M14-S05","M14-S06"];
+const SECTIONS:{id:string;en:string;icon:typeof Settings;kinds:readonly string[]}[]=[
+ {id:"rooms",en:"Rooms and hours",icon:Clock,kinds:["ROOM"]},
+ {id:"procs",en:"Procedures",icon:Stethoscope,kinds:["PROCEDURE"]},
+ {id:"recovery",en:"Recovery and consent",icon:ShieldCheck,kinds:["RECOVERY_CRITERION","DESTINATION","EMERGENCY_REASON"]},
+ {id:"steril",en:"Sterilisation",icon:Flame,kinds:[]},
+ {id:"safety",en:"Safety rules",icon:ShieldCheck,kinds:["CHECKLIST_ITEM","COUNT_ITEM","MONITORING_FIELD"]},
+];
 export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void}){
- const t=T[lang];const {ask,dialog}=useConfirmDialog(lang);const staff=useStaffNames();
- const [state,setState]=useState<"loading"|"ready"|"denied"|"unavailable">("loading");
- const [entries,setEntries]=useState<Entry[]>([]),[status,setStatus]=useState<Record<string,number>|null>(null);
- const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null),[busy,setBusy]=useState(false);
- const [form,setForm]=useState({kind:"",code:"",phase:"",labelEn:"",labelFr:"",lat:false});const [tried,setTried]=useState(false);
- const intents=useRef(intentKeys());
- // SY-03: only the newest read may change the lists; an older, slower reply is aborted and ignored.
- const reads=useRef(new LoadFence());
- const load=useCallback(async()=>{
-  const read=reads.current.begin();
-  try{const [list,st]=await Promise.all([call<Entry[]>("config",undefined,read.signal),call<Record<string,number>>("config/status",undefined,read.signal)]);
-   if(!read.current())return;setEntries(Array.isArray(list)?list:[]);setStatus(st);setState("ready");}
-  catch(e){if(!read.current())return;setState(e instanceof CallError&&(e.status===401||e.status===403)?"denied":"unavailable");}
- },[]);
- useEffect(()=>{void load();const fence=reads.current;return()=>fence.cancel();},[load]);
- const name=(id:unknown)=>typeof id==="string"&&id?staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.nameMissing:"—";
- const run=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
-  if(busy)return;setBusy(true);setNotice(null);
-  const intent=intents.current.key(path,body);
-  try{await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);setNotice({ok:true,text:t.saved});after?.();await load();onChanged?.();}
-  catch(e){setNotice({ok:false,text:e instanceof CallError&&e.status===403?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang)});}
-  finally{setBusy(false);}
- };
- const codeBad=!CONFIG_CODE.test(form.code),labelBad=!form.labelEn.trim()||!form.labelFr.trim()||form.labelEn.length>200||form.labelFr.length>200;
- const phaseBad=form.kind==="CHECKLIST_ITEM"&&!form.phase;
- const propose=()=>{
-  setTried(true);
-  if(!form.kind||codeBad||labelBad||phaseBad)return;
-  void run("config",{kind:form.kind,code:form.code,...(form.kind==="CHECKLIST_ITEM"?{phase:form.phase}:{}),labelEn:form.labelEn.trim(),labelFr:form.labelFr.trim(),requiresLaterality:form.kind==="PROCEDURE"&&form.lat},
-   ()=>{setTried(false);setForm(f=>({...f,code:"",labelEn:"",labelFr:"",lat:false}));});
- };
- const decide=(e:Entry,activate:boolean)=>run("config/decision",{kind:e.kind,code:e.code,activate});
- const stillNeeded=[...new Set(ALL_SCREENS.flatMap(s=>missingConfig(s,status)))];
- const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
- if(state==="loading")return <Panel title={t.title}><StateMessage kind="loading" message={t.loading}/></Panel>;
- if(state==="denied")return <Panel title={t.title}><StateMessage kind="denied" message={t.denied}/></Panel>;
- if(state==="unavailable")return <Panel title={t.title}><StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>{setState("loading");void load();}} retryLabel={t.retry} lang={lang}/></Panel>;
- return <Panel title={t.title} action={<PanelAction icon={RefreshCw} onClick={()=>void load()}>{t.refresh}</PanelAction>}>
-  <p>{t.intro}</p>
-  {stillNeeded.length>0&&<div role="status"><p>{entries.length===0?t.empty:t.missing}</p><ul>{stillNeeded.map(k=><li key={k}>{configKindLabel(k,lang)}</li>)}</ul></div>}
-  <div role="status" aria-live="polite">{notice&&(notice.ok?<p>{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
-  {CONFIG_KINDS.map(kind=>{const rows=entries.filter(e=>e.kind===kind);return <section key={kind} aria-labelledby={"m14cfg-"+kind}>
-   <h3 id={"m14cfg-"+kind}>{configKindLabel(kind,lang)}</h3>
-   {rows.length===0?<StateMessage kind="empty" message={t.none}/>:<div role="region" aria-labelledby={"m14cfg-"+kind} tabIndex={0} style={{overflowX:"auto"}}><table>
-    <thead><tr><th scope="col">{t.labelEn.replace(/ in English| en anglais/,"")}</th><th scope="col">{t.code}</th>{kind==="CHECKLIST_ITEM"&&<th scope="col">{t.phase}</th>}<th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.approvedBy}</th><th scope="col">{t.action}</th></tr></thead>
-    <tbody>{rows.map(e=><tr key={e.kind+e.code}><td>{label(e)}</td><td>{e.code}</td>{kind==="CHECKLIST_ITEM"&&<td>{stateLabel(e.phase,lang)}</td>}
-     <td><Badge tone={e.status==="ACTIVE"?"good":e.status==="DRAFT"?"warning":undefined}>{stateLabel(e.status==="DRAFT"?"PROPOSED":e.status,lang)}</Badge></td>
-     <td>{name(e.createdBy)}</td><td>{name(e.approvedBy)}</td>
-     <td>{e.status==="DRAFT"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/>{t.approve}</button>}
-      {e.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/>{t.retire}</button>}</td></tr>)}</tbody></table></div>}
-  </section>;})}
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
-   <RequiredNote lang={lang}/>
-   <FormSection legend={t.propose} columns={2}>
-    <Field label={t.kind} lang={lang} required error={tried&&!form.kind?t.chooseKind:null}><select value={form.kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
-     <option value="">{t.choose}</option>{CONFIG_KINDS.map(k=><option key={k} value={k}>{configKindLabel(k,lang)}</option>)}</select></Field>
-    {form.kind==="CHECKLIST_ITEM"&&<Field label={t.phase} lang={lang} required error={tried&&phaseBad?t.choosePhase:null}><select value={form.phase} onChange={e=>setForm(f=>({...f,phase:e.target.value}))}>
-     <option value="">{t.choose}</option>{CONFIG_PHASES.map(p=><option key={p} value={p}>{configKindLabel("CHECKLIST_"+p,lang)}</option>)}</select></Field>}
-    <Field label={t.code} lang={lang} required hint={t.codeHint} error={tried&&codeBad?t.badCode:null}><input value={form.code} maxLength={80} spellCheck={false} autoComplete="off" onChange={e=>setForm(f=>({...f,code:e.target.value.toUpperCase()}))}/></Field>
-    <Field label={t.labelEn} lang={lang} required error={tried&&labelBad&&!form.labelEn.trim()?t.badLabel:null}><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value}))}/></Field>
-    <Field label={t.labelFr} lang={lang} required error={tried&&labelBad&&!form.labelFr.trim()?t.badLabel:null}><input value={form.labelFr} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelFr:e.target.value}))}/></Field>
-    {form.kind==="PROCEDURE"&&<CheckField label={t.laterality} lang={lang} checked={form.lat} onChange={v=>setForm(f=>({...f,lat:v}))}/>}
-   </FormSection>
-   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} busy={busy}/>
-  </form>
-  {dialog}
- </Panel>;
+  const t=T[lang];const w=(k:string)=>w13(lang,k);const {ask,dialog}=useConfirmDialog(lang);const staff=useStaffNames();
+  const [state,setState]=useState<"loading"|"ready"|"denied"|"unavailable">("loading");
+  const [entries,setEntries]=useState<Entry[]>([]),[status,setStatus]=useState<Record<string,number>|null>(null);
+  const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null),[busy,setBusy]=useState(false);
+  const [form,setForm]=useState({kind:"",code:"",phase:"",labelEn:"",labelFr:"",lat:false});const [tried,setTried]=useState(false);
+  const [section,setSection]=useState("rooms");
+  const intents=useRef(intentKeys());
+  // SY-03: only the newest read may change the lists; an older, slower reply is aborted and ignored.
+  const reads=useRef(new LoadFence());
+  const load=useCallback(async()=>{
+   const read=reads.current.begin();
+   try{const [list,st]=await Promise.all([call<Entry[]>("config",undefined,read.signal),call<Record<string,number>>("config/status",undefined,read.signal)]);
+    if(!read.current())return;setEntries(Array.isArray(list)?list:[]);setStatus(st);setState("ready");}
+   catch(e){if(!read.current())return;setState(e instanceof CallError&&(e.status===401||e.status===403)?"denied":"unavailable");}
+  },[]);
+  useEffect(()=>{void load();const fence=reads.current;return()=>fence.cancel();},[load]);
+  const name=(id:unknown)=>typeof id==="string"&&id?staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??t.nameMissing:"—";
+  const run=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
+   if(busy)return;setBusy(true);setNotice(null);
+   const intent=intents.current.key(path,body);
+   try{await call(path,{...body,commandId:intent.key});intents.current.done(intent.sig);setNotice({ok:true,text:t.saved});after?.();await load();onChanged?.();}
+   catch(e){setNotice({ok:false,text:e instanceof CallError&&e.status===403?t.cannotChange:errorText(e instanceof Error?e.message:"operations_unavailable",lang)});}
+   finally{setBusy(false);}
+  };
+  const codeBad=!CONFIG_CODE.test(form.code),labelBad=!form.labelEn.trim()||!form.labelFr.trim()||form.labelEn.length>200||form.labelFr.length>200;
+  const phaseBad=form.kind==="CHECKLIST_ITEM"&&!form.phase;
+  const propose=()=>{
+   setTried(true);
+   if(!form.kind||codeBad||labelBad||phaseBad)return;
+   void run("config",{kind:form.kind,code:form.code,...(form.kind==="CHECKLIST_ITEM"?{phase:form.phase}:{}),labelEn:form.labelEn.trim(),labelFr:form.labelFr.trim(),requiresLaterality:form.kind==="PROCEDURE"&&form.lat},
+    ()=>{setTried(false);setForm(f=>({...f,code:"",labelEn:"",labelFr:"",lat:false}));});
+  };
+  const decide=(e:Entry,activate:boolean)=>run("config/decision",{kind:e.kind,code:e.code,activate});
+  const stillNeeded=[...new Set(ALL_SCREENS.flatMap(s=>missingConfig(s,status)))];
+  const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
+  const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h1>{w("Theatre settings")}</h1><p>{t.intro}</p></div></div>
+   <div className="cx-acts"><button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
+  if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
+  if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;
+  if(state==="unavailable")return <>{head}<StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>{setState("loading");void load();}} retryLabel={t.retry} lang={lang}/></>;
+  const sec=SECTIONS.find(x=>x.id===section)??SECTIONS[0];
+  const kinds=sec.kinds;
+  const reasonLine=lang==="fr"?"Le service de stérilisation n’existe pas encore : durée de stérilité, test biologique et programmes ne peuvent pas être réglés ici.":"There is no sterilisation service yet: the sterile shelf life, the biological test and the steriliser programmes cannot be set here.";
+  return <>
+   {head}
+   {stillNeeded.length>0&&<div className="tbb" role="status"><div><b>{entries.length===0?t.empty:t.missing}</b><span>{stillNeeded.map(k=>configKindLabel(k,lang)).join(" · ")}</span></div></div>}
+   <div role="status" aria-live="polite">{notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
+   <div className="su">
+    <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
+    <div className="su-body">
+     <section className="cx-card su-panel"><header><h2>{w(sec.en)}</h2></header>
+      {kinds.length===0&&<NotConnected lang={lang} why={reasonLine}/>}
+      {kinds.map(kind=>{const rows=entries.filter(e=>e.kind===kind);return <div key={kind} role="group" aria-labelledby={"m14cfg-"+kind}>
+       <h3 id={"m14cfg-"+kind}>{configKindLabel(kind,lang)}</h3>
+       {rows.length===0?<div className="cx-empty" role="status"><b>{t.none}</b></div>:<div className="cx-tb"><table className="list-rows">
+        <thead><tr><th scope="col">{t.labelEn.replace(/ in English| en anglais/,"")}</th><th scope="col">{t.code}</th>{kind==="CHECKLIST_ITEM"&&<th scope="col">{t.phase}</th>}<th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.approvedBy}</th><th scope="col">{t.action}</th></tr></thead>
+        <tbody>{rows.map(e=><tr key={e.kind+e.code}><td data-l={t.labelEn}><div>{label(e)}</div></td><td data-l={t.code}><div>{e.code}</div></td>{kind==="CHECKLIST_ITEM"&&<td data-l={t.phase}><div>{stateLabel(e.phase,lang)}</div></td>}
+         <td data-l={t.status}><div><Pill tone={e.status==="ACTIVE"?"done":e.status==="DRAFT"?"waiting":"idle"}>{stateLabel(e.status==="DRAFT"?"PROPOSED":e.status,lang)}</Pill></div></td>
+         <td data-l={t.proposedBy}><div>{name(e.createdBy)}</div></td><td data-l={t.approvedBy}><div>{name(e.approvedBy)}</div></td>
+         <td data-action=""><div>{e.status==="DRAFT"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/><span>{t.approve}</span></button>}
+          {e.status==="ACTIVE"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/><span>{t.retire}</span></button>}</div></td></tr>)}</tbody></table></div>}
+      </div>;})}
+     </section>
+     {kinds.length>0&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+      <div className="ch"><h2>{t.propose}</h2></div>
+      <p className="fnote">{lang==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+      <div className="cx-fields">
+       <label><span>{t.kind} *</span><select value={form.kind} aria-invalid={tried&&!form.kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
+        <option value="">{t.choose}</option>{kinds.map(k=><option key={k} value={k}>{configKindLabel(k,lang)}</option>)}</select>{tried&&!form.kind&&<small role="alert">{t.chooseKind}</small>}</label>
+       {form.kind==="CHECKLIST_ITEM"&&<label><span>{t.phase} *</span><select value={form.phase} onChange={e=>setForm(f=>({...f,phase:e.target.value}))}>
+        <option value="">{t.choose}</option>{CONFIG_PHASES.map(p=><option key={p} value={p}>{configKindLabel("CHECKLIST_"+p,lang)}</option>)}</select>{tried&&phaseBad&&<small role="alert">{t.choosePhase}</small>}</label>}
+       <label><span>{t.code} *</span><input value={form.code} maxLength={80} spellCheck={false} autoComplete="off" onChange={e=>setForm(f=>({...f,code:e.target.value.toUpperCase()}))}/><small>{tried&&codeBad?t.badCode:t.codeHint}</small></label>
+       <label><span>{t.labelEn} *</span><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value}))}/>{tried&&labelBad&&!form.labelEn.trim()&&<small role="alert">{t.badLabel}</small>}</label>
+       <label><span>{t.labelFr} *</span><input value={form.labelFr} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelFr:e.target.value}))}/>{tried&&labelBad&&!form.labelFr.trim()&&<small role="alert">{t.badLabel}</small>}</label>
+       {form.kind==="PROCEDURE"&&<label className="chk w"><input type="checkbox" checked={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.checked}))}/> {t.laterality}</label>}
+      </div>
+      <div className="cx-row"><button type="submit" className="button-primary b" disabled={busy}><Send aria-hidden="true"/><span>{t.propose}</span></button></div>
+     </form>}
+    </div>
+   </div>
+   {dialog}
+  </>;
 }

@@ -1,0 +1,89 @@
+/**
+ * Blood bank registers (drawing 16) joined to the blood bank service (BFF /api/blood-bank/proxy). The service keeps units, laboratory results and
+ * reactions; it keeps no donor and no ward request, so those two registers are not connected. Steps that need a coded reason, a staff member,
+ * a scanned bag or a patient identifier the drawn form does not carry stay on the working screen (the "classic" link), never guessed.
+ * M15 is a gated module: a 503 module_not_authorized reads as "not switched on", never as an empty list.
+ */
+import {api,type LabResult,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
+import {b,day,fromClient,str,upper,words} from "./connect-util";
+import type {ActResult,Bi,Connector,Connectors,RegRow} from "./types";
+
+const UNITS=()=>api<Unit[]>("GET","units",{query:{limit:200}});
+const base="/workforce/blood-bank";
+const WHY_CODED:Bi=b("the blood bank service takes a coded reason (letters, digits and . _ : / -) and the unit's version, not a free note, and some steps also need a scanned bag or a named person. Use the working screen.",
+ "le service de la banque de sang attend un motif codé (lettres, chiffres et . _ : / -) et la version de l’unité, pas une note libre ; certaines étapes demandent aussi un sac scanné ou une personne nommée. Utilisez l’écran de travail.");
+const WHY_NONE:Bi=b("the blood bank service keeps no record of this register.","le service de la banque de sang ne tient aucun registre de ce type.");
+const unitRow=(u:Unit,st:string,v:Record<string,string>):RegRow=>({id:u.unitRef,key:u.unitId,st,version:u.version,raw:u,patientRef:u.reservation?.patientRef,
+ v:{...v},at:u.receivedAt,log:[]});
+const expired=(u:Unit)=>u.expired===true;
+
+const units:Connector={
+ read:async()=>fromClient(await UNITS(),list=>list.map(u=>{
+  const s=upper(u.state);
+  const st=expired(u)&&["AVAILABLE","RESERVED"].includes(s)?"ALERT":s==="AVAILABLE"||s==="RESERVED"?"OK":s==="RECEIVED"||s==="QUARANTINED"?"HELD":s==="DISCARDED"?"CLOSED":s==="RETURNED"?"ALERT":"PROGRESS";
+  return unitRow(u,st,{f0:u.unitRef,f1:u.productCode,f2:u.groupCode,f3:day(u.expiresAt),f4:str(u.storageCode)});
+ })),
+ reasonAct:WHY_CODED,reasonCreate:b("a unit is received with its origin and expiry on the intake screen; the drawn form has no origin, and the service requires one.","une unité est reçue avec sa provenance et sa péremption à l’écran de réception ; le formulaire dessiné n’a pas de provenance, que le service exige."),
+ classic:base+"/blood-unit-inventory?classic=1",
+};
+const intake:Connector={
+ read:async()=>fromClient(await UNITS(),list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
+  unitRow(u,upper(u.state)==="RECEIVED"?"HELD":"PENDING",{f0:u.unitRef,f1:"",f2:day(u.receivedAt),f3:u.productCode,f4:u.groupCode,f5:str(u.storageCode)}))),
+ reasonAct:WHY_CODED,reasonCreate:units.reasonCreate,classic:base+"/blood-unit-intake-and-screening?classic=1",
+};
+const labRow=(x:LabResult):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
+ st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
+ v:{f0:"",f1:x.sampleRef,f2:x.kind==="GROUPING"?str(x.groupCode):"",f3:str(x.unitRef),f4:str(x.resultCode),f5:day(x.validUntil)},
+ log:[{at:x.recordedAt,by:x.recordedBy.slice(0,8).toUpperCase(),what:b(x.kind==="GROUPING"?"Blood group recorded":"Cross-match recorded","Groupe sanguin saisi")},
+  ...(x.decidedAt?[{at:x.decidedAt,by:str(x.decidedBy).slice(0,8).toUpperCase(),what:b(x.status==="VERIFIED"?"Verified by a second person":"Decided","Validé par une deuxième personne")}]:[])]});
+const verify=async(row:RegRow):Promise<ActResult>=>{
+ const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,decision:"VERIFY"}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+const compat:Connector={
+ read:async()=>fromClient(await api<LabResult[]>("GET","lab-results",{query:{limit:200}}),l=>l.map(labRow)),
+ act:{a0:verify},
+ reasonAct:b("releasing a reservation is a step of the unit (it needs a coded reason); the second check is connected.","libérer une réservation est une étape de l’unité (motif codé requis) ; le double contrôle est connecté."),
+ reasonCreate:b("the service records a cross-match against the patient and unit identifiers, which a typed record number cannot give.","le service enregistre l’épreuve avec les identifiants du patient et de l’unité, qu’un numéro de dossier saisi ne donne pas."),
+ classic:base+"/compatibility-and-reservation?classic=1",
+};
+const issue:Connector={
+ read:async()=>fromClient(await UNITS(),list=>list.filter(u=>["RESERVED","ISSUED","RETURNED"].includes(upper(u.state))).map(u=>{
+  const s=upper(u.state);
+  return unitRow(u,s==="RESERVED"?"NEW":s==="ISSUED"?"SENT":"HELD",{f0:u.unitRef,f1:"",f2:"",f3:u.reservation?.issuedAt??"",f4:""});
+ })),
+ reasonAct:b("issuing needs the staff member who receives the unit and a transport reference; the drawn form has neither.","la délivrance exige l’agent qui reçoit l’unité et une référence de transport ; le formulaire dessiné n’a ni l’un ni l’autre."),
+ reasonCreate:WHY_CODED,classic:base+"/blood-unit-issue-and-return?classic=1",
+};
+const verifyScreen:Connector={
+ read:async()=>fromClient(await UNITS(),list=>list.filter(u=>upper(u.state)==="ISSUED").map(u=>
+  unitRow(u,(u.reservation?.bedsideChecksPassed??0)>=2?"OK":"PENDING",{f0:"",f1:u.unitRef,f2:"",f3:""}))),
+ reasonAct:b("a bedside check records what was scanned on the bag and the wristband, which the drawn checkbox does not carry.","le contrôle au chevet enregistre ce qui est scanné sur la poche et le bracelet, ce que la case dessinée ne porte pas."),
+ reasonCreate:b("a bedside check starts from the scan of the bag and the patient wristband.","le contrôle au chevet commence par le scan de la poche et du bracelet."),
+ classic:base+"/bedside-transfusion-verification?classic=1",
+};
+const monitor:Connector={
+ read:async()=>fromClient(await UNITS(),list=>list.filter(u=>upper(u.state)==="ADMINISTERED").map(u=>
+  unitRow(u,u.reservation?.reactionOpen?"ALERT":"PROGRESS",{f0:"",f1:u.unitRef,f2:"",f3:"",f4:""}))),
+ reasonAct:b("observations, completion and a reaction each need a coded value or a volume that the drawn form does not carry.","les constantes, la fin et la réaction demandent chacune une valeur codée ou un volume que le formulaire dessiné ne porte pas."),
+ reasonCreate:b("a transfusion starts only after two passed bedside checks, on the bedside screen.","une transfusion ne commence qu’après deux contrôles au chevet réussis, sur l’écran du chevet."),
+ classic:base+"/transfusion-monitoring-and-reaction?classic=1",
+};
+const reactions:Connector={
+ read:async()=>fromClient(await api<OpenReaction[]>("GET","open-reactions"),l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
+  st:"OPEN",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
+  log:x.reportedAt?[{at:x.reportedAt,by:str(x.reportedBy).slice(0,8).toUpperCase(),what:b("Reaction reported","Réaction signalée")}]:[]}))),
+ reasonAct:b("the review of a reaction needs an imputability code, which the drawn form does not carry.","la revue d’une réaction exige un code d’imputabilité, que le formulaire dessiné ne porte pas."),
+ reasonCreate:b("a reaction is reported from the open transfusion, with category, severity and onset.","une réaction est signalée depuis la transfusion en cours, avec catégorie, gravité et début."),
+ classic:base+"/transfusion-monitoring-and-reaction?classic=1",
+};
+const discards:Connector={
+ read:async()=>fromClient(await api<Unit[]>("GET","units",{query:{limit:200,state:"DISCARDED"}}),l=>l.filter(u=>upper(u.state)==="DISCARDED").map(u=>
+  unitRow(u,"DONE",{f0:u.unitRef,f1:""}))),
+ reasonAct:WHY_CODED,reasonCreate:b("a discard is a step of the unit, with a coded reason, on the inventory screen.","une élimination est une étape de l’unité, avec un motif codé, sur l’écran de l’inventaire."),
+ classic:base+"/blood-unit-inventory?classic=1",
+};
+const donors:Connector={reasonRead:b("no service records donors or collections yet.","aucun service n’enregistre encore les donneurs ni les prélèvements."),reasonAct:WHY_NONE,reasonCreate:WHY_NONE};
+const requests:Connector={reasonRead:b("no service records ward blood requests yet.","aucun service n’enregistre encore les demandes de sang des services."),reasonAct:WHY_NONE,reasonCreate:WHY_NONE};
+
+export const BLOOD:Connectors={donors,intake,units,requests,compat,issue,verify:verifyScreen,monitor,reactions,discards};

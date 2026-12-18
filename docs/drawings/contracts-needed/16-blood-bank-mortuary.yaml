@@ -1,0 +1,69 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the blood bank and mortuary drawing (16-blood-bank-mortuary.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn registers (apps/web/components/drawn-support/register, spec16.ts) read what the blood bank service
+    (/api/blood-bank/proxy) and the mortuary service (operations M27) already give: units, laboratory results, open reactions, cases.
+    Everything below is what the drawn forms and registers need and no service has today. Where a service exists but wants more than the drawn
+    form carries, the screen shows "Not connected: <reason>", disables the step and keeps a link to the working screen (?classic=1).
+    The screens never show a sample row. M15 stays gated and dark: nothing here switches it on.
+    A backend model builds each path (contract first, handler, migration with row-level security, tests). Every state change writes its audit record
+    in the same transaction and is idempotent by Idempotency-Key.
+servers:
+  - url: /api/v1/blood-bank
+x-write-gaps:
+  - Drawn "Reason or note" (Hold the unit, Discard, Cannot supply, Release the reservation, Reject unit, Stop: does not match, Suspected reaction: stop) is free text. The service takes a coded reasonCode (letters, digits and . _ : / -). Decide: the service also accepts a note next to a code (reasonCode plus note), or the drawing offers the codes as a list.
+  - Drawn checkbox steps that the service signs with more than a tick: Hand over to ward (needs receiverId, a staff member on shift, and transportRef), Witness confirms identity and group and Start a check (need the scanned bag and wristband), Finish (needs volumeMl), Record observations (needs an observation code). Either the drawn forms add the field, or the service derives it.
+  - Mortuary steps (Record identification, Receive the body, Receiver confirms, Check the documents, Sign the handover, Move a body) are each signed by independently issued evidence (reference, authority, validity) and a second staff member on shift. The drawn forms carry a tick or free text. Decide whether the drawn form picks the issued evidence from a list (the service already lists it at cases/{id}/evidence-options) or the drawing adds the field.
+  - Patient and decedent identity: the drawn "Patient record" and "Name" are typed text; the services take a registry identifier. A picker (registry search) fills it.
+  - "Correct details" and "Attach a file" on every register: a correction that adds a revision with a reason and keeps the old one; attachments through the attachments module.
+paths:
+  /donors:
+    get: {operationId: bloodDonors, summary: Donors and collection (drawn Donors and collection), x-screens: [Donors and collection], responses: {"200": {description: "items of {donorRef, name, sex, age, telephone, haemoglobinGdl, bagNumber, state, version}"}}}
+    post: {operationId: bloodDonorCreate, summary: New donor (screening answers and haemoglobin), responses: {"201": {description: created}}}
+  /donors/{id}/eligibility:
+    post: {operationId: bloodDonorEligibility, summary: Record eligibility, responses: {"200": {description: recorded}}}
+  /donors/{id}/collection:
+    post: {operationId: bloodDonorCollection, summary: Record collection (bag number, volume, time), responses: {"200": {description: recorded}}}
+  /donors/{id}/refuse:
+    post: {operationId: bloodDonorRefuse, summary: Refuse donor (reason), responses: {"200": {description: refused}}}
+  /requests:
+    get: {operationId: bloodRequests, summary: Ward blood requests (drawn Blood requests), x-screens: [Blood requests], responses: {"200": {description: "items of {requestRef, patientRef, ward, product, units, urgency, indication, prescriber, state, version}"}}}
+    post: {operationId: bloodRequestCreate, summary: Request blood (product, units, urgency, indication, prescriber), responses: {"201": {description: created}}}
+  /requests/{id}/accept:
+    post: {operationId: bloodRequestAccept, summary: Accept request, responses: {"200": {description: accepted}}}
+  /requests/{id}/cannot-supply:
+    post: {operationId: bloodRequestCannotSupply, summary: Cannot supply (reason), responses: {"200": {description: refused}}}
+  /requests/{id}/fulfilled:
+    post: {operationId: bloodRequestFulfilled, summary: Mark fulfilled, responses: {"200": {description: closed}}}
+  /units/{id}/hold:
+    post: {operationId: bloodUnitHold, summary: Hold the unit (note allowed next to the code), responses: {"200": {description: held}}}
+  /units/{id}/release-hold:
+    post: {operationId: bloodUnitReleaseHold, summary: Put back in stock (second person), responses: {"200": {description: released}}}
+  /units/{id}/release-to-stock:
+    post: {operationId: bloodUnitReleaseToStock, summary: Release to stock after screening (second person), responses: {"200": {description: released}}}
+  /discards:
+    get: {operationId: bloodDiscards, summary: Discard register with reason and witness, x-screens: [Discard register], responses: {"200": {description: "items of {unitRef, reasonCode, recordedBy, witnessedBy, state}"}}}
+    post: {operationId: bloodDiscardRecord, summary: Record a discard, responses: {"201": {description: created}}}
+  /discards/{id}/witness:
+    post: {operationId: bloodDiscardWitness, summary: Witness the destruction (a different person), responses: {"200": {description: witnessed}}}
+  /transfusions/{id}/escalate:
+    post: {operationId: bloodTransfusionEscalate, summary: Escalate to doctor after a stop, responses: {"200": {description: escalated}}}
+  /reactions:
+    get: {operationId: bloodReactions, summary: Reactions with their conclusion (drawn Transfusion reactions; today only open ones are listed), responses: {"200": {description: "items of {unitRef, patientRef, signs, actionTaken, state}"}}}
+  /reactions/{id}/conclude:
+    post: {operationId: bloodReactionConclude, summary: Conclude (lead; imputability optional), responses: {"200": {description: closed}}}
+  /settings:
+    get: {operationId: bloodSettings, summary: Warn before expiry, reservation hold, screening tests required, cold places and daily storage fee (drawn Settings), responses: {"200": {description: "values with version"}}}
+    post: {operationId: bloodSettingsPropose, summary: Send for approval (reason; a second person approves), responses: {"202": {description: pending}}}
+  /mortuary/cases/{id}/claimant:
+    post: {operationId: mortuaryClaimant, summary: Ask for release (claimant, relationship, identity document, death certificate number, clearance, fees receipt), responses: {"201": {description: created}}}
+  /mortuary/cases/{id}/police-notified:
+    post: {operationId: mortuaryPoliceNotified, summary: Police notified (reason or note), responses: {"200": {description: recorded}}}
+  /mortuary/cases/{id}/refuse-intake:
+    post: {operationId: mortuaryRefuseIntake, summary: Refuse intake, document missing, responses: {"200": {description: refused}}}
+  /mortuary/cases/{id}/refuse-release:
+    post: {operationId: mortuaryRefuseRelease, summary: Refuse release (reason), responses: {"200": {description: refused}}}
+  /mortuary/intake-queue:
+    get: {operationId: mortuaryIntakeQueue, summary: Bodies announced and not yet received (drawn Mortuary intake, state New; sex, from, authorising document, belongings, identity evidence), responses: {"200": {description: items}}}

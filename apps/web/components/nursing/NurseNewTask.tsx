@@ -3,7 +3,7 @@
  * Drawn "New task" (3-nurse.html, Tasks > New task): one card under the page head with Patient (optional), What to do, Give to, Instructions,
  * Due, How often (Once, every day, every week), First time (hour) and Number of times (when it repeats) and Priority, then Cancel and Assign.
  * No patient chosen gives a whole-ward task for the ward the nurse chose. The service repeats daily or weekly only (V519): the drawing's
- * "every 2 / 4 / 8 hours" and "twice a day" have no service field. The markup and nurse-new-task.module.css copy the drawing's form().
+ * "every 2 / 4 / 8 hours" and "twice a day" have no service field. The markup is the drawing's form() with its own class names (.cx-form, .cx-fields, .in).
  *
  * Wiring (existing M10 directed-task command, V496, unchanged): POST encounters/{stay}/tasks through /api/nursing/proxy, built by
  * directedTaskRequest. Patient = a patient holding a bed on the nurse's ward (M04 bed board, the ward the nurse chose on her pages);
@@ -24,7 +24,6 @@ import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,directedTaskRequest,isId,refusal,type DirectedForm} from "../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import s from "./nurse-new-task.module.css";
 
 type Json=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:"";
@@ -109,35 +108,35 @@ export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(messag
  };
  const patientWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  const staffWhy=staff.phase==="failed"?t.staffDown:"";
- return <form className={s.form} aria-labelledby="nt-new-title" noValidate data-nurse-new-task="" onSubmit={e=>{e.preventDefault();void save();}}>
-  <h3 id="nt-new-title" className={s.h3}>{t.title}</h3>
-  <div className={s.fields}>
-   <label className={s.label}>{t.patientOpt}<select className={s.in} id="nt-new-patient" value={f.encounter} disabled={!!patientWhy} aria-describedby={patientWhy?"nt-new-patient-why":undefined} onChange={e=>set("encounter")(e.target.value)}>
+ return <form className="cx-form" aria-labelledby="nt-new-title" noValidate data-nurse-new-task="" onSubmit={e=>{e.preventDefault();void save();}}>
+  <h3 id="nt-new-title">{t.title}</h3>
+  <div className="cx-fields">
+   <label>{t.patientOpt}<select className="in" id="nt-new-patient" value={f.encounter} disabled={!!patientWhy} aria-describedby={patientWhy?"nt-new-patient-why":undefined} onChange={e=>set("encounter")(e.target.value)}>
     <option value="">{t.noPatient}</option>{(beds.rows??[]).map(r=><option key={r.encounterId} value={r.encounterId}>{patientLabel(who[r.patientId],lang)} · {t.bed} {r.bed}</option>)}</select>
-    {patientWhy&&<span id="nt-new-patient-why" className={s.sr}>{patientWhy}</span>}</label>
-   <label className={s.label}>{t.what}<input className={s.in} id="nt-new-what" autoComplete="off" maxLength={500} value={f.what} onChange={e=>set("what")(e.target.value)}/></label>
-   <label className={s.label}>{t.to}<select className={s.in} id="nt-new-to" value={f.to} disabled={!!staffWhy} aria-describedby={staffWhy?"nt-new-to-why":undefined} onChange={e=>set("to")(e.target.value)}>
+    {patientWhy&&<span id="nt-new-patient-why" className="visually-hidden">{patientWhy}</span>}</label>
+   <label>{t.what}<input className="in" id="nt-new-what" autoComplete="off" maxLength={500} value={f.what} onChange={e=>set("what")(e.target.value)}/></label>
+   <label>{t.to}<select className="in" id="nt-new-to" value={f.to} disabled={!!staffWhy} aria-describedby={staffWhy?"nt-new-to-why":undefined} onChange={e=>set("to")(e.target.value)}>
     <option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
-    {staffWhy&&<span id="nt-new-to-why" className={s.sr}>{staffWhy}</span>}</label>
-   <label className={s.label}>{t.ins}<textarea className={s.in} id="nt-new-ins" rows={2} maxLength={2000} value={f.ins} onChange={e=>set("ins")(e.target.value)}/></label>
-    <label className={s.label}>{t.due}<input className={s.in} id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
-    <label className={s.label}>{t.often}<select className={s.in} id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
+    {staffWhy&&<span id="nt-new-to-why" className="visually-hidden">{staffWhy}</span>}</label>
+   <label>{t.ins}<textarea className="in" id="nt-new-ins" rows={2} maxLength={2000} value={f.ins} onChange={e=>set("ins")(e.target.value)}/></label>
+    <label>{t.due}<input className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
+    <label>{t.often}<select className="in" id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
      <option value="ONCE">{t.once}</option><option value="DAILY">{t.daily}</option><option value="WEEKLY">{t.weekly}</option>
      {([["H2",t.h2],["H4",t.h4],["H8",t.h8],["TWICE",t.twice]] as const).map(([v,l])=><option key={v} value={v} disabled>{l} ({t.off})</option>)}</select>
-     <small className={s.why} data-not-connected="repeat">{t.offWhy}</small></label>
+     <small data-not-connected="repeat">{t.offWhy}</small></label>
     {repeats&&<>
-     <label className={s.label}>{t.hour}<select className={s.in} id="nt-new-hour" value={f.hour} onChange={e=>set("hour")(e.target.value)}>
+     <label>{t.hour}<select className="in" id="nt-new-hour" value={f.hour} onChange={e=>set("hour")(e.target.value)}>
       {["08","10","12","14","16","18","20"].map(h=><option key={h} value={h}>{h}</option>)}</select></label>
-     <label className={s.label}>{t.times}<select className={s.in} id="nt-new-times" value={f.times} onChange={e=>set("times")(e.target.value)}>
+     <label>{t.times}<select className="in" id="nt-new-times" value={f.times} onChange={e=>set("times")(e.target.value)}>
       {["2","3","4","6","8","12"].map(n=><option key={n} value={n}>{n}</option>)}</select></label></>}
-    <label className={s.label}>{t.priority}<select className={s.in} id="nt-new-pri" value={f.pri} onChange={e=>set("pri")(e.target.value)}>
+    <label>{t.priority}<select className="in" id="nt-new-pri" value={f.pri} onChange={e=>set("pri")(e.target.value)}>
      <option value="ROUTINE">{t.routine}</option><option value="URGENT">{t.urgent}</option></select></label>
    {/* Not drawn: shown only when the hospital has more than one active task category (the command needs one). */}
-   {active.length>1&&<label className={s.label}>{t.kind}<select className={s.in} id="nt-new-kind" value={f.policy} onChange={e=>set("policy")(e.target.value)}>
+   {active.length>1&&<label>{t.kind}<select className="in" id="nt-new-kind" value={f.policy} onChange={e=>set("policy")(e.target.value)}>
     <option value="">{t.choose}</option>{active.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryDisplay)||str(p.categoryCode)}</option>)}</select></label>}
   </div>
-  {error&&<p className={s.alert} role="alert" data-nurse-new-task-error="">{error}</p>}
-  <div className={s.row}>
+  {error&&<p className="cx-note urg" role="alert" data-nurse-new-task-error="">{error}</p>}
+  <div className="cx-row end">
    <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/>{t.cancel}</button>
    <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.saving:t.assign}</button>
   </div>

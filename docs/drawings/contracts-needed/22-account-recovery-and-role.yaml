@@ -1,0 +1,23 @@
+# Contract needed by the account recovery and role drawing (22-account-recovery-and-role.html, screen G-S03) that no service offers yet.
+# Account recovery (G-S02) is built in services/staff-signin and is not listed here.
+# The web screen apps/web/components/hr/pay/RoleChoice.tsx keeps "Enter workspace" off with a "Not connected" line until these exist.
+drawing: 22-account-recovery-and-role
+items:
+
+  - id: permitted-workplaces
+    drawn: Choose where you are working (Facility, Job, Shift; Only places and jobs you are allowed appear here)
+    path: /api/v1/identity/me/workplaces
+    method: GET
+    response: {items: [{facilityId: uuid, facilityName: string, jobs: [{jobCode: string, label: string, shifts: [{shiftCode: string, label: string, starts: "HH:MM", ends: "HH:MM"}]}]}]}
+    permission: authenticated staff member (own account only, from the bearer)
+    audit_event: null (read)
+    note: The list is the intersection of the person's grants, facilities and rostered shifts. When it holds exactly one choice the screen is skipped.
+  - id: choose-workplace
+    drawn: Enter workspace
+    path: /api/v1/identity/me/workplace
+    method: POST
+    request: {facilityId: uuid, jobCode: string, shiftCode: string}
+    response: {sessionBound: true}
+    permission: authenticated staff member
+    audit_event: SESSION.WORKPLACE_CHOSEN
+    note: The server checks the three values against the permitted list again on entry and refuses any other with 403; the choice is recorded with the session and audited in the same transaction.

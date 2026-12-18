@@ -1,18 +1,17 @@
 "use client";
 /**
  * Two screens of the drawn emergency workspace that read services other than the triage queue:
- *  - Mass casualty: the M29 emergency status (normal, major-incident alert, mass casualty) and the casualty board, through the operations proxy.
- *    Declaring needs m29:emergency_declare and keeps a reason in the permanent history; recording needs m29:casualty_record. The service decides
- *    both, so a person who may only read sees the status and the list and no form. A sex that is not recorded is an empty value, never an option.
- *  - Reports and registers: the triage area of the statistics service for a chosen period, through the same figure table as the statistician.
+ *  - Mass casualty: the M29 emergency status (normal, major-incident alert, mass casualty), its history and the casualty board, through the operations
+ *    proxy. Declaring needs m29:emergency_declare and keeps a reason in the permanent history; recording needs m29:casualty_record. The service decides
+ *    both, so a person who may only read sees the status and the list and no declare button. A sex that is not recorded is an empty value, never an option.
+ *  - Reports and registers: the documents (register, casualty list, incident report), the counts of the real triage queue, and the triage area of the
+ *    statistics service for a chosen period. What has no service (outcomes, deaths, arrival mode, emergency access) is drawn with the reason.
  */
-import {Activity,Info,Siren,Tag,UserPlus} from "lucide-react";
-import Link from "next/link";
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from "react";
-import {CriticalAlert,CriticalAlerts,StateMessage} from "../../kit";
-import {Card,Empty,Head,Kpis,Pill,Table,Timeline,dwm} from "../../dw/dw";
-import {csrfHeader} from "../../../../lib/clinical-bff";
-import {uuidV4} from "../../../../lib/uuid";
+import {Activity,Download,FileText,Info,Printer,Siren,Tag,UserPlus,ArrowRightLeft,IdCard,Check,Eye} from "lucide-react";
+import {useMemo,useState} from "react";
+import {CriticalAlert} from "../../kit";
+import {Alerts,Bars,Btn,Card,Crumb,DocTable,Due,Empty,Fnote,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,Table,Timeline,useDw,useForms,type FormSpec} from "../../dw/dw";
+import {StateMessage} from "../../kit";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {flatRows} from "../../../../lib/statistics/table.mjs";
@@ -20,164 +19,149 @@ import {FigureTable} from "../../../statistics/FigureTable";
 import {PeriodPicker,chosenRange,type PeriodChoice} from "../../../statistics/PeriodPicker";
 import {useAreaData} from "../../../statistics/useAreaData";
 import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
-import type {EmText,Lang} from "./emergency-text";
+import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
+import {edForm} from "./ed-forms";
+import {useEd,useTrEd} from "./ed-context";
 
-const X={
- en:{refused:"The change was refused ({code}). Nothing was saved.",unreachable:"The service could not be reached. Nothing was saved; send it again.",reasonNeeded:"Give a reason.",
-  loadingMass:"Reading the emergency status…",version:"Version",since:"Since",declared:"Declared",reasonCol:"Reason",levelCol:"Status",boardDenied:"You do not have access to the casualty list.",
-  recorded:"Recorded",tagNo:"Tag no.",record:"Record",notRecorded:"Not recorded",ageYears:"{n} y",history:"Last changes",historyNone:"No change recorded yet.",
-  period:"Period",periodNote:"Figures of the triage and emergency area for the period.",showAreas:"Open reporting areas",noFigures:"The service sent no figure for this period.",unread:"The triage figures could not be read."},
- fr:{refused:"Le changement a été refusé ({code}). Rien n’a été enregistré.",unreachable:"Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande.",reasonNeeded:"Indiquez un motif.",
-  loadingMass:"Lecture du statut d’urgence…",version:"Version",since:"Depuis",declared:"Déclaré",reasonCol:"Motif",levelCol:"Statut",boardDenied:"Vous n’avez pas accès à la liste des victimes.",
-  recorded:"Enregistré",tagNo:"N° d’étiquette",record:"Enregistrer",notRecorded:"Non renseigné",ageYears:"{n} ans",history:"Derniers changements",historyNone:"Aucun changement enregistré.",
-  period:"Période",periodNote:"Chiffres du domaine triage et urgences pour la période.",showAreas:"Ouvrir les domaines de rapport",noFigures:"Le service n’a envoyé aucun chiffre pour cette période.",unread:"Les chiffres du triage n’ont pas pu être lus."},
-} as const;
-
-type Level="NORMAL"|"ALERT"|"MASS_CASUALTY";
-type Status={level:Level;kind?:string;incident?:string;location?:string;expectedCasualties?:number|null;changedAt?:string;version:number;canDeclare:boolean};
-type Change=Status&{reason:string;recordedAt:string};
-type Casualty={casualtyId:string;tag:string;tagNumber:number;triageTag:string;sex:string|null;estimatedAge:number|null;description:string|null;disposition:string;version:number;registeredAt:string};
-type Board={casualties:Casualty[];byTriageTag:Record<string,number>;canRecord:boolean};
-const KINDS=["ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER"];
-const TAGS=["IMMEDIATE","DELAYED","MINIMAL","EXPECTANT","DEAD"];
-const DISPOSITIONS=["IN_DEPARTMENT","THEATRE","WARD","INTENSIVE_CARE","TRANSFERRED","DISCHARGED","DIED"];
-const TAG_TONE:Record<string,"crit"|"warn"|"ok"|"rou"|"off">={IMMEDIATE:"crit",DELAYED:"warn",MINIMAL:"ok",EXPECTANT:"rou",DEAD:"off"};
-const base="/api/operations/proxy/M29/";
-
-type Res<T>={ok:true;data:T}|{ok:false;status:number;code:string};
-async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Promise<Res<T>>{
- try{
-  const res=await fetch(base+path,{method,credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json",...csrfHeader()}:{})},body:method==="POST"?JSON.stringify(body):undefined});
-  let value:unknown=null;try{value=await res.json();}catch{value=null;}
-  if(res.ok)return {ok:true,data:value as T};
-  const v=value as {error?:unknown;code?:unknown}|null;
-  return {ok:false,status:res.status,code:typeof v?.code==="string"?v.code:typeof v?.error==="string"?v.error:"request_failed"};
- }catch{return {ok:false,status:0,code:"unreachable"};}
+/** CSV the drawing's way: semicolons, a byte-order mark for Excel, and a leading quote in front of anything a spreadsheet would run as a formula. */
+export function downloadCsv(name:string,rows:string[][]){
+ const q=(x:string)=>{let v=String(x??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+ const url=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download=name+".csv";a.click();URL.revokeObjectURL(url);
 }
 
-export function MassCasualtyView({t,lang}:{t:EmText;lang:Lang}){
- const x=X[lang];
- const [status,setStatus]=useState<Status|null|"denied"|"unavailable">(null);
- const [history,setHistory]=useState<Change[]|null>(null);
- const [board,setBoard]=useState<Board|null|"denied">(null);
- const [tick,setTick]=useState(0);
- const reload=useCallback(()=>setTick(n=>n+1),[]);
- useEffect(()=>{
-  let live=true;
-  void (async()=>{
-   const st=await call<Status>("GET","emergency-status");
-   if(!live)return;
-   setStatus(st.ok?st.data:st.status===401||st.status===403?"denied":"unavailable");
-   if(!st.ok)return;
-   const [h,b]=await Promise.all([call<{changes:Change[]}>("GET","emergency-status/history"),call<Board>("GET","casualties")]);
-   if(!live)return;
-   setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:null);
-   setBoard(b.ok?b.data:"denied");
-  })();
-  return ()=>{live=false;};
- },[tick]);
+const sexWord=(s:string|null,tr:(a:string,b:string)=>string)=>s==="MALE"?tr("Male","Homme"):s==="FEMALE"?tr("Female","Femme"):tr("Not recorded","Non renseigné");
 
- const [f,setF]=useState({kind:"ROAD_TRAFFIC",incident:"",location:"",expected:"",reason:""});
- const [msg,setMsg]=useState<{tone:"good"|"bad";text:string}|null>(null);
- const [busy,setBusy]=useState(false);
- const cmd=useRef<{key:string;id:string}|null>(null);
- const send=async(key:string,path:string,body:Record<string,unknown>,ok:string,after?:()=>void)=>{
-  if(busy)return;
-  if(cmd.current?.key!==key)cmd.current={key,id:uuidV4()};
-  setBusy(true);setMsg(null);
-  const r=await call("POST",path,{...body,commandId:cmd.current.id});
-  setBusy(false);
-  if(r.ok){cmd.current=null;setMsg({tone:"good",text:ok});after?.();reload();}
-  else setMsg({tone:"bad",text:r.status===0?x.unreachable:x.refused.replace("{code}",r.code)});
+export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|null)=>void}){
+ const {t,L}=useEd();
+ const tr=useTrEd();
+ const {doc}=useDw();
+ const mass=useMass();
+ const {send}=useCommand();
+ const forms=useForms();
+ const {status,board,history}=mass;
+ const ok=status!==null&&typeof status!=="string"?status:null;
+ const boss=!!ok?.canDeclare;
+ const kinds=KINDS.map(k=>[k,t.kinds[k]] as [string,string]);
+ const errText=(r:{status:number;code:string})=>r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
+
+ const declare=(level:Level)=>async(v:Record<string,string>)=>{
+  if(!ok)return tr("The status was not read.","Le statut n’a pas été lu.");
+  const body:Record<string,unknown>={level,expectedVersion:ok.version,reason:(v.reason??"").trim()};
+  if(level!=="NORMAL"){body.kind=v.kind;body.incident=(v.incident??"").trim();body.location=(v.location??"").trim();if((v.expected??"").trim())body.expectedCasualties=Number(v.expected);}
+  const r=await send(level+"|"+JSON.stringify(body),"emergency-status",body);
+  if(!r.ok)return errText(r);
+  mass.reload();
  };
- const declare=(level:Level)=>(e?:FormEvent)=>{
-  e?.preventDefault();
-  if(status===null||typeof status==="string")return;
-  if(!f.reason.trim()){setMsg({tone:"bad",text:x.reasonNeeded});return;}
-  const body:Record<string,unknown>={level,expectedVersion:status.version,reason:f.reason.trim()};
-  if(level!=="NORMAL"){body.kind=f.kind;body.incident=f.incident.trim();body.location=f.location.trim();if(f.expected.trim())body.expectedCasualties=Number(f.expected);}
-  void send(level+"|"+JSON.stringify(body),"emergency-status",body,t.mcSaved,()=>setF(v=>({...v,incident:"",location:"",expected:"",reason:""})));
- };
- const [c,setC]=useState({tag:"IMMEDIATE",sex:"",age:"",description:""});
- const addCasualty=(e:FormEvent)=>{
-  e.preventDefault();
-  const body={triageTag:c.tag,sex:c.sex||null,estimatedAge:c.age.trim()?Number(c.age):null,description:c.description.trim()};
-  void send("add|"+JSON.stringify(body),"casualties",body,t.mcSavedCasualty,()=>setC(v=>({...v,sex:"",age:"",description:""})));
- };
- const change=(row:Casualty,body:Record<string,unknown>)=>send("row|"+row.casualtyId+"|"+JSON.stringify(body)+"|"+row.version,"casualties/"+row.casualtyId+"/commands",{...body,expectedVersion:row.version},t.mcSavedCasualty);
+ const spec=(id:"declareAlert"|"declareMass"):FormSpec=>edForm(id,tr,{levels:[],kinds,run:boss?{[id]:declare(id==="declareAlert"?"ALERT":"MASS_CASUALTY")}:{}});
+ const standDown=():FormSpec=>({title:tr("Stand down","Lever l’alerte"),submit:tr("Save","Enregistrer"),fields:[{k:"reason",label:tr("Reason","Motif"),type:"textarea",req:true}],run:declare("NORMAL")});
+ const registerSpec=():FormSpec=>({title:tr("Register casualty","Enregistrer une victime"),submit:tr("Save","Enregistrer"),
+  fields:[{k:"tag",label:tr("Tag","Étiquette"),type:"select",req:true,options:TAGS.map(k=>[k,t.tags[k]] as [string,string])},{k:"description",label:tr("Short description","Description"),type:"text",req:true},
+   {k:"sex",label:tr("Sex if known","Sexe si connu"),type:"select",options:[["MALE",t.mcMale],["FEMALE",t.mcFemale]]},{k:"age",label:tr("Estimated age","Âge estimé"),type:"number",min:0,max:130}],
+  run:async v=>{const body={triageTag:v.tag,sex:v.sex||null,estimatedAge:(v.age??"").trim()?Number(v.age):null,description:(v.description??"").trim()};
+   const r=await send("add|"+JSON.stringify(body),"casualties",body);if(!r.ok)return errText(r);mass.reload();}});
+ const change=(c:Casualty,kind:"tag"|"where"):FormSpec=>kind==="tag"
+  ?{title:tr("Change tag","Changer l’étiquette"),submit:tr("Save","Enregistrer"),fields:[{k:"tag",label:tr("Tag","Étiquette"),type:"select",req:true,value:c.triageTag,options:TAGS.map(k=>[k,t.tags[k]] as [string,string])}],
+    run:async v=>{const body={action:"TRIAGE",triageTag:v.tag,expectedVersion:c.version};const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);mass.reload();}}
+  :{title:tr("Record move","Enregistrer le transfert"),submit:tr("Save","Enregistrer"),fields:[{k:"where",label:tr("Where now","Lieu"),type:"select",req:true,value:c.disposition,options:DISPOSITIONS.map(k=>[k,t.dispositions[k]] as [string,string])}],
+    run:async v=>{const body={action:"DISPOSITION",disposition:v.where,expectedVersion:c.version};const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);mass.reload();}};
+ const identify=():FormSpec=>({title:tr("Identify","Identifier"),submit:tr("Save","Enregistrer"),off:tr("A casualty is identified by linking a patient record; the casualty service has no such command yet.","Une victime s’identifie en la rattachant à un dossier patient ; le service des victimes n’a pas encore cette commande."),
+  fields:[{k:"record",label:tr("Name and record number","Nom et numéro de dossier"),type:"text",req:true},{k:"how",label:tr("How it was checked","Comment c’est vérifié"),type:"textarea",req:true}]});
 
- const heading=<Card title={t.mcTitle} id="mc-h">
-  {status===null?<StateMessage kind="loading" message={x.loadingMass} lang={lang}/>
-   :status==="denied"?<StateMessage kind="denied" message={t.denied} lang={lang}/>
-   :status==="unavailable"?<StateMessage kind="unavailable" message={t.mcUnavailable} lang={lang} onRetry={reload} retryLabel={t.retry}/>
-   :<>
-    {status.level!=="NORMAL"&&<CriticalAlerts label={t.mcStatus}><CriticalAlert id="mass-status" title={status.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert}
-      detail={[status.incident,status.location,status.kind?t.kinds[status.kind]:null,status.expectedCasualties!=null?t.mcExpected+": "+status.expectedCasualties:null].filter(Boolean).join(" · ")}/></CriticalAlerts>}
-    <p className="note">{t.mcStatus}: <Pill tone={status.level==="NORMAL"?"ok":status.level==="ALERT"?"urg":"crit"}>{status.level==="NORMAL"?t.mcNormal:status.level==="ALERT"?t.mcAlert:t.mcMass}</Pill>{status.changedAt?" · "+x.since+" "+showTime(status.changedAt):""}</p>
-    {!status.canDeclare?<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.mcCannot}</p>:
-     <form className="cx-fields" onSubmit={declare("ALERT")} aria-label={t.mcStatus}>
-      <label>{t.mcKind}<select value={f.kind} onChange={e=>setF({...f,kind:e.target.value})}>{KINDS.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></label>
-      <label>{t.mcWhat}<input value={f.incident} maxLength={200} onChange={e=>setF({...f,incident:e.target.value})}/></label>
-      <label>{t.mcWhere}<input value={f.location} maxLength={200} onChange={e=>setF({...f,location:e.target.value})}/></label>
-      <label>{t.mcExpected}<input type="number" min={0} inputMode="numeric" value={f.expected} onChange={e=>setF({...f,expected:e.target.value})}/></label>
-      <label className="w">{t.mcReason}<textarea value={f.reason} maxLength={500} onChange={e=>setF({...f,reason:e.target.value})}/></label>
-      <div className="cx-row w">
-       <button type="submit" className="button-secondary b" disabled={busy||status.level==="ALERT"}><Siren aria-hidden="true"/><span>{t.mcDeclareAlert}</span></button>
-       <button type="button" className="button-primary b" disabled={busy||status.level==="MASS_CASUALTY"} onClick={()=>declare("MASS_CASUALTY")()}><Siren aria-hidden="true"/><span>{t.mcDeclareMass}</span></button>
-       {status.level!=="NORMAL"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>declare("NORMAL")()}><span>{t.mcStandDown}</span></button>}
-      </div>
-     </form>}
-    {msg&&<p className={dwm.msg} data-tone={msg.tone} role={msg.tone==="bad"?"alert":"status"}>{msg.text}</p>}
-   </>}
- </Card>;
+ const listDoc=()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]}
+  rows={(board&&board!=="denied"?board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>);
+ const incidentDoc=()=>doc(tr("Major incident report","Rapport d’incident majeur"),<>
+  <p>{ok?[ok.incident,ok.location].filter(Boolean).join(" · ")||"—":"—"}</p>
+  <DocTable head={[tr("Time","Heure"),tr("Event","Événement"),tr("Reason","Motif")]} rows={(history??[]).map(h=>[h.recordedAt?showTime(h.recordedAt):"—",h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass,h.reason])}/>
+  <DocTable head={[tr("Tag","Étiquette"),tr("Count","Nombre")]} rows={TAGS.map(k=>[t.tags[k],board&&board!=="denied"?String(board.byTriageTag?.[k]??0):"—"])}/></>);
 
- const boardCard=status!==null&&typeof status!=="string"&&<>
-  {board&&board!=="denied"&&<Kpis items={TAGS.map(k=>({label:t.tags[k],value:board.byTriageTag?.[k]??0,icon:Tag,tone:k==="IMMEDIATE"?"urg" as const:k==="DELAYED"?"warn" as const:k==="MINIMAL"?"ok" as const:undefined}))}/>}
-  <Card title={t.mcBoard} id="mc-b">
-  {board===null?<StateMessage kind="loading" message={t.loading} lang={lang}/>:board==="denied"?<StateMessage kind="denied" message={x.boardDenied} lang={lang}/>:<>
-   {board.casualties.length===0?<Empty>{t.mcNoCasualty}</Empty>:
-    <Table cols={[x.tagNo,t.tag,t.mcSex,t.mcAge,t.mcDescription,t.mcDisposition]} rows={board.casualties.map(r=>({key:r.casualtyId,urgent:r.triageTag==="IMMEDIATE",cells:[
-     r.tag,
-     board.canRecord?<select key="t" aria-label={t.mcSetTag} value={r.triageTag} disabled={busy} onChange={e=>void change(r,{action:"TRIAGE",triageTag:e.target.value})}>{TAGS.map(k=><option key={k} value={k}>{t.tags[k]}</option>)}</select>:<Pill tone={TAG_TONE[r.triageTag]??"off"}>{t.tags[r.triageTag]??r.triageTag}</Pill>,
-     r.sex==="MALE"?t.mcMale:r.sex==="FEMALE"?t.mcFemale:x.notRecorded,
-     r.estimatedAge!=null?x.ageYears.replace("{n}",String(r.estimatedAge)):"—",
-     r.description??"—",
-     board.canRecord?<select key="d" aria-label={t.mcDisposition} value={r.disposition} disabled={busy} onChange={e=>void change(r,{action:"DISPOSITION",disposition:e.target.value})}>{DISPOSITIONS.map(k=><option key={k} value={k}>{t.dispositions[k]}</option>)}</select>:(t.dispositions[r.disposition]??r.disposition)]}))}/>}
-   {board.canRecord&&<form className="cx-fields" onSubmit={addCasualty} aria-label={t.mcRegister}>
-    <label>{t.mcTag}<select value={c.tag} onChange={e=>setC({...c,tag:e.target.value})}>{TAGS.map(k=><option key={k} value={k}>{t.tags[k]}</option>)}</select></label>
-    <label>{t.mcSex}<select value={c.sex} onChange={e=>setC({...c,sex:e.target.value})}><option value="">{x.notRecorded}</option><option value="MALE">{t.mcMale}</option><option value="FEMALE">{t.mcFemale}</option></select></label>
-    <label>{t.mcAge}<input type="number" min={0} max={130} inputMode="numeric" value={c.age} onChange={e=>setC({...c,age:e.target.value})}/></label>
-    <label>{t.mcDescription}<input value={c.description} maxLength={300} onChange={e=>setC({...c,description:e.target.value})}/></label>
-    <div className="cx-row w"><button type="submit" className="button-primary b" disabled={busy}><UserPlus aria-hidden="true"/><span>{t.mcAdd}</span></button></div>
-   </form>}
-  </>}
- </Card></>;
+const bd=board&&board!=="denied"?board:null;
+ const detail=keyId&&board&&board!=="denied"?board.casualties.find(c=>c.casualtyId===keyId)??null:null;
+ if(keyId&&detail){
+  return <>
+   <Crumb items={[{label:tr("Mass casualty","Afflux massif"),go:()=>nav(null)}]} current={detail.tag}/>
+   <Head icon={Tag} title={detail.tag+" · "+(detail.description??tr("Not identified","Non identifié"))} sub={sexWord(detail.sex,tr)+(detail.estimatedAge!=null?" · "+detail.estimatedAge:"")}>
+    <Pill tone={TAG_TONE[detail.triageTag]??"off"}>{t.tags[detail.triageTag]??detail.triageTag}</Pill></Head>
+   <Card title={tr("Actions","Actions")} id="mc-act"><Row>
+    <Btn icon={Tag} label={tr("Change tag","Changer l’étiquette")} onClick={()=>forms.open(change(detail,"tag"))} why={bd?.canRecord?undefined:t.mcCannot}/>
+    <Btn icon={ArrowRightLeft} label={tr("Record move","Enregistrer le transfert")} onClick={()=>forms.open(change(detail,"where"))} why={bd?.canRecord?undefined:t.mcCannot}/>
+    <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify())}/></Row></Card>
+   <Card title={tr("Record","Fiche")} id="mc-rec"><Kv rows={[[tr("Where","Lieu"),t.dispositions[detail.disposition]??detail.disposition],[tr("Identity","Identité"),detail.description??tr("Not identified","Non identifié")],[tr("Registered","Enregistré"),showTime(detail.registeredAt)]]}/>
+    <NotConnected why={tr("The casualty service keeps no per-casualty history yet, so none is listed here.","Le service des victimes ne garde pas encore d’historique par victime ; aucun n’est listé ici.")}/></Card>
+   <ListTools><Btn icon={Printer} label={tr("Print casualty card","Imprimer la fiche")} onClick={()=>doc(tr("Casualty card","Fiche de victime"),<DocTable head={[tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Description","Description"),tr("Where","Lieu")]} rows={[[t.tags[detail.triageTag]??detail.triageTag,sexWord(detail.sex,tr),detail.description??"—",t.dispositions[detail.disposition]??detail.disposition]]}/>)}/></ListTools>
+   {forms.node}</>;
+ }
 
- const historyCard=history&&<Card title={t.mcHistory} id="mc-hist">
-  <Timeline empty={x.historyNone} items={history.map((h,i)=>({key:String(i),what:(h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass)+([h.incident,h.location].filter(Boolean).length?" · "+[h.incident,h.location].filter(Boolean).join(" · "):""),meta:h.recordedAt?showTime(h.recordedAt):"—",note:h.reason}))}/></Card>;
- return <><Head icon={Siren} title={t.mcTitle} sub={status&&typeof status!=="string"?(status.level==="NORMAL"?t.mcNormal:status.incident??t.mcAlert):t.mcStatus}/>{heading}{boardCard}{historyCard}</>;
+ const state=status===null?<StateMessage kind="loading" message={t.loading} lang={L}/>
+  :status==="denied"?<StateMessage kind="denied" message={t.denied} lang={L}/>
+  :status==="unavailable"?<StateMessage kind="unavailable" message={t.mcUnavailable} lang={L} onRetry={mass.reload} retryLabel={t.retry}/>:null;
+ const casualties=board&&board!=="denied"?board.casualties:[];
+ const order=(c:Casualty)=>TAGS.indexOf(c.triageTag);
+ return <>
+  {ok&&ok.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={ok.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert}
+   detail={[ok.incident,ok.location,ok.kind?t.kinds[ok.kind]:null,ok.expectedCasualties!=null?t.mcExpected+": "+ok.expectedCasualties:null].filter(Boolean).join(" · ")}/></Alerts>}
+  <Head icon={Siren} title={t.mcTitle} sub={ok?(ok.level==="NORMAL"?tr("No incident is declared.","Aucun incident déclaré."):[ok.incident,tr("expected","attendus")+" "+(ok.expectedCasualties??"?")].filter(Boolean).join(" · ")):t.mcStatus}>
+   {boss&&ok?.level==="NORMAL"&&<Btn icon={Siren} label={tr("Declare incident alert","Déclarer une alerte")} onClick={()=>forms.open(spec("declareAlert"))}/>}
+   {boss&&ok?.level==="NORMAL"&&<Btn primary icon={Siren} label={tr("Declare mass casualty","Déclarer un afflux massif")} onClick={()=>forms.open(spec("declareMass"))}/>}
+   {boss&&ok?.level==="ALERT"&&<Btn primary icon={Siren} label={tr("Escalate to mass casualty","Passer en afflux massif")} onClick={()=>forms.open(spec("declareMass"))}/>}
+   {boss&&ok&&ok.level!=="NORMAL"&&<Btn icon={Check} label={tr("Stand down","Lever l’alerte")} onClick={()=>forms.open(standDown())}/>}
+   {ok&&ok.level!=="NORMAL"&&board&&board!=="denied"&&board.canRecord&&<Btn primary icon={UserPlus} label={tr("Register casualty","Enregistrer une victime")} onClick={()=>forms.open(registerSpec())}/>}
+   <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={listDoc}/>
+  </Head>
+  {state}
+  {ok&&!boss&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.mcCannot}</p>}
+  {ok&&(casualties.length>0||ok.level==="MASS_CASUALTY")&&board&&board!=="denied"&&<Kpis items={TAGS.map(k=>({label:t.tags[k],value:board.byTriageTag?.[k]??0,icon:Tag,tone:k==="IMMEDIATE"?"urg" as const:k==="DELAYED"?"warn" as const:k==="MINIMAL"?"ok" as const:undefined}))}/>}
+  {ok&&<div className="cx-card">{board===null?<StateMessage kind="loading" message={t.loading} lang={L}/>:board==="denied"?<StateMessage kind="denied" message={tr("You do not have access to the casualty list.","Vous n’avez pas accès à la liste des victimes.")} lang={L}/>
+   :casualties.length===0?<Empty>{tr("No casualty registered.","Aucune victime enregistrée.")}</Empty>
+   :<Table cols={[tr("Tag","Étiquette"),tr("Casualty","Victime"),tr("Sex","Sexe"),tr("Where","Lieu"),""]} rows={[...casualties].sort((a,b)=>order(a)-order(b)).map(c=>({key:c.casualtyId,urgent:c.triageTag==="IMMEDIATE",cells:[
+     <Pill key="t" tone={TAG_TONE[c.triageTag]??"off"}>{t.tags[c.triageTag]??c.triageTag}</Pill>,<><b>{c.tag}</b><small>{c.description??"—"}</small></>,sexWord(c.sex,tr),t.dispositions[c.disposition]??c.disposition,
+     <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>nav(c.casualtyId)}/>]}))}/>}</div>}
+  {ok&&<Card title={t.mcHistory} id="mc-hist"><Timeline empty={tr("No change recorded yet.","Aucun changement enregistré.")} items={(history??[]).map((h,i)=>({key:String(i),what:(h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass)+([h.incident,h.location].filter(Boolean).length?" · "+[h.incident,h.location].filter(Boolean).join(" · "):""),meta:h.recordedAt?showTime(h.recordedAt):"—",note:h.reason}))}/></Card>}
+  {ok&&<ListTools><Btn icon={Printer} label={tr("Incident report","Rapport d’incident")} onClick={incidentDoc}/></ListTools>}
+  {forms.node}</>;
 }
 
-function FiguresBody({t}:{t:EmText}){
+function ReportsBody(){
+ const ed=useEd();const {t,L,queue,labels,nameOf,labelOf,priorityName,now}=ed;
+ const tr=useTrEd();const {doc}=useDw();
  const {lang,today,zone,facility}=useStat();
- const x=X[lang];
+ const mass=useMass();
  const [choice,setChoice]=useState<PeriodChoice>({preset:"today",from:"",to:""});
  const range=chosenRange(choice,today);
  const data=useAreaData(["triage"],range,zone);
  const rows=useMemo(()=>flatRows(data.responses,facility,lang),[data.responses,facility,lang]);
+ const byPrio=(labels??[]).map(l=>[L==="fr"?l.fr:l.en,queue.filter(r=>r.priorityCode===l.code).length] as [string,number]).concat([[t.notTriaged,queue.filter(r=>!r.priorityCode).length]]).filter(x=>x[1]);
+ const stages=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"].map(s=>[t[("st"+s) as keyof typeof t] as string,queue.filter(r=>r.stage===s).length] as [string,number]).filter(x=>x[1]);
+ const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
+ const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
+ const ncOut=tr("Outcomes, arrival mode and sex are not in the triage queue, and no emergency service records them yet.","L’issue, le mode d’arrivée et le sexe ne sont pas dans la file de triage, et aucun service des urgences ne les enregistre encore.");
+ const late=queue.filter(r=>!["HANDED_OVER","CLOSED"].includes(r.stage)).map(r=>[nameOf(r.patientId),waitMinutes(r.arrivedAt,now)??0] as [string,number]).filter(x=>x[1]>=60).sort((a,b)=>b[1]-a[1]).slice(0,8);
  return <>
-  <Head icon={Activity} title={t.v_reports} sub={t.reportsNote}/>
+  <Head icon={Activity} title={t.v_reports} sub={tr("Documents first, then charts. Figures of the live triage queue.","Les documents d’abord, puis les graphiques. Chiffres de la file de triage en direct.")}/>
+  <Card title={tr("Documents to preview and print","Documents à imprimer")} id="rp-docs"><Row>
+   <Btn icon={Printer} label={tr("Emergency register","Registre des urgences")} onClick={()=>doc(tr("Emergency register","Registre des urgences"),<DocTable head={head} rows={registerRows}/>)} why={queue.length?undefined:tr("The triage queue has no patient to list.","La file de triage n’a aucun patient à lister.")}/>
+   <Btn icon={Printer} label={tr("Deaths register","Registre des décès")} why={tr("Not connected: no emergency service records deaths, so the register would be empty and could be mistaken for \"no death\".","Non relié : aucun service des urgences n’enregistre les décès ; le registre serait vide et pourrait passer pour « aucun décès ».")}/>
+   <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]} rows={(mass.board&&mass.board!=="denied"?mass.board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>)} why={mass.board===null||mass.board==="denied"?tr("The casualty list could not be read.","La liste des victimes n’a pas pu être lue."):undefined}/>
+   <Btn icon={Download} label={tr("Export register","Exporter le registre")} onClick={()=>downloadCsv("emergency-register",[head,...registerRows])} why={queue.length?undefined:tr("The triage queue has no patient to export.","La file de triage n’a aucun patient à exporter.")}/></Row>
+   <Fnote>{tr("The register lists the patients now in the triage queue. Outcomes are not in it.","Le registre liste les patients de la file de triage. Les issues n’y figurent pas.")}</Fnote></Card>
+  <Grid n={3}>
+   <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode"><NotConnected why={ncOut}/></Card>
+   <Card title={tr("By priority","Par priorité")} id="rp-prio"><Bars items={byPrio} empty={t.nothingHere}/></Card>
+   <Card title={tr("By stage","Par étape")} id="rp-stage"><Bars items={stages} empty={t.nothingHere}/></Card>
+   <Card title={tr("Outcomes","Issues")} id="rp-out"><NotConnected why={ncOut}/></Card>
+   <Card title={tr("Waiting beyond target now","Attente au-delà de la cible")} id="rp-late">
+    <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Patients waiting an hour or more. The hospital's target times are not connected here.","Patients en attente depuis une heure ou plus. Les délais cibles de l’hôpital ne sont pas reliés ici.")}</Fnote></Card>
+   <Card title={tr("By sex","Par sexe")} id="rp-sex"><NotConnected why={ncOut}/></Card></Grid>
+  <Card title={tr("Emergency access used","Accès d’urgence utilisés")} id="rp-acc">
+   <NcTable cols={[tr("Patient","Patient"),tr("By","Par"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency access to a restricted record is reviewed on the access review screen, not listed here.","Non relié : l’accès d’urgence à un dossier restreint est revu sur l’écran de revue des accès, pas listé ici.")}/>
+   <Row><Btn icon={Eye} label={tr("Open the access review","Ouvrir la revue des accès")} href={screenPath("M33-S07")}/></Row></Card>
   <Card title={t.reportsTitle} id="em-rep">
    <PeriodPicker id="em-period" value={choice} onChange={setChoice}/>
-   {!range?(today?<Nothing message="period.choose"/>:<Busy/>):data.failed.length>0?data.failed.map(f=><Fail key={f.area} failure={f.failure} what={x.unread} onRetry={()=>data.retry(f.area)}/>)
-    :data.loading?<Busy/>:rows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={rows} caption={t.reportsTitle} showArea={false}/>:<Empty>{x.noFigures}</Empty>}
+   {!range?(today?<Nothing message="period.choose"/>:<Busy/>):data.failed.length>0?data.failed.map(f=><Fail key={f.area} failure={f.failure} what={tr("The triage figures could not be read.","Les chiffres du triage n’ont pas pu être lus.")} onRetry={()=>data.retry(f.area)}/>)
+    :data.loading?<Busy/>:rows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={rows} caption={t.reportsTitle} showArea={false}/>:<Empty>{tr("The service sent no figure for this period.","Le service n’a envoyé aucun chiffre pour cette période.")}</Empty>}
   </Card>
-  <Card title={t.docs} id="em-docs">
-   <p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.docsNote}</p>
-   <div className="cx-row"><Link className="button-secondary b" href={screenPath("M28-S22")}><Activity aria-hidden="true"/><span>{t.openStats}</span></Link></div>
-  </Card>
+  <Due action={<Btn icon={FileText} label={t.openStats} href={screenPath("M28-S22")}/>}><b>{t.docs}</b><small>{t.docsNote}</small></Due>
  </>;
 }
-export function TriageFiguresView({t}:{t:EmText;lang?:Lang}){
- return <StatProvider screen="M28-S22"><FiguresBody t={t}/></StatProvider>;
-}
+export function ReportsView(){return <StatProvider screen="M28-S22"><ReportsBody/></StatProvider>;}

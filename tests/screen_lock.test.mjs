@@ -2,7 +2,7 @@
 // and the two hospital settings. The PIN check itself is the staff sign-in service's (services/staff-signin, Java tests).
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -15,11 +15,22 @@ const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/ser
 const ts=appRequire("typescript");
 const route=read("apps/web/app/api/operations/auth/screen-lock/route.ts");
 
-function lockScreen(props){
- const file=path.join(root,"apps/web/components/app-shell/ScreenLock.tsx"),mod={exports:{}},req=createRequire(file);
+// The lock screen wears the drawing's gate (Dw2, Seal): components written in TypeScript are transpiled on the way in.
+function loadTsx(file){
+ const mod={exports:{}},req=createRequire(file);
  const js=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- new Function("require","module","exports",js)(n=>n.endsWith(".css")?{__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})}:n==="react"||n.startsWith("react/")||n==="lucide-react"?appRequire(n):n.includes("clinical-bff")?{csrfHeader:()=>({})}:req(n),mod,mod.exports);
- return renderToStaticMarkup(React.createElement(mod.exports.ScreenLock,{onUnlocked(){},onSignedOut(){},...props}));
+ new Function("require","module","exports",js)(n=>{
+  if(n.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  if(n==="react"||n.startsWith("react/")||n==="lucide-react")return appRequire(n);
+  if(n.includes("clinical-bff"))return {csrfHeader:()=>({})};
+  if(n.startsWith(".")&&!path.extname(n)){const base=path.resolve(path.dirname(file),n);if(existsSync(base+".tsx"))return loadTsx(base+".tsx");}
+  return req(n);
+ },mod,mod.exports);
+ return mod.exports;
+}
+function lockScreen(props){
+ const {ScreenLock}=loadTsx(path.join(root,"apps/web/components/app-shell/ScreenLock.tsx"));
+ return renderToStaticMarkup(React.createElement(ScreenLock,{onUnlocked(){},onSignedOut(){},...props}));
 }
 
 test("the shared rules: marker, idle delay from the hospital setting, and the four answers of an unlock",()=>{
@@ -46,7 +57,13 @@ test("the lock screen: modal, own PIN only, Not me signs out, English and French
   assert.ok(html.includes(unlock)&&html.includes(notMe.replace("’","’"))&&html.includes(idle));
   assert.match(html,/data-screen-unlock/);assert.match(html,/data-screen-lock-signout/);
   assert.match(html,/Synthetic Clinician/);
+  // The drawing's gate: brand panel with the seal, form panel with the clock, the person and the PIN field.
+  assert.match(html,/<div id="gate" class="gx">/);
+  assert.match(html,/<div class="gbrand">/);assert.match(html,/class="gseal"/);assert.match(html,/<div class="gform">/);assert.match(html,/class="gwho"/);
+  assert.match(html,/<button type="submit" class="sm p"/);
  }
+ assert.match(lockScreen({lang:"en",personName:null,idleMinutes:null,hospital:{name:"Test Hospital"}}),/<h1>Test Hospital<\/h1>/,"the hospital's own name");
+ assert.match(lockScreen({lang:"en",personName:null,idleMinutes:null}),/<h1>Medicuria<\/h1>/,"no hospital name known: the product name");
  assert.doesNotMatch(lockScreen({lang:"en",personName:null,idleMinutes:null}),/minutes/,"no idle note without the hospital setting");
  const src=read("apps/web/components/app-shell/ScreenLock.tsx");
  assert.match(src,/addEventListener\("cancel",stay\)/,"Escape never closes it");

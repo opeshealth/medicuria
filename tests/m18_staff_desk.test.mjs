@@ -49,7 +49,7 @@ test("W9-03/W9-05/W9-06: patient corrections start from a record item, no typed 
  assert.ok(!ui.includes("t.actingLabel"),"the free-text person reference field is gone");
  assert.ok(ui.includes("proxyList.some(p=>p.patientId"));
  assert.ok(!ui.includes("printReceipt"),"no receipt is printed when a payment has only started");
- assert.equal((ui.match(/window\.print\(\)/g)||[]).length,1,"only the opened record document prints");
+ assert.equal((ui.match(/window\.print\(\)/g)||[]).length,0,"printing goes through the shared print preview (DualPreview) with the hospital letterhead, never the whole page");assert.ok(ui.includes("print:preview.open"));
 });
 
 test("W9-03: the portal service stores the patient's own words and checks the item was released",()=>{

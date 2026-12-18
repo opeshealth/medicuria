@@ -15,7 +15,10 @@ const aliases=Object.entries(families).flatMap(([module,[directory,count]])=>Arr
  const id=module+"-S0"+(i+1);
  return {id,module,directory,legacy:"/workforce/"+directory+"/"+id,canonical:screenPath(id)};
 }));
-const code=path=>stripTypeScriptTypes(read(path)).replace(/^import type .*$/gm,"");
+// A page may now render a drawn screen (JSX); that return is replaced by a marker, since only the redirect and not-found decisions are run here.
+const code=path=>stripTypeScriptTypes(read(path).replace(/return <[A-Z]\w*[^;]*\/>;/g,'return "rendered in place";')).replace(/^import type .*$/gm,"");
+// The real address table of the drawn screens (components/support-clinics/routes.ts), so the pages can ask inGroup_18 as they do in the build.
+const {inGroup_18}=new Function("SPEC_18",code("apps/web/components/support-clinics/routes.ts").replace(/^import .*$/gm,"").replace(/\bexport /g,"")+";return {inGroup_18};")({people:[],setters:[]});
 // One redirect mechanism: the proxy (canonicalRedirect). The build configuration carries no redirect list of its own.
 async function configuredRedirects(){
  assert.doesNotMatch(code("apps/web/next.config.ts"),/redirects:/);
@@ -23,7 +26,7 @@ async function configuredRedirects(){
 }
 async function visitPage(path,screen){
  const lists={SCREEN_IDS:aliases.filter(a=>a.module==="M15").map(a=>a.id),M33_SCREEN_IDS:aliases.filter(a=>a.module==="M33").map(a=>a.id),
-  screens:aliases.filter(a=>a.module==="M36").map(a=>({id:a.id}))};
+  screens:aliases.filter(a=>a.module==="M36").map(a=>({id:a.id})),inGroup_18};
  const body=code(path).replace(/^import .*$/gm,"").replace(/export default (async )?function \w+/,"return $1function").replace(/^export /gm,"");
  const stop=value=>{throw {value};};
  const page=new Function("redirect","notFound","screenPath",...Object.keys(lists),body)(to=>stop(to),()=>stop("not-found"),screenPath,...Object.values(lists));
@@ -63,6 +66,7 @@ test("every alias page leads to the canonical screen and still refuses unknown, 
   const foreign=module==="M15"?"M20-S01":"M15-S01";
   for(const bad of [module+"-S99",module+"-s01",foreign,"https://example.invalid","//example.invalid","..","constructor"])
    assert.equal(await visitPage(page,bad),"not-found",module+" "+bad);
+  if(module==="M17")assert.equal(await visitPage(page,"cardiology"),"rendered in place","a clinic of drawing 18 is drawn at its plain address");
   if(module!=="M36")assert.equal(await visitPage("apps/web/app/workforce/"+directory+"/page.tsx"),screenPath(module+"-S01"),directory+" hub");
  }
 });

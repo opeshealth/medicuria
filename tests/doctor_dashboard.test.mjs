@@ -23,7 +23,7 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/doctor.mjs"))return doc;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
   if(name.startsWith(".")&&!path.extname(name)){
    const t=path.resolve(path.dirname(file),name),base=existsSync(t+".ts")||existsSync(t+".tsx")?t:path.join(t,"index");
    return load(path.relative(root,base+(existsSync(base+".ts")?".ts":".tsx")));
@@ -242,7 +242,9 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-home/);
  // Without an area (where staff ID and PIN sign-in lands) a confirmed doctor's job or role opens the doctor home of its own area, when open.
  const signIn=(roleProfile,statuses=STATE.statuses)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...STATE,statuses,roleProfile}}));
- for(const profile of ["JOB-DOCTOR","JOB-DOCTOR-2","R01","R03","R04"])assert.match(signIn(profile,{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/,profile);
+ for(const profile of ["JOB-DOCTOR","JOB-DOCTOR-2","R01","R04"])assert.match(signIn(profile,{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/,profile);
+ // 2026-12-18: the ward doctor (R03) has the drawn ward home of 14-wards-maternity, not the clinic doctor's dashboard.
+ assert.match(signIn("R03",{...STATE.statuses,M03:"available"}),/data-ward-home/);assert.doesNotMatch(signIn("R03",{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/);
  for(const html of [signIn(undefined),signIn("JOB-DOCTOR",{...STATE.statuses,M05:"role"}),signIn("JOB-SURGEON")])assert.doesNotMatch(html,/data-doctor-dashboard/);
 });
 

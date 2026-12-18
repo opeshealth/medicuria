@@ -1,0 +1,98 @@
+﻿openapi: 3.1.0
+info:
+  title: Contracts needed by the health programmes drawing (19-health-programmes.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn pages below have no service today (or the service lacks what the drawn form asks for). The screens
+    (apps/web/components/programmes/drawn, routes under /workforce/programmes) show the drawn layout, read nothing and say "Not connected: <reason>";
+    they never show a sample row. Existing programmes routes (contracts/openapi/medicuria-programmes-v1.yaml) already feed 28 registers: case list,
+    classification, notifiable case, signals, weekly and malaria reports, malaria commodities, campaign and antenatal deliveries, coverage overview,
+    enrolment, subsidy, contribution, grievance, tariffs, receivables, remittances, cost centres, closes and the eight exchange pages.
+    A backend model builds each path below (contract first, then handler, migration with row-level security, tests). Every state change writes its audit
+    record in the same transaction and is idempotent by Idempotency-Key. M18 stays gated; nothing here enables it.
+servers:
+  - url: /api/v1/programmes
+x-write-gaps:
+  - Drawn step forms that ask only for a tick ("I have checked this") while the service needs a written reason (sur/signals review ACCEPT, uhc/tariffs decision approve, inbox decision, remittance line decision): either the service accepts an empty reason for an approval, or the drawing adds the reason field. The screen sends nothing until one of the two is decided.
+  - Create forms whose drawn fields are not the service request (uhc/applications needs patientRef as an id and schemeRef; sur/signals needs a condition code and source reference; uhc/tariffs needs payer, package and both labels). Decide whether the drawn form changes or a server-side lookup fills the rest.
+  - "Correct details" (all registers) and "Attach a file" (all registers): a correction that adds a revision with a reason and keeps the old one; programme attachments through the attachments module.
+paths:
+  /mal/ward-overview:
+    get:
+      operationId: malWardOverview
+      summary: Malaria overview by ward or unit (drawn Malaria overview)
+      description: Fever cases, tested, positive and deaths per ward or unit for a period; the period close (two people) is /mal/periods/{id}/close.
+      x-screens: [Malaria overview]
+      responses: {"200": {description: items of {unit, fever, tested, positive, deaths, period, state, version}}}
+  /mal/periods/{id}/close:
+    post:
+      operationId: malPeriodClose
+      summary: Close the period (drawn Close the period; confirmation only)
+      requestBody: {content: {application/json: {schema: {type: object, properties: {expectedVersion: {type: integer}, confirmed: {type: boolean}}}}}}
+      responses: {"200": {description: closed}}
+  /mal/screenings:
+    get: {operationId: malScreenings, summary: Fever screenings (drawn Fever screening), responses: {"200": {description: items of {patientRef, temperatureC, feverDays, dangerSigns, risk, state}}}}
+    post: {operationId: malScreeningCreate, summary: New screening, responses: {"201": {description: created}}}
+  /mal/tests:
+    get: {operationId: malTests, summary: Malaria test orders and results (drawn Malaria test and result), responses: {"200": {description: items of {patientRef, test, result, state}}}}
+    post: {operationId: malTestOrder, summary: Order a test, responses: {"201": {description: created}}}
+  /mal/care-plans:
+    get: {operationId: malCarePlans, summary: Treatment and care plans, responses: {"200": {description: items of {caseRef, weightKg, medicineAndDose, followUpOn, state}}}}
+    post: {operationId: malCarePlanCreate, summary: New plan, responses: {"201": {description: created}}}
+  /mal/severe-admissions:
+    get: {operationId: malSevereAdmissions, summary: Severe case admission or transfer, responses: {"200": {description: items of {caseRef, dangerSigns, decision, destination, state}}}}
+    post: {operationId: malSevereAdmissionCreate, summary: Record, responses: {"201": {description: created}}}
+  /mal/outcomes:
+    get: {operationId: malOutcomeList, summary: All outcomes (today only per case), responses: {"200": {description: items of {caseRef, outcome, outcomeDate, state}}}}
+  /mal/vaccinations:
+    get: {operationId: malVaccinations, summary: Malaria vaccine doses, responses: {"200": {description: items of {patientRef, dose, lot, givenOn, nextDoseOn, reaction, state}}}}
+    post: {operationId: malVaccinationCreate, summary: Record a vaccination, responses: {"201": {description: created}}}
+  /sur/weekly-counts:
+    get: {operationId: surWeeklyCounts, summary: Disease surveillance counts against thresholds (drawn Disease surveillance), responses: {"200": {description: items of {conditionCode, thisWeek, threshold, trend, state}}}}
+    post: {operationId: surInvestigationStart, summary: Start investigation of an alert, responses: {"200": {description: started}}}
+  /sur/lab-reviews:
+    get: {operationId: surLabReviews, summary: Notifiable laboratory results waiting for review, responses: {"200": {description: items of {patientRef, test, result, state}}}}
+    post: {operationId: surLabReview, summary: Review and notify, or Not notifiable (reason), responses: {"200": {description: reviewed}}}
+  /sur/community-events:
+    get: {operationId: surCommunityEvents, summary: Community and event surveillance, responses: {"200": {description: items of {area, event, peopleAffected, state}}}}
+    post: {operationId: surCommunityEventReport, summary: Report an event, responses: {"201": {description: created}}}
+  /sur/community-visits:
+    get: {operationId: surCommunityVisits, summary: Community visits, responses: {"200": {description: items of {area, visitedOn, findings, state}}}}
+    post: {operationId: surCommunityVisitRecord, summary: Record a visit, responses: {"201": {description: created}}}
+  /sur/investigations:
+    get: {operationId: surInvestigations, summary: Investigation and assignment, responses: {"200": {description: items of {caseOrEventRef, investigator, dueOn, findings, state}}}}
+    post: {operationId: surInvestigationAssign, summary: Assign, responses: {"201": {description: created}}}
+  /sur/contacts:
+    get: {operationId: surContacts, summary: Contacts and exposure, responses: {"200": {description: items of {caseRef, contact, relationship, lastExposureOn, followUntil, state}}}}
+    post: {operationId: surContactAdd, summary: Add a contact; follow-ups, Became ill and Finished are steps with a reason, responses: {"201": {description: created}}}
+  /sur/outcome-links:
+    get: {operationId: surOutcomeLinks, summary: Outcome, death and referral link, responses: {"200": {description: items of {caseRef, outcome, referralOrDeathRef, state}}}}
+  /sur/feedback:
+    get: {operationId: surDistrictFeedback, summary: District feedback and corrective action, responses: {"200": {description: items of {from, comment, correctiveAction, dueOn, state}}}}
+  /uhc/health-id-lookups:
+    get: {operationId: uhcLookups, summary: Health ID lookups of the facility (today per patient), responses: {"200": {description: items of {healthId, patientRef, coverageFound, state}}}}
+  /uhc/coverage-checks:
+    get: {operationId: uhcCoverageChecks, summary: Coverage on the service date (today per patient), responses: {"200": {description: items of {patientRef, service, serviceDate, result, state}}}}
+  /uhc/estimates:
+    get: {operationId: uhcEstimates, summary: Benefit estimates, responses: {"200": {description: items of {patientRef, services, totalMinor, schemeMinor, patientMinor, explained, state}}}}
+    post: {operationId: uhcEstimateCreate, summary: New estimate; Patient accepts and Patient declines are steps, responses: {"201": {description: created}}}
+  /uhc/reservations:
+    get: {operationId: uhcReservations, summary: Pre-authorisation and reservation list (owned by the insurance module, read through its api), responses: {"200": {description: items of {patientRef, entitlement, amountMinor, until, state}}}}
+  /uhc/checkin-exceptions:
+    get: {operationId: uhcCheckinExceptions, summary: Check-in coverage exceptions, responses: {"200": {description: items of {patientRef, problem, decision, state}}}}
+    post: {operationId: uhcCheckinExceptionRecord, summary: Record; Resolve is a step with a reason, responses: {"201": {description: created}}}
+  /uhc/services-used:
+    get: {operationId: uhcServicesUsed, summary: Covered services used (list, today totals only), responses: {"200": {description: items of {patientRef, service, amountMinor, reservationRef, state}}}}
+  /uhc/use-access-report:
+    get: {operationId: uhcUseAccess, summary: Use and access report, responses: {"200": {description: items of {period, beneficiariesServed, refused, state}}}}
+  /fin/payer-revenue:
+    get: {operationId: finPayerRevenue, summary: Billed and received by payer (drawn Payer and revenue dashboard), responses: {"200": {description: items of {payerRef, billedMinor, receivedMinor, currency}}}}
+  /fin/invoice-receivables:
+    get: {operationId: finReceivableInvoices, summary: Open invoices with age (today only per payer bands), responses: {"200": {description: items of {payerRef, invoiceRef, openMinor, ageDays, state, version}}}}
+    post: {operationId: finWriteOffAsk, summary: Chase, Settled, Ask write-off, Approve write-off (second person), responses: {"200": {description: recorded}}}
+  /fin/credit-notes:
+    get: {operationId: finCreditNotes, summary: Credit notes, refunds and recoveries (billing owns; read through its api), responses: {"200": {description: items of {invoiceRef, kind, amountMinor, reason, state}}}}
+  /fin/charges:
+    get: {operationId: finCharges, summary: Charges, invoices and claims (billing and insurance own; read through their api), responses: {"200": {description: items of {patientRef, service, amountMinor, schemeShareMinor, state}}}}
+  /notifications:
+    get: {operationId: staffNotifications, summary: The staff notification feed for the programmes pages (When, Message, Priority), responses: {"200": {description: items of {at, message, priority, readAt}}}}

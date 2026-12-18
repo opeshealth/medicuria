@@ -1,0 +1,49 @@
+/* Only what differs from the drawing's own sheet (styles/drawn/9-hr.css, generated, never edited): AGENTS section 6.
+   Flat (1px borders, no shadow), Lucide icons on one scale, 44px controls on a desktop and 48px on a phone, 32px / 48px in rows,
+   a visible focus ring, a thin urgent edge on a row, and colour from the stored status (COLOURS.md), never from the word. */
+.root{min-width:0;color:var(--text)}
+.root *{box-shadow:none}
+.root :global(.cx-mark) svg{width:24px;height:24px}
+.root :global(.cx-empty) svg{width:34px;height:34px}
+.root :global(.cx-kpi)>span svg,.root :global(.tile) svg{width:22px;height:22px}
+.root :global(.b) svg,.root :global(.ptabs) button svg,.root :global(.tbb) svg,.root :global(.cx-search) svg,.root :global(.nav) svg{width:18px;height:18px;flex:none}
+.root :global(.b),.root a:global(.b){min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:32px}
+.root :global(.cx-chips) button,.root :global(.fsel) select,.root :global(.ptabs) button{min-height:44px}
+.root :global(.cx-search) input{min-height:42px}
+.root :global(.tile){min-height:84px;text-align:left}
+.root :global(.cx-bar){display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.root :global(.cx-card)>:global(.cx-bar){padding:0 14px}
+.root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible,.dialog button:focus-visible,.dialog input:focus-visible,.dialog select:focus-visible,.dialog textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.edge td:first-child{border-left:3px solid var(--danger)}
+.dialog{border:1px solid var(--border-strong);border-radius:8px;padding:18px;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--surface);color:var(--text)}
+.dialog::backdrop{background:var(--overlay)}
+.dialog.wide{width:min(900px,calc(100vw - 24px))}
+.dialog form{margin:0}
+.fieldset{border:0;margin:0;padding:0;min-width:0}
+.reason{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.err{color:var(--danger);font-size:13px;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;background:var(--navy);color:var(--surface);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 24px)}
+.banner{border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;margin:10px 0;background:var(--surface-subtle)}
+.warn{border-color:var(--amber-ring)}
+.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--border-strong);padding:24px;margin:10px auto;max-width:794px}
+.paper table{width:100%;border-collapse:collapse;font-size:12.5px}
+.paper th,.paper td{border-bottom:1px solid var(--border-drawn);padding:5px 6px;text-align:left;vertical-align:top}
+.paperA5{max-width:560px}
+.paper80{max-width:320px;font-size:11px}
+.screenCopy{max-width:860px;margin:10px auto}
+.screenCopy h3{margin:0 0 8px}
+.viewbar{display:inline-flex;gap:0;margin:0 0 8px}
+.viewbar button{min-height:36px;border:1px solid var(--control-border);background:var(--surface);padding:0 14px}
+.viewbar button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:600}
+.pvbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.pvbar b{margin-right:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lines{margin:0;padding-left:18px}
+@media(max-width:900px){
+ .root :global(.b),.root a:global(.b),.root :global(.cx-chips) button,.root :global(.fsel) select,.root :global(.ptabs) button,.root :global(.cx-search) input{min-height:48px}
+ .root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:48px}
+ .dialog{width:calc(100vw - 16px);padding:14px}
+ .dialog :global(.b){min-height:48px}
+}
+@media print{.dialog::backdrop{display:none}}

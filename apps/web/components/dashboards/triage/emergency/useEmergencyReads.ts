@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {REFRESH_MS,SOURCES,SOURCE_KEYS,hasRows,parseAcuityLabels,readPhase,type AcuityLabel,type Phase,type Read,type SourceKey} from "../../../../lib/dashboards/triage.mjs";
 
-type Loaded=Partial<Record<SourceKey,Read>>;
+export type Loaded=Partial<Record<SourceKey,Read>>;
 
 async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};

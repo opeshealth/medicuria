@@ -12,6 +12,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import Link from "next/link";
+import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
 import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
@@ -144,7 +145,11 @@ const urgencyTone=(u:string|null):Tone|undefined=>u==="EMERGENCY"?"urgent":u==="
 /** A referral opened on one referral screen is handed to the next one in memory, never in the address. */
 let carried:{id:string;expires:number}|null=null;
 const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
+/** The drawn register of the drawing (17-insurance-referrals-transport); the working screen below stays at ?classic=1 for the steps the drawn forms cannot carry yet. */
 export function ReferralWorkbench({screen}:{screen:Screen}){
+ return <DrawnOrClassic id={CATALOGUE_REGISTER[screen]}><ClassicReferralWorkbench screen={screen}/></DrawnOrClassic>;
+}
+function ClassicReferralWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  // Questions asked while a referral is open use that dialog's own bar (no stacked modal).

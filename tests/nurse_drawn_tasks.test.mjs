@@ -38,26 +38,26 @@ test("drawnOnly hides the old task panel, care-plan review, task rules, patient 
 });
 
 test("New task is the drawn card: Patient, What to do, Give to, Due, then Cancel and Save, in English and French",()=>{
- const order=["t.patient","t.what","t.to","t.due"].map(k=>form.indexOf("{"+k+"}<"));
+ const order=["t.patientOpt","t.what","t.to","t.due"].map(k=>form.indexOf("{"+k+"}<"));
  assert.ok(order.every(i=>i>0)&&order.every((v,i)=>i===0||v>order[i-1]),"fields in the drawn order");
- assert.ok(form.indexOf("{t.cancel}")>0&&form.indexOf("{t.cancel}")<form.indexOf(":t.save}"),"Cancel before Save");
+ assert.ok(form.indexOf("{t.cancel}")>0&&form.indexOf("{t.cancel}")<form.indexOf(":t.assign}"),"Cancel before Save");
  const compiled=ts.transpileModule(form.slice(form.indexOf("export const NEW_TASK_TEXT"),form.indexOf("} as const;")+"} as const;".length),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
  const text=new Function(compiled.replace(/export const NEW_TASK_TEXT\s*=/,"return "))();
  assert.deepEqual(Object.keys(text.en).sort(),Object.keys(text.fr).sort());
  assert.equal(text.en.title,"New task");assert.equal(text.fr.title,"Nouvelle tâche");
- for(const k of Object.keys(text.en))assert.ok(text.fr[k]&&text.fr[k]!==text.en[k]||["patient"].includes(k),"French for "+k);
+ for(const k of Object.keys(text.en))assert.ok(text.fr[k]&&text.fr[k]!==text.en[k]||["patient","routine"].includes(k),"French for "+k);
 });
 
 test("Save goes through the existing directed-task command with one command id per intent and no invented clinical value",()=>{
  assert.match(form,/directedTaskRequest\(form\)/);
  assert.match(form,/nursingCall\("POST",req\.route,\{commandId:cmds\.id\("create",req\),\.\.\.req\.body\}\)/);
  assert.match(form,/cmds\.done\("create",req\)/);
- assert.match(form,/priority:"ROUTINE"/);
+ assert.match(form,/pri:"ROUTINE"/);
  // The category is the hospital's own active policy: one is used, several are asked for, none is refused in words.
  assert.match(form,/active\.length===1\?active\[0\]/);
  assert.match(form,/\{active\.length>1&&<label/);
  // Colours only through tokens.
- assert.doesNotMatch(read("apps/web/components/nursing/nurse-new-task.module.css").replace(/\/\*[\s\S]*?\*\//g,""),/#[0-9a-f]{3,6}\b/i);
+ assert.doesNotMatch(read("apps/web/components/nursing/nurse-dw3.module.css").replace(/\/\*[\s\S]*?\*\//g,""),/#[0-9a-f]{3,6}\b/i);
 });
 
 test("To verify: the drawn row's Verify sends the task's own verify command (kept: checks a nurse's work)",()=>{

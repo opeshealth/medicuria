@@ -23,7 +23,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {NurseTaskPanel} from "./NurseTaskPanel";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {ChartCard,ChartGrid,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
+import {cx,ChartCard,ChartGrid,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Json=Record<string,unknown>;
@@ -126,14 +126,14 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const head=(k:typeof sort.key,label:string)=><SortHead label={label} on={sort.key===k} dir={sort.dir===1?"asc":"desc"} onSort={()=>setSort(s=>({key:k,dir:s.key===k?(-s.dir as 1|-1):1}))}/>;
  const tabs:[Tab,string][]=[["mine",t.mine],["verify",t.toVerify],["assigned",t.assigned],["completed",t.completed],["missed",t.missed]];
  return <div data-nurse-tasks="">
-  <ul className={drawnStyles.kpis} aria-label={t.tiles} data-nursing-kpis="">
-   {tiles.map(([label,value,Icon,tone])=><li key={label} className={drawnStyles.kpi} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span>
+  <ul className={kit.kpis} aria-label={t.tiles} data-nursing-kpis="">
+   {tiles.map(([label,value,Icon,tone])=><li key={label} className={cx(kit.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span>
     <div><small>{label}</small><b>{value}</b>{value==="—"&&<span className="visually-hidden">{t.figureNot}</span>}</div></li>)}
   </ul>
   <div className={d2.lineTabs} role="tablist" aria-label={t.tabs}>
    {tabs.map(([k,label])=><button key={k} id={"nt-tab-"+k} type="button" role="tab" aria-selected={tab===k} aria-controls="nt-panel" className={d2.lineTab} onClick={()=>{setTab(k);setChip("all");}}>{label}</button>)}
   </div>
-  <section id="nt-panel" role="tabpanel" aria-labelledby={"nt-tab-"+tab} className={drawnStyles.listCard} data-drawn-list="">
+  <section id="nt-panel" role="tabpanel" aria-labelledby={"nt-tab-"+tab} className={kit.listCard} data-drawn-list="">
    <p role="status" aria-live="polite" className={d2.notice}>{notice}</p>
    {error&&<p role="alert" className={d2.alert}>{error}</p>}
    {base===null?(read.failed?<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button>}/>

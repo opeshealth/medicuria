@@ -1,0 +1,208 @@
+"use client";
+/** Monthly payroll (11-payroll.html: the run list, a run, and one person's line of the run). Connected to the payroll service: periods, calculate, submit, decide, reverse, export. */
+import {ArrowLeft,Book,Calculator,CalendarPlus,Check,FileDown,Notebook,Printer,Receipt,RefreshCw,Send,Trash2,Undo2,Landmark,Eye,CalendarDays,Banknote,Users,Building2,Wallet} from "lucide-react";
+import {useRouter} from "next/navigation";
+import {useMemo,useState} from "react";
+import {call,showMoney} from "../../../lib/hr/client";
+import {enumLabel} from "../../../lib/hr/i18n";
+import type {Key as HrKey} from "../../../lib/hr/i18n";
+import {compareAmounts,sumAmounts} from "../../../lib/hr/pay-money";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
+import {fmtDay,fmtTime} from "../ui";
+import {runPeriod,runTone,type Adjustment,type Line,type Period,type Run} from "./data";
+import {componentsDoc,payslipDoc,registerDoc,summaryDoc} from "./docs";
+import {Acts,ActionFail,Alert,Crumb,Failed,Kpis,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,type FieldSpec,type Page,type PayRow,type TimelineItem} from "./kit";
+import {payHref} from "./routes";
+
+const cur=(x:{currency?:string})=>String(x.currency??"").trim();
+
+/* ---------------------------------------------------------------- list */
+export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean}){
+ const {t,lang}=usePay();
+ const router=useRouter();
+ const runs=useApi<Page<Run>>("runs",{page:0,size:100},[],true);
+ const periods=useApi<{items:Period[]}>("periods",undefined,[]);
+ const [dlg,setDlg]=useState<null|"calc"|"period">(null);
+ const cmd=useCommand();
+ const open=(periods.data?.items??[]).filter(p=>p.status==="OPEN");
+ const rows:PayRow[]=(runs.data?.items??[]).map(r=>({key:r.id,search:`${runPeriod(r)} ${r.employerCode} ${r.runNo}`,
+  status:{key:r.status,label:enumLabel(lang,"run",r.status),tone:runTone(r.status)},
+  plain:[`${r.employerCode} · ${t("run.no",{n:r.runNo})}`,runPeriod(r),String(r.staffCount),`${showMoney(r.totalNet,lang)} ${cur(r)}`,enumLabel(lang,"run",r.status)],
+  cells:[<><b>{r.employerCode} · {r.countryCode}</b><small>{t("run.no",{n:r.runNo})}</small></>,runPeriod(r),String(r.staffCount),<b>{showMoney(r.totalNet,lang)} {cur(r)}</b>,
+   <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>,
+   <PayBtn label={t("c.open")} icon={Eye} href={payHref("runs",r.id)}/>]}));
+ const calcFields:FieldSpec[]=[{name:"period",label:t("c.month"),type:"select",required:true,
+  options:open.map(p=>({value:p.id,label:`${runPeriod(p)} · ${p.employerCode} · ${p.countryCode}`}))}];
+ const periodFields:FieldSpec[]=[
+  {name:"employer",label:t("run.employer"),required:true,maxLength:32,hint:t("run.codeHint")},
+  {name:"country",label:t("run.country"),required:true,maxLength:2,hint:t("run.codeHint")},
+  {name:"currency",label:t("run.currency"),required:true,maxLength:3,hint:t("run.codeHint")},
+  {name:"start",label:t("run.start"),type:"date",required:true},{name:"end",label:t("run.end"),type:"date",required:true}];
+ return <>
+  {!embedded&&<PayHead title={t("runs.title")} sub={t("runs.sub")} icon={CalendarDays} acts={<>
+   <PayBtn kind="p" label={t("runs.calculate")} icon={Calculator} need={M24.payrollPrepare} onClick={()=>setDlg("calc")}
+    reason={periods.phase==="ready"&&open.length===0?t("runs.noOpenPeriod"):null}/>
+   <PayBtn label={t("runs.newPeriod")} icon={CalendarPlus} need={M24.payrollPrepare} onClick={()=>setDlg("period")}/></>}/>}
+  {embedded&&acts&&<Acts><PayBtn kind="p" label={t("runs.calculate")} icon={Calculator} need={M24.payrollPrepare} onClick={()=>setDlg("calc")} reason={periods.phase==="ready"&&open.length===0?t("runs.noOpenPeriod"):null}/>
+   <PayBtn label={t("runs.newPeriod")} icon={CalendarPlus} need={M24.payrollPrepare} onClick={()=>setDlg("period")}/></Acts>}
+  <ActionFail failure={cmd.failure} onReload={()=>{runs.reload();cmd.clear();}}/>
+  <PayList title={t("runs.title")} exportName="payroll-runs" cols={[t("runs.run"),t("c.month"),t("c.staff"),t("c.net"),t("c.state"),""]} rows={rows}
+   loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}/>
+  {dlg==="calc"&&<PayForm title={t("runs.calculate")} fields={calcFields} submit={t("runs.calcSubmit")} onClose={()=>setDlg(null)}
+   offReason={open.length===0?t("runs.noOpenPeriod"):undefined}
+   onSubmit={async v=>{const r=await call<Run>("POST",`periods/${v.period}/runs`,{body:{}});if(r.ok){runs.reload();router.push(payHref("runs",r.data.id));return null;}return refusal(lang,r);}}/>}
+  {dlg==="period"&&<PayForm title={t("runs.newPeriod")} intro={t("runs.periodIntro")} fields={periodFields} submit={t("c.save")} onClose={()=>setDlg(null)}
+   onSubmit={async v=>{
+    const employer=v.employer.trim().toUpperCase(),country=v.country.trim().toUpperCase(),currency=v.currency.trim().toUpperCase();
+    if(!/^[A-Z0-9_-]{1,32}$/.test(employer)||!/^[A-Z]{2}$/.test(country)||!/^[A-Z]{3}$/.test(currency))return t("run.codeHint");
+    if(v.end<v.start)return t("run.endBefore");
+    const r=await call("POST","periods",{body:{employerCode:employer,countryCode:country,currency,periodStart:v.start,periodEnd:v.end}});
+    if(r.ok){periods.reload();return null;}
+    return refusal(lang,r);}}/>}
+ </>;
+}
+
+/* ---------------------------------------------------------------- one run */
+export function RunDetail({id}:{id:string}){
+ const {t,lang,who,hrt}=usePay();
+ const router=useRouter();
+ const run=useApi<Run>(`runs/${id}`,undefined,[],true);
+ const r=run.data;
+ const adj=useApi<{items:Adjustment[]}>(r?.periodId?`periods/${r.periodId}/adjustments`:null,undefined,[r?.version]);
+ const periods=useApi<{items:Period[]}>("periods",undefined,[]);
+ const cmd=useCommand();
+ const [dlg,setDlg]=useState<null|"refuse"|"reverse">(null);
+ const [file,setFile]=useState<{filename:string;content:string}|null>(null);
+ const prev=usePreview(lang);
+ const period=(periods.data?.items??[]).find(p=>p.id===r?.periodId);
+ if(run.phase==="loading"&&!r)return <Loading/>;
+ if(run.phase==="failed"&&run.failure&&!r)return <Failed failure={run.failure} onRetry={run.reload}/>;
+ if(!r)return null;
+ const c=cur(r),lines=r.lines??[],paid=["APPROVED","RECONCILED"].includes(r.status);
+ const label=`${t("run.no",{n:r.runNo})} · ${runPeriod(r)} · ${showMoney(r.totalNet,lang)} ${c}`;
+ const step=(path:string,body:Record<string,unknown>,msg:string,after?:()=>void)=>cmd.run(()=>call<Run>("POST",`runs/${r.id}/${path}`,{body}),()=>{after?.();run.reload();},msg);
+ const pendingAdj=(adj.data?.items??[]).filter(a=>a.status==="REQUESTED");
+ const warnings:string[]=[
+  ...lines.filter(l=>{const k=compareAmounts(l.net,"0");return k!==null&&k<=0;}).map(l=>`${l.familyName} (${l.staffNumber}): ${t("run.warnNothing")}`),
+  ...lines.filter(l=>{const d2=sumAmounts([l.totalDeductions,l.totalDeductions]);return d2!==null&&compareAmounts(d2,l.gross)===1;}).map(l=>`${l.familyName} (${l.staffNumber}): ${t("run.warnHalf")}`),
+  ...(pendingAdj.length?[t("run.warnAdj",{n:pendingAdj.length})]:[]),
+ ];
+ const lineRows:PayRow[]=lines.map(l=>({key:l.id,search:`${l.familyName} ${l.givenName??""} ${l.staffNumber}`,
+  plain:[`${l.familyName} ${l.staffNumber}`,`${showMoney(l.gross,lang)}`,`${showMoney(l.totalDeductions,lang)}`,`${showMoney(l.net,lang)}`],
+  cells:[<DwWho name={[l.familyName,l.givenName].filter(Boolean).join(" ")} sub={l.staffNumber}/>,showMoney(l.gross,lang),showMoney(l.totalDeductions,lang),<b>{showMoney(l.net,lang)}</b>,
+   <Acts><PayBtn label={t("c.detail")} icon={Eye} href={payHref("runs",r.id,"line",l.id)}/>
+    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,r,l))}/></Acts>]}));
+ const history:TimelineItem[]=[
+  {what:t("run.h.calculated"),when:r.createdAt?fmtTime(lang,r.createdAt):undefined,by:who(r.preparedBy)},
+  ...(r.submittedBy||r.submittedAt?[{what:t("run.h.submitted"),when:r.submittedAt?fmtTime(lang,r.submittedAt):undefined,by:who(r.submittedBy)}]:[]),
+  ...(r.approvedBy||r.approvedAt?[{what:r.status==="REJECTED"?t("run.h.rejected"):t("run.h.approved"),when:r.approvedAt?fmtTime(lang,r.approvedAt):undefined,by:who(r.approvedBy),note:r.status==="REJECTED"?r.decisionNote:undefined}]:[]),
+  ...(r.reversedBy||r.reversedAt?[{what:t("run.h.reversed"),when:r.reversedAt?fmtTime(lang,r.reversedAt):undefined,by:who(r.reversedBy),note:r.decisionNote}]:[]),
+ ];
+ const comp=componentsDoc(lang,r);
+ const v=r.variance;
+ return <>
+  <Crumb label={t("runs.title")} href={payHref("runs")} id={t("run.no",{n:r.runNo})}/>
+  <PayHead title={`${t("run.payroll")} ${runPeriod(r)}`} sub={`${r.employerCode} · ${r.countryCode}`} icon={CalendarDays} acts={<>
+   <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>
+   {r.status==="CALCULATED"&&<><PayBtn kind="p" label={t("run.submit")} icon={Send} need={M24.payrollPrepare} busy={cmd.busy} confirmFor={label} onClick={()=>void step("submit",{expectedVersion:r.version},t("run.submitted"))}/>
+    <PayBtn label={t("run.delete")} icon={Trash2} reason={t("run.deleteOff")}/></>}
+   {r.status==="SUBMITTED"&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label}
+     onClick={()=>void step("decision",{expectedVersion:r.version,approve:true},t("c.approved"))}/>
+    <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
+   {(r.status==="REJECTED"||r.status==="REVERSED")&&period?.status==="OPEN"&&<PayBtn kind="p" label={t("run.recalc")} icon={RefreshCw} need={M24.payrollPrepare} busy={cmd.busy}
+     onClick={()=>void cmd.run(()=>call<Run>("POST",`periods/${r.periodId}/runs`,{body:{}}),d=>router.push(payHref("runs",d.id)),t("run.recalculated"))}/>}
+   {r.status==="APPROVED"&&<><PayBtn kind="p" label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy}
+     onClick={()=>void cmd.run(()=>call<{filename:string;content:string}>("POST",`runs/${r.id}/export`,{body:{}}),d=>{setFile(d);downloadCsv(d);},t("run.fileMade"))}/>
+    <PayBtn label={t("run.reverse")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("reverse")}/></>}
+  </>}/>
+  <ActionFail failure={cmd.failure} onReload={()=>{run.reload();cmd.clear();}}/>
+  {(r.status==="REJECTED"||r.status==="REVERSED")&&r.decisionNote&&<Alert title={t("run.sentBack")} text={r.decisionNote}/>}
+  <NotConnected reason={t("run.thirdStep")}/>
+  <Kpis items={[
+   {label:t("c.gross"),value:r.totalGross!==undefined?`${showMoney(r.totalGross,lang)} ${c}`:"—",icon:Banknote},
+   {label:t("run.netToPay"),value:`${showMoney(r.totalNet,lang)} ${c}`,icon:Wallet,tone:"ok"},
+   {label:t("run.staffPaid"),value:r.staffCount,icon:Users},
+   {label:t("run.employerCharges"),value:"—",icon:Building2},
+  ]}/>
+  {warnings.length>0&&<DwCard title={t("run.checkBefore")}><Timeline items={warnings.map(w=>({what:w}))} empty=""/></DwCard>}
+  <DwCard title={hrt("pa.var.title")}>
+   <p className="fnote">{hrt("pa.var.intro")}</p>
+   {!v||!v.previousRunId?<p>{hrt("pa.var.none")}</p>:<>
+    <DwKv rows={[
+     [hrt("pa.var.previous"),`${fmtDay(v.previousPeriodStart)} → ${fmtDay(v.previousPeriodEnd)}`],
+     ...(v.currencyChanged?[]:[
+      [hrt("pa.var.grossDelta"),`${showMoney(v.totalGrossDelta,lang)} ${c}`] as [string,string],[hrt("pa.var.netDelta"),`${showMoney(v.totalNetDelta,lang)} ${c}`] as [string,string]]),
+     [hrt("pa.var.staffDelta"),String(v.staffCountDelta??"—")]]}/>
+    {v.currencyChanged&&<NotConnected reason={hrt("pa.var.currencyChanged")}/>}
+    {!v.currencyChanged&&v.lines.length===0&&<p>{hrt("pa.var.noLines")}</p>}
+    {v.lines.length>0&&<div className="cx-tb"><table className="list-rows" aria-label={hrt("pa.var.title")}>
+     <thead><tr><th scope="col">{t("c.employee")}</th><th scope="col">{t("c.state")}</th><th scope="col">{hrt("pa.var.prevNet")}</th><th scope="col">{hrt("pa.var.curNet")}</th><th scope="col">{hrt("pa.var.delta")}</th></tr></thead>
+     <tbody>{v.lines.map(v=><tr key={v.staffId}><td data-l={t("c.employee")}><div>{v.staffNumber??"—"}</div></td><td data-l={t("c.state")}><div>{hrt(("pa.var."+v.kind) as HrKey)}</div></td>
+      <td data-l={hrt("pa.var.prevNet")}><div>{showMoney(v.previousNet,lang)}</div></td><td data-l={hrt("pa.var.curNet")}><div>{showMoney(v.net,lang)}</div></td><td data-l={hrt("pa.var.delta")}><div><b>{showMoney(v.netDelta,lang)}</b></div></td></tr>)}</tbody></table></div>}
+    {v.truncated&&<p className="fnote">{hrt("pa.var.truncated")}</p>}</>}
+  </DwCard>  <PayList title={t("run.lines")} exportName={`payroll-${runPeriod(r)}`} cols={[t("c.employee"),t("c.gross"),t("run.deductions"),t("c.net"),""]} rows={lineRows}/>
+  <DwCard title={t("run.documents")}>
+   <div className="cx-row">
+    <PayBtn label={t("doc.register")} icon={Book} onClick={()=>prev.open(registerDoc(lang,r))}/>
+    <PayBtn label={t("doc.summary")} icon={Printer} onClick={()=>prev.open(summaryDoc(lang,r))}/>
+    <PayBtn label={t("doc.components")} icon={Receipt} reason={comp?null:t("doc.noComponents")} onClick={()=>comp&&prev.open(comp)}/>
+    <PayBtn label={t("doc.entry")} icon={Notebook} reason={t("doc.entryOff")}/>
+   </div></DwCard>
+  {file&&<p><button type="button" className="button-secondary b" onClick={()=>downloadCsv(file)}><FileDown aria-hidden="true"/><span>{t("run.download")}: {file.filename}</span></button></p>}
+  {paid&&<PayBtn kind="p" label={t("run.payFiles")} icon={Landmark} href={payHref("payments",r.id)}/>}
+  <DwCard title={hrt("pa.auth.title")}><DwKv rows={[
+   [hrt("pa.auth.preparedBy"),who(r.preparedBy)??hrt("pa.auth.pending")],[hrt("pa.auth.submittedBy"),who(r.submittedBy)??hrt("pa.auth.pending")],
+   [hrt("pa.auth.decidedBy"),who(r.approvedBy)??hrt("pa.auth.pending")],...(r.reversedBy?[[hrt("pa.auth.reversedBy"),who(r.reversedBy)??"—"] as [string,string]]:[])]}/></DwCard>  <DwCard title={t("run.adjustments")}>
+   {adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:(adj.data?.items??[]).length===0?<p>{t("c.none")}</p>:
+    <ul className="tl">{(adj.data?.items??[]).map(a=><li key={a.id}><b>{enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)} {c}</b>
+     <small>{[a.familyName,a.staffNumber].filter(Boolean).join(" · ")} · {enumLabel(lang,"adjst",a.status)}</small><span>{a.reason}</span></li>)}</ul>}
+  </DwCard>
+  <DwCard title={t("c.history")}><Timeline items={[...history].reverse()} empty={t("run.nothingRecorded")}/></DwCard>
+  {dlg==="refuse"&&<PayForm title={t("run.sendBack")} fields={[{name:"why",label:t("run.whatMustChange"),type:"area",required:true,maxLength:300}]} submit={t("c.save")} onClose={()=>setDlg(null)}
+   onSubmit={async v=>{const x=await call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:false,note:v.why.trim()}});if(x.ok){run.reload();return null;}return refusal(lang,x);}}/>}
+  {dlg==="reverse"&&<PayForm title={t("run.reverse")} intro={t("run.reverseIntro")} fields={[{name:"why",label:t("c.reason"),type:"area",required:true,maxLength:300}]} submit={t("run.reverseSubmit")} onClose={()=>setDlg(null)}
+   onSubmit={async v=>{const x=await call("POST",`runs/${r.id}/reversal`,{body:{expectedVersion:r.version,reason:v.why.trim()}});if(x.ok){run.reload();return null;}return refusal(lang,x);}}/>}
+  {prev.node}
+ </>;
+}
+
+function downloadCsv(d:{filename:string;content:string}){
+ const url=URL.createObjectURL(new Blob([d.content],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download=d.filename;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+
+/* ---------------------------------------------------------------- one person's line */
+export function RunLine({runId,lineId}:{runId:string;lineId:string}){
+ const {t,lang}=usePay();
+ const run=useApi<Run>(`runs/${runId}`,undefined,[]);
+ const prev=usePreview(lang);
+ const r=run.data;
+ const line:Line|undefined=useMemo(()=>(r?.lines??[]).find(l=>l.id===lineId),[r,lineId]);
+ if(run.phase==="loading"&&!r)return <Loading/>;
+ if(run.phase==="failed"&&run.failure&&!r)return <Failed failure={run.failure} onRetry={run.reload}/>;
+ if(!r||!line)return <><Crumb label={t("runs.title")} href={payHref("runs")} id={runId}/><NotConnected reason={t("c.notFound")}/></>;
+ const c=cur(line)||cur(r),name=[line.familyName,line.givenName].filter(Boolean).join(" ");
+ const paid=["APPROVED","RECONCILED"].includes(r.status);
+ const rows:PayRow[]=[
+  ...line.breakdown.map((b,i)=>({key:`b${i}`,search:b.code,plain:[],cells:[b.code,`${b.kind==="EARNING"?"":"− "}${showMoney(b.amount,lang)}`]})),
+ ];
+ return <>
+  <Crumb label={`${t("run.payroll")} ${runPeriod(r)}`} href={payHref("runs",r.id)} id={name}/>
+  <PayHead title={name} sub={`${line.staffNumber} · ${t("run.no",{n:r.runNo})}`} icon={Receipt} acts={<>
+   <PayBtn label={t("run.backToRun")} icon={ArrowLeft} href={payHref("runs",r.id)}/>
+   <PayBtn label={t("run.payFile")} icon={Eye} href={payHref("staff",line.staffId)}/>
+   <PayBtn label={t("run.payslip")} icon={Printer} reason={paid?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,r,line))}/></>}/>
+  <DwCard title={t("run.calculation")}>
+   <div className="cx-tb"><table className="list-rows" aria-label={t("run.calculation")}>
+    <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>
+    <tbody>
+     {rows.map(x=><tr key={x.key}><td data-l={t("run.line")}><div>{x.cells[0]}</div></td><td data-l={t("c.amount")}><div>{x.cells[1]}</div></td></tr>)}
+     <tr><td data-l={t("run.line")}><div><b>{t("c.gross")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(line.gross,lang)} {c}</b></div></td></tr>
+     <tr><td data-l={t("run.line")}><div>{t("run.deductions")}</div></td><td data-l={t("c.amount")}><div>− {showMoney(line.totalDeductions,lang)} {c}</div></td></tr>
+     <tr><td data-l={t("run.line")}><div><b>{t("run.netToPay")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(line.net,lang)} {c}</b></div></td></tr>
+    </tbody></table></div>
+  </DwCard>
+  {prev.node}
+ </>;
+}

@@ -43,3 +43,11 @@
 .kpiLink,.lnk{color:inherit;text-decoration:none}
 .kpiLink:hover{border-color:var(--navy)}
 .retry{margin-left:8px}
+
+/* Register engine (drawings 16 and 17): the form sits in a dialog, so the drawing's own boxed form loses its border there; a line that says
+   "Not connected" is amber (a waiting state, never decoration). Flat, 1px, controls 44px (48px on a phone) like the rest of the sheet. */
+.regForm :global(.cx-form){border:0;padding:0;margin:0;background:transparent}
+.regForm :global(.cx-form) input:focus-visible,.regForm :global(.cx-form) select:focus-visible,.regForm :global(.cx-form) textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.regForm :global(.cx-form) input[type=file]{min-height:44px;padding:8px}
+.notConnected:global(.note),.notConnected{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:6px;padding:8px 12px}
+@media(max-width:700px){.regForm :global(.cx-form) input:not([type=checkbox]),.regForm :global(.cx-form) select,.regForm :global(.cx-form) textarea{min-height:48px}}

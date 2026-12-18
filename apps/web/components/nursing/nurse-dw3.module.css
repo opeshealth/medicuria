@@ -1,9 +1,93 @@
-/* The drawing's sheet (styles/drawn/3-nurse.css, loaded by Dw3) styles the drawing's classes and resets every button, table and label of the
-   page it wraps. This file is imported after it: the wrapper takes no canvas of its own (the shell's main area is the page), the drawing's
-   fixed 1381 x 838 page box becomes the page, and the app's focus ring (AGENTS.md section 6) replaces the drawing's thin one. */
+/* What the app adds to the nurse drawing's own sheet (styles/drawn/3-nurse.css, loaded by Dw3; its class names are used as drawn).
+   The sheet styles the drawing's classes and resets every button, table and label of the page it wraps. This file is imported after it.
+   Only differences are here:
+   - the wrapper takes no canvas of its own (the shell's main area is the page) and the drawing's fixed 1381 x 838 box becomes the page;
+   - AGENTS section 6: the app's focus ring, controls 44px desktop and 48px phone, row controls 32px (48px phone), Lucide icon sizes, flat;
+   - 17 December 2026 (COLOURS.md): an urgent row gets a thin, even red edge; the home seal sits behind flat glass cards (.mc-glass). */
 .root.root{overflow:visible;background:none}
 .root.root .pg{position:static;width:auto;height:auto;overflow:visible;min-width:0}
 .root.root :focus,.root.root :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
 .root.root a:global(.sm),.root.root a:global(.btn){color:var(--text);text-decoration:none}
 .root.root a:global(.sm.p),.root.root a:global(.btn.p){color:var(--surface)}
 .root.root button:hover{filter:none}
+.root.root a:global(.button-primary),.root.root a:global(.button-secondary){text-decoration:none}
+.root.root a:global(.button-secondary){color:var(--navy)}
+.root.root a:global(.button-primary){color:var(--on-action)}
+
+/* Lucide icons where the drawing has icon-font glyphs. */
+.root.root :global(.cx-mark) svg{width:24px;height:24px}
+.root.root :global(.cx-kpi)>span svg{width:21px;height:21px}
+.root.root :global(.cx-tile)>span svg{width:20px;height:20px}
+.root.root :global(.cx-tile)>svg:last-child{width:18px;height:18px;flex:none;color:var(--muted)}
+.root.root :global(.cx-search) svg{width:16px;height:16px;flex:none}
+.root.root :global(.cx-chips) button svg{width:16px;height:16px}
+.root.root :global(.cx-note) svg{width:18px;height:18px;flex:none}
+.root.root :global(.cx-empty) svg{width:34px;height:34px}
+.root.root :global(.cx-tb) th button svg{width:16px;height:16px}
+.root.root :global(.pill) svg{width:16px;height:16px;flex:none}
+.root.root :global(.cx-av){flex:none}
+.root.root ul:global(.cx-kpis),.root.root ul:global(.cx-tiles){list-style:none}
+
+/* Controls: 44px (48px on a phone); the buttons inside a row stay 32px (48px on a phone). */
+.root.root :global(.cx-search) input{min-height:var(--control-height)}
+.root.root :global(.cx-chips) button{min-height:var(--control-height)}
+.root.root :global(.cx-tabs) button{min-height:var(--control-height)}
+.root.root :global(.cx-three) :is(button,a){min-height:var(--control-height-bedside)}
+.root.root :global(.page) :global(.cx-tb) td :is(button,a):not(:global(.cx-q)){min-height:var(--control-height-row)}
+.root.root :global(.cx-tb) td button:global(.button-primary),.root.root :global(.cx-tb) td a:global(.button-primary){padding:0 12px}
+.root.root :global(.cx-tile),.root.root :global(.cx-q){min-height:var(--control-height)}
+@media(max-width:767px){
+ .root.root :global(.page) :global(.cx-tb) td :is(button,a),.root.root :global(.cx-search) input,.root.root :global(.cx-chips) button,.root.root :global(.cx-tabs) button{min-height:var(--control-height-bedside)}
+}
+
+/* A thin, even red edge on an urgent row (COLOURS.md); the row says so with data-urgent. */
+.root.root table:global(.list-rows) tr[data-urgent] td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+.root.root table:global(.list-rows) tr[data-urgent] td:last-child{border-right-color:var(--danger)}
+
+/* The drawn alert bar (.cx-note.urg) and the quiet bar beside the home's large actions. */
+.root.root :global(.cx-note)>div,.root.root :global(.cx-note)>span{flex:1;min-width:0}
+.root.root :global(.cx-note) :global(.button-secondary),.root.root :global(.cx-note) a{flex:none}
+.root.root :global(.cx-note) [data-critical-alerts]{flex:1;display:block}
+.root.root :global(.cx-note)[data-kind]{align-items:center}
+
+/* Home only: the hospital seal behind the screen, the cards as flat glass (SHARED-STYLE .mc-glass). Not on inner pages, not printed. */
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:calc(var(--layer-base) - 1);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.root.root .glass :is(:global(.cx-card),:global(.cx-kpi),:global(.cx-tile),:global(.cx-greet)){background-color:rgba(255,255,255,.55)}
+.root.root .glass table td,.root.root .glass table th{background-color:transparent}
+@media print{.glass::before{display:none}}
+@media(forced-colors:active){.root.root :is(:global(.cx-card),:global(.cx-kpi),:global(.cx-tile),:global(.pill)){border-color:CanvasText}}
+
+/* The home: the large actions are links as well as buttons, the count tiles sit in a list, a late dose is amber (COLOURS.md), and the
+   alert bar is the app's one CriticalAlert (AGENTS section 6) drawn as the drawing's .cx-note.urg. */
+.root.root :global(.cx-three) a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--control-height-bedside);font-size:16px;width:100%}
+.root.root :global(.cx-three) button svg,.root.root :global(.cx-three) a svg{width:20px;height:20px}
+.root.root ul:global(.cx-kpis)>li{display:contents}
+.root.root :global(.cx-kpi) small[data-kind]{font-size:13px}
+.root.root ul:global(.cx-tiles){list-style:none}
+.root.root :global(.cx-tile):global(.warn)>span{background:var(--warning-bg);color:var(--warning)}
+.root.root :global(.cx-tile) small[data-kind]{font-size:12.5px}
+.root.root a:global(.cx-tile),.root.root a:global(.cx-kpi){text-decoration:none;color:var(--text)}
+.root.root a:global(.cx-kpi):hover,.root.root a:global(.cx-tile):hover{border-color:var(--navy)}
+.root.root [data-nurse-urgent]{margin:0 0 10px;min-width:0}
+.root.root [data-nurse-urgent] [data-critical-alerts]{display:grid;gap:8px}
+.root.root [data-critical-alert]{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;margin:0;padding:10px 12px;border:1px solid var(--danger-border);border-radius:var(--radius-card);background:var(--danger-bg);color:var(--danger);font-size:13.5px;line-height:normal}
+.root.root [data-critical-alert]>strong{flex:1;display:flex;gap:9px;align-items:flex-start;min-width:0;font-weight:400;color:var(--danger);white-space:normal}
+.root.root [data-critical-alert]>strong>svg{width:16px;height:16px;flex:none;margin-top:1px}
+.root.root [data-critical-alert]>strong b{font-weight:700}
+.root.root [data-critical-alert]>span{flex:1;min-width:0;color:var(--danger)}
+.root.root [data-critical-alert]>a{box-sizing:border-box;flex:none;display:flex;align-items:center;gap:8px;min-height:var(--control-height);padding:8px 16px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:13.5px;font-weight:600;line-height:20px;text-decoration:none}
+.root.root [data-critical-alert]>a svg{order:-1;width:16px;height:16px}
+.root.root [data-critical-alert]>a:hover{background:var(--surface-hover);border-color:var(--navy)}
+.root.root [data-home-skeleton]>span{height:44px;border-radius:var(--radius-card)}
+@media(max-width:700px){.root.root [data-critical-alert]>a{width:100%;justify-content:center;min-height:var(--control-height-bedside)}}
+
+/* Forms (.cx-form): controls 44px desktop, 48px phone; the field the drawing marks disabled reads as quiet. */
+.root.root :global(.in){min-height:var(--control-height)}
+.root.root :global(.in):disabled{background:var(--surface-subtle);color:var(--muted)}
+.root.root textarea:global(.in){min-height:76px}
+@media(max-width:767px){.root.root :global(.in):not(textarea){min-height:var(--control-height-bedside)}}
+.root.root :global(.cx-form) small{font-weight:400}
+.root.root :global(.cx-three)>[data-nurse-home-said]{grid-column:1/-1;font-size:13.5px;color:var(--muted)}
+.root.root :global(.cx-three)>[data-nurse-home-said]:empty{display:none}

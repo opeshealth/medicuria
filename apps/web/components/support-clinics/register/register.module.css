@@ -1,0 +1,34 @@
+/*
+ * Overrides only, imported after the drawing's own sheet (styles/drawn/18-*.css and 21-*.css, loaded by components/drawn/Dw18.tsx and Dw21.tsx).
+ * AGENTS.md section 6: flat (1px borders, no shadow or gradient), visible focus ring, thin even urgent edge, colours from the stored status.
+ * Controls 44px on desktop, 48px on a phone.
+ */
+.crit{background:var(--danger);color:var(--on-danger)}
+.info{background:var(--info-bg);color:var(--info)}
+.off{background:var(--neutral-bg);color:var(--neutral-fg)}
+.rurg td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
+.rurg td:first-child{border-left:1.5px solid var(--danger)}
+.rurg td:last-child{border-right-color:var(--danger)}
+
+.lnk{color:inherit;text-decoration:none}
+.state{margin:0 0 10px;font-size:13.5px}
+.bad{color:var(--danger)}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:30;max-width:92vw;padding:11px 20px;border-radius:8px;background:var(--navy);color:var(--surface)}
+.plain{list-style:none;margin:0;padding:0}
+.tabs button{min-height:44px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.dim{color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.grow{flex:1 1 auto}
+
+.cx button:focus-visible,.cx a:focus-visible,.cx input:focus-visible,.cx select:focus-visible,.cx textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:700px){
+ .cx button.b,.cx .cx-form input,.cx .cx-form select,.cx .cx-form textarea{min-height:48px}
+ .tabs button{min-height:48px}
+}
+@media print{.toast{display:none}}
+
+.glass{position:relative;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass .cx-card,.glass .cx-kpi{background-color:rgba(255,255,255,.55)}
+@media print{.glass::before{display:none}}

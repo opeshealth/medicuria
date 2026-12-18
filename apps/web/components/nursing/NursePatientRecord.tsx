@@ -27,7 +27,7 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {OBSERVATION_CODES} from "../../lib/care-chart/care-chart.mjs";
-import {DrawnHead,listClass,drawnStyles} from "./NursePage";
+import {DrawnHead,listClass,kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {readWardChecks,ordersOf,listedChecks,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import {NurseCarePlanForm} from "./NurseCarePlanForm";
@@ -117,7 +117,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const vitLabel=(code:string)=>{const c=OBSERVATION_CODES.find(x=>x.code===code);return c?(L==="fr"?c.fr:c.en):code;};
  const failedLine=(r:ReadState)=>r.phase==="failed"?<p className={s.g} role="alert">{t.failed}</p>:null;
  const tabs:[Tab,string,typeof Activity][]=[["summary",t.summary,LayoutGrid],["vitals",t.vitals,HeartPulse],["medicines",t.medicines,Pill],["orders",t.orders,ClipboardList],["chart",t.chart,Activity],["careplan",t.careplan,NotebookText],["documents",t.documents,FileText]];
- return <Dw3Page className={drawnStyles.page+" "+s.page} data-nurse-patient-record="" data-patient-id={pid}>
+ return <Dw3Page className={kit.page+" "+s.page} data-nurse-patient-record="" data-patient-id={pid}>
   <DrawnHead icon={LayoutGrid} title={t.title} sub={[name,demo].filter(Boolean).join(" · ")}>
    {backHref?<a className={"button-secondary "+s.btn} href={backHref}>{t.backInpatients}</a>:null}
   </DrawnHead>
@@ -195,7 +195,7 @@ export function NursePatientRecordRoute(){
  const [who,setWho]=useState<{patient:string;encounter:string}|null|undefined>(undefined);
  useEffect(()=>{const a=takeActivePatient();setWho(a&&UUID.test(a.patient)&&UUID.test(a.encounter)?{patient:a.patient.toLowerCase(),encounter:a.encounter.toLowerCase()}:null);},[]);
  if(who===undefined)return null;
- if(who===null)return <Dw3Page className={drawnStyles.page+" "+s.page} data-nurse-patient-record="none">
+ if(who===null)return <Dw3Page className={kit.page+" "+s.page} data-nurse-patient-record="none">
   <DrawnHead icon={LayoutGrid} title={t.title}/>
   <section className={s.card}><p className={s.g} role="status">{t.noPatient}</p>
    <div className={s.end}><button type="button" className={"button-primary "+s.btn} onClick={()=>router.push("/workforce/nurse?view=inpatients")}>{t.backInpatients}</button></div></section>

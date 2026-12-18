@@ -37,7 +37,7 @@ import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/faci
 import {CriticalAlert,CriticalAlerts,StateMessage,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
-import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NursePage";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
@@ -406,7 +406,7 @@ export function NurseMedicationRound(){
      ...(r.lateReasonCode?[[t("lateBecause"),labelOf(String(r.lateReasonCode))] as [string,ReactNode]]:[]),...(r.reasonCode?[[t("why"),labelOf(String(r.reasonCode))] as [string,ReactNode]]:[]),
      ...(r.witnessId?[[t("witness"),staffName(r.witnessId)] as [string,ReactNode]]:[])])}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
-    {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"} disabled><option value="">{t("choose")}</option><option>{t("effHelped")}</option><option>{t("effNoChange")}</option><option>{t("effSide")}</option></select>,t("effectOff"))}{btn(t("saveCheck"),()=>{},{icon:<Check aria-hidden="true"/>,disabled:true})}</div>}
+    {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"}><option value="">{t("choose")}</option><option>{t("effHelped")}</option><option>{t("effNoChange")}</option><option>{t("effSide")}</option></select>,t("effectOff"))}{btn(t("saveCheck"),()=>toast(t("notConnected")),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}
      {reasonSelect("mr-nt",t("noteField"),noteForm.reason,v=>setNoteForm(f=>({...f,reason:v})),pick.data?.reasonCodes.CORRECTION)}

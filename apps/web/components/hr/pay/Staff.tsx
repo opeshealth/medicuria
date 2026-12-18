@@ -1,0 +1,111 @@
+"use client";
+/** Staff pay files (11-payroll.html): the list with gross and net, and one person's pay file. Read from the staff register and the payroll runs. */
+import {DoorOpen,Eye,FileBadge,IdCard,Layers,Plus,Users,CircleUser,Printer} from "lucide-react";
+import Link from "next/link";
+import {useState} from "react";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {showMoney} from "../../../lib/hr/client";
+import {enumLabel} from "../../../lib/hr/i18n";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {DwCard,DwEmpty,DwKv,DwPill,DwWho} from "../dw/Dw";
+import {fmtDay,fmtTime} from "../ui";
+import {runPeriod,runTone,type AccountChange,type Run,type StaffRow} from "./data";
+import {payslipDoc} from "./docs";
+import {NcForm,type NcKind} from "./forms";
+import {useRunLines} from "./hooks";
+import {Acts,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
+import {payHref} from "./routes";
+
+type Contract={id:string;contractVersion:number;employerCode:string;countryCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo?:string|null;status:string};
+type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
+
+const METHODS=["BANK","MOMO","CASH"];
+
+export function StaffList(){
+ const {t,lang}=usePay();
+ const staff=useApi<Page<StaffRow>>("staff",{status:"ACTIVE",page:0,size:100},[],true);
+ const lines=useRunLines(undefined,1);
+ const last=lines.runs[0];
+ const byStaff=new Map(lines.items.map(x=>[x.line.staffId,x.line]));
+ const rows:PayRow[]=(staff.data?.items??[]).map(s=>{
+  const l=byStaff.get(s.id);
+  const name=`${s.familyName} ${s.givenName}`;
+  return {key:s.id,search:`${name} ${s.staffNumber} ${s.departmentCode}`,
+   plain:[`${name} ${s.staffNumber}`,l?showMoney(l.gross,lang):"—",l?showMoney(l.net,lang):"—"],
+   cells:[<DwWho name={name} sub={`${s.staffNumber} · ${s.positionTitle} · ${s.departmentCode}`}/>,l?showMoney(l.gross,lang):"—",l?<b>{showMoney(l.net,lang)}</b>:"—",
+    <PayBtn label={t("c.open")} icon={Eye} href={payHref("staff",s.id)}/>]};
+ });
+ return <>
+  <PayHead title={t("staff.title")} sub={t("staff.sub")} icon={Users}/>
+  {last&&<p className="fnote">{t("staff.fromRun",{period:runPeriod(last),n:last.runNo})}</p>}
+  {lines.phase==="failed"&&lines.failure&&<Failed failure={lines.failure} onRetry={lines.reload}/>}
+  <PayList title={t("staff.title")} exportName="staff-pay" cols={[t("c.employee"),t("c.gross"),t("c.net"),""]} rows={rows}
+   loading={staff.phase==="loading"} failure={staff.phase==="failed"?staff.failure:null} onRetry={staff.reload}
+   top={<><div className="cx-chips" role="group" aria-label={t("c.method")}>
+    <button type="button" aria-pressed="true">{t("c.all")}<em>{rows.length}</em></button>
+    {METHODS.map(m=><button key={m} type="button" aria-pressed="false" disabled title={t("staff.methodOff")}>{m}<em>—</em></button>)}</div>
+    <p className="fnote">{t("staff.methodOff")}</p></>}/>
+ </>;
+}
+
+export function StaffRecord({id}:{id:string}){
+ const {t,lang,who}=usePay();
+ const s=useApi<Detail>(`staff/${id}`,undefined,[]);
+ const acct=useApi<Page<AccountChange>>("payment-account-changes",{staffId:id,size:20},[]);
+ const lines=useRunLines(id,6);
+ const prev=usePreview(lang);
+ const [form,setForm]=useState<NcKind|null>(null);
+ if(s.phase==="loading"&&!s.data)return <Loading/>;
+ if(s.phase==="failed"&&s.failure&&!s.data)return <Failed failure={s.failure} onRetry={s.reload}/>;
+ const d=s.data;
+ if(!d)return null;
+ const name=`${d.familyName} ${d.givenName}`;
+ const contract=(d.contracts??[]).find(c=>c.status==="ACTIVE")??d.contracts?.[0];
+ const latest=lines.items[0];
+ const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
+ const approved=(acct.data?.items??[]).filter(a=>a.status==="APPROVED");
+ const slipRows:PayRow[]=lines.items.map(({run,line})=>({key:run.id+line.id,search:runPeriod(run),plain:[],
+  cells:[runPeriod(run),showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
+   <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
+ return <>
+  <Crumb label={t("staff.title")} href={payHref("staff")} id={d.staffNumber}/>
+  <PayHead title={name} sub={`${d.positionTitle} · ${d.departmentCode}`} icon={CircleUser} acts={<>
+   <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.contractManage} onClick={()=>setForm("stepChange")}/>
+   <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.contractManage} onClick={()=>setForm("allowanceGive")}/>
+   <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.contractManage} onClick={()=>setForm("finalSettle")}/>
+   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={t("nc.certificate")}/></>}/>
+  <div className="stack"><div>
+   <DwCard title={t("staff.calc")}>
+    {lines.phase==="loading"&&!latest?<Loading/>:lines.phase==="failed"&&lines.failure?<Failed failure={lines.failure} onRetry={lines.reload}/>:!latest?<DwEmpty>{t("staff.noRun")}</DwEmpty>:<>
+     <p className="fnote">{t("staff.fromRun",{period:runPeriod(latest.run),n:latest.run.runNo})}</p>
+     <div className="cx-tb"><table className="list-rows" aria-label={t("staff.calc")}>
+      <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>
+      <tbody>
+       {latest.line.breakdown.map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{b.code}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
+       <tr><td data-l={t("run.line")}><div><b>{t("c.gross")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.gross,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
+       <tr><td data-l={t("run.line")}><div><b>{t("run.netToPay")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.net,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
+      </tbody></table></div>
+     <Link className="lnk" href={payHref("runs",latest.run.id,"line",latest.line.id)}>{t("c.detail")}</Link></>}
+   </DwCard>
+   <DwCard title={t("staff.payslips")}>
+    {lines.phase==="ready"&&slipRows.length===0?<DwEmpty>{t("payslips.none")}</DwEmpty>:
+     <div className="cx-tb"><table className="list-rows" aria-label={t("staff.payslips")}>
+      <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"/></tr></thead>
+      <tbody>{slipRows.map(r=><tr key={r.key}>{r.cells.map((c,i)=><td key={i}><div>{c}</div></td>)}</tr>)}</tbody></table></div>}
+   </DwCard>
+  </div><div>
+   <DwCard title={t("staff.numbers")}>
+    <DwKv rows={[[t("staff.number"),d.staffNumber],[t("staff.id"),d.staffId??"—"],[t("staff.hired"),fmtDay(d.hireDate)],
+     [t("staff.contract"),contract?`${showMoney(contract.baseAmount,lang)} ${String(contract.currency).trim()} · ${contract.payBasis}`:t("staff.noContract")],
+     [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",t("c.unknown")]]}/>
+    <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>
+    <p className="fnote">{t("staff.accountNote")}</p>
+   </DwCard>
+   <DwCard title={t("allowances.title")}><NotConnected reason={t("nc.allowances")}/></DwCard>
+   <DwCard title={t("advances.title")}><NotConnected reason={t("nc.advances")}/></DwCard>
+   <DwCard title={t("c.history")}><Timeline empty={t("run.nothingRecorded")} items={[...(d.history??[])].reverse().map(h=>({what:h.toStatus?`${h.action} → ${enumLabel(lang,"staff",h.toStatus)}`:h.action,when:fmtTime(lang,h.occurredAt),by:who(h.actorId)}))}/></DwCard>
+  </div></div>
+  {form&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)}/>}
+  {prev.node}
+ </>;
+}

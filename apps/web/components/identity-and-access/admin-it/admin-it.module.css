@@ -1,0 +1,48 @@
+/*
+ * Overrides only, loaded after the drawing's own sheet (styles/drawn/15-administration-it.css, wrapped by components/drawn/Dw15.tsx).
+ * The drawing draws the head, cards, tables, pills, bars, timeline, forms and settings; this file adds only what AGENTS.md section 6 requires:
+ * flat (1px borders, no shadow), Lucide icons at one size, controls 44px desktop and 48px phone (row controls 32px and 48px),
+ * a visible focus ring, the grey "not live" tone of COLOURS.md, the "Not connected" line, and the home seal behind flat glass cards.
+ */
+.root :global(.cx-card),.root :global(.cx-kpi),.root :global(.greet),.root :global(.crit),.root :global(.cx-form),.root :global(.su-panel),.root :global(.su-bar){box-shadow:none}
+.ico{width:18px;height:18px;flex:none;stroke-width:1.75}
+.root :global(.b){min-height:44px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.root :global(.cx-tb) :global(.b),.root :global(.cx-tb td) :global(.b){min-height:32px}
+.root :global(.cx-chips) button{min-height:32px}
+.root :global(.cx-kpi) .ico,.root :global(.cx-mark) .ico{width:22px;height:22px}
+.root :global(.cx-mark) svg{width:24px;height:24px}
+.root :global(.cx-empty) svg{width:34px;height:34px;stroke-width:1.5}
+.root :global(.crit) svg{width:24px;height:24px;flex:none}
+.root :global(.nav) svg{width:20px;height:20px}
+.root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible,.root [tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.root input[type=search]{min-height:44px}
+.root :global(.fsel) select,.root :global(.cx-bar) input{min-height:44px}
+.off{background:var(--neutral-bg);color:var(--neutral-fg)}
+.crumbRow{margin-bottom:12px;font-size:13px;color:var(--muted)}
+.nc{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:13.5px;font-weight:600}
+.nc svg{width:20px;height:20px;flex:none;margin-top:1px}
+.nc span{display:block;font-weight:400;margin-top:2px}
+.ncForm{border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:8px;padding:8px 12px;margin:8px 0 0;font-size:13px}
+.ncForm b{display:block}
+.state{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:36px 12px;color:var(--muted)}
+.state svg{width:34px;height:34px;stroke-width:1.5}
+.state b{color:var(--text);font-size:16px}
+.grow{flex:1}
+.seal{position:relative;isolation:isolate}
+.seal::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.seal :global(.cx-card),.seal :global(.cx-kpi),.seal :global(.greet){background-color:rgba(255,255,255,.55)}
+.seal table td,.seal table th{background-color:transparent}
+.urgRow td{border-top-color:var(--danger)!important;border-bottom-color:var(--danger)!important}
+.urgRow td:first-child{border-left:1.5px solid var(--danger)}
+.urgRow td:last-child{border-right-color:var(--danger)}
+.codeBox{font-size:1.75rem;letter-spacing:.12em;font-variant-numeric:tabular-nums;font-weight:700;margin:8px 0}
+.dlgHead{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ctlDis{opacity:.7}
+@media print{.seal::before{display:none}}
+@media (max-width:600px){
+ .root :global(.b){min-height:48px}
+ .root :global(.cx-tb) :global(.b),.root :global(.cx-tb td) :global(.b){min-height:48px}
+ .root :global(.cx-chips) button{min-height:48px}
+ .root input[type=search],.root :global(.fsel) select,.root :global(.cx-bar) input{min-height:48px}
+}

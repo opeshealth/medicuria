@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the administration and IT drawing (15-administration-it.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn registers (apps/web/components/identity-and-access/admin-it, spec generated from the drawing) read what the
+    existing proxies already give: identity-and-access screens (accounts, privileges, sessions, break-glass, audit) and grant-admin (profiles,
+    requests, grants), audit, privacy, devices-and-gateways, integrations, offline, fleet, reliability, and operations M29 (hierarchy, items).
+    Everything below is what the drawn forms and registers need and no service has today. Where a service exists but wants more than the
+    drawn form carries, the page shows "Not connected: <reason>", disables Save and keeps the current form of that screen under the drawn page.
+    The pages never show a sample row. Sign-in stays staff ID plus PIN or password; no second sign-in step is drawn or built.
+    A backend model builds each path (contract first, handler, migration with row-level security, tests). Every state change writes its audit
+    record in the same transaction and is idempotent by Idempotency-Key. Nobody approves or grants something for themselves.
+servers:
+  - url: /api
+x-write-gaps:
+  - "Free text against codes: the drawn forms take free text (Job, Department, Scope, Reason or note, Access wanted). The services take codes (role codes, procedure codes, permission codes, reasonCode). Decide per field: the service accepts a note next to a code, or the drawing offers the codes as a list."
+  - "People are typed by name in the drawing; services take a registry or practitioner identifier. A staff and patient picker fills it (the staff list is already read for names)."
+  - "Reason on refusal: Refuse on an account, an access request and a privilege is drawn with a required reason. identity-and-access verify, grant-admin requests decision and privileges decision keep none (privileges keeps a note). Add an optional note to verify and requests decision."
+  - "Second person: every step drawn with a second person must be refused by the service for the person who prepared it (already so for accounts, privileges, requests). Extend the same rule to the new steps below."
+  - "Correct details and Attach a file on every register: a correction that adds a revision with a reason and keeps the old one; attachments through the attachments module."
+  - "Time of effect: Remove the access and Stop using carry a future date; grant-admin grants/revoke acts at once. Decide whether revocation can be scheduled."
+paths:
+  /identity-and-access/screens/accounts:
+    post:
+      operationId: accountCreateFromDrawing
+      summary: New account (Name, Staff ID, Job, Department, Telephone, Access ends)
+      description: Today needs subjectId, organization, evidenceRef, contactRef, employmentRef and roles. Either the drawn form adds identity, contact and employment references and picks roles from the role catalogue, or onboarding (below) produces them.
+      responses: {"201": {description: created waiting for a second person}}
+  /identity-and-access/screens/accounts/{id}/suspend:
+    post: {operationId: accountSuspend, summary: Suspend (reason), responses: {"200": {description: suspended, sessions ended}}}
+  /identity-and-access/screens/accounts/{id}/reactivate:
+    post: {operationId: accountReactivate, summary: Reactivate (reason), second person, responses: {"200": {description: waiting for approval}}}
+  /identity-and-access/screens/accounts/{id}/job:
+    post: {operationId: accountChangeJob, summary: Change job or department (new job, new department, reason), second person, responses: {"200": {description: waiting for approval}}}
+  /identity-and-access/screens/accounts/{id}/close:
+    post: {operationId: accountClose, summary: Close account (end open sessions, reason), responses: {"200": {description: closed}}}
+  /identity-and-access/screens/onboardings:
+    get: {operationId: onboardingList, summary: Onboarding and verification (name, identity document, employment reference, state), responses: {"200": {description: "items of {id, name, identityDocument, employmentRef, verifier, state}"}}}
+    post: {operationId: onboardingStart, summary: Start onboarding, responses: {"201": {description: created}}}
+  /identity-and-access/screens/onboardings/{id}/identity-check:
+    post: {operationId: onboardingIdentityCheck, summary: Record identity check (document number seen; stored as a hash, never shown again), responses: {"200": {description: checked}}}
+  /identity-and-access/screens/onboardings/{id}/confirm:
+    post: {operationId: onboardingConfirm, summary: Confirm and create the account (second person), responses: {"200": {description: account created}}}
+  /identity-and-access/screens/privileges/{id}/renew:
+    post: {operationId: privilegeRenew, summary: Renew (new end date), second person, responses: {"200": {description: waiting for approval}}}
+  /identity-and-access/screens/privileges/{id}/withdraw:
+    post: {operationId: privilegeWithdraw, summary: Withdraw (reason), responses: {"200": {description: withdrawn}}}
+  /identity-and-access/screens/competencies:
+    get: {operationId: competencyList, summary: Module competency (person, module, valid until, evidence), x-screens: [Module competency], responses: {"200": {description: "items of {id, person, module, validUntil, evidence, state}"}}}
+    post: {operationId: competencyAdd, summary: Add a competency, responses: {"201": {description: waiting for another person}}}
+  /identity-and-access/screens/competencies/{id}/decision:
+    post: {operationId: competencyDecide, summary: Confirm by another person, or withdraw (reason), responses: {"200": {description: decided}}}
+  /identity-and-access/screens/sessions/{id}/block-device:
+    post: {operationId: sessionBlockDevice, summary: Device lost - block it (reason), second person to unblock, responses: {"200": {description: device blocked, sessions ended}}}
+  /identity-and-access/screens/sessions:
+    get: {operationId: sessionListDevice, summary: Add the device name and the sign-in place to each session row, responses: {"200": {description: "adds {deviceName}"}}}
+  /identity-and-access/screens/break-glass/{id}/close:
+    post: {operationId: breakGlassCloseAfterFollowUp, summary: Close after follow-up (reason), responses: {"200": {description: closed}}}
+  /identity-and-access/grant-admin/profiles:
+    post:
+      operationId: profileCreateFromDrawing
+      summary: New role (Role, Allowed actions, Scope, Restrictions)
+      description: Today needs profile code, both names, category, audiences and permissions. Decide how Scope and Restrictions map (a scope field and a restrictions note on the profile), and whether the French name is asked.
+      responses: {"200": {description: saved waiting for a second administrator}}
+  /identity-and-access/grant-admin/profiles/{code}/retire:
+    post: {operationId: profileRetire, summary: Retire (reason), responses: {"200": {description: retired}}}
+  /identity-and-access/grant-admin/requests:
+    post: {operationId: accessRequestFromDrawing, summary: Request access (person, access wanted, why, days), description: "Today needs permission codes and a shift window. Add a reason and a number of days, or derive the window from days.", responses: {"201": {description: created}}}
+  /identity-and-access/grant-admin/requests/{id}/end:
+    post: {operationId: accessRequestEnd, summary: End now (reason), responses: {"200": {description: ended}}}
+  /identity-and-access/grant-admin/reviews:
+    get: {operationId: accessReviewList, summary: Access reviews with last used (person, access held, last used, review by, state), responses: {"200": {description: "items of {id, person, accessHeld, lastUsedAt, reviewBy, state}"}}}
+    post: {operationId: accessReviewStart, summary: Start a review, responses: {"201": {description: created}}}
+  /identity-and-access/grant-admin/reviews/{id}/keep:
+    post: {operationId: accessReviewKeep, summary: Keep the access (reason), responses: {"200": {description: kept, next review date set}}}
+  /operations/facility/{kind}:
+    get: {operationId: facilityRegisterList, summary: "Facility hierarchy, Locations, Service catalogue as drawn (kind: hierarchy | locations | services). Services need department, who can deliver it, fee; hierarchy needs person in charge.", responses: {"200": {description: items}}}
+    post: {operationId: facilityRegisterAdd, summary: Add, New location, New service (draft, review, publish stay the rule), responses: {"201": {description: draft saved}}}
+  /operations/facility/{kind}/{id}/close:
+    post: {operationId: facilityRegisterClose, summary: Close, Stop using (last day, reason), responses: {"200": {description: closed}}}
+  /operations/configuration-changes:
+    get: {operationId: configurationChangeList, summary: "Configuration changes: changed values, workflows affected, takes effect, how to go back (the impact read already has these per item).", responses: {"200": {description: items}}}
+    post: {operationId: configurationChangePrepare, summary: Prepare a change, responses: {"201": {description: prepared}}}
+  /operations/configuration-changes/{id}/decision:
+    post: {operationId: configurationChangeDecide, summary: Approve or refuse (reason), second person, responses: {"200": {description: decided}}}
+  /forms-and-documents/templates:
+    get: {operationId: templateRegisterList, summary: "Forms and document templates (template, area, languages, state) for the drawn register.", responses: {"200": {description: items}}}
+    post: {operationId: templateRegisterCreate, summary: New template (sections and fields, checks, kept for years), responses: {"201": {description: draft saved}}}
+  /audit/events/{id}/flag:
+    post: {operationId: auditFlag, summary: Flag for follow-up (reason) and close follow-up, responses: {"200": {description: flagged}}}
+  /audit/events:
+    get: {operationId: auditEventsDrawn, summary: Add the rule applied and the correlation id to each event, responses: {"200": {description: "adds {policyApplied, correlationId}"}}}
+  /audit/retention/holds:
+    post: {operationId: retentionHoldFromDrawing, summary: Put a hold (reason) on a retention review row, responses: {"200": {description: held}}}
+  /privacy/capture:
+    post: {operationId: consentCaptureFromDrawing, summary: "Capture consent with proxy, interpreter used and free-text coverage (today: coded purpose, recipient, record class).", responses: {"201": {description: captured}}}
+  /devices-and-gateways/devices/{id}/take-out-of-use:
+    post: {operationId: deviceTakeOutOfUse, summary: Take out of use (reason), responses: {"200": {description: retired}}}
+  /integrations/messages/{id}/send-again:
+    post: {operationId: messageSendAgain, summary: Send again (no duplicate), keyed by the message identifier, responses: {"200": {description: queued}}}
+  /offline/commands/{id}/send-now:
+    post: {operationId: offlineSendNow, summary: Send now and Discard with a reason (second person), responses: {"200": {description: sent or discarded}}}
+  /reliability/interruptions:
+    get: {operationId: interruptionList, summary: Service interruptions (affected services, still works locally, downtime procedure, since, state), x-screens: [Service interruptions], responses: {"200": {description: items}}}
+    post: {operationId: interruptionDeclare, summary: Declare an interruption, responses: {"201": {description: declared}}}
+  /reliability/backups/run:
+    post: {operationId: backupNow, summary: Back up now (the service chooses target and key reference; the drawn form has no field), responses: {"202": {description: started}}}
+  /notifications/inbox:
+    get: {operationId: noticeInbox, summary: "Notifications drawn page: when, message, priority (urgent cannot be turned off), read state, mark all read, per-person mute list.", responses: {"200": {description: items}}}
+  /facility/settings/administration:
+    get: {operationId: administrationSettingsRead, summary: "Settings page: lock the screen after, wrong PINs before the account waits, PIN length, emergency access duration, review cycle, nightly backup time, backup retention, longest offline work, default language, time zone. Values, limits and who last changed them.", responses: {"200": {description: settings}}}
+    post: {operationId: administrationSettingsPropose, summary: Send for approval (reason), second person, responses: {"202": {description: waiting for approval}}}

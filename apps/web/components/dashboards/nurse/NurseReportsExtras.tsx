@@ -13,7 +13,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {useSignedCases} from "../../triage/SignedPatients";
 import {Bars,Ring,type ChartRow} from "./NurseCharts";
-import {ChartCard} from "../../nursing/NursePage";
+import {ChartCard} from "../../nursing/NurseKit";
 import {useNurseSheet} from "../../nursing/NursePrintSheet";
 import {MORE_TEXT} from "./NurseMorePages";
 

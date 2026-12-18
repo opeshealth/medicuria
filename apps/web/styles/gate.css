@@ -1,0 +1,82 @@
+/* What the drawing's sign-in gate leaves open (the gate rules are in styles/drawn/2-doctor.css, under #gate). Used by the sign-in page and the
+   lock screen: both put class "gx" on the #gate element and wrap it in <Dw2>. Every selector starts from .dw-2 #gate.gx so that it outranks
+   the drawing's own rules whatever the load order. Colours are tokens only: the gate is navy in both light and dark mode. */
+.dw-2 #gate.gx{position:relative;min-height:100dvh}
+.dw-2 #gate.gx svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
+.dw-2 #gate.gx :focus-visible{outline:3px solid var(--sidebar-fg);outline-offset:2px}
+
+.dw-2 #gate.gx .gbrand h1{font-size:clamp(2rem,3.6vw,3.5rem);line-height:1.08;overflow-wrap:anywhere}
+.dw-2 #gate.gx .gbrand p{max-width:46ch}
+.dw-2 #gate.gx .gx-top{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-5)}
+
+.dw-2 #gate.gx .gx-msg{margin:0 0 var(--space-3);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;overflow-wrap:anywhere}
+.dw-2 #gate.gx .gform .gx-msg{padding:var(--space-2) var(--space-3);border:1px solid var(--sidebar-muted);border-radius:var(--radius-control)}
+.dw-2 #gate.gx .gx-actions{display:grid}
+.dw-2 #gate.gx .gx-actions form{margin:0;display:grid}
+.dw-2 #gate.gx .gx-actions .sm,.dw-2 #gate.gx form>.sm,.dw-2 #gate.gx .gform>.sm{width:100%}
+
+/* The drawing styles button.sm only: links that look like those buttons. */
+.dw-2 #gate.gx .gform a.sm{
+ height:52px;
+ margin-top:8px;
+ gap:10px;
+ border:1px solid transparent;
+ border-radius:10px;
+ background:var(--sidebar-fg);
+ color:var(--sidebar-bg);
+ font-size:16px;
+ font-weight:700;
+ text-decoration:none;
+ justify-content:center;
+}
+.dw-2 #gate.gx .gform a.sm:hover{filter:brightness(.94)}
+/* The quiet button: patient portal, "Not me: sign out". */
+.dw-2 #gate.gx .gform a.sm.alt,.dw-2 #gate.gx .gform button.sm.alt{
+ background:transparent!important;
+ color:var(--sidebar-fg)!important;
+ border:1px solid var(--sidebar-muted)!important;
+}
+.dw-2 #gate.gx .gform a.sm.alt:hover,.dw-2 #gate.gx .gform button.sm.alt:hover{background:var(--nav-hover)!important;filter:none}
+.dw-2 #gate.gx .gform button.sm:disabled{opacity:.7;cursor:default}
+
+.dw-2 #gate.gx .gx-links{list-style:none;display:grid;margin:var(--space-3) 0 0;padding:0}
+.dw-2 #gate.gx .gx-link{
+ display:inline-flex;
+ align-items:center;
+ gap:var(--space-2);
+ min-height:var(--control-height);
+ color:var(--sidebar-fg);
+ font-size:var(--type-helper);
+ font-weight:600;
+ text-underline-offset:3px;
+}
+
+.dw-2 #gate.gx .gform .glang{display:flex;align-items:center;flex-wrap:wrap}
+.dw-2 #gate.gx .gform .glang svg{margin-inline:var(--space-2) var(--space-1);color:var(--sidebar-muted)}
+.dw-2 #gate.gx .gform .glang a.sm{
+ width:auto;
+ height:auto;
+ min-height:var(--control-height);
+ margin:0;
+ padding:0 var(--space-3);
+ border:0;
+ background:transparent;
+ color:var(--sidebar-muted);
+ font-size:var(--type-helper);
+}
+.dw-2 #gate.gx .gform .glang a.sm.p{background:var(--nav-hover);color:var(--sidebar-fg)}
+.dw-2 #gate.gx .gform .gnote{display:flex;align-items:flex-start;gap:var(--space-2)}
+
+/* The PIN field of the lock screen: the drawing puts an icon at the left of the field. */
+.dw-2 #gate.gx .gform .gfield svg{position:absolute;left:15px;bottom:16px;color:var(--sidebar-bg);pointer-events:none}
+.dw-2 #gate.gx .gform .in.gx-pin{letter-spacing:.2em}
+.dw-2 #gate.gx .gform .gx-note{display:block;margin-top:var(--space-3)}
+.dw-2 #gate.gx .gform .gwho svg{width:var(--icon-md);height:var(--icon-md)}
+.dw-2 #gate.gx .gform .gwho b{font-size:var(--type-body)}
+
+@media(max-width:900px){
+ .dw-2 #gate.gx .gx-top{gap:var(--space-3)}
+}
+@media(max-width:600px){
+ .dw-2 #gate.gx .gx-link,.dw-2 #gate.gx .gform .glang a.sm{min-height:var(--control-height-bedside)}
+}

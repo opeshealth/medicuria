@@ -193,7 +193,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
 });
 
 test("S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves", () => {
- const src = read("components/hr/Approval.tsx");
+ const src = read("components/hr/pay/Runs.tsx"); // the run page of the drawn payroll kit shows the authorizations and variance
  for (const k of ["pa.auth.title", "pa.auth.preparedBy", "pa.auth.submittedBy", "pa.auth.decidedBy", "pa.var.title", "pa.var.none", "pa.var.currencyChanged", "pa.var.truncated"])
   assert.ok(src.includes(`t("${k}")`), `Approval.tsx must render ${k}`);
  for (const kind of ["NEW", "DROPPED", "CHANGED"]) for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l][`pa.var.${kind}`], `pa.var.${kind} ${l}`);

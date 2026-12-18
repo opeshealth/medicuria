@@ -74,6 +74,10 @@ final class Text {
       Map.entry("recover.done.title", "PIN or password changed"),
       Map.entry("recover.done.body", "The change is recorded. Sign in with your new PIN or password."),
       Map.entry("recover.done.button", "Sign in"),
+      Map.entry("gate.descriptor", "Integrated Hospital Information System"),
+      Map.entry("gate.note", "Authorised staff only. Every access is recorded."),
+      Map.entry("gate.powered", "Powered by"),
+      Map.entry("gate.language", "Language"),
       Map.entry("required", "required"));
 
   private static final Map<String, String> FR = Map.ofEntries(
@@ -144,6 +148,10 @@ final class Text {
       Map.entry("recover.done.title", "PIN ou mot de passe modifié"),
       Map.entry("recover.done.body", "La modification est enregistrée. Connectez-vous avec votre nouveau PIN ou mot de passe."),
       Map.entry("recover.done.button", "Se connecter"),
+      Map.entry("gate.descriptor", "Syst\u00e8me int\u00e9gr\u00e9 d\u2019information hospitali\u00e8re"),
+      Map.entry("gate.note", "R\u00e9serv\u00e9 au personnel autoris\u00e9. Chaque acc\u00e8s est enregistr\u00e9."),
+      Map.entry("gate.powered", "Propuls\u00e9 par"),
+      Map.entry("gate.language", "Langue"),
       Map.entry("required", "obligatoire"));
 
   static String t(String lang, String key) {

@@ -63,7 +63,7 @@ const converted=[
  "components/audit/AuditWorkbench.tsx","components/blood-bank/BloodBankWorkbench.tsx","components/patient-portal/PatientPortal.tsx","components/devices-and-gateways/M36Workbench.tsx",
  "components/insurance/InsuranceWorkbench.tsx","components/pharmacy/PharmacyWorkbench.tsx",
  "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
- "components/surgery-and-theatre/M14Workbench.tsx","components/referrals/ReferralWorkbench.tsx",
+ "components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
  for(const file of converted){

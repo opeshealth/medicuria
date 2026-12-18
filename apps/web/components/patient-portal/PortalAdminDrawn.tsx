@@ -1,0 +1,53 @@
+"use client";
+/**
+ * The administrator screens of the portal drawing that no service feeds yet: Installer (Step · Value or result · State) and Settings, Patient portal
+ * (Portal open to patients, Release results after, Patients may ask for appointments, Reason, Discard, Send for approval). They keep their drawn place,
+ * read nothing, show no sample row, and say why they are not connected. Contract sketch: docs/drawings/contracts-needed/20-patient-portal.yaml.
+ */
+import {Dw20} from "../drawn/Dw20";
+import {Btn,Card,Head,ListCard,NotConnected} from "./portal-kit";
+
+type Lang="en"|"fr";
+const L={
+ en:{installer:"Installer",installerSub:"Steps to put a new hospital server into service.",step:"Step",value:"Value or result",state:"State",record:"Record a step",
+  installerNo:"The installer has no service that keeps its steps yet, so none are listed and a step cannot be recorded. Steps are the server check, hospital details, first administrator, services, backup target, certificate and network, and the restore test.",
+  portal:"Patient portal",portalSub:"Chosen at installation; a change needs a second person.",open:"Portal open to patients",release:"Release results after",hours:"hours",ask:"Patients may ask for appointments",
+  reason:"Reason",discard:"Discard",send:"Send for approval",portalNo:"No service holds these three portal settings yet, so they cannot be read or changed here. Each will be a hospital setting with an industry-standard default, chosen at installation, changed by two people.",
+  all:"All",search:"Search this list",sort:"Sort",asListed:"As listed",byName:"By name",nothing:"Nothing here.",export:"Export",printList:"Print list",rule:"Not connected."},
+ fr:{installer:"Assistant d'installation",installerSub:"Étapes de mise en service d'un nouveau serveur d'hôpital.",step:"Étape",value:"Valeur ou résultat",state:"État",record:"Noter une étape",
+  installerNo:"L'assistant d'installation n'a pas encore de service qui garde ses étapes : aucune n'est listée et une étape ne peut pas être notée. Les étapes sont le contrôle du serveur, l'hôpital, le premier administrateur, les services, la sauvegarde, le certificat et le réseau, l'essai de restauration.",
+  portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert aux patients",release:"Publier les résultats après",hours:"h",ask:"Les patients peuvent demander un rendez-vous",
+  reason:"Motif",discard:"Annuler",send:"Envoyer pour approbation",portalNo:"Aucun service ne garde encore ces trois réglages du portail : ils ne peuvent être ni lus ni modifiés ici. Chacun sera un réglage d'hôpital avec une valeur usuelle par défaut, choisi à l'installation, modifié par deux personnes.",
+  all:"Tous",search:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",nothing:"Rien ici.",export:"Exporter",printList:"Imprimer la liste",rule:"Non connecté."}
+};
+export const installerWords=(lang:Lang)=>({name:L[lang].installer});
+export const portalSettingsWords=(lang:Lang)=>({name:L[lang].portal});
+
+export function InstallerScreen({lang}:{lang:Lang}){
+ const w=L[lang];
+ return <Dw20>
+  <Head icon="rocket" title={w.installer} sub={w.installerSub} actions={<Btn primary icon="plus" label={w.record} disabled why={w.installerNo}/>}/>
+  <NotConnected title={w.rule}>{w.installerNo}</NotConnected>
+  <ListCard<{id:string}> rows={[]} rowKey={r=>r.id} text={r=>r.id} tableLabel={w.installer} exportName="installer" plain={r=>[r.id]} onPrint={()=>undefined}
+   t={{all:w.all,search:w.search,sort:w.sort,asListed:w.asListed,byName:w.byName,nothing:w.nothing,export:w.export,printList:w.printList}}
+   columns={[{label:w.step,render:r=>r.id},{label:w.value,render:()=>""},{label:w.state,render:()=>""}]}/>
+ </Dw20>;
+}
+
+export function PortalSettingsScreen({lang}:{lang:Lang}){
+ const w=L[lang];
+ return <Dw20>
+  <Head icon="settings" title={w.portal} sub={w.portalSub}/>
+  <NotConnected title={w.rule}>{w.portalNo}</NotConnected>
+  <Card title={w.portal}>
+   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()} aria-describedby="pp-settings-no">
+    <label className="chk"><input type="checkbox" disabled/> {w.open}</label>
+    <label><span>{w.release} ({w.hours})</span><input type="number" disabled/></label>
+    <label className="chk"><input type="checkbox" disabled/> {w.ask}</label>
+    <label><span>{w.reason}</span><input disabled/></label>
+    <div className="cx-row"><Btn icon="arrow-back-up" label={w.discard} disabled why={w.portalNo}/><Btn primary icon="check" label={w.send} disabled why={w.portalNo}/></div>
+   </form>
+   <p id="pp-settings-no" className="visually-hidden">{w.portalNo}</p>
+  </Card>
+ </Dw20>;
+}

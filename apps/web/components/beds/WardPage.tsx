@@ -8,6 +8,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {wardsForSlug} from "../../lib/beds/ward-slug.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {BedBoard} from "./BedBoard";
+import {WardShell} from "../wards-maternity/WardShell";
+import {Head} from "../drawn-work/DrawnWork";
 
 type WardRow={wardId:string;ward:string;name:string};
 type Phase={phase:"loading"}|{phase:"denied"}|{phase:"failed"}|{phase:"ready";wards:WardRow[]};
@@ -27,18 +29,18 @@ export function WardPage({slug}:{slug:string}){
   setState({phase:"ready",wards:Array.isArray(r.data.wards)?r.data.wards:[]});
  },[]);
  useEffect(()=>{void load();},[load]);
- const back=<Link href={screenPath("M04-S04")} className="button-secondary"><ArrowLeft aria-hidden="true"/>{t.back}</Link>;
+ const back=<Link href={screenPath("M04-S04")} className="button-secondary b"><ArrowLeft aria-hidden="true"/>{t.back}</Link>;
  if(state.phase==="ready"){
   const found=wardsForSlug(state.wards,slug);
   if(found.length===1)return <BedBoard screen="M04-S04" fixedWard={found[0].wardId}/>;
-  return <section><h1><BedDouble aria-hidden="true"/>{t.title}</h1>
+  return <WardShell><Head variant="stock" icon={BedDouble} title={t.title}/>
    {found.length===0?<StateMessage kind="empty" lang={lang} message={t.notFound} action={back}/>:
-    <><p>{t.several}</p><ul className="list-rows">{found.map(w=><li key={w.wardId}><Link href={screenPath("M04-S04")+"?ward="+w.wardId} className="button-open"><BedDouble aria-hidden="true"/>{w.name||w.ward}</Link></li>)}</ul></>}
-  </section>;
+    <><p>{t.several}</p><ul className="cx-row">{found.map(w=><li key={w.wardId}><Link href={screenPath("M04-S04")+"?ward="+w.wardId} className="button-secondary b"><BedDouble aria-hidden="true"/>{w.name||w.ward}</Link></li>)}</ul></>}
+  </WardShell>;
  }
- return <section><h1><BedDouble aria-hidden="true"/>{t.title}</h1>
+ return <WardShell><Head variant="stock" icon={BedDouble} title={t.title}/>
   {state.phase==="loading"&&<StateMessage kind="loading" lang={lang} message={t.loading}/>}
   {state.phase==="denied"&&<StateMessage kind="denied" lang={lang} message={t.denied} action={back}/>}
   {state.phase==="failed"&&<StateMessage kind="unavailable" lang={lang} message={t.failed} onRetry={()=>{setState({phase:"loading"});void load();}}/>}
- </section>;
+ </WardShell>;
 }

@@ -20,6 +20,8 @@ const LISTS={
 };
 const COMPONENTS={labOrder:"LabOrderDetail",imagingRequest:"ImagingRequestDetail",prescription:"PrescriptionDetail",referral:"ReferralDetail",
  invoice:"BillingDetail",payment:"BillingDetail",mortuaryCase:"MortuaryCaseDetail",workOrder:"OperationsItemDetail",stockItem:"OperationsItemDetail",medicine:"MedicineDetail"};
+// A work order page is drawn on purpose as drawing 18's work order record (SupportClinicsScreen with recordId); every other record page imports its record-detail component.
+const PAGE_IMPORT={workOrder:"components/support-clinics/SupportClinicsScreen"};
 const pageFile=kind=>{
  const dir=join(WEB,"app",RECORD_PAGES[kind].base);
  const param=readdirSync(dir).find(name=>/^\[[a-zA-Z]+\]$/.test(name));
@@ -48,7 +50,7 @@ test("each address has a page file that checks the reference on the server befor
   const src=read(file);
   assert.match(src,new RegExp(`guardRecordPage\\("${kind}",`),kind);
   assert.ok(src.indexOf("guardRecordPage(")<src.indexOf("return <"),kind+": guard before render");
-  assert.match(src,new RegExp(`components/record-detail/${COMPONENTS[kind]}"`),kind);
+  assert.match(src,new RegExp(`${PAGE_IMPORT[kind]??"components/record-detail/"+COMPONENTS[kind]}"`),kind);
  }
  const guard=read(join(KIT,"guard.ts"));
  assert.ok(guard.indexOf("validRecordId(id)")<guard.indexOf("loadShellState()"),"reference checked before the session is consulted");

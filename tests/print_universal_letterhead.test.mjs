@@ -144,3 +144,13 @@ test("every printout with a hospital header uses the universal letterhead and fo
  assert.match(read("apps/web/lib/blood-bank/print-slip.ts"),/letterheadHtml\(x\.hospital,"a4",x\.lang\)/);
  assert.ok(existsSync(path.join(root,"apps/web/components/print/Letterhead.tsx")));
 });
+
+test("tax number (NIU) and authorisation number come from the facility profile and print as drawn, in both languages; unset keeps the empty slot",()=>{
+ const set={values:{hospitalName:"Padre Pio Hospital",taxNumber:"M0123456789",authorisationNumber:"CM-2024-17"}};
+ const en=letterheadModel(set,{},"en"),fr=letterheadModel(set,{},"fr");
+ assert.equal(en.taxNumber,"M0123456789");assert.equal(en.licenceNumber,"CM-2024-17");
+ assert.match(renderHtml(headNode(en,"a4","en")),/<p class="mc-lh-ids"[^>]*>NIU : M0123456789 · Licence : CM-2024-17<\/p>/);
+ assert.match(renderHtml(headNode(fr,"a4","fr")),/NIU : M0123456789 · Autorisation : CM-2024-17<\/p>/);
+ assert.match(renderHtml(headNode(letterheadModel({values:{taxNumber:"M0123456789"}},{},"en"),"a4","en")),/>NIU : M0123456789<\/p>/);
+ assert.match(renderHtml(headNode(letterheadModel({values:{}},{},"en"),"a4","en")),/<p class="mc-lh-ids" data-awaiting-setting="tax-number licence-number"><\/p>/);
+});

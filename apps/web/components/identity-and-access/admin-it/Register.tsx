@@ -1,0 +1,160 @@
+"use client";
+/**
+ * One drawn register of drawing 15 (list page and record page), built from the drawing's register spec. The list and the record come from
+ * the service named in bindings.ts; a register with no list says "Not connected" with the reason, and a step with no service keeps its form
+ * but its Save stays off. Nothing is shown that was not read.
+ */
+import {useRouter} from "next/navigation";
+import {useMemo,useState,type ReactNode} from "react";
+import {Dw15} from "../../drawn/Dw15";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {BINDINGS,UNCONNECTED} from "../../../lib/identity-and-access/admin-it/bindings";
+import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
+import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
+import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
+import {FormDialog,type FormSpec} from "./FormDialog";
+import {pageHref} from "./nav";
+import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,PhaseMessage,Pill,Timeline,Toast,cx,stateText} from "./ui";
+import {useAdminData,type AdminData} from "./useAdminData";
+import css from "./admin-it.module.css";
+
+type Dlg=FormSpec|null;
+
+/** The forms and tools of a register, shared by its list and its record page. */
+function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Record<string,unknown>[]){
+ const {lang,ctx}=data,t=TEXT[lang];
+ const [dlg,setDlg]=useState<Dlg>(null);
+ const [toast,setToast]=useState("");
+ const binding=BINDINGS[page];
+ const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
+ const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),3000);};
+ const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
+ const create=()=>setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:s.f}));
+ const act=(a:ActDef,row:Row)=>setDlg(base(actLabel(a,lang),actLabel(a,lang),{
+  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:a.second?t.secondPerson:undefined}));
+ const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row}));
+ const attach=(row:Row)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
+  why:lang==="fr"?"Le service des pièces jointes n’est pas encore relié à cette page.":"The attachments service is not connected to this page yet."}));
+ const tool=(x:ToolDef)=>{
+  const run=binding?.tools?.[x.id];
+  setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:x.fields,
+   create:run?async()=>{
+    const r=await run(items,ctx);
+    if(!r.ok)return {ok:false as const,code:r.code};
+    if(x.id==="verify"){if(r.text==="none")return {ok:true as const,text:t.verifyNone};const [bad,n]=r.text.split("/").map(Number);return {ok:true as const,text:t.verifyResult(n-bad,bad,n)};}
+    return {ok:true as const,text:t.done};
+   }:undefined}));
+ };
+ const node=<>
+  {dlg&&<FormDialog spec={dlg} lang={lang} ctx={ctx} onClose={()=>setDlg(null)} onDone={m=>{setDlg(null);say(m);void data.reload();}}/>}
+  <Toast message={toast}/>
+ </>;
+ void role;
+ return {create,act,correct,attach,tool,node,say};
+}
+
+export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode}){
+ const s=SPEC.screens[page];
+ const data=useAdminData([page]);
+ const router=useRouter();
+ const {lang}=data,t=TEXT[lang];
+ const read=data.reads[page]??{phase:"loading" as const,raws:[]};
+ const rows=data.rows[page]??[];
+ const forms=useForms(page,s,role,data,read.raws);
+ const preview=usePreview(lang);
+ const binding=BINDINGS[page];
+ const why=bi(binding?.why??UNCONNECTED[page],lang);
+ const name=bi(s.n,lang);
+ const row=record?rows.find(r=>r.key===record):undefined;
+ return <Dw15 className={css.root}>
+  {record&&row?<RecordView s={s} page={page} role={role} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
+   :<ListView s={s} page={page} role={role} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+     onOpen={r=>router.push(pageHref(page,r.key))}/>}
+  {below}
+  {forms.node}{preview.node}
+  <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
+ </Dw15>;
+}
+
+function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
+ preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
+ const {lang}=data,t=TEXT[lang];
+ const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");
+ const cols=s.f.slice(0,s.show);
+ const states=useMemo(()=>[...new Set(rows.map(r=>r.st))],[rows]);
+ const active=tab&&states.includes(tab)?tab:"";
+ const term=q.trim().toLowerCase();
+ let shown=rows.filter(r=>(!active||r.st===active)&&(!term||registerText(s,r,lang).includes(term)));
+ if(sort==="name")shown=[...shown].sort((a,b)=>(a.title??"").localeCompare(b.title??""));
+ const head=[...cols.map(c=>fieldLabel(c,lang)),t.state];
+ const cell=(r:Row,f:typeof cols[number])=>r.v[f.k]||"";
+ const table=()=>({columns:head,rows:shown.map(r=>[...cols.map(c=>cell(r,c)),stateText(r.st,lang)])});
+ const exportCsv=()=>{
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(head,table().rows)],{type:"text/csv;charset=utf-8"}));a.download=page+".csv";a.click();URL.revokeObjectURL(a.href);forms.say(t.exportDone);
+ };
+ const acts=<>
+  {canCreate(s,role)&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
+  {s.tools.map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
+ </>;
+ const ready=phase==="ready";
+ return <>
+  <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
+  {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
+  {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
+  {phase!=="ready"&&phase!=="none"?<PhaseMessage phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>:
+  <div className="cx-card">
+   {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
+    {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>
+     <button key={k||"all"} type="button" aria-pressed={active===k} onClick={()=>setTab(k)}>{l}<em>{n}</em></button>)}
+   </div>}
+   <div className="cx-bar fil">
+    <label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t.search} aria-label={t.searchLabel} disabled={!ready} onChange={e=>setQ(e.target.value)}/></label>
+    <label className="fsel">{t.sort}<select value={sort} disabled={!ready} onChange={e=>setSort(e.target.value)}><option value="">{t.asListed}</option><option value="name">{t.byName}</option></select></label>
+    <span className="cx-count">{shown.length} / {rows.length}</span>
+   </div>
+   {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
+    <thead><tr>{head.map((c,i)=><th key={i} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
+    <tbody>{shown.map(r=>{
+     const list=actsFor(s,r,role);const first=list[0];
+     return <tr key={r.key} className={r.urgent?css.urgRow:undefined}>
+      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?(cell(r,c)||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
+      <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
+      <td><div>
+       <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
+       {first&&<Btn primary label={actLabel(first,lang)} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
+      </div></td></tr>;})}</tbody></table></div>
+    :<Empty text={ready?t.nothing:phase==="none"?t.notConnectedList:t.loading}/>}
+  </div>}
+  <div className="listtools">
+   <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
+   <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:name,table:table(),landscape:head.length>5})}/>
+  </div>
+ </>;
+}
+
+function RecordView({s,page,role,row,data,forms,preview,onBack}:{s:ScreenDef;page:string;role:RoleKey;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+ const {lang}=data,t=TEXT[lang];
+ const name=bi(s.n,lang);
+ const acts=actsFor(s,row,role);
+ const title=row.title||row.v[s.f[0].k]||"—";
+ const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
+ const print=()=>preview.open({title:name+" · "+title,sections:[
+  {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
+  {heading:t.history,rows:row.log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
+ return <>
+  <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
+  <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
+   acts={<>
+    <Pill code={row.st} lang={lang}/>
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)} icon={a.icon} haspopup onClick={()=>forms.act(a,row)}/>)}
+    {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
+    <Btn label={t.print} icon="printer" haspopup onClick={print}/>
+   </>}/>
+  <Card title={t.details}><Kv rows={details} missing="—"/></Card>
+  <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row)}/>}>
+   {row.files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>{row.files.map(f=><tr key={f}><td><div>{f}</div></td></tr>)}</tbody></table></div>:<Empty text={t.noFile}/>}
+  </Card>
+  <Card title={t.history}><Timeline lines={row.log} empty={t.nothingRecorded}/></Card>
+ </>;
+}
