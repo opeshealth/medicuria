@@ -256,7 +256,7 @@
 @media(min-width:901px) and (max-width:1340px){.dw-4 #gate{grid-template-columns:minmax(0,1fr) 380px!important;gap:24px!important;padding:40px 32px!important}.dw-4 #gate .gform{padding:28px 24px 22px!important}.dw-4 #gate .ganat{right:-8px;top:64px;bottom:64px;gap:2px}.dw-4 #gate .gbody{height:100%}.dw-4 #gate .gvit{width:96px;gap:10px}.dw-4 #gate .gvit b{font-size:19px}.dw-4 #gate .gbrand h1{font-size:clamp(34px,3.8vw,50px)}.dw-4 #gate .gbrand p{font-size:14px;max-width:220px}}
 @media(max-width:900px){.dw-4 #gate .ganat{position:static;height:340px;justify-content:center;gap:14px}.dw-4 #gate .gvit{width:104px;gap:8px}.dw-4 #gate .gvit b{font-size:19px}}
 
-@page{.dw-4 size:${PV.paper==="80mm"?"80mm auto":PV.paper};.dw-4 margin:${PV.paper==="80mm"?"3mm":"10mm"}}
+
 
 .dw-4 [data-wf]{display:none!important}
 .dw-4 #cx-statebar{position:fixed;left:8px;bottom:56px;z-index:60;background:#fff;border:2px dashed var(--warning);border-radius:var(--radius-card);padding:6px 8px;font:600 12px Inter,sans-serif;color:var(--warning);display:flex;gap:6px;align-items:center;margin:0}.dw-4 #cx-statebar select{font:600 12px Inter,sans-serif;min-height:30px;max-width:92px}

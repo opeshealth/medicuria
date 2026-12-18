@@ -342,7 +342,7 @@
 @media print{.dw-7.nt-printing>*:not(#nt-root){display:none!important}.dw-7.nt-printing #nt-root{position:static;overflow:visible;background:#fff}.dw-7.nt-printing .nt-noprint{display:none!important}}
 .dw-7 .nt-b{white-space:nowrap}
 
-@page{.dw-7 size:${PV.paper==="80mm"?"80mm auto":"A4"};.dw-7 margin:${PV.paper==="80mm"?"3mm":"10mm"}}
+
 /* copied from apps/web/app/globals.css and action-colors.css */
 .dw-7 .page.cx,.dw-7 .cx-homepage,.dw-7 .m-home,.dw-7 #cx-preview{color-scheme:light;
  /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */

@@ -269,7 +269,7 @@
 @media print{.dw-1.pv-printing *{visibility:hidden!important}.dw-1.pv-printing #cx-preview,.dw-1.pv-printing .pv-paper,.dw-1.pv-printing .pv-paper *{visibility:visible!important}.dw-1.pv-printing #cx-preview{position:absolute;background:none}.dw-1.pv-printing .pv-bar{display:none}.dw-1.pv-printing .pv-stage{overflow:visible;padding:0}}
 
 .dw-1 .cx-period{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}.dw-1 .cx-period label{display:flex;flex-direction:column;gap:4px;font:600 13px Inter,sans-serif;margin:0}.dw-1 .cx-period .in{min-height:40px;min-width:170px}
-@page{.dw-1 size:${PV.paper==="80mm"?"80mm auto":PV.paper};.dw-1 margin:${PV.paper==="80mm"?"3mm":"10mm"}}
+
 
 .dw-1 [data-wf]{display:none!important}
 .dw-1 #cx-statebar{position:fixed;left:8px;bottom:56px;z-index:60;background:#fff;border:2px dashed var(--warning);border-radius:var(--radius-card);padding:6px 8px;font:600 12px Inter,sans-serif;color:var(--warning);display:flex;gap:6px;align-items:center;margin:0}.dw-1 #cx-statebar select{font:600 12px Inter,sans-serif;min-height:30px;max-width:92px}
