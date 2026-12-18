@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the reception drawing (4-reception.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn reception items that have no service today. The screens show the drawn layout with a
+    "Not connected" note and never fake data. A backend model builds each path below (contract first, then handler, migration with
+    row-level security, runtime-authority grants, tests). Permission names are proposals; reuse an existing one where it fits.
+    Commands are idempotent by commandId and write their audit record in the same transaction. Read endpoints list only what the
+    caller's role and facility may see. Last checked on 18 December 2026.
+servers:
+  - url: /api/v1
+paths:
+  /operations/arrivals/{arrivalId}/emergency-alert:
+    post:
+      operationId: alertEmergencyNurse
+      summary: Alert the emergency nurse (drawn My work > "Alert emergency nurse")
+      description: >-
+        Registers an emergency visit before anyone can examine the patient: sends a critical notification (M37) to the emergency nurse on
+        duty and puts the arrival at the head of the triage queue marked EMERGENCY. Registration and payment follow afterwards.
+      x-permission: reception_arrival:alert_emergency
+      x-audit-event: ARRIVAL_EMERGENCY_ALERTED
+      parameters:
+        - {name: arrivalId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId]
+              properties:
+                commandId: {type: string, format: uuid}
+                note: {type: string, maxLength: 300}
+      responses:
+        "201": {description: Alert sent; body names who was notified}
+        "409": {description: Arrival already seen or removed}
+  /operations/queue/entries/{entryId}/gone-in:
+    post:
+      operationId: markQueueEntrySeen
+      summary: "Gone in": the called person went in to the doctor (drawn Arrivals and Today's queue, called row)
+      description: Moves a CALLED queue entry to SEEN with the time. The consultation service remains the owner of the entry; this is its reception-side confirmation.
+      x-permission: reception_queue:mark_seen
+      x-audit-event: QUEUE_ENTRY_SEEN
+      parameters:
+        - {name: entryId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [commandId, expectedRevision], properties: {commandId: {type: string, format: uuid}, expectedRevision: {type: integer}}}}}
+      responses:
+        "200": {description: Seen}
+        "409": {description: Entry not in CALLED, or stale revision}
+  /operations/arrivals/summary:
+    get:
+      operationId: arrivalsSummary
+      summary: Arrivals per day (drawn My work > "Arrivals, last 7 days"; Reports > Arrivals)
+      x-permission: reception_arrival:read
+      parameters:
+        - {name: days, in: query, schema: {type: integer, minimum: 1, maximum: 31, default: 7}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {days: {type: array, items: {type: object, properties: {date: {type: string, format: date}, arrivals: {type: integer}, seen: {type: integer}, removed: {type: integer}}}}}}}}}
+  /scheduling/appointments/summary:
+    get:
+      operationId: bookingsByService
+      summary: Bookings by service (drawn Appointments and Reports > Appointments)
+      x-permission: scheduling_appointment:read
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {services: {type: array, items: {type: object, properties: {service: {type: string}, booked: {type: integer}, arrived: {type: integer}, missed: {type: integer}, cancelled: {type: integer}}}}}}}}}
+  /registry/patients/summary:
+    get:
+      operationId: recordsSummary
+      summary: Records by state, by sex and by Health ID link (drawn Patients > "Records by state", "Records by sex"; Reports > Registration)
+      description: Counts only; no patient is named. Sex values are female and male, plus a count of "not recorded" (never an option in a list).
+      x-permission: registry_patient:read_summary
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {byState: {type: object, additionalProperties: {type: integer}}, bySex: {type: object, properties: {female: {type: integer}, male: {type: integer}, notRecorded: {type: integer}}}, healthIdLinked: {type: integer}, healthIdNotLinked: {type: integer}}}}}}
+  /registry/patients/search:
+    get:
+      operationId: searchPatientsByPhoneOrRecordNumber
+      summary: Search by phone number or record number (drawn Patients and Confirm identity search)
+      description: >-
+        Today the register is searched by name only. Phone and record number are exact-match, normalised (digits only for phone), return
+        at most 20 candidates, and every search is audited because it is a lookup by a personal identifier.
+      x-permission: registry_patient:search
+      x-audit-event: PATIENT_SEARCHED_BY_IDENTIFIER
+      parameters:
+        - {name: phone, in: query, schema: {type: string}}
+        - {name: recordNumber, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, maxItems: 20, items: {type: object, properties: {patientId: {type: string, format: uuid}, name: {type: string}, born: {type: string}, phone: {type: string}}}}}}}}}
+  /operations/documents/print-log:
+    get:
+      operationId: listPrintedDocuments
+      summary: Documents printed today (drawn Patient documents > "Documents printed today"; Reports)
+      x-permission: print_log:read
+      parameters:
+        - {name: date, in: query, schema: {type: string, format: date}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {documentType: {type: string}, printedAt: {type: string, format: date-time}, printedBy: {type: string, format: uuid}, paper: {type: string, enum: [A4, A5, 80mm]}, language: {type: string, enum: [FR, EN, FR_EN]}}}}}}}}}
+    post:
+      operationId: recordPrintedDocument
+      summary: Record that a document was printed (called by the print preview's Print button)
+      x-permission: print_log:write
+      x-audit-event: DOCUMENT_PRINTED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [commandId, documentType, paper, language], properties: {commandId: {type: string, format: uuid}, documentType: {type: string}, subjectId: {type: string, format: uuid}, paper: {type: string, enum: [A4, A5, 80mm]}, language: {type: string, enum: [FR, EN, FR_EN]}}}}}
+      responses:
+        "201": {description: Recorded}
+  /operations/documents/{documentType}/print:
+    get:
+      operationId: printPlatformDocument_paperLanguageExport
+      summary: ADDITION to the platform print pages for the drawn preview bar (Paper, Language, Export)
+      description: >-
+        The print pages (patient card, registration form, appointment slip, tickets, posters, door cards, lists) take query parameters
+        paper=A4|A5|80mm and lang=fr|en|both, and format=html|csv. Today the page follows the hospital's print language and has no export,
+        so the preview shows Language and Export disabled with the reason.
+      x-permission: same as the document's existing print page
+      parameters:
+        - {name: documentType, in: path, required: true, schema: {type: string}}
+        - {name: paper, in: query, schema: {type: string, enum: [A4, A5, 80mm]}}
+        - {name: lang, in: query, schema: {type: string, enum: [fr, en, both]}}
+        - {name: format, in: query, schema: {type: string, enum: [html, csv], default: html}}
+      responses:
+        "200": {description: The document in the asked paper, language and format}
+  /operations/roster/team-today/summary:
+    get:
+      operationId: teamTodayByJob
+      summary: Team today by job (drawn Team & roster chart "Team today / by job")
+      description: Counts of staff on duty at the caller's desk area by job title, from the published roster (M24). Names are not returned.
+      x-permission: roster:read_summary
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {jobs: {type: array, items: {type: object, properties: {job: {type: string}, onDuty: {type: integer}, offDuty: {type: integer}}}}}}}}}

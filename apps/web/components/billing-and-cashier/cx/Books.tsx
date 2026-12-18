@@ -13,7 +13,7 @@ import {journalItems,toJournalEntry,netOnAccount} from "../../../lib/billing-and
 import type {JournalEntry} from "../../../lib/billing-and-cashier/journal";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {proposeForm} from "./Setup";
-import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,c,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
@@ -23,7 +23,6 @@ import {useW} from "./words";
 
 const sumBy=<T,>(rows:T[],key:(r:T)=>string,val:(r:T)=>number)=>Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=key(r);m[k]=(m[k]??0)+val(r);return m;},{})).sort((a,b)=>b[1]-a[1]);
 const day=(iso:unknown)=>str(iso).slice(0,10);
-const NOT_BUILT="Not available yet: the server part is not built";
 
 /* ------------------------------------------------------------------ Ledger */
 const LEDGER_TABS=["General ledger","Trial balance","Journals","Chart of accounts","Patients, insurers, suppliers","Cash & transfers","Months","Statements"] as const;
@@ -32,15 +31,20 @@ const JOURNALS=["OD","AC","BQ","CA","PA","VT","AN"];
 export function Ledger(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const opt=useOptionLabel();const toast=useToast();const pr=usePrint();
  const [tab,setTab]=useState<LTab>("General ledger");const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);
+ const [subKind,setSubKind]=useState("PATIENTS");
  const [from,setFrom]=useState("");const [to,setTo]=useState("");const [acc,setAcc]=useState("");const [cls,setCls]=useState("All");const [jr,setJr]=useState("All");const [sel,setSel]=useState<string|null>(null);
  const coa=useGet<R[]>("config/ledger-accounts",undefined,[tick]);
  const trial=useGet<R[]|{rows?:R[];currency?:string}>("ledger/trial-balance",undefined,[tick]);
  const journals=useGet<unknown>("ledger/journals",undefined,[tick]);
  const stm=useGet<R>("ledger/statements",undefined,[tick]);
- const aging=useGet<R>(tab==="Patients, insurers, suppliers"?"ledger/aging":null,undefined,[tick]);
+ 
  const accounts=listOf(coa.data).filter(a=>str(a.status)!=="RETIRED");
  const tb=(Array.isArray(trial.data)?trial.data:trial.data?.rows??[]).map(r=>({code:str(r.accountCode),name:str(r.name??r.accountName),cls:str(r.syscohadaClass)||str(r.accountCode).slice(0,1),d:numv(r.debitMinor),c:numv(r.creditMinor)}));
  const cur=str(stm.data?.currency)||(Object.keys(digits).length===1?Object.keys(digits)[0]:"");
+ const sub=useGet<{items?:R[];currency?:string}>(tab==="Patients, insurers, suppliers"?"ledger/subledger":null,{kind:subKind,currency:cur||undefined},[tab,subKind,tick]);
+ const periods=useGet<{items?:R[]}>(tab==="Months"?"ledger/periods":null,undefined,[tab,tick]);
+ const transfers=useGet<{items?:R[]}>(tab==="Cash & transfers"?"ledger/transfers":null,undefined,[tab,tick]);
+ const shiftsNow=useGet<R[]>(tab==="Cash & transfers"?"shifts":null,undefined,[tab,tick]);
  const m=(n:number)=>f.money(n,cur);const amt=(n:number)=>n?f.bare(n,cur):"";
  const inRange=(e:JournalEntry)=>(!from||day(e.postedAt)>=from)&&(!to||day(e.postedAt)<=to);
  const entries=useMemo(()=>journalItems(journals.data).map(x=>toJournalEntry(x)),[journals.data]);
@@ -58,22 +62,37 @@ export function Ledger(){
     if(lines.length<2)return w("Two lines at least");const D=lines.reduce((s,l)=>s+l.debitMinor,0),C=lines.reduce((s,l)=>s+l.creditMinor,0);
     if(D!==C)return w("Not balanced:")+" "+w("debit")+" "+f.money(D,o.cur)+", "+w("credit")+" "+f.money(C,o.cur);
     const r=await call("POST","ledger/journals",{body:{journalCode:o.jr,reference:o.ref.trim()||o.jr,postedAt:o.dt+"T12:00:00Z",label:o.why.trim(),currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
- const off=(id:string,label:string,icon:React.ReactNode,kind?:"p"):Act=>({id,label:w(label),icon,kind,disabled:w(NOT_BUILT)});
+ const opening:Act={id:"open_bal",label:w("Opening balance"),icon:<Flag aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),
+  form:{title:w("Opening balance"),ok:w("Post entry"),info:w("An opening figure is posted as a manual entry. The service refuses a system-controlled account."),
+   fields:[{k:"ref",label:w("Reference"),type:"text",optional:true},{k:"dt",label:w("Date"),type:"date"},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined},
+    {k:"jr",label:w("Journal"),type:"select",options:JOURNALS.filter(j=>j!=="AN"&&j!=="VT").map(j=>({v:j,l:j})),def:"OD"},{k:"why",label:w("Label"),type:"text",def:"Opening balance"},...lineFields],
+   run:async o=>{const dec=decimalsFor(digits,o.cur);const lines:{accountCode:string;debitMinor:number;creditMinor:number}[]=[];
+    for(const k of [1,2,3,4]){const a=o["a"+k];if(!a)continue;const d=o["d"+k]?.trim()?toMinor(o["d"+k],dec):{ok:true as const,minor:0};const cr=o["c"+k]?.trim()?toMinor(o["c"+k],dec):{ok:true as const,minor:0};
+     if(!d.ok||!cr.ok||d.minor<0||cr.minor<0||(d.minor>0)===(cr.minor>0))return w("Each line is a debit or a credit");lines.push({accountCode:a,debitMinor:d.minor,creditMinor:cr.minor});}
+    if(lines.length<2)return w("Two lines at least");const D=lines.reduce((s,l)=>s+l.debitMinor,0),C=lines.reduce((s,l)=>s+l.creditMinor,0);
+    if(D!==C)return w("Not balanced:")+" "+w("debit")+" "+f.money(D,o.cur)+", "+w("credit")+" "+f.money(C,o.cur);
+    const r=await call("POST","ledger/journals",{body:{journalCode:o.jr,reference:o.ref.trim()||o.jr,postedAt:o.dt+"T12:00:00Z",label:o.why.trim(),currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const printSt=async(view:string,title:string)=>{const e=await pr.print("print/ledger/statements",title,{view});if(e)toast.show(refusal(w,e));};
- const period=<div className={c["cx-period"]}><label>{w("From")}<input type="date" className="in" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>{w("To")}<input type="date" className="in" value={to} onChange={e=>setTo(e.target.value)}/></label></div>;
- const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className={"list-rows "+c["cx-tb"]}><caption className={c.sr}>{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
+ const exportCsv=async()=>{const r=await call<{items?:R[]}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
+  if(!r.ok){toast.show(refusal(w,r.code));return;}
+  const items=listOf(r.data?.items);if(!items.length){toast.show(w("Nothing to show."));return;}
+  const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
+  const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[x.postedAt,x.kind,x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
+ const period=<div className="cx-period"><label>{w("From")}<input type="date" className="in" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>{w("To")}<input type="date" className="in" value={to} onChange={e=>setTo(e.target.value)}/></label></div>;
+ const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className="list-rows cx-tb"><caption className="sr">{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j} data-l={w(head[j])}>{x}</td>)}</tr>)}</tbody></table>;
  let body:React.ReactNode=null;
  if(tab==="General ledger"){const a=acc||str(accounts[0]?.code);let run=0;
   const moves=entries.filter(e=>inRange(e)&&e.lines.some(l=>l.accountCode===a)).sort((x,y)=>day(x.postedAt).localeCompare(day(y.postedAt)));
   const before=entries.filter(e=>from&&day(e.postedAt)<from).reduce((s,e)=>s+netOnAccount(e,a),0);run=before;
-  body=<Card><div className={c["cx-period"]}><label>{w("Account")}<select className="in" value={a} onChange={e=>setAcc(e.target.value)}>{accOpts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select></label></div>{period}
+  body=<Card><div className="cx-period"><label>{w("Account")}<select className="in" value={a} onChange={e=>setAcc(e.target.value)}>{accOpts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select></label></div>{period}
    {grid(["Date","Entry","Journal","Label","Debit","Credit","Balance"],[["",<b key="b">{w("Brought forward")}</b>,"","","","",m(before)],...moves.map(e=>{const d=e.lines.filter(l=>l.accountCode===a).reduce((s,l)=>s+l.debitMinor,0),cr=e.lines.filter(l=>l.accountCode===a).reduce((s,l)=>s+l.creditMinor,0);run+=d-cr;
     return [day(e.postedAt),e.entryNumber||e.entryId.slice(0,8),e.journalCode,e.label,amt(d),amt(cr),m(run)];})],w("General ledger"))}
    <Line a={w("Closing balance")} b={m(run)} t/><Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void printSt("gl",w("General ledger"))}/></Row></Card>;}
  else if(tab==="Trial balance"){const rows=tb.filter(r=>cls==="All"||r.cls===cls);const S=(k:(r:typeof tb[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   const cd=S(r=>Math.max(0,r.d-r.c)),cc=S(r=>Math.max(0,r.c-r.d));
-  body=<Card>{period}<div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Trial balance")}>{["All","1","4","5","6","7"].map(k=><button key={k} type="button" aria-pressed={cls===k} onClick={()=>setCls(k)}>{k==="All"?w("All classes"):w("Class")+" "+k}</button>)}</div>
+  body=<Card>{period}<div className="cx-chips bare" role="group" aria-label={w("Trial balance")}>{["All","1","4","5","6","7"].map(k=><button key={k} type="button" aria-pressed={cls===k} onClick={()=>setCls(k)}>{k==="All"?w("All classes"):w("Class")+" "+k}</button>)}</div>
    {grid(["Account","Opening debit","Opening credit","Debit","Credit","Closing debit","Closing credit"],[...rows.map(r=>[r.code+" "+r.name,"","",amt(r.d),amt(r.c),amt(Math.max(0,r.d-r.c)),amt(Math.max(0,r.c-r.d))]),
     [<b key="t">{w("Total")}</b>,"","",m(S(r=>r.d)),m(S(r=>r.c)),m(cd),m(cc)]],w("Trial balance"))}
    {cls==="All"&&tb.length>0&&<Note tone={cd===cc?"ok":"urg"}>{cd===cc?w("Balanced"):w("Not balanced: difference")+" "+m(Math.abs(cd-cc))}</Note>}
@@ -81,12 +100,12 @@ export function Ledger(){
  else if(tab==="Journals"){const rows=entries.filter(e=>(jr==="All"||e.journalCode===jr)&&inRange(e)).reverse();
   const cols:Col<JournalEntry>[]=[{t:w("Entry"),f:e=><><b>{e.entryNumber||e.entryId.slice(0,8)}</b><small>{day(e.postedAt)}</small></>,sort:e=>day(e.postedAt)},{t:w("Journal"),f:e=>e.journalCode},{t:w("Label"),f:e=>e.label},
    {t:w("Amount"),num:true,f:e=>m(e.lines.reduce((s,l)=>s+l.debitMinor,0)),sort:e=>e.lines.reduce((s,l)=>s+l.debitMinor,0)},{t:w("By"),f:e=>str(e.postedByName??e.createdByName)||"—"}];
-  body=<><Card>{period}<div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Journals")}>{["All",...JOURNALS].map(k=><button key={k} type="button" aria-pressed={jr===k} onClick={()=>setJr(k)}>{k==="All"?w("All"):k}</button>)}</div>
-   <Actions items={[entry,off("open_bal","Opening balance",<Flag aria-hidden="true"/>)]} open={open} setOpen={setOpen} onDone={done}/></Card>
+  body=<><Card>{period}<div className="cx-chips bare" role="group" aria-label={w("Journals")}>{["All",...JOURNALS].map(k=><button key={k} type="button" aria-pressed={jr===k} onClick={()=>setJr(k)}>{k==="All"?w("All"):k}</button>)}</div>
+   <Actions items={[entry,opening]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Journals")} rows={rows} cols={cols} rowKey={e=>e.entryId} search={e=>e.entryNumber+" "+e.label+" "+e.lines.map(l=>l.accountCode).join(" ")} empty={w("No entry")} sel={sel} onSel={setSel}
-    panel={e=><><h2>{e.entryNumber||e.entryId.slice(0,8)}</h2><KV rows={[[w("Date"),day(e.postedAt)],[w("Journal"),e.journalCode],[w("Label"),e.label],[w("Reference"),e.reference||"—"]]}/>
+    panel={e=>{const rev:Act={id:"rev",label:w("Reverse entry"),icon:<Undo2 aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),form:{title:w("Reverse this entry"),ok:w("Reverse entry"),info:w("A mirror entry is posted today. The original never changes."),fields:[{k:"why",label:w("Reason"),type:"area"}],run:async o=>{const r=await call("POST","ledger/journals/"+e.entryId+"/reverse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};return <><h2>{e.entryNumber||e.entryId.slice(0,8)}</h2><KV rows={[[w("Date"),day(e.postedAt)],[w("Journal"),e.journalCode],[w("Label"),e.label],[w("Reference"),e.reference||"—"]]}/>
      {grid(["Account","Debit","Credit"],e.lines.map(l=>[l.accountCode+" "+(accounts.find(a=>str(a.code)===l.accountCode)?.name??""),amt(l.debitMinor),amt(l.creditMinor)]),e.entryNumber)}
-     <Actions items={[off("rev","Reverse",<Undo2 aria-hidden="true"/>)]} open={null} setOpen={()=>{}} onDone={done}/></>}/></>;}
+     <Actions items={[rev]} open={open} setOpen={setOpen} onDone={done}/></>;}}/></>;}
  else if(tab==="Chart of accounts"){
   const newAcc:Act={id:"newacc",label:w("New account"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
    form:proposeForm("ledger-accounts",lang,w,opt,done,w("New account"))};
@@ -94,19 +113,49 @@ export function Ledger(){
    {t:w("Normal side"),f:a=>w(/ASSET|EXPENSE/.test(str(a.accountType??a.account_type))?"Debit":"Credit")},{t:w("State"),f:a=><Badge s={stateWord(a.status)}/>}];
   body=<><Card><Actions items={[newAcc]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Chart of accounts")} rows={accounts} cols={cols} per={30} rowKey={a=>str(a.code)} search={a=>str(a.code)+" "+str(a.name)} chips={["1","4","5","6","7"].map(k=>({key:"Class "+k,label:w("Class")+" "+k}))} chipOf={a=>["Class "+str(a.code).slice(0,1)]}/></>;}
- else if(tab==="Patients, insurers, suppliers"){const rows=listOf(aging.data?.rows??aging.data?.items);
-  body=<Card><div className={c["cx-chips"]+" "+c.bare} role="group" aria-label={w("Patients, insurers, suppliers")}><button type="button" aria-pressed="true">{w("Patients")}</button>
-   <Btn label={w("Insurers")} disabled reason={w(NOT_BUILT)}/><Btn label={w("Suppliers")} disabled reason={w(NOT_BUILT)}/></div>
-   {grid(["Patient","Reference","Debit","Credit","Balance"],[...rows.map(r=>[str(r.patientName)||"—",str(r.invoiceNumber),m(numv(r.invoicedMinor)),m(numv(r.paidMinor)+numv(r.creditedMinor)),<b key="b">{m(numv(r.totalDueMinor??r.patientDueMinor))}</b>]),
-    [<b key="t">{w("Total")}</b>,"",m(rows.reduce((s,r)=>s+numv(r.invoicedMinor),0)),m(rows.reduce((s,r)=>s+numv(r.paidMinor)+numv(r.creditedMinor),0)),m(rows.reduce((s,r)=>s+numv(r.totalDueMinor??r.patientDueMinor),0))]],w("Patients, insurers, suppliers"))}
-   <Row><Btn label={w("Aged balance")} icon={<Printer aria-hidden="true"/>} disabled reason={w(NOT_BUILT)}/></Row></Card>;}
+ else if(tab==="Patients, insurers, suppliers"){const rows=listOf(sub.data?.items);const sum=(k:string)=>rows.reduce((s,r)=>s+numv(r[k]),0);
+  body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
+   {sub.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   :sub.loading&&sub.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
+   :subKind==="INSURERS"?grid(["Payer","Allocated","Settled","Outstanding","Allocations"],[...rows.map(r=>[str(r.payerRef),m(numv(r.allocatedMinor)),m(numv(r.settledMinor)),<b key="b">{m(numv(r.outstandingMinor))}</b>,str(r.allocations)]),
+    [<b key="t">{w("Total")}</b>,m(sum("allocatedMinor")),m(sum("settledMinor")),m(sum("outstandingMinor")),""]],w("Insurers"))
+   :subKind==="SUPPLIERS"?grid(["Supplier","Approved, unpaid","Paid","Draft","Bills"],[...rows.map(r=>[str(r.vendorName),m(numv(r.unpaidMinor)),m(numv(r.paidMinor)),m(numv(r.draftMinor)),str(r.bills)]),
+    [<b key="t">{w("Total")}</b>,m(sum("unpaidMinor")),m(sum("paidMinor")),m(sum("draftMinor")),""]],w("Suppliers"))
+   :grid(["Patient","Reference","Invoiced","Paid","Credited and allocated","Balance"],[...rows.map(r=>[str(r.patientName)||"—",str(r.patientRef),m(numv(r.invoicedMinor)),m(numv(r.paidMinor)),m(numv(r.creditedMinor)),<b key="b">{m(numv(r.balanceMinor))}</b>]),
+    [<b key="t">{w("Total")}</b>,"",m(sum("invoicedMinor")),m(sum("paidMinor")),m(sum("creditedMinor")),m(sum("balanceMinor"))]],w("Patients"))}
+   <Row><Btn label={w("Aged balance")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void pr.print("print/aged-balances",w("Aged balance"),{currency:cur||undefined}).then(e=>{if(e)toast.show(refusal(w,e));})}/></Row></Card>;}
  else if(tab==="Cash & transfers"){const t=(stm.data?.treasury??{}) as R;
+  const trs=listOf(transfers.data?.items);const shs=listOf(shiftsNow.data);
+  const move:Act={id:"transfer",label:w("Move money"),icon:<ArrowLeftRight aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
+   form:{title:w("Move money"),ok:w("Record"),info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
+    fields:[{k:"kind",label:w("Kind"),type:"select",options:[{v:"BANK_DEPOSIT",l:w("Deposit to bank")},{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")}],def:"INTERNAL_TRANSFER"},
+     {k:"from",label:w("From account"),type:"select",options:accOpts},{k:"to",label:w("To account"),type:"select",options:accOpts},
+     {k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:cur||(Object.keys(digits).length===1?Object.keys(digits)[0]:undefined)},
+     {k:"amt",label:w("Amount"),type:"money"},{k:"ref",label:w("Reference"),type:"text"}],
+    run:async o=>{const mm=toMinor(o.amt,decimalsFor(digits,o.cur));if(!mm.ok||mm.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
+     const r=await call("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+  const printAct=(aid:string,label:string,icon:React.ReactNode,path:(o:Record<string,string>)=>string,title:string,fields:{k:string;label:string;type:"select"|"datetime";options?:{v:string;l:string}[]}[]):Act=>({id:aid,label:w(label),icon,
+   form:{title:w(title),ok:w("Preview and print"),icon:<Printer aria-hidden="true"/>,fields,run:async o=>{if(o.a&&o.b&&Date.parse(o.b)<=Date.parse(o.a))return w("The end is before the start");
+    const e=await pr.print(path(o),w(title),o.a?{from:new Date(o.a).toISOString(),until:new Date(o.b).toISOString()}:{});return e?refusal(w,e):"";}}});
+  const shiftOpts=shs.map(x=>({v:str(x.shiftId),l:str(x.shiftId).slice(0,8).toUpperCase()+" · "+w(stateWord(x.status))}));
+  const cashbook=printAct("cashbook","Cash book",<BookOpen aria-hidden="true"/>,()=>"print/cash-book","Cash book",[{k:"a",label:w("From"),type:"datetime"},{k:"b",label:w("Until"),type:"datetime"}]);
+  const countSheet=printAct("countsheet","Count sheet",<Calculator aria-hidden="true"/>,o=>"print/billetage/"+o.s,"Count sheet",[{k:"s",label:w("Shift"),type:"select",options:shiftOpts}]);
+  const depSlip=printAct("depslip","Deposit slip",<Landmark aria-hidden="true"/>,o=>"print/deposit-slips/"+o.s,"Deposit slip",[{k:"s",label:w("Shift"),type:"select",options:shiftOpts}]);
+  const petty=printAct("petty","Petty cash voucher",<FileText aria-hidden="true"/>,o=>"print/petty-cash-vouchers/"+o.t,"Petty cash voucher",[{k:"t",label:w("Transfer"),type:"select",options:trs.filter(x=>str(x.kind)==="PETTY_CASH").map(x=>({v:str(x.transferId),l:str(x.reference)+" · "+f.money(x.amountMinor,x.currency)}))}]);
   body=<><Kpis items={[{t:w("Cash"),v:stm.failure?"—":m(numv(t.cashOnHandMinor)),icon:<Banknote/>},{t:w("Bank"),v:stm.failure?"—":m(numv(t.bankMinor)),icon:<Building2/>},{t:w("Mobile money"),v:stm.failure?"—":m(numv(t.mobileMoneyMinor)),icon:<Smartphone/>}]}/>
-   <Card><Actions items={[off("transfer","Move money",<ArrowLeftRight aria-hidden="true"/>,"p")]} open={null} setOpen={()=>{}} onDone={done}/>
-    <Row>{[["Cash book",<BookOpen key="i" aria-hidden="true"/>],["Count sheet",<Calculator key="i" aria-hidden="true"/>],["Deposit slip",<Landmark key="i" aria-hidden="true"/>],["Petty cash voucher",<FileText key="i" aria-hidden="true"/>]].map(([l,i])=>
-     <Btn key={l as string} label={w(l as string)} icon={i} disabled reason={w(NOT_BUILT)}/>)}</Row></Card></>;}
- else if(tab==="Months")body=<Card><p style={{color:"var(--muted)"}}>{w("Not available yet: the books keep no month state.")}</p><Actions items={[off("lock","Lock a month",<Lock aria-hidden="true"/>,"p")]} open={null} setOpen={()=>{}} onDone={done}/>
-  <Note>{w("Year-end closing and the tax return file (DSF) are not built.")}</Note></Card>;
+   <Card><Actions items={[move,cashbook,countSheet,depSlip,petty]} open={open} setOpen={setOpen} onDone={done}/></Card></>;}
+ else if(tab==="Months"){const rows=listOf(periods.data?.items);
+  const lock:Act={id:"lock",label:w("Lock a month"),icon:<Lock aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not post to the books."),
+   form:{title:w("Lock a month"),ok:w("Lock month"),info:w("For good: entries dated in a locked month are refused from now on."),
+    fields:[{k:"per",label:w("Month (YYYY-MM)"),type:"text"},{k:"n",label:w("Note"),type:"area",optional:true}],
+    run:async o=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.per.trim()))return w("Fill in:")+" "+w("Month (YYYY-MM)");
+     const r=await call("POST","ledger/periods",{body:{period:o.per.trim(),note:o.n.trim()||undefined}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+  body=<Card>{periods.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   :periods.loading&&periods.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
+   :rows.length?grid(["Month","Locked by","Locked at","Note"],rows.map(r=>[str(r.period),str(r.lockedBy),f.day(r.lockedAt)+" "+f.time(r.lockedAt),str(r.note)||"—"]),w("Months"))
+   :<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}
+  <Actions items={[lock]} open={open} setOpen={setOpen} onDone={done}/>
+  <Note>{w("Year-end closing and the tax return file (DSF) are not built.")}</Note></Card>;}
  else{const is=(stm.data?.incomeStatement??{}) as R,bs=(stm.data?.balanceSheet??{}) as R;const lines=(l:unknown)=>listOf(l).map(r=><Line key={str(r.code)+str(r.name)} a={str(r.code)+" "+str(r.name)} b={m(numv(r.amountMinor))}/>);
   body=<>{period}<Grid2><Card title={w("Bilan · Balance sheet")}><h3>{w("Assets")}</h3>{lines(bs.assets)}<Line a={w("Total assets")} b={m(numv(bs.totalActifMinor))} t/>
     <h3>{w("Equity and debts")}</h3>{lines(bs.liabilitiesAndEquity)}<Line a={w("Total equity and debts")} b={m(numv(bs.totalPassifMinor))} t/>
@@ -118,7 +167,7 @@ export function Ledger(){
  const bal=tb.map(r=>[r.code+" "+r.name,Math.abs(r.d-r.c)] as [string,number]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
  const held=tb.filter(r=>r.cls==="5").map(r=>[r.name||r.code,r.d-r.c] as [string,number]).filter(x=>x[1]>0);
  return <Page>
-  <Head icon={<BookOpen aria-hidden="true"/>} title={w("Ledger")} sub={w("SYSCOHADA books. Entries are never edited: a mistake is reversed.")}><Btn label={w("Export")} icon={<Download aria-hidden="true"/>} disabled reason={w(NOT_BUILT)}/></Head>
+  <Head icon={<BookOpen aria-hidden="true"/>} title={w("Ledger")} sub={w("SYSCOHADA books. Entries are never edited: a mistake is reversed.")}><Btn label={w("Export")} icon={<Download aria-hidden="true"/>} onClick={()=>void exportCsv()}/></Head>
   <Tabs label={w("Ledger")} items={LEDGER_TABS.map(k=>({key:k,label:w(k)}))} value={tab} onChange={k=>{setTab(k);setOpen(null);setSel(null);}}/>
   {(trial.failure||journals.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {body}
@@ -187,7 +236,7 @@ export function BankReconciliation(){
  const start:Act={id:"newrec",label:w("New"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not reconcile the bank."),
   form:{title:w("Start a reconciliation"),ok:w("Close reconciliation"),info:w("A difference needs a written explanation. Once closed it cannot change."),
    onChange:(k,v)=>{if(k==="a")setAcct(v);},
-   live:v=><p className={c["cx-big"]} aria-live="polite">{w("Ticked as cleared:")} {f.money(ents.filter((_,i)=>v["l"+i]==="true").reduce((s,x)=>s+x.net,0),cur)}</p>,
+   live:v=><p className="cx-big" aria-live="polite">{w("Ticked as cleared:")} {f.money(ents.filter((_,i)=>v["l"+i]==="true").reduce((s,x)=>s+x.net,0),cur)}</p>,
    fields:[{k:"a",label:w("Account"),type:"select",options:accts.map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}))},{k:"s",label:w("Statement ending balance"),type:"money"},
     {k:"n",label:w("Explanation of any difference"),type:"area",optional:true},{k:"per",label:w("Period label"),type:"text"},
     ...ents.slice(0,40).map((x,i)=>({k:"l"+i,label:w("Cleared:")+" "+(x.e.entryNumber||x.e.entryId.slice(0,8))+" · "+x.e.label+" · "+f.money(x.net,cur),type:"check" as const,optional:true}))],

@@ -2,7 +2,7 @@
 // every drawn word in French, money only added (POST), nobody deciding their own request, and the drawn page as the only UI on its route.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
+import {existsSync,readFileSync,readdirSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -18,12 +18,17 @@ test("every drawn word has its French",()=>{
  for(const f of pages)for(const m of read(f).matchAll(/\bw\("((?:[^"\\]|\\.)*)"\)/g))if(!fr.has(m[1]))missing.push(f+": "+m[1]);
  assert.deepEqual(missing,[]);
 });
-test("the copied drawing CSS is the only styling of the drawn pages",()=>{
+test("the drawing's own sheet (through Dw1) is the only styling of the drawn pages; the app adds only its overrides",()=>{
  for(const f of pages){const s=read(f);
   assert.doesNotMatch(s,/drawn\.module\.css|DrawnKit|styles\.\w+/,f+" uses old styling");
   if(f!=="Kit.tsx")assert.doesNotMatch(s,/style=\{\{(?!color:"var\(--muted\)")/,f+" has inline styling beyond the drawn muted text (chart sizes in Kit.tsx are data)");}
- const css=read("cx.module.css");
- for(const sel of [".cx-head",".cx-kpi",".cx-chips",".cx-panel",".cx-preview",".pv-bar"])assert.ok(css.includes(sel),sel);
+ const kit=read("Kit.tsx");
+ assert.match(kit,/import \{Dw1\} from "\.\.\/\.\.\/drawn\/Dw1";/);assert.match(kit,/<Dw1>/);
+ assert.ok(!existsSync(path.join(dir,"cx.module.css")),"the module copy of the drawing's CSS is gone");
+ const sheet=readFileSync(path.join(root,"apps/web/styles/drawn/1-cashier-billing-finance.css"),"utf8");
+ for(const sel of [".dw-1 .cx-head",".dw-1 .cx-kpi",".dw-1 .cx-chips",".dw-1 .cx-panel","#cx-preview .pv-bar"])assert.ok(sheet.includes(sel),sel);
+ const css=read("cx-overrides.css");
+ for(const sel of [".dw-1 .cx-chips button",".dw-1 #cx-preview",".dw-1 .mcv-bar"])assert.ok(css.includes(sel),sel);
  assert.doesNotMatch(css,/box-shadow:(?!none)/,"flat: no shadows");
 });
 test("money is only added: payments, refunds, shifts and decisions are POSTs; nothing edits or deletes",()=>{
@@ -50,6 +55,6 @@ test("the drawn page is the only UI on its route for the drawn jobs; the old Pri
 });
 test("a drawn control without a backend stays drawn, disabled, with its reason for screen readers",()=>{
  const kit=read("Kit.tsx");assert.match(kit,/aria-describedby/);
- assert.match(read("CashierDesk.tsx"),/Not available yet: the billing service takes a discount request on one charge only/);
- assert.match(read("MyShift.tsx"),/Not available yet: the billing service does not record a deposit to the bank\./);
+ assert.match(read("CashierDesk.tsx"),/discount-requests/,"whole-bill discount is wired to the billing service");
+ assert.match(read("MyShift.tsx"),/BANK_DEPOSIT/,"deposit to bank is wired to the ledger transfers");
 });

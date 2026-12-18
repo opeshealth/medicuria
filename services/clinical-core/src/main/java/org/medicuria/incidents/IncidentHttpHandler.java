@@ -120,10 +120,10 @@ public final class IncidentHttpHandler implements HttpHandler {
      send(x,res.replayed()?200:201,ok(m),rid);return;
     }
     if(read){send(x,200,ok(svc.list(a,scope,limit)),rid);return;}
-    allow(body,Set.of("commandId","category","severity","description"),Set.of("immediateAction","place","unitId","encounterId","patientId","patientRef","occurredAt","witness","hideReporter"));
+    allow(body,Set.of("commandId","category","severity","description"),Set.of("immediateAction","place","unitId","encounterId","patientId","patientRef","occurredAt","witness","hideReporter","whyItHappened"));
     Instant occurred=null;
     if(body.get("occurredAt")!=null){try{occurred=Instant.parse(text(body,"occurredAt"));}catch(RuntimeException e){throw new IllegalArgumentException("occurredAt");}}
-    var res=svc.report(a,uuid(body.get("commandId")),new IncidentJdbc.ReportInput(text(body,"category"),text(body,"severity"),text(body,"description"),optText(body,"immediateAction"),optText(body,"place"),optUuid(body,"unitId"),optUuid(body,"encounterId"),optUuid(body,"patientId"),optText(body,"patientRef"),occurred,optText(body,"witness"),optBool(body,"hideReporter")),now);
+    var res=svc.report(a,uuid(body.get("commandId")),new IncidentJdbc.ReportInput(text(body,"category"),text(body,"severity"),text(body,"description"),optText(body,"immediateAction"),optText(body,"place"),optUuid(body,"unitId"),optUuid(body,"encounterId"),optUuid(body,"patientId"),optText(body,"patientRef"),occurred,optText(body,"witness"),optBool(body,"hideReporter"),optText(body,"whyItHappened")),now);
     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
     send(x,res.replayed()?200:201,ok(m),rid);
    }catch(Refused rf){

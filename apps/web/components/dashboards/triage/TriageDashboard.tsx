@@ -1,6 +1,8 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
 import {CriticalAlert,CriticalAlerts,Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -149,9 +151,20 @@ function WaitCell({arrivedAt,now,lang}:{arrivedAt:string;now:Date;lang:Lang}){
  return <span className={styles.waitValue} data-tone={tone}>{durationText(mins,lang)}</span>;
 }
 
-export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
- useFacilityProfile();
+/** The triage nurse's My work is the drawn emergency home (10-emergency.html, /workforce/emergency); the older desk below stays for a session whose job is not confirmed. */
+export function TriageDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+ const router=useRouter();
+ const drawn=dashboardProfile(state.roleProfile)==="R05";
+ useEffect(()=>{if(drawn)router.replace("/workforce/emergency");},[drawn,router]);
+ if(drawn)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
+ return <TriageDesk state={state} lang={lang} workArea={workArea}/>;
+}
+
+function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
+ const fp=useFacilityProfile();
  const fr=lang==="fr";
+ // The hospital seal behind the home, cards as flat glass (drawn 17 December 2026; never on inner pages or print). No seal uploaded: the home stays plain.
+ const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const t=TRIAGE_TEXT[lang] as T;
  const home=useTriageHome(state,state.signedIn&&state.identityReady);
  const {loaded}=home;
@@ -273,7 +286,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  // Page actions, emergency intake first: RoleHome leaves out what the role menu already offers and keeps at most three.
  const ACTION_ICONS:Record<string,typeof Siren>={qIntake:Siren,qAssess:ClipboardCheck,qReassess:RotateCcw};
  const actions:HomeAction[]=[...(intake?[intake]:[]),...allowedQuick.filter(a=>a.key!=="qIntake")].map(a=>({key:a.key,href:a.key==="qIntake"?intakeHref:screenRoute(a.screen),label:t[a.key],icon:ACTION_ICONS[a.key]??MessagesSquare}));
- return <RoleHome lang={lang} role={t.title} note={<span data-triage-updated>{home.refresh.lastOk?t.asOf.replace("{t}",clockOnly(home.refresh.lastOk)):t.never}</span>} actions={actions} onRefresh={home.reload} attributes={{"data-triage-home":true}}>
+ return <div className={seal?styles.glass:undefined} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}><RoleHome lang={lang} role={t.title} note={<span data-triage-updated>{home.refresh.lastOk?t.asOf.replace("{t}",clockOnly(home.refresh.lastOk)):t.never}</span>} actions={actions} onRefresh={home.reload} attributes={{"data-triage-home":true}}>
   {!home.online&&<p className={styles.warn} role="alert" data-triage-offline><WifiOff aria-hidden="true"/>{t.offline}</p>}
   {failed.length>0&&!home.stale&&home.online&&<p className={styles.warn} role="alert" data-triage-read-failed><TriangleAlert aria-hidden="true"/>{t.readFailed.replace("{l}",failed.map(k=>t["s_"+k]).join(", "))}</p>}
   {home.stale&&<p className={styles.warn} role="alert" data-triage-stale><TriangleAlert aria-hidden="true"/>{t.stale}</p>}
@@ -384,7 +397,10 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
   <Panel id="triage-arrivals" title={fr?"Arrivées et numéros de passage":"Arrivals and queue numbers"} icon={Ticket} span={12}>
    <ArrivalDesk lang={lang} titled={false}/>
   </Panel>
- </RoleHome>;
+  <Panel id="triage-emergency-workspace" title={fr?"Espace des urgences":"Emergency workspace"} description={fr?"Patients des urgences, nouvelle arrivée, afflux massif et chiffres.":"Emergency patients, new arrival, mass casualty and figures."} icon={Siren} span={12}>
+   <Link className="button-secondary" href="/workforce/emergency" onClick={e=>workspaceNavigationIntent(e,"/workforce/emergency")}><ArrowRight aria-hidden="true"/>{fr?"Ouvrir l’espace des urgences":"Open the emergency workspace"}</Link>
+  </Panel>
+ </RoleHome></div>;
 }
 
 /** One status per row, most serious first: hold, escalation, pause, then first look and payment. Always icon + text. */

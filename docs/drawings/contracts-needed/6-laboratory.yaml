@@ -1,0 +1,139 @@
+# Contracts needed by the laboratory drawing (6-laboratory.html, 17 December 2026) that no service offers yet.
+# Written by the frontend slice S4 for a backend model to build. NOT live contracts: nothing under contracts/openapi describes these.
+# Base path (as the laboratory module M11): /api/v1/clinical/lab. Every write takes a commandId (uuid, idempotent replay), a closed JSON body,
+# and writes its audit record and outbox event in the same transaction. Scope (tenant, facility, actor) comes only from the verified bearer.
+# The web screens that wait for these: apps/web/components/lab/drawn/LabAnalyserSendout.tsx (shows a "Not connected" panel) and the Price column
+# of the Test Catalog (apps/web/components/lab/LabDrawnPages.tsx).
+drawing: 6-laboratory
+module: M11
+items:
+
+  # ---------------------------------------------------------------- Analyser results (drawn page "Analyser results")
+  - id: analyser-inbox-list
+    drawn: Analyser results, table Received · Analyser · Sample · Patient · Values · Machine note · State
+    path: /analyser-results
+    method: GET
+    query: {state: "PENDING_REVIEW | ACCEPTED | RERUN | REJECTED (optional)", limit: "integer 1..200"}
+    response:
+      items:
+        - {resultInboxId: uuid, receivedAt: date-time, analyzerCode: string, specimenId: uuid, accessionNo: string, patientId: uuid,
+           values: "array of {analyteCode, valueKind QUANTITY|TEXT, value, unit}", machineNote: "string|null", state: "PENDING_REVIEW|ACCEPTED|RERUN|REJECTED"}
+    permission: lab:read
+    audit_event: null (read)
+    note: Analyser submissions (POST /results/submissions) are server-to-server only today and are written straight to results. This list needs them held in an inbox until a technician reviews them.
+
+  - id: analyser-inbox-review
+    drawn: Drawer "AR-118 · <analyser>" buttons Accept into the result, Run again, Reject
+    path: /analyser-results/{resultInboxId}/review
+    method: POST
+    body: {commandId: uuid, decision: "ACCEPT | RERUN | REJECT", reasonCode: "string, required for RERUN and REJECT", note: "string 3..300, optional"}
+    response: {resultInboxId: uuid, state: string, resultId: "uuid, only for ACCEPT"}
+    permission: lab:analyser_review   # new capability; the reviewer may not be the person who ran the sample on that analyser when the hospital setting requires it
+    audit_event: lab.analyser_result.reviewed
+    outbox_event: lab.analyser_result.accepted | lab.analyser_result.rerun_requested | lab.analyser_result.rejected
+    rules: ACCEPT creates the Entered result through the same path as manual entry (verification by a second person still follows); a rejected or re-run value is kept, never edited.
+
+  - id: analyser-connection-log
+    drawn: Button "Connection log"
+    path: /analyzers/{analyzerId}/connection-log
+    method: GET
+    response: {items: [{at: date-time, event: "CONNECTED|DISCONNECTED|MESSAGE_RECEIVED|MESSAGE_REFUSED", detail: "string|null"}]}
+    permission: lab:read
+    audit_event: null (read)
+
+  # ---------------------------------------------------------------- Sent out tests (drawn page "Sent out tests")
+  - id: sendout-list
+    drawn: Sent out tests tabs All · To send · Sent · Result received · Reviewed; columns N° · Patient · Test · Outside laboratory · Result due · State
+    path: /send-outs
+    method: GET
+    query: {state: "TO_SEND | SENT | RESULT_RECEIVED | REVIEWED | CANCELLED (optional)"}
+    response:
+      items:
+        - {sendOutId: uuid, number: "string e.g. SO-039", patientId: uuid, testCode: string, outsideLaboratoryId: uuid, reasonCode: string,
+           resultDueOn: date, priceToldFcfa: "integer|null", state: string, courierName: "string|null", transportTemperature: "string|null", containers: "integer|null"}
+    permission: lab:read
+    audit_event: null (read)
+
+  - id: sendout-create
+    drawn: Form "New send-out"
+    path: /send-outs
+    method: POST
+    body: {commandId: uuid, patientId: uuid, testCode: string, outsideLaboratoryId: uuid, reasonCode: "NOT_DONE_ON_SITE | ANALYZER_OUT_OF_SERVICE | CONFIRMATION | DOCTOR_ASKED",
+           resultDueOn: date, priceToldFcfa: "integer >= 0, optional"}
+    response: {sendOutId: uuid, number: string}
+    permission: lab:sendout_create
+    audit_event: lab.sendout.created
+    outbox_event: lab.sendout.created
+
+  - id: sendout-dispatch
+    drawn: Form "Hand to courier"
+    path: /send-outs/{sendOutId}/dispatch
+    method: POST
+    body: {commandId: uuid, courierName: "string 2..120", transportTemperature: "REFRIGERATED_2_8 | ROOM | FROZEN", containers: "integer 1..50"}
+    permission: lab:sendout_create
+    audit_event: lab.sendout.dispatched
+
+  - id: sendout-record-result
+    drawn: Form "Record the outside result" (result as written, their report number, scan of their report)
+    path: /send-outs/{sendOutId}/result
+    method: POST
+    body: {commandId: uuid, resultText: "string 1..4000", outsideReportNumber: "string 1..80, optional", reportDocumentId: "uuid of an uploaded document, optional"}
+    permission: lab:sendout_record
+    audit_event: lab.sendout.result_recorded
+
+  - id: sendout-review-attach
+    drawn: Form "Review and attach to the record"
+    path: /send-outs/{sendOutId}/review
+    method: POST
+    body: {commandId: uuid, reportMatchesPatientAndRequest: "boolean, required", commentForDoctor: "string 1..1000, optional"}
+    permission: lab:sendout_review   # a different person from the one who recorded the result
+    audit_event: lab.sendout.reviewed
+    outbox_event: lab.sendout.result_attached
+    rules: Refuse (reason report_mismatch) when the answer is No; the result is then returned to the recorder.
+
+  - id: sendout-cancel
+    drawn: Drawer button "Cancel send-out"
+    path: /send-outs/{sendOutId}/cancel
+    method: POST
+    body: {commandId: uuid, reason: "string 3..300"}
+    permission: lab:sendout_create
+    audit_event: lab.sendout.cancelled
+
+  - id: outside-laboratories-list
+    drawn: Section "Outside laboratories" (Name · Does · Telephone)
+    path: /outside-laboratories
+    method: GET
+    response: {items: [{outsideLaboratoryId: uuid, name: string, does: "string", telephone: "string|null", status: "ACTIVE|RETIRED"}]}
+    permission: lab:read
+    audit_event: null (read)
+
+  - id: outside-laboratories-add
+    drawn: Button "Add a laboratory"
+    path: /outside-laboratories
+    method: POST
+    body: {commandId: uuid, name: "string 2..200", does: "string 2..300", telephone: "string 6..30, optional"}
+    permission: lab:config_propose   # proposed here, approved by a different person like every other laboratory setting
+    audit_event: lab.outside_laboratory.proposed
+    note: Hospital data, never shipped (the store starts empty).
+
+  # ---------------------------------------------------------------- Test Catalog price (column "Price", drawer "price from billing")
+  - id: lab-test-price-read
+    drawn: Test Catalog column Price and the drawer line "price from billing"
+    path: /test-prices
+    method: GET
+    query: {testCode: "string, repeatable, max 100"}
+    response: {items: [{testCode: string, amountMinor: integer, currency: "ISO 4217", priceListVersion: string}], unpriced: ["testCode"]}
+    permission: lab:read
+    audit_event: null (read)
+    note: The service reads the billing tariff behind the LAB_TEST service-tariff mapping server to server; the laboratory role needs no billing permission. A test with no approved tariff is listed under unpriced and the screen shows a dash.
+
+  # ---------------------------------------------------------------- Return to doctor (Samples > New requests > Accept dialog)
+  - id: order-return-to-doctor
+    drawn: Accept dialog button "Return to doctor"
+    path: /orders/{orderId}/return
+    method: POST
+    body: {commandId: uuid, reasonCode: string, note: "string 3..300, optional"}
+    permission: lab:order_accept
+    audit_event: lab.order.returned
+    outbox_event: lab.order.returned
+    note: Only while the order is REQUESTED; the doctor is told. The screen keeps the drawn button disabled with a reason until this exists.

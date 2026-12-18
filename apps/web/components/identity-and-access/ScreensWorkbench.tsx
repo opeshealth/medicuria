@@ -1,5 +1,6 @@
 "use client";
-import {Ban,Check,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
+import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
+import {DrawnList,RowButton} from "./Drawn15";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
@@ -7,7 +8,7 @@ import type {ReactNode} from "react";
 import {call,uuid,SCREENS} from "../../lib/identity-and-access/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -50,7 +51,10 @@ const T={
   bgAuditLoading:"Checking the record…",bgAuditForbidden:"Only a reviewer can read the emergency access record.",
   bgAuditError:"The record could not be read or checked. Treat it as unchecked.",bgAuditEmpty:"No emergency access has been recorded.",
   chainOk:"Record checked: complete and unchanged",chainBroken:"The record is not intact from entry ",chainLen:"entries",
-  by:"Recorded by",linkOk:"Order",hashOk:"Content",pass:"Intact",fail:"Changed"},
+  by:"Recorded by",linkOk:"Order",hashOk:"Content",pass:"Intact",fail:"Changed",
+  recover:"Reset PIN",recoverTitle:"Give a recovery code",recoverHow:"Who gives the code",recoverSupervisor:"Supervisor",recoverItDesk:"IT desk",
+  recoverReason:"Reason (5 to 300 characters)",recoverGive:"Give a code",recoverShown:"Give this code to the person. It is shown once, works once and expires at",
+  recoverNote:"The person opens Recover your account on the sign-in page, types their staff ID, this code and a new PIN or password. You cannot give a code for your own account.",close:"Close"},
  fr:{none:"Aucun enregistrement.",noMatch:"Aucun enregistrement ne correspond à cette recherche.",
   lead:{"M33-S01":"Tous les comptes du personnel de cet hôpital, avec la personne qui les a soumis et celle qui les a vérifiés.",
    "M33-S02":"Ouvrez un compte pour un membre du personnel. Une seconde personne le vérifie avant son activation.",
@@ -85,7 +89,10 @@ const T={
   bgAuditLoading:"Vérification du registre…",bgAuditForbidden:"Seul un relecteur peut lire le registre des accès d'urgence.",
   bgAuditError:"Le registre n'a pas pu être lu ni vérifié. Considérez-le comme non vérifié.",bgAuditEmpty:"Aucun accès d'urgence n'a été enregistré.",
   chainOk:"Registre vérifié : complet et inchangé",chainBroken:"Le registre n'est plus intact à partir de l'entrée ",chainLen:"entrées",
-  by:"Enregistré par",linkOk:"Ordre",hashOk:"Contenu",pass:"Intact",fail:"Modifié"}
+  by:"Enregistré par",linkOk:"Ordre",hashOk:"Contenu",pass:"Intact",fail:"Modifié",
+  recover:"Réinitialiser le PIN",recoverTitle:"Donner un code de récupération",recoverHow:"Qui donne le code",recoverSupervisor:"Responsable",recoverItDesk:"Service informatique",
+  recoverReason:"Motif (5 à 300 caractères)",recoverGive:"Donner un code",recoverShown:"Donnez ce code à la personne. Il s’affiche une seule fois, sert une fois et expire à",
+  recoverNote:"La personne ouvre « Récupérer votre compte » sur la page de connexion, saisit son identifiant, ce code et un nouveau PIN ou mot de passe. Vous ne pouvez pas donner un code pour votre propre compte.",close:"Fermer"}
 } as const;
 const s=(v:unknown)=>v==null?"":String(v);
 const PERSON_KEYS=new Set(["subject_id","submitted_by","verified_by","actor_id","actor_ref","by_ref"]);
@@ -117,6 +124,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const [ack,setAck]=useState(false);
  const [dlg,setDlg]=useState<Decision|null>(null);
  const [text,setText]=useState("");
+ const [rec,setRec]=useState<{id:string;person:string}|null>(null);
+ const [recKind,setRecKind]=useState<"SUPERVISOR"|"IT_DESK">("SUPERVISOR");
+ const [recText,setRecText]=useState("");
+ const [issued,setIssued]=useState<{code:string;expiresAt:string}|null>(null);
  const set=(k:string)=>(e:{target:{value:string}})=>setF({...f,[k]:e.target.value});
  /** Reads the lists. A quiet read (auto refresh, or after an action) keeps the rows and what the user typed on screen. */
  const refresh=useCallback(async(quiet=false)=>{
@@ -203,6 +214,33 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(ok){setDlg(null);setText("");}
  };
  const openDlg=(d:Decision)=>{setDlg(d);setText("");setFormError("");};
+ const closeRec=()=>{setRec(null);setRecText("");setIssued(null);setFormError("");};
+ /** A supervisor or the IT desk gives a one-time recovery code (drawing 22). The code is shown once and never kept here. */
+ const giveCode=async()=>{
+  if(!rec)return;
+  const reason=recText.trim();
+  if(reason.length<5||reason.length>300){setFormError(t.recoverReason);return;}
+  setBusy(true);setFormError("");
+  try{
+   const r=await call<{code:string;expiresAt:string}>("POST","accounts/"+rec.id+"/recovery-code",{body:{kind:recKind,reason},base:SCREENS});
+   if(!r.ok){setFormError(refusal(lang,r.code));return;}
+   setIssued(r.data);setRecText("");
+  }finally{setBusy(false);}
+ };
+ const recovery=<InFrontDialog open={rec!==null} onClose={closeRec} title={t.recoverTitle} description={rec?.person} size="simple" lang={lang} busy={busy}>
+  {rec&&(issued?<div className="form-stack" role="status">
+   <p>{t.recoverShown} <b>{showTime(issued.expiresAt)}</b>.</p>
+   <p style={{fontSize:"1.75rem",letterSpacing:".12em",fontVariantNumeric:"tabular-nums"}}><b>{issued.code}</b></p>
+   <p className={styles.note}>{t.recoverNote}</p>
+   <div><Button icon={Check} onClick={closeRec}>{t.close}</Button></div>
+  </div>:<form className="form-stack" noValidate aria-label={t.recoverTitle} onSubmit={e=>{e.preventDefault();void giveCode();}}>
+   <Field lang={lang} label={t.recoverHow} required><select value={recKind} onChange={e=>setRecKind(e.target.value as "SUPERVISOR"|"IT_DESK")}>
+    <option value="SUPERVISOR">{t.recoverSupervisor}</option><option value="IT_DESK">{t.recoverItDesk}</option></select></Field>
+   <Field lang={lang} label={t.recoverReason} required error={formError||undefined}><input value={recText} maxLength={300} onChange={e=>setRecText(e.target.value)}/></Field>
+   <p className={styles.note}>{t.recoverNote}</p>
+   <FormActions primary={t.recoverGive} icon={<KeyRound aria-hidden="true"/>} busy={busy} secondary={<Button icon={X} onClick={closeRec}>{t.cancel}</Button>}/>
+  </form>)}
+ </InFrontDialog>;
  const toggle=(c:string)=>setPicked(p=>p.includes(c)?p.filter(x=>x!==c):[...p,c]);
  const personOf=(r:Row)=>who(r[PERSON_OF[screen]]);
  const list=useWorklist(screen==="M33-S02"?rows.filter(r=>r.status==="PENDING_VERIFICATION"):rows,
@@ -225,7 +263,6 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <WorklistTable caption={caption} rows={data} rowKey={r=>s(r[key])} state={data.length===0?{kind:"empty",message:filtered?t.noMatch:t.none}:undefined}
    columns={[...cols.map(([k,l])=>({key:k,label:l,render:(r:Row)=>cell(k,r[k])})),...(act?[{key:"actions",label:t.actions,render:(r:Row)=><div className={styles.actions}>{act(r)}</div>}]:[])]}/>;
  const btn=(l:string,fn:()=>void,icon:LucideIcon)=><Button icon={icon} disabled={busy} onClick={fn}>{l}</Button>;
- const tabbed=(node:ReactNode)=><>{list.controls}<TabPanel idPrefix="access-status" tabKey={list.active} active>{node}</TabPanel></>;
  const dlgTitle=dlg?(dlg.kind==="session"?t.revokeTitle:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate):"";
  const closeDlg=()=>{setDlg(null);setText("");setFormError("");};
  // The note or reason is written in a dialog in front of the page that names the person, then sent.
@@ -240,8 +277,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  </InFrontDialog>;
  return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}>
   {dialog}
-  {screen==="M33-S01"&&<Panel title={t.accounts}>
-   {tabbed(table(t.accounts,[["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],list.shown,"account_id",undefined,list.filtered))}</Panel>}
+  {recovery}
+  {screen==="M33-S01"&&<DrawnList lang={lang} name={t.accounts} cols={[t.subject,t.org,t.roles,t.status,t.expires,t.actions]} stateLabel={x=>stateWord(lang,x)} emptyText={t.none}
+   rows={rows.map(r=>({key:s(r.account_id),state:s(r.status),text:[personOf(r),s(r.organization)].join(" "),
+    cells:[personOf(r),s(r.organization),cell("roles",r.roles),<StatusBadge key="s" lang={lang} code={r.status}/>,cell("expires_at",r.expires_at),
+     r.status==="ACTIVE"?<RowButton key="a" icon={KeyRound} label={t.recover} disabled={busy} onClick={()=>{setRec({id:s(r.account_id),person:personOf(r)});setIssued(null);setFormError("");}}/>:null],
+    csv:[personOf(r),s(r.organization),Array.isArray(r.roles)?(r.roles as string[]).join(", "):"",stateWord(lang,r.status),s(r.expires_at)]}))}/>}
   {screen==="M33-S02"&&<>
    <Panel title={t.pending}>
     {table(t.pending,[["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],list.shown,"account_id",
@@ -256,12 +297,14 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
      <FormError message={formError}/>
      <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></Panel></>}
   {screen==="M33-S04"&&<>
-   <Panel title={t.privileges}>
-    {tabbed(table(t.privileges,[["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],list.shown,"privilege_id",
-     r=>r.status==="PENDING"?<>{btn(t.approve,()=>void decideNow({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:true}),Check)}
-      {btn(t.reject,()=>openDlg({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:false}),X)}</>:null,list.filtered))}
-    {decision}</Panel>
-   <Panel title={t.requestPriv}>
+   <DrawnList lang={lang} name={t.privileges} cols={[t.subject,t.procedure,t.credential,t.validFrom,t.validUntil,t.status,t.note2,t.actions]} stateLabel={x=>stateWord(lang,x)} emptyText={t.none}
+     rows={rows.map(r=>({key:s(r.privilege_id),state:s(r.status),text:[personOf(r),s(r.procedure_code)].join(" "),
+      cells:[personOf(r),stateWord(lang,r.procedure_code),s(r.credential_ref),cell("valid_from",r.valid_from),cell("valid_until",r.valid_until),<StatusBadge key="s" lang={lang} code={r.status}/>,s(r.decision_note),
+       r.status==="PENDING"?<span key="a" className={styles.actions}><RowButton icon={Check} label={t.approve} disabled={busy} onClick={()=>void decideNow({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:true})}/>
+        <RowButton icon={X} label={t.reject} disabled={busy} onClick={()=>openDlg({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:false})}/></span>:null],
+      csv:[personOf(r),s(r.procedure_code),s(r.credential_ref),s(r.valid_from),s(r.valid_until),stateWord(lang,r.status),s(r.decision_note)]}))}/>
+    {decision}
+    <Panel title={t.requestPriv}>
     {options.length===0?<StateMessage kind="unavailable" message={t.noProcedures}/>:
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitPriv();}}>
      <RequiredNote lang={lang}/>
@@ -271,36 +314,27 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
       {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</FormSection>
      <FormError message={dlg?null:formError}/>
      <FormActions primary={t.requestPriv} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</Panel></>}
-  {screen==="M33-S06"&&<Panel title={t.sessions}>
-   {rows.length===0?<StateMessage kind="empty" message={t.sessionsEmpty}/>:tabbed(<WorklistTable caption={t.sessions} rows={list.shown} rowKey={r=>s(r.session_ref)}
-    state={list.shown.length===0?{kind:"empty",message:t.noMatch}:undefined} columns={[
-     {key:"actor",label:t.actor,render:r=>who(r.actor_id)},
-     {key:"authenticator",label:t.authenticator,render:r=>stateWord(lang,r.authenticator)},
-     {key:"last",label:t.lastActivity,render:r=>cell("last_activity_at",r.last_activity_at)},
-     {key:"expires",label:t.expires,render:r=>cell("expires_at",r.expires_at)},
-     {key:"status",label:t.status,render:r=>r.revoked_at?<><Badge tone="urgent">{t.revoked}</Badge>{r.revoke_reason?" "+s(r.revoke_reason):""}</>:<Badge tone={r.active?"good":undefined}>{r.active?t.active:t.ended}</Badge>},
-     {key:"actions",label:t.actions,render:r=>r.active&&!r.revoked_at?btn(t.revoke,()=>openDlg({kind:"session",id:s(r.session_ref),person:who(r.actor_id)}),Ban):null}
-    ]}/>)}
-   {decision}</Panel>}
+  {screen==="M33-S06"&&<>{rows.length===0?<StateMessage kind="empty" message={t.sessionsEmpty}/>:
+   <DrawnList lang={lang} name={t.sessions} cols={[t.actor,t.authenticator,t.lastActivity,t.expires,t.status,t.actions]} stateLabel={x=>x==="REVOKED"?t.revoked:x==="ACTIVE"?t.active:t.ended} emptyText={t.noMatch}
+    rows={rows.map(r=>({key:s(r.session_ref),state:sessionState(r),text:personOf(r),
+     cells:[personOf(r),stateWord(lang,r.authenticator),cell("last_activity_at",r.last_activity_at),cell("expires_at",r.expires_at),
+      r.revoked_at?<><Badge tone="urgent">{t.revoked}</Badge>{r.revoke_reason?" "+s(r.revoke_reason):""}</>:<Badge tone={r.active?"good":undefined}>{r.active?t.active:t.ended}</Badge>,
+      r.active&&!r.revoked_at?<RowButton key="a" icon={Ban} label={t.revoke} disabled={busy} onClick={()=>openDlg({kind:"session",id:s(r.session_ref),person:personOf(r)})}/>:null],
+     csv:[personOf(r),s(r.authenticator),s(r.last_activity_at),s(r.expires_at),sessionState(r)]}))}/>}
+   {decision}</>}
   {screen==="M33-S07"&&<>
-   <Panel title={t.bgQueue}>
-    {tabbed(<WorklistTable caption={t.bgQueue} rows={list.shown} rowKey={r=>s(r.grant_id)} state={list.shown.length===0?{kind:"empty",message:list.filtered?t.noMatch:t.none}:undefined}
-     rowTone={r=>r.overdue?"urgent":undefined} columns={[
-      {key:"actor",label:t.actor,render:r=>who(r.actor_id)},
-      {key:"perms",label:t.bgPerms,render:r=>cell("permissions",r.permissions)},
-      {key:"reason",label:t.bgReason,render:r=>s(r.reason)},
-      {key:"granted",label:t.when,render:r=>cell("granted_at",r.granted_at)},
-      {key:"expires",label:t.expires,render:r=>cell("expires_at",r.expires_at)},
-      {key:"deadline",label:t.deadline,render:r=>cell("review_deadline",r.review_deadline)},
-      {key:"flag",label:t.status,render:r=><span className={styles.actions}>{Boolean(r.overdue)&&<Badge tone="urgent">{t.overdue}</Badge>}{Boolean(r.no_review_shift_configured)&&<Badge tone="warning">{t.noShift}</Badge>}{Boolean(r.currently_active)&&<Badge tone="info">{t.activeNow}</Badge>}</span>},
-      {key:"review",label:t.reviewStatus,render:r=><StatusBadge lang={lang} code={r.review_status}/>},
-      {key:"actions",label:t.actions,render:r=><div className={styles.actions}>
-       {r.currently_active&&!r.revoked_at?btn(t.revokeBg,()=>void decideNow({kind:"bgrevoke",id:s(r.grant_id),person:who(r.actor_id)}),Ban):null}
-       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:who(r.actor_id),approve:true}),Check)}
-        {btn(t.escalate,()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:who(r.actor_id),approve:false}),ShieldAlert)}</>:null}</div>}
-     ]}/>)}
-    {decision}</Panel>
-   <Panel title={t.bgRequest}>
+   <DrawnList lang={lang} name={t.bgQueue} cols={[t.actor,t.bgPerms,t.bgReason,t.when,t.expires,t.deadline,t.status,t.reviewStatus,t.actions]} stateLabel={x=>stateWord(lang,x)} emptyText={t.none}
+     rows={rows.map(r=>({key:s(r.grant_id),state:s(r.review_status),text:[personOf(r),s(r.reason)].join(" "),
+      cells:[personOf(r),cell("permissions",r.permissions),s(r.reason),cell("granted_at",r.granted_at),cell("expires_at",r.expires_at),cell("review_deadline",r.review_deadline),
+       <span key="f" className={styles.actions}>{Boolean(r.overdue)&&<Badge tone="urgent">{t.overdue}</Badge>}{Boolean(r.no_review_shift_configured)&&<Badge tone="warning">{t.noShift}</Badge>}{Boolean(r.currently_active)&&<Badge tone="info">{t.activeNow}</Badge>}</span>,
+       <StatusBadge key="r" lang={lang} code={r.review_status}/>,
+       <span key="a" className={styles.actions}>
+        {r.currently_active&&!r.revoked_at?<RowButton icon={Ban} label={t.revokeBg} disabled={busy} onClick={()=>void decideNow({kind:"bgrevoke",id:s(r.grant_id),person:personOf(r)})}/>:null}
+        {r.review_status==="PENDING"&&!r.currently_active?<><RowButton icon={Check} label={t.accept} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:true})}/>
+         <RowButton icon={ShieldAlert} label={t.escalate} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:false})}/></>:null}</span>],
+      csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
+    {decision}
+    <Panel title={t.bgRequest}>
     {options.length===0?<StateMessage kind="unavailable" message={t.bgNoEligible}/>:
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
      <RequiredNote lang={lang}/>

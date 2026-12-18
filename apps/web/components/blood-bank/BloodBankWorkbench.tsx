@@ -22,6 +22,7 @@ import {readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/be
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
 import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./BloodBankWorkbenchPrint";
+import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
 import {type Screen} from "../../lib/blood-bank/screens";
 import {BloodPolicySettings} from "./BloodPolicySettings";
 import ui from "../lab/lab-workspace.module.css";
@@ -191,7 +192,11 @@ function screeningResults(lines:ScreenRow[]):ScreenRow[]|null{
 }
 const stateTone=(state:string):Tone|undefined=>state==="AVAILABLE"?"good":state==="QUARANTINED"||state==="RETURNED"?"warning":state==="DISCARDED"?undefined:"info";
 
+/** The drawn register of the drawing (16-blood-bank-mortuary); the working screen below stays at ?classic=1 for the steps the drawn forms cannot carry yet. */
 export function BloodBankWorkbench({screen}:{screen:Screen}){
+ return <DrawnOrClassic id={CATALOGUE_REGISTER[screen]}><ClassicBloodBankWorkbench screen={screen}/></DrawnOrClassic>;
+}
+function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=d[lang];
  // Confirmations asked while a unit is open in front of the page use that dialog's own bar (no stacked modal).
@@ -287,7 +292,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const invalid=(message:string=t.invalid)=>setFormError(message);
  const word=(map:Record<string,{en:string;fr:string}>,code:string|null|undefined)=>code?(map[code]?.[lang]??stateLabel(code,lang)):"";
  const anyWord=(code:string|null|undefined)=>!code?"":word({...LAB_STATUS,...REACTION_CATEGORIES,...REACTION_SEVERITIES,...REACTION_SIGNS,...IMPUTABILITY},code);
- const slip=useBloodSlip(lang);
+ const {slip,node:slipPreview}=useBloodSlip(lang);
  const slipNames={patient:(id:string)=>patientName(id),staff:(id:string|null|undefined)=>id?staffName(staffList,id,lang):"",word:anyWord};
  /** A facility date-time entry as an instant; empty when it cannot be read. */
  const isoOf=(v:string)=>{if(!v)return "";const x=facilityInputToIso(v)||v;const d=new Date(x);return Number.isNaN(d.getTime())?"":d.toISOString();};
@@ -635,5 +640,5 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    </div>}
    </InFrontDialog>
   </fieldset>}
- </section>{dialog}</>;
+ </section>{dialog}{slipPreview}</>;
 }

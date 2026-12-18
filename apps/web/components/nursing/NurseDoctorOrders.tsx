@@ -36,7 +36,8 @@ import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
 import {readWardChecks,ordersOf,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -163,7 +164,7 @@ export function NurseDoctorOrders(){
  const loading=tasks.rows===null&&!tasks.failed||meds.rows===null&&!meds.failed;
  const openRows=rows.filter(r=>r.state==="due");
  const byDoctor=[...rows.reduce((m,r)=>m.set(name(r.by),(m.get(name(r.by))??0)+1),new Map<string,number>())].sort((a,b)=>b[1]-a[1]) as ChartRow[];
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M08-S05" data-nurse-orders="">
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M08-S05" data-nurse-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} sub={t.sub}/>
   {why?<section className={s.card} aria-labelledby="no-why-title" data-nurse-orders-why="">
    <b id="no-why-title" className={c.b}>{why.row.order} · {pname(why.row.patientId)}</b>
@@ -179,7 +180,7 @@ export function NurseDoctorOrders(){
     <button type="button" className={"button-primary "+s.btn} disabled={!!busy} aria-busy={busy===why.row.key||undefined} onClick={()=>void tell()} data-nurse-orders-tell=""><Send aria-hidden="true"/>{busy===why.row.key?t.saving:t.tell}</button>
    </div>
   </section>:null}
-  <section className={drawnStyles.listCard} aria-label={t.title} data-nurse-orders-list="">
+  <section className={kit.listCard} aria-label={t.title} data-nurse-orders-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={rows.length} label={t.search} chip={chip} onChip={setChip}
     chips={[{id:"all",label:t.all,count:rows.length},{id:"due",label:t.due,count:openRows.length},{id:"repeats",label:t.repeats,count:wardOrders.length}]}/>
    <span className={c.sr} id="no-repeats-why">{t.repeatsNot}</span>
@@ -213,6 +214,6 @@ export function NurseDoctorOrders(){
    <ChartCard title={t.byDoctor}><Bars rows={byDoctor} empty={t.none}/></ChartCard>
   </ChartGrid>
   <p className={s.toast} role="status" aria-live="polite" data-nurse-orders-toast="">{toast}</p>
- </div>;
+ </Dw3Page>;
 }
 export default NurseDoctorOrders;

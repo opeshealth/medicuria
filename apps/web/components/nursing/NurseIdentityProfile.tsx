@@ -6,11 +6,14 @@
  * ("Search this list", "n of t", chips All / Verified / Active) and the list Field | Value | Source | State | Action, then "Showing a–b of n".
  * Same page kit and style sheet as the nurse's Patient search (DoctorPatientsPage role "nurse"), which is the drawn first tab.
  *
- * Reads only, through the existing registry BFF (the server decides what the role sees): read/{patient} and attributes/{patient}.
+ * Reads through the existing registry BFF (the server decides what the role sees): read/{patient} and attributes/{patient}.
+ * "More" on a row opens the existing patient-attribute correction panel (PatientAttributesPanel, editable only where
+ * canRequestCorrection allows: add a corrected attribute or retire one with a reason, through attributes/{patient}).
  * The patient comes from Patient search's "Open record" (memory hand-over, never the address) or from the card's own search.
  * Phone numbers are never shown in full: "On file" as drawn.
  */
-import {NotConnectedButton} from "./NurseNotConnected";
+import {PatientAttributesPanel} from "../registry/PatientAttributes";
+import {canRequestCorrection} from "../../lib/registry/patient-filter";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,Clock,FolderOpen,History,IdCard,MoreVertical,MousePointerClick,Phone,User,Users} from "lucide-react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
@@ -20,6 +23,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {StateMessage,type StateProps} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {drawnMore} from "../dashboards/doctor/DrawnMore";
 import {GroupTabs,Pill,TodayChip,TopButtons,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
 import {PATIENT_TABS,PATIENT_TOP} from "../dashboards/doctor/pages/PatientsPage";
@@ -58,10 +62,11 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const [phone,setPhone]=useState<"on"|"none"|"unread"|null>(null);
  const [showHistory,setShowHistory]=useState(false);
+ const [showAttrs,setShowAttrs]=useState(false);
  const [chip,setChip]=useState<"all"|"verified"|"active">("all"),[listQ,setListQ]=useState("");
  const [q,setQ]=useState(""),[hits,setHits]=useState<{state:"idle"|"busy"|"ready"|"failed";rows:Hit[]}>({state:"idle",rows:[]});
  const open=useCallback(async(id:string)=>{
-  setSel(null);setPhone(null);setShowHistory(false);setState({kind:"loading",message:t.loading});
+  setSel(null);setPhone(null);setShowHistory(false);setShowAttrs(false);setState({kind:"loading",message:t.loading});
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(!r.ok){setState(r.status===401?{kind:"login",message:t.login}:r.status===403||r.status===404?{kind:"denied",message:t.denied}:{kind:"unavailable",message:t.unavailable});return;}
   if(r.data?.patientId!==id){setState({kind:"unavailable",message:t.unavailable});return;}
@@ -107,7 +112,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const lq=listQ.trim().toLocaleLowerCase(lang);
  const shown=rows.filter(r=>(chip==="all"||r.state===chip)&&(!lq||[r.field,r.value,r.source,r.stateWord].join(" ").toLocaleLowerCase(lang).includes(lq)));
  const searching=query.length>=2;
- return <div className={drawnMore.page} data-drawn-patients="identity" data-total-nurse-2="">
+ return <Dw2Page data-drawn-patients="identity" data-total-nurse-2="">
   <TopButtons items={NURSE_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<TodayChip lang={lang}/>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S03" lang={lang} label={t.tabs}/>
@@ -138,14 +143,17 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
       <td data-label={t.source}>{r.source}</td>
       <td data-label={t.state}>{r.stateWord==="—"?"—":<Pill tone={r.tone}>{r.stateWord}</Pill>}</td>
       <td data-action=""><button type="button" className={(i===0?"button-primary ":"button-secondary ")+drawn.rowAction} aria-expanded={showHistory} aria-controls="pi-history" onClick={()=>setShowHistory(v=>!v)}><History aria-hidden="true"/>{t.viewHistory}</button>
-       {/* enable-nurse-2: on; pressed, it says nothing was saved */}<NotConnectedButton lang={lang} icon={MoreVertical} ariaLabel={t.more} className={"button-secondary "+drawn.rowAction} data={"pi-more-"+r.key}/></td>
+       <button type="button" className={"button-secondary "+drawn.rowAction} aria-expanded={showAttrs} aria-controls="pi-attrs" onClick={()=>setShowAttrs(v=>!v)} data-more-attrs=""><MoreVertical aria-hidden="true"/>{t.more}</button></td>
      </tr>;})}</tbody></table></div>}
     <p className={drawn.count}>{fill(t.showing,{a:shown.length?1:0,b:shown.length,n:rows.length})}</p>
+    {showAttrs&&<section id="pi-attrs" aria-label={t.card} data-identity-attrs="">
+     <PatientAttributesPanel key={sel.patientId} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/>
+    </section>}
     {showHistory&&<section id="pi-history" aria-label={t.historyTitle} data-identity-history="">
      {!sel.history.length?<p className={drawnMore.none}>{t.noHistory}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {stateLabel(h.reasonCode,lang)} · {h.supersededAt.slice(0,10)}</li>)}</ul>}
     </section>}
    </>}
   </DrawnCard>
- </div>;
+ </Dw2Page>;
 }
 export default NurseIdentityProfile;

@@ -246,7 +246,13 @@ test("every English string has a French one and the page follows the one-h1 rule
  for(const k of lib.KINDS){assert.ok(CARE_CHART_TEXT.en.kinds[k]&&CARE_CHART_TEXT.fr.kinds[k],k);}
  for(const p of lib.PERIODS){assert.ok(CARE_CHART_TEXT.en.periods[p]&&CARE_CHART_TEXT.fr.periods[p],p);}
  const ui=read(view);
- assert.equal((ui.match(/<h1[ >]/g)||[]).length,1);
+ // The page's one h1 is drawn by the shared drawn head (record-detail/drawn-kit.tsx), once per variant, with the page title; the view mounts it once and writes no h1 of its own.
+ assert.equal((ui.match(/<h1[ >]/g)||[]).length,0);
+ assert.equal((ui.match(/<DrawnHead /g)||[]).length,1);
+ assert.match(ui,/<DrawnHead [^>]*title=\{t\.title\}/);
+ const kitHead=read("apps/web/components/record-detail/drawn-kit.tsx");
+ const headBody=kitHead.slice(kitHead.indexOf("export function DrawnHead"));
+ for(const line of headBody.split("\n").slice(1,5).filter(l=>l.trim().startsWith("if(v===")||l.trim().startsWith("return <")))assert.equal((line.match(/<h1>|<h1[ >]/g)||[]).length,1);
  assert.doesNotMatch(ui,/box-shadow|#[0-9a-fA-F]{3,6}\b/);
  const css=read("apps/web/components/care-chart/care-chart.module.css");
  assert.doesNotMatch(css,/box-shadow|gradient|#[0-9a-fA-F]{3,6}\b|rgb\(/);

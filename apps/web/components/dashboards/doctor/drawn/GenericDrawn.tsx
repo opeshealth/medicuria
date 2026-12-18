@@ -35,7 +35,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{
    <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
    <Btn icon={CalendarDays} why={WHY[lang]}>{today(lang)} <Ic icon={ChevronDown}/></Btn>
   </header>
-  <div className={cx.tabs} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
+  <div className={cx.tabs+" "+cx.screens} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
    className={cx.tab} onClick={()=>onSub(i)}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>
   <div role="tabpanel" aria-label={fr?v.fr:v.en}>
    {!v.form&&!v.list&&children}

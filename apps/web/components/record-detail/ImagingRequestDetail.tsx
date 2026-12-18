@@ -5,7 +5,7 @@
  * existing imaging screens keep the viewer, the reporting and every action.
  */
 import {useCallback} from "react";
-import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
+import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {Facts,RecordPage,RecordPatient,Related,Timeline,detailCss,readJson,rows,s,useDetailText,useRecord,useWhen,useWho,type Row} from "./RecordDetail";

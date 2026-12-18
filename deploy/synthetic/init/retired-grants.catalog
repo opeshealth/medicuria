@@ -20,3 +20,13 @@ dietician|nutrition|m26:clinical_feed
 # Removed by a211e72f: statutory report submission and reopening belong to the statistics submitter.
 orgeditor|analytics|m28:stat_reopen
 orgeditor|analytics|m28:stat_submit
+# Removed by the insurance split (16 December 2026, #667): payer and claims work belongs to the insurance officer.
+billing|insurance|m20:read
+billing|insurance|m20:coverage
+billing|insurance|m20:eligibility
+billing|insurance|m20:auth_request
+billing|insurance|m20:claim_prepare
+billing|insurance|m20:claim_validate
+billing|insurance|m20:claim_submit
+billing|insurance|m20:appeal
+billing|insurance|m20:cancel

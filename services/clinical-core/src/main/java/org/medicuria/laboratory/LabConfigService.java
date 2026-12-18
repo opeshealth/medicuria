@@ -28,18 +28,29 @@ public final class LabConfigService {
 
  /** Request fields of a proposal; only those belonging to the kind may be set (the database repeats the shape check). */
  public record Proposal(String testCode, String analyteCode, String unit, String reasonCode, String display, String terminologySystem, String terminologyCode,
-                        String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes) {
+                        String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes,
+                         String sectionCode, Integer readyInMinutes, String containerText, String volumeMl, String collectionNote) {
   public Proposal {
    if (requiredAnalytes != null) requiredAnalytes = Collections.unmodifiableList(new ArrayList<>(requiredAnalytes));
   }
-  // Preserve the original wire fingerprint of previously recorded, panel-less requests.
+  /** A proposal without the drawn catalogue details (section, ready in, container, volume, how to collect). */
+  public Proposal(String testCode, String analyteCode, String unit, String reasonCode, String display, String terminologySystem, String terminologyCode,
+                  String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes) {
+   this(testCode, analyteCode, unit, reasonCode, display, terminologySystem, terminologyCode, specimenTypeCode, lowerBound, upperBound, timerSeconds, escalateToRoleCode, sourceRef, requiredAnalytes,
+    null, null, null, null, null);
+  }
+  boolean hasCatalogueDetails() { return sectionCode != null || readyInMinutes != null || containerText != null || volumeMl != null || collectionNote != null; }
+  // Preserve the original wire fingerprint of previously recorded requests: the panel and the catalogue details are appended only when present.
   String commandPayload() {
    String fields = "Proposal[testCode=" + testCode + ", analyteCode=" + analyteCode + ", unit=" + unit +
     ", reasonCode=" + reasonCode + ", display=" + display + ", terminologySystem=" + terminologySystem +
     ", terminologyCode=" + terminologyCode + ", specimenTypeCode=" + specimenTypeCode + ", lowerBound=" + lowerBound +
     ", upperBound=" + upperBound + ", timerSeconds=" + timerSeconds + ", escalateToRoleCode=" + escalateToRoleCode +
     ", sourceRef=" + sourceRef;
-   return fields + (requiredAnalytes == null ? "]" : ", requiredAnalytes=" + requiredAnalytes + "]");
+   String panel = requiredAnalytes == null ? "" : ", requiredAnalytes=" + requiredAnalytes;
+   String details = !hasCatalogueDetails() ? "" : ", sectionCode=" + sectionCode + ", readyInMinutes=" + readyInMinutes + ", containerText=" + containerText +
+    ", volumeMl=" + volumeMl + ", collectionNote=" + collectionNote;
+   return fields + panel + details + "]";
   }
  }
 
@@ -60,6 +71,18 @@ public final class LabConfigService {
        || new HashSet<>(members).size() != members.size() || !members.stream().allMatch(LabConfigService::code))
     throw new Refused("panel_definition_required");
   } else if (p.requiredAnalytes() != null) throw new Refused("invalid_config");
+  if (!"TEST".equals(kind)) {
+   if (p.hasCatalogueDetails()) throw new Refused("invalid_config");
+  } else {
+   if (p.sectionCode() != null && !code(p.sectionCode())) throw new Refused("invalid_config");
+   if (p.readyInMinutes() != null && (p.readyInMinutes() < 1 || p.readyInMinutes() > 525600)) throw new Refused("invalid_config");
+   if (p.containerText() != null && (p.containerText().isBlank() || p.containerText().strip().length() > 80)) throw new Refused("invalid_config");
+   if (p.volumeMl() != null) {
+    BigDecimal ml = num(p.volumeMl());
+    if (ml.signum() <= 0 || ml.compareTo(BigDecimal.valueOf(1000)) > 0) throw new Refused("invalid_config");
+   }
+   if (p.collectionNote() != null && (p.collectionNote().isBlank() || p.collectionNote().strip().length() > 400)) throw new Refused("invalid_config");
+  }
   boolean intervals = kind.equals("REFERENCE_INTERVAL") || kind.equals("CRITICAL_LIMIT");
   switch (kind) {
    case "TEST" -> {
@@ -92,9 +115,10 @@ public final class LabConfigService {
    String key = key(kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode());
    Integer next = one(c, "SELECT coalesce(max(version),0)+1 FROM lab_config_versions WHERE config_key = ?", r -> r.getInt(1), key);
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,required_analytes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?)",
+   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode(), p.display() == null ? null : p.display().strip(), p.terminologySystem(), p.terminologyCode(),
-    p.specimenTypeCode(), num(p.lowerBound()), num(p.upperBound()), p.timerSeconds(), p.escalateToRoleCode(), next, p.sourceRef().strip(), a.actorId(), now, p.requiredAnalytes() == null ? null : p.requiredAnalytes().toArray(String[]::new));
+    p.specimenTypeCode(), num(p.lowerBound()), num(p.upperBound()), p.timerSeconds(), p.escalateToRoleCode(), next, p.sourceRef().strip(), a.actorId(), now, p.requiredAnalytes() == null ? null : p.requiredAnalytes().toArray(String[]::new),
+     p.sectionCode(), p.readyInMinutes(), p.containerText() == null ? null : p.containerText().strip(), num(p.volumeMl()), p.collectionNote() == null ? null : p.collectionNote().strip());
    k.outbox(c, a, "lab_config", id, 1, "lab.config.proposed", command, Map.of("configId", id.toString(), "configKind", kind));
    k.audit(c, a, ref, command, "lab.config.propose", "lab_config", id, id, d);
    return new Result(id, false);
@@ -142,7 +166,7 @@ public final class LabConfigService {
  public List<Map<String, Object>> list(TrustedAccessContext a, String kind) {
   k.guard(a, "lab:read");
   if (!KINDS.contains(kind)) throw new Refused("invalid_config");
-  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
+  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
    Map<String, Object> m = new LinkedHashMap<>();
    String[] names = {"configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "version", "sourceRef", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote"};
    for (int i = 0; i < names.length; i++) {
@@ -151,6 +175,13 @@ public final class LabConfigService {
    }
    var panel = r.getArray("required_analytes");
    if (panel != null) m.put("requiredAnalytes", Arrays.asList((String[]) panel.getArray()));
+   // Drawn catalogue details of a TEST revision; null when the revision does not carry them.
+   m.put("sectionCode", r.getString("section_code"));
+   m.put("readyInMinutes", r.getObject("ready_in_minutes"));
+   m.put("containerText", r.getString("container_text"));
+   var ml = r.getBigDecimal("volume_ml");
+   m.put("volumeMl", ml == null ? null : ml.toPlainString());
+   m.put("collectionNote", r.getString("collection_note"));
    // The proposer cannot activate or reject their own proposal (enforced on review); the flag lets the screen not offer it.
    m.put("proposedByMe", a.actorId().toString().equals(m.get("proposedBy")));
    return m;

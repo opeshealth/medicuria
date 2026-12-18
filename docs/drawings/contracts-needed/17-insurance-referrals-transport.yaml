@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the insurance, referrals and transport drawing (17-insurance-referrals-transport.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn registers (apps/web/components/drawn-support/register, spec17.ts) read what the insurance service
+    (/api/insurance/proxy), the referral service (/api/referrals/proxy) and the transport service (operations M25) already give: payers, coverages,
+    authorizations, claims, referrals and their history, the dispatch board and open exceptions. Connected steps: Send to payer, Check the claim,
+    Sign the referral, Send (referral) and Resolve (exception). Everything below is what the other drawn forms and registers need.
+    Where a service exists but wants more than the drawn form carries, the screen shows "Not connected: <reason>", disables the step and keeps a link
+    to the working screen (?classic=1). The screens never show a sample row. M20 stays gated and dark: nothing here switches it on.
+    A backend model builds each path (contract first, handler, migration with row-level security, tests). Every state change writes its audit record
+    in the same transaction and is idempotent by Idempotency-Key.
+servers:
+  - url: /api/v1/claimsmoves
+x-write-gaps:
+  - Drawn forms ask for typed patient record, payer and services. The services take registry and payer identifiers and coded services (codeSystem, serviceCode, quantity, estimate). A picker fills the identifiers; the drawn "Services asked" text becomes lines.
+  - Payer answers (Payer approved, Payer refused, Record the answer, Paid in full, Partly paid or refused, Correct and send again) carry a document fingerprint (SHA-256), reference and amounts in the service. Decide: the drawn form adds a file chooser (the fingerprint is computed from the file) and an amount.
+  - Referral steps Accept, Refuse, Patient leaves, Receiver acknowledges need an issued proof (proofId) in the service; Patient refuses and Close need a coded reason or returned advice. Decide whether the drawn form picks the issued proof from a list or the drawing adds the field.
+  - "Take charge" (referral worklist) has no service step: an owner on a referral.
+  - "Approve for sending" (claims, second person) has no separate step: the service has claim-validate then claim-submit; decide whether the second person approves the validation or the submission.
+  - Transport steps (Ask for transport, New assignment, Start a trip, Report, Escalate, Add an event, Add a cost) are recorded against a trip identifier with coded values (event type, exception kind, cost centre). Decide whether the drawn "Trip or vehicle" becomes a trip picker.
+  - "Correct details" and "Attach a file" on every register: a correction that adds a revision with a reason and keeps the old one; attachments through the attachments module.
+paths:
+  /payers/{id}/suspend:
+    post: {operationId: payerSuspend, summary: Suspend a payer or plan (reason; Reactivate needs a second person), x-screens: [Payers and plans], responses: {"200": {description: suspended}}}
+  /coverages/{id}/eligibility:
+    post: {operationId: coverageEligibility, summary: Record covered / Record not covered (reason), x-screens: [Eligibility], responses: {"200": {description: recorded}}}
+  /authorizations/{id}/chase:
+    post: {operationId: authorizationChase, summary: Chase the payer (reason), x-screens: [Authorisation tracking], responses: {"200": {description: recorded}}}
+  /authorizations/{id}/answer:
+    post: {operationId: authorizationAnswer, summary: Record the answer (approved limit, valid until, file), responses: {"200": {description: recorded}}}
+  /claims/{id}/approve-sending:
+    post: {operationId: claimApproveSending, summary: Approve for sending (a second person), responses: {"200": {description: approved}}}
+  /claims/{id}/send-back:
+    post: {operationId: claimSendBack, summary: Send back with a reason, responses: {"200": {description: returned}}}
+  /claims/{id}/appeal:
+    post: {operationId: claimAppeal, summary: New appeal (refused items, grounds, amount claimed), x-screens: [Appeals and settlement], responses: {"201": {description: created}}}
+  /claims/{id}/write-off:
+    post: {operationId: claimWriteOff, summary: Lost, write-off asked / Approve write-off (second person), responses: {"200": {description: recorded}}}
+  /referrals/{id}/take-charge:
+    post: {operationId: referralTakeCharge, summary: Take charge of a referral (owner), responses: {"200": {description: owned}}}
+  /referrals/{id}/follow-up:
+    post: {operationId: referralFollowUp, summary: New follow-up / Record news (attended, advice returned, open tasks), responses: {"201": {description: created}}}
+  /referrals/{id}/handover:
+    post: {operationId: referralHandover, summary: Transition handover (transport, clinical risks, results awaited, receiver), responses: {"201": {description: created}}}
+  /transport/requests:
+    get: {operationId: transportRequests, summary: Transport requests with clinical needs and requester, x-screens: [Transport requests], responses: {"200": {description: "items of {patientRef, pickup, destination, clinicalNeeds, timeWanted, requester, state}"}}}
+    post: {operationId: transportRequestCreate, summary: Ask for transport, responses: {"201": {description: created}}}
+  /transport/requests/{id}/accept:
+    post: {operationId: transportRequestAccept, summary: Accept, responses: {"200": {description: accepted}}}
+  /transport/requests/{id}/cancel:
+    post: {operationId: transportRequestCancel, summary: Cancel (reason), responses: {"200": {description: cancelled}}}
+  /transport/assignments:
+    get: {operationId: transportAssignments, summary: Dispatch assignments (request, vehicle, crew, route, receiving site, equipment checked), responses: {"200": {description: items}}}
+    post: {operationId: transportAssignmentCreate, summary: New assignment, responses: {"201": {description: created}}}
+  /transport/assignments/{id}/equipment-checked:
+    post: {operationId: transportEquipmentChecked, summary: Equipment checked (crew or dispatcher), responses: {"200": {description: recorded}}}
+  /transport/vehicles:
+    get: {operationId: transportVehicles, summary: Fleet (registration, type, insurance until, next service, state), x-screens: [Fleet], responses: {"200": {description: items}}}
+    post: {operationId: transportVehicleCreate, summary: Add a vehicle, responses: {"201": {description: created}}}
+  /transport/vehicles/{id}/service:
+    post: {operationId: transportVehicleService, summary: Send for service / Back from service (reason), responses: {"200": {description: recorded}}}
+  /transport/vehicles/{id}/busy:
+    post: {operationId: transportVehicleBusy, summary: Mark busy / Back and free / Out of service / Return to service, responses: {"200": {description: recorded}}}
+  /transport/vehicle-checks:
+    get: {operationId: transportVehicleChecks, summary: Vehicle checks (fuel, oxygen, kit complete, faults), x-screens: [Vehicle checks], responses: {"200": {description: items}}}
+    post: {operationId: transportVehicleCheckCreate, summary: New check, responses: {"201": {description: created}}}
+  /transport/vehicle-checks/{id}/sign:
+    post: {operationId: transportVehicleCheckSign, summary: Sign the check / Report a fault / Fault fixed, responses: {"200": {description: recorded}}}
+  /transport/costs:
+    get: {operationId: transportCosts, summary: Trip costs waiting for approval (the list the screen needs), x-screens: [Trip costs], responses: {"200": {description: "items of {tripRef, kind, amountMinor, currency, receiptRef, state}"}}}
+  /transport/costs/{id}/approve:
+    post: {operationId: transportCostApprove, summary: Approve / Refuse a trip cost (a second person), responses: {"200": {description: recorded}}}
+  /settings:
+    get: {operationId: claimsMovesSettings, summary: Chase a payer after, a second person approves claims, urgent referral answered within, vehicle check before dispatch (drawn Settings), responses: {"200": {description: "values with version"}}}
+    post: {operationId: claimsMovesSettingsPropose, summary: Send for approval (reason; a second person approves), responses: {"202": {description: pending}}}

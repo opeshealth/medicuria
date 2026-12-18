@@ -137,3 +137,17 @@ ul.kpis{list-style:none;margin:0 0 12px;padding:0}
 .listTitle{font-size:17px;color:var(--navy);margin:18px 0 8px}
 .chipRow.bare{border:0;padding:0 0 10px}
 .searchAlone{margin:0 0 12px;background:var(--surface)}
+/* Dual preview, On screen view (drawing mc-inapp-css, 17 Dec 2026; the same block as cx/cx.module.css section E). */
+.mcvBar{display:flex;gap:8px;justify-content:center;margin:8px auto 12px;width:100%}
+.mcvBar button{min-height:44px;min-width:140px;padding:0 16px;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.mcvBar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
+.mcv{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--paper-ink);text-align:left;overflow:auto}
+.mcv *{box-sizing:border-box;position:static!important;height:auto!important;min-height:0!important;max-width:100%!important;transform:none!important;font-family:var(--font-ui)!important;font-size:15px!important;line-height:1.45!important}
+.mcv h1,.mcv h2,.mcv h3,.mcv :global(.lh-title),.mcv :global(.lh-title) *{font-size:18px!important;color:var(--navy)!important}
+.mcv table{width:100%!important;border-collapse:collapse;margin:10px 0}
+.mcv th,.mcv td{padding:9px 8px!important;border:0!important;border-bottom:1px solid var(--border)!important;text-align:left;vertical-align:top}
+.mcv th{background:var(--surface-subtle)!important;color:var(--navy)!important}
+.mcv :global(.lh-title){background:var(--surface)!important;border-left:1px solid var(--navy);padding:6px 10px}
+.mcvHide{position:absolute!important;inline-size:1px!important;block-size:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;margin:0!important}
+@media(max-width:700px){.mcvBar button{min-height:48px}}
+@media print{.mcv,.mcvBar{display:none!important}}

@@ -5,197 +5,188 @@ import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes
 import {usePortalLocale} from "./use-portal-locale";
 import {setShellLang} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {pcall,classify,losesScope,UUID,CODE,type Failure} from "../../lib/patient-portal/patient-client";
 import {pdict,type Locale} from "../../lib/patient-portal/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/patient-portal/portal-time.mjs";
-import styles from "./patient-portal.module.css";
+import styles from "./portal-drawn.module.css";
 import {QueueCallBanner} from "./QueueCallBanner";
-import {DetailPanel} from "../ui/DetailPanel";
-import {Badge,CheckField,ConfirmDialog,InFrontDialog,WithInFrontConfirm,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,StructuredInspector,TabList,TabPanel,isoToFacilityInput,type StateKind} from "../dashboards/kit";
+import {Dw20} from "../drawn/Dw20";
+import {ConfirmDialog,InFrontDialog,isoToFacilityInput} from "../dashboards/kit";
+import {usePreview} from "../drawn-support/DualPreview";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/patient-portal/words";
 import {serverMessage} from "../../lib/clinical/server-message";
-import {ArrowRight,Ban,FilePenLine,Receipt,CalendarClock,CalendarDays,CalendarPlus,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,LogOut,MailOpen,Menu,MessagesSquare,Printer,Save,Search,Send,Settings,UserCheck,Users,Wallet,X} from "lucide-react";
+import {LogOut,Search,CalendarDays,MailOpen,FileText,Settings,type LucideIcon} from "lucide-react";
+import {Bars,Btn,Card,CheckBox,DrawnForm,Empty,FormField,Head,Ico,Kpis,ListCard,Pill,Rule,Timeline,NotConnected,type Tone} from "./portal-kit";
+import {ScopeLossContext,StateView,dayTime,useLoad,usePortalDraft,csv,type Ctx,type Errors,type RescheduleDraft} from "./portal-core";
+import {RecordFrame} from "./portal-record";
+import {NEW_SCREEN_NAMES,MENU_ICON,PATIENT_MENU,PROXY_MENU,X,screenName,screenSub,type Screen} from "./portal-text";
+import {SCareScreen,SFamilyScreen,SHelpScreen,SNoticesScreen,SReportsScreen} from "./PortalMore";
 
-type T=(typeof pdict)[Locale];
-type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
-export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09";
-const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09"];
-/* Icons only decorate the menu; the visible label stays the name of each button. */
-const NAV_ICON:Record<Screen,typeof HomeIcon>={S01:HomeIcon,S02:FileText,S03:CalendarDays,S04:CalendarClock,S05:MessagesSquare,S06:Send,S08:Wallet,S09:Settings};
+export type {Screen};
+const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09","care","family","reports","notices","help"];
 
-/* Words of this screen that the shared portal dictionary does not hold. */
+/* Words of the old screens that the shared portal dictionary does not hold. */
 const WORDS={
- en:{menu:"Menu",open:"Open",nothingWaiting:"Nothing waiting",summaryEmpty:"There is nothing to show on your home page yet.",
-  recordEmpty:"No result or document has been shared with you yet.",labResult:"Lab result",prescription:"Prescription",visitSummary:"Visit summary",document:"Document",
-  print:"Print",close:"Close",noSummary:"The hospital shared this document without a written summary. Its details are below.",details:"Document details",viewer:"Opened document",
-  rescheduling:"Changing the time of",clear:"Clear",presets:"Quick choices",tomorrow:"Tomorrow",next7:"Next 7 days",next30:"Next 30 days",
-  appointmentsEmpty:"You have no appointments.",noMatch:"Nothing matches your search.",searchAppointments:"Search your appointments",searchThreads:"Search your conversations",
-  all:"All",upcoming:"Upcoming",past:"Past",unreadTab:"Unread",filter:"Show",reschedule:"Change the time",
-  threadsEmpty:"You have no conversations yet.",billsEmpty:"You have no invoices.",invoice:"Invoice",amount:"Amount",yourShare:"Your share",noAmount:"Amount not available",
-  paymentStarted:"Payment started for {ref}. The receipt is issued once the hospital confirms the payment; this invoice then shows as paid.",receiptRef:"Receipt",receiptDesk:"Ask the hospital cashier for a printed copy of this receipt.",correctionsEmpty:"You have not asked for any correction.",
-  otherPerson:"Another person (name not available)",
-  askCorrection:"Ask for a correction",noItems:"Nothing has been shared with you yet, so there is nothing to correct.",needItem:"Choose the item from your record.",needStatement:"Say in a few words (at least 3 characters) what is wrong.",recordItem:"Record item",
-  unsentTitle:"Unsent changes",unsentBody:"Leave this page and lose what you have not sent?",discard:"Leave and discard",keep:"Keep editing"},
- fr:{menu:"Menu",open:"Ouvrir",nothingWaiting:"Rien en attente",summaryEmpty:"Il n’y a encore rien à afficher sur votre page d’accueil.",
-  recordEmpty:"Aucun résultat ni document ne vous a encore été communiqué.",labResult:"Résultat de laboratoire",prescription:"Ordonnance",visitSummary:"Compte rendu de visite",document:"Document",
-  print:"Imprimer",close:"Fermer",noSummary:"L’hôpital a communiqué ce document sans résumé écrit. Ses détails figurent ci-dessous.",details:"Détails du document",viewer:"Document ouvert",
-  rescheduling:"Changement d’horaire pour",clear:"Effacer",presets:"Choix rapides",tomorrow:"Demain",next7:"7 prochains jours",next30:"30 prochains jours",
-  appointmentsEmpty:"Vous n’avez aucun rendez-vous.",noMatch:"Rien ne correspond à votre recherche.",searchAppointments:"Rechercher dans vos rendez-vous",searchThreads:"Rechercher dans vos conversations",
-  all:"Tous",upcoming:"À venir",past:"Passés",unreadTab:"Non lus",filter:"Afficher",reschedule:"Changer l’horaire",
-  threadsEmpty:"Vous n’avez encore aucune conversation.",billsEmpty:"Vous n’avez aucune facture.",invoice:"Facture",amount:"Montant",yourShare:"Votre part",noAmount:"Montant non disponible",
-  paymentStarted:"Paiement démarré pour {ref}. Le reçu est émis lorsque l’hôpital confirme le paiement ; la facture apparaît alors comme payée.",receiptRef:"Reçu",receiptDesk:"Demandez une copie imprimée de ce reçu à la caisse de l’hôpital.",correctionsEmpty:"Vous n’avez demandé aucune correction.",
-  otherPerson:"Une autre personne (nom non disponible)",
-  askCorrection:"Demander une correction",noItems:"Rien ne vous a encore été communiqué : il n’y a rien à corriger.",needItem:"Choisissez l’élément de votre dossier.",needStatement:"Expliquez en quelques mots (au moins 3 caractères) ce qui est inexact.",recordItem:"Élément du dossier",
-  unsentTitle:"Modifications non envoyées",unsentBody:"Quitter cette page et perdre ce que vous n’avez pas envoyé ?",discard:"Quitter sans envoyer",keep:"Continuer la saisie"}
+ en:{menu:"Menu",open:"Open",unsentTitle:"Unsent changes",unsentBody:"Leave this page and lose what you have not sent?",discard:"Leave and discard",keep:"Keep editing",
+  labResult:"Lab result",prescription:"Prescription",visitSummary:"Visit summary",document:"Document",noSummary:"The hospital shared this document without a written summary. Its details are below.",
+  recordEmpty:"No result or document has been shared with you yet.",appointmentsEmpty:"You have no appointments.",threadsEmpty:"You have no conversations yet.",billsEmpty:"You have no invoices.",
+  amount:"Amount",noAmount:"Amount not available",paymentStarted:"Payment started for {ref}. The receipt is issued once the hospital confirms the payment; this invoice then shows as paid.",
+  receiptRef:"Receipt",receiptDesk:"Ask the hospital cashier for a printed copy of this receipt.",correctionsEmpty:"You have not asked for any correction.",otherPerson:"Another person (name not available)",
+  needItem:"Choose the item from your record.",needStatement:"Say in a few words (at least 3 characters) what is wrong.",noItems:"Nothing has been shared with you yet, so there is nothing to correct.",
+  requestsEmpty:"You have not asked for a slot yet.",ofLanguage:"Language",ofChannels:"Contact channel",ofPrivacy:"Privacy preference",noValue:"Not set"},
+ fr:{menu:"Menu",open:"Ouvrir",unsentTitle:"Modifications non envoyées",unsentBody:"Quitter cette page et perdre ce que vous n’avez pas envoyé ?",discard:"Quitter sans envoyer",keep:"Continuer la saisie",
+  labResult:"Résultat de laboratoire",prescription:"Ordonnance",visitSummary:"Compte rendu de visite",document:"Document",noSummary:"L’hôpital a communiqué ce document sans résumé écrit. Ses détails figurent ci-dessous.",
+  recordEmpty:"Aucun résultat ni document ne vous a encore été communiqué.",appointmentsEmpty:"Vous n’avez aucun rendez-vous.",threadsEmpty:"Vous n’avez encore aucune conversation.",billsEmpty:"Vous n’avez aucune facture.",
+  amount:"Montant",noAmount:"Montant non disponible",paymentStarted:"Paiement démarré pour {ref}. Le reçu est émis lorsque l’hôpital confirme le paiement ; la facture apparaît alors comme payée.",
+  receiptRef:"Reçu",receiptDesk:"Demandez une copie imprimée de ce reçu à la caisse de l’hôpital.",correctionsEmpty:"Vous n’avez demandé aucune correction.",otherPerson:"Une autre personne (nom non disponible)",
+  needItem:"Choisissez l’élément de votre dossier.",needStatement:"Expliquez en quelques mots (au moins 3 caractères) ce qui est inexact.",noItems:"Rien ne vous a encore été communiqué : il n’y a rien à corriger.",
+  requestsEmpty:"Vous n’avez encore demandé aucun créneau.",ofLanguage:"Langue",ofChannels:"Canal de contact",ofPrivacy:"Confidentialité",noValue:"Non renseigné"}
 } as const;
-type W=(typeof WORDS)[Locale];
 
-const ScopeLossContext=createContext<(status:number)=>void>(()=>{});
-function usePortalDraft(c:Ctx,dirty:boolean){
- const token=useRef(Symbol("portal-draft")),current=useRef(dirty);current.current=dirty;
- useEffect(()=>{c.registerDraft(token.current,()=>current.current);return()=>c.registerDraft(token.current,null);},[c.registerDraft]);
- return ()=>{current.current=false;};
-}
-/** Reads one portal resource. reload(true) is the quiet refresh: what is on screen stays there while the new answer is fetched. */
-function useLoad<D>(route:string,subject:string,query:Record<string,string|undefined>={},enabled=true){
- const onScopeLoss=useContext(ScopeLossContext),generation=useRef(0),shown=useRef(false);
- const [phase,setPhase]=useState<Phase>(enabled?"loading":"ready");
- const [data,setData]=useState<D|null>(null);
- const [code,setCode]=useState("");
- const qs=JSON.stringify(query);
- const reload=useCallback(async(quiet=false)=>{
-  if(!enabled)return;
-  const keep=quiet&&shown.current,ticket=++generation.current;
-  if(!keep){setData(null);setPhase("loading");}
-  const r=await pcall<D>("GET",route,{query:{...JSON.parse(qs) as Record<string,string|undefined>,subject:subject||undefined}});
-  if(ticket!==generation.current)return;
-  if(r.ok){shown.current=true;setData(r.data);setPhase("ready");setCode("");return;}
-  const lost=losesScope(r);
-  // A quiet refresh that fails for a passing reason leaves the last good answer on screen.
-  if(keep&&!lost)return;
-  shown.current=false;setData(null);setCode(r.code);setPhase(classify(r));if(lost)onScopeLoss(r.status);
- },[route,subject,qs,enabled,onScopeLoss]);
- useEffect(()=>{shown.current=false;void reload();return()=>{generation.current++;};},[reload]);
- return {phase,data,code,reload};
-}
-const STATE_KIND:Record<Exclude<Phase,"ready"|"loading">,StateKind>={signin:"login",forbidden:"denied",unavailable:"unavailable",external:"unavailable",error:"error"};
-function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:()=>void}){
- // A slow answer is said out loud after five seconds; the request itself is not changed or repeated.
- const [slow,setSlow]=useState(false);
- useEffect(()=>{
-  setSlow(false);
-  if(phase!=="loading")return undefined;
-  const timer=window.setTimeout(()=>setSlow(true),5000);
-  return()=>window.clearTimeout(timer);
- },[phase]);
- if(phase==="ready")return null;
- if(phase==="loading")return <StateMessage kind="loading" message={slow?t.slow:t.loading}/>;
- const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:phase==="error"?t.error:t.unavailable;
- return <div data-state={phase}><StateMessage kind={STATE_KIND[phase]} lang={t===pdict.fr?"fr":"en"} message={code?msg+" ("+t.detail+": "+code+")":msg} onRetry={onRetry}/></div>;
-}
-function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
-
-type RescheduleDraft={serviceCode:string;locationRef:string;startsAt:string|null};
 type ProxySubject={patientId:string;displayName?:string;relationship?:string};
-type Ctx={t:T;w:W;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;reschedule:RescheduleDraft|null;setReschedule:(v:RescheduleDraft|null)=>void;
- correctionTarget:string;setCorrectionTarget:(resourceRef:string)=>void;
- act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void;
- /** The last action's outcome, repeated inside an open dialog because the page banner is behind it. */
- message:ReactNode};
-type Errors=Record<string,string>;
+const toneOfStatus=(s:string|undefined):Tone=>s==="CONFIRMED"||s==="CHECKED_IN"||s==="PAID"||s==="ACCEPTED"?"ok":s==="REQUESTED"||s==="OPEN"?"warn":s==="CANCELLED"||s==="DECLINED"||s==="REJECTED"?"urg":"rou";
+const catLabel=(w:(typeof WORDS)[Locale],cat:string|undefined)=>cat==="LAB_RESULT"?w.labResult:cat==="PRESCRIPTION"?w.prescription:cat==="VISIT_SUMMARY"?w.visitSummary:cat?humanize(cat):w.document;
+type CodeOptions={phase:import("./portal-core").Phase;code:string;data:string[]|null;reload:()=>Promise<void>};
 
 /** One list of configured codes for a form. A failed read is said as a failure; only a successful empty read says nothing is configured. */
-function CodeSelect({c,label,options,value,onChange,error,empty}:{c:Ctx;label:string;options:{phase:Phase;code:string;data:string[]|null;reload:()=>Promise<void>};value:string;onChange:(v:string)=>void;error?:string;empty:string}){
+function CodeSelect({c,label,options,value,onChange,error,empty}:{c:Ctx;label:string;options:CodeOptions;value:string;onChange:(v:string)=>void;error?:string;empty:string}){
  const rows=Array.isArray(options.data)?options.data:[];
- return <div className="field-wide">
-  <Field label={label} lang={c.lang} error={error}>
+ return <>
+  <FormField label={label} required error={error}>
    <select value={value} required disabled={options.phase!=="ready"} onChange={e=>onChange(e.target.value)}>
     <option value="">{c.t.choose}</option>
     {rows.map(code=><option key={code} value={code}>{humanize(code)}</option>)}
-   </select></Field>
+   </select></FormField>
   <StateView phase={options.phase} code={options.code} t={c.t} onRetry={()=>void options.reload()}/>
-  {options.phase==="ready"&&rows.length===0&&<StateMessage kind="empty" message={empty}/>}
- </div>;
+  {options.phase==="ready"&&rows.length===0&&<p className="fnote" role="status">{empty}</p>}
+ </>;
 }
+/** The outcome of the last action, inside an open dialog (the page banner is behind it). */
+function PortalMessage({c}:{c:Ctx}){
+ const {message,t}=c;
+ return message?<p role={message===t.ok?"status":"alert"} aria-live="polite" className={message===t.ok?"cx-note":"cx-note urg"}>{message}</p>:null;
+}
+/** A form opened in front of the page, in the drawing's own form markup. */
+function FormDialog({c,open,onClose,title,icon,dirty,children}:{c:Ctx;open:boolean;onClose:()=>void;title:string;icon:LucideIcon;dirty?:boolean;children:ReactNode}){
+ return <InFrontDialog open={open} onClose={onClose} lang={c.lang} busy={c.busy} dirty={dirty} icon={icon} initialFocus="close" title={title}>
+  <Dw20><PortalMessage c={c}/>{children}</Dw20>
+ </InFrontDialog>;
+}
+const reasonOk=(v:string)=>v.trim().length>=3;
 
 /* ---------- S01 ---------- */
 type Home={subject:string|null;proxySubjects?:ProxySubject[];sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
 const HOME_ORDER=["MANAGE_APPOINTMENTS","SEND_MESSAGES","VIEW_RECORD","MANAGE_PREFERENCES"];
 const HOME_TARGET:Record<string,Screen>={MANAGE_APPOINTMENTS:"S04",SEND_MESSAGES:"S05",VIEW_RECORD:"S02",MANAGE_PREFERENCES:"S09"};
 function S01({c}:{c:Ctx}){
- const {t,w}=c;const h=useLoad<Home>("home",c.subject);
- useAutoRefresh(()=>h.reload(true));
+ const {t,x}=c;const h=useLoad<Home>("home",c.subject);
+ const th=useLoad<Thread[]>("threads",c.subject),ap=useLoad<Appt[]>("appointments",c.subject),bl=useLoad<Bills>("bills",c.subject);
+ useAutoRefresh(()=>{void h.reload(true);void th.reload(true);void ap.reload(true);void bl.reload(true);});
  // What is waiting comes first, then the rest in a fixed order. Each line opens its own page.
  const rank=(k:string)=>{const i=HOME_ORDER.indexOf(k);return i<0?HOME_ORDER.length:i;};
  const waiting=(v:{allowed:boolean;count?:number})=>Number(v.allowed&&(v.count||0)>0);
  const rows=h.data?Object.entries(h.data.sections).sort((a,b)=>waiting(b[1])-waiting(a[1])||rank(a[0])-rank(b[0])):[];
- return <section className={styles.stack} aria-labelledby="pp-summary">
-  <h2 id="pp-summary">{t.summary}</h2>
+ const tiles=rows.filter(([k,v])=>v.allowed&&HOME_TARGET[k]);
+ // The drawing's "Work waiting": what needs this person, from the lists the portal already returns.
+ const todo:{key:string;what:string;screen:Screen;item:string;state:ReactNode}[]=[
+  ...(th.data??[]).filter(r=>r.unread>0).map(r=>({key:"t"+r.id,what:r.subjectLine,screen:"S05" as Screen,item:r.id,state:<Pill tone="warn">{r.unread} {t.unread}</Pill>})),
+  ...(bl.data?.invoices??[]).filter(i=>i.status!=="PAID").map(i=>({key:"b"+i.ref,what:i.description||x.invoice+" "+i.ref,screen:"S08" as Screen,item:i.ref,state:<Pill tone="urg">{i.status?statusWord(i.status,c.lang):"—"}</Pill>})),
+  ...(ap.data??[]).filter(a=>UPCOMING.includes(a.status)).map(a=>({key:"a"+a.id,what:humanize(a.serviceCode),screen:"S04" as Screen,item:a.id,state:<Pill tone={toneOfStatus(a.status)}>{statusWord(a.status,c.lang)}</Pill>})),
+ ];
+ const area=(s:Screen)=>screenName(s,c.lang);
+ const bars:[string,number][]=(["S05","S08","S04"] as Screen[]).map(s=>[area(s),todo.filter(r=>r.screen===s).length] as [string,number]).filter(r=>r[1]);
+ const first=todo[0];
+ return <section aria-labelledby="pp-summary" data-patient-home="">
+  <div className="hero">
+   <div className="greet"><span>{x.welcome}</span><b id="pp-summary">{c.role==="proxy"?x.roleProxy:x.roleName}</b><span>{t.summary}</span></div>
+   {first?<Btn primary icon="player-play" label={x.nextItem} onClick={()=>c.go(first.screen,first.item)}/>:<Btn primary icon="player-play" label={screenName("S04",c.lang)} onClick={()=>c.go("S04")}/>}
+   <Btn icon="home" label={screenName("care",c.lang)} onClick={()=>c.go("care")}/>
+   <Btn icon="file-text" label={screenName("S02",c.lang)} onClick={()=>c.go("S02")}/>
+  </div>
   <QueueCallBanner lang={c.lang} subject={c.subject}/>
   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
-  {h.phase==="ready"&&h.data&&(rows.length===0?<StateMessage kind="empty" message={w.summaryEmpty}/>:
-   <ul className={styles.rows}>{rows.map(([k,v])=>{const count=v.count||0,label=(t.sections as Record<string,string>)[k]||humanize(k);return <li key={k} className={styles.row}>
-    <div className={styles.rowMain}>
-     <span className={styles.rowTitle}>{label}{v.allowed&&count>0&&<Badge tone="info">{count}</Badge>}</span>
-     {!v.allowed?<span className={styles.rowMeta}>{t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</span>:count===0&&<span className={styles.rowMeta}>{w.nothingWaiting}</span>}
-    </div>
-    {v.allowed&&HOME_TARGET[k]&&<button type="button" aria-label={w.open+": "+label} onClick={()=>c.go(HOME_TARGET[k])}><ArrowRight aria-hidden="true"/>{w.open}</button>}
-   </li>;})}</ul>)}
+  {h.phase==="ready"&&h.data&&<>
+   <Kpis label={t.summary} items={[{key:"wait",label:x.waitingForMe,value:todo.length,icon:"clock",tone:todo.length?"warn":undefined,onClick:first?()=>c.go(first.screen,first.item):undefined},
+    ...tiles.map(([k,v])=>({key:k,label:(t.sections as Record<string,string>)[k]||humanize(k),value:(v.count||0)>0?v.count:x.nothingWaiting,icon:MENU_ICON[HOME_TARGET[k]],tone:(v.count||0)>0?"warn" as const:undefined,onClick:()=>c.go(HOME_TARGET[k])}))]}/>
+   {rows.filter(([k,v])=>!v.allowed||!HOME_TARGET[k]).map(([k,v])=>{const label=(t.sections as Record<string,string>)[k]||humanize(k);
+    return <p key={k} className="crumb">{label}: {t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</p>;})}
+  </>}
+  <div className="stack">
+   <Card title={x.workWaiting}>{todo.length?<div className="cx-tb"><table className="list-rows" aria-label={x.workWaiting}>
+    <thead><tr><th scope="col">{x.what}</th><th scope="col">{x.where}</th><th scope="col">{x.state}</th><th scope="col"><span className="visually-hidden">{x.open}</span></th></tr></thead>
+    <tbody>{todo.slice(0,8).map(r=><tr key={r.key}><td data-l={x.what}><div><b>{r.what}</b></div></td><td data-l={x.where}><div>{area(r.screen)}</div></td><td data-l={x.state}><div>{r.state}</div></td>
+     <td><div><Btn label={x.open} icon="eye" onClick={()=>c.go(r.screen,r.item)}/></div></td></tr>)}</tbody></table></div>:<Empty>{x.nothingWaiting}</Empty>}</Card>
+   <div className="grid2">
+    <Card title={x.waitingByArea}><Bars rows={bars} empty={x.nothingWaiting}/></Card>
+    <Card title={x.latestActivity}><NotConnected title={x.notConnected}>{x.latestNo}</NotConnected></Card>
+   </div>
+  </div>
  </section>;
 }
 
 /* ---------- S02 ---------- */
 type RecordItem={releaseId:string;resourceRef:string;releasedAt:string;category?:string;title?:string;summary?:string};
 type RecordView={items:RecordItem[]};
-type OpenedRecord={title:string;releasedAt?:string;category?:string;summary?:string;details?:Record<string,unknown>};
+type Corr={id:string;targetRef:string;statementText?:string|null;status:string;resolutionCode:string|null};
+type OpenedRecord={summary?:string;category?:string;details?:Record<string,unknown>};
 function S02({c}:{c:Ctx}){
- const {t,w,lang}=c;const r=useLoad<RecordView>("record",c.subject);
- useAutoRefresh(()=>r.reload(true));
- const [opened,setOpened]=useState<OpenedRecord|null>(null);const [msg,setMsg]=useState("");
- const catLabel=(cat:string|undefined)=>cat==="LAB_RESULT"?w.labResult:cat==="PRESCRIPTION"?w.prescription:cat==="VISIT_SUMMARY"?w.visitSummary:cat?humanize(cat):w.document;
- const catTone=(cat:string|undefined)=>cat==="LAB_RESULT"?"info":cat==="PRESCRIPTION"?"warning":"good";
- const titleOf=(i:RecordItem)=>i.title||catLabel(i.category);
- const open=async(item:RecordItem)=>{
-  setMsg("");
-  const x=await pcall<Record<string,unknown>>("GET","record/open",{query:{resource:item.resourceRef,subject:c.subject||undefined}});
-  if(x.ok){
-   const payload=x.data&&typeof x.data==="object"?x.data:{};
-   setOpened({
-    title:titleOf(item),
-    releasedAt:item.releasedAt,
-    category:typeof payload.category==="string"?payload.category:item.category,
-    summary:typeof payload.summary==="string"?payload.summary:typeof payload.text==="string"?payload.text:item.summary,
-    details:payload,
-   });
-  }else{if(losesScope(x))c.scopeLost(x.status);setMsg(serverMessage(x.code,lang));}
+ const {t,x,lang}=c;const w=WORDS[lang];const r=useLoad<RecordView>("record",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ useAutoRefresh(()=>{void r.reload(true);void cl.reload(true);});
+ const [sel,setSel]=useState(()=>c.takeKey("S02"));const [opened,setOpened]=useState<OpenedRecord|null>(null);const [msg,setMsg]=useState("");
+ const [formItem,setFormItem]=useState<RecordItem|null>(null);const [reason,setReason]=useState("");const [err,setErr]=useState("");usePortalDraft(c,!!reason);
+ const items=r.data?.items??[];
+ const titleOf=(i:RecordItem)=>i.title||catLabel(w,i.category);
+ useEffect(()=>{c.index("S02",items.map(i=>({key:i.releaseId,text:titleOf(i)})));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[r.data]);
+ const item=items.find(i=>i.releaseId===sel);
+ useEffect(()=>{
+  setOpened(null);setMsg("");
+  if(!item)return;
+  let live=true;
+  void pcall<Record<string,unknown>>("GET","record/open",{query:{resource:item.resourceRef,subject:c.subject||undefined}}).then(x2=>{
+   if(!live)return;
+   if(x2.ok){const p=x2.data&&typeof x2.data==="object"?x2.data:{};
+    setOpened({category:typeof p.category==="string"?p.category:item.category,summary:typeof p.summary==="string"?p.summary:typeof p.text==="string"?p.text:item.summary,details:p});}
+   else{if(losesScope(x2))c.scopeLost(x2.status);setMsg(serverMessage(x2.code,lang));}
+  });
+  return()=>{live=false;};// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[item?.releaseId,c.subject]);
+ const report=async()=>{
+  const item=formItem;
+  if(!item)return;
+  if(!reasonOk(reason)){setErr(w.needStatement);return;}
+  if(await c.act("corrections",{subject:c.subject||null,targetRef:item.resourceRef,statementText:reason.trim()})){setReason("");setErr("");setFormItem(null);c.setCorrectionTarget("");void cl.reload(true);}
  };
- return <div className={styles.stack}>
-  <p role="note" className={styles.note}>{t.limits}</p>
+ const form2=<FormDialog c={c} open={formItem!==null} onClose={()=>{setFormItem(null);setErr("");c.setCorrectionTarget("");}} title={x.reportMistake+(formItem?" · "+titleOf(formItem):"")} icon={FileText} dirty={!!reason}>
+  <DrawnForm okLabel={x.reportMistake} busy={c.busy} disabled={c.offline} error={err} onSubmit={()=>void report()}>
+   <FormField label={x.reportReason} required><textarea rows={4} maxLength={2000} value={reason} onChange={e=>{setReason(e.target.value);setErr("");}}/></FormField>
+  </DrawnForm></FormDialog>;
+ if(sel&&item){
+  const mine=(cl.data??[]).filter(q=>q.targetRef===item.resourceRef);
+  const details:[string,string][]=[[x.item,titleOf(item)],[x.kind,catLabel(w,item.category)],[x.from,x.hospital],[x.releasedOn,portalTime(item.releasedAt,lang,c.zone)],[x.summary,opened?.summary||"—"]];
+  return <>
+   <RecordFrame c={c} backLabel={screenName("S02",lang)} onBack={()=>setSel("")} id={item.releaseId.slice(0,8).toUpperCase()} title={titleOf(item)} icon="file-text" status={<Pill tone="ok">{x.active}</Pill>}
+    actions={<Btn label={x.reportMistake} icon="pencil" onClick={()=>{c.setCorrectionTarget(item.resourceRef);setFormItem(item);}}/>} details={details}
+    extra={<>{msg&&<p role="alert" className="cx-note urg">{msg}</p>}{opened&&!opened.summary&&<p className="fnote">{w.noSummary}</p>}</>}
+    history={<Timeline empty={x.nothingRecorded} events={[{key:"rel",what:x.releasedOn,small:portalTime(item.releasedAt,lang,c.zone)},
+     ...mine.map(q=>({key:q.id,what:x.reportMistake,small:statusWord(q.status,lang),note:q.statementText||undefined}))]}/>}/>
+   {form2}
+  </>;
+ }
+ const kindOf=(i:RecordItem)=>catLabel(w,i.category);
+ return <>
+  <Head icon="file-text" title={screenName("S02",lang)} sub={screenSub("S02",lang)}/>
+  <Rule title={x.rule}>{x.recordNote} {t.limits}</Rule>
   <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
-  {r.phase==="ready"&&r.data&&(r.data.items.length===0?<StateMessage kind="empty" message={w.recordEmpty}/>:
-   <ul className={styles.rows} aria-label={t.releasedDocs}>{r.data.items.map(i=><li key={i.releaseId} className={styles.row}>
-    <div className={styles.rowMain}>
-     <span className={styles.rowTitle}>{titleOf(i)}<Badge tone={catTone(i.category)}>{catLabel(i.category)}</Badge></span>
-     <span className={styles.rowMeta}>{t.provenance} {portalTime(i.releasedAt,lang,c.zone)}</span>
-    </div>
-    <div className={styles.buttons}>
-     <button type="button" aria-label={w.open+": "+titleOf(i)} onClick={()=>void open(i)}><Eye aria-hidden="true"/>{w.open}</button>
-     <button type="button" aria-label={w.askCorrection+": "+titleOf(i)} onClick={()=>{c.setCorrectionTarget(i.resourceRef);c.go("S09");}}><FilePenLine aria-hidden="true"/>{w.askCorrection}</button>
-    </div>
-   </li>)}</ul>)}
-  <FormError message={msg}/>
-  {/* The opened document shows in front of the list, not below it. */}
-  <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={w.close}
-   title={opened?<>{opened.title} <Badge tone={catTone(opened.category)}>{catLabel(opened.category)}</Badge></>:w.viewer}
-   actions={<button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{w.print}</button>}>
-  {opened&&<section aria-label={w.viewer}>
-   <p className={styles.hint}>{t.provenance} {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
-   {opened.summary?<p className={styles.pre}>{opened.summary}</p>:<p className={styles.hint}>{w.noSummary}</p>}
-   {opened.details&&Object.keys(opened.details).length>0&&<StructuredInspector data={opened.details} lang={lang} title={w.details}/>}
-  </section>}
-  </DetailPanel>
- </div>;
+  {r.phase==="ready"&&r.data&&<ListCard rows={items} rowKey={i=>i.releaseId} text={i=>titleOf(i)+" "+kindOf(i)} chipOf={()=>({key:"ACTIVE",label:x.active})}
+   tableLabel={screenName("S02",lang)} exportName="health-record" emptyText={w.recordEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={i=>[titleOf(i),kindOf(i),x.hospital,x.active]} onPrint={(columns,rows)=>c.print({title:screenName("S02",lang),table:{columns,rows}})}
+   columns={[{label:x.item,render:i=><><b>{titleOf(i)}</b><small>{portalTime(i.releasedAt,lang,c.zone)}</small></>},{label:x.kind,render:kindOf},{label:x.from,render:()=>x.hospital},
+    {label:x.state,render:()=><Pill tone="ok">{x.active}</Pill>},
+    {label:"",render:i=><div className="cx-row"><Btn label={x.open} icon="eye" onClick={()=>setSel(i.releaseId)}/><Btn label={x.reportMistake} icon="pencil" onClick={()=>{c.setCorrectionTarget(i.resourceRef);setFormItem(i);}}/></div>}]}/>}
+  {form2}
+ </>;
 }
 
 const SLOT_TEXT={
@@ -210,270 +201,215 @@ function slotTime(value:unknown):Date|null{
 }
 /** The slot answer is untyped and fail-closed: only its two time fields are shown; choosing one fills the requested window. */
 function SlotResults({rows,lang,zone,selectedStart,onSelect}:{rows:unknown;lang:Locale;zone:string|null;selectedStart?:string;onSelect?:(startIso:string,endIso:string)=>void}){
- const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <StateMessage kind="unavailable" message={labels.unsupported}/>;
- if(!rows.length)return <StateMessage kind="empty" message={labels.empty}/>;
- return <ul className={`${styles.rows} ${styles.slots}`}>{rows.map((row,index)=>{
-  const bad=<li key={index} className={styles.slot}><StateMessage kind="unavailable" message={labels.unsupported}/></li>;
+ const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p className="cx-note urg" role="alert">{labels.unsupported}</p>;
+ if(!rows.length)return <Empty icon="calendar">{labels.empty}</Empty>;
+ return <div>{rows.map((row,index)=>{
+  const bad=<p key={index} className="cx-note urg" role="alert">{labels.unsupported}</p>;
   if(!row||typeof row!=="object"||Array.isArray(row))return bad;
   const r=row as Record<string,unknown>;
   const start=r.startsAt??r.starts_at,end=r.endsAt??r.ends_at,from=slotTime(start),until=slotTime(end);
   if(!from||!until||until<=from||r.resourceId!==undefined&&(typeof r.resourceId!=="string"||!UUID.test(r.resourceId)))return bad;
   const startStr=String(start),endStr=String(end);
   const isSelected=selectedStart===startStr;
-  return <li key={index} className={styles.slot} data-selected={isSelected||undefined}>
-   <dl className={styles.facts}>
-    <dt>{labels.start}</dt><dd><strong><time dateTime={startStr}>{portalTime(from,lang,zone)}</time></strong></dd>
-    <dt>{labels.end}</dt><dd><time dateTime={endStr}>{portalTime(until,lang,zone)}</time></dd>
-   </dl>
-   {onSelect&&<button type="button" aria-pressed={isSelected} onClick={()=>onSelect(startStr,endStr)}><Check aria-hidden="true"/>{isSelected?labels.selected:labels.select}</button>}
-  </li>;
- })}</ul>;
+  return <div key={index} className={styles.slot+(isSelected?" "+styles.slotSelected:"")} data-selected={isSelected||undefined}>
+   <span>{labels.start} <strong><time dateTime={startStr}>{portalTime(from,lang,zone)}</time></strong> · {labels.end} <time dateTime={endStr}>{portalTime(until,lang,zone)}</time></span>
+   {onSelect&&<Btn label={isSelected?labels.selected:labels.select} icon="check" pressed={isSelected} onClick={()=>onSelect(startStr,endStr)}/>}
+  </div>;
+ })}</div>;
 }
 
 /* ---------- S03 ---------- */
 function S03({c}:{c:Ctx}){
- const {t,w,lang}=c;
- const [f,setF]=useState(()=>({service:c.reschedule?.serviceCode??"",from:"",to:"",location:c.reschedule?.locationRef??"",channel:""}));
+ const {t,x,lang}=c;
+ const split=(iso:string|null|undefined)=>{const v=iso?isoToFacilityInput(iso):"";return v?v.split("T"):["",""];};
+ const [open,setOpen]=useState(()=>!!c.reschedule);
+ const [f,setF]=useState(()=>({service:c.reschedule?.serviceCode??"",day:"",from:"",to:"",location:c.reschedule?.locationRef??""}));
  const [selectedSlotIso,setSelectedSlotIso]=useState("");
- const [slots,setSlots]=useState<{phase:Phase;code:string;rows:unknown}|null>(null);
+ const [slots,setSlots]=useState<{phase:import("./portal-core").Phase;code:string;rows:unknown}|null>(null);
  const [errors,setErrors]=useState<Errors>({});
  const services=useLoad<string[]>("appointments/services",c.subject);
+ const list=useLoad<Appt[]>("appointments",c.subject);
+ useAutoRefresh(()=>list.reload(true));
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  useEffect(()=>{
   if(!c.reschedule)return;
-  setF(x=>({...x,service:c.reschedule?.serviceCode??x.service,location:c.reschedule?.locationRef??x.location}));
+  setOpen(true);setF(v=>({...v,service:c.reschedule?.serviceCode??v.service,location:c.reschedule?.locationRef??v.location}));
  },[c.reschedule]);
- const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
+ const set=(k:keyof typeof f)=>(v:string)=>setF(v2=>({...v2,[k]:v}));
  // The window is typed in the hospital's time (facility zone), not the device's.
- const at=(v:string)=>wallToInstant(v,c.zone);
- const applyPreset=(daysOffset:number,spanDays:number)=>{
-  const start=new Date(Date.now()+daysOffset*86_400_000);
-  start.setHours(8,0,0,0);
-  const end=new Date(start.getTime()+spanDays*86_400_000);
-  end.setHours(17,0,0,0);
-  setF(x=>({...x,from:isoToFacilityInput(start.toISOString()),to:isoToFacilityInput(end.toISOString())}));
-  setSelectedSlotIso("");
-  setErrors({});
- };
+ const at=(day:string,time:string)=>day&&time?wallToInstant(day+"T"+time,c.zone):null;
  const valid=()=>{
-  const e:Errors={},from=at(f.from),to=at(f.to),location=f.location.trim();
+  const e:Errors={},from=at(f.day,f.from),to=at(f.day,f.to),location=f.location.trim();
   if(!CODE.test(f.service))e.service=t.needChoice;
+  if(!f.day)e.day=t.needTime;
   if(!from)e.from=t.needTime;
   if(!to)e.to=t.needTime;else if(from&&to.getTime()<=from.getTime())e.to=t.laterTime;
   if(location&&(location.length<3||location.length>160))e.location=t.needReference;
-  if(f.channel.trim()&&!CODE.test(toCode(f.channel)))e.channel=t.needWords;
   setErrors(e);return Object.keys(e).length===0;
  };
  const checkSlots=async()=>{
   if(!valid())return;
   setSlots({phase:"loading",code:"",rows:[]});
-  const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,
-   from:at(f.from)!.toISOString(),to:at(f.to)!.toISOString(),subject:c.subject||undefined}});
+  const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,from:at(f.day,f.from)!.toISOString(),to:at(f.day,f.to)!.toISOString(),subject:c.subject||undefined}});
   if(!r.ok&&losesScope(r))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
+ const close=()=>{setOpen(false);setErrors({});};
  const submit=async()=>{
   if(!valid())return;
   if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location.trim()||null,
-   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();c.setReschedule(null);setF({service:"",from:"",to:"",location:"",channel:""});setSelectedSlotIso("");setSlots(null);}
+   windowStart:at(f.day,f.from)!.toISOString(),windowEnd:at(f.day,f.to)!.toISOString(),contactChannel:null})){saved();c.setReschedule(null);setF({service:"",day:"",from:"",to:"",location:""});setSelectedSlotIso("");setSlots(null);setOpen(false);void list.reload(true);}
  };
- return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
-  {c.reschedule&&<div role="status" className={styles.note}>
-   <span>{w.rescheduling} <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span>
-   <button type="button" onClick={()=>c.setReschedule(null)}><X aria-hidden="true"/>{w.clear}</button>
-  </div>}
-  <p role="note" className={styles.note}>{t.confirmNote}</p>
-  <RequiredNote lang={lang}/>
-  <FormSection legend={t.visit} columns={2} note={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
-   <CodeSelect c={c} label={t.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
-   <div className="field-wide" role="group" aria-labelledby="pp-presets">
-    <p id="pp-presets" className={styles.hint}>{w.presets}</p>
-    <div className={styles.buttons}>
-     <button type="button" onClick={()=>applyPreset(1,0)}><CalendarPlus aria-hidden="true"/>{w.tomorrow}</button>
-     <button type="button" onClick={()=>applyPreset(1,7)}><CalendarPlus aria-hidden="true"/>{w.next7}</button>
-     <button type="button" onClick={()=>applyPreset(1,30)}><CalendarPlus aria-hidden="true"/>{w.next30}</button>
-    </div>
-   </div>
-   <Field label={t.window1} lang={lang} error={errors.from}><FacilityDateTimeInput required lang={lang} timeZone={c.zone??undefined} value={f.from} onChange={v=>{setSelectedSlotIso("");set("from")(v);}}/></Field>
-   <Field label={t.window2} lang={lang} error={errors.to}><FacilityDateTimeInput required lang={lang} timeZone={c.zone??undefined} value={f.to} onChange={v=>{setSelectedSlotIso("");set("to")(v);}}/></Field>
-  </FormSection>
-  <FormSection legend={t.contact} columns={2}>
-   <Field label={t.location} lang={lang} optional hint={t.locationHint} error={errors.location}><input value={f.location} maxLength={160} autoComplete="off" onChange={e=>set("location")(e.target.value)}/></Field>
-   <Field label={t.channel} lang={lang} optional hint={t.channelHint} error={errors.channel}><input value={f.channel} maxLength={64} autoComplete="off" onChange={e=>set("channel")(e.target.value)}/></Field>
-  </FormSection>
-  <FormActions primary={t.request} icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline}
-   secondary={<button type="button" onClick={()=>void checkSlots()} disabled={c.busy||c.offline}><Search aria-hidden="true"/>{t.slotsCheck}</button>}/>
-  {slots&&<section className={styles.stack} aria-labelledby="pp-slots"><h2 id="pp-slots">{t.slotsTitle}</h2>
-   <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
-   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone} selectedStart={selectedSlotIso} onSelect={(s,e)=>{
-    setSelectedSlotIso(s);
-    setF(prev=>({...prev,from:isoToFacilityInput(s),to:isoToFacilityInput(e)}));
-    setErrors({});
-   }}/>}
-  </section>}
- </form>;
+ const requests=(list.data??[]).filter(a=>a.status==="REQUESTED"||a.status==="DECLINED"||a.windowStart);
+ const w=WORDS[lang];
+ return <>
+  <Head icon="calendar-plus" title={screenName("S03",lang)} sub={screenSub("S03",lang)} actions={<Btn primary icon="plus" label={x.askSlot} onClick={()=>setOpen(true)}/>}/>
+  <Rule title={x.rule}>{t.confirmNote}</Rule>
+  <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
+  {list.phase==="ready"&&<ListCard rows={requests} rowKey={a=>a.id} text={a=>humanize(a.serviceCode)+" "+statusWord(a.status,lang)} chipOf={a=>({key:a.status,label:statusWord(a.status,lang)})}
+   tableLabel={x.bookingList} exportName="booking-requests" emptyText={w.requestsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={a=>[humanize(a.serviceCode),dayTime(a.windowStart??a.startsAt,lang,c.zone).day,dayTime(a.windowStart??a.startsAt,lang,c.zone).time,statusWord(a.status,lang)]}
+   onPrint={(columns,rows)=>c.print({title:screenName("S03",lang),table:{columns,rows}})}
+   columns={[{label:x.apptService,render:a=><b>{humanize(a.serviceCode)}</b>},{label:x.day,render:a=>dayTime(a.windowStart??a.startsAt,lang,c.zone).day},{label:x.time,render:a=>dayTime(a.windowStart??a.startsAt,lang,c.zone).time},
+    {label:x.state,render:a=><Pill tone={toneOfStatus(a.status)}>{statusWord(a.status,lang)}</Pill>},{label:"",render:a=><Btn label={x.open} icon="eye" onClick={()=>c.go("S04",a.id)}/>}]}/>}
+  <FormDialog c={c} open={open} onClose={close} title={x.askSlot} icon={CalendarDays} dirty={Object.values(f).some(Boolean)}>
+   {c.reschedule&&<div role="status" className="cx-note"><Ico name="info"/><span>{t.appointments}: <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span></div>}
+   <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline} onSubmit={()=>void submit()} intro={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
+    <CodeSelect c={c} label={x.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
+    <FormField label={x.day} required error={errors.day}><input type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
+    <FormField label={x.time} required error={errors.from}><input type="time" value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></FormField>
+    <FormField label={x.latest} required error={errors.to}><input type="time" value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></FormField>
+    <FormField label={x.telephone}><input type="tel" disabled aria-describedby="pp-book-nc"/></FormField>
+    <FormField label={x.reason}><textarea rows={3} disabled aria-describedby="pp-book-nc"/></FormField>
+    <p id="pp-book-nc" className="fnote">{x.bookingNote}</p>
+    <FormField label={t.location+" ("+t.locationHint+")"} error={errors.location}><input value={f.location} maxLength={160} autoComplete="off" onChange={e=>set("location")(e.target.value)}/></FormField>
+    <div className="cx-row"><Btn label={x.slotsCheck} icon="search" onClick={()=>void checkSlots()} disabled={c.busy||c.offline}/></div>
+    {slots&&<div aria-labelledby="pp-slots" role="group"><h3 id="pp-slots">{x.slotsFound}</h3>
+     <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
+     {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone} selectedStart={selectedSlotIso} onSelect={(s,e)=>{
+      setSelectedSlotIso(s);const [d1,t1]=split(s),[,t2]=split(e);setF(prev=>({...prev,day:d1,from:t1,to:t2}));setErrors({});}}/>}
+    </div>}
+   </DrawnForm>
+  </FormDialog>
+ </>;
 }
 
 /* ---------- S04 ---------- */
 type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windowStart?:string|null;windowEnd?:string|null;version:number;locationRef?:string|null;
  preparationRef?:string|null;cancellationPolicyRef?:string|null;declineReason?:string|null;checkinEligible?:boolean};
-type ApptTab="ALL"|"UPCOMING"|"PAST";
 const UPCOMING=["REQUESTED","CONFIRMED","CHECKED_IN"],CHANGEABLE=["REQUESTED","CONFIRMED"];
-const apptTone=(status:string)=>status==="CONFIRMED"||status==="CHECKED_IN"?"good":status==="REQUESTED"?"info":status==="CANCELLED"||status==="DECLINED"?"warning":undefined;
-/** The outcome of the last action, inside an open dialog (the page banner is behind it). */
-function PortalMessage({c}:{c:Ctx}){
- const {message,t}=c;
- return message?<p role={message===t.ok?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message===t.ok?"good":"danger"}>{message}</p>:null;
-}
 function S04({c}:{c:Ctx}){
- const {t,w,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
- const [sel,setSel]=useState("");const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
- const [apptQuery,setApptQuery]=useState("");const [tab,setTab]=useState<ApptTab>("UPCOMING");
+ const {t,x,lang}=c;const w=WORDS[lang];const list=useLoad<Appt[]>("appointments",c.subject);
+ const [sel,setSel]=useState(()=>c.takeKey("S04"));const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
+ const [dialog,setDialog]=useState<""|"checkin"|"cancel">("");const [ticked,setTicked]=useState(false);
  const [pendingCancel,setPendingCancel]=useState<{id:string;version:number;code:string}|null>(null);
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload(true);void detail.reload(true);};
  useAutoRefresh(reloadAll);
+ const all=list.data??[];
+ useEffect(()=>{c.index("S04",all.map(a=>({key:a.id,text:humanize(a.serviceCode)})));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[list.data]);
  const d=detail.data;
- const closeAppt=()=>{setSel("");setReason("");setReasonError("");};
- const cancelNow=async(item:{id:string;version:number;code:string})=>{if(await c.act("appointments/"+item.id+"/cancel",{expectedVersion:item.version,reason:item.code},{subject:c.subject||undefined})){setReason("");reloadAll();}};
- const timeOf=(a:Appt)=>a.startsAt??a.windowStart??"";
+ const closeDialog=()=>{setDialog("");setReason("");setReasonError("");setTicked(false);};
+ const cancelNow=async(item:{id:string;version:number;code:string})=>{if(await c.act("appointments/"+item.id+"/cancel",{expectedVersion:item.version,reason:item.code},{subject:c.subject||undefined})){closeDialog();reloadAll();}};
  const when=(a:Appt)=>a.startsAt?t.starts+" "+portalTime(a.startsAt,lang,c.zone):a.windowStart?t.window1+" "+portalTime(a.windowStart,lang,c.zone):"";
- const all=list.data??[],inTab=(a:Appt,k:ApptTab)=>k==="ALL"||(k==="UPCOMING")===UPCOMING.includes(a.status);
- // Soonest first for what is still to come, most recent first for what is over.
- const shown=all.filter(a=>{
-  if(!inTab(a,tab))return false;
-  const q=apptQuery.trim().toLowerCase();
-  return !q||humanize(a.serviceCode).toLowerCase().includes(q)||(a.locationRef||"").toLowerCase().includes(q)||statusWord(a.status,lang).toLowerCase().includes(q);
- }).sort((a,b)=>tab==="PAST"?timeOf(b).localeCompare(timeOf(a)):timeOf(a).localeCompare(timeOf(b)));
- const tabs=([["UPCOMING",w.upcoming],["PAST",w.past],["ALL",w.all]] as const).map(([key,label])=>({key,label,count:all.filter(a=>inTab(a,key)).length}));
- return <div className={styles.grid}>
-  <div className={styles.stack}>
-   <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
-   {list.phase==="ready"&&list.data&&(all.length===0?<StateMessage kind="empty" message={w.appointmentsEmpty}/>:<>
-    <Field label={w.searchAppointments} lang={lang}><input type="search" enterKeyHint="search" value={apptQuery} onChange={e=>setApptQuery(e.target.value)}/></Field>
-    <TabList tabs={tabs} active={tab} onChange={setTab} label={w.filter} idPrefix="pp-appt"/>
-    <TabPanel idPrefix="pp-appt" tabKey={tab} active>
-     {shown.length===0?<StateMessage kind="empty" message={apptQuery.trim()?w.noMatch:w.appointmentsEmpty}/>:
-     <ul className={styles.rows}>{shown.map(a=><li key={a.id} className={styles.row} data-selected={sel===a.id||undefined}>
-      <div className={styles.rowMain}>
-       <span className={styles.rowTitle}>{humanize(a.serviceCode)}<Badge tone={apptTone(a.status)}>{statusWord(a.status,lang)}</Badge></span>
-       {when(a)&&<span className={styles.rowMeta}>{when(a)}</span>}
-      </div>
-      <button type="button" className="button-open" aria-pressed={sel===a.id} aria-label={t.select+": "+humanize(a.serviceCode)+(when(a)?", "+when(a):"")} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>}
-    </TabPanel>
-   </>)}
-  </div>
-  {/* The chosen appointment opens in front of the list (a full-screen sheet on a phone), not below it. */}
-  <InFrontDialog open={Boolean(sel)} onClose={closeAppt} lang={lang} busy={c.busy} dirty={!!reason} icon={CalendarDays} initialFocus="close"
-   title={d?humanize(d.serviceCode):t.appointments} description={d?<Badge tone={apptTone(d.status)}>{statusWord(d.status,lang)}</Badge>:undefined}>
-   <PortalMessage c={c}/>
+ const timeOf=(a:Appt)=>a.startsAt??a.windowStart??"";
+ if(sel&&UUID.test(sel)){
+  const dt=d?dayTime(timeOf(d),lang,c.zone):null;
+  const details:[string,string][]=d?[[x.apptService,humanize(d.serviceCode)],[x.apptDay,dt!.day],[x.apptTime,dt!.time],
+   ...(!d.startsAt&&d.windowStart?[[t.window2,portalTime(d.windowEnd??null,lang,c.zone)] as [string,string]]:[]),
+   [x.place,d.locationRef||"—"],[x.preparation,d.preparationRef||"—"],[x.policy,d.cancellationPolicyRef||"—"],[x.state,statusWord(d.status,lang)]]:[];
+  return <>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
-   {detail.phase==="ready"&&d&&<WithInFrontConfirm>{inFront=><>
-    <dl className={styles.facts}>
-     <dt>{t.starts}</dt><dd>{portalTime(d.startsAt,lang,c.zone)}</dd>
-     {!d.startsAt&&d.windowStart&&<><dt>{t.window1}</dt><dd>{portalTime(d.windowStart,lang,c.zone)}</dd><dt>{t.window2}</dt><dd>{portalTime(d.windowEnd??null,lang,c.zone)}</dd></>}
-     {d.locationRef&&<><dt>{t.place}</dt><dd>{d.locationRef}</dd></>}
-     {d.preparationRef&&<><dt>{t.prepare}</dt><dd>{d.preparationRef}</dd></>}
-     {d.cancellationPolicyRef&&<><dt>{t.policy}</dt><dd>{d.cancellationPolicyRef}</dd></>}
-    </dl>
-    {d.declineReason&&<p>{humanize(d.declineReason)}</p>}
-    <div className={styles.buttons}>
-     <button type="button" className="button-primary" disabled={c.busy||c.offline||!d.checkinEligible} aria-describedby={d.checkinEligible?undefined:"pp-checkin-no"} onClick={async()=>{
-      if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}><Check aria-hidden="true"/>{t.checkin}</button>
-     {CHANGEABLE.includes(d.status)&&<button type="button" disabled={c.busy||c.offline} onClick={()=>{c.setReschedule({serviceCode:d.serviceCode,locationRef:d.locationRef??"",startsAt:d.startsAt});c.go("S03");}}><CalendarDays aria-hidden="true"/>{w.reschedule}</button>}
-    </div>
-    {!d.checkinEligible&&<p id="pp-checkin-no" className={styles.hint}>{t.checkinNo}</p>}
-    {CHANGEABLE.includes(d.status)&&<>
-     <Field label={t.cancelReason} lang={lang} hint={t.cancelHint} error={reasonError}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>{setReason(e.target.value);setReasonError("");}}/></Field>
-     <div className={styles.buttons}><button type="button" className="button-danger" disabled={c.busy||c.offline}
-      onClick={()=>{
-       const code=toCode(reason);
-       if(!CODE.test(code)){setReasonError(t.needWords);return;}
-       // Asked in the appointment dialog's own bar: no second modal on top of it.
-       if(inFront)void inFront({title:t.cancel,message:t.confirmCancel+" "+humanize(d.serviceCode)+(when(d)?" · "+when(d):""),confirmLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void cancelNow({id:d.id,version:d.version,code});});
-       else setPendingCancel({id:d.id,version:d.version,code});
-      }}><Ban aria-hidden="true"/>{t.cancel}</button></div></>}
-   </>}</WithInFrontConfirm>}
-  </InFrontDialog>
-  <ConfirmDialog
-   open={Boolean(pendingCancel)}
-   lang={lang}
-   tone="danger"
-   busy={c.busy}
-   title={t.cancel}
-   message={t.confirmCancel+(d?" "+humanize(d.serviceCode)+(when(d)?" · "+when(d):""):"")}
-   confirmLabel={t.cancel}
-   onCancel={()=>setPendingCancel(null)}
-   onConfirm={()=>{
-    const item=pendingCancel;
-    setPendingCancel(null);
-    if(item)void cancelNow(item);
-   }}
-  />
- </div>;
+   {detail.phase==="loading"?null:detail.phase==="ready"&&d?<>
+    <RecordFrame c={c} backLabel={screenName("S04",lang)} onBack={()=>setSel("")} id={d.id.slice(0,8).toUpperCase()} title={humanize(d.serviceCode)} icon="calendar" status={<Pill tone={toneOfStatus(d.status)}>{statusWord(d.status,lang)}</Pill>}
+     actions={<>
+      <Btn primary icon="check" label={x.checkIn} disabled={c.busy||c.offline||!d.checkinEligible} why={t.checkinNo} onClick={()=>setDialog("checkin")}/>
+      {CHANGEABLE.includes(d.status)&&<Btn icon="calendar-plus" label={x.askMove} disabled={c.busy||c.offline} onClick={()=>{c.setReschedule({serviceCode:d.serviceCode,locationRef:d.locationRef??"",startsAt:d.startsAt});c.go("S03");}}/>}
+      {CHANGEABLE.includes(d.status)&&<Btn icon="x" label={x.cancel} disabled={c.busy||c.offline} onClick={()=>setDialog("cancel")}/>}</>}
+     details={details} extra={d.declineReason?<p className="cx-note urg" role="status">{humanize(d.declineReason)}</p>:undefined}
+     history={<NotConnected title={x.notConnected}>{x.apptNoHistory}</NotConnected>}/>
+    <FormDialog c={c} open={dialog==="checkin"} onClose={closeDialog} title={x.checkIn} icon={CalendarDays}>
+     <DrawnForm okLabel={x.checkIn} busy={c.busy} disabled={c.offline||!ticked} onSubmit={async()=>{if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined})){closeDialog();reloadAll();}}}>
+      <CheckBox label={x.checkedThis} checked={ticked} onChange={setTicked}/></DrawnForm></FormDialog>
+    <FormDialog c={c} open={dialog==="cancel"} onClose={closeDialog} title={x.cancel} icon={CalendarDays} dirty={!!reason}>
+     <DrawnForm okLabel={x.cancel} okIcon="x" busy={c.busy} disabled={c.offline} error={reasonError} intro={t.cancelHint} onSubmit={()=>{
+      const code=toCode(reason);
+      if(!CODE.test(code)){setReasonError(t.needWords);return;}
+      setPendingCancel({id:d.id,version:d.version,code});}}>
+      <FormField label={x.cancelReasonLabel} required><textarea rows={3} maxLength={64} value={reason} onChange={e=>{setReason(e.target.value);setReasonError("");}}/></FormField></DrawnForm></FormDialog>
+   </>:null}
+   <ConfirmDialog open={Boolean(pendingCancel)} lang={lang} tone="danger" busy={c.busy} title={t.cancel} message={t.confirmCancel+(d?" "+humanize(d.serviceCode)+(when(d)?" · "+when(d):""):"")} confirmLabel={t.cancel}
+    onCancel={()=>setPendingCancel(null)} onConfirm={()=>{const item=pendingCancel;setPendingCancel(null);if(item)void cancelNow(item);}}/>
+  </>;
+ }
+ return <>
+  <Head icon="calendar" title={screenName("S04",lang)} sub={screenSub("S04",lang)}/>
+  <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
+  {list.phase==="ready"&&list.data&&<ListCard rows={all} rowKey={a=>a.id} text={a=>humanize(a.serviceCode)+" "+(a.locationRef||"")+" "+statusWord(a.status,lang)} chipOf={a=>({key:a.status,label:statusWord(a.status,lang)})}
+   tableLabel={screenName("S04",lang)} exportName="appointments" emptyText={w.appointmentsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={a=>[humanize(a.serviceCode),dayTime(timeOf(a),lang,c.zone).day,dayTime(timeOf(a),lang,c.zone).time,statusWord(a.status,lang)]}
+   onPrint={(columns,rows)=>c.print({title:screenName("S04",lang),table:{columns,rows}})}
+   columns={[{label:x.apptService,render:a=><b>{humanize(a.serviceCode)}</b>},{label:x.day,render:a=>dayTime(timeOf(a),lang,c.zone).day},{label:x.time,render:a=>dayTime(timeOf(a),lang,c.zone).time},
+    {label:x.state,render:a=><Pill tone={toneOfStatus(a.status)}>{statusWord(a.status,lang)}</Pill>},{label:"",render:a=><Btn label={x.open} icon="eye" onClick={()=>setSel(a.id)}/>}]}/>}
+ </>;
 }
 
 /* ---------- S05 / S06 ---------- */
 type Thread={id:string;teamCode:string;subjectLine:string;status:string;version:number;unread:number;lastMessageAt:string};
 type ThreadDetail={id:string;teamCode:string;subjectLine:string;status:string;messages:{id:string;senderKind:string;body:string;createdAt:string;attachmentRefs:string[]}[]};
-function S05({c}:{c:Ctx}){
- const {t,w,lang}=c;const list=useLoad<Thread[]>("threads",c.subject);
- const [sel,setSel]=useState("");const [text,setText]=useState("");usePortalDraft(c,!!text);
- const [threadQuery,setThreadQuery]=useState("");const [tab,setTab]=useState<"ALL"|"UNREAD">("ALL");
+function S05({c,compose}:{c:Ctx;compose?:boolean}){
+ const {t,x,lang}=c;const w=WORDS[lang];const list=useLoad<Thread[]>("threads",c.subject);
+ const [sel,setSel]=useState(()=>c.takeKey("S05"));const [text,setText]=useState("");usePortalDraft(c,!!text);
+ const [writing,setWriting]=useState(!!compose),[replying,setReplying]=useState(false);
  const detail=useLoad<ThreadDetail>("threads/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload(true);void detail.reload(true);};
  useAutoRefresh(reloadAll);
  const all=list.data??[];
- // Unread first, then the most recent message.
- const shown=all.filter(x=>{
-  if(tab==="UNREAD"&&!(x.unread>0))return false;
-  const q=threadQuery.trim().toLowerCase();
-  return !q||x.subjectLine.toLowerCase().includes(q)||humanize(x.teamCode).toLowerCase().includes(q);
- }).sort((a,b)=>Number(b.unread>0)-Number(a.unread>0)||String(b.lastMessageAt??"").localeCompare(String(a.lastMessageAt??"")));
- return <div className={styles.grid}>
-  <div className={styles.stack}>
-   <p className={styles.hint}>{t.responseNote}</p>
-   <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
-   {list.phase==="ready"&&list.data&&(all.length===0?<StateMessage kind="empty" message={w.threadsEmpty}/>:<>
-    <Field label={w.searchThreads} lang={lang}><input type="search" enterKeyHint="search" value={threadQuery} onChange={e=>setThreadQuery(e.target.value)}/></Field>
-    <TabList tabs={[{key:"ALL",label:w.all,count:all.length},{key:"UNREAD",label:w.unreadTab,count:all.filter(x=>x.unread>0).length}]} active={tab} onChange={setTab} label={w.filter} idPrefix="pp-thread"/>
-    <TabPanel idPrefix="pp-thread" tabKey={tab} active>
-     {shown.length===0?<StateMessage kind="empty" message={threadQuery.trim()?w.noMatch:w.threadsEmpty}/>:
-     <ul className={styles.rows}>{shown.map(x=><li key={x.id} className={styles.row} data-selected={sel===x.id||undefined}>
-      <div className={styles.rowMain}>
-       <span className={styles.rowTitle}>{x.subjectLine}{x.unread>0&&<Badge tone="info">{x.unread} {t.unread}</Badge>}</span>
-       <span className={styles.rowMeta}>{humanize(x.teamCode)}{x.lastMessageAt?" · "+portalTime(x.lastMessageAt,lang,c.zone):""}</span>
-      </div>
-      <button type="button" aria-pressed={sel===x.id} aria-label={w.open+": "+x.subjectLine} onClick={()=>{if(x.id!==sel)c.guardLeave(()=>{setText("");setSel(x.id);});}}><MailOpen aria-hidden="true"/>{w.open}</button></li>)}</ul>}
-    </TabPanel>
-   </>)}
-  </div>
-  {/* The chosen conversation opens in front of the list (a full-screen sheet on a phone), not below it. */}
-  <InFrontDialog open={Boolean(sel)} onClose={()=>{setSel("");setText("");}} lang={lang} busy={c.busy} dirty={!!text} icon={MailOpen} initialFocus="close"
-   title={detail.data?.subjectLine??t.threads} description={detail.data?humanize(detail.data.teamCode):undefined}>
-   <PortalMessage c={c}/>
+ useEffect(()=>{c.index("S05",all.map(a=>({key:a.id,text:a.subjectLine+" "+humanize(a.teamCode)})));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[list.data]);
+ if(sel&&UUID.test(sel)){
+  const d=detail.data;
+  return <>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
-   {detail.phase==="ready"&&detail.data&&<>
-    <ol className={styles.thread}>{detail.data.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong><span className={styles.rowMeta}>{portalTime(m.createdAt,lang,c.zone)}</span><p>{m.body}</p>
-     {m.attachmentRefs?.length?<span className={styles.rowMeta}>{t.attached}: {m.attachmentRefs.join(", ")}</span>:null}</li>)}</ol>
-    <div className={styles.buttons}><button type="button" disabled={c.busy||c.offline} onClick={async()=>{
-     if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined}))reloadAll();}}><CheckCheck aria-hidden="true"/>{t.markRead}</button></div>
-    {detail.data.status==="OPEN"&&<form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
-     if(!text.trim())return;
-     if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");reloadAll();}}}>
-     <p role="note" className={styles.note}>{t.emergency}</p>
-     <Field label={t.reply} lang={lang}><textarea required rows={4} maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></Field>
-     <FormActions primary={t.send} icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline||!text.trim()}/></form>}
+   {detail.phase==="ready"&&d&&<>
+    <RecordFrame c={c} backLabel={screenName("S05",lang)} onBack={()=>{setSel("");setText("");}} id={d.id.slice(0,8).toUpperCase()} title={d.subjectLine} icon="messages" status={<Pill tone={toneOfStatus(d.status)}>{statusWord(d.status,lang)}</Pill>}
+     actions={<>{d.status==="OPEN"&&<Btn primary icon="send" label={x.reply} disabled={c.busy||c.offline} onClick={()=>setReplying(true)}/>}
+      <Btn icon="check" label={t.markRead} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined}))reloadAll();}}/>
+      <Btn icon="x" label={x.closeThread} disabled why={x.messageClosedNo}/><Btn icon="pencil" label={x.correctDetails} disabled why={x.messageClosedNo}/></>}
+     details={[[x.to,humanize(d.teamCode)],[x.subject,d.subjectLine],[x.status,statusWord(d.status,lang)],[x.lastMessage,portalTime(all.find(a=>a.id===d.id)?.lastMessageAt,lang,c.zone)]]}
+     extra={<Card title={x.message}><ol className={styles.threadList}>{d.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong> <small>{portalTime(m.createdAt,lang,c.zone)}</small><p>{m.body}</p>
+      {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol></Card>}
+     history={<Timeline empty={x.nothingRecorded} events={d.messages.map(m=>({key:m.id,what:statusWord(m.senderKind,lang),small:portalTime(m.createdAt,lang,c.zone)}))}/>}/>
+    <FormDialog c={c} open={replying} onClose={()=>setReplying(false)} title={x.reply} icon={MailOpen} dirty={!!text}>
+     <DrawnForm okLabel={x.reply} okIcon="send" busy={c.busy} disabled={c.offline||!text.trim()} intro={t.emergency} onSubmit={async()=>{
+      if(!text.trim())return;
+      if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");setReplying(false);reloadAll();}}}>
+      <FormField label={x.reportReason} required><textarea required rows={4} maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></FormField></DrawnForm></FormDialog>
    </>}
-  </InFrontDialog>
- </div>;
+  </>;
+ }
+ return <>
+  <Head icon="messages" title={screenName("S05",lang)} sub={screenSub("S05",lang)} actions={<Btn primary icon="plus" label={x.write} onClick={()=>setWriting(true)}/>}/>
+  <Rule title={x.rule}>{x.emergency}</Rule>
+  <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
+  {list.phase==="ready"&&list.data&&<ListCard rows={all} rowKey={a=>a.id} text={a=>a.subjectLine+" "+humanize(a.teamCode)} chipOf={a=>({key:a.status,label:statusWord(a.status,lang)})}
+   tableLabel={screenName("S05",lang)} exportName="messages" emptyText={w.threadsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={a=>[humanize(a.teamCode),a.subjectLine,portalTime(a.lastMessageAt,lang,c.zone),statusWord(a.status,lang)]}
+   onPrint={(columns,rows)=>c.print({title:screenName("S05",lang),table:{columns,rows}})}
+   columns={[{label:x.to,render:a=>humanize(a.teamCode)},{label:x.subject,render:a=><><b>{a.subjectLine}</b>{a.unread>0&&<small>{a.unread} {t.unread}</small>}</>},{label:x.lastMessage,render:a=>portalTime(a.lastMessageAt,lang,c.zone)},
+    {label:x.state,render:a=><Pill tone={a.unread>0?"warn":toneOfStatus(a.status)}>{statusWord(a.status,lang)}</Pill>},{label:"",render:a=><Btn label={x.open} icon="eye" onClick={()=>{setText("");setSel(a.id);}}/>}]}/>}
+  <FormDialog c={c} open={writing} onClose={()=>setWriting(false)} title={x.write} icon={MailOpen}>
+   <S06 c={c} onSent={()=>{setWriting(false);void list.reload(true);}}/>
+  </FormDialog>
+ </>;
 }
-function S06({c}:{c:Ctx}){
- const {t,lang}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
+function S06({c,onSent}:{c:Ctx;onSent:()=>void}){
+ const {t,x}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
  const teams=useLoad<string[]>("threads/teams",c.subject);
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
- const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- return <form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
+ const set=(k:keyof typeof f)=>(v:string)=>setF(y=>({...y,[k]:v}));
+ return <DrawnForm okLabel={x.save} okIcon="send" busy={c.busy} disabled={c.offline} intro={t.emergency} onSubmit={async()=>{
   const refs=csv(f.attach),bad:Errors={};
   if(!CODE.test(f.team))bad.team=t.needChoice;
   if(!f.subject.trim()||f.subject.length>120)bad.subject=t.needText;
@@ -481,17 +417,12 @@ function S06({c}:{c:Ctx}){
   if(refs.length>5||refs.some(r=>r.length<3||r.length>160))bad.attach=t.needAttachments;
   setErrors(bad);if(Object.keys(bad).length)return;
   if(await c.act("threads",{subject:c.subject||null,teamCode:f.team,subjectLine:f.subject,body:f.body,attachmentRefs:refs})){
-   saved();setF({team:"",subject:"",body:"",attach:""});c.go("S05");}}}>
-  <p role="note" className={styles.note}>{t.emergency}</p>
-  <RequiredNote lang={lang}/>
-  <FormSection legend={t.message}>
-   <CodeSelect c={c} label={t.team} options={teams} value={f.team} onChange={set("team")} error={errors.team} empty={t.noTeams}/>
-   <Field label={t.subject} lang={lang} error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></Field>
-   <Field label={t.body} lang={lang} error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></Field>
-   <Field label={t.attachments} lang={lang} optional error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></Field>
-  </FormSection>
-  <FormActions primary={t.send} icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline}/>
- </form>;
+   saved();setF({team:"",subject:"",body:"",attach:""});onSent();}}}>
+  <CodeSelect c={c} label={x.to} options={teams} value={f.team} onChange={set("team")} error={errors.team} empty={t.noTeams}/>
+  <FormField label={x.subject} required error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></FormField>
+  <FormField label={x.message} required error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></FormField>
+  <FormField label={x.fileRef+" ("+t.attachments+")"} error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></FormField>
+ </DrawnForm>;
 }
 
 /* ---------- S08 ---------- */
@@ -500,44 +431,47 @@ type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;p
 type Bills={invoices?:Invoice[]};
 type CurrencyNames={currencyDisplayNames?:CurrencyName[]};
 function S08({c}:{c:Ctx}){
- const {t,w,lang}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");const [paidRef,setPaidRef]=useState("");
+ const {t,x,lang}=c;const w=WORDS[lang];const b=useLoad<Bills>("bills",c.subject);const [paidRef,setPaidRef]=useState("");const [sel,setSel]=useState(()=>c.takeKey("S08"));
  // The hospital's currency names (M19 setting, read through the portal); while unknown or unavailable, the ISO code is shown.
  // A failed read only means codes are shown: it never signs the patient out or hides the bills.
  const [names,setNames]=useState<CurrencyName[]|undefined>(undefined);
  useEffect(()=>{let live=true;void pcall<CurrencyNames>("GET","bills/currency-names",{query:{subject:c.subject||undefined}}).then(r=>{if(live)setNames(r.ok?r.data?.currencyDisplayNames:undefined);});return()=>{live=false;};},[c.subject]);
  useAutoRefresh(()=>b.reload(true));
  const money=(amount:string|undefined,currency:string|undefined)=>portalMoney(amount,currency,lang,names);
- const nameOf=(i:Invoice)=>i.description||w.invoice+" "+i.ref;
- const describe=(i:Invoice)=>[nameOf(i),money(i.amount,i.currency),i.status?statusWord(i.status,lang):""].filter(Boolean).join(" · ");
- const invoices=b.data?.invoices||[],unpaid=invoices.filter(i=>i.status!=="PAID");
- return <div className={styles.stack}>
-  <p role="note" className={styles.note}>{t.billsNote}</p>
+ const invoices=b.data?.invoices||[];
+ useEffect(()=>{c.index("S08",invoices.map(i=>({key:i.ref,text:i.ref+" "+(i.description||"")})));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[b.data]);
+ const currencies=[...new Set(invoices.map(i=>i.currency).filter(Boolean))];
+ const totalHead=x.total+(currencies.length===1?" ("+currencies[0]+")":"");
+ const raw=(i:Invoice)=>i.amount&&/^-?\d+(\.\d+)?$/.test(i.amount.trim())&&currencies.length===1?portalMoney(i.amount,"",lang,names):money(i.amount,i.currency)||w.noAmount;
+ const stateOf=(i:Invoice)=>i.status?statusWord(i.status,lang):"—";
+ const inv=invoices.find(i=>i.ref===sel);
+ if(sel&&inv){
+  const details:[string,string][]=[[x.invoice,inv.description||inv.ref],[x.date,inv.issuedAt?dayTime(inv.issuedAt,lang,c.zone).day:"—"],[totalHead,money(inv.amount,inv.currency)||w.noAmount],
+   ...(inv.patientShare?[[x.yourShare,money(inv.patientShare,inv.currency)] as [string,string]]:[]),[x.state,stateOf(inv)],
+   ...(inv.status==="PAID"&&inv.receiptRef?[[x.receipt,inv.receiptRef] as [string,string]]:[])];
+  return <>
+   <RecordFrame c={c} backLabel={screenName("S08",lang)} onBack={()=>setSel("")} id={inv.ref} title={inv.ref} icon="receipt" status={<Pill tone={toneOfStatus(inv.status)}>{stateOf(inv)}</Pill>}
+    actions={<><Btn icon="messages" label={x.ask} disabled why={x.askNo}/>
+     {inv.status!=="PAID"&&<Btn primary icon="receipt" label={t.startPayment} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("bills/pay",{},{invoice:inv.ref,subject:c.subject||undefined})){setPaidRef(inv.ref);void b.reload(true);}}}/>}</>}
+    details={details} extra={<>{inv.status==="PAID"&&inv.receiptRef&&<p className="fnote">{w.receiptDesk}</p>}{paidRef===inv.ref&&<p role="status" className="cx-note">{w.paymentStarted.replace("{ref}",paidRef)}</p>}</>}
+    history={<Timeline empty={x.nothingRecorded} events={inv.issuedAt?[{key:"i",what:x.invoice,small:portalTime(inv.issuedAt,lang,c.zone)}]:[]}/>}/>
+  </>;
+ }
+ return <>
+  <Head icon="receipt" title={screenName("S08",lang)} sub={screenSub("S08",lang)}/>
+  <Rule title={x.rule}>{t.billsNote}</Rule>
   <StateView phase={b.phase} code={b.code} t={t} onRetry={()=>void b.reload()}/>
-  {b.phase==="ready"&&b.data&&(invoices.length===0?<StateMessage kind="empty" message={w.billsEmpty}/>:<>
-   <ul className={styles.rows} aria-label={t.bills}>{invoices.map(i=><li key={i.ref} className={styles.row}>
-    <div className={styles.rowMain}>
-     <span className={styles.rowTitle}>{nameOf(i)}<Badge tone={i.status==="PAID"?"good":"warning"}>{i.status?statusWord(i.status,lang):"—"}</Badge></span>
-     <span>{w.amount}: {money(i.amount,i.currency)||w.noAmount}{i.patientShare?" · "+w.yourShare+": "+money(i.patientShare,i.currency):""}</span>
-     {(i.description||i.issuedAt)&&<span className={styles.rowMeta}>{[i.description?w.invoice+" "+i.ref:"",i.issuedAt?portalTime(i.issuedAt,lang,c.zone):""].filter(Boolean).join(" · ")}</span>}
-     {i.status==="PAID"&&i.receiptRef&&<span className={styles.rowMeta}><Receipt aria-hidden="true"/> {w.receiptRef} {i.receiptRef} · {w.receiptDesk}</span>}
-    </div>
-   </li>)}</ul>
-   {unpaid.length>0&&<div className={styles.panel}>
-    <Field label={t.invoice} lang={lang}><select value={inv} onChange={e=>setInv(e.target.value)}><option value="">{t.choose}</option>
-     {unpaid.map(i=><option key={i.ref} value={i.ref}>{describe(i)}</option>)}</select></Field>
-    <div className={styles.buttons}>
-     <button type="button" className="button-primary" disabled={c.busy||c.offline||inv.length<3} onClick={async()=>{
-      if(await c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})){setPaidRef(inv);setInv("");void b.reload(true);}}}><CreditCard aria-hidden="true"/>{t.startPayment}</button>
-    </div>
-   </div>}
-   {paidRef&&<p role="status" className={styles.note}>{w.paymentStarted.replace("{ref}",paidRef)}</p>}
-  </>)}
- </div>;
+  {b.phase==="ready"&&b.data&&<ListCard rows={invoices} rowKey={i=>i.ref} text={i=>i.ref+" "+(i.description||"")+" "+stateOf(i)} chipOf={i=>({key:i.status||"?",label:stateOf(i)})}
+   tableLabel={screenName("S08",lang)} exportName="bills" emptyText={w.billsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={i=>[i.ref,i.issuedAt?dayTime(i.issuedAt,lang,c.zone).day:"—",raw(i),stateOf(i)]} onPrint={(columns,rows)=>c.print({title:screenName("S08",lang),table:{columns,rows}})}
+   columns={[{label:x.invoice,render:i=><><b>{i.ref}</b>{i.description&&<small>{i.description}</small>}</>},{label:x.date,render:i=>i.issuedAt?dayTime(i.issuedAt,lang,c.zone).day:"—"},{label:totalHead,render:raw},
+    {label:x.state,render:i=><Pill tone={i.status==="PAID"?"ok":"urg"}>{stateOf(i)}</Pill>},{label:"",render:i=><Btn label={x.open} icon="eye" onClick={()=>setSel(i.ref)}/>}]}/>}
+ </>;
 }
 
 /* ---------- S09 ---------- */
 type Prefs={subject:string;preferences:{languageCode:string;channels:string[];privacyFlags:string[];version:number}|null};
-type Corr={id:string;targetRef:string;statementText?:string|null;status:string;resolutionCode:string|null};
 const CHANNEL_OPTIONS=[
  {code:"PORTAL_INBOX",en:"Messages in this portal",fr:"Messages dans ce portail"},
  {code:"SMS",en:"Text messages (SMS)",fr:"SMS"},
@@ -550,88 +484,90 @@ const PRIVACY_OPTIONS=[
  {code:"REQUIRE_PROXY_ALERT",en:"Tell me when someone acting for me opens my record",fr:"M’avertir lorsqu’une personne agissant pour moi ouvre mon dossier"},
  {code:"SHARE_CARE_SUMMARY",en:"Share my care summary when I am referred to another service",fr:"Partager mon résumé de soins lorsque je suis orienté vers un autre service"},
 ];
+type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT";
+type PrefRow={id:string;kind:PrefKind;request:string;value:string;state:string;tone:Tone;when?:string;correction?:Corr};
 function S09({c}:{c:Ctx}){
- const {t,w,lang}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ const {t,x,lang}=c;const w=WORDS[lang];const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
  // A correction starts from an item the patient was shown: the released record items are the only choices.
  const rec=useLoad<RecordView>("record",c.subject);
  const items=rec.data?.items??[];
- const itemTitle=(ref:string)=>{const i=items.find(x=>x.resourceRef===ref);return i?(i.title||humanize(i.category||"")||w.recordItem)+" · "+portalTime(i.releasedAt,lang,c.zone):w.recordItem;};
- const [prefLang,setPrefLang]=useState("");
- const [channels,setChannels]=useState<string[]>([]);
- const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
- const [g,setG]=useState({target:c.correctionTarget,statement:""});const [errors,setErrors]=useState<Errors>({});
+ const itemTitle=(ref:string)=>{const i=items.find(y=>y.resourceRef===ref);return i?(i.title||humanize(i.category||"")||x.recordItem)+" · "+portalTime(i.releasedAt,lang,c.zone):x.recordItem;};
+ const [open,setOpen]=useState(()=>!!c.correctionTarget);
+ const [kind,setKind]=useState<PrefKind|"">(()=>c.correctionTarget?"CORRECT":"");
+ const [prefLang,setPrefLang]=useState("");const [channels,setChannels]=useState<string[]>([]);const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
+ const [g,setG]=useState({target:c.correctionTarget,statement:""});const [errors,setErrors]=useState<Errors>({});const [sel,setSel]=useState(()=>c.takeKey("S09"));
  const baseline=p.data?.preferences;
  const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
- const preferenceDirty=!!p.data&&(prefLang!==(baseline?.languageCode??"")||!sameList(channels,baseline?.channels??[])||!sameList(privacyFlags,baseline?.privacyFlags??[]));
- usePortalDraft(c,preferenceDirty||!!g.statement);
- useAutoRefresh(()=>cl.reload(true));
- useEffect(()=>{
-  const x=p.data?.preferences;
-  if(x){setPrefLang(x.languageCode);setChannels(x.channels);setPrivacyFlags(x.privacyFlags);}
- },[p.data]);
- const toggleItem=(list:string[],setter:(next:string[])=>void,item:string,on:boolean)=>{
-  setter(on?(list.includes(item)?list:[...list,item]):list.filter(x=>x!==item));
- };
- // A stored language outside the two portal languages stays selectable, so saving never changes it silently.
+ const dirty=open&&(kind==="LANGUAGE"?prefLang!==(baseline?.languageCode??""):kind==="CHANNEL"?!sameList(channels,baseline?.channels??[]):kind==="PRIVACY"?!sameList(privacyFlags,baseline?.privacyFlags??[]):!!g.statement);
+ usePortalDraft(c,dirty);
+ useAutoRefresh(()=>{void cl.reload(true);void p.reload(true);});
+ const resetFromBaseline=useCallback(()=>{const b=p.data?.preferences;setPrefLang(b?.languageCode??"");setChannels(b?.channels??[]);setPrivacyFlags(b?.privacyFlags??[]);},[p.data]);
+ useEffect(()=>{resetFromBaseline();},[resetFromBaseline]);
+ const toggleItem=(list:string[],setter:(next:string[])=>void,item:string,on:boolean)=>{setter(on?(list.includes(item)?list:[...list,item]):list.filter(y=>y!==item));};
  const stored=baseline?.languageCode;
  const extraChannels=channels.filter(ch=>!CHANNEL_OPTIONS.some(o=>o.code===ch));
  const extraPrivacy=privacyFlags.filter(pf=>!PRIVACY_OPTIONS.some(o=>o.code===pf));
- return <div className={styles.grid}>
-  <div className={styles.stack}>
-   <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
-   {p.phase==="ready"&&<form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
-    const bad:Errors={};
-    if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(prefLang))bad.lang=t.needChoice;
-    if(channels.length>16||!channels.every(x=>CODE.test(x)))bad.channels=t.needWords;
-    if(privacyFlags.length>16||!privacyFlags.every(x=>CODE.test(x)))bad.privacy=t.needWords;
-    setErrors(bad);if(Object.keys(bad).length)return;
-    if(await c.act("preferences",{subject:c.subject||null,expectedVersion:p.data?.preferences?.version||0,languageCode:prefLang,channels,privacyFlags}))void p.reload();}}>
-    <FormSection legend={t.preferences}>
-     <Field label={t.lang} lang={lang} required error={errors.lang}><select value={prefLang} onChange={e=>setPrefLang(e.target.value)}>
-      <option value="">{t.choose}</option><option value="en">English</option><option value="fr">Français</option>
-      {stored&&stored!=="en"&&stored!=="fr"&&<option value={stored}>{stored}</option>}</select></Field>
-    </FormSection>
-    <FormSection legend={t.channels}>
-     {[...CHANNEL_OPTIONS,...extraChannels.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>
-      <CheckField key={opt.code} label={opt[lang]} lang={lang} checked={channels.includes(opt.code)} onChange={on=>toggleItem(channels,setChannels,opt.code,on)}/>)}
-     <FormError message={errors.channels}/>
-    </FormSection>
-    <FormSection legend={t.privacy}>
-     {[...PRIVACY_OPTIONS,...extraPrivacy.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>
-      <CheckField key={opt.code} label={opt[lang]} lang={lang} checked={privacyFlags.includes(opt.code)} onChange={on=>toggleItem(privacyFlags,setPrivacyFlags,opt.code,on)}/>)}
-     <FormError message={errors.privacy}/>
-    </FormSection>
-    <FormActions primary={t.save} icon={<Save aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline}/>
-   </form>}
-  </div>
-  <div className={styles.stack}>
-   <form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
-    const bad:Errors={};
-    if(!items.some(i=>i.resourceRef===g.target))bad.target=w.needItem;
-    if(g.statement.trim().length<3||g.statement.length>2000)bad.statement=w.needStatement;
-    setErrors(bad);if(Object.keys(bad).length)return;
-    if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target,statementText:g.statement.trim()})){setG({target:"",statement:""});c.setCorrectionTarget("");void cl.reload(true);}}}>
-    <FormSection legend={t.correction} note={t.correctionNote}>
+ const label=(ks:{code:string;en:string;fr:string}[],code:string)=>ks.find(k=>k.code===code)?.[lang]??humanize(code);
+ const rows:PrefRow[]=[
+  ...(baseline?[
+   {id:"pref-lang",kind:"LANGUAGE" as const,request:x.reqLanguage,value:baseline.languageCode==="fr"?"Français":baseline.languageCode==="en"?"English":baseline.languageCode,state:x.done,tone:"ok" as Tone},
+   {id:"pref-chan",kind:"CHANNEL" as const,request:x.reqChannel,value:baseline.channels.map(k=>label(CHANNEL_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone},
+   {id:"pref-priv",kind:"PRIVACY" as const,request:x.reqPrivacy,value:baseline.privacyFlags.map(k=>label(PRIVACY_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone}]:[]),
+  ...(cl.data??[]).map(q=>({id:q.id,kind:"CORRECT" as const,request:x.reqCorrect+" · "+itemTitle(q.targetRef),value:q.statementText||"—",state:statusWord(q.status,lang),tone:toneOfStatus(q.status),correction:q})),
+ ];
+ useEffect(()=>{c.index("S09",rows.map(r=>({key:r.id,text:r.request+" "+r.value})));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[p.data,cl.data]);
+ const close=()=>{setOpen(false);setErrors({});setKind("");c.setCorrectionTarget("");resetFromBaseline();setG({target:"",statement:""});};
+ const submit=async()=>{
+  const bad:Errors={};
+  if(!kind)bad.kind=t.needChoice;
+  if(kind==="LANGUAGE"&&!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(prefLang))bad.lang=t.needChoice;
+  if(kind==="CHANNEL"&&(channels.length>16||!channels.every(y=>CODE.test(y))))bad.channels=t.needWords;
+  if(kind==="PRIVACY"&&(privacyFlags.length>16||!privacyFlags.every(y=>CODE.test(y))))bad.privacy=t.needWords;
+  if(kind==="CORRECT"){if(!items.some(i=>i.resourceRef===g.target))bad.target=w.needItem;if(g.statement.trim().length<3||g.statement.length>2000)bad.statement=w.needStatement;}
+  setErrors(bad);if(Object.keys(bad).length)return;
+  if(kind==="CORRECT"){
+   if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target,statementText:g.statement.trim()})){close();void cl.reload(true);}
+   return;
+  }
+  const language=kind==="LANGUAGE"?prefLang:(baseline?.languageCode||c.lang);
+  if(await c.act("preferences",{subject:c.subject||null,expectedVersion:baseline?.version||0,languageCode:language,channels:kind==="CHANNEL"?channels:(baseline?.channels??[]),privacyFlags:kind==="PRIVACY"?privacyFlags:(baseline?.privacyFlags??[])})){setOpen(false);setKind("");void p.reload(true);}
+ };
+ const row=rows.find(r=>r.id===sel);
+ if(sel&&row){
+  const details:[string,string][]=[[x.request,row.request],[x.newValue,row.value],[x.state,row.state]];
+  return <RecordFrame c={c} backLabel={screenName("S09",lang)} onBack={()=>setSel("")} id={row.id.slice(0,8).toUpperCase()} title={row.request} icon="settings" status={<Pill tone={row.tone}>{row.state}</Pill>}
+   actions={<Btn icon="pencil" label={x.correctDetails} onClick={()=>{setKind(row.kind);setOpen(true);}} disabled={row.kind==="CORRECT"} why={x.messageClosedNo}/>} details={details}
+   history={<Timeline empty={x.nothingRecorded} events={row.correction?[{key:row.correction.id,what:x.reqCorrect,small:row.state,note:row.correction.resolutionCode?humanize(row.correction.resolutionCode):undefined}]:[]}/>}/>;
+ }
+ return <>
+  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/>}/>
+  <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
+  <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
+  {(p.phase==="ready"||cl.phase==="ready")&&<ListCard rows={rows} rowKey={r=>r.id} text={r=>r.request+" "+r.value} chipOf={r=>({key:r.state,label:r.state})}
+   tableLabel={screenName("S09",lang)} exportName="preferences" emptyText={w.correctionsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
+   plain={r=>[r.request,r.value,r.state]} onPrint={(columns,rs)=>c.print({title:screenName("S09",lang),table:{columns,rows:rs}})}
+   columns={[{label:x.request,render:r=><b>{r.request}</b>},{label:x.newValue,render:r=>r.value},{label:x.state,render:r=><Pill tone={r.tone}>{r.state}</Pill>},{label:"",render:r=><Btn label={x.open} icon="eye" onClick={()=>setSel(r.id)}/>}]}/>}
+  <FormDialog c={c} open={open} onClose={close} title={x.askChange} icon={Settings} dirty={dirty}>
+   <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline||(kind==="CORRECT"&&(rec.phase!=="ready"||items.length===0))} onSubmit={()=>void submit()}>
+    <FormField label={x.request} required error={errors.kind}><select value={kind} onChange={e=>setKind(e.target.value as PrefKind|"")}>
+     <option value="">{t.choose}</option><option value="LANGUAGE">{x.reqLanguage}</option><option value="CHANNEL">{x.reqChannel}</option><option value="PRIVACY">{x.reqPrivacy}</option><option value="CORRECT">{x.reqCorrect}</option></select></FormField>
+    {kind==="LANGUAGE"&&<FormField label={x.newValue} required error={errors.lang}><select value={prefLang} onChange={e=>setPrefLang(e.target.value)}>
+     <option value="">{t.choose}</option><option value="en">English</option><option value="fr">Français</option>{stored&&stored!=="en"&&stored!=="fr"&&<option value={stored}>{stored}</option>}</select></FormField>}
+    {kind==="CHANNEL"&&<fieldset className={styles.fieldset}><legend>{x.newValue}</legend>{[...CHANNEL_OPTIONS,...extraChannels.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>
+     <CheckBox key={opt.code} label={opt[lang]} checked={channels.includes(opt.code)} onChange={on=>toggleItem(channels,setChannels,opt.code,on)}/>)}{errors.channels&&<p role="alert" className={styles.formError}>{errors.channels}</p>}</fieldset>}
+    {kind==="PRIVACY"&&<fieldset className={styles.fieldset}><legend>{x.newValue}</legend>{[...PRIVACY_OPTIONS,...extraPrivacy.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>
+     <CheckBox key={opt.code} label={opt[lang]} checked={privacyFlags.includes(opt.code)} onChange={on=>toggleItem(privacyFlags,setPrivacyFlags,opt.code,on)}/>)}{errors.privacy&&<p role="alert" className={styles.formError}>{errors.privacy}</p>}</fieldset>}
+    {kind==="CORRECT"&&<>
+     <p className="fnote">{t.correctionNote}</p>
      <StateView phase={rec.phase} code={rec.code} t={t} onRetry={()=>void rec.reload()}/>
-     {rec.phase==="ready"&&items.length===0&&<StateMessage kind="empty" message={w.noItems}/>}
-     <Field label={t.target} lang={lang} required error={errors.target}><select value={g.target} disabled={rec.phase!=="ready"||items.length===0} onChange={e=>setG(x=>({...x,target:e.target.value}))}>
-      <option value="">{t.choose}</option>
-      {items.map(i=><option key={i.releaseId} value={i.resourceRef}>{itemTitle(i.resourceRef)}</option>)}</select></Field>
-     <Field label={t.statement} lang={lang} required error={errors.statement}><textarea rows={5} maxLength={2000} value={g.statement} onChange={e=>setG(x=>({...x,statement:e.target.value}))}/></Field>
-    </FormSection>
-    <FormActions primary={t.submitCorrection} primaryClassName="button-secondary" icon={<Send aria-hidden="true"/>} busy={c.busy} busyLabel={t.busy} disabled={c.offline||rec.phase!=="ready"||items.length===0}/>
-   </form>
-   <section className={styles.stack} aria-labelledby="pp-corrections">
-    <h2 id="pp-corrections">{t.corrections}</h2>
-    <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
-    {cl.phase==="ready"&&cl.data&&(cl.data.length===0?<StateMessage kind="empty" message={w.correctionsEmpty}/>:
-     <ul className={styles.rows}>{cl.data.map(x=><li key={x.id} className={styles.row}><div className={styles.rowMain}>
-      <span className={styles.rowTitle}>{itemTitle(x.targetRef)}<Badge tone={x.status==="ACCEPTED"?"good":x.status==="DECLINED"?"warning":"info"}>{statusWord(x.status,lang)}</Badge></span>
-      {x.statementText&&<span className={styles.pre}>{x.statementText}</span>}
-      {x.resolutionCode&&<span className={styles.rowMeta}>{humanize(x.resolutionCode)}</span>}</div></li>)}</ul>)}
-   </section>
-  </div>
- </div>;
+     {rec.phase==="ready"&&items.length===0&&<p className="fnote" role="status">{w.noItems}</p>}
+     <FormField label={x.recordItem} required error={errors.target}><select value={g.target} disabled={rec.phase!=="ready"||items.length===0} onChange={e=>setG(y=>({...y,target:e.target.value}))}>
+      <option value="">{t.choose}</option>{items.map(i=><option key={i.releaseId} value={i.resourceRef}>{itemTitle(i.resourceRef)}</option>)}</select></FormField>
+     <FormField label={x.newValue} required error={errors.statement}><textarea rows={5} maxLength={2000} value={g.statement} onChange={e=>setG(y=>({...y,statement:e.target.value}))}/></FormField></>}
+   </DrawnForm>
+  </FormDialog>
+ </>;
 }
 
 /* ---------- shell ---------- */
@@ -644,7 +580,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   setShellLang(next);
   window.dispatchEvent(new Event("medicuria:navigation-change"));
  };
- const t=pdict[lang],w=WORDS[lang];
+ const t=pdict[lang],w=WORDS[lang],x=X[lang];
  const forms=useRef(new Map<symbol,()=>boolean>()),pending=useRef(false),alive=useRef(true),commandEpoch=useRef(0),locale=useRef(lang),screenRef=useRef<Screen>(initial),acceptedURL=useRef<string|null>(null);locale.current=lang;
  const registerDraft=useCallback((token:symbol,get:(()=>boolean)|null)=>{if(get)forms.current.set(token,get);else forms.current.delete(token);},[]);
  const [pendingLeave,setPendingLeave]=useState<{run:()=>void}|null>(null);
@@ -660,13 +596,21 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[hasDraft]);
  const [screen,setScreen]=useState<Screen>(initial);screenRef.current=screen;
  const [menuOpen,setMenuOpen]=useState(false);
+ const [target,setTarget]=useState<{screen:string;key:string;n:number}|null>(null);const nonce=useRef(0);
+ const targetRef=useRef(target);targetRef.current=target;
+ const takeKey=useCallback((s:string)=>{const tg=targetRef.current;return tg&&tg.screen===s?tg.key:"";},[]);
  useEffect(()=>{if(initial!==screenRef.current)guardLeave(()=>setScreen(initial));},[initial,guardLeave]);
  // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
+ const screenOfUrl=useCallback((href:string):Screen=>{
+  const asked=new URL(href,window.location.href).searchParams.get("screen");
+  if(asked&&Object.hasOwn(NEW_SCREEN_NAMES,asked))return NEW_SCREEN_NAMES[asked];
+  const part=patientTabForHref(href)??initial;
+  return SCREENS.includes(part as Screen)?part as Screen:"S01";
+ },[initial]);
  useEffect(()=>{
   const sync=()=>{
    const targetUrl=window.location.pathname+window.location.search+window.location.hash;
-   const part=patientTabForHref(targetUrl)??initial;
-   const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
+   const next=screenOfUrl(targetUrl);
    const commit=()=>{forms.current.clear();commandEpoch.current++;if(next!==screenRef.current){lost.current=false;setScopeLoss(null);}setScreen(next);acceptedURL.current=targetUrl;};
    if(next!==screenRef.current&&(pending.current||hasDraft())){
     if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);
@@ -677,15 +621,19 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   };
   window.addEventListener("popstate",sync);
   return()=>window.removeEventListener("popstate",sync);
- },[hasDraft,initial]);
- const navigate=useCallback((next:Screen)=>{
+ },[hasDraft,screenOfUrl]);
+ const navigate=useCallback((next:string,key?:string)=>{
   setMenuOpen(false);
-  if(next===screenRef.current)return;
+  const to=(next==="S06"?"S05":next) as Screen;
+  if(to===screenRef.current&&!key)return;
   guardLeave(()=>{
    // A new screen asks again: a closed portal is shown only while the next answer still says so.
-   forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setScreen(next);
+   forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);
+   targetRef.current=key?{screen:to,key,n:++nonce.current}:null;setTarget(targetRef.current);setScreen(to);
    const u=new URL(window.location.href);
-   u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
+   const named=Object.entries(NEW_SCREEN_NAMES).find(([,v])=>v===to)?.[0];
+   if(named){u.pathname="/portal/patient";u.searchParams.set("screen",named);}
+   else{u.pathname=screenPath("M18-"+to);u.searchParams.delete("screen");}
    window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
    window.dispatchEvent(new Event("medicuria:navigation-change"));
   });
@@ -721,7 +669,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   const v=nextValue.trim();
   if(v&&(!UUID.test(v)||!proxyList.some(p=>p.patientId.toLowerCase()===v.toLowerCase()))){setMessage(t.invalid);return;}
   if(v===subject)return;
-  guardLeave(()=>{forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setCorrectionTarget("");setMessage("");});
+  guardLeave(()=>{forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setCorrectionTarget("");setMessage("");setScreen("S01");});
  };
  // Sign-out expires the patient cookie on the server side of this site, then leaves the portal. Unsent work is asked about first.
  const [leaving,setLeaving]=useState(false);
@@ -748,38 +696,60 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const activeProxy=proxyList.find(p=>p.patientId.toLowerCase()===subject.toLowerCase());
  // The portal service names only the relationship; a name is shown when the hospital supplies one.
  const proxyName=(p:ProxySubject)=>p.displayName||(p.relationship?humanize(p.relationship):w.otherPerson);
- const c:Ctx={t,w,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure,message};
- const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
-  screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
-  screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
- return <section className={styles.workbench} aria-label={t.title} lang={lang} data-module="M18" data-screen={screen}>
-  <div className={styles.header}>
-   <div className={styles.brand}>{brand}<span className={styles.portalName}>{t.title}</span></div>
-   <div className={styles.tools}>
-    <label className={styles.lang}><span>{t.language}</span>
-     <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
-      <option value="en">English</option><option value="fr">Français</option></select></label>
-    <button type="button" data-action="patient-sign-out" disabled={busy||leaving} onClick={signOut}><LogOut aria-hidden="true"/>{t.signOut}</button>
+ const preview=usePreview(lang);
+ const indexRef=useRef<Record<string,{key:string;text:string}[]>>({});
+ const index=useCallback((s:string,rows:{key:string;text:string}[])=>{indexRef.current[s]=rows;},[]);
+ const role=subject?"proxy" as const:"patient" as const;
+ const menu=role==="proxy"?PROXY_MENU:PATIENT_MENU;
+ const shown:Screen=screen==="S06"?"S05":screen;
+ const c:Ctx={t,x,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure,takeKey,index,message,setMessage,print:preview.open,role};
+ const body=shown==="S01"?<S01 c={c}/>:shown==="S02"?<S02 c={c}/>:shown==="S03"?<S03 c={c}/>:
+  shown==="S04"?<S04 c={c}/>:shown==="S05"?<S05 c={c} compose={screen==="S06"}/>:
+  shown==="S08"?<S08 c={c}/>:shown==="S09"?<S09 c={c}/>:shown==="care"?<SCareScreen c={c}/>:shown==="family"?<SFamilyScreen c={c} proxies={proxyList.map(p=>({id:p.patientId,name:proxyName(p),relationship:p.relationship?humanize(p.relationship):""}))} onAct={applySubject}/>:
+  shown==="reports"?<SReportsScreen c={c}/>:shown==="notices"?<SNoticesScreen c={c}/>:<SHelpScreen c={c}/>;
+ const [findText,setFindText]=useState("");
+ const find=()=>{
+  const q=findText.trim().toLowerCase();if(!q)return;
+  const byName=menu.find(s=>screenName(s,lang).toLowerCase().includes(q));
+  if(byName){navigate(byName);setFindText("");return;}
+  for(const s of menu){const hit=indexRef.current[s]?.find(r=>r.text.toLowerCase().includes(q));if(hit){navigate(s,hit.key);setFindText("");return;}}
+  setMessage(x.nothing);
+ };
+ const second=menu[2];
+ return <Dw20 className={styles.shell}>
+  <header className="top" lang={lang} data-module="M18" data-screen={shown}>
+   <div className={styles.topin}>
+    <span className="brand" data-logo="">{brand}</span>
+    <label><Search aria-hidden="true"/><input id="top-q" value={findText} onChange={e=>setFindText(e.target.value)} placeholder={x.search} aria-label={x.search} onKeyDown={e=>{if(e.key==="Enter")find();}}/></label>
+    <div className={styles.tools}>
+     <div className={styles.lang}><select aria-label={t.language} value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
+      <option value="en">English</option><option value="fr">Français</option></select></div>
+     <button type="button" id="bell" className={styles.bell} aria-label={screenName("notices",lang)} onClick={()=>navigate("notices")}><Ico name="bell"/></button>
+     <div id="who" className={styles.whoBox}><span className="cx-av" aria-hidden="true"><Ico name="user"/></span><span><b>{role==="proxy"?(activeProxy?proxyName(activeProxy):w.otherPerson):x.roleName}</b><small>{role==="proxy"?x.roleProxy:t.title}</small></span></div>
+     <button type="button" data-action="patient-sign-out" disabled={busy||leaving} onClick={signOut}><LogOut aria-hidden="true"/>{t.signOut}</button>
+    </div>
    </div>
-  </div>
-  <div className={styles.menuBar}>
-   <button type="button" aria-expanded={menuOpen} aria-controls="pp-menu" disabled={busy} onClick={()=>setMenuOpen(open=>!open)}>{menuOpen?<X aria-hidden="true"/>:<Menu aria-hidden="true"/>}{w.menu}: {t.nav[screen]}</button>
-  </div>
-  <nav id="pp-menu" aria-label={t.title} data-open={menuOpen}><ul className={styles.nav}>{SCREENS.map(s=>{const Icon=NAV_ICON[s];return <li key={s}>
-   <button type="button" className={styles.navItem} aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}><Icon aria-hidden="true"/><span>{t.nav[s]}</span></button></li>;})}</ul></nav>
-  <h1>{t.nav[screen]}</h1>
-  <div className={styles.subject}>
-   <div className={styles.subjectRow}>
-    <p role="status" className={styles.who}><UserCheck aria-hidden="true"/><span>{t.actingFor}: <strong>{subject?(activeProxy?proxyName(activeProxy):w.otherPerson):t.myself}</strong>{subject?" — "+t.actingBanner:""}</span></p>
-    {(proxyList.length>0||subject)&&<div className={styles.buttons}>
-     <button type="button" aria-pressed={!subject} disabled={busy} onClick={()=>applySubject("")}><UserCheck aria-hidden="true"/>{t.myself}</button>
-     {proxyList.map(p=><button key={p.patientId} type="button" aria-pressed={subject.toLowerCase()===p.patientId.toLowerCase()} disabled={busy} onClick={()=>applySubject(p.patientId)}><Users aria-hidden="true"/>{proxyName(p)}{p.displayName&&p.relationship?" · "+humanize(p.relationship):""}</button>)}
-    </div>}
-   </div>
-  </div>
-  {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
-  {message&&<p role={message===t.ok?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message===t.ok?"good":"danger"}>{message}</p>}
-  {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className={styles.body}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
+  </header>
+  <nav id="side" aria-label={t.title} className={menuOpen?"open":undefined}>
+   {menu.map(s=><button key={s} type="button" className={"nav"+(s===shown?" on":"")} aria-current={s===shown?"page":undefined} disabled={busy} onClick={()=>navigate(s)}><Ico name={MENU_ICON[s]}/><span>{screenName(s,lang)}</span></button>)}
+  </nav>
+  <main id="main" className="page cx">
+   {(proxyList.length>0||subject)&&<section className="cx-card" aria-label={t.actingFor}>
+    <p role="status" className="fnote"><Ico name="users"/> {t.actingFor}: <strong>{subject?(activeProxy?proxyName(activeProxy):w.otherPerson):t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
+    <div className="cx-row">
+     <Btn icon="user" label={t.myself} pressed={!subject} disabled={busy} onClick={()=>applySubject("")}/>
+     {proxyList.map(p=><Btn key={p.patientId} icon="users" label={proxyName(p)+(p.displayName&&p.relationship?" · "+humanize(p.relationship):"")} pressed={subject.toLowerCase()===p.patientId.toLowerCase()} disabled={busy} onClick={()=>applySubject(p.patientId)}/>)}
+    </div>
+   </section>}
+   {offline&&<p role="alert" className="cx-note urg">{t.offline}</p>}
+   {message&&<p role={message===t.ok?"status":"alert"} aria-live="polite" className={message===t.ok?"cx-note":"cx-note urg"}>{message}</p>}
+   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className="stack" style={{border:0,padding:0,margin:0,minWidth:0}}><div key={shown+subject+epoch+(target?.n??0)}>{body}</div></fieldset></ScopeLossContext.Provider>}
+  </main>
+  <nav id="mbar" aria-label={x.search}>
+   {[["S01","home",screenName("S01",lang)],[second,MENU_ICON[second],screenName(second,lang)]].map(([s,i,l])=><button key={s} type="button" onClick={()=>navigate(s)} aria-current={s===shown?"page":undefined}><Ico name={i}/><span>{l}</span></button>)}
+   <button type="button" aria-expanded={menuOpen} onClick={()=>setMenuOpen(o=>!o)}><Ico name="menu"/><span>{w.menu}</span></button>
+  </nav>
+  {preview.node}
   <ConfirmDialog
    open={Boolean(pendingLeave)}
    lang={lang}
@@ -791,5 +761,5 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    onCancel={()=>setPendingLeave(null)}
    onConfirm={()=>{const next=pendingLeave;setPendingLeave(null);next?.run();}}
   />
- </section>;
+ </Dw20>;
 }

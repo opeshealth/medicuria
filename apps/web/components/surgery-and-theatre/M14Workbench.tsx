@@ -7,29 +7,37 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffNames} from "../notes/use-staff-names";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
-import {Fragment,useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,Printer,Send,Settings,ShieldAlert,ShieldCheck,X} from "lucide-react";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {Badge,CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,InFrontDialog,Panel,PatientBanner,RequiredNote,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {TheatreDrawnHome} from "./TheatreDrawn";
+import {TheatreShell} from "./TheatreShell";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import Link from "next/link";
 import {uuid} from "../../lib/clinical-bff";
-import styles from "../../app/workforce/operations/operations.module.css";
+import {useNurseSheet} from "../nursing/NursePrintSheet";
+import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
+import {DrawnDialog,FormDialog,Kv,PTabs,Profile,Stack,Timeline,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {w13} from "../drawn-work/words13";
 import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,LoadFence,activeOf,configKindLabel,detailMatches,errorKind,errorText,intentKeys,itemsForPhase,missingConfig,operativeSummaryPrintPath,pendingItems,toInstant,validBookingInput}
  from "../../lib/surgery-and-theatre/theatre-workflow";
 import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 
 /**
- * M14 surgery workbench for screens M14-S01..S06. Built at the product owner's direction (source unknown, Issue #71; awaiting independent review).
+ * M14 surgery workbench for screens M14-S01..S06, in the layout of 13-theatre.html: a drawn list, and one case opened as a drawn record page with
+ * its tabs (Summary, Before theatre, WHO checklist, Anaesthesia, Operation record, Recovery, Documents, History).
+ * Built at the product owner's direction (source unknown, Issue #71; awaiting independent review). M14 stays a gated module.
  * Every call is a same-origin request through the operations proxy, which decides who may do what; the screen only shows what it returns. Nothing clinical is pre-filled: checklist items, fields, criteria, rooms, destinations and procedures
  * come from approved facility configuration, and a screen whose configuration is missing is disabled with an explicit message.
  */
 type Phase="loading"|"ready"|"forbidden"|"unauth"|"unavailable";
 type Subject={patientRef?:unknown;procedureCode?:unknown};
-const secondary="button button-secondary";
 const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
 /** Words this screen needs beyond the shared theatre dictionary. */
 const WORDS={
@@ -39,16 +47,26 @@ const WORDS={
   surgeon:"Surgeon",staffMember:"Staff member",receiverOn:"Receiver on shift",close:"Close case",phases:"Safety checks",
   countBad:"The count does not match",countBadBody:"Check swabs, needles and instruments, then record a matching count before you close the case.",
   countOk:"Counts match. Items checked: ",idUnavailable:"Patient details unavailable — cannot confirm identity. Ask for access to the patient record, or check the patient's identity another way before going on.",
-  idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference"},
+  idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference",
+  tabReadiness:"Readiness",tabAnaesthesia:"Anaesthesia",tabOperation:"Operation record",tabRecovery:"Recovery",caseTabs:"Case steps",
+  back:"Back to the list",ownerHere:"This step is recorded on its own screen:",openThere:"Open it",readingCase:"Reading the case…",allergy:"Allergy",
+  notConnected:"Not connected: ",setsWhy:"no sterile-set service exists yet, so a set cannot be reserved or traced here.",incidentWhy:"no theatre incident service exists yet.",
+  docsWhy:"no document service for this paper exists yet.",implantsWhy:"implants have no register yet; only specimens, counts and team are recorded.",
+  noConsent:"No consent proof on file.",teamNote:"The team is named on the operation record.",docPreview:"Print preview",none:"—"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
   setup:"Cet écran n’est pas encore prêt. Un administrateur doit définir et faire approuver :",all:"Tous",nameMissing:"Nom non disponible",
   surgeon:"Chirurgien",staffMember:"Membre du personnel",receiverOn:"Destinataire en poste",close:"Fermer le dossier",phases:"Contrôles de sécurité",
   countBad:"Le comptage ne concorde pas",countBadBody:"Vérifiez les compresses, les aiguilles et les instruments, puis enregistrez un comptage concordant avant de clôturer le dossier.",
   countOk:"Comptages concordants. Éléments vérifiés : ",idUnavailable:"Coordonnées du patient indisponibles — identité impossible à confirmer. Demandez l’accès au dossier du patient, ou vérifiez son identité autrement avant de continuer.",
-  idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe"},
+  idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe",
+  tabReadiness:"Préparation",tabAnaesthesia:"Anesthésie",tabOperation:"Compte rendu opératoire",tabRecovery:"Réveil",caseTabs:"Étapes du dossier",
+  back:"Retour à la liste",ownerHere:"Cette étape s’enregistre sur son propre écran :",openThere:"L’ouvrir",readingCase:"Lecture du dossier…",allergy:"Allergie",
+  notConnected:"Non connecté : ",setsWhy:"aucun service de boîtes stériles n’existe encore : une boîte ne peut pas être réservée ni tracée ici.",incidentWhy:"aucun service d’incidents du bloc n’existe encore.",
+  docsWhy:"aucun service de documents n’existe encore pour ce papier.",implantsWhy:"les implants n’ont pas encore de registre ; seuls prélèvements, comptes et équipe sont enregistrés.",
+  noConsent:"Aucune preuve de consentement au dossier.",teamNote:"L’équipe est nommée dans le compte rendu opératoire.",docPreview:"Aperçu avant impression",none:"—"},
 } as const;
-/** The case opened on one theatre screen stays open on the next one. Kept in memory only, never in the address. */
+/** The case opened on one theatre screen stays open on the next one. Kept in memory only; a ?case= address opens it directly. */
 let carried:{id:string;expires:number}|null=null;
 const base="/api/operations/proxy/M14/";
 const surgeryModule=workstationCatalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M14")!;
@@ -69,31 +87,34 @@ async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>
  }
  return value as T;
 }
-function Table({head,rows,empty}:{head:string[];rows:ReactNode[][];empty:string}){
- if(rows.length===0)return <StateMessage kind="empty" message={empty}/>;
- return <div className={styles.opsTableWrap} role="region" aria-label={head.filter(Boolean).join(", ")} tabIndex={0}>
-  <table className={styles.opsTable}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
-   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
-}
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
+const askedCase=()=>{if(typeof window==="undefined")return "";const v=new URLSearchParams(window.location.search).get("case")??"";return uuid.test(v)?v.toLowerCase():"";};
+const OWN_TAB:Record<ScreenId,string>={"M14-S01":"summary","M14-S02":"summary","M14-S03":"pre","M14-S04":"anaes","M14-S05":"op","M14-S06":"rec"};
+const CASE_TABS:[string,string,typeof Check][]=[["summary","Summary",LayoutDashboard],["pre","Before theatre",ClipboardCheck],["who","WHO checklist",ShieldCheck],["anaes","Anaesthesia",Activity],["op","Operation record",Scissors],["rec","Recovery",BedDouble],["docs","Documents",FileText],["history","History",History]];
+/** The screen that records each tab (its forms live there); the other screens show the tab read-only and link to it. */
+const TAB_OWNER:Record<string,ScreenId>={pre:"M14-S03",who:"M14-S03",anaes:"M14-S04",op:"M14-S05",rec:"M14-S06"};
+const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 
 export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Locale}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale],x=WORDS[locale];
+ const l:L=locale;const w=(k:string)=>w13(l,k);
  const [phase,setPhase]=useState<Phase>("loading");
- // Questions asked while a case is open use the case dialog's own bar (no stacked modal).
+ // Questions asked while a case is open use the case page's own bar (no stacked modal).
  const {ask:askConfirm,dialog,bridge}=useInFrontAwareConfirm(locale);
  const staffList=useStaffNames();
+ const sheetHook=useNurseSheet(locale);
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);
  const [cases,setCases]=useState<CaseRow[]>([]);
  const [tab,setTab]=useState("all");
- const [selected,setSelectedId]=useState(()=>carried&&carried.expires>=Date.now()?carried.id:"");
+ const [ctab,setCtab]=useState("");
+ const [selected,setSelectedId]=useState(()=>{const a=askedCase();return a||(carried&&carried.expires>=Date.now()?carried.id:"");});
  // SY-03: a changed selection clears the detail at once; only the reply for the case selected now is shown.
  const selectedRef=useRef(selected);
  const detailFence=useRef(new LoadFence());
- const setSelected=(id:string)=>{carried=id?{id,expires:Date.now()+300_000}:null;if(id!==selectedRef.current){detailFence.current.cancel();setDetails(null);}selectedRef.current=id;setSelectedId(id);};
+ const setSelected=(id:string)=>{carried=id?{id,expires:Date.now()+300_000}:null;if(id!==selectedRef.current){detailFence.current.cancel();setDetails(null);setCtab("");}selectedRef.current=id;setSelectedId(id);};
  const [details,setDetails]=useState<Details|null>(null);
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [busy,setBusy]=useState(false);
@@ -104,6 +125,9 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const [surgeonId,setSurgeonId]=useState(""),[teamStaffId,setTeamStaffId]=useState("");
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
+ const [bookOpen,setBookOpen]=useState(false);
+ const [ncForm,setNcForm]=useState<""|"set"|"incident">("");
+ const [sheetOpen,setSheetOpen]=useState("");
 
  const fail=useCallback((e:unknown)=>{
   const k=errorKind(e);
@@ -184,9 +208,6 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const opt=(c:ConfigRow)=>locale==="fr"?c.labelFr:c.labelEn;
  const label=(kind:string,code:unknown)=>{const c=config.find(x=>x.kind===kind&&x.code===code);return c?(locale==="fr"?c.labelFr:c.labelEn):s(code);};
  const state=(v:unknown)=>v===null||v===undefined||v===""?"—":stateLabel(String(v),locale);
- const field=(name:string,children:Parameters<typeof KitField>[0]["children"],hint?:string,wide?:boolean)=><KitField label={name} lang={locale} hint={hint} wide={wide}>{children}</KitField>;
- // One main action per case view: the step that moves the case on. Supporting records use the secondary style.
- const submit=(text:string,icon:ReactNode,off:boolean,supporting?:boolean)=><FormActions primary={text} icon={icon} primaryClassName={supporting?secondary:"button"} busy={busy} busyLabel={t.busy} disabled={off}/>;
  const choose=<option value="">{t.select}</option>;
  const missing=receiverOnly?[]:missingConfig(screen,status);
  const disabled=busy||missing.length>0;
@@ -225,73 +246,73 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    confirmLabel:t.confirm,cancelLabel:t.cancel,tone:danger?"danger":"primary"}).then(ok=>{if(ok)void run();});
  };
  const V=caseRow?Number(caseRow.version):0;
- // The open case is shown in front of the worklist (a full-screen sheet on a phone), never below it. One per screen.
- const caseDialog=(node:ReactNode)=><InFrontDialog open={selected!==""} onClose={()=>setSelected("")} lang={locale} busy={busy} size="wide" icon={FolderOpen} initialFocus="close"
-  title={caseRow?label("PROCEDURE",caseRow.procedureCode):t.openCase} description={caseRow?who(caseRow.patientRef):undefined}>
-  {bridge}
-  <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<p className={styles.caption}>{notice.text}</p>)}</div>
-  {node||<StateMessage kind="loading" message={locale==="fr"?"Lecture du dossier…":"Reading the case…"}/>}
- </InFrontDialog>;
+
+ // ---- the drawn building blocks of this screen ----
+ const F=(name:string,control:ReactNode,wide?:boolean,hint?:string)=><label className={wide?"w":undefined}><span>{name}</span>{control}{hint?<small>{hint}</small>:null}</label>;
+ const chk=(name:string,checked:boolean,onChange:(v:boolean)=>void)=><label className="chk w"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/> {name}</label>;
+ const fields=(children:ReactNode,note?:ReactNode)=><>{note?<p className="fnote" role="status">{note}</p>:null}<div className="cx-fields">{children}</div></>;
+ const submit=(text:string,icon:ReactNode,off:boolean,supporting?:boolean)=><div className="cx-row"><button type="submit" className={(supporting?"button-secondary":"button-primary")+" b"} disabled={off||busy}>{icon}<span>{busy?t.busy:text}</span></button></div>;
+ const section=(title:string,children:ReactNode,id?:string)=><Card id={id??"m14-"+title.replace(/\W+/g,"-")} title={title}>{children}</Card>;
+ const tbl=(caption:string,head:string[],rows:ReactNode[][],empty:string)=>rows.length===0?<Empty>{empty}</Empty>:<DTable caption={caption} cols={head} rows={rows.map((r,i)=>({key:String(i),cells:r}))}/>;
+ const nc=(why:string)=><Line>{x.notConnected+why}</Line>;
+ const ncButtons=(kind:"set"|"incident",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
+ const ncDialog=ncForm&&(()=>{
+  const fs:FieldSpec[]=ncForm==="set"?[{name:"set",label:w("Set"),type:"select",required:true,options:[]}]
+   :[{name:"kind",label:w("Kind"),type:"select",required:true,options:["Wrong count","Equipment failure","Burn or pressure injury","Medicine error","Wrong site near miss","Other"].map(k=>[k,w(k)] as [string,string])},{name:"what",label:w("What happened and what was done"),type:"textarea",required:true}];
+  return <FormDialog title={ncForm==="set"?w("Reserve a sterile set"):w("Report an incident")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={ncForm==="set"?x.setsWhy:x.incidentWhy} onClose={()=>setNcForm("")}/>;
+ })();
+ const pill=(st:unknown)=><Pill tone={st==="PRE_OP_VERIFIED"?"done":st==="IN_PROCEDURE"?"info":st==="COMPLETED"?"done":st==="CANCELLED"?"idle":"waiting"}>{state(st)}</Pill>;
 
  const worklist=(states:readonly string[])=>{
+  if(selected!=="")return null;
   const inStep=cases.filter(c=>states.includes(c.state));
   const tabs=[{key:"all",label:x.all,count:inStep.length},...states.map(k=>({key:k as string,label:state(k),count:inStep.filter(c=>c.state===k).length}))];
   const active=states.includes(tab)?tab:"all";
   const shown=(active==="all"?inStep:inStep.filter(c=>c.state===active)).sort((p,q)=>URGENCY.indexOf(p.priority)-URGENCY.indexOf(q.priority)||String(p.scheduledStart??"9").localeCompare(String(q.scheduledStart??"9")));
-  return <Panel title={t.worklist}>
-   <TabList tabs={tabs} active={active} onChange={setTab} label={t.worklist} idPrefix="m14-list"/>
-   <TabPanel idPrefix="m14-list" tabKey={active} active>
-    <WorklistTable caption={t.worklist} clinical rows={shown} rowKey={c=>c.caseId} rowTone={c=>c.priority==="EMERGENCY"?"urgent":undefined}
-     state={shown.length===0?{kind:"empty",message:t.noCases}:undefined} columns={[
-      {key:"patient",label:t.patient,render:c=>who(c.patientRef)},
-      {key:"procedure",label:t.procedure,render:c=><>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>},
-      {key:"room",label:t.room,render:c=>c.roomCode?label("ROOM",c.roomCode):"—"},
-      {key:"start",label:t.start,render:c=>when(c.scheduledStart)},
-      {key:"priority",label:t.priority,render:c=><Badge tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"warning":undefined}>{state(c.priority)}</Badge>},
-      {key:"state",label:t.state,render:c=>state(c.state)},
-      {key:"open",label:t.action,render:c=><button className={secondary} type="button" onClick={()=>setSelected(c.caseId)} aria-haspopup="dialog"><FolderOpen aria-hidden="true"/>{t.openCase}</button>},
-     ]}/>
-   </TabPanel></Panel>;
+  return <section className="cx-card" aria-label={t.worklist}>
+   <div className="ch"><h2>{t.worklist}</h2></div>
+   <Chips label={t.worklist} items={tabs} active={active} onChange={setTab}/>
+   {shown.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={t.worklist} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
+    <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
+    <Pill key="pr" tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"waiting":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
+    <button key="o" className="button-secondary b" type="button" onClick={()=>setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
+  </section>;
  };
  /** Name, date of birth or recorded age and record number, or a blocking message when they cannot be shown. */
  const idDetails=(ref:unknown)=>{
   const card=cards[String(ref??"")];
-  if(identityShown(card))return <p className={styles.caption}><strong>{card.name}</strong> · {card.dob?x.born+" "+card.dob:x.ageRecorded+": "+card.age+" "+x.years} · {x.record} {card.record}</p>;
+  if(identityShown(card))return <p className="fnote"><strong>{card.name}</strong> · {card.dob?x.born+" "+card.dob:x.ageRecorded+": "+card.age+" "+x.years} · {x.record} {card.record}</p>;
   if(card?.state==="loading")return <StateMessage kind="loading" message={x.idLoading}/>;
   return <div role="alert"><StateMessage kind="error" message={x.idUnavailable}/></div>;
  };
  const idOk=(ref:unknown)=>identityShown(cards[String(ref??"")]);
- const caseHead=caseRow&&<PatientBanner name={who(caseRow.patientRef)} identifier={uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef)} allergy={caseAllergy} demographics={label("PROCEDURE",caseRow.procedureCode)+" · "+t.laterality+": "+state(caseRow.laterality)+" · "+state(caseRow.state)}
-  location={caseRow.roomCode?label("ROOM",caseRow.roomCode):undefined} lang={locale}
-  action={<button className={secondary} type="button" onClick={()=>setSelected("")}><X aria-hidden="true"/>{x.close}</button>}/>;
  // checklist block for one phase: items come ONLY from approved configuration
  const checklist=(ph:"SIGN_IN"|"TIME_OUT"|"SIGN_OUT")=>{
   if(!details)return null;
   const all=itemsForPhase(config,ph),todo=pendingItems(config,details.checklist,ph);
   const st=details.phaseStatus[ph];
-  return <section aria-labelledby={"ph-"+ph}>
-   <h3 id={"ph-"+ph}>{t["phase"+ph]} — {t.phaseStatus}: {t["status"+st]||state(st)}</h3>
+  return <Card id={"ph-"+ph} title={t["phase"+ph]} actions={<Pill tone={tone(st)}>{t.phaseStatus}: {t["status"+st]||state(st)}</Pill>}>
    {all.length===0&&<StateMessage kind="unavailable" message={t.statusNOT_CONFIGURED}/>}
-   <Table empty={t.none} head={[t.item,t.result,t.note,""]} rows={details.checklist.filter(r=>r.phase===ph).map(r=>[label("CHECKLIST_ITEM",r.itemCode),state(r.result),s(r.note),when(r.recordedAt)])}/>
+   {tbl(t["phase"+ph],[t.item,t.result,t.note,t.observedAt],details.checklist.filter(r=>r.phase===ph).map(r=>[label("CHECKLIST_ITEM",r.itemCode),state(r.result),s(r.note),when(r.recordedAt)]),t.none)}
    {/* AC-03: the whole phase on one page; every item answered here is recorded with one action, in the configured order. */}
-   {todo.length>0&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
+   {todo.length>0&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
      const bodies=todo.map(c=>({phase:ph,itemCode:c.code,result:String(f.get("r-"+c.code)||""),note:String(f.get("n-"+c.code)||"").trim()||undefined})).filter(b=>b.result);
      if(bodies.length===0){setNotice({kind:"error",text:x.pickOne});return;}
      if(bodies.some(b=>b.result==="NOT_APPLICABLE"&&!b.note)){setNotice({kind:"error",text:x.naNote});return;}
      void recordMany("cases/"+selected+"/checklist",bodies,reset);})}>
-    <FormSection legend={t["phase"+ph]} columns={2}>
-     {todo.map(c=><Fragment key={c.code}>
-      {field(opt(c),<select name={"r-"+c.code}><option value="">{x.notYet}</option><option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select>)}
-      {field(t.note+" — "+opt(c),<input name={"n-"+c.code} type="text" maxLength={500} autoComplete="off"/>)}
-     </Fragment>)}
-    </FormSection>
+    <h3>{t["phase"+ph]}</h3>
+    {fields(todo.map(c=><div key={c.code} className="cx-fields-pair">
+     {F(opt(c),<select name={"r-"+c.code}><option value="">{x.notYet}</option><option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select>)}
+     {F(t.note+" — "+opt(c),<input name={"n-"+c.code} type="text" maxLength={500} autoComplete="off"/>)}
+    </div>))}
     {submit(x.recordPhase,<Check aria-hidden="true"/>,disabled,true)}</form>}
-  </section>;
+  </Card>;
  };
 
  const workstationTitle=surgeryModule.screens.find(task=>task.id===screen)?.[locale]??surgeryModule[locale];
- const heading=<h1 id="m14-h" data-screen-id={screen}>{workstationTitle}</h1>;
- const stateFrame=(children:ReactNode)=><section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>{heading}{children}</section>;
+ const pageHead=<Head variant="stock" icon={Scissors} title={workstationTitle} actions={<OutsideShell><label className="fsel"><span>{t.lang}</span>
+  <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>}/>;
+ const stateFrame=(children:ReactNode)=><section lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}><TheatreShell><span id="m14-h" className="visually-hidden" data-screen-id={screen}>{workstationTitle}</span>{pageHead}{children}</TheatreShell></section>;
  if(phase==="loading")return stateFrame(<StateMessage kind="loading" message={t.loading}/>);
  if(phase==="forbidden")return stateFrame(<StateMessage kind="denied" message={x.denied}/>);
  if(phase==="unauth")return stateFrame(<StateMessage kind="login" message={x.signIn} action={<a href="/login">{x.signInLink}</a>}/>);
@@ -301,218 +322,304 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const proofs=(details?.consentProofs||[]).filter(p=>!p.revokedAt&&new Date(String(p.validFrom)).getTime()<=Date.now()&&Date.now()<new Date(String(p.validUntil)).getTime());
  const approvedConsentExc=(details?.exceptions||[]).filter(e=>e.scope==="CONSENT"&&e.approvedBy);
 
- return <section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>
-  <div className={styles.opsHeader}>{heading}
-   <OutsideShell><label className={styles.opsField}><span>{t.lang}</span>
-    <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  {missing.length>0&&<div role="alert" className={styles.opsAlert}><p>{x.setup}</p><ul>{missing.map(m=><li key={m}>{configKindLabel(m,locale)}</li>)}</ul></div>}
-  {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></section>}
-  <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<p className={styles.caption}>{notice.text}</p>)}</div>
+ // ---- read-only tabs, from the case as the service returns it ----
+ const ownerLink=(tabKey:string)=>{const o=TAB_OWNER[tabKey];if(!o||o===screen)return null;
+  return <p className="fnote">{x.ownerHere} <Link className="lnk" href={screenPath(o)+"?case="+selected}>{x.openThere}</Link></p>;};
+ const countRows=details?details.intraop.filter(e=>e.eventKind==="COUNT"):[];
+ const docButtons=(d:Details)=>{
+  const items:{key:string;title:string;head:string[];rows:ReactNode[][];ready:boolean}[]=[
+   {key:"who",title:w("WHO checklist"),head:[t.phase,t.item,t.result,t.observedAt],rows:d.checklist.map(r=>[state(r.phase),label("CHECKLIST_ITEM",r.itemCode),state(r.result),when(r.recordedAt)]),ready:d.checklist.length>0},
+   {key:"anaes",title:w("Anaesthesia record"),head:[t.entryKind,t.field,t.value,t.observedAt,t.by],rows:d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),ready:d.anaesthesia.length>0},
+   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
+   {key:"sbar",title:w("Recovery handover"),head:["",w("Message")],rows:d.handover?SBAR.map(p=>[t[p],s(d.handover?.[p])]):[],ready:!!d.handover},
+  ];
+  const sheetFor=items.find(i=>i.title===sheetOpen);
+  return <>
+   <div className="cx-row">{items.map(i=><button key={i.key} type="button" className="button-secondary b" disabled={!i.ready} title={i.ready?undefined:x.notConnected+x.docsWhy} onClick={()=>{setSheetOpen(i.title);sheetHook.print(i.title);}}><Printer aria-hidden="true"/><span>{i.title}</span></button>)}
+    {(()=>{const href=operativeSummaryPrintPath(selected,String(d.case.state??""),Boolean(d.outcome));return href?<a className="button-secondary b" href={href}><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></a>:<button type="button" className="button-secondary b" disabled><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></button>;})()}
+    {[w("Consent form"),w("Anaesthesia assessment"),w("Specimen labels")].map(n=><button key={n} type="button" className="button-secondary b" disabled title={x.notConnected+x.docsWhy}><Printer aria-hidden="true"/><span>{n}</span></button>)}
+   </div>
+   {sheetFor&&sheetHook.sheet(sheetFor.title,<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>)}
+  </>;
+ };
+ const readTab=(k:string,d:Details):ReactNode=>{
+  switch(k){
+   case "summary":{
+    const c=d.case as unknown as CaseRow;
+    const where=screenPath(c.state==="PROPOSED"?"M14-S01":c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED"?"M14-S03":c.state==="IN_PROCEDURE"?"M14-S05":"M14-S06")+"?case="+selected;
+    return <>
+     {section(w("Next action"),<div className="cx-row"><Link className="button-primary b" href={where}><ClipboardCheck aria-hidden="true"/><span>{state(c.state)}</span></Link></div>)}
+     {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
+     {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),s(e.value)]),t.none))}
+     {section(w("Sterile sets"),<>{<DTable caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={[]}/>}{nc(x.setsWhy)}{ncButtons("set",w("Reserve a sterile set"),<Scissors aria-hidden="true"/>)}</>)}
+     {section(w("Incidents on this case"),<>{nc(x.incidentWhy)}{ncButtons("incident",w("Report an incident"),<ShieldAlert aria-hidden="true"/>)}</>)}
+    </>;}
+   case "pre":return <>
+    {ownerLink("pre")}
+    {section(w("Consent"),tbl(w("Consent"),[x.record,t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),t.met,when(p.validFrom)]),x.noConsent))}
+    {section(w("Anaesthesia assessment"),tbl(w("Anaesthesia assessment"),[t.field,t.value,t.observedAt,t.by],d.anaesthesia.filter(a=>a.entryKind==="ASSESSMENT").map(a=>[label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),t.none))}
+    {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.confirmedAt??r.recordedAt)]),t.none))}
+   </>;
+   case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
+   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line></>;
+   case "op":return <>{ownerLink("op")}
+    {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
+    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<Line>{x.notConnected+x.implantsWhy}</Line></>)}
+    {section(w("Operation record"),d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:<Empty>{w("Not written.")}</Empty>)}
+   </>;
+   case "rec":return <>{ownerLink("rec")}
+    {section(w("Recovery observations"),tbl(w("Recovery observations"),[t.criterion,t.result,t.observation,t.by,t.observedAt],d.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
+    {section(w("Handover (SBAR)"),d.handover?<Kv rows={[[t.destination,label("DESTINATION",d.handover.destinationCode)],[t.receiver,s(d.handover.receiverName)],...SBAR.map(p=>[t[p],s(d.handover?.[p])] as [string,string]),[w("Accepted"),d.handover.acknowledgedBy?staff(d.handover.acknowledgedBy):t.legacyReceipt]]}/>:d.handoverRequest?<p>{t.awaitingReceipt}: {label("DESTINATION",d.handoverRequest.destinationCode)} · {s(d.handoverRequest.receiverName)}</p>:<Empty>{w("Not sent.")}</Empty>)}
+   </>;
+   case "docs":return section(w("Print for this case"),docButtons(d));
+   default:return section(w("History"),<Timeline empty={<Empty>{t.none}</Empty>} items={d.audit.map((a,i)=>({key:String(i),title:state(a.action)+(a.toState?" → "+state(a.toState):""),sub:when(a.occurredAt)+" · "+staff(a.actorId)}))}/>);
+  }
+ };
+/** The open case as a drawn record page (crumb, allergy, profile, tabs); the screen's own forms sit under their tab. */
+ const caseDialog=(nodes:Partial<Record<string,ReactNode>>|false|null|undefined|"")=>{
+  if(selected==="")return null;
+  const d=details,own=OWN_TAB[screen];
+  const active=ctab||own;
+  const back=<p className="crumb"><button type="button" className="lnk" onClick={()=>setSelected("")}>{w("Theatre schedule")}</button> / {caseRow?label("PROCEDURE",caseRow.procedureCode):x.readingCase}</p>;
+  if(!nodes||!d||!caseRow)return <>{back}<StateMessage kind="loading" message={x.readingCase}/>{notice&&<div role="status">{notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>}</div>}</>;
+  const initials=who(caseRow.patientRef).split(/\s+/).map(p=>p[0]??"").join("").slice(0,2).toUpperCase();
+  const owned=nodes[active];
+  return <>
+   {back}
+   {caseAllergy.status==="present"&&<div className="crit" role="alert"><ShieldAlert aria-hidden="true"/><div><b>{x.allergy}</b><span>{caseAllergy.summary}</span></div></div>}
+   <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
+    <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
+   </Profile>
+   <PTabs label={x.caseTabs} active={active} onChange={setCtab} tabs={CASE_TABS.map(([k,e,icon])=>({key:k,label:w(e),icon}))}/>
+   <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>
+   <Stack>{owned??readTab(active,d)}</Stack>
+  </>;
+ };
 
-  {screen==="M14-S02"&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-    const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
-    if(!validBookingInput(input)){setNotice({kind:"error",text:errorText("invalid_booking",locale)});return;}
-    act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setExternal(false);setSurgeonId("");});})}>
-   <RequiredNote lang={locale}/>
-   <FormSection legend={t.patient}>
-    <PatientPicker id="m14-patient" lang={locale} value={patient} onChange={setPatient}/>
-    {/* A plain checkbox in the form (not a disclosure that expands below): ticking it shows the reference field right under it. */}
-    {!patient&&<CheckField lang={locale} label={t.externalToggle} checked={external} onChange={on=>{setExternal(on);if(!on)setExternalRef("");}}/>}
-    {external&&!patient&&field(t.patientRef,<input type="text" maxLength={160} autoComplete="off" value={externalRef} onChange={e=>setExternalRef(e.target.value)}/>)}
-   </FormSection>
-   <FormSection legend={t.procedure} columns={2}>
-    {field(t.procedure,<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-    {field(t.laterality,<select name="laterality" required>{choose}{LATERALITY.map(l=><option key={l} value={l}>{state(l)}</option>)}</select>)}
+ const bookingDialog=bookOpen&&<DrawnDialog label={t.submitBooking} onClose={()=>setBookOpen(false)} wide>
+  <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+   const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
+   if(!validBookingInput(input)){setNotice({kind:"error",text:errorText("invalid_booking",locale)});return;}
+   act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setExternal(false);setSurgeonId("");setBookOpen(false);});})}>
+   <div className="ch"><h2>{w("Book a procedure")}</h2><button type="button" className="button-secondary b" onClick={()=>setBookOpen(false)}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
+   <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+   <h3>{t.patient}</h3>
+   <PatientPicker id="m14-patient" lang={locale} value={patient} onChange={setPatient}/>
+   {/* A plain checkbox in the form (not a disclosure that expands below): ticking it shows the reference field right under it. */}
+   {!patient&&chk(t.externalToggle,external,on=>{setExternal(on);if(!on)setExternalRef("");})}
+   {external&&!patient&&F(t.patientRef,<input type="text" maxLength={160} autoComplete="off" value={externalRef} onChange={e=>setExternalRef(e.target.value)}/>)}
+   <h3>{t.procedure}</h3>
+   {fields(<>
+    {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+    {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
     <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} lang={locale} required roleFilter="surgeon"/>
-    {field(t.priority,<select name="priority" required>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
-    {field(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,undefined,true)}
-   </FormSection>
-   {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}</form>}
+    {F(t.priority+" *",<select name="priority" required>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
+    {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
+   {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}
+  </form></DrawnDialog>;
+ const configDialog=configOpen&&<DrawnDialog label={x.configure} onClose={()=>setConfigOpen(false)} wide>
+  <div className="ch"><h2>{x.configure}</h2><button type="button" className="button-secondary b" onClick={()=>setConfigOpen(false)}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
+  <M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/>
+ </DrawnDialog>;
 
-  {screen==="M14-S01"&&<>
-   {worklist(STATES)}
-   {caseDialog(caseRow&&details&&<>
-    {caseHead}
-    {caseRow.state==="PROPOSED"&&<form className="form-stack" noValidate onSubmit={form((f)=>{
-      const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||"")),b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""));
-      if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
-      act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
-     <FormSection legend={t.schedule} columns={2} note={getFacilityZoneLabel(locale)}>
-      {field(t.room,<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,undefined,true)}
-      <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
-      <FacilityDateTimeInput name="end" label={t.end} lang={locale} required/>
-     </FormSection>
-     {submit(t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
-    {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-      const reason=String(f.get("reason")||"").trim();if(!reason)return;
-      ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset),caseRow,true);})}>
-     <FormSection legend={t.cancelCase}>{field(t.cancelReason,<input name="reason" type="text" required maxLength={500} autoComplete="off"/>)}</FormSection>
-     <div className="form-actions"><button className="button button-danger" type="submit" disabled={busy}><Ban aria-hidden="true"/>{t.cancelCase}</button></div></form>}
-    <h3>{t.audit}</h3>
-    <Table empty={t.none} head={[t.action,t.state,t.by,t.observedAt]} rows={details.audit.map(a=>[state(a.action),state(a.toState),staff(a.actorId),when(a.occurredAt)])}/>
-   </>)}
-  </>}
+ return <section lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>
+  <TheatreShell>
+   <span id="m14-h" className="visually-hidden" data-screen-id={screen}>{workstationTitle}</span>
+   {pageHead}
+   {missing.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.setup}</b><span>{missing.map(m=>configKindLabel(m,locale)).join(" · ")}</span></div></div>}
+   {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></section>}
+   {selected===""&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
-  {screen==="M14-S03"&&waiting&&waiting.length>0&&<Panel title={x.waitingTitle} tone="urgent">
-   <Table empty={t.none} head={[t.patient,t.procedure,t.exceptionScope,t.reason,t.action]} rows={waiting.flatMap(w=>w.exceptions.map(e=>[who(w.patientRef),label("PROCEDURE",w.procedureCode),state(e.scope),label("EMERGENCY_REASON",e.reasonCode),
-    <button key={String(e.exceptionId)} className={secondary} type="button" onClick={()=>setSelected(w.caseId)}><FolderOpen aria-hidden="true"/>{t.openCase}</button>]))}/>
-  </Panel>}
-  {screen==="M14-S03"&&<>
-   {worklist(["BOOKED","PRE_OP_VERIFIED"])}
-   {caseDialog(caseRow&&details&&<>
-    {caseHead}
-    <div className={styles.opsToolbar} role="group" aria-label={x.phases}>
-     {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{const st=details.phaseStatus[ph];
-      return <Badge key={ph} tone={st==="OK"||st==="COMPLETE"?"good":"warning"}>{t["phase"+ph]}: {t["status"+st]||state(st)}</Badge>;})}
-    </div>
-    {caseRow.state==="BOOKED"&&<>
-     {checklist("SIGN_IN")}
-     <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
+   {screen==="M14-S02"&&selected===""&&<>
+    <Card id="m14-booking" title={w("Booking")}>
+     <p className="fnote">{w("The system refuses two cases in one room at the same time.")}</p>
+     <div className="cx-row"><button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled} onClick={()=>setBookOpen(true)}><CalendarPlus aria-hidden="true"/><span>{w("Fill in the booking")}</span></button></div>
+    </Card>
+    {worklist(["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
+   </>}
+
+   {screen==="M14-S01"&&<>
+    {/* Drawn home/list views (13-theatre.html): KPIs, room groups, week, print/CSV of the real cases.
+        When the M14 service refuses, this stays silent (embedded) and the workbench's own states below explain. */}
+    {selected===""&&<TheatreDrawnHome embedded/>}
+    {worklist(STATES)}
+    {caseDialog(caseRow&&details&&{summary:<>
+     {caseRow.state==="PROPOSED"&&<form className="cx-form" noValidate onSubmit={form((f)=>{
+       const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||"")),b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""));
+       if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+       act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
+      <h3>{t.schedule}</h3>
+      {fields(<>
+       {F(t.room+" *",<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
+       <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
+       <FacilityDateTimeInput name="end" label={t.end} lang={locale} required/></>,getFacilityZoneLabel(locale))}
+      {submit(t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
+     {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+       const reason=String(f.get("reason")||"").trim();if(!reason)return;
+       ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset),caseRow,true);})}>
+      <h3>{t.cancelCase}</h3>
+      {fields(F(t.cancelReason+" *",<input name="reason" type="text" required maxLength={500} autoComplete="off"/>,true))}
+      <div className="cx-row"><button className="button-secondary b" type="submit" disabled={busy}><Ban aria-hidden="true"/><span>{t.cancelCase}</span></button></div></form>}
+     {readTab("summary",details)}
+    </>})}
+   </>}
+
+   {screen==="M14-S03"&&waiting&&waiting.length>0&&selected===""&&<Card id="m14-waiting" title={x.waitingTitle}>
+    {tbl(x.waitingTitle,[t.patient,t.procedure,t.exceptionScope,t.reason,t.action],waiting.flatMap(w2=>w2.exceptions.map(e=>[who(w2.patientRef),label("PROCEDURE",w2.procedureCode),state(e.scope),label("EMERGENCY_REASON",e.reasonCode),
+     <button key={String(e.exceptionId)} className="button-secondary b" type="button" onClick={()=>setSelected(w2.caseId)}><FolderOpen aria-hidden="true"/><span>{t.openCase}</span></button>])),t.none)}
+   </Card>}
+   {screen==="M14-S03"&&<>
+    {worklist(["BOOKED","PRE_OP_VERIFIED"])}
+    {caseDialog(caseRow&&details&&{pre:<>
+     <div className="cx-row" role="group" aria-label={x.phases}>
+      {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{const st=details.phaseStatus[ph];
+       return <Pill key={ph} tone={tone(st)}>{t["phase"+ph]}: {t["status"+st]||state(st)}</Pill>;})}
+     </div>
+     {caseRow.state==="BOOKED"&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const proof=String(f.get("proof")||""),exc=String(f.get("exc")||"");
        ask(t.readinessTitle,t.readinessBody,()=>act("cases/"+selected+"/readiness",{identityConfirmed:identity.readiness===true,confirmedLaterality:f.get("site"),
         ...(proof?{consentProofId:proof}:{}),...(exc?{consentExceptionId:exc}:{}),investigationsNote:f.get("inv")||undefined,equipmentNote:f.get("eq")||undefined,expectedVersion:V},reset));})}>
-      <RequiredNote lang={locale}/>
-      <FormSection legend={t.confirmReadiness} columns={2} note={proofs.length===0?<span role="status">{t.noProof}</span>:undefined}>
-       {idDetails(caseRow.patientRef)}
-       {idOk(caseRow.patientRef)&&<CheckField label={t.identity} lang={locale} required checked={identity.readiness===true} onChange={v=>setIdentity(x=>({...x,readiness:v}))}/>}
-       {field(t.confirmedSite,<select name="site" required>{choose}{LATERALITY.map(l=><option key={l} value={l}>{state(l)}</option>)}</select>)}
-       {field(t.consentProof,<select name="proof"><option value="">—</option>{proofs.map(p=><option key={String(p.proofId)} value={String(p.proofId)}>{s(p.externalRef)}</option>)}</select>)}
-       {approvedConsentExc.length>0&&field(t.useException,<select name="exc"><option value="">—</option>{approvedConsentExc.map(e=><option key={String(e.exceptionId)} value={String(e.exceptionId)}>{label("EMERGENCY_REASON",e.reasonCode)}</option>)}</select>)}
-       {field(t.investigations,<input name="inv" type="text" maxLength={1000} autoComplete="off"/>,undefined,true)}
-       {field(t.equipment,<input name="eq" type="text" maxLength={1000} autoComplete="off"/>,undefined,true)}
-      </FormSection>
-      {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true||!idOk(caseRow.patientRef))}</form></>}
-    {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<section aria-labelledby="m14-exc">
-     <h3 id="m14-exc">{t.emergency}</h3>
-     {idDetails(caseRow.patientRef)}
-     <Table empty={t.none} head={[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""]} rows={details.exceptions.map(e=>[state(e.scope),state(e.phase),label("EMERGENCY_REASON",e.reasonCode),s(e.rationale),e.approvedBy?t.exceptionApproved:t.exceptionPending,
-      e.approvedBy?"":<button className={secondary} key={String(e.exceptionId)} type="button" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/>{t.approveException}</button>])}/>
-     <form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/exceptions",{scope:f.get("scope"),...(f.get("scope")==="CHECKLIST"?{phase:f.get("phase")}:{}),reasonCode:f.get("reason"),rationale:f.get("why")},()=>{reset();setScope("CONSENT");}))}>
-      <FormSection legend={t.recordException} columns={2}>
-       {field(t.exceptionScope,<select name="scope" value={scope} onChange={e=>setScope(e.target.value)}><option value="CONSENT">{t.scopeCONSENT}</option><option value="CHECKLIST">{t.scopeCHECKLIST}</option></select>)}
-       {scope==="CHECKLIST"&&field(t.phase,<select name="phase" required>{choose}<option value="SIGN_IN">{t.phaseSIGN_IN}</option><option value="TIME_OUT">{t.phaseTIME_OUT}</option><option value="SIGN_OUT">{t.phaseSIGN_OUT}</option></select>)}
-       {field(t.reason,<select name="reason" required>{choose}{activeOf(config,"EMERGENCY_REASON").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-       {field(t.rationale,<textarea name="why" required maxLength={1000} rows={3}/>,undefined,true)}
-      </FormSection>
-      {submit(t.recordException,<ShieldAlert aria-hidden="true"/>,busy,true)}</form></section>}
-    {caseRow.state==="PRE_OP_VERIFIED"&&<>
-     {checklist("TIME_OUT")}
-     <button className="button" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}><Play aria-hidden="true"/>{t.startProcedure}</button></>}
-   </>)}</>}
+      <h3>{t.confirmReadiness}</h3>
+      <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+      {idDetails(caseRow.patientRef)}
+      {idOk(caseRow.patientRef)&&chk(t.identity+" *",identity.readiness===true,v=>setIdentity(x2=>({...x2,readiness:v})))}
+      {fields(<>
+       {F(t.confirmedSite+" *",<select name="site" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
+       {F(t.consentProof,<select name="proof"><option value="">—</option>{proofs.map(p=><option key={String(p.proofId)} value={String(p.proofId)}>{s(p.externalRef)}</option>)}</select>)}
+       {approvedConsentExc.length>0&&F(t.useException,<select name="exc"><option value="">—</option>{approvedConsentExc.map(e=><option key={String(e.exceptionId)} value={String(e.exceptionId)}>{label("EMERGENCY_REASON",e.reasonCode)}</option>)}</select>)}
+       {F(t.investigations,<input name="inv" type="text" maxLength={1000} autoComplete="off"/>,true)}
+       {F(t.equipment,<input name="eq" type="text" maxLength={1000} autoComplete="off"/>,true)}</>,proofs.length===0?t.noProof:undefined)}
+      {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true||!idOk(caseRow.patientRef))}</form>}
+     {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<Card id="m14-exc" title={t.emergency}>
+      {idDetails(caseRow.patientRef)}
+      {tbl(t.emergency,[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""],details.exceptions.map(e=>[state(e.scope),state(e.phase),label("EMERGENCY_REASON",e.reasonCode),s(e.rationale),e.approvedBy?t.exceptionApproved:t.exceptionPending,
+       e.approvedBy?"":<button className="button-secondary b" key={String(e.exceptionId)} type="button" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/><span>{t.approveException}</span></button>]),t.none)}
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/exceptions",{scope:f.get("scope"),...(f.get("scope")==="CHECKLIST"?{phase:f.get("phase")}:{}),reasonCode:f.get("reason"),rationale:f.get("why")},()=>{reset();setScope("CONSENT");}))}>
+       <h3>{t.recordException}</h3>
+       {fields(<>
+        {F(t.exceptionScope,<select name="scope" value={scope} onChange={e=>setScope(e.target.value)}><option value="CONSENT">{t.scopeCONSENT}</option><option value="CHECKLIST">{t.scopeCHECKLIST}</option></select>)}
+        {scope==="CHECKLIST"&&F(t.phase+" *",<select name="phase" required>{choose}<option value="SIGN_IN">{t.phaseSIGN_IN}</option><option value="TIME_OUT">{t.phaseTIME_OUT}</option><option value="SIGN_OUT">{t.phaseSIGN_OUT}</option></select>)}
+        {F(t.reason+" *",<select name="reason" required>{choose}{activeOf(config,"EMERGENCY_REASON").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+        {F(t.rationale+" *",<textarea name="why" required maxLength={1000} rows={3}/>,true)}</>)}
+       {submit(t.recordException,<ShieldAlert aria-hidden="true"/>,busy,true)}</form></Card>}
+     {readTab("pre",details)}
+    </>,who:<>
+     {caseRow.state==="BOOKED"&&checklist("SIGN_IN")}
+     {caseRow.state==="PRE_OP_VERIFIED"&&<>
+      {checklist("TIME_OUT")}
+      <div className="cx-row"><button className="button-primary b" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}><Play aria-hidden="true"/><span>{t.startProcedure}</span></button></div></>}
+     {caseRow.state!=="BOOKED"&&caseRow.state!=="PRE_OP_VERIFIED"&&readTab("who",details)}
+    </>})}</>}
 
-  {screen==="M14-S04"&&<>
-   {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
-   {caseDialog(caseRow&&details&&<>
-    {caseHead}
-    <Table empty={t.none} head={[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf]} rows={details.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x=>x.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"])}/>
-    <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-      const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
-      act("cases/"+selected+"/anaesthesia",{entryKind:f.get("kind"),fieldCode:f.get("field"),value:f.get("value"),observedAt:at,correctsEntryId:f.get("corr")||undefined},reset);})}>
-     <RequiredNote lang={locale}/>
-     <FormSection legend={t.anaesthesia} columns={2}>
-      {field(t.entryKind,<select name="kind"><option value="ASSESSMENT">{t.ASSESSMENT}</option><option value="RECORD">{t.RECORD}</option></select>)}
-      {field(t.field,<select name="field" required>{choose}{activeOf(config,"MONITORING_FIELD").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-      {field(t.value,<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
-      <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
-      {field(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,undefined,true)}
-     </FormSection>
-     {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>)}</>}
+   {screen==="M14-S04"&&<>
+    {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
+    {caseDialog(caseRow&&details&&{anaes:<>
+     {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
+     <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+       const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+       act("cases/"+selected+"/anaesthesia",{entryKind:f.get("kind"),fieldCode:f.get("field"),value:f.get("value"),observedAt:at,correctsEntryId:f.get("corr")||undefined},reset);})}>
+      <h3>{t.anaesthesia}</h3>
+      <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+      {fields(<>
+       {F(t.entryKind,<select name="kind"><option value="ASSESSMENT">{t.ASSESSMENT}</option><option value="RECORD">{t.RECORD}</option></select>)}
+       {F(t.field+" *",<select name="field" required>{choose}{activeOf(config,"MONITORING_FIELD").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+       {F(t.value+" *",<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
+       <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
+       {F(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,true)}</>)}
+      {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>})}</>}
 
-  {screen==="M14-S05"&&<>
-   {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
-   {caseDialog(caseRow&&details&&(()=>{
-    const countRows=details.intraop.filter(e=>e.eventKind==="COUNT");
-    const mismatches=countRows.filter(e=>Number(e.countBefore)!==Number(e.countAfter));
-    return <>
-    {caseHead}
-    <h2>{t.intraop}</h2>
-    {mismatches.length>0&&<div role="alert"><Panel title={x.countBad} tone="urgent" headingLevel={3}>
-     <p>{mismatches.map(m=>`${label("COUNT_ITEM",m.itemCode)} (${m.countBefore} → ${m.countAfter})`).join(", ")}. {x.countBadBody}</p></Panel></div>}
-    {countRows.length>0&&mismatches.length===0&&<StateMessage kind="empty" message={x.countOk+countRows.length}/>}
-    <Table empty={t.none} head={[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,""]} rows={details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),label("COUNT_ITEM",e.itemCode),s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)])}/>
-    {caseRow.state==="IN_PROCEDURE"&&<>
-     <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-       const k=eventKind;
-       const body:Record<string,unknown>={eventKind:k};
-       if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
-       else if(k==="COUNT"){body.itemCode=f.get("item");body.countBefore=Number(f.get("before"));body.countAfter=Number(f.get("after"));body.note=f.get("note")||undefined;}
-       else{body.value=f.get("value");body.note=f.get("note")||undefined;}
-       act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
-      <RequiredNote lang={locale}/>
-      <FormSection legend={t.intraop} columns={2}>
-       {field(t.entryKind,<select name="kind" value={eventKind} onChange={e=>setEventKind(e.target.value)}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{t.count}</option><option value="SPECIMEN">{t.specimen}</option><option value="EVENT">{t.event}</option></select>,undefined,true)}
-       {eventKind==="TEAM_MEMBER"&&<>
-        <StaffPicker id="m14-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
-        {field(t.role,<input name="value" type="text" maxLength={500} autoComplete="off"/>)}</>}
-       {eventKind==="COUNT"&&<>
-        {field(t.countItem,<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,undefined,true)}
-        {field(t.before,<input name="before" type="number" required min={0} step={1}/>)}
-        {field(t.after,<input name="after" type="number" required min={0} step={1}/>)}</>}
-       {(eventKind==="SPECIMEN"||eventKind==="EVENT")&&field(eventKind==="SPECIMEN"?t.label:t.description,<input name="value" type="text" maxLength={500} autoComplete="off"/>,undefined,true)}
-       {eventKind!=="TEAM_MEMBER"&&field(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,undefined,true)}
-      </FormSection>
-      {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>
-     {checklist("SIGN_OUT")}
-     <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-       const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
-       ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
-      <FormSection legend={t.outcome} note={getFacilityZoneLabel(locale)}>
-       <FacilityDateTimeInput name="at" label={t.completedAt} lang={locale} required/>
-       {field(t.summary,<textarea name="summary" required maxLength={2000} rows={4}/>)}
-      </FormSection>
-      {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form></>}
-    {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
-    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}
-    {(()=>{const href=operativeSummaryPrintPath(selected,String(details.case.state??""),Boolean(details.outcome));return href?<p><a className={secondary} href={href}><Printer aria-hidden="true"/>{t.printOperativeSummary}</a></p>:null;})()}</>;
-   })())}</>}
+   {screen==="M14-S05"&&<>
+    {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
+    {caseDialog(caseRow&&details&&(()=>{
+     const cRows=details.intraop.filter(e=>e.eventKind==="COUNT");
+     const mismatches=cRows.filter(e=>Number(e.countBefore)!==Number(e.countAfter));
+     return {op:<>
+     <h2>{t.intraop}</h2>
+     {mismatches.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.countBad}</b><span>{mismatches.map(m=>`${label("COUNT_ITEM",m.itemCode)} (${m.countBefore} → ${m.countAfter})`).join(", ")}. {x.countBadBody}</span></div></div>}
+     {cRows.length>0&&mismatches.length===0&&<Line>{x.countOk+cRows.length}</Line>}
+     {section(t.intraop,tbl(t.intraop,[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,t.observedAt],details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),label("COUNT_ITEM",e.itemCode),s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)]),t.none))}
+     {caseRow.state==="IN_PROCEDURE"&&<>
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+        const k=eventKind;
+        const body:Record<string,unknown>={eventKind:k};
+        if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
+        else if(k==="COUNT"){body.itemCode=f.get("item");body.countBefore=Number(f.get("before"));body.countAfter=Number(f.get("after"));body.note=f.get("note")||undefined;}
+        else{body.value=f.get("value");body.note=f.get("note")||undefined;}
+        act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
+       <h3>{t.intraop}</h3>
+       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+       {fields(<>
+        {F(t.entryKind,<select name="kind" value={eventKind} onChange={e=>setEventKind(e.target.value)}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{t.count}</option><option value="SPECIMEN">{t.specimen}</option><option value="EVENT">{t.event}</option></select>,true)}
+        {eventKind==="TEAM_MEMBER"&&<>
+         <StaffPicker id="m14-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
+         {F(t.role,<input name="value" type="text" maxLength={500} autoComplete="off"/>)}</>}
+        {eventKind==="COUNT"&&<>
+         {F(t.countItem+" *",<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
+         {F(t.before+" *",<input name="before" type="number" required min={0} step={1}/>)}
+         {F(t.after+" *",<input name="after" type="number" required min={0} step={1}/>)}</>}
+        {(eventKind==="SPECIMEN"||eventKind==="EVENT")&&F(eventKind==="SPECIMEN"?t.label:t.description,<input name="value" type="text" maxLength={500} autoComplete="off"/>,true)}
+        {eventKind!=="TEAM_MEMBER"&&F(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
+       {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+        const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+        ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
+       <h3>{t.outcome}</h3>
+       {fields(<>
+        <FacilityDateTimeInput name="at" label={t.completedAt} lang={locale} required/>
+        {F(t.summary+" *",<textarea name="summary" required maxLength={2000} rows={4}/>,true)}</>,getFacilityZoneLabel(locale))}
+       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form></>}
+     {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}
+     {(()=>{const href=operativeSummaryPrintPath(selected,String(details.case.state??""),Boolean(details.outcome));return href?<div className="cx-row"><a className="button-secondary b" href={href}><Printer aria-hidden="true"/><span>{t.printOperativeSummary}</span></a></div>:null;})()}
+     {readTab("op",details)}
+    </>,who:<>{caseRow.state==="IN_PROCEDURE"?checklist("SIGN_OUT"):readTab("who",details)}</>};
+    })())}</>}
 
-  {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<StateMessage kind="empty" message={t.noIncoming}/>}
-  {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h2 id="m14-in">{t.incoming}</h2>
-   {incoming.map(h=>{const key=String(h.requestId);return <form key={key} className="form-stack" noValidate onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
-     {requestId:h.requestId,identityConfirmed:identity[key]===true,readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset),h))}>
-    <p>{who(h.patientRef)} · {label("PROCEDURE",h.procedureCode)} · {state(h.laterality)} · {label("DESTINATION",h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
-    {idDetails(h.patientRef)}
-    <dl>{SBAR.map(p=><div key={p}><dt>{t[p]}</dt><dd>{s(h[p])}</dd></div>)}</dl>
-    {idOk(h.patientRef)&&<FormSection legend={t.completeHandover}>
-     <CheckField label={t.receiptIdentity} lang={locale} required checked={identity[key]===true} onChange={v=>setIdentity(x=>({...x,[key]:v}))}/>
-     {field(t.readBack,<textarea name="readBack" required maxLength={1000} rows={3}/>)}
-    </FormSection>}
-    {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true||!idOk(h.patientRef))}</form>;})}</section>}
-  {screen==="M14-S06"&&!receiverOnly&&<>
-   {worklist(["RECOVERY","COMPLETED"])}
-   {caseDialog(caseRow&&details&&<>
-    {caseHead}
-    <h2>{t.recovery}</h2>
-    <Table empty={t.none} head={[t.criterion,t.result,t.observation,t.by,""]} rows={details.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)])}/>
-    {caseRow.state==="RECOVERY"&&<>
-     <form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/recovery",{criterionCode:f.get("crit"),met:f.get("met")==="true",observation:f.get("obs")||undefined},reset))}>
-      <FormSection legend={t.assess} columns={2}>
-       {field(t.criterion,<select name="crit" required>{choose}{activeOf(config,"RECOVERY_CRITERION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-       {field(t.result,<select name="met" required>{choose}<option value="true">{t.met}</option><option value="false">{t.notMet}</option></select>)}
-       {field(t.observation,<input name="obs" type="text" maxLength={500} autoComplete="off"/>,undefined,true)}
-      </FormSection>
-      {submit(t.assess,<ClipboardCheck aria-hidden="true"/>,disabled,true)}</form>
-     {details.canRequestHandover&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
-       {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),...Object.fromEntries(SBAR.map(p=>[p,f.get(p)])),
-        ...(details.handoverRequest?{previousRequestId:details.handoverRequest.requestId,reassignReason:f.get("reassign")}:{}),expectedVersion:V},reset)))}>
-      <RequiredNote lang={locale}/>
-      <FormSection legend={details.handoverRequest?t.reassign:t.handover} columns={2} note={receivers===null?<span role="alert">{x.notAllowed}</span>:receivers.length===0?<span role="alert">{t.noReceivers}</span>:undefined}>
-       {field(t.destination,<select name="dest" required>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-       {field(t.receiver,<input name="receiver" type="text" required maxLength={200} autoComplete="off"/>)}
-       {field(x.receiverOn,<select name="rid" required onChange={e=>{const rid=e.target.value;const inp=e.currentTarget.form?.elements.namedItem("receiver") as HTMLInputElement|null;if(inp&&rid&&staff(rid)!==x.nameMissing)inp.value=staff(rid);}}>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,undefined,true)}
-       {SBAR.map(p=><KitField key={p} label={t[p]} lang={locale} wide><textarea name={p} required maxLength={1000} rows={3}/></KitField>)}
-       {details.handoverRequest&&field(t.reassignReason,<input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/>,undefined,true)}
-      </FormSection>
-      {submit(details.handoverRequest?t.reassign:t.requestHandover,<Send aria-hidden="true"/>,disabled||!receivers?.length)}</form>}
-     {details.handoverRequest&&<section><h3>{t.awaitingReceipt}</h3><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
-      {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</section>}</>}
-    {details.handoverHistory.length>1&&<Table empty={t.none} head={[t.version,t.receiver,t.destination,t.reassignReason,""]} rows={details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)])}/>}
-    {details.handover&&<p>{t.handover}: {label("DESTINATION",details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?staff(details.handover.acknowledgedBy):t.legacyReceipt}</p>}
-    {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>)}</>}
+   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<StateMessage kind="empty" message={t.noIncoming}/>}
+   {screen==="M14-S06"&&incoming.length>0&&<Card id="m14-in" title={t.incoming}>
+    {incoming.map(h=>{const key=String(h.requestId);return <form key={key} className="cx-form" noValidate onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
+      {requestId:h.requestId,identityConfirmed:identity[key]===true,readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset),h))}>
+     <p><b>{who(h.patientRef)}</b> · {label("PROCEDURE",h.procedureCode)} · {state(h.laterality)} · {label("DESTINATION",h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
+     {idDetails(h.patientRef)}
+     <Kv rows={SBAR.map(p=>[t[p],s(h[p])] as [string,string])}/>
+     {idOk(h.patientRef)&&<>
+      <h3>{t.completeHandover}</h3>
+      {chk(t.receiptIdentity+" *",identity[key]===true,v=>setIdentity(x2=>({...x2,[key]:v})))}
+      {fields(F(t.readBack+" *",<textarea name="readBack" required maxLength={1000} rows={3}/>,true))}</>}
+     {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true||!idOk(h.patientRef))}</form>;})}</Card>}
+   {screen==="M14-S06"&&!receiverOnly&&<>
+    {worklist(["RECOVERY","COMPLETED"])}
+    {caseDialog(caseRow&&details&&{rec:<>
+     {section(t.recovery,tbl(t.recovery,[t.criterion,t.result,t.observation,t.by,t.observedAt],details.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
+     {caseRow.state==="RECOVERY"&&<>
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/recovery",{criterionCode:f.get("crit"),met:f.get("met")==="true",observation:f.get("obs")||undefined},reset))}>
+       <h3>{t.assess}</h3>
+       {fields(<>
+        {F(t.criterion+" *",<select name="crit" required>{choose}{activeOf(config,"RECOVERY_CRITERION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+        {F(t.result+" *",<select name="met" required>{choose}<option value="true">{t.met}</option><option value="false">{t.notMet}</option></select>)}
+        {F(t.observation,<input name="obs" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
+       {submit(t.assess,<ClipboardCheck aria-hidden="true"/>,disabled,true)}</form>
+      {details.canRequestHandover&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
+        {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),...Object.fromEntries(SBAR.map(p=>[p,f.get(p)])),
+         ...(details.handoverRequest?{previousRequestId:details.handoverRequest.requestId,reassignReason:f.get("reassign")}:{}),expectedVersion:V},reset)))}>
+       <h3>{details.handoverRequest?t.reassign:t.handover}</h3>
+       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+       {fields(<>
+        {F(t.destination+" *",<select name="dest" required>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+        {F(t.receiver+" *",<input name="receiver" type="text" required maxLength={200} autoComplete="off"/>)}
+        {F(x.receiverOn+" *",<select name="rid" required onChange={e=>{const rid=e.target.value;const inp=e.currentTarget.form?.elements.namedItem("receiver") as HTMLInputElement|null;if(inp&&rid&&staff(rid)!==x.nameMissing)inp.value=staff(rid);}}>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,true)}
+        {SBAR.map(p=>F(t[p]+" *",<textarea name={p} required maxLength={1000} rows={3}/>,true))}
+        {details.handoverRequest&&F(t.reassignReason+" *",<input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/>,true)}</>,receivers===null?x.notAllowed:receivers.length===0?t.noReceivers:undefined)}
+       {submit(details.handoverRequest?t.reassign:t.requestHandover,<Send aria-hidden="true"/>,disabled||!receivers?.length)}</form>}
+      {details.handoverRequest&&<Card id="m14-await" title={t.awaitingReceipt}><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
+       {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</Card>}</>}
+     {details.handoverHistory.length>1&&tbl(t.handover,[t.version,t.receiver,t.destination,t.reassignReason,t.observedAt],details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)]),t.none)}
+     {details.handover?.readBack!=null&&<Line>{t.readBack}: {s(details.handover.readBack)}</Line>}
+     {readTab("rec",details)}</>})}</>}
 
-  {screen==="M14-S01"&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}>
-   <button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/>{x.configure}</button>
-   <InFrontDialog open={configOpen} onClose={()=>setConfigOpen(false)} title={x.configure} icon={Settings} size="wide" lang={locale} initialFocus="close"><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></InFrontDialog></section>}
-  {dialog}
+   {screen==="M14-S01"&&selected===""&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}>
+    <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
+   {ncDialog}{bookingDialog}{configDialog}
+  </TheatreShell>
+  {bridge}{dialog}
  </section>;
 }

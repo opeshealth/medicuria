@@ -17,6 +17,9 @@ public class StockService {
  public record Hold(String reason){}
  public record NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode){}
  public record Decide(boolean approve,String note){}
+ public record UseFirst(boolean useFirst,String reason){}
+ public record SupplierReturn(String quantity,String locationCode,String supplierRef,String reasonCode,String reason){}
+ public record NewTransfer(UUID batchId,String sourceLocationCode,String destinationLocationCode,String quantity,String reason){}
  private static final Set<String> TYPES=Set.of("RECEIPT","RETURN","ADJUST_IN","ADJUST_OUT");
  private final Db db;
  public StockService(Db db){this.db=db;}
@@ -117,15 +120,94 @@ public class StockService {
   });
  }
 
+ /** FEFO priority mark (drawn: "Move to use first"): the batch is reserved before other batches when it is marked. Reason required to mark; marking an inactive batch is refused. */
+ public Reply setUseFirst(Actor a,UUID key,UUID batch,UseFirst b){
+  a.require(Perm.STOCK_PROPOSE);
+  String reason=b.useFirst()?Domain.text(b.reason(),3,200,"invalid_text"):(b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,200,"invalid_text"));
+  return db.command(a,key,"batch.use_first",List.of(batch,b),()->{
+   Map<String,Object> row=db.one("SELECT status FROM "+S+"batches WHERE batch_id=? FOR UPDATE",batch);
+   if(!"ACTIVE".equals(row.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"batches SET use_first=?,use_first_reason=?,use_first_by=?,use_first_at=?,row_version=row_version+1 WHERE batch_id=?",
+    b.useFirst(),b.useFirst()?reason:null,b.useFirst()?a.id():null,b.useFirst()?db.ts(db.now()):null,batch);
+   db.audit(a,key,"BATCH",batch,b.useFirst()?"USE_FIRST_SET":"USE_FIRST_REMOVED","ACTIVE","ACTIVE",m("useFirst",b.useFirst()));
+   return new Reply(200,m("batchId",batch,"useFirst",b.useFirst()));
+  });
+ }
+
+ /** Return to supplier, as drawn: proposed like any stock movement (ADJUST_OUT with the hospital's reason codes); a different person decides and only then does stock fall. */
+ public Reply returnToSupplier(Actor a,UUID key,UUID batch,SupplierReturn b){
+  a.require(Perm.STOCK_PROPOSE);
+  BigDecimal q=Domain.qty(b.quantity());
+  String location=Domain.code(b.locationCode(),"invalid_code");
+  Domain.text(b.supplierRef(),1,120,"invalid_text");Domain.code(b.reasonCode(),"invalid_code");Domain.text(b.reason(),3,400,"invalid_text");
+  return db.command(a,key,"batch.return_supplier",List.of(batch,b),()->{
+   Map<String,Object> cfg=db.activeConfig("MOVEMENT_REASONS","ADJUST_OUT","movement_reasons_not_configured");
+   Object codes=db.map(cfg.get("body")).get("codes");
+   if(!(codes instanceof List<?> l)||!l.contains(b.reasonCode()))throw new Violation("reason_not_configured");
+   db.one("SELECT batch_id FROM "+S+"batches WHERE batch_id=?",batch);
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),"ADJUST_OUT",batch,location,q,b.supplierRef().strip(),b.reasonCode(),Db.uuid(cfg.get("configId")),a.id());
+   db.audit(a,key,"MOVEMENT",id,"PROPOSED",null,"PROPOSED",m("type","RETURN_TO_SUPPLIER","supplierRef",b.supplierRef().strip(),"reason",b.reason().strip()));
+   return new Reply(201,m("movementId",id,"batchId",batch,"status","PROPOSED","quantity",q.toPlainString()));
+  });
+ }
+
+ /** Move between stores: the pharmacy's own locations (the location codes balances already carry), maker-checker like movements. Approval writes TRANSFER_OUT/TRANSFER_IN ledger entries; the batch total does not change. */
+ public Reply proposeTransfer(Actor a,UUID key,NewTransfer b){
+  a.require(Perm.STOCK_PROPOSE);
+  if(b.batchId()==null)throw new Violation("malformed_request");
+  String source=Domain.code(b.sourceLocationCode(),"invalid_code"),dest=Domain.code(b.destinationLocationCode(),"invalid_code");
+  if(source.equals(dest))throw new Violation("transfer_same_location");
+  BigDecimal q=Domain.qty(b.quantity());Domain.text(b.reason(),3,400,"invalid_text");
+  return db.command(a,key,"transfer.propose",b,()->{
+   db.one("SELECT batch_id FROM "+S+"batches WHERE batch_id=?",b.batchId());
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"stock_transfers(transfer_id,cell_id,facility_id,batch_id,source_location_code,destination_location_code,quantity,reason,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),b.batchId(),source,dest,q,b.reason().strip(),a.id());
+   db.audit(a,key,"TRANSFER",id,"PROPOSED",null,"PROPOSED",m("from",source,"to",dest));
+   return new Reply(201,m("transferId",id,"status","PROPOSED"));
+  });
+ }
+ public Reply decideTransfer(Actor a,UUID key,UUID id,Decide b){
+  a.require(Perm.STOCK_APPROVE);
+  if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
+  return db.command(a,key,"transfer.decide",List.of(id,b),()->{
+   Map<String,Object> t=db.one("SELECT batch_id,source_location_code,destination_location_code,quantity,status,proposed_by FROM "+S+"stock_transfers WHERE transfer_id=? FOR UPDATE",id);
+   if(a.id().equals(t.get("proposedBy")))throw new Violation("approver_must_be_independent");
+   if(!"PROPOSED".equals(t.get("status")))throw new Violation("invalid_transition");
+   String to=b.approve()?"APPROVED":"REJECTED";
+   BigDecimal q=new BigDecimal(t.get("quantity").toString());
+   UUID batch=Db.uuid(t.get("batchId"));String source=(String)t.get("sourceLocationCode"),dest=(String)t.get("destinationLocationCode");
+   if(b.approve()){
+    var bal=db.rows("SELECT on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? AND location_code=? FOR UPDATE",batch,source);
+    if(bal.isEmpty()||new BigDecimal(bal.getFirst().get("onHand").toString()).subtract(new BigDecimal(bal.getFirst().get("reserved").toString())).compareTo(q)<0)throw new Violation("insufficient_unreserved_stock");
+   }
+   db.jdbc.update("UPDATE "+S+"stock_transfers SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE transfer_id=?",to,a.id(),db.ts(db.now()),b.note(),id);
+   if(b.approve()){
+    db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,transfer_id,actor_id) VALUES (?,?,?,?,?, 'TRANSFER_OUT',?,0,?,?)",
+     UUID.randomUUID(),a.cell(),a.facility(),batch,source,q.negate(),id,a.id());
+    db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,transfer_id,actor_id) VALUES (?,?,?,?,?, 'TRANSFER_IN',?,0,?,?)",
+     UUID.randomUUID(),a.cell(),a.facility(),batch,dest,q,id,a.id());
+   }
+   db.audit(a,key,"TRANSFER",id,to,"PROPOSED",to,m());
+   return new Reply(200,m("transferId",id,"status",to));
+  });
+ }
+ public List<Map<String,Object>> transfers(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC LIMIT 200"));
+ }
+
  public List<Map<String,Object>> stock(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available "+
+  return db.scoped(a,()->db.rows("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available "+
    "FROM "+S+"batches b LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id LIMIT 500"));
  }
  public Map<String,Object> batch(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT batch_id,product_code,batch_no,expiry_date,unit,status,status_reason,quarantined_by,quarantine_released_by,created_by,created_at FROM "+S+"batches WHERE batch_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT batch_id,product_code,batch_no,expiry_date,unit,status,status_reason,quarantined_by,quarantine_released_by,use_first,use_first_reason,use_first_by,use_first_at,created_by,created_at FROM "+S+"batches WHERE batch_id=?",id));
    out.put("balances",db.rows("SELECT location_code,on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? ORDER BY location_code",id));
    out.put("ledger",db.rows("SELECT entry_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,dispense_id,actor_id,created_at FROM "+S+"stock_ledger WHERE batch_id=? ORDER BY created_at DESC LIMIT 200",id));
    return out;

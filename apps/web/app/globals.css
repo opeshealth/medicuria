@@ -138,7 +138,7 @@ summary{min-block-size:var(--control-height);cursor:pointer}
      danger    filled red   .button-danger
    A view has one primary. "Refresh", "Back", "Cancel" and filters are secondary or quiet, never primary.
    ========================================================================== */
-button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-control);border:1px solid var(--control-border);gap:var(--space-2);white-space:normal;overflow-wrap:anywhere;min-width:0}
+button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-control);border:1px solid var(--control-border);gap:var(--space-2);white-space:normal;overflow-wrap:break-word;min-width:0}
 /* Secondary by default (zero specificity: any component style still wins). */
 :where(button:not([class],[hidden]),input[type="submit"]:not([class])){display:inline-flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
 :where(button:not(:disabled),input[type="submit"]:not(:disabled)){background-color:var(--surface);color:var(--navy);border-color:var(--control-border)}
@@ -170,7 +170,7 @@ button.button-open.button-open:disabled{background:var(--action-disabled);color:
 .list-rows-wrap{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
 table.list-rows{inline-size:100%;min-inline-size:0;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-body);line-height:var(--lh-body);text-align:start}
 table.list-rows th{padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--muted);font-size:var(--type-label);line-height:var(--lh-helper);font-weight:600;text-align:start;vertical-align:bottom}
-table.list-rows td{padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--border);text-align:start;vertical-align:middle;overflow-wrap:anywhere}
+table.list-rows td{padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--border);text-align:start;vertical-align:middle;overflow-wrap:break-word}
 table.list-rows td:first-child{border-inline-start:1px solid var(--border);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
 table.list-rows td:last-child{border-inline-end:1px solid var(--border);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
 table.list-rows tbody tr:hover td{background:var(--surface-hover)}

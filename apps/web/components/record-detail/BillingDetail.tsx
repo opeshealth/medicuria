@@ -5,7 +5,7 @@
  * the currency code, never rounded or guessed. Issuing, cancelling, refunds and printing stay on the existing billing screens.
  */
 import {useCallback,useMemo} from "react";
-import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
+import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {decimalsFor,decimalsFromCurrencyList} from "../../lib/billing-and-cashier/amount";

@@ -11,7 +11,7 @@ import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../PrintPreview";
-import {Actions,Btn,Chart,Donut,Grid2,HBars,Head,List,Page,Row,c,useToast,Badge,Who} from "./Kit";
+import {Actions,Btn,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {isToday,listOf,numv,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
@@ -44,7 +44,7 @@ export function ReceiptsRefunds(){
   {t:w("State"),f:p=><Badge s={receiptState(p,rf)}/>}];
  return <Page>
   <Head icon={<Receipt/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
-  {pays.failure&&<div role="alert" className={c["cx-note"]+" "+c.urg}>{w("The billing service is not answering")}</div>}
+  {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
   <List label={w("Receipts & refunds")} rows={rows} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+str(p.patientName)}
    chips={[{key:"Consultation",label:w("Consultation")},{key:"Laboratory",label:w("Laboratory")},{key:"Imaging",label:w("Imaging")},{key:"Pharmacy",label:w("Pharmacy")},{key:"Procedures",label:w("Procedures")},{key:"Ward",label:w("Ward")},{key:"Theatre",label:w("Theatre")},{key:"Maternity",label:w("Maternity")}]}
    chipOf={()=>[]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
@@ -82,16 +82,16 @@ function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:st
  const words=dec===null?"":frenchWords(Math.round(numv(r.amountMinor??p.amountMinor)/Math.pow(10,dec)));
  const fp=useFacilityProfile();const hospital=fp.values.hospitalName??"";
  return <>
-  <div className={c.rsheet+" "+c["cx-receipt"]}>
-   <header className={c["cx-brand"]}>{fp.values.sealBase64&&fp.values.sealMediaType?<img src={`data:${fp.values.sealMediaType};base64,${fp.values.sealBase64}`} width={56} height={56} alt=""/>:null}
+  <div className="rsheet cx-receipt">
+   <header className="cx-brand">{fp.values.sealBase64&&fp.values.sealMediaType?<img src={`data:${fp.values.sealMediaType};base64,${fp.values.sealBase64}`} width={56} height={56} alt=""/>:null}
     <div><b>{hospital.toUpperCase()}</b>{fp.values.address&&<span>{fp.values.address}</span>}{fp.values.phone&&<span>Tél. {fp.values.phone}</span>}</div></header>
-   <div className={c["cx-doc"]}><b>REÇU DE CAISSE · RECEIPT</b><span>N° {str(r.receiptNumber??p.receiptNumber)}<br/>{f.day(r.issuedAt??p.createdAt)} {f.time(r.issuedAt??p.createdAt)}</span></div>
-   <div className={c["cx-meta"]}><span>Patient</span><b>{str(p.patientName)||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Facture · Invoice</span><b>{str(r.invoiceNumber)||"—"}</b></div>
-   <div className={c["cx-total"]}><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
-   {words&&<p className={c["cx-words"]}>Arrêté à la somme de <b>{words} {currencyName(cur)||cur}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}</p>}
-   {r.balanceAfterMinor!==undefined&&<p className={c["cx-words"]}>Solde restant · Balance after payment: <b>{f.money(r.balanceAfterMinor,cur)}</b></p>}
-   <p className={c.c}><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
-   {state!=="Paid"&&<div className={c.stamp}>{w(state)}</div>}
+   <div className="cx-doc"><b>REÇU DE CAISSE · RECEIPT</b><span>N° {str(r.receiptNumber??p.receiptNumber)}<br/>{f.day(r.issuedAt??p.createdAt)} {f.time(r.issuedAt??p.createdAt)}</span></div>
+   <div className="cx-meta"><span>Patient</span><b>{str(p.patientName)||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Facture · Invoice</span><b>{str(r.invoiceNumber)||"—"}</b></div>
+   <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
+   {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {currencyName(cur)||cur}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}</p>}
+   {r.balanceAfterMinor!==undefined&&<p className="cx-words">Solde restant · Balance after payment: <b>{f.money(r.balanceAfterMinor,cur)}</b></p>}
+   <p className="c"><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
+   {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
   <Actions items={[state==="Paid"&&ask,state==="Refund approved"&&settle]} open={open} setOpen={setOpen} onDone={done}/>
   <Row>
@@ -101,7 +101,7 @@ function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:st
    {numv(r.balanceAfterMinor)>0&&<Btn label={w("Print part-payment slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/advance-acknowledgments/"+str(p.paymentId),w("Advance acknowledgment"))}/>}
    {p.verified===false&&flow.can("m19:shift_approve")&&<Btn label={w("Supervisor: payment checked")} icon={<Checks aria-hidden="true"/>} onClick={()=>void call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:str(p.externalRef)}}).then(x=>x.ok?done(w("Saved")):setErr(refusal(w,x.code)))}/>}
   </Row>
-  {err&&<div role="alert" className={c["cx-note"]+" "+c.urg}>{err}</div>}
+  {err&&<div role="alert" className="cx-note urg">{err}</div>}
   <Preview doc={doc?.d??null} title={doc?.title??""} onClose={()=>setDoc(null)}/>
  </>;
 }

@@ -1,86 +1,103 @@
 /*
- * The doctor's drawn pages (D:\Medicuria-drawings\2-doctor.html, 13 Dec 2026): the drawing's own CSS, copied value for value.
- * Sources, in the drawing: <style> block 1 (*, body, .f, .g, .sm, .p, .ico, .pill, .urg/.rou/.ok/.warn, .h2, small, b.n, .tb, .tabs, .tab, label,
- * .in, #veil, #box, #toast), block 8 (.page .h2), block 10 (.g4 head, tile, card, th, sm, tabs, .in), block 13 (narrow tables), block 14
- * (.list-rows), block 6 (the narrow #app rules, at max-width 859px), block 8 (:focus, hover), and the inline style="" values the drawing's
- * helpers write (headW, tilesW, tabsW, card, listW, tbl, the chart helpers, side, fld, acts), each moved into a class here.
- * Colours are the app tokens of the same value (globals.css): #fff surface, #D9E0E7 border, #CBD2D5 border-strong, #073656 navy,
- * #526174 muted, #172B4D text, #E8F0FE selected-bg, #F3F5F7 surface-subtle, #EDF1F5 neutral-bg, #C3CCD8 border-soft, #FDECEC danger-bg,
- * #B42318 danger, #C47B7B danger-border, #E8F5EC success-bg, #166534 success, #FFF4D6 warning-bg, #854D0E warning, #0B3A7E link-strong,
- * #1D6FB8 chart-blue, #2E8B57 chart-green, #B7791F chart-amber, #14667F nav-selected-bg, #0A4A72 navy-hover-drawn.
- * Changes to the copied values, each an AGENTS.md section 6 rule: buttons and tabs outside a row keep the 44px control height (48px on a
- * phone); row buttons keep the shared row height token (32px desktop, 48px phone) under the drawn 33px; the focus ring is the app's.
+ * The doctor's drawn pages (2-doctor.html). The drawing's own sheet (styles/drawn/2-doctor.css, loaded by components/drawn/Dw2) styles
+ * everything the drawing styles with a class: .f .g .sm .p .r .pill .urg .rou .ok .warn .h2 .tb .tabs .tab .in .n and the .g4 head, tile,
+ * card title and table heading. This file is imported after that sheet and holds only
+ *   1. what the drawing writes as inline style="" (the card box, the count tiles, the chart cards, the drawer, the toast), and
+ *   2. the AGENTS.md section 6 and 17 Dec (HANDOVER 3.4) overrides: flat, 44px page controls, 32px row controls, 48px on a phone,
+ *      the app's focus ring, a selected state read from aria-*, filter chips, underlined screen tabs, the navy row edge.
+ * Colours are the app tokens of the drawing's own values (globals.css).
  */
 
-/* .page (block 1) and .page.g4: the work area. The shell places it; the drawing's absolute 1381 x 838 box is the shell's main area. */
-.page{color:var(--text);font-size:16px;line-height:normal;min-width:0}
-.page *{margin:0;padding:0;box-sizing:border-box}
-.page>*{max-width:100%}
-.page small{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
-.page b.n,.n{display:block;font-size:14.5px;line-height:1.3;font-weight:700}
-.f{display:flex;align-items:center}
-.g{color:var(--muted)}
+/* The wrapper takes no canvas of its own: the shell's main area is the page. */
+.root.root{overflow:visible;background:none}
+/* The page box: the drawing's absolute 1381 x 838 box is the shell's main area, so it takes the area's size. */
+.root.root .pg{position:static;width:auto;height:auto;overflow:visible;color:var(--text);font-size:16px;line-height:normal;min-width:0}
+.pg>*{max-width:100%}
+.root.root a:global(.sm),.root.root a:global(.btn){color:var(--text);text-decoration:none}
+.root.root a:global(.sm.p),.root.root a:global(.btn.p){color:var(--surface)}
+.root.root a.consult{color:var(--surface)}
+.root.root :focus,.root.root :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+.root.root button:hover:not(:disabled){filter:none}
 .end{height:36px}
 
 /* Icons: the drawing's Tabler glyphs are 1em of the text around them; the Lucide icon takes the same box. */
-.page svg.i{width:1em;height:1em;flex:none;stroke-width:2}
+.root svg.i{width:1em;height:1em;flex:none;stroke-width:2}
 
-/* .g4head (block 10) with headW's inline values: justify-content:space-between;gap:12px;flex-wrap:wrap. */
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:10px}
-.head h1{font-size:23px;margin:0;line-height:1.25;font-weight:700}
-.headText{flex:1 1 200px;min-width:min(200px,100%)}
-.headText small{color:var(--muted);font-size:13px}
-.headTile{width:46px;height:46px;flex:none;border-radius:10px;background:var(--selected-bg);color:var(--navy);display:grid;place-items:center;font-size:25px}
+/* .g4head with headW's inline values (justify-content:space-between;gap:12px;flex-wrap:wrap) and the actions at the right. */
 .headActs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-/* The row of page buttons the drawing puts above the head card (data-ylinks / data-glinks): display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px. */
+.root.root .pg :global(.g4head){justify-content:space-between}
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
 
-/* .sm (block 1) with the g4 changes (block 10): 33px, 13.5px, radius 5, 0 16px, 1px #CBD2D5, white, semibold, gap 7. .p: navy. .r: red edge. */
-.sm.sm{height:33px;font-size:13.5px;border-radius:5px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer;line-height:normal;overflow-wrap:normal}
-.sm.sm.p{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-.sm.sm.r{border-color:var(--danger);color:var(--danger)}
-.sm.sm:hover:not(:disabled){filter:none;background-color:var(--surface-subtle)}
-.sm.sm.p:hover:not(:disabled){background-color:var(--navy-hover-drawn)}
-.sm.sm:disabled,.sm.sm[aria-disabled="true"]{cursor:not-allowed;opacity:.55}
-.sm.sm.p:disabled,.sm.sm.p[aria-disabled="true"]{background:var(--navy);color:var(--surface)}
-.sm svg.i{width:1em;height:1em}
-.wide.wide{width:100%;margin-bottom:6px;justify-content:flex-start}
-.tall.tall{min-height:48px}
+/* .sm: the drawing's 33px button is the 32px row control; a page action is 44px (HANDOVER 3.4), 48px on a phone. */
+.root.root :global(.sm){height:auto;min-height:44px;line-height:normal;overflow-wrap:normal;cursor:pointer;text-decoration:none}
+.root.root :global(.sm.p){color:var(--surface)}
+.root.root :global(.sm:disabled),.root.root :global(.sm[aria-disabled="true"]){cursor:not-allowed;opacity:.55}
+.root.root :global(.sm.p:disabled),.root.root :global(.sm.p[aria-disabled="true"]){background:var(--navy);color:var(--surface)}
+.root.root :global(.tb) td :global(.sm),.root.root .rowActs :global(.sm){height:var(--control-height-row);min-height:var(--control-height-row)}
+/* Every Consult button is solid sidebar navy (17 Dec, SHARED-STYLE mc-consult), even when a list already has its one filled button. */
+.root.root .consult{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.root.root .consult svg{color:var(--surface)}
+.root.root :global(.sm).wide{width:100%;margin-bottom:6px;justify-content:flex-start}
+.root.root :global(.sm).tall{min-height:48px}
 
-/* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 — each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
+/* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 0; each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
 .tiles[data-n="3"]{grid-template-columns:repeat(3,1fr)}.tiles[data-n="5"]{grid-template-columns:repeat(5,1fr)}.tiles[data-n="6"]{grid-template-columns:repeat(6,1fr)}
 .tile{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px;min-width:0}
 .tile b{font-size:22px;font-weight:700;display:block}
-/* .ico (block 1): 55 x 53, radius 9, #E8F0FE, navy, icon 30px. */
-.ico{width:55px;height:53px;border-radius:9px;background:var(--selected-bg);display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--navy);flex:none}
+/* A tile that filters the list under it (17 Dec): a button with the tile's look; the filter in force has a navy edge. */
+.root.root .tileButton{background:var(--surface);border:1px solid var(--border);text-align:start;cursor:pointer;width:100%}
+.root.root .tileButton:hover{background:var(--surface);border-color:var(--navy)}
+.root.root .tileButton[aria-pressed="true"]{border:2px solid var(--navy);padding:11px}
 .ico[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
+:is(.ico,.sw,.ringPart)[data-tone="navy"]{background:var(--navy);stroke:var(--navy)}
+:is(.ico,.sw,.ringPart)[data-tone="blue"]{background:var(--chart-blue);stroke:var(--chart-blue)}
+:is(.ico,.sw,.ringPart)[data-tone="green"]{background:var(--chart-green);stroke:var(--chart-green)}
+:is(.ico,.sw,.ringPart)[data-tone="amber"]{background:var(--chart-amber);stroke:var(--chart-amber)}
+:is(.ico,.sw,.ringPart)[data-tone="red"]{background:var(--danger);stroke:var(--danger)}
 
-/* tabsW: .tabs margin:10px 0; .tab 35px, 0 16px, radius 6, 14px medium, 1px #CBD2D5, white; .on navy bold. g4: inline-flex, gap 7. */
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;list-style:none}
-.tab.tab{height:35px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:7px;cursor:pointer;line-height:normal}
-.tab.tab[aria-selected="true"],.tab.tab[aria-current="page"]{background:var(--navy);border-color:var(--border-strong);color:var(--surface);font-weight:700}
-.tab.tab:hover:not([aria-selected="true"]){background-color:var(--surface-subtle)}
+/* .tabs / .tab: the drawing's selected tab is .tab.on; the app reads aria-selected, aria-pressed or aria-current.
+   17 Dec (HANDOVER 3.4, drawing mc-ui): screen tabs are underlined (44px, solid navy selected); filter chips are 32px pills with counts. */
+.root.root :global(.tabs){margin:10px 0;list-style:none}
+.root.root :global(.tab){height:auto;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:7px;cursor:pointer;line-height:normal}
+.root.root :global(.tab)[aria-selected="true"],.root.root :global(.tab)[aria-current="page"],.root.root :global(.tab)[aria-pressed="true"]{background:var(--navy);border-color:var(--border-strong);color:var(--surface);font-weight:700}
+.root.root :global(.tab):hover:not([aria-selected="true"]){background-color:var(--surface-subtle)}
+.root.root .chips{gap:6px}
+.root.root .chips :global(.tab){min-height:32px;height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;color:var(--navy)}
+.root.root .chips :global(.tab)[aria-selected="true"],.root.root .chips :global(.tab)[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.root.root :global(.tabs) :global(.tab)[data-tone="amber"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
+.root.root :global(.tabs) :global(.tab)[data-tone="amber"] svg{color:var(--warning)}
+.root.root :global(.tabs) :global(.tab)[data-tone="amber"][aria-selected="true"]{background:var(--warning);border-color:var(--warning);color:var(--surface)}
+.root.root :global(.tabs) :global(.tab)[data-tone="amber"][aria-selected="true"] svg{color:var(--surface)}
+.root.root :global(.tabs) :global(.tab)[data-tone="red"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+.root.root :global(.tabs) :global(.tab)[data-tone="red"] svg{color:var(--surface)}
+.root.root .screens{gap:6px;border-bottom:2px solid var(--navy)}
+.root.root .screens :global(.tab){border-color:transparent;border-radius:8px 8px 0 0;background:var(--surface);color:var(--navy);font-weight:600}
+.root.root .screens :global(.tab) svg{color:var(--navy)}
+.root.root .screens :global(.tab)[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.root.root .screens :global(.tab)[aria-selected="true"] svg{color:var(--surface)}
 
-/* card(): white, 1px #D9E0E7, radius 9, padding 16px; its title row .f.g4card justify-content:space-between;margin-bottom:10px. */
-.card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:16px;min-width:0}
-.card+.card{margin-top:0}
-.cardHead{display:flex!important;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}
-.h2{font-size:19px;font-weight:700;white-space:normal;min-width:0;display:flex;align-items:center;gap:10px;flex:1;color:var(--navy)}
-.h2>.h2Icon{width:32px;height:32px;flex:none;border-radius:8px;background:var(--selected-bg);display:grid;place-items:center;font-size:18px;margin:0}
+/* card(): the drawing's inline box: white, 1px #D9E0E7, radius 9, padding 14px 16px; its title row is .g4card. */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;min-width:0}
+.root.root .cardHead{justify-content:space-between}
+.root.root .cardHead :global(.h2){white-space:normal;min-width:0}
+.root.root .cardHead :global(.h2)>.h2Icon{width:32px;height:32px;flex:none;border-radius:8px;background:var(--selected-bg);display:grid;place-items:center;font-size:18px;margin:0}
 
 /* The list toolbar the drawing adds over each table: flex, wrap, gap 8, centre, margin-bottom 8; search 260 x 38; "Showing" 13px muted. */
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-.search.search{width:260px;max-width:100%;height:38px;min-height:38px}
+.root.root .search{width:260px;max-width:100%;height:38px;min-height:38px}
 .showing{font-size:13px;flex:1;color:var(--muted)}
 .pager{display:flex;align-items:center;gap:5px}
 
-/* .tb (block 1) + list-rows (block 14) + g4 th: collapse, 14px; th #F3F5F7 navy 13px 0 14px; td 0 14px, bottom rule, white with top and bottom rule. */
-.tb{width:100%;border-collapse:collapse;font-size:14px;margin-block:0}
-.tb th{background:var(--surface-subtle);color:var(--navy);text-align:left;font-size:13px;height:34px;padding:0 14px;font-weight:700;white-space:nowrap}
-.tb td{height:44px;padding:0 14px;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);word-break:normal}
-.tb td:last-child{white-space:nowrap}
-.tb td .sm{margin-right:6px}
+/* .tb.list-rows: 17 Dec, column headings bold sidebar navy on one line; every patient row carries a 1.5px sidebar-navy edge (Doctor only),
+   a row whose stored status is urgent or critical (the urg pill) a thin even red one. */
+.root.root table:global(.tb){margin-block:0;font-size:14px}
+.root.root :global(.tb) th{color:var(--navy);font-weight:700;white-space:nowrap;height:34px}
+.root.root :global(.tb) td{height:44px;border-top:1.5px solid var(--navy);border-bottom:1.5px solid var(--navy);word-break:normal}
+.root.root :global(.tb) td:first-child{border-left:1.5px solid var(--navy)}
+.root.root :global(.tb) td:last-child{border-right:1.5px solid var(--navy);white-space:nowrap}
+.root.root :global(.tb tr:has(.urg) td),.root.root :global(.tb tr[data-state="urgent"] td),.root.root :global(.tb tr[data-state="critical"] td){border-color:var(--danger)}
+.root.root :global(.tb) td :global(.sm){margin-right:6px}
 .th{white-space:nowrap;display:inline-flex;align-items:center}
 .th svg.i{margin-right:6px;font-size:1.2em;color:inherit}
 .who{display:flex;align-items:center;gap:10px}
@@ -90,13 +107,8 @@
 .empty{padding:20px;text-align:center;color:var(--muted)}
 .rowActs{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 
-/* .pill (block 1): 32px, 0 10px, radius 6, 13.5px bold, gap 8, icon 19px; urg / rou / ok / warn colours. */
-.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;white-space:nowrap}
-.pill svg.i{font-size:19px}
-.urg{background:var(--danger-bg);color:var(--danger)}
-.rou{background:var(--selected-bg);color:var(--link-strong)}
-.ok{background:var(--success-bg);color:var(--success)}
-.warn{background:var(--warning-bg);color:var(--warning)}
+/* .pill: the drawing's 32px pill; a neutral one for a state with no colour of its own. */
+.root :global(.pill) svg.i{font-size:19px}
 .grey{background:var(--surface-subtle);color:var(--muted)}
 
 /* The drawn progress steps: 26px circles, 14px glyph, 1px edge; done navy, to come white #CBD2D5 edge; a 10 x 2 joint between. */
@@ -106,7 +118,7 @@
 .joint{width:10px;height:2px;background:var(--border-strong)}
 .joint[data-done]{background:var(--navy)}
 
-/* "Other … screens" (more()): margin-top 14px; the buttons flex wrap gap 6px, margin-top 5px. */
+/* "Other n screens" (more()): margin-top 14px; the buttons flex wrap gap 6px, margin-top 5px. */
 .more{margin-top:14px}
 .moreList{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;list-style:none}
 
@@ -114,15 +126,15 @@
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px}
 .chart{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;min-width:0}
 .chartTitle{display:flex;gap:8px;align-items:center;font-size:16px;margin-bottom:10px;color:var(--navy);font-weight:700}
-.ringRow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.ring{width:130px;height:130px;flex:none}
 .ringPart{fill:none;stroke-width:6}
-.ringTotal{font-size:8px;font-weight:700;fill:var(--text)}
-.ringWord{font-size:3.6px;fill:var(--muted)}
-.legend{flex:1;min-width:130px}
-.legendRow{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
-.legendRow>span:nth-child(2){flex:1}
-.sw{width:10px;height:10px;flex:none}
+.ringPart[data-tone]{background:none}
+/* 17 Dec: no pie or ring charts; a short table with its total (HANDOVER 3.4). */
+.sum{width:100%;margin-block:0;border-collapse:collapse;font-size:13.5px}
+.sum th{background:var(--surface-subtle);color:var(--navy);font-weight:700;text-align:start;white-space:nowrap;padding:6px 8px}
+.sum td{padding:6px 8px;border-top:1px solid var(--border)}
+.sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.sum tbody td:last-child{font-weight:700}
+.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 .barRow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
 .track{background:var(--neutral-bg);border-radius:4px;height:10px}
 .fill{display:block;height:10px;border-radius:4px}
@@ -130,12 +142,6 @@
 .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
 .colBar{width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0}
 .colWord{white-space:nowrap;overflow:hidden;max-width:100%}
-:is(.ico,.sw,.ringPart)[data-tone="navy"]{background:var(--navy);stroke:var(--navy)}
-:is(.ico,.sw,.ringPart)[data-tone="blue"]{background:var(--chart-blue);stroke:var(--chart-blue)}
-:is(.ico,.sw,.ringPart)[data-tone="green"]{background:var(--chart-green);stroke:var(--chart-green)}
-:is(.ico,.sw,.ringPart)[data-tone="amber"]{background:var(--chart-amber);stroke:var(--chart-amber)}
-:is(.ico,.sw,.ringPart)[data-tone="red"]{background:var(--danger);stroke:var(--danger)}
-.ringPart[data-tone]{background:none}
 
 /* Task / item cards (Tasks): flex wrap gap 12, centre, 1px #D9E0E7, radius 9, white, 12px 14px, margin-bottom 8. */
 .groupTitle{display:block;margin:10px 0 6px;font-size:15px;font-weight:700}
@@ -153,10 +159,9 @@
 .line{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;border-bottom:1px solid var(--surface-subtle);padding:5px 0;align-items:center}
 .line>b{font-size:13px;font-variant-numeric:tabular-nums}
 
-/* label / .in (block 1, g4): label 13px bold block mb 5; .in 100% 40px (g4 min 38), 1px #C3CCD8, radius 6, 0 12px, white, 14px; textarea 76px. */
-.page label,.form label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
-.in.in{width:100%;height:40px;min-height:38px;border:1px solid var(--border-soft);border-radius:6px;padding:0 12px;background:var(--surface);font-size:14px;color:var(--text)}
-textarea.in.in{height:76px;padding:9px 12px;resize:none}
+/* label / .in come from the drawing's sheet (label 13px bold; .in 100% x 40px); a textarea is 76px. */
+.root.root :global(.in){min-height:38px;color:var(--text)}
+.root.root textarea:global(.in){height:76px;padding:9px 12px;resize:none}
 .gap10{height:10px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .form{display:grid}
@@ -168,16 +173,15 @@ form.card{padding:20px}
 .full{grid-column:1/-1}
 .formActs{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:18px}
 
-
 /* Ward & beds (the drawn bed buttons, inline in V["Inpatients"] Ward & beds): grid auto-fill minmax(190px,1fr) gap 8px; each bed 1px border-strong,
    radius 9px, padding 10px, min-height 104px, left text; occupied blue tint, reserved amber tint, free white, cleaning grey; state word 12px bold. */
 .between{justify-content:space-between}
-.wardBlock{margin-bottom:10px}
+.wardBlock{height:auto;margin-bottom:10px}
 .beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
-.bedTile{display:block;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:10px;min-height:104px;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.bedTile[data-kind="occupied"]{background:var(--selected-bg)}
-.bedTile[data-kind="reserved"]{background:var(--warning-bg)}
-.bedTile[data-kind="cleaning"]{background:var(--surface-subtle)}
+.root.root .bedTile{display:block;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:10px;min-height:104px;text-align:left;cursor:pointer}
+.root.root .bedTile[data-kind="occupied"]{background:var(--selected-bg)}
+.root.root .bedTile[data-kind="reserved"]{background:var(--warning-bg)}
+.root.root .bedTile[data-kind="cleaning"]{background:var(--surface-subtle)}
 .bedState{font-size:12px;font-weight:700}
 .bedState[data-kind="free"]{color:var(--success-fg)}
 .bedState[data-kind="reserved"]{color:var(--warning-fg)}
@@ -189,13 +193,13 @@ form.card{padding:20px}
 /* Appointments (V["Appointments"]): the seven day buttons (a row, gap 8px; each 1px border-strong, radius 9px, white, padding 8px 12px, pressed navy)
    and the diary slot (a row button: 1px border, radius 9px, padding 8px 12px, gap 10px, white). */
 .week{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.dayBtn{display:grid;gap:2px;width:100%;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:8px 12px;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.dayBtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--paper)}
+.root.root .dayBtn{display:grid;gap:2px;width:100%;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:8px 12px;text-align:left;cursor:pointer}
+.root.root .dayBtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--paper)}
 .dayBtn[aria-pressed="true"] small{color:inherit}
-.slot{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:8px 12px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.root.root .slot{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:8px 12px;text-align:left;cursor:pointer}
 .slot>span:nth-child(2){flex:1}
 
-/* #veil and #box (block 1, side()): the drawer from the right, 720px (side's default), white, 24px 28px; backdrop rgba(10,25,45,.45). */
+/* #veil and #box (side()): the drawer from the right, 720px (side's default), white, 24px 28px; backdrop rgba(10,25,45,.45). */
 .box{position:fixed;inset:0 0 0 auto;margin:0;height:100%;max-height:none;width:720px;max-width:100%;border:0;background:var(--surface);padding:24px 28px;overflow:auto;color:var(--text);font-size:16px}
 .box::backdrop{background:rgba(10,25,45,.45)}
 .box[data-w="860"]{width:860px}.box[data-w="900"]{width:900px}.box[data-w="560"]{width:560px}
@@ -208,29 +212,36 @@ form.card{padding:20px}
 .dl td{height:44px;padding:0 14px;border-bottom:1px solid var(--border)}
 .sheet{border:1px solid var(--border-strong);padding:26px 30px;background:var(--paper)}
 .sheetTitle{display:block;text-align:center;font-size:16px;margin:12px 0 4px;text-transform:uppercase;font-weight:700}
+.sheet h3{margin:6px 0 10px;font-size:16px;text-align:center;color:var(--navy)}
+.sheet h4{margin:14px 0 6px;font-size:14px;color:var(--navy)}
+.sheet p{margin:0 0 8px;font-size:14px}
+/* The report's two signature lines (the doctor, the Medical Director). */
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}
+.signs span{display:block;border-top:1px solid var(--text);padding-top:6px;font-size:13px}
+@media(max-width:767px){.signs{grid-template-columns:1fr}}
 
-/* #toast (block 1): centred at the bottom, #172B4D, white, 11px 20px, radius 8, 14px. */
+/* #toast: centred at the bottom, #172B4D, white, 11px 20px, radius 8, 14px. */
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 20px;border-radius:8px;font-size:14px;z-index:var(--layer-toast)}
 
 /* A drawn element with no backend yet: shown as drawn, disabled; the reason is read by screen readers. */
 .why{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}
 
-/* Narrow (block 6, #app.narrow, below 860px): every grid one column, flex rows wrap, tables become cards, the drawer full width. */
+/* Narrow (the drawing's #app.narrow, below 860px): every grid one column, flex rows wrap, tables become cards, the drawer full width. */
 @media(max-width:859px){
  .tiles,.tiles[data-n],.charts,.grid2,.formGrid{grid-template-columns:1fr}
  .week{grid-template-columns:repeat(2,minmax(0,1fr))}
- .head,.f,.bar{flex-wrap:wrap}
- .page *{min-width:0}
- .page small{white-space:normal}
- .sm.sm{max-width:100%;white-space:normal;height:auto;min-height:33px}
- .tb tr{display:flex!important;flex-wrap:wrap;gap:4px 12px;align-items:center;border:1px solid var(--border)!important;border-radius:8px;background:var(--surface);padding:10px!important;margin-bottom:8px}
- .tb thead,.tb tr:has(>th){display:none!important}
- .tb,.tb tbody{display:block;width:auto}
- .tb td{border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}
+ .bar{flex-wrap:wrap}
+ .pg *{min-width:0}
+ .root.root :global(.sm){max-width:100%;white-space:normal}
+ .root.root :global(table.tb tr){display:flex!important;flex-wrap:wrap;gap:4px 12px;align-items:center;border:1.5px solid var(--navy)!important;border-radius:8px;background:var(--surface);padding:10px!important;margin-bottom:8px}
+ .root.root :global(table.tb tr:has(.urg)),.root.root :global(table.tb tr[data-state="urgent"]),.root.root :global(table.tb tr[data-state="critical"]){border-color:var(--danger)!important}
+ .root.root :global(table.tb thead),.root.root :global(table.tb tr:has(>th)){display:none!important}
+ .root.root :global(table.tb),.root.root :global(table.tb tbody){display:block;width:auto}
+ .root.root :global(table.tb td){border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}
  .box{width:100%!important;padding:16px 12px}
  .box table{display:block;overflow-x:auto}
  .item{flex-direction:row}
 }
 /* AGENTS.md section 6: phone controls are 48px. */
-@media(max-width:767px){.sm.sm,.tab.tab,.in.in{min-height:48px}}
-@media(forced-colors:active){.tile,.card,.chart,.item,.tab,.sm,.step{border-color:CanvasText}}
+@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in){min-height:48px}}
+@media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}

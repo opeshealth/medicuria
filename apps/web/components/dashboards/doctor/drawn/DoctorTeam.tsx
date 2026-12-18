@@ -13,7 +13,10 @@ import {cachedGetJson} from "../../../../lib/request-cache.mjs";
 import {facilityDay} from "../../../../lib/facility-format";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useJsonRead} from "../DrawnMore";
-import {Btn,Card,Chart,Charts,Cols,Drawer,Head,Links,ListBar,Page,Panel,Table,Tabs,Unread,Who,cx,dayWords,fill,matches,useLang,type Lang} from "./Kit";
+import {Btn,Card,Chart,Charts,Cols,Drawer,Head,Links,ListBar,Page,Panel,Table,Tabs,Unread,Who,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
+import {NewTask} from "./DoctorTasks";
 
 type Staff={id:string;name:string;role:string;department:string};
 type Roster={id:string;start:string;end:string};
@@ -49,6 +52,9 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
    setShifts(b&&Array.isArray(b.shifts)?(b.shifts as Record<string,unknown>[]).filter(x=>!!x&&typeof x==="object"&&typeof x.startsAt==="string").map(x=>({id:str(x.id),staffId:str(x.staffId)||null,startsAt:str(x.startsAt),endsAt:str(x.endsAt)||null})):"failed");});
   return()=>c.abort();},[current]);
  const [tab,setTab]=useState<Tab>(initialTab),[q,setQ]=useState(""),[dlg,setDlg]=useState<"print"|null>(null);
+ const directory=useStaffDirectory();
+ const [assignTo,setAssignTo]=useState<{ref:string;name:string}|null>(null);
+ const [toast,say]=useToast();
  const [now]=useState(()=>Date.now());
  const list=Array.isArray(shifts)?shifts:[];
  const people=staff.data??[];
@@ -61,15 +67,15 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
  const rows=(tab==="duty"?onDuty:people).filter(p=>matches(q,p.name,p.role));
  const staffTable=<Table lang={lang} caption={tab==="duty"?t.duty:t.all} empty={rows.length===0} cols={[{icon:User,label:t.staff},{icon:MapPin,label:t.area},{icon:Clock,label:t.shift},{icon:Phone,label:t.phone},{icon:MousePointerClick,label:t.action}]}>
   {rows.map(p=>{const s=todayShift(p.id);return <tr key={p.id}><td><Who name={p.name} line={p.role}/></td><td><span aria-hidden="true">—</span><span className={cx.why}>{t.noArea}</span></td>
-   <td>{s?span(s):t.off}</td><td><span aria-hidden="true">—</span></td><td><span data-row-actions=""><Btn primary icon={ListChecks} why={t.noTask}>{t.assign}</Btn></span></td></tr>;})}
+   <td>{s?span(s):t.off}</td><td><span aria-hidden="true">—</span></td><td><span data-row-actions=""><Btn primary icon={ListChecks} onClick={()=>{const ref=directory.find(p.id)?.userRef??null;setAssignTo(ref?{ref,name:p.name}:null);}}>{t.assign}</Btn></span></td></tr>;})}
  </Table>;
  const weekTable=<Table lang={lang} caption={t.week} empty={people.length===0} cols={[{icon:User,label:t.staff},...week.map(d=>({icon:CalendarDays,label:DAYS[lang][d.date.getDay()]+" "+d.date.getDate()}))]}>
   {people.filter(p=>matches(q,p.name,p.role)).map(p=><tr key={p.id}><td><Who name={p.name} line={p.role}/></td>{week.map(d=>{const s=list.find(x=>x.staffId===p.id&&facilityDay(x.startsAt,zone)===d.key);return <td key={d.key}>{s?span(s):t.off}</td>;})}</tr>)}
  </Table>;
  return <Page data-drawn-doctor="team">
-  <Links label={t.messages}><Btn icon={MessageSquare} why={t.noMsg}>{t.messages}</Btn></Links>
+  <Links label={t.messages}><Btn icon={MessageSquare} href={screenPath("M37-S03")}>{t.messages}</Btn></Links>
   <Head icon={UsersRound} title={t.title} line={dept?fill(t.dept,{d:dept}):undefined} id="tm-title"/>
-  <Tabs idPrefix="tm" label={t.tabs} active={tab} onChange={setTab} tabs={[
+  <Tabs variant="screens" idPrefix="tm" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"duty",label:t.duty,icon:Clock,count:ready&&Array.isArray(shifts)?onDuty.length:null},{key:"week",label:t.week,icon:CalendarDays},{key:"all",label:t.all,icon:UsersRound,count:ready?people.length:null},{key:"cover",label:t.cover,icon:Repeat}]}/>
   <Panel idPrefix="tm" active={tab}>
    {tab==="cover"?<Card icon={Repeat} title={t.mySwaps} id="tm-swaps" actions={<Btn primary icon={Repeat} why={t.noSwap}>{t.askSwap}</Btn>}>
@@ -84,6 +90,8 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
   {ready&&Array.isArray(shifts)&&<Charts label={t.chart}><Chart icon={CalendarDays} title={t.chart}>
    <Cols label={t.chart} rows={week.map(d=>({key:d.key,label:DAYS[lang][d.date.getDay()],value:new Set(list.filter(x=>facilityDay(x.startsAt,zone)===d.key).map(x=>x.staffId)).size,tone:"blue" as const}))}/></Chart></Charts>}
   <div className={cx.end}/>
+  {assignTo&&<NewTask lang={lang} people={directory.entries.filter(e=>e.userRef).map(e=>({ref:e.userRef!,name:e.displayName}))} prefill={{assignee:assignTo.ref}} onClose={()=>setAssignTo(null)} onDone={m=>{setAssignTo(null);say(m);}}/>}
+  {toast}
   {dlg==="print"&&<Drawer title={t.roster} onClose={()=>setDlg(null)} lang={lang} width={900}>
    <Btn primary icon={Printer} onClick={()=>window.print()}>{t.printNow}</Btn><div className={cx.gap10}/>
    <div className={cx.sheet}><b className={cx.sheetTitle}>{t.roster}</b><small>{fill(t.weekOf,{d:dayWords(week[0].key,lang)})}{dept?" · "+dept:""}</small>{weekTable}</div>

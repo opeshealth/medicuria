@@ -9,7 +9,8 @@
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {useCallback,useMemo} from "react";
 import {BookOpen,Layers,Package,ShieldAlert,Tags,UserCheck} from "lucide-react";
-import {Badge,Panel,StateMessage,type Tone} from "../dashboards/kit";
+import {type Tone} from "../dashboards/kit";
+import {Badge,Panel,StateMessage} from "./drawn-kit";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile} from "../../lib/facility-profile";

@@ -1,0 +1,32 @@
+/* Visual rules of 17 December 2026, copied from the drawings. Set --hospital-seal to the uploaded seal.
+   The .mc-* classes are added by script in the drawings; in the app put them on from your components and status values. */
+
+/* ---- Status colours, all workspaces (see COLOURS.md) ---- */
+/* one meaning per colour: red act now, amber waiting or late, green done or normal, blue information or in progress, grey inactive, navy actions and selection */
+html body .mc-c-crit,html body .mc-c-crit i{background:#B42318!important;color:#fff!important;border-color:#B42318!important}
+html body .mc-c-urg,html body .mc-c-urg i{background:#FDECEC!important;color:#B42318!important;border-color:#B42318!important;font-weight:700!important}
+html body .mc-c-warn,html body .mc-c-warn i{background:#FFF4D6!important;color:#854D0E!important;border-color:#B28A48!important}
+html body .mc-c-ok,html body .mc-c-ok i{background:#E8F5EC!important;color:#166534!important;border-color:#8FBF9F!important}
+html body .mc-c-info,html body .mc-c-info i{background:#EAF2FF!important;color:#174EA6!important;border-color:#759BC6!important}
+html body .mc-c-off,html body .mc-c-off i{background:#F1F3F5!important;color:#526174!important;border-color:#C3CCD6!important}
+html body button.mc-c-urg.on,html body button.mc-c-urg.p,html body button.mc-c-crit.on{background:#B42318!important;color:#fff!important}
+html body button.mc-c-urg.on i,html body button.mc-c-urg.p i{background:transparent!important;color:#fff!important}
+html body .mc-c-urg i,html body .mc-c-crit i,html body .mc-c-warn i,html body .mc-c-ok i,html body .mc-c-info i,html body .mc-c-off i{background:transparent!important}
+html:root :is(#app,body) table tr.mc-r-urg.mc-r-urg td{border-top-color:#B42318!important;border-bottom-color:#B42318!important}
+html:root :is(#app,body) table tr.mc-r-urg.mc-r-urg td:first-child{border-left:1.5px solid #B42318!important}
+html:root :is(#app,body) table tr.mc-r-urg.mc-r-urg td:last-child{border-right-color:#B42318!important}
+@media(max-width:640px){html:root :is(#app,body) table.list-rows tr.mc-r-urg.mc-r-urg{border-color:#B42318!important;border-left-width:1.5px!important}html:root :is(#app,body) table.list-rows tr.mc-r-urg.mc-r-urg td{border:0!important}}
+
+/* ---- Home screen seal and glass cards, all workspaces ---- */
+/* hospital seal behind the home screen, cards as flat glass (no blur, no shadow) */
+.mc-glass{position:relative;isolation:isolate}
+.mc-glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+html:root body .mc-glass .mc-gl.mc-gl{background-color:rgba(255,255,255,.55)!important}
+html:root body .mc-glass table td,html:root body .mc-glass table th{background-color:transparent!important}
+@media print{.mc-glass::before{display:none}}
+
+/* ---- Consult button, doctor workspace ---- */
+/* every Consult button, on every screen: solid sidebar navy */
+html:root body button.mc-consult.mc-consult,html:root body .mc-glass button.mc-consult.mc-consult{background:#073656!important;border:1px solid #073656!important;color:#fff!important}
+html:root body button.mc-consult.mc-consult i,html:root body button.mc-consult.mc-consult svg,html:root body button.mc-consult.mc-consult span{color:#fff!important;background:transparent!important}
+html:root body button.mc-consult.mc-consult:hover{background:#0A4A72!important}

@@ -1,10 +1,11 @@
-import {notFound} from "next/navigation";
+﻿import {ProgrammeAreaPage} from "../../../../../components/programmes/drawn/areaPage";
 import {ExchangeWorkspace} from "../../../../../components/programmes/ExchangeWorkspace";
-import {PAGES,pageOf} from "../../../../../lib/programmes/pages";
+import {pageOf} from "../../../../../lib/programmes/pages";
+import {slugsOf} from "../../../../../lib/programmes/drawn/routes.ts";
 
-export function generateStaticParams(){return PAGES.map(p=>({page:p.slug}));}
-export default async function ExchangePage({params}:{params:Promise<{page:string}>}){
- const page=pageOf((await params).page);
- if(!page)notFound();
- return <ExchangeWorkspace slug={page.slug}/>;
+export function generateStaticParams(){return slugsOf("exchange").map(page=>({page}));}
+/** A drawn page of 19-health-programmes, or an earlier page of this area (?view=detailed opens the earlier workspace of a page the drawing replaced). */
+export default async function ExchangePage({params,searchParams}:{params:Promise<{page:string}>;searchParams:Promise<{view?:string|string[]}>}){
+ const {page}=await params,view=(await searchParams).view;
+ return <ProgrammeAreaPage area="exchange" slug={page} detailed={view==="detailed"} old={slug=>pageOf(slug)?<ExchangeWorkspace slug={slug as never}/>:null}/>;
 }

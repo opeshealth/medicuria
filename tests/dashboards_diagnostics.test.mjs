@@ -239,13 +239,13 @@ test("each home renders real rows, links to canonical screens and its urgent str
   const row=nav(view("pharmacy",lang,pharmacyReads()));
   assert.ok(row.includes('href="'+screenPath("M13-S02")+'"'),"Dispense opens the dispensing workbench");
   assert.ok(row.includes(lang==="en"?"Dispense":"Dispenser"));assert.ok(row.includes(lang==="en"?"Find Patient":"Trouver un patient"));
-  assert.equal((row.match(/<button type="button" class="phQTile" disabled=""/g)||[]).length,1,"Scan Prescription has no screen yet");
+  assert.equal((row.match(/<button type="button" class="phQTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");assert.match(row,/<button type="button" class="phQTile"[^>]*aria-controls="ph-scan-form"/,"Scan Prescription opens its form");
   assert.equal((row.match(/class="phQTile"/g)||[]).length,4,"the drawn four tiles");
  }
  const lab=view("laboratory","en",labReads());
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
  for(const screen of ["M11-S02","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
- assert.equal((lab.match(/Not available yet:/g)||[]).length,2,"equipment and stock say they are not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,1);
+ assert.equal((lab.match(/Not available yet:/g)||[]).length,1,"the one list with no source (the stock read is connected since 14 Dec) says it is not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");
  // Updated 2026-12-13: the drawn pharmacy home has no interventions or register panels; they are on Dispensing (exceptions) and Returns & Waste (movements).
  assert.doesNotMatch(view("pharmacy","en",pharmacyReads()),/id="diag-interventions"|id="diag-register"/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);

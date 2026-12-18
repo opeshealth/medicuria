@@ -218,6 +218,7 @@ public final class ProductionCompositionRoot {
   var projection=new BedProjectionStatus(clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
+  var deathConfirmations=new DeathConfirmationHttpHandler(bearer,beds,clock,encounters,patientGate);
   // V494: nurse shift assignments (the ward manager assigns; "my patients" reads the current occupant of each assigned bed).
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,beds,clock);
   // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the permission statistics:read.
@@ -369,6 +370,7 @@ public final class ProductionCompositionRoot {
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
+    route("death-confirmations",u->startsWith(u,"/api/v1/clinical/death-confirmations"),deathConfirmations),
     route("statistics",u->org.medicuria.statistics.StatisticsHttpHandler.handles(u.getRawPath()),statistics),
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),

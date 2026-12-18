@@ -1,0 +1,221 @@
+# Contracts needed by the payroll drawing (11-payroll.html, 18 December 2026) that no service offers yet.
+# Written by the frontend slice B2 for a backend model to build. NOT live contracts: nothing under contracts/openapi describes these.
+# Base path (HR and payroll module M24): /api/v1/hr. Every write takes an Idempotency-Key, a closed JSON body, and writes its audit record and
+# outbox event in the same transaction. Scope (tenant, facility, actor) comes only from the verified bearer. Money is a decimal string.
+# Rule of the drawing: nobody approves their own request or their own pay (second person, decided by the service, never by the screen).
+# The web screens that wait for these show "Not connected" with the reason and keep Save off:
+# apps/web/components/hr/pay/Registers.tsx, forms.tsx, Misc.tsx (settings, declarations, reports), Staff.tsx, Home.tsx.
+# Already connected (existing endpoints): periods, calculate, runs, submit, decision, reversal, export, payments, confirmation, reconciliation,
+# adjustments (changes of the month), payment-account-changes, rule-sets, staff, facility-settings.
+drawing: 11-payroll
+module: M24
+items:
+
+  - id: salary-grades
+    drawn: Salary structures (list, grade page with steps), Propose a grade, Change grade A1 (propose a change), Change grade or step
+    path: /pay-grades
+    method: GET
+    response: {items: [{code: string, nameEn: string, nameFr: string, base: money, perStep: money, currency: string, status: "ACTIVE|PROPOSED", staffCount: integer, version: integer}]}
+    permission: m24:payroll_read
+    audit_event: null (read)
+  - id: salary-grade-proposal
+    drawn: Propose a grade; Change grade (base and amount per step)
+    path: /pay-grades/proposals
+    method: POST
+    request: {code: string, nameEn: string, nameFr: string, base: money, perStep: money, replacesCode: "string|null"}
+    response: {id: uuid, status: "REQUESTED", version: integer}
+    permission: m24:payroll_prepare
+    audit_event: PAYGRADE.PROPOSE
+    note: Applies only after a second person approves (POST /pay-grades/proposals/{id}/decision, permission m24:payroll_approve, audit PAYGRADE.DECIDE).
+  - id: staff-grade-step-change
+    drawn: Staff pay file, Change grade or step (grade, step 0 to 12)
+    path: /staff/{id}/grade-change
+    method: POST
+    request: {gradeCode: string, step: "integer 0..12", expectedVersion: integer}
+    response: {id: uuid, status: "REQUESTED"}
+    permission: m24:contract_manage
+    audit_event: STAFF.GRADE_CHANGE_REQUEST
+    note: Second-person decision at /grade-changes/{id}/decision (m24:contract_approve).
+
+  - id: allowance-types
+    drawn: Allowances, Allowance types (Code, Name, Usual amount, Taxable); New allowance type
+    path: /allowance-types
+    method: GET|POST
+    response: {items: [{code: string, nameEn: string, nameFr: string, usualAmount: money, taxable: boolean}]}
+    request: {code: string, nameEn: string, nameFr: string, usualAmount: money, taxable: boolean}
+    permission: m24:payroll_read (GET), m24:payroll_prepare (POST)
+    audit_event: ALLOWANCETYPE.CREATE
+  - id: allowance-awards
+    drawn: Allowances list (Employee, Allowance, Amount, State), Give an allowance, End, Approve, Refuse, Allowance page AL-T#
+    path: /allowances
+    method: GET|POST
+    request: {staffId: uuid, typeCode: string, monthlyAmount: money}
+    response: {id: uuid, staffId: uuid, typeCode: string, monthlyAmount: money, status: "REQUESTED|APPROVED|REJECTED|ENDED", requestedBy: uuid, decidedBy: "uuid|null", version: integer}
+    permission: m24:payroll_prepare (POST), m24:payroll_read (GET)
+    audit_event: ALLOWANCE.REQUEST
+    note: POST /allowances/{id}/decision (m24:payroll_approve, audit ALLOWANCE.DECIDE) and POST /allowances/{id}/end. The run reads APPROVED awards.
+
+  - id: overtime-declarations
+    drawn: Overtime list, Add overtime (employee, date, hours, rate, why), Approve, Refuse, Overtime page OT-#, Rates (When, Extra)
+    path: /overtime
+    method: GET|POST
+    request: {staffId: uuid, date: date, hours: "number 0.5..24", rateCode: string, reason: string}
+    response: {id: uuid, staffId: uuid, date: date, hours: "decimal string", rateCode: string, reason: string, status: "REQUESTED|APPROVED|REJECTED", requestedBy: uuid, version: integer}
+    permission: m24:overtime_authorize (POST), m24:payroll_read (GET)
+    audit_event: OVERTIME.DECLARE
+    note: A day already declared at the same rate is refused (duplicate_record); a day in a locked period is refused (period_locked). POST /overtime/{id}/decision by another person.
+  - id: overtime-rates
+    drawn: Overtime Rates (When, Extra)
+    path: /overtime-rates
+    method: GET
+    response: {items: [{code: string, labelEn: string, labelFr: string, extraPercent: "decimal string"}]}
+    permission: m24:payroll_read
+    audit_event: null (read)
+    note: Part of the approved rule set; rates are never typed in the screen.
+
+  - id: advances-and-court
+    drawn: Advances and court deductions list, New advance or deduction, Advance or deduction page LN-# with Repayment schedule, Stop, Approve, Refuse
+    path: /advances
+    method: GET|POST
+    request: {staffId: uuid, kind: "ADVANCE|COURT|UNION|LOAN", total: money, monthly: money, reference: "string|null"}
+    response: {id: uuid, staffId: uuid, kind: string, total: money, monthly: money, left: money, reference: "string|null", status: "REQUESTED|ACTIVE|ENDED|STOPPED|REJECTED", schedule: [{month: "YYYY-MM", taken: money, left: money}]}
+    permission: m24:payroll_prepare (POST), m24:payroll_read (GET)
+    audit_event: ADVANCE.REQUEST
+    note: A court attachment needs its reference; the monthly part is between 1 and the total and within the limit set in settings. A staff member may ask for a salary advance only (POST /me/advances).
+  - id: my-requests
+    drawn: Staff home My requests (Ask for a salary advance, Declare overtime, Change my payment account, Salary certificate)
+    path: /me/advances, /me/overtime, /me/payment-account-changes, /me/salary-certificate
+    method: POST
+    permission: authenticated staff member, own record only
+    audit_event: ADVANCE.REQUEST, OVERTIME.DECLARE, ACCOUNT.CHANGE_REQUEST, CERTIFICATE.ISSUE
+    note: The own-record scope comes from the bearer, never from the body.
+
+  - id: statutory-rates-form
+    drawn: Propose new rates (CNPS, family, accident, CFC, FNE, CAC, ceiling, overtime percentages, IRPP/RAV/TDL bands)
+    path: /rule-sets/from-rates
+    method: POST
+    request: {countryCode: string, employerCode: string, effectiveFrom: date, sourceReference: string, rates: {object of the 14 percentages and ceiling}, bands: {irpp: [{limit: "money|null", value: "money|percent"}], rav: [...], tdl: [...]}}
+    response: {id: uuid, ruleVersion: integer, status: "DRAFT"}
+    permission: m24:rules_manage
+    audit_event: RULESET.CREATE
+    note: Builds the rules document the existing POST /rule-sets takes; the same second-person approval applies. Until then the screen offers "Propose a rule set" (the document itself).
+
+  - id: part-month-pay
+    drawn: Part-month pay list and record, Add, Correct details, Check, Send back, Attach, Print
+    path: /part-month-pay
+    method: GET|POST
+    request: {staffId: uuid, monthlySalary: money, workingDays: integer, daysWorked: integer, reason: "STARTER|LEAVER"}
+    response: {id: uuid, status: "NEW|OK|REJECTED", payForDaysWorked: money, history: [object], attachments: [object], version: integer}
+    permission: m24:payroll_prepare
+    audit_event: PARTMONTH.CREATE
+    note: Corrections add a history entry with the reason; nothing is overwritten. POST /part-month-pay/{id}/check needs a second person and the tick "I have checked this".
+  - id: final-settlement
+    drawn: Final settlement calculation list and record, New settlement, Final settlement (last day, reason, leave days, severance), Check, Approve (director), Send back
+    path: /final-settlements
+    method: GET|POST
+    request: {staffId: uuid, lastWorkingDay: date, reason: "RESIGNATION|END_OF_CONTRACT|DISMISSAL|RETIREMENT", daysWorkedNotPaid: number, leaveDaysOwed: number, noticePay: money, endOfServicePay: money, advancesStillOwed: money}
+    response: {id: uuid, lines: [{code: string, amount: money}], totalBeforeTax: money, status: "NEW|PENDING|DONE|REJECTED", version: integer}
+    permission: m24:payroll_prepare
+    audit_event: SETTLEMENT.CALCULATE
+    note: Check by the accountant, approval by the director, each by a different person (decided by the service).
+  - id: bank-file-layouts
+    drawn: Bank file layouts list and record, Add a bank, Put into use, Stop using
+    path: /bank-layouts
+    method: GET|POST
+    request: {bank: string, columns: [string], separator: "SEMICOLON|COMMA|FIXED", testedWithBank: boolean}
+    response: {id: uuid, status: "NEW|ACTIVE|OFF", version: integer}
+    permission: m24:payment_instruct
+    audit_event: BANKLAYOUT.CREATE
+    note: Put into use needs a second person and the tick "I have checked this". The export endpoint then uses the layout of the person's bank.
+  - id: payment-method-on-instruction
+    drawn: Payment files (Bank transfer order, Mobile money list, Cash sheet with signatures: people and total per method) and Staff pay files chips BANK, MOMO, CASH
+    path: /runs/{id}/payments (add field) and /staff-pay-methods
+    method: GET
+    response: {items: [{id: uuid, method: "BANK|MOMO|CASH", ...}], byMethod: [{method: string, people: integer, total: money}]}
+    permission: m24:payroll_read
+    audit_event: null (read)
+
+  - id: payslips-own
+    drawn: Staff member Payslips and My pay
+    path: /me/payslips
+    method: GET
+    response: {items: [{runId: uuid, period: string, net: money, currency: string, status: string, lines: [{kind: "EARNING|DEDUCTION", code: string, amount: money}]}]}
+    permission: authenticated staff member, own record only; only approved runs
+    audit_event: PAYSLIP.VIEW
+  - id: salary-certificate
+    drawn: Salary certificate (staff pay file and staff home)
+    path: /staff/{id}/salary-certificate
+    method: POST
+    response: {documentNumber: string, text: object}
+    permission: m24:staff_read or own record
+    audit_event: CERTIFICATE.ISSUE
+  - id: pay-questions
+    drawn: Pay questions list and record (Question, Answer), Ask about my pay, Answer
+    path: /pay-questions
+    method: GET|POST
+    request: {month: "YYYY-MM", text: string} (ask); {answer: string, expectedVersion: integer} at /pay-questions/{id}/answer
+    response: {id: uuid, staffId: uuid, month: string, text: string, status: "PENDING|DONE", answer: "string|null", answeredBy: "uuid|null"}
+    permission: authenticated staff member (own), m24:payroll_prepare (answer)
+    audit_event: PAYQUESTION.ASK, PAYQUESTION.ANSWER
+    note: A notification goes to the payroll officer on ask, and to the member of staff on answer (outbox).
+
+  - id: run-accountant-and-director-steps
+    drawn: Run states With accountant, With director; Checked: send to director; Send back
+    path: /runs/{id}/check
+    method: POST
+    request: {expectedVersion: integer}
+    response: run (status CHECKED)
+    permission: m24:payroll_check (new)
+    audit_event: RUN.CHECK
+    note: Today the service has submit and one decision. The drawing wants SUBMITTED (with accountant) then CHECKED (with director) then APPROVED, the checker and the approver both different from the preparer.
+  - id: employer-charges
+    drawn: Employer charges (home tile, run tile, payslip employer column)
+    path: /runs/{id} (add totals)
+    method: GET
+    response: {totalEmployerCharges: money, lines: [{employerCharges: money, employerBreakdown: [{code: string, amount: money}]}]}
+    permission: m24:payroll_read
+    audit_event: null (read)
+  - id: cost-by-department
+    drawn: Cost by department; Net by department; Where the cost goes; Payment methods (Reports)
+    path: /runs/{id}/summary
+    method: GET
+    response: {byDepartment: [{departmentCode: string, gross: money, net: money, employerCharges: money}], byCostType: [{type: string, amount: money}], byMethod: [{method: string, people: integer}]}
+    permission: m24:payroll_read
+    audit_event: null (read)
+  - id: declarations-and-entry
+    drawn: Declarations and accounting (CNPS return, tax return, accounting entry, Record filing)
+    path: /runs/{id}/declarations
+    method: GET|POST
+    response: {cnps: {total: money, lines: [object]}, tax: {total: money, items: [object]}, journal: {lines: [{account: string, label: string, debit: money, credit: money}]}, filed: {cnps: "string|null", tax: "string|null"}}
+    request: {which: "CNPS|TAX", receiptNumber: string} (POST filing)
+    permission: m24:payroll_read; m24:reconcile (POST)
+    audit_event: DECLARATION.FILE
+    note: Needs the chart of accounts and the filing format of the hospital's country, entered as reference data with a source.
+  - id: salary-grid-and-loans-reports
+    drawn: Reports documents Salary grid, Advances outstanding
+    path: /reports/salary-grid, /reports/advances-outstanding
+    method: GET
+    permission: m24:payroll_read
+    audit_event: null (read)
+
+  - id: payroll-settings
+    drawn: Payroll settings (Pay calendar, Approval, Payment methods, Hours and limits); Discard; Send for approval
+    path: /facility-settings (existing) with these keys registered in registers/facility-settings.d: payroll_pay_day, payroll_changes_cutoff_day, payroll_thirteenth_month, payroll_approval_steps, payroll_method_bank, payroll_method_momo, payroll_method_cash, payroll_hours_per_month, payroll_max_advance_percent, payroll_payslip_language
+    method: GET|POST
+    permission: m24:payroll_prepare (propose), m24:payroll_approve (decide)
+    audit_event: FACILITYSETTING.PROPOSE
+    note: Each value has an industry default chosen at installation; a change is a proposal until a second person approves it. The screen shows no value until the keys exist.
+  - id: notification-preferences
+    drawn: Notification settings (messages you can turn off; urgent ones are always on)
+    path: /api/v1/operations/connectors/M37/preferences
+    method: GET|POST
+    response: {items: [{templateRef: string, urgent: boolean, enabled: boolean}]}
+    permission: authenticated user, own preferences only
+    audit_event: NOTIFICATIONPREF.SET
+  - id: record-attachments
+    drawn: Attach a file on part-month, settlement and bank layout records
+    path: /{register}/{id}/attachments
+    method: POST
+    request: multipart file (virus-scanned, size limited, stored with a content hash)
+    permission: the register's write permission
+    audit_event: ATTACHMENT.ADD

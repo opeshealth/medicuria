@@ -1,10 +1,11 @@
-import {notFound} from "next/navigation";
+﻿import {ProgrammeAreaPage} from "../../../../../components/programmes/drawn/areaPage";
 import {FinanceWorkspace} from "../../../../../components/programmes/FinanceWorkspace";
-import {FIN_PAGES,finPageOf} from "../../../../../lib/programmes/pages";
+import {finPageOf} from "../../../../../lib/programmes/pages";
+import {slugsOf} from "../../../../../lib/programmes/drawn/routes.ts";
 
-export function generateStaticParams(){return FIN_PAGES.map(p=>({page:p.slug}));}
-export default async function FinancePage({params}:{params:Promise<{page:string}>}){
- const page=finPageOf((await params).page);
- if(!page)notFound();
- return <FinanceWorkspace slug={page.slug}/>;
+export function generateStaticParams(){return slugsOf("health-financing").map(page=>({page}));}
+/** A drawn page of 19-health-programmes, or an earlier page of this area (?view=detailed opens the earlier workspace of a page the drawing replaced). */
+export default async function FinancePage({params,searchParams}:{params:Promise<{page:string}>;searchParams:Promise<{view?:string|string[]}>}){
+ const {page}=await params,view=(await searchParams).view;
+ return <ProgrammeAreaPage area="health-financing" slug={page} detailed={view==="detailed"} old={slug=>finPageOf(slug)?<FinanceWorkspace slug={slug as never}/>:null}/>;
 }

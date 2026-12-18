@@ -1,7 +1,5 @@
 "use client";
-import {FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {TabList,TabPanel} from "../dashboards/kit";
-import {FolderOpen,Plus,UserPlus} from "lucide-react";
+import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useRef,useState} from "react";
@@ -9,6 +7,8 @@ import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
+import {PrintListButton} from "./HrPrint";
+import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
@@ -45,77 +45,84 @@ function Inner(){
  const numberOk=!f.number||/^[A-Z0-9_-]{1,32}$/.test(f.number)&&!/^[A-Z]{2,6}-[0-9]{6}-[0-9]$/.test(f.number);
  const onboardReason=!numberOk||!f.given.trim()||!f.family.trim()||!UUID_RE.test(f.dept)||!UUID_RE.test(f.pos)||!f.hire?t("disabled.input"):null;
 
- return <div className={styles.cols}>
-  <section className={styles.panel} aria-label={t("dir.title")}>
-   <div className={styles.filters}>
-    <Field id="dr-q" label={t("dir.search")}><input id="dr-q" type="search" maxLength={80} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/></Field>
-    <Field id="dr-d" label={t("common.department")}><select id="dr-d" value={dept} onChange={e=>{setDept(e.target.value);setPage(0);}}>
-     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-   </div>
-   <p className={styles.hint}>{t("dir.confidentialNote")}</p>
-   <TabList idPrefix="dr-status" label={t("common.status")} active={status} onChange={x=>{setStatus(x);setPage(0);}}
-    tabs={[{key:"",label:t("common.any"),count:all},...STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"staff",x),count:counts[x]}))]}/>
-   <TabPanel idPrefix="dr-status" tabKey={status} active>
+ return <>
+  <ActionError failure={failure} onReload={()=>{setFailure(null);list.reload();}}/>
+  {done&&<Notice>{done}</Notice>}
+  {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
+  <section className="cx-card cx-list" aria-label={t("dir.title")}>
+   <DwChips label={t("common.status")} value={status} onChange={x=>{setStatus(x);setPage(0);}}
+    chips={[{key:"",label:t("common.any"),count:all},...STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"staff",x),count:counts[x]}))]}/>
+   <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("dir.search")}
+    filters={<DwSelect label={t("common.department")} value={dept} onChange={v=>{setDept(v);setPage(0);}}>
+     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</DwSelect>}
+    count={list.data?`${list.data.items.length} / ${list.data.total}`:undefined}/>
+   <p className="fnote">{t("dir.confidentialNote")}</p>
    <div aria-busy={list.phase==="loading"}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
-    {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
+    {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<DwEmpty>{t("state.empty")}</DwEmpty>}
     {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
-     <div className={styles.tableWrap}><table className={styles.table}>
-      <thead><tr><th scope="col">{t("dir.col.name")}</th><th scope="col">{t("dir.col.number")}</th><th scope="col">{t("dir.col.dept")}</th><th scope="col">{t("dir.col.status")}</th><th scope="col">{t("dir.col.hire")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-      <tbody>{list.data.items.map(r=><tr key={r.id}>
-       <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
-       <td className={styles.mono}><StaffIdCell r={r}/></td><td>{deptName(r.departmentCode)} · {r.positionTitle}</td>
-       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{fmtDay(r.hireDate)}</td>
-       <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
-     <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
-      <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}><StaffIdCell r={r}/></span>
-      <dl><dt>{t("dir.col.dept")}</dt><dd>{deptName(r.departmentCode)} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
-      <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></li>)}</ul>
-     <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
+     <DwTable label={t("dir.title")} keys={list.data.items.map(r=>r.id)} cols={[t("dir.col.name"),t("dir.col.number"),t("dir.col.dept"),t("dir.col.status"),t("dir.col.hire"),t("common.actions")]}
+      rows={list.data.items.map(r=>[
+       <><DwWho name={`${r.familyName}, ${r.givenName}`}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
+       <span className={styles.mono}><StaffIdCell r={r}/></span>,
+       `${deptName(r.departmentCode)} · ${r.positionTitle}`,
+       <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
+       fmtDay(r.hireDate),
+       <Link className="button-secondary b" href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></Link>])}/>
+     <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
-   </TabPanel>
+   <DwTools><PrintListButton title={t("pr.register")} label={t("pr.printRegister")} columns={[t("pr.colId"),t("pr.colName"),t("common.department"),t("pr.colJob"),t("pr.colHired"),t("common.status")]}
+    load={async()=>{
+     const out:string[][]=[];
+     for(let p=0;p<20;p++){
+      const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
+      if(!res.ok)return res;
+      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,fmtDay(r.hireDate),enumLabel(lang,"staff",r.status)]);
+      if((p+1)*100>=res.data.total)break;
+     }
+     return out;
+    }}/></DwTools>
   </section>
 
-  <div>
-   <ActionError failure={failure} onReload={()=>{setFailure(null);list.reload();}}/>
-   {done&&<Notice>{done}</Notice>}
-   {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
-   <section className={styles.panel} aria-label={t("dir.onboard")}>
-    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.onboard")} columns={2}>
-      <Field id="on-n" label={t("dir.oldNumber")} hint={t("dir.idHint")}><input id="on-n" className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></Field>
-      <Field id="on-h" required label={t("dir.hire")}><input id="on-h" type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></Field>
-      <Field id="on-g" required label={t("dir.given")}><input id="on-g" value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></Field>
-      <Field id="on-f" required label={t("dir.family")}><input id="on-f" value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></Field>
-      <Field id="on-d" required label={t("common.department")}><select id="on-d" value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
-       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-      <Field id="on-p" required label={t("common.position")}><select id="on-p" value={f.pos} onChange={e=>edit({pos:e.target.value})}>
-       <option value="">—</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
-      <Field id="on-c" label={t("dir.classification")}><select id="on-c" value={f.cls} onChange={e=>edit({cls:e.target.value})}>
-       {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></Field>
-     </FormSection>
-     <div className={styles.actions}><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
-      onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number||null,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),(created)=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(created?.staffId?t("dir.created").replace("{id}",created.staffId):t("dir.create"));})}/></div></form>
-   </section>
-   <section className={styles.panel} aria-label={t("dir.newDept")}>
-    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newDept")} columns={2}>
+  <DwCard title={t("dir.onboard")}>
+   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+    <DwField label={t("dir.oldNumber")} hint={t("dir.idHint")}><input className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></DwField>
+    <DwField required label={t("dir.hire")}><input type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></DwField>
+    <DwField required label={t("dir.given")}><input value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></DwField>
+    <DwField required label={t("dir.family")}><input value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></DwField>
+    <DwField required label={t("common.department")}><select value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
+     <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
+    <DwField required label={t("common.position")}><select value={f.pos} onChange={e=>edit({pos:e.target.value})}>
+     <option value="">-</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></DwField>
+    <DwField label={t("dir.classification")}><select value={f.cls} onChange={e=>edit({cls:e.target.value})}>
+     {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></DwField>
+    <DwRow><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
+     onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number||null,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),(created)=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(created?.staffId?t("dir.created").replace("{id}",created.staffId):t("dir.create"));})}/></DwRow>
+   </form>
+  </DwCard>
+  <div className="cx-grid2">
+   <DwCard title={t("dir.newDept")}>
+    <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
      <OfferedOperationsPicker kind="SERVICE" lang={lang} id="nd-offered" onPick={(_x,name,code)=>setNd({code,name})}/>
-     <Field id="nd-c" required label={t("dir.code")}><input id="nd-c" value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <Field id="nd-n" required label={t("dir.name")}><input id="nd-n" value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
-    </FormSection>
-    <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div></form>
-    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newPos")} columns={2}>
+     <DwField required label={t("dir.code")}><input value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></DwField>
+     <DwField required label={t("dir.name")}><input value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></DwField>
+     <DwRow><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
+      onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></DwRow>
+    </form>
+   </DwCard>
+   <DwCard title={t("dir.newPos")}>
+    <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
      <OfferedOperationsPicker kind="STAFF_TITLE" lang={lang} id="np-offered" onPick={(_x,name,code)=>setNp(v=>({...v,code,title:name.slice(0,120)}))}/>
-     <Field id="np-c" required label={t("dir.code")}><input id="np-c" value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <Field id="np-t" required label={t("dir.posTitle")}><input id="np-t" value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></Field>
-     <Field id="np-d" required label={t("common.department")} wide><select id="np-d" value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
-      <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-    </FormSection>
-    <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div></form>
-   </section>
+     <DwField required label={t("dir.code")}><input value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></DwField>
+     <DwField required label={t("dir.posTitle")}><input value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></DwField>
+     <DwField required label={t("common.department")}><select value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
+      <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
+     <DwRow><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
+      onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></DwRow>
+    </form>
+   </DwCard>
   </div>
- </div>;
+ </>;
 }
-export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro"><Inner/></HrFrame>;}
+export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro" drawn={9} icon={Users}><Inner/></HrFrame>;}

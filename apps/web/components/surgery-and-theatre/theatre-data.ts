@@ -1,0 +1,71 @@
+"use client";
+/**
+ * Reads of the drawn theatre pages (13-theatre.html), the same M14 endpoints M14Workbench uses, through the operations proxy:
+ * GET config, GET cases, GET cases/{id}. Nothing is pre-filled. M14 is a gated module: when it is not switched on the service refuses and the
+ * phase says "dark". Roles, the case stage words and the case address are here so every drawn theatre page agrees.
+ */
+import {useCallback,useEffect,useMemo,useState} from "react";
+import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
+
+export type TheatreRole="nurse"|"surgeon"|"anaesthetist"|"recovery"|"cssd"|"manager";
+export const THEATRE_ROLES:TheatreRole[]=["nurse","surgeon","anaesthetist","recovery","cssd","manager"];
+/** Role menu profile (role-nav.json) to the drawn theatre role. Recovery nurse and sterilisation technician have no profile of their own yet: the caller passes the role. */
+export function theatreRoleFor(profile:string|null|undefined,fallback:TheatreRole="nurse"):TheatreRole{
+ switch((profile??"").slice(0,3)){
+  case "R20": return "surgeon";
+  case "R21": return "anaesthetist";
+  case "R22": return "nurse";
+  case "R07": return "manager";
+  default: return fallback;
+ }
+}
+
+const base="/api/operations/proxy/M14/";
+export type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
+export const OPEN_STATES=["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"];
+export const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
+
+export async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;data:T}|{ok:false;status:number;error:string}>{
+ try{
+  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal});
+  let value:unknown=null; try{value=await res.json();}catch{/* generic below */}
+  if(!res.ok)return {ok:false,status:res.status,error:value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"unavailable"};
+  return {ok:true,data:value as T};
+ }catch{return {ok:false,status:0,error:"unavailable"};}
+}
+export function phaseOf(status:number,error:string):Phase{
+ return status===401?"unauth":status===403?"denied":status===503&&/module|not_authori|disabled/i.test(error)?"dark":"unavailable";
+}
+export function csv(name:string,head:string[],rows:string[][]){
+ const esc=(v:string)=>`"${v.replaceAll('"','""')}"`;
+ const body=[head,...rows].map(r=>r.map(esc).join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob(["\ufeff"+body],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a"); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
+}
+export const dash=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
+/** The existing M14 screen that works this case at its current state. */
+export function screenForState(state:string):string{
+ switch(state){
+  case "BOOKED": case "PRE_OP_VERIFIED": return "M14-S03";
+  case "IN_PROCEDURE": return "M14-S05";
+  case "RECOVERY": case "COMPLETED": return "M14-S06";
+  default: return "M14-S01";
+ }
+}
+
+/** Cases and configuration, read once and again on retry. */
+export function useTheatreCases(){
+ const [phase,setPhase]=useState<Phase>("loading");
+ const [cases,setCases]=useState<CaseRow[]>([]);
+ const [config,setConfig]=useState<ConfigRow[]>([]);
+ const load=useCallback(async(signal?:AbortSignal)=>{
+  const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),get<CaseRow[]>("cases?limit=100",signal)]);
+  if(signal?.aborted)return;
+  if(!c.ok||!st.ok){const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};setPhase(phaseOf(bad.status,bad.error));return;}
+  setConfig(Array.isArray(c.data)?c.data:[]);setCases(Array.isArray(st.data)?st.data:[]);setPhase("ready");
+ },[]);
+ useEffect(()=>{const ctl=new AbortController();void load(ctl.signal);return()=>ctl.abort();},[load]);
+ const open=useMemo(()=>cases.filter(c=>OPEN_STATES.includes(c.state)),[cases]);
+ return {phase,setPhase,cases,open,config,load};
+}
+export type {CaseRow,ConfigRow,Details};

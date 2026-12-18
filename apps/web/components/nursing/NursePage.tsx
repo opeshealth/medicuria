@@ -3,6 +3,9 @@
  * The parts every drawn nurse screen shares (3-nurse.html / FINAL-nurse.html, 13 Dec 2026): the page head with its icon tile,
  * the list card's tools (search, "n of t", filter chips with counts), a sortable column head, the print row and the chart cards.
  * Only layout lives here: each screen passes its own real rows, words and actions. Styles: nurse-page.module.css.
+ * LEGACY: drawn nurse screens now use NurseKit.tsx (the drawing's own class names inside Dw3Page). This file stays only for screens outside a drawn
+ * wrapper (the bed board, observation capture, triage assessment, the dose and medication workbenches, the triage queue); delete it with
+ * nurse-page.module.css when the last of them is converted.
  */
 import type {ReactNode} from "react";
 import {ArrowLeft,ArrowUpDown,Search,type LucideIcon} from "lucide-react";

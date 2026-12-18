@@ -12,6 +12,7 @@ import {StateMessage} from "../dashboards/kit";
 import {failure,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {LoadProblem,useDates,useStockText,type Loaded} from "../stock-requests/shared";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
+import {StockShell} from "../stock-office/StockShell";
 import {OFFICE_BASE} from "./StockRequestQueue";
 
 type Kind="ALL"|"REQUEST"|"REQUISITION"|"ADJUSTMENT"|"COUNT"|"DISPOSAL";
@@ -40,7 +41,7 @@ export function StockApprovalQueue(){
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();return kind==="ALL"||kind==="REQUEST"?all.filter(r=>!n||[r.requestNo,r.unitCode,r.requestedByName??""].join(" ").toLowerCase().includes(n)):[];},[all,kind,q]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const chips=KINDS.map(k=>({key:k,label:w.kinds[k],count:rows.state==="ok"&&(k==="REQUEST")?all.length:undefined}));
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={SquareCheck} title={w.title} sub={w.sub}/>
   {rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
   <div className={cx(css.card,css.flush)}>
@@ -58,5 +59,5 @@ export function StockApprovalQueue(){
    {kind==="ALL"&&rows.state==="ok"&&<Empty>{w.missing}</Empty>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
   </div>}
- </div>;
+ </StockShell>;
 }

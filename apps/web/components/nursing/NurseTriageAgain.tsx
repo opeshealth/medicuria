@@ -5,12 +5,14 @@
  * line and "Save new triage" instead of "Sign triage". Same markup and CSS as NurseTriage (nurse-triage.module.css).
  *
  * Wiring: the existing M03 reassessment commands through the same BFF (/api/clinical/triage/commands/{patient}/{case}), screen M03-S04:
- * REASSESSMENT_REQUESTED (the rationale: a repeat triage), REASSESSMENT_STARTED, REASSESSMENT_DOCUMENTED (the card's answers and readings
- * as the reassessment text), REASSESSMENT_COMPLETED, then CLINICIAN_PRIORITY_REVISED when the nurse chose a priority. The case's revision
- * comes from its recorded assessment. clinical-core decides the right (triage:prioritize, 403), the stage and the revision (412); a
- * refusal is said in words and nothing is changed on the screen. A signed case takes no new triage readings (OBSERVATION_RECORD is for an
- * assessment in progress), so the readings travel in the reassessment text; NEWS2 and the "Outside normal range" line are shown as typed.
- * One command id per intent (commandLedger), kept until answered: a retry after a lost answer replays and records nothing twice.
+ * REASSESSMENT_REQUESTED (the rationale: a repeat triage), REASSESSMENT_STARTED, one OBSERVATION_RECORD per reading (the card's readings
+ * as structured observations, accepted by clinical-core only while the reassessment is in progress and append-only against the signed
+ * first assessment), REASSESSMENT_DOCUMENTED (the card's answers as the reassessment text), REASSESSMENT_COMPLETED, then
+ * CLINICIAN_PRIORITY_REVISED when the nurse chose a priority. The case's revision comes from its recorded assessment. clinical-core
+ * decides the rights (triage:assess for the readings, triage:prioritize for the reassessment and the priority; 403), the stage and the
+ * revision (412); a refusal is said in words and nothing is changed on the screen. NEWS2 and the "Outside normal range" line are shown
+ * as typed. One command id (and one observation id) per intent, kept until answered: a retry after a lost answer replays and records
+ * nothing twice.
  */
 import {useEffect,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,MessageSquare,NotebookText,Scale,Send,Smile,Stethoscope,TriangleAlert} from "lucide-react";
@@ -20,6 +22,7 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {commandLedger,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientIdentities} from "../shared-pickers/pickers";
@@ -28,7 +31,8 @@ import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {NURSE_TRIAGE_TEXT} from "./NurseTriage";
 import {VITALS,newsReadings} from "./NurseVitalsRecord";
 import {againSteps} from "../../lib/nursing/carry-out.mjs";
-import {DrawnHead,drawnStyles} from "./NursePage";
+import {DrawnHead,kit} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -41,10 +45,12 @@ export const TRIAGE_AGAIN_TEXT={
  en:{repeat:"repeat triage",save:"Save new triage",saving:"Saving…",rationale:"Repeat triage by the nurse",reading:"Readings",
   ok:"New triage saved.",okPriority:" The priority was changed.",priorityKept:" A clinician with the priority right changes the priority; yours is in the triage note.",
   unreadable:"This patient's triage record could not be read. Try again.",noSendTo:"A repeat triage does not move the patient: the doctor's queue keeps the patient where they are.",
+  readingsNote:"The readings are recorded as observations with this repeat triage.",
   news:"NEWS2 {n}"},
  fr:{repeat:"nouveau triage",save:"Enregistrer le nouveau triage",saving:"Enregistrement…",rationale:"Nouveau triage par l’infirmière",reading:"Mesures",
   ok:"Nouveau triage enregistré.",okPriority:" La priorité a été modifiée.",priorityKept:" Un clinicien qui a le droit de priorité change la priorité ; la vôtre figure dans la note de triage.",
   unreadable:"Le dossier de triage de ce patient n’a pas pu être lu. Réessayez.",noSendTo:"Un nouveau triage ne déplace pas le patient : la file du médecin le garde à sa place.",
+  readingsNote:"Les mesures sont enregistrées comme observations avec ce nouveau triage.",
   news:"NEWS2 {n}"},
 } as const;
 
@@ -71,7 +77,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    if(live)setPoints((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string"));}}).catch(()=>{});return()=>{live=false;};},[]);
  // <<< enable-nurse-2
  const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
- const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null);
+ const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null),measured=useRef(new Map<string,Record<string,string>>());
  useEffect(()=>{let live=true;void readRecordedAssessment(patientId,caseId).then(r=>{if(!live)return;
   if(r.state!=="ready"){setRevision("unreadable");return;}setRevision(r.record.revision);rev.current=r.record.revision;setForm(blank(r.record.arrivalReason??""));});
   return()=>{live=false;};},[patientId,caseId]);
@@ -108,12 +114,17 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
   const al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
   const readings=VIT.map(v=>t[v.label]+" "+form[v.id].trim()).join(", ")+(form.pain.trim()?", "+t.pain+" "+form.pain.trim():"")+", "+t.oxygen+" "+(form.oxygen==="ROOM_AIR"?t.air:t.onOxygen)+(form.wt.trim()?", "+t.weight+" "+form.wt.trim():"")+(news?", NEWS2 "+news.total:"");
   const text=[[n.arrived,t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,danger],[n.allergies,al],
-   [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[a.reading,readings],[n.notes,form.tn.trim()],
+   [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
    [n.priority,priorities.find(p=>p.value===form.ac)?.label??""]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,2000);
+  const built=buildObservations({temperature:form.t,systolic:form.sys,diastolic:form.dia,heartRate:form.hr,respRate:form.rr,spo2:form.o2,oxygen:form.oxygen,pain:form.pain,weight:form.wt},new Date(),()=>uuidV4()) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  if(Object.keys(built.errors).length){const k=Object.keys(built.errors)[0];const idOf:Record<string,string>={temperature:"t",systolic:"sys",diastolic:"dia",heartRate:"hr",respRate:"rr",spo2:"o2",pain:"pain",weight:"wt"};
+   const v=VITALS.find(x=>x.id===idOf[k]);setBad(idOf[k]??"t");setToast(v?t.eWrong.replace("{l}",t[v.label]):t.refused);return;}
+  // The same values keep the same observation (same id) across presses, so a repeat after a lost reply is a replay, never a second reading.
+  const readingsList=built.observations.map(o=>{const k=[caseId,o.code,o.value].join("|");const kept=measured.current.get(k)??o;measured.current.set(k,kept);return kept;});
   const key=(st:TriageStep)=>caseId+"|"+st.action+"|"+JSON.stringify(st.extra??null);
   setBusy(true);setToast("");
   try{
-   const steps=againSteps(text,a.rationale).filter(st=>!done.current.has(key(st)));
+   const steps=againSteps(text,a.rationale,readingsList).filter(st=>!done.current.has(key(st)));
    const result=await sendTriageSteps({ledger:ledger.current,caseId,revision:rev.current??revision,screen:"M03-S04",steps,post:post(patientId,caseId),
     onStepDone:(st,receipt)=>{done.current.add(key(st));rev.current=receipt.revision;}});
    if(result.kind!=="done"){
@@ -122,7 +133,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
     return;}
    rev.current=result.revision;
    const p=await sendTriageSteps({ledger:ledger.current,caseId,revision:result.revision,screen:"M03-S04",steps:[{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
-   ledger.current.forget(caseId);done.current.clear();
+   ledger.current.forget(caseId);done.current.clear();measured.current.clear();
    onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+(sendTo?" "+t.narrative.sendTo+": "+NOT_CONNECTED[L]:""));
   }finally{setBusy(false);}
  }
@@ -134,7 +145,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
  const opt=(id:keyof Form,label:string,Icon:typeof Flag,options:[string,string][])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
   <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",String(waited)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}
@@ -151,6 +162,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
     {fld("wt",t.weight,Scale,{inputMode:"decimal"})}
    </div>
    <div className={s.row}>{VITALS.map(v=>fld(v.id,t[v.label],v.icon,{inputMode:"decimal"}))}{fld("pain",t.pain,Smile,{inputMode:"numeric"})}</div>
+   <p className={s.g} role="note">{a.readingsNote}</p>
    <div role="alert" aria-live="polite">
     {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}
     {news&&(news.response==="urgent"||news.response==="emergency")?<div className={c.news}><CriticalAlerts label={a.news.replace("{n}",String(news.total))}><CriticalAlert id="nurse-triage-again-news2" title={a.news.replace("{n}",String(news.total))} detail={NEWS_RESPONSE[news.response][L]}/></CriticalAlerts></div>:null}
@@ -169,6 +181,6 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    </div>
   </form>}
   <p className={s.toast} role="status" aria-live="polite" data-nurse-triage-again-toast="">{toast}</p>
- </div>;
+ </Dw3Page>;
 }
 export default NurseTriageAgain;

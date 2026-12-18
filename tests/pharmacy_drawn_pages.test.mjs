@@ -3,7 +3,7 @@
 // drawn pages use the drawing's own CSS, both languages, the platform list class, and keep the safety checks in the dispense drawer.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const web="apps/web/";
 const dir=web+"components/pharmacy/drawn/";
@@ -67,23 +67,28 @@ test("the laboratory role reaches its drawn screens only, and every step is a dr
  assert.match(flow,/checks\.length<2/,"two identity checks at collection");
  assert.match(flow,/readBackConfirmed:true/,"critical acknowledgement with read-back");
  assert.match(flow,/<CriticalAlert /,"the platform's one critical alert");
- assert.doesNotMatch(flow+frame,/LabWorkbench|LabPatientTask|LabSpecimenSteps|LabResultSteps|ExpectedResultWorklist|OrderList|BenchList/,"no older laboratory screen inside the drawn frame");
+ assert.doesNotMatch(flow+frame,/LabWorkbench|LabPatientTask|LabSpecimenSteps|LabResultSteps|OrderList|BenchList/,"no older laboratory screen inside the drawn frame");
+ assert.match(frame,/<\/Dw6>\s*\{page==="results"&&!blocked&&<section[^>]*><h3>[^<]*<\/h3>[^<]*<ExpectedResultWorklist lang=\{lang\}\/>/,"the clinician follow-up list (not in the drawing) is outside the drawing's scope");
  assert.doesNotMatch(read(web+"components/lab/LabDrawnPages.tsx"),/TaskLink|screenPath\("M11-S0|patientsScope|"Still pending"|reportNames\[/);
 });
 
-test("the drawn pages use the drawing's own CSS, flat, with the section 6 control sizes",()=>{
- const css=read(dir+"pharmacy-pages.module.css");
- // The drawing's values with each colour through its globals.css token (coordinator, 13 Dec 2026: colours only through tokens).
- for(const rule of [".page{position:absolute;left:18px;top:15px;width:1378px;height:822px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px;overflow:auto}",
-  ".b{height:36px;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;font-size:13px;font-weight:600;background:var(--surface);display:inline-flex;align-items:center;gap:7px}",
-  ".box{position:absolute;right:0;top:0;bottom:0;width:600px;background:var(--surface);padding:22px 26px;overflow:auto;font-size:14px}",
-  ".q{height:36px;border:1px solid var(--border-strong);border-radius:7px;padding:0 12px;font-size:13px;width:240px}"])assert.ok(css.includes(rule),rule);
+test("the drawn pages are built from the drawing's own scoped sheet, flat, with the section 6 control sizes",()=>{
+ const kit=read(dir+"kit.tsx"),classes=read(dir+"dw-classes.tsx"),css=read(dir+"pharmacy-drawn-overrides.module.css");
+ // The drawing's rules come from its own scoped sheet (Dw5 loads styles/drawn/5-pharmacy.css); the screens emit its class names.
+ assert.match(read(web+"components/drawn/Dw5.tsx"),/styles\/drawn\/5-pharmacy\.css/);
+ assert.match(kit,/<Dw5 className=\{over\.host\}>/,"the frame is the drawing's scope");
+ for(const [name,drawn] of [["q","ph-q"],["sec","ph-sec"],["line","ph-line"],["f","ph-f"],["check","ph-check"],["two","ph-two"],["paper","ph-paper"]])assert.match(classes,new RegExp(name+':"'+drawn+'"'),"the drawing's class "+drawn);
+ // Only what section 6 and the app's place change is restated, after the drawing's sheet; colours only through tokens.
+ assert.match(css,/\.host:global\(\.dw-5\) :global\(\.page\)\{position:static;width:auto;height:auto;overflow:visible/);
+ assert.match(css,/\.host:global\(\.dw-5\) :global\(\.bar\) :global\(\.b\)\{height:44px\}/);
+ assert.match(css,/\.host:global\(\.dw-5\) td :global\(\.b\)\{height:32px\}/);
+ assert.match(css,/:focus-visible\{outline:3px solid var\(--link\)/);
  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/#[0-9a-fA-F]{3,8}\b|rgba?\(/,"no colour literal: tokens only");
- assert.match(css,/\.app \.bar \.b\{height:44px\}/);assert.match(css,/\.app td \.b\{height:32px\}/);
- assert.doesNotMatch(css,/box-shadow|gradient|text-shadow/);
- const pages=read(dir+"PharmacyDrawnPages.tsx")+read(dir+"kit.tsx");
+ assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/box-shadow|gradient|text-shadow/);
+ const pages=read(dir+"PharmacyDrawnPages.tsx")+kit;
  assert.match(pages,/"list-rows",css\.tbl/,"every drawn table carries the platform list class");
  assert.doesNotMatch(read(dir+"PharmacyDrawnPages.tsx"),/PharmacyWorkbench|InFrontDialog|TabbedScreenStack|DrawnFirst/,"no old pharmacy screen is rendered under a drawn page");
+ assert.ok(!existsSync(new URL("../"+dir+"pharmacy-pages.module.css",import.meta.url)),"the copied drawing sheet is gone: the drawing's own scoped sheet replaces it");
 });
 
 test("the dispense drawer keeps the safety checks",()=>{

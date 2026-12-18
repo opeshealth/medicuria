@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the nurse drawing (3-nurse.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn nurse items that have no service today. The screens show the drawn layout with a
+    "Not connected" note and never fake data. A backend model builds each path below (contract first, then handler, migration with
+    row-level security, runtime-authority grants, tests). Permission names are proposals; reuse an existing one where it fits.
+    Every state change writes its audit record in the same transaction; commands are idempotent by commandId.
+    Last checked against the live contracts on 18 December 2026 (M09 medication administration 1.x, M10 nursing 1.0.0, incidents 1.0.0).
+servers:
+  - url: /api/v1/clinical
+paths:
+  /medication-administrations/{doseId}/effect-checks:
+    post:
+      operationId: recordDoseEffectCheck
+      summary: Effect after 30 minutes, for a dose that was given (drawn Medication round > record > "Effect after 30 minutes" + "Save check")
+      description: >-
+        Append-only. One check per dose per nurse; a correction is a new check that supersedes the earlier one (the earlier stays on the
+        record). "SIDE_EFFECT" also notifies the prescriber (M37) and shows on the doctor's results inbox. Refused unless the dose has an
+        ADMINISTERED outcome.
+      x-module: M09
+      x-permission: medication_administration:record_effect
+      x-audit-event: MEDICATION_EFFECT_CHECKED
+      x-screens: [Medication round, Ward round]
+      parameters:
+        - {name: doseId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, effect]
+              properties:
+                commandId: {type: string, format: uuid}
+                effect: {type: string, enum: [HELPED, NO_CHANGE, SIDE_EFFECT]}
+                note: {type: string, maxLength: 500, description: Required when effect is SIDE_EFFECT}
+                checkedAt: {type: string, format: date-time, description: Server clock when absent; never before the dose time}
+      responses:
+        "201": {description: Recorded, content: {application/json: {schema: {$ref: "#/components/schemas/DoseEffectCheck"}}}}
+        "200": {description: Replay of the same commandId}
+        "403": {description: Permission denied}
+        "404": {description: Dose not found in the caller's facility}
+        "409": {description: Dose not administered, or commandId reused with different content}
+        "422": {description: Validation refused (note missing for SIDE_EFFECT)}
+    get:
+      operationId: listDoseEffectChecks
+      summary: Effect checks of one dose, newest first (shown under the dose in the record)
+      x-module: M09
+      x-permission: medication_administration:read
+      parameters:
+        - {name: doseId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: "#/components/schemas/DoseEffectCheck"}}}}}}}
+  /nursing/tasks/{taskId}/series:
+    get:
+      operationId: listTaskSeriesRounds
+      summary: Every round of a repeating task (drawn Task panel > "Every round")
+      description: >-
+        One row per planned round of the series the task belongs to, in order, with the state of each (DONE, SKIPPED, DUE, MISSED), who
+        did it, the result and the note. Today the service shows only the current round (repeatIndex, repeatTotal).
+      x-module: M10
+      x-permission: nursing_task:read
+      x-screens: [Tasks]
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {rounds: {type: array, items: {$ref: "#/components/schemas/TaskRound"}}}}}}}
+        "404": {description: Not found in the caller's scope}
+  /nursing/tasks/{taskId}/skip-round:
+    post:
+      operationId: skipTaskRound
+      summary: Skip this round of a repeating task and carry on with the next (drawn Task panel > "Skip this round")
+      description: Needs a reason (the note). The round is recorded as SKIPPED with who and why; the next round is created as after a normal completion.
+      x-module: M10
+      x-permission: nursing_task:perform
+      x-audit-event: NURSING_TASK_ROUND_SKIPPED
+      x-screens: [Tasks]
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, expectedVersion, note]
+              properties:
+                commandId: {type: string, format: uuid}
+                expectedVersion: {type: integer, minimum: 1}
+                note: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        "201": {description: Skipped; next round created}
+        "403": {description: Not the assignee}
+        "409": {description: Version conflict, or the task is not a repeating task}
+  /nursing/encounters/{encounterId}/tasks:
+    post:
+      operationId: createDirectedTask_repeatRuleAddition
+      summary: ADDITION to the existing create-task body (and to wards/{wardId}/tasks) for the drawn "How often" choices
+      description: >-
+        Today repeatInterval is DAILY or WEEKLY with repeatTotal 2..366. The drawing also offers every 2, 4 or 8 hours and twice a day.
+        Add HOURLY (with repeatEveryHours in 1..24) and TWICE_DAILY (fixed 08:00 and 20:00 of the facility day, or the two hours given in
+        repeatAtHours). The "First time (hour)" and "Number of times" fields are unchanged. All other rules (assignee on shift, one command
+        id) stay as they are.
+      x-module: M10
+      x-permission: nursing_task:assign
+      x-audit-event: NURSING_TASK_CREATED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                repeatInterval: {type: string, enum: [DAILY, WEEKLY, HOURLY, TWICE_DAILY]}
+                repeatEveryHours: {type: integer, minimum: 1, maximum: 24, description: Required when repeatInterval is HOURLY}
+                repeatAtHours: {type: array, minItems: 2, maxItems: 2, items: {type: integer, minimum: 0, maximum: 23}, description: Optional for TWICE_DAILY}
+                repeatTotal: {type: integer, minimum: 2, maximum: 366}
+      responses:
+        "201": {description: Created}
+  /incidents:
+    post:
+      operationId: reportIncident_drawnFormAddition
+      summary: ADDITION to the existing incident report body for the drawn 8-section "Report an incident" page
+      description: >-
+        Today the service keeps kind, severity, description, immediate action, place, occurredAt, witness, why it happened, hide-reporter.
+        The drawn page also collects the fields below. All are optional except confirmFacts. Attachments are stored through the document
+        store and referenced by id (the report keeps ids only). A DRAFT status is not wanted: the drawing keeps a draft on screen only.
+      x-module: incidents
+      x-permission: incident:report
+      x-audit-event: INCIDENT_REPORTED
+      x-screens: [Incidents, Tasks (Report as incident from a late task)]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                affectedKind: {type: string, enum: [PATIENT, STAFF, VISITOR, NOBODY]}
+                affectedName: {type: string, maxLength: 200, description: For a staff member or visitor}
+                taskId: {type: string, format: uuid, description: Set when reported from a late task; the report links to it}
+                timeline:
+                  type: array
+                  maxItems: 30
+                  items: {type: object, required: [at, what], properties: {at: {type: string, format: date-time}, what: {type: string, maxLength: 300}}}
+                injuryOrEffect: {type: string, maxLength: 1000}
+                vitalsAfter: {type: string, maxLength: 300}
+                examinedBy: {type: string, format: uuid, description: Staff reference}
+                toldRoles: {type: array, items: {type: string, enum: [PATIENT, FAMILY, NURSE_IN_CHARGE, HEAD_OF_DEPARTMENT, PHARMACY, MAINTENANCE]}}
+                factors: {type: array, items: {type: string, maxLength: 80}, description: Governed list of contributing factors (heavy workload, staffing, equipment...)}
+                preventionIdea: {type: string, maxLength: 1000}
+                attachmentIds: {type: array, maxItems: 10, items: {type: string, format: uuid}}
+                confirmFacts: {type: boolean, const: true}
+      responses:
+        "201": {description: Reported}
+components:
+  schemas:
+    DoseEffectCheck:
+      type: object
+      required: [checkId, doseId, effect, checkedAt, checkedBy]
+      properties:
+        checkId: {type: string, format: uuid}
+        doseId: {type: string, format: uuid}
+        effect: {type: string, enum: [HELPED, NO_CHANGE, SIDE_EFFECT]}
+        note: {type: string}
+        checkedAt: {type: string, format: date-time}
+        checkedBy: {type: string, format: uuid}
+        supersedes: {type: string, format: uuid}
+    TaskRound:
+      type: object
+      required: [seq, plannedAt, state]
+      properties:
+        seq: {type: integer, minimum: 1}
+        taskId: {type: string, format: uuid}
+        plannedAt: {type: string, format: date-time}
+        state: {type: string, enum: [DONE, SKIPPED, DUE, MISSED]}
+        performedBy: {type: string, format: uuid}
+        performedAt: {type: string, format: date-time}
+        result: {type: string}
+        note: {type: string}

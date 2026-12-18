@@ -1,0 +1,104 @@
+"use client";
+/**
+ * "My work" of the five ward roles of 14-wards-maternity.html (Ward nurse, Ward manager, Ward doctor, Midwife, Admissions clerk), drawn as the
+ * drawing does: welcome block with three big buttons, four count tiles, the role's main list, then "Beds used by ward" and "Needs attention".
+ * Beds, patients and overdue rounds are read from the bed board (occupancy and board reads). Requests waiting for a bed, discharges to authorise
+ * and women in labour have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
+ */
+import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import Link from "next/link";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {bff} from "../../lib/clinical-bff";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {facilityDay} from "../../lib/facility-format";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {StateMessage} from "../dashboards/kit";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {Bars,Card,Empty,Kpis,Pill,Table} from "../drawn-work/DrawnWork";
+import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
+import {w14} from "../drawn-work/words14";
+import {WardShell} from "./WardShell";
+import {WARD_ROUTES} from "./ward-routes";
+
+export type WardRole="nurse"|"manager"|"doctor"|"midwife"|"clerk";
+/** Role menu profile (role-nav.json) to the drawn ward role. */
+export function wardRoleFor(profile:string|null|undefined,fallback:WardRole="nurse"):WardRole{
+ switch(profile){
+  case "R06": return "nurse";
+  case "R07": return "manager";
+  case "R03": return "doctor";
+  case "R57": return "midwife";
+  case "R10": return "clerk";
+  default: return fallback;
+ }
+}
+const roleWord:Record<WardRole,[string,string]>={nurse:["Ward nurse","Infirmier de service"],manager:["Ward manager","Cadre de service"],doctor:["Ward doctor","Médecin de service"],midwife:["Midwife","Sage-femme"],clerk:["Admissions clerk","Agent des admissions"]};
+
+type WardRow={wardId:string;ward:string;name?:string;occupied:number;free:number;bedsInService:number};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;nextRoundDueAt?:string|null;lastNews2?:number|null};
+type Phase="loading"|"ready"|"denied"|"unavailable";
+
+export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
+ const profile=useFacilityProfile();
+ const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w14(l,s);
+ const [phase,setPhase]=useState<Phase>("loading");
+ const [wards,setWards]=useState<WardRow[]>([]);
+ const [beds,setBeds]=useState<(BedRow&{wardLabel:string})[]>([]);
+ const load=useCallback(async()=>{
+  const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
+  if(!occ.ok){setPhase(occ.status===401||occ.status===403?"denied":"unavailable");return;}
+  const ws=Array.isArray(occ.data.wards)?occ.data.wards:[];
+  const all:(BedRow&{wardLabel:string})[]=[];
+  for(const x of ws.slice(0,12)){
+   const b=await bff<{beds:BedRow[]}>("beds","GET","board/"+x.wardId);
+   if(b.ok&&Array.isArray(b.data.beds))for(const bed of b.data.beds)all.push({...bed,wardLabel:x.ward});
+  }
+  setWards(ws);setBeds(all);setPhase("ready");
+ },[]);
+ useEffect(()=>{void load();},[load]);
+ const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
+ const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
+ const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
+ const now=Date.now();
+ const overdue=occupied.filter(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now);
+ const freeBeds=wards.reduce((n,x)=>n+x.free,0);
+ const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
+ const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
+ const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell>{c}</WardShell></div>;
+ const reason=(what:string)=>pick(l,`${what} has no service that lists it yet, so nothing is shown here.`,`${what} n'a pas encore de service qui le liste : rien n'est affiché ici.`);
+ if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>);
+ if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"Your role cannot view the wards.","Votre rôle ne permet pas de consulter les services.")} lang={l}/>);
+ if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The wards could not be loaded. Nothing was changed.","Les services n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);
+
+ const first=occupied[0];
+ const m=role==="midwife",c=role==="clerk";
+ const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
+  b.bed,<b key="n">{who(b.patientId)}</b>,"—",
+  b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
+  <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
+  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={screenPath("M04-S04")+"?ward="+(wards.find(x=>x.ward===b.wardLabel)?.wardId??"")}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
+ return frame(<>
+  <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
+   <HeroLink primary icon={m?HeartPulse:c?UserPlus:Play} label={m?w("Labour ward"):c?w("Admissions"):w("Next patient")} href={m?WARD_ROUTES.maternity+"?view=labour":c?screenPath("M04-S03"):first?screenPath("M04-S04"):screenPath("M04-S04")}/>
+   <HeroLink icon={BedDouble} label={w("Bed board")} href={screenPath("M04-S04")}/>
+   {!c&&<HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>}
+  </Hero>
+  <Kpis label={w("On the wards")} items={[
+   {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
+   {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
+   {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:"—",tone:"warn",href:screenPath("M04-S03")},
+   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:"—",tone:"warn",href:screenPath("M04-S07")}]}/>
+  <Stack>
+   {m?<Card id="wh-labour" title={w("In labour")}><Table caption={w("In labour")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={[]}/><Empty>{reason(pick(l,"Labour","Le travail"))}</Empty></Card>
+   :c?<Card id="wh-wait" title={w("Waiting for a bed")}><Table caption={w("Waiting for a bed")} cols={[w("Patient"),w("Ward asked"),w("Reason"),""]} rows={[]}/><Empty>{reason(pick(l,"The list of admission requests","La liste des demandes d'admission"))}</Empty></Card>
+   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}</Card>}
+   <Grid2>
+    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
+    <Card id="wh-attn" title={w("Needs attention")}>
+     {overdue.length===0?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
+     <NotConnected lang={l} why={pick(l,"Vital-sign alerts are not listed by a service yet; only overdue rounds are shown.","Les alertes de constantes ne sont pas encore listées par un service ; seules les tournées en retard sont affichées.")}/>
+    </Card>
+   </Grid2>
+  </Stack></>);
+}

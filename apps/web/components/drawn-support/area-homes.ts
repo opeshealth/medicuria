@@ -1,0 +1,175 @@
+/**
+ * What each drawn "My work" home of drawings 16 to 19 reads and how a row is shown. Only reads that already exist (the BFF routes the
+ * workbenches use) are listed; a row's tone comes from its stored status, never from its wording (COLOURS.md). Nothing is invented: an area
+ * whose read failed shows "Not read", never zero.
+ */
+import {Ambulance,Clock,Droplet,Eye,FolderCheck,Globe2,Hourglass,Send,Snowflake,TestTube,UserCheck,UtensilsCrossed,Inbox,CircleCheck} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
+
+export type Both={en:string;fr:string};
+export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
+export type Row=Record<string,unknown>;
+export type Item={key:string;title:string;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null};
+export type Data=Record<string,Row[]>;
+export type Source={id:string;url:string};
+export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[]};
+export type HomeSpec={id:string;dw:16|17|18|19;role:Both;first:Both;sources:Source[];areas:Area[]};
+
+const b=(en:string,fr:string):Both=>({en,fr});
+const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
+const upper=(v:unknown)=>str(v).toUpperCase();
+const short=(v:unknown)=>str(v).slice(0,8).toUpperCase();
+const KEYS=["items","rows","content","results","data","entries","cases","requests","orders","trips"];
+/** The rows of a list answer (a bare array or an object holding one list); null when the body is not a recognisable list. */
+export function rowsOf(body:unknown):Row[]|null{
+ if(Array.isArray(body))return body as Row[];
+ if(!body||typeof body!=="object")return null;
+ const o=body as Row,k=KEYS.find(x=>Array.isArray(o[x]));
+ return k?o[k] as Row[]:null;
+}
+const label=(r:Row)=>str(r.name)||str(r.title)||str(r.label)||str(r.patientLabel)||str(r.code)||str(r.type)||short(r.id??r.caseId);
+
+const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200"};
+const REACTIONS:Source={id:"reactions",url:"/api/blood-bank/proxy/open-reactions"};
+const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.productCode)+" "+str(u.groupCode);
+const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
+const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Blood unit inventory","Inventaire des unités de sang"),sources:[UNITS,REACTIONS],areas:[
+ {id:"intake",label:b("Unit intake and screening","Réception et dépistage des unités"),icon:TestTube,target:"M15-S02",sources:["units"],
+  pick:d=>d.units.filter(u=>upper(u.state)==="RECEIVED").map(u=>unit(u,b("Held","En attente"),"warn",true))},
+ {id:"inventory",label:b("Blood unit inventory","Inventaire des unités de sang"),icon:Droplet,target:"M15-S01",sources:["units"],
+  pick:d=>d.units.filter(u=>["AVAILABLE","QUARANTINED"].includes(upper(u.state))).map(u=>{
+   const q=upper(u.state)==="QUARANTINED",x=u.expired===true;
+   return unit(u,q?b("In quarantine","En quarantaine"):x?b("Expired","Expirée"):b("Available","Disponible"),q||x?"urg":"ok",q||x,q||x);})},
+ {id:"issue",label:b("Issue and return","Délivrance et retour"),icon:Send,target:"M15-S04",sources:["units"],
+  pick:d=>d.units.filter(u=>["RESERVED","RETURNED","ISSUED"].includes(upper(u.state))).map(u=>{
+   const s=upper(u.state);
+   return unit(u,s==="RESERVED"?b("Reserved","Réservée"):s==="RETURNED"?b("Returned","Retournée"):b("Issued","Délivrée"),s==="RETURNED"?"warn":"rou",s!=="ISSUED");})},
+ {id:"reactions",label:b("Transfusion reactions","Réactions transfusionnelles"),icon:Eye,target:"/workforce/blood-bank/transfusion-reactions",sources:["reactions"],
+  pick:d=>d.reactions.map(r=>{
+   const grave=["LIFE_THREATENING","DEATH"].includes(upper(r.severity));
+   return {key:str(r.unitId),title:str(r.unitRef)+" · "+str(r.productCode)+" "+str(r.groupCode),patientRef:str(r.patientRef),state:b("Open","Ouverte"),tone:grave?"crit":"urg",needs:true,urgent:true,at:str(r.reportedAt)||null} as Item;})},
+]};
+
+const CASES:Source={id:"cases",url:"/api/operations/proxy/M27/cases?limit=100"};
+const body=(c:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(c.caseId),title:str(c.currentStorage)||short(c.caseId),ref:short(c.caseId),state,tone,needs,at:str(c.receivedAt)||null});
+const mortuary:HomeSpec={id:"M27",dw:16,role:b("Mortuary attendant","Agent de la morgue"),first:b("Mortuary register","Registre de la morgue"),sources:[CASES],areas:[
+ {id:"register",label:b("Mortuary register","Registre de la morgue"),icon:Snowflake,target:"M27-S01",sources:["cases"],
+  pick:d=>d.cases.filter(c=>upper(c.state)!=="RELEASED").map(c=>{const s=upper(c.state);
+   return body(c,s==="RECEIVED"?b("Received","Reçu"):s==="IDENTIFIED"?b("Identified","Identifié"):s==="STORED"?b("Stored","En case"):s==="RELEASE_REVIEWED"?b("Release reviewed","Remise examinée"):b("Release authorised","Remise autorisée"),s==="RECEIVED"?"warn":s==="STORED"?"ok":"rou",s==="RECEIVED");})},
+ {id:"custody",label:b("Storage and custody transfer","Stockage et transfert de garde"),icon:Clock,target:"M27-S03",sources:["cases"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="IDENTIFIED").map(c=>body(c,b("To be stored","À mettre en case"),"warn",true))},
+ {id:"release",label:b("Release review","Examen de la remise"),icon:Hourglass,target:"M27-S04",sources:["cases"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_REVIEWED").map(c=>body(c,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))},
+ {id:"handover",label:b("Handover record","Registre des remises"),icon:FolderCheck,target:"M27-S05",sources:["cases"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_AUTHORIZED").map(c=>body(c,b("Ready to hand over","Prêt à remettre"),"warn",true))},
+]};
+
+const REFERRALS:Source={id:"referrals",url:"/api/referrals/proxy/page?limit=100"};
+const referral=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.id),title:str(r.recipient_facility),patientRef:str(r.patient_ref),ref:short(r.id),state,tone,needs,urgent,at:str(r.updated_at)||null});
+const overdue=(r:Row)=>upper(r.status)==="SENT"&&!!str(r.response_deadline)&&Date.parse(str(r.response_deadline))<Date.now();
+const GROUP=(s:string,list:string[])=>list.includes(s);
+const referrals:HomeSpec={id:"M16",dw:17,role:b("Referral coordinator","Coordinateur des références"),first:b("Referral worklist","Liste des références"),sources:[REFERRALS],areas:[
+ {id:"toSend",label:b("Referral preparation","Préparation des références"),icon:Send,target:"M16-S02",sources:["referrals"],
+  pick:d=>d.referrals.filter(r=>GROUP(upper(r.status),["DRAFT","AUTHORIZED","REJECTED"])).map(r=>referral(r,upper(r.status)==="REJECTED"?b("Refused","Refusée"):upper(r.status)==="DRAFT"?b("Draft","Brouillon"):b("To send","À envoyer"),upper(r.status)==="REJECTED"?"urg":"warn",true,upper(r.status)==="REJECTED"))},
+ {id:"waiting",label:b("Acceptance","Acceptation"),icon:Hourglass,target:"M16-S03",sources:["referrals"],
+  pick:d=>d.referrals.filter(r=>upper(r.status)==="SENT").map(r=>referral(r,overdue(r)?b("Overdue","En retard"):b("Awaiting reply","En attente de réponse"),overdue(r)?"urg":"rou",overdue(r),overdue(r)))},
+ {id:"accepted",label:b("Transition handover","Transmission du patient"),icon:UserCheck,target:"M16-S04",sources:["referrals"],
+  pick:d=>d.referrals.filter(r=>upper(r.status)==="ACCEPTED").map(r=>referral(r,b("Accepted","Acceptée"),"ok",true))},
+ {id:"followup",label:b("Follow-up and closure","Suivi et clôture"),icon:FolderCheck,target:"M16-S05",sources:["referrals"],
+  pick:d=>d.referrals.filter(r=>GROUP(upper(r.status),["TRANSFERRED","ATTENDED"])).map(r=>referral(r,upper(r.status)==="ATTENDED"?b("Attended","Reçu en consultation"):b("Transferred","Transféré"),"rou",true))},
+]};
+
+const TRANSPORT:Source={id:"trips",url:"/api/operations/proxy/M25/items?limit=100"};
+const trip=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.id)||str(r.recordId)||label(r),title:label(r),ref:short(r.id),state,tone,needs,at:str(r.updatedAt)||str(r.createdAt)||null});
+const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur des transports"),first:b("Transport dispatch board","Tableau de régulation"),sources:[TRANSPORT],areas:[
+ {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:Ambulance,target:"/workforce/transport/dispatch-board",sources:["trips"],
+  pick:d=>d.trips.filter(r=>["REQUESTED","OPEN","PENDING","SCHEDULED"].includes(upper(r.status))).map(r=>trip(r,b("To dispatch","À affecter"),"warn",true))},
+ {id:"active",label:b("Trips and handover","Courses et remise"),icon:Send,target:"/workforce/transport/trips-and-handover",sources:["trips"],
+  pick:d=>d.trips.filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))},
+ {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:Clock,target:"/workforce/transport/delays-and-exceptions",sources:["trips"],
+  pick:d=>d.trips.filter(r=>["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,upper(r.status)==="CANCELLED"?b("Cancelled","Annulée"):b("Completed","Terminée"),upper(r.status)==="CANCELLED"?"off":"ok",false))},
+]};
+
+const WORKLIST:Source={id:"worklist",url:"/api/nutrition/proxy/worklist"};
+const meal=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.patientRef),title:str(r.patientLabel)||"",patientRef:str(r.patientLabel)?undefined:str(r.patientRef),ref:[str(r.wardCode),str(r.bedCode)].filter(Boolean).join(" "),state,tone,needs,urgent,at:str(r.mealUpdatedAt)||null});
+const nutrition:HomeSpec={id:"M26",dw:18,role:b("Dietitian","Diététicien"),first:b("Patients and diets","Patients et régimes"),sources:[WORKLIST],areas:[
+ {id:"patients",label:b("Patients and diets","Patients et régimes"),icon:UtensilsCrossed,target:"M26-S01",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>r.hasException===true||!str(r.orderId)).map(r=>r.hasException===true?meal(r,b("Needs attention","À vérifier"),"urg",true,true):meal(r,b("No diet order","Pas de régime prescrit"),"warn",true))},
+ {id:"orders",label:b("Diet orders","Prescriptions diététiques"),icon:CircleCheck,target:"M26-S02",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","À jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
+]};
+
+const SIGNALS:Source={id:"signals",url:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25"};
+const APPS:Source={id:"apps",url:"/api/programmes/proxy/uhc/applications?status=SUBMITTED"};
+const EXC:Source={id:"exc",url:"/api/programmes/proxy/exceptions?page=0&size=25"};
+const prog=(r:Row,state:Both,tone:Tone,urgent=false):Item=>({key:str(r.id)||label(r),title:label(r),ref:short(r.id),state,tone,needs:true,urgent,at:str(r.updatedAt)||str(r.createdAt)||str(r.detectedAt)||null});
+const programmes:HomeSpec={id:"programmes",dw:19,role:b("Programme lead","Responsable de programme"),first:b("Disease surveillance","Surveillance des maladies"),sources:[SIGNALS,APPS,EXC],areas:[
+ {id:"signals",label:b("Case signals","Signaux de cas"),icon:Globe2,target:"/workforce/programmes/surveillance",sources:["signals"],
+  pick:d=>d.signals.map(r=>prog(r,b("To review","À examiner"),"warn"))},
+ {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage",sources:["apps"],
+  pick:d=>d.apps.map(r=>prog(r,b("Submitted","Soumise"),"rou"))},
+ {id:"exceptions",label:b("Exchange errors","Erreurs d’échange"),icon:Eye,target:"/workforce/programmes/exchange/exceptions",sources:["exc"],
+  pick:d=>d.exc.map(r=>prog(r,b("Open","Ouverte"),"urg",true))},
+]};
+
+// ---- The other roles of drawings 16 and 17: the same home, built from the registers each role's menu lists (INTEGRATION.md "Roles and menus").
+const area=(spec:HomeSpec,id:string):Area=>{const a=spec.areas.find(x=>x.id===id);if(!a)throw new Error("home area "+id);return a;};
+const LABS:Source={id:"labs",url:"/api/blood-bank/proxy/lab-results?limit=200"};
+const compatArea:Area={id:"compat",label:b("Compatibility and reservation","Compatibilité et réservation"),icon:TestTube,target:"M15-S03",sources:["labs"],
+ pick:d=>d.labs.filter(x=>upper(x.status)==="RECORDED").map(x=>({key:str(x.resultId),title:str(x.sampleRef),patientRef:str(x.patientRef),state:b("Waiting for a second person","En attente d’une deuxième personne"),tone:"warn",needs:true,at:str(x.recordedAt)||null} as Item))};
+const verifyArea:Area={id:"verify",label:b("Bedside verification","Vérification au chevet"),icon:UserCheck,target:"M15-S05",sources:["units"],
+ pick:d=>d.units.filter(u=>upper(u.state)==="ISSUED").map(u=>{
+  const done=Number((u.reservation as Row|null)?.bedsideChecksPassed)>=2;
+  return unit(u,done?b("Checked by two people","Contrôlée par deux personnes"):b("Waiting for a second person","En attente d’une deuxième personne"),done?"ok":"warn",!done);})};
+const monitorArea:Area={id:"monitor",label:b("Transfusion monitoring","Surveillance transfusionnelle"),icon:Eye,target:"M15-S06",sources:["units"],
+ pick:d=>d.units.filter(u=>upper(u.state)==="ADMINISTERED").map(u=>unit(u,b("In progress","En cours"),"rou",false))};
+const bloodLead:HomeSpec={id:"M15-lead",dw:16,role:b("Blood bank lead","Responsable de la banque de sang"),first:b("Blood unit inventory","Stock de sang"),sources:[UNITS,REACTIONS,LABS],
+ areas:[area(blood,"inventory"),area(blood,"intake"),compatArea,area(blood,"reactions")]};
+const bloodNurse:HomeSpec={id:"M15-nurse",dw:16,role:b("Nurse","Infirmier"),first:b("Bedside verification","Vérification au chevet"),sources:[UNITS,REACTIONS],
+ areas:[verifyArea,monitorArea,area(blood,"reactions")]};
+const mortuaryDirector:HomeSpec={id:"M27-director",dw:16,role:b("Hospital director","Directeur"),first:b("Release review","Examen de la remise"),sources:[CASES,REACTIONS],
+ areas:[area(mortuary,"release"),area(mortuary,"register"),area(blood,"reactions")]};
+
+const AUTHS:Source={id:"auths",url:"/api/insurance/proxy/authorizations?limit=200"};
+const CLAIMS:Source={id:"claims",url:"/api/insurance/proxy/claims?limit=200"};
+const COVERS:Source={id:"covers",url:"/api/insurance/proxy/coverages?limit=200"};
+const ins=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.id),title:short(r.id),patientRef:str(r.patient_ref),state,tone,needs,urgent,at:str(r.updated_at)||str(r.created_at)||null});
+const DESK="/workforce/insurance/desk/";
+const eligibilityArea:Area={id:"eligibility",label:b("Eligibility","Vérification des droits"),icon:UserCheck,target:DESK+"eligibility",sources:["covers"],
+ pick:d=>d.covers.filter(r=>!["ACTIVE","ELIGIBLE","VERIFIED"].includes(upper(r.status))).map(r=>ins(r,b("New","Nouveau"),"warn",true))};
+const authArea:Area={id:"auth",label:b("Authorisation requests","Demandes de prise en charge"),icon:Send,target:DESK+"authorisation-requests",sources:["auths"],
+ pick:d=>d.auths.filter(r=>upper(r.status)==="DRAFT").map(r=>ins(r,b("New","Nouveau"),"warn",true))};
+const trackArea:Area={id:"track",label:b("Authorisation tracking","Suivi des accords"),icon:Hourglass,target:DESK+"authorisation-tracking",sources:["auths"],
+ pick:d=>d.auths.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("In progress","En cours"),"rou",false))};
+const claimArea:Area={id:"claims",label:b("Claim preparation","Préparation des factures assurance"),icon:FolderCheck,target:DESK+"claim-preparation",sources:["claims"],
+ pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))};
+const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et règlement"),icon:Inbox,target:DESK+"appeals-and-settlement",sources:["claims"],
+ pick:d=>d.claims.filter(r=>["DENIED","PARTIALLY_PAID","REJECTED"].includes(upper(r.status))).map(r=>ins(r,b("New","Nouveau"),"urg",true,true))};
+const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Eligibility","Vérification des droits"),sources:[COVERS,AUTHS,CLAIMS],
+ areas:[eligibilityArea,authArea,trackArea,claimArea,appealArea]};
+const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Claim preparation","Préparation des factures assurance"),sources:[CLAIMS],areas:[claimArea,appealArea]};
+const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Referral preparation","Préparer une référence"),sources:[REFERRALS,AUTHS],
+ areas:[authArea,area(referrals,"toSend"),area(referrals,"waiting"),area(referrals,"followup")]};
+const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT],
+ areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history")]};
+
+// Roles of drawings 18 and 19 whose job differs from their area's default home: the kitchen lead (not the dietitian), the coverage officer and the finance officer (not the programme lead).
+const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST],areas:[
+ {id:"production",label:b("Meal production","Production des repas"),icon:UtensilsCrossed,target:"/workforce/nutrition/meal-production?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","\u00C0 jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
+ {id:"incidents",label:b("Kitchen incidents","Incidents de cuisine"),icon:Eye,target:"/workforce/nutrition/kitchen-incidents?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>r.hasException===true).map(r=>meal(r,b("Needs attention","\u00C0 v\u00E9rifier"),"urg",true,true))},
+]};
+const coverage:HomeSpec={id:"programmes-uhc",dw:19,role:b("Coverage officer","Agent de couverture"),first:b("Coverage dashboard","Tableau de couverture"),sources:[APPS],areas:[
+ {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],
+  pick:d=>d.apps.map(r=>prog(r,b("Submitted","Soumise"),"rou"))},
+]};
+const financing:HomeSpec={id:"programmes-financing",dw:19,role:b("Finance officer","Agent des finances"),first:b("Charges, invoices and claims","Charges, factures et demandes"),sources:[CLAIMS],areas:[
+ {id:"claims",label:b("Charges, invoices and claims","Charges, factures et demandes"),icon:FolderCheck,target:"/workforce/programmes/health-financing/charges-claims",sources:["claims"],
+  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d\u2019une deuxi\u00E8me personne"),"warn",true))},
+]};
+
+const SPECS:Record<string,HomeSpec>={"M26-kitchen":kitchen,"programmes-uhc":coverage,"programmes-financing":financing,M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,
+ "M15-lead":bloodLead,"M15-nurse":bloodNurse,"M27-director":mortuaryDirector,M20:insurance,"M20-director":insuranceDirector,"M16-doctor":referralsDoctor,"M25-crew":transportCrew};
+export const supportHomeFor=(workArea?:string|null):HomeSpec|null=>workArea&&Object.hasOwn(SPECS,workArea)?SPECS[workArea]:null;
+export const SUPPORT_HOME_AREAS=Object.keys(SPECS);

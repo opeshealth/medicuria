@@ -1,0 +1,369 @@
+"use client";
+/**
+ * The drawn Team & Tasks, Laboratory settings and Stock requests pages (6-laboratory.html).
+ * Team: the signed-in person's own nursing tasks and a ward-task assignment form through the nursing proxy the
+ * nurse screens use; the timetable is the published M24 roster of the laboratory department read through the
+ * HR proxy, a shift is set on the week's draft roster there and the draft is sent for approval (submit) there.
+ * Settings: the hospital choices the laboratory service enforces (STAT target and stop-on-failed-control,
+ * lab-settings with its optimistic version), the critical escalation timer as a config proposal, the header
+ * from the facility profile, and the second-person safety rules shown always on, never as a switch.
+ * Stock requests: the laboratory's own requests in the real M22 stock-request system, linked and listed.
+ */
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import Link from "next/link";
+import {CalendarPlus,Check,Plus,Send} from "lucide-react";
+import {useLab,rows,s,when,type Row} from "../lab-kit";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {plainCode,asCode} from "../lab-text";
+import {serverMessage} from "../../../lib/clinical/server-message";
+import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
+import {labSettingBody} from "../../../lib/lab/settings";
+import {nursingCall} from "../../../lib/nursing/client";
+import {commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
+import {call as hrCall} from "../../../lib/hr/client";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import {WardPicker} from "../../shared-pickers/pickers";
+import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
+import type {LabPageText} from "../lab-pages-text";
+import {DrawnRow,EmptyLine,fromLocal} from "../lab-drawn-bits";
+import {pages as css} from "../lab-classes";
+
+const weekMonday=(iso:string):string=>{
+ const d=new Date(iso+"T12:00:00Z");if(Number.isNaN(d.getTime()))return iso;
+ d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));
+ return d.toISOString().slice(0,10);
+};
+const addDays=(iso:string,n:number):string=>{
+ const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);
+};
+const dayOf=(iso:string)=>s(iso).slice(0,10);
+
+// ---------------- Team and tasks ----------------
+export function Team({t}:{t:LabPageText}){
+ const {lang,t:lt,confirm}=useLab();
+ const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
+ const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState(false);
+ const [assigning,setAssigning]=useState(false);
+ const cmds=useRef(commandIds(()=>crypto.randomUUID())).current;
+ const directory=useStaffDirectory();
+ const [ward,setWard]=useState(""),[policyId,setPolicyId]=useState(""),[policies,setPolicies]=useState<Row[]|null>(null);
+ const [what,setWhat]=useState(""),[taskName,setTaskName]=useState(""),[note,setNote]=useState(""),[priority,setPriority]=useState("ROUTINE"),[due,setDue]=useState(""),[assignee,setAssignee]=useState("");
+ const [assignErr,setAssignErr]=useState(""),[saved,setSaved]=useState(false);
+ const loadTasks=useCallback(async()=>{
+  const r=await nursingCall("GET","my-tasks",undefined,"limit=100");
+  if(r.ok&&Array.isArray(r.data.tasks)){setTasks(r.data.tasks as Row[]);setTasksFailed(false);}
+  else{setTasks(null);setTasksFailed(true);}
+ },[]);
+ useEffect(()=>{void loadTasks();},[loadTasks]);
+ const patientName=usePatientNames((tasks??[]).map(r=>s(r.patientId)));
+ useEffect(()=>{if(!assigning)return;let live=true;
+  void nursingCall("GET","policies").then(r=>{if(live)setPolicies(r.ok&&Array.isArray(r.data.policies)?(r.data.policies as Row[]).filter(p=>p.status==="ACTIVE"):[]);});
+  return()=>{live=false;};},[assigning]);
+ const submitAssign=async()=>{
+  const policy=(policies??[]).find(p=>s(p.policyId)===policyId);
+  const req=directedTaskRequest({scope:"ward",ward,encounter:"",patient:"",
+   policy:policy?{categorySystem:s(policy.categorySystem),categoryCode:s(policy.categoryCode)}:null,
+   categoryDisplay:taskName,instructions:note,description:what,priority,dueAt:fromLocal(due),assignee});
+  if(!req.ok){setAssignErr(lt.checkFields);return;}
+  setAssignErr("");setSaved(false);
+  const r=await nursingCall("POST",req.route,{commandId:cmds.id("lab-create",req),...req.body});
+  if(!r.ok){setAssignErr(lt.notSaved+" "+serverMessage(r.error,lang));return;}
+  cmds.done("lab-create",req);setSaved(true);setAssigning(false);void loadTasks();
+ };
+ const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
+  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+
+ // --- timetable (M24 roster read) ---
+ const today=facilityToday();
+ const [deptId,setDeptId]=useState<string|null>(null),[deptFailed,setDeptFailed]=useState(false),[rosterLoaded,setRosterLoaded]=useState(false);
+ const [published,setPublished]=useState<Row|null>(null),[draft,setDraft]=useState<Row|null>(null);
+ const [templates,setTemplates]=useState<Row[]>([]);
+ const [settingShift,setSettingShift]=useState(false),[shiftStaff,setShiftStaff]=useState(""),[shiftTemplate,setShiftTemplate]=useState(""),[shiftDate,setShiftDate]=useState(today);
+ const [shiftErr,setShiftErr]=useState(""),[shiftSaved,setShiftSaved]=useState(false);
+ const loadRoster=useCallback(async()=>{
+  const org=await hrCall<{departments:Row[]}>("GET","organisation");
+  if(!org.ok){setDeptFailed(true);setRosterLoaded(true);return;}
+  const dept=(org.data.departments??[]).find(d=>/LAB/i.test(s(d.code)+" "+s(d.name)));
+  if(!dept){setDeptId(null);setDeptFailed(false);setRosterLoaded(true);return;}
+  setDeptId(s(dept.id));setDeptFailed(false);
+  const listFor=async(status:string)=>{
+   const r=await hrCall<{items:Row[]}>("GET","rosters",{query:{departmentId:s(dept.id),status,page:0,size:25}});
+   return r.ok?(r.data.items??[]).find(x=>s(x.periodStart)<=today&&today<=s(x.periodEnd))??null:null;
+  };
+  const [pub,dft]=await Promise.all([listFor("PUBLISHED"),listFor("DRAFT")]);
+  const detailFor=async(row:Row|null)=>{
+   if(!row)return null;
+   const r=await hrCall<Row>("GET","rosters/"+s(row.id));
+   return r.ok?r.data:row;
+  };
+  const [pubFull,dftFull,tpls]=await Promise.all([detailFor(pub),detailFor(dft),hrCall<Row[]>("GET","shift-templates")]);
+  setPublished(pubFull);setDraft(dftFull);setRosterLoaded(true);
+  if(tpls.ok)setTemplates(tpls.data??[]);
+ },[today]);
+ useEffect(()=>{void loadRoster();},[loadRoster]);
+ const grid=useMemo(()=>{
+  if(!published)return null;
+  const monday=weekMonday(s(published.periodStart));
+  const days=[0,1,2,3,4,5,6].map(i=>addDays(monday,i));
+  const byStaff=new Map<string,{name:string;sub:string;days:Record<string,string[]>}>();
+  for(const sh of rows(published.shifts)){
+   const key=s(sh.staffId)||s(sh.staffNumber)||s(sh.familyName);if(!key)continue;
+   const entry=byStaff.get(key)??{name:s(sh.familyName)||"—",sub:s(sh.staffNumber),days:{}};
+   (entry.days[dayOf(s(sh.startsAt))]??=[]).push(s(sh.templateCode)||"—");
+   byStaff.set(key,entry);
+  }
+  return {monday,days,people:[...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+ },[published]);
+ const openTasksFor=(staffId:string)=>(tasks??[]).filter(x=>s(x.assignedTo).toLowerCase()===staffId.toLowerCase()&&x.status==="ASSIGNED").length;
+ const submitShift=async()=>{
+  if(!draft){setShiftErr(t.teamNoDraft);return;}
+  setShiftErr("");setShiftSaved(false);
+  const r=await hrCall("POST","rosters/"+s(draft.id)+"/shifts",{body:{templateId:shiftTemplate,staffId:shiftStaff||null,date:shiftDate,overtime:false}});
+  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  setShiftSaved(true);setSettingShift(false);void loadRoster();
+ };
+ const sendApproval=async()=>{
+  if(!draft)return;
+  if(!await confirm({title:t.sendApproval,message:`${t.title.team}: ${when(draft.periodStart)} – ${when(draft.periodEnd)}`,confirmLabel:t.sendApproval,tone:"primary"}))return;
+  const r=await hrCall("POST","rosters/"+s(draft.id)+"/submit",{body:{expectedVersion:Number(draft.version)}});
+  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  setShiftSaved(true);void loadRoster();
+ };
+ const technicians=useMemo(()=>{
+  if(!published)return [];
+  const seen=new Map<string,{name:string;sub:string;today:string;id:string}>();
+  for(const sh of rows(published.shifts)){
+   const key=s(sh.staffId)||s(sh.staffNumber)||s(sh.familyName);if(!key)continue;
+   const cur=seen.get(key)??{name:s(sh.familyName)||"—",sub:s(sh.staffNumber),today:"",id:s(sh.staffId)};
+   if(dayOf(s(sh.startsAt))===today)cur.today=s(sh.templateCode);
+   seen.set(key,cur);
+  }
+  return [...seen.values()];
+ },[published,today]);
+
+ return <div className={css.page}>
+  <div className={css.bar} role="group" aria-label={t.title.team}>{(Object.keys(t.teamTabs) as (keyof typeof t.teamTabs)[]).map(k=>
+   <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.teamTabs[k]}</button>)}</div>
+  {tab==="tasks"&&<>
+   <div className={css.bar}><span className={css.spacer}/>
+    <button type="button" className={css.chip+" "+css.chipPrimary} aria-pressed={assigning} onClick={()=>{setAssigning(a=>!a);setAssignErr("");setSaved(false);}}><Plus aria-hidden="true"/>{t.assignTask}</button></div>
+   {saved&&<p className={css.okNote} role="status">{lt.saved}</p>}
+   {assigning&&<div className={css.formBox} aria-label={t.assignTask}>
+    <h3 className={css.secTitle}>{t.assignTask}</h3>
+    <div className={css.formGrid}>
+     <div className={css.pick}><WardPicker id="tm-ward" value={ward} onChange={setWard} lang={lang} label={t.teamWard}/></div>
+     <div><label htmlFor="tm-policy">{t.teamCategory}</label>
+      <select id="tm-policy" className={css.input} value={policyId} onChange={e=>setPolicyId(e.target.value)}>
+       <option value="">{policies?lang==="fr"?"Choisir…":"Choose…":lt.loading}</option>
+       {(policies??[]).map(p=><option key={s(p.policyId)} value={s(p.policyId)}>{s(p.categoryCode)}{s(p.sourceRef)?" · "+s(p.sourceRef):""}</option>)}</select>
+      {policies&&!policies.length&&<p className={css.hint}>{t.teamNoPolicy}</p>}</div>
+     {input("tm-name",t.teamTaskTitle,taskName,e=>setTaskName(e.target.value))}
+     {input("tm-what",t.teamWhat,what,e=>setWhat(e.target.value))}
+     <div><label htmlFor="tm-tech">{t.teamTechnician}</label>
+      <select id="tm-tech" className={css.input} value={assignee} onChange={e=>setAssignee(e.target.value)}>
+       <option value="">{directory.phase==="loading"?lt.loading:lang==="fr"?"Choisir…":"Choose…"}</option>
+       {directory.entries.filter(e=>e.userRef).map(e=><option key={e.id} value={e.userRef!}>{e.displayName}{e.role?" - "+e.role:""}</option>)}</select></div>
+     <div><label htmlFor="tm-prio">{lt.priority}</label>
+      <select id="tm-prio" className={css.input} value={priority} onChange={e=>setPriority(e.target.value)}>
+       {["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":plainCode(p,lang)}</option>)}</select></div>
+     {input("tm-due",t.teamTaskDue,due,e=>setDue(e.target.value),{type:"datetime-local"})}
+     {input("tm-note",t.teamNote,note,e=>setNote(e.target.value))}
+    </div>
+    {assignErr&&<p className={css.err} role="alert">{assignErr}</p>}
+    <div className={css.bar} style={{marginTop:12}}>
+     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!ward||!policyId||!isId(assignee)} onClick={()=>void submitAssign()}><Check aria-hidden="true"/>{t.teamAssignSave}</button>
+     <button type="button" className={css.chip} onClick={()=>setAssigning(false)}>{t.cancel}</button></div>
+   </div>}
+   {!tasks?<EmptyLine>{tasksFailed?lt.listFailedTitle:lt.loading}</EmptyLine>
+    :tasks.length?tasks.map(r=><DrawnRow key={s(r.taskId)} c="1fr 220px 90px 140px 110px" children={[
+      <b key="n">{[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—"}{r.patientId?<small>{patientName(r.patientId)}</small>:<small>{t.teamWard}</small>}</b>,
+      <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
+      <span key="p">{plainCode(s(r.priority),lang)||"—"}</span>,
+      <span key="s" className={css.pill+" "+(r.overdue===true?css.bad:r.status==="ASSIGNED"?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
+      <span key="st" className={css.muted}>{s(r.assignedTo)?"":""}</span>]}/>)
+    :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
+  </>}
+  {tab==="timetable"&&<>
+   <div className={css.bar}>
+    <button type="button" className={css.chip} disabled={!draft} aria-pressed={settingShift} onClick={()=>{setSettingShift(a=>!a);setShiftErr("");}} title={draft?"":t.teamNoDraft}><CalendarPlus aria-hidden="true"/>{t.setShift}</button>
+    <span className={css.spacer}/>
+    {grid&&<span className={css.chip} aria-hidden="true">{t.teamWeekOf} {when(grid.monday)}</span>}
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!draft||s(draft.status)!=="DRAFT"} onClick={()=>void sendApproval()}><Send aria-hidden="true"/>{t.sendApproval}</button>
+   </div>
+   {shiftSaved&&<p className={css.okNote} role="status">{lt.saved}</p>}
+   {shiftErr&&<p className={css.err} role="alert">{shiftErr}</p>}
+   {settingShift&&draft&&<div className={css.formBox} aria-label={t.setShift}>
+    <h3 className={css.secTitle}>{t.setShift}</h3>
+    <div className={css.formGrid}>
+     <div><label htmlFor="tm-staff">{t.teamTechnician}</label>
+      <select id="tm-staff" className={css.input} value={shiftStaff} onChange={e=>setShiftStaff(e.target.value)}>
+       <option value="">{lang==="fr"?"Vacance":"Vacancy"}</option>
+       {directory.entries.map(e=><option key={e.id} value={e.id}>{e.displayName}</option>)}</select></div>
+     <div><label htmlFor="tm-tpl">{t.teamShiftTemplate}</label>
+      <select id="tm-tpl" className={css.input} value={shiftTemplate} onChange={e=>setShiftTemplate(e.target.value)}>
+       <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>
+       {templates.map(x=><option key={s(x.id)} value={s(x.id)}>{s(x.code)} · {s(x.startTime).slice(0,5)} · {s(x.durationMinutes)} min</option>)}</select></div>
+     {input("tm-date",t.teamDay,shiftDate,e=>setShiftDate(e.target.value),{type:"date"})}
+    </div>
+    <div className={css.bar} style={{marginTop:12}}>
+     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!shiftTemplate||!shiftDate} onClick={()=>void submitShift()}><Check aria-hidden="true"/>{t.teamSaveShift}</button>
+     <button type="button" className={css.chip} onClick={()=>setSettingShift(false)}>{t.cancel}</button></div>
+   </div>}
+   {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft} <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></p>}
+   {deptFailed?<EmptyLine>{t.teamNoDept}</EmptyLine>
+    :!rosterLoaded?<EmptyLine>{lt.loading}</EmptyLine>
+    :!grid?<EmptyLine>{t.teamNoRoster}</EmptyLine>
+    :<div>
+     <DrawnRow c="210px repeat(7,1fr)" children={[<b key="h">{t.teamTechnician}</b>,
+      ...grid.days.map((d,i)=><b key={d}>{t.teamDays[i]}<small>{d.slice(8)}</small></b>)]}/>
+     {grid.people.map(p=><DrawnRow key={p.name+p.sub} c="210px repeat(7,1fr)" children={[
+      <b key="n">{p.name}<small>{p.sub}</small></b>,
+      ...grid.days.map(d=>{const codes=p.days[d];return <span key={d} className={css.pill+" "+(codes?.length?css.info:"")}>{codes?.length?codes.join(", "):t.teamOff}</span>;})]}/>)}
+     <p className={css.foot}>{t.teamShiftNote}</p>
+    </div>}
+  </>}
+  {tab==="technicians"&&<div>
+   {deptFailed?<EmptyLine>{t.teamNoDept}</EmptyLine>
+    :!technicians.length?<EmptyLine>{published===null?lt.loading:t.teamNoRoster}</EmptyLine>
+    :technicians.map(p=><DrawnRow key={p.name+p.sub} c="1fr 220px 180px 150px" children={[
+     <b key="n">{p.name}<small>{p.sub}</small></b>,
+     <span key="r">{lang==="fr"?"Technicien de laboratoire":"Lab technician"}</span>,
+     <span key="t">{p.today?`${p.today} ${t.teamToday}`:t.teamNoShiftToday}</span>,
+     <span key="o" className={css.muted}>{p.id&&openTasksFor(p.id)>0?openTasksFor(p.id)+" "+t.teamOpenTasks:""}</span>]}/>)}
+  </div>}
+ </div>;
+}
+
+// ---------------- Laboratory settings ----------------
+type LabSettingsNow={statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+export function Settings({t}:{t:LabPageText}){
+ const {lang,get,post,busy,t:lt}=useLab();
+ const profile=useFacilityProfile();
+ const [now,setNow]=useState<LabSettingsNow|null>(null),[failed,setFailed]=useState(false);
+ const [timer,setTimer]=useState<Row|null>(null);
+ const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|null>(null);
+ const [minutes,setMinutes]=useState(""),[qcStop,setQcStop]=useState("on"),[reason,setReason]=useState("");
+ const [timerMin,setTimerMin]=useState(""),[timerRole,setTimerRole]=useState(""),[timerSource,setTimerSource]=useState("");
+ const [err,setErr]=useState(""),[stale,setStale]=useState(false);
+ const load=useCallback(async()=>{
+  const [settings,tm]=await Promise.all([get<LabSettingsNow>("lab-settings",true),get<{versions:Row[]}>("config/ESCALATION_TIMER",true)]);
+  if(settings&&typeof settings.statTurnaroundMinutes==="number"){setNow(settings);setMinutes(String(settings.statTurnaroundMinutes));setQcStop(settings.qcStopOnFail?"on":"off");setFailed(false);}
+  else setFailed(true);
+  const active=rows(tm?.versions).find(r=>r.status==="ACTIVE");
+  if(active){setTimer(active);setTimerMin(String(Math.round(Number(active.timerSeconds)/60)));setTimerRole(s(active.escalateToRoleCode));}
+ },[get]);
+ useEffect(()=>{void load();},[load]);
+ const saveSettings=async(next:{stat:number;qc:boolean})=>{
+  if(!now)return;
+  const code=asCode(reason);
+  if(!Number.isInteger(next.stat)||next.stat<1||next.stat>1440||!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
+  setErr("");setStale(false);
+  const ok=await post("lab-settings",{statTurnaroundMinutes:next.stat,qcStopOnFail:next.qc,reasonCode:code,version:now.version});
+  if(ok){setOpenRow(null);setReason("");void load();}
+  else{await load();setStale(true);}
+ };
+ const saveTimer=async()=>{
+  const body=labSettingBody("ESCALATION_TIMER",{timerSeconds:String(Math.round(Number(timerMin)*60)),escalateToRoleCode:timerRole,sourceRef:timerSource});
+  if(!body||!Number(timerMin)){setErr(t.pfInvalid);return;}
+  setErr("");
+  if(await post("config/ESCALATION_TIMER",body)){setOpenRow(null);setTimerSource("");void load();}
+ };
+ const pill=(text:string,tone?:string)=><span className={css.pill+(tone?" "+tone:"")}>{text}</span>;
+ const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
+  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+ const changeBtn=(row:"timer"|"stat"|"qc")=><button type="button" className={css.chip} disabled={busy} aria-expanded={openRow===row}
+  onClick={()=>{setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
+ const reasonField=input("set-reason",t.setReason,reason,e=>setReason(e.target.value));
+ const headerSet=profile.configured&&(profile.values.hospitalName||profile.values.sealBase64||profile.values.logoBase64);
+ const rowsSpec:React.ReactNode[][]=[
+  [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
+  [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
+  [pill(t.setOff),<button key="c" type="button" className={css.chip} disabled title={t.setOnePersonNote}>{t.change}</button>],
+  [timer?pill(Math.round(Number(timer.timerSeconds)/60)+" "+t.setMinutes,css.ok):pill(t.notSet),changeBtn("timer")],
+  [now?pill(now.statTurnaroundMinutes+" "+t.setMinutes+" "+(now.source==="default"?t.setDefault:t.setHospital),css.ok):pill("—"),changeBtn("stat")],
+  [now?pill(now.qcStopOnFail?t.on:t.setOff,now.qcStopOnFail?css.ok:""):pill("—"),changeBtn("qc")],
+  [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<button key="c" type="button" className={css.chip} disabled title={t.setProfile}>{t.change}</button>],
+ ];
+ return <div className={css.page}>
+  {!now&&!failed&&<EmptyLine>{lt.loading}</EmptyLine>}
+  {failed&&<EmptyLine>{lt.listFailedTitle}</EmptyLine>}
+  {stale&&<p className={css.err} role="alert">{t.setStale}</p>}
+  {t.settingsRows.map(([title,hint],i)=><div key={title}>
+   <DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{hint}</small></>,rowsSpec[i][0],rowsSpec[i][1]]}/>
+   {i===3&&openRow==="timer"&&<div className={css.formBox} aria-label={title}>
+    <div className={css.formGrid}>
+     {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,inputMode:"numeric"})}
+     {input("set-timer-role",t.pfEscalateTo,timerRole,e=>setTimerRole(e.target.value))}
+     {input("set-timer-src",t.pfSource,timerSource,e=>setTimerSource(e.target.value))}
+    </div>
+    <p className={css.hint}>{t.pfNote}</p>
+    {err&&<p className={css.err} role="alert">{err}</p>}
+    <div className={css.bar} style={{marginTop:12}}>
+     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveTimer()}><Check aria-hidden="true"/>{t.setSave}</button>
+     <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
+   </div>}
+   {i===4&&openRow==="stat"&&now&&<div className={css.formBox} aria-label={title}>
+    <div className={css.formGrid}>
+     {input("set-stat",t.setStat,minutes,e=>setMinutes(e.target.value),{type:"number",min:1,max:1440,inputMode:"numeric"})}
+     {reasonField}
+    </div>
+    <p className={css.hint}>{t.setStatHint}</p>
+    {err&&<p className={css.err} role="alert">{err}</p>}
+    <div className={css.bar} style={{marginTop:12}}>
+     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveSettings({stat:Number(minutes),qc:now.qcStopOnFail})}><Check aria-hidden="true"/>{t.setSave}</button>
+     <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
+   </div>}
+   {i===5&&openRow==="qc"&&now&&<div className={css.formBox} aria-label={title}>
+    <div className={css.formGrid}>
+     <div><label htmlFor="set-qc">{title}</label>
+      <select id="set-qc" className={css.input} value={qcStop} onChange={e=>setQcStop(e.target.value)}>
+       <option value="on">{t.on}</option><option value="off">{t.setOff}</option></select></div>
+     {reasonField}
+    </div>
+    <p className={css.hint}>{t.setQcStopHint}</p>
+    {err&&<p className={css.err} role="alert">{err}</p>}
+    <div className={css.bar} style={{marginTop:12}}>
+     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveSettings({stat:now.statTurnaroundMinutes,qc:qcStop==="on"})}><Check aria-hidden="true"/>{t.setSave}</button>
+     <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
+   </div>}
+  </div>)}
+  <p className={css.hint}>{t.setOnePersonNote}</p>
+ </div>;
+}
+
+// ---------------- Stock requests bridge ----------------
+const STOCK_TABS:[string,string|null][]=[["All",null],["Draft","DRAFT"],["Submitted","SUBMITTED"],["Approved","APPROVED"],["Picking","PICKED"],["Issued","ISSUED"],["Part issued","PART_ISSUED"],["Received","RECEIVED"],["Rejected","REJECTED"],["Cancelled","CANCELLED"]];
+export function StockRequests({t}:{t:LabPageText}){
+ const {t:lt}=useLab();
+ const [tab,setTab]=useState(0),[query,setQuery]=useState("");
+ const [list,setList]=useState<StockRequestSummary[]|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;
+  void listRequests({scope:"mine"}).then(r=>{if(live){setList(r);setFailed(false);}}).catch(()=>{if(live)setFailed(true);});
+  return()=>{live=false;};},[]);
+ const statusAt=(i:number)=>STOCK_TABS[i][1];
+ const shown=(list??[]).filter(r=>{
+  const st=statusAt(tab);
+  const inTab=!st||r.status===st||(st==="DRAFT"&&r.status==="HEAD_APPROVAL");
+  const q=query.trim().toLowerCase();
+  return inTab&&(!q||(r.requestNo+" "+r.unitCode).toLowerCase().includes(q));
+ });
+ return <div className={css.page}>
+  <div className={css.bar}><span className={css.spacer}/>
+   <Link className={css.chip} href="/workforce/stock-requests"><Send aria-hidden="true"/>{t.stockOpenSystem}</Link>
+   <Link className={css.chip+" "+css.chipPrimary} href="/workforce/stock-requests/new"><Plus aria-hidden="true"/>{t.stockNewInSystem}</Link></div>
+  <p className={css.hint}>{t.stockManageNote}</p>
+  <div className={css.bar} role="group" aria-label={t.title.stock}>
+   {t.stockTabs.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={tab===i}
+    onClick={()=>setTab(i)}>{n} ({list?(!statusAt(i)?list.length:list.filter(r=>r.status===statusAt(i)||(statusAt(i)==="DRAFT"&&r.status==="HEAD_APPROVAL")).length):"—"})</button>)}
+  </div>
+  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
+  {!list?<EmptyLine>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
+   :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
+    <b key="n">{r.requestNo}<small>{r.unitCode}</small></b>,
+    <span key="w">{when(r.createdAt)}</span>,
+    <span key="l">{r.lineCount}</span>,
+    <span key="s" className={css.pill}>{plainCode(r.status)}</span>,
+    <Link key="a" className={css.chip} href={"/workforce/stock-requests/"+r.requestNo}>{t.open}</Link>]}/>)}</div>
+   :<EmptyLine>{query||tab?lt.noMatch:t.noRows}</EmptyLine>}
+ </div>;
+}

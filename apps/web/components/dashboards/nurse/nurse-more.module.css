@@ -1,47 +1,10 @@
-/* Drawn nurse pages My workday, Incidents, Team & roster and Reports (3-nurse.html, 13 Dec 2026): the card with its small icon tile, title and
-   rule (.g4card), the tab buttons under the count tiles (.g4tabs), the timeline rows of "Today" and the two-column card row of My workday.
-   Values are the drawing's; colours are tokens of app/globals.css. Flat: 1px borders, no shadow. Controls keep the platform heights. */
-.card{box-sizing:border-box;margin:0 0 12px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
-.cardHead{display:flex;align-items:center;gap:10px;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--border)}
-.cardHead>span{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:7px;background:var(--selected-bg);color:var(--navy)}
-.cardHead>span svg{width:18px;height:18px}
-.cardHead.cardHead h2{margin:0;font-size:20px;font-weight:700;line-height:normal;color:var(--navy)}
-.cardHead>.cardActs{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:0 0 12px;min-width:0}
-.two>.card{margin:0}
-.big{margin:0;font-size:17px;font-weight:700;color:var(--text)}
-.line{margin:2px 0 0;font-size:13px;color:var(--muted)}
-.plain{margin:0;font-size:16px;color:var(--text)}
-.narrow{max-width:900px}
+/* Nurse pages My workday, Incidents, Team & roster, Reports and Help: what the drawing's sheet (3-nurse.css) does not carry.
+   The cards, tabs, rows and forms use the drawing's own class names (.cx-card, .cx-tabs, .cx-row, .cx-form); only these two lists are here. */
 .timeline{list-style:none;margin:0;padding:0}
 .timeline>li{display:flex;align-items:center;gap:16px;min-height:52px;padding:4px 0;border-bottom:1px solid var(--border)}
 .timeline>li>time{flex:none;width:48px;font-size:16px;font-weight:700}
 .timeline>li>span{flex:1;min-width:0}
 .timeline b{display:block;font-size:16px}
 .timeline small{display:block;font-size:13px;color:var(--muted)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
-.tab.tab{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height);padding:0 14px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--navy);font:600 15px var(--font-ui);cursor:pointer}
-.tab.tab svg{width:16px;height:16px;flex:none}
-.tab.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-.tab.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.late{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:6px;background:var(--danger-bg);color:var(--danger);font-size:13.5px;font-weight:700;white-space:nowrap}
-.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.lead{margin:0 0 8px;font-size:13px;color:var(--muted)}
-.count{margin:0 0 4px;text-align:right;font-size:13px;color:var(--text)}
-.pages{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px;font-size:14px}
-.topics{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.topic.topic{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--control-height);padding:0 16px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:600 14px var(--font-ui);text-align:left;cursor:pointer}
-.topic.topic svg{width:15px;height:15px;flex:none}
-.topic.topic:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .steps{margin:0 0 12px;padding-left:20px;font-size:16px;line-height:1.5}
-.field{display:grid;gap:6px;margin:4px 0 12px}
-.field>span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
-.field>span svg{width:14px;height:14px}
-.field textarea{box-sizing:border-box;width:100%;min-height:76px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);font:inherit;font-size:16px}
-@media(max-width:700px){
- .timeline>li{flex-wrap:wrap;gap:8px}
- .timeline>li>a,.timeline>li>button{width:100%;justify-content:center;min-height:var(--control-height-bedside)}
- .tab.tab{min-height:var(--control-height-bedside)}
- .acts>a,.acts>button{min-height:var(--control-height-bedside)}
-}
-@media(forced-colors:active){.card,.tab,.topic{border-color:CanvasText}}
+@media(max-width:700px){.timeline>li{flex-wrap:wrap;gap:8px}}

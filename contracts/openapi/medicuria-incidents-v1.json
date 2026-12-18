@@ -31,7 +31,7 @@
           "occurredAt": { "type": "string", "format": "date-time", "description": "When it happened; defaults to the report time; at most 2 minutes in the future" },
           "place": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Where it happened, free text as drawn (Medical A, Outpatient room 3, Pharmacy, ...)" },
           "unitId": { "type": "string", "format": "uuid", "description": "Optional ward the report belongs to (must exist in the caller's facility); stored as data, never used to widen the caller's read scope" },
-          "immediateAction": { "type": "string", "maxLength": 1000, "description": "What you did straight away" },
+          "immediateAction": { "type": "string", "maxLength": 1000, "description": "What you did straight away" }, "whyItHappened": { "type": ["string", "null"], "maxLength": 1000, "description": "Why it happened, in the reporter words (optional)" },
           "witness": { "type": "string", "maxLength": 200, "description": "Who saw it (optional)" },
           "hideReporter": { "type": "boolean", "default": false, "description": "Hide the reporter's name from other readers (the report row still records the actor for audit; list reads return reportedById=null and reportedByMe for the reporter)" }
         }

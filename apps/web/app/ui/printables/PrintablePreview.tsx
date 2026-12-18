@@ -10,6 +10,8 @@ import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
 import "./printable.css";
+import {Dw1} from "../../../components/drawn/Dw1";
+import bar from "./printable-bar.module.css";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
 type Locale="en"|"fr";
@@ -55,7 +57,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
  const printSample=()=>window.print();
  return <div className="syn-doc-view" data-print-code={template.id}>
-  <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables"><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><fieldset><legend>{t.choose}</legend><Languages className="icon-md" aria-hidden="true"/><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}><Printer aria-hidden="true"/>{t.print}</button></nav>
+  <Dw1><nav className={bar.bar} aria-label="Document actions"><div className="cx-card"><div className="cx-row between"><Link className="button-secondary" href="/ui/printables"><ArrowLeft aria-hidden="true"/>{t.back}</Link><span>{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><div className="cx-chips bare" role="group" aria-label={t.choose}><Languages aria-hidden="true"/><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div><button type="button" className="button-primary" onClick={printSample}><Printer aria-hidden="true"/>{t.print}</button></div></div></nav></Dw1>
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet mc-lh-paper print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>

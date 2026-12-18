@@ -10,7 +10,9 @@ const K="[A-Z_]{4,30}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^queue$"),
- new RegExp("^orders/"+U+"/(dispenses|substitutions)$"),
+ new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews)$"),
+ new RegExp("^overdue-releases$"),
+ new RegExp("^transfers$"),
  new RegExp("^dispenses$"),
  new RegExp("^dispenses/"+U+"$"),
  new RegExp("^dispenses/"+U+"/fhir$"),
@@ -26,10 +28,16 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^counselling$"),
  new RegExp("^reports/summary/(1|7|30)$"),
 ];
+// The prescriber reply route (questions/{id}/reply, FEED permission) is service-to-service and stays out of the browser policy on purpose.
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^config/versions/"+U+"/(review|retire)$"),
  new RegExp("^orders/"+U+"/substitutions$"),
+ new RegExp("^orders/"+U+"/(questions|holds|notes|reviews)$"),
+ new RegExp("^holds/"+U+"/release$"),
+ new RegExp("^batches/"+U+"/(use-first|return-to-supplier)$"),
+ new RegExp("^transfers$"),
+ new RegExp("^transfers/"+U+"/decision$"),
  new RegExp("^substitutions/"+U+"/decision$"),
  new RegExp("^dispenses$"),
  new RegExp("^dispenses/"+U+"/(reservation-release|preparation|release-request|release-consumption|status-lookup|handover|handover-confirmation|reconciliation)$"),

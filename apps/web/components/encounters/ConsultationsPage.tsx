@@ -8,9 +8,11 @@
  * read as the doctor's queue). Signed today, how far each consultation has got, why it paused, the diagnoses of the month and the week's
  * consultations have no read yet: their drawn place says so in one line.
  */
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {ArrowRight,BarChart3,CalendarDays,Clock,Hourglass,ListTree,MousePointerClick,PauseCircle,PieChart,Stethoscope,User,UserCheck,Users} from "lucide-react";
+import {ArrowRight,BarChart3,CalendarDays,Clock,Eye,Hash,History,Hourglass,ListTree,MousePointerClick,PauseCircle,PieChart,Stethoscope,User,UserCheck,Users} from "lucide-react";
+import {bff} from "../../lib/clinical-bff";
+import {PatientTaskLink} from "./PatientTaskLink";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
 import {parseQueue,type QueueTicket} from "../../lib/dashboards/doctor.mjs";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
@@ -18,14 +20,38 @@ import type {OwnConsultation} from "../../lib/consultation/queue-commands.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
-import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
+import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {CountRing,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
 import type {OwnPhase} from "./OwnConsultations";
 
 type Lang="en"|"fr";
 type Tab="progress"|"waiting"|"signed";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_HISTORY=30;
+type Visits={count:number;last:string|null};
+/** How many visits each patient has, from the same bed-service read the chart's Visits tab uses (one read per patient). A patient whose read
+ *  failed or was refused is "failed": the row says so and never shows 0. */
+function useVisitCounts(ids:readonly string[]):Record<string,Visits|"failed"|undefined>{
+ const key=ids.join(",");
+ const [out,setOut]=useState<Record<string,Visits|"failed"|undefined>>({});
+ useEffect(()=>{
+  let live=true;
+  const wanted=key?key.split(","):[];
+  void Promise.all(wanted.map(async id=>{
+   const r=await bff<{items?:unknown}>("beds","GET","encounter-worklist-patient/"+id);
+   const items=r.ok&&Array.isArray(r.data?.items)?(r.data.items as Record<string,unknown>[]).filter(x=>x&&typeof x==="object"&&String(x.patientId??"").toLowerCase()===id):null;
+   const last=items?items.map(x=>String(x.startedAt??x.updatedAt??"")).filter(v=>Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]??null:null;
+   return [id,items?{count:items.length,last}:"failed"] as const;
+  })).then(entries=>{if(live)setOut(Object.fromEntries(entries));});
+  return()=>{live=false;};
+ },[key]);
+ return out;
+}
 const TEXT={
- en:{title:"Consultations",line:"Carry on where you stopped, or take the next patient.",attend:"Attend next patient",strip:"Consultations today",
+ en:{title:"Consultations",line:"Carry on where you stopped, or take the next patient.",attend:"Consult next patient",strip:"Consultations today",
+  history:"Consultation history by patient",historySearch:"Search patient",historyShowing:"Showing {a}–{b} of {n}",consultations:"Consultations",last:"Last",seeAll:"See all",
+  noHistory:"No patient to list yet: patients you are seeing or who are waiting appear here.",historyFailed:"Not read",historyNote:"Each count is every visit the hospital holds for that patient.",
   inProgress:"In progress",waiting:"Waiting",signed:"Signed today",longest:"Longest wait",noCount:"No count yet",tabs:"Consultation lists",
   open:"Open consultations",waitingList:"Waiting to be seen",signedList:"Signed today",patient:"Patient",howFar:"How far",whyPaused:"Why paused",since:"Since",
   action:"Action",continue:"Continue",waited:"Waiting",queue:"Patient queue",noneProgress:"You have no consultation in progress.",noneWaiting:"Nobody is waiting.",
@@ -35,7 +61,9 @@ const TEXT={
   other:"Other consultations screens",charts:"Consultation charts",today:"Today's consultations",diagnoses:"Diagnoses this month (%)",week:"Consultations this week",
   diagnosesNotYet:"No count of this month's diagnoses is connected yet.",weekNotYet:"No count of this week's consultations is connected yet.",
   todayNotYet:"No consultation count is connected yet.",point:"Consultation point"},
- fr:{title:"Consultations",line:"Reprenez là où vous vous êtes arrêté, ou prenez le patient suivant.",attend:"Recevoir le patient suivant",strip:"Consultations du jour",
+ fr:{title:"Consultations",line:"Reprenez là où vous vous êtes arrêté, ou prenez le patient suivant.",attend:"Consulter le patient suivant",strip:"Consultations du jour",
+  history:"Historique des consultations par patient",historySearch:"Rechercher un patient",historyShowing:"Affichage de {a} à {b} sur {n}",consultations:"Consultations",last:"Dernière",seeAll:"Tout voir",
+  noHistory:"Aucun patient à lister pour l’instant : les patients que vous voyez ou qui attendent apparaissent ici.",historyFailed:"Non lu",historyNote:"Chaque nombre est le total des visites que l’hôpital détient pour ce patient.",
   inProgress:"En cours",waiting:"En attente",signed:"Signées aujourd’hui",longest:"Attente la plus longue",noCount:"Pas encore de chiffre",tabs:"Listes de consultations",
   open:"Consultations ouvertes",waitingList:"En attente d’être vus",signedList:"Signées aujourd’hui",patient:"Patient",howFar:"Avancement",whyPaused:"Motif de la pause",since:"Depuis",
   action:"Action",continue:"Continuer",waited:"Attente",queue:"File des patients",noneProgress:"Vous n’avez aucune consultation en cours.",noneWaiting:"Personne n’attend.",
@@ -57,6 +85,10 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
  const mine=own??[];
  const who=usePatientIdentities([...mine.map(e=>e.patientId),...waiting.map(e=>e.patientId)]);
  const [tab,setTab]=useState<Tab>("progress");
+ const [hq,setHq]=useState("");
+ const historyIds=useMemo(()=>[...new Set([...mine.map(e=>e.patientId),...waiting.map(e=>e.patientId)].filter(id=>UUID.test(id)).map(id=>id.toLowerCase()))].slice(0,MAX_HISTORY),[mine,waiting]);
+ const visits=useVisitCounts(historyIds);
+ const historyRows=historyIds.filter(id=>{const n=patientLabel(who[id],lang).toLocaleLowerCase(lang);return !hq.trim()||n.includes(hq.trim().toLocaleLowerCase(lang));});
  const longest=waiting.reduce<number|null>((m,r)=>{const w=minutesSince(r.queuedAt,now);return w===null?m:m===null?w:Math.max(m,w);},null);
  const queueReady=queue.phase==="ready",ownReady=ownPhase==="ready";
  const count=(ok:boolean,n:number)=>ok?n:<span className={drawn.notYet}>{t.noCount}</span>;
@@ -64,9 +96,9 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
   {w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span>;};
  const queueState=queue.phase==="reading"?<StateMessage kind="loading" message={t.reading}/>:queue.phase==="denied"||queue.phase==="off"?<NotConnected>{t.queueDenied}</NotConnected>
   :queue.phase!=="ready"?<StateMessage kind="unavailable" message={t.queueFailed}/>:null;
- return <div className={drawnMore.page} data-drawn-consultations="">
+ return <Dw2Page data-drawn-consultations="">
   <DrawnHead icon={Stethoscope} title={t.title} line={t.line} id="consultations-title"
-   actions={<Link className={"button-primary "+drawn.headAction} href={queueHref} prefetch={false}><UserCheck aria-hidden="true"/>{t.attend}</Link>}/>
+   actions={<Link className={"button-primary "+drawn.headAction} href={queueHref} prefetch={false}><Stethoscope aria-hidden="true"/>{t.attend}</Link>}/>
   <DrawnStrip label={t.strip} tiles={[
    {key:"progress",icon:Stethoscope,label:t.inProgress,value:count(ownReady,mine.length)},
    {key:"waiting",icon:Users,label:t.waiting,value:count(queueReady,waiting.length)},
@@ -86,12 +118,12 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
       <caption className="visually-hidden">{t.open}</caption>
       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ListTree}/>{t.howFar}</th><th scope="col"><ThIcon icon={PauseCircle}/>{t.whyPaused}</th>
        <th scope="col"><ThIcon icon={Clock}/>{t.since}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-      <tbody>{mine.map(e=>{const point=lang==="fr"?e.pointNameFr:e.pointNameEn,name=patientLabel(who[e.patientId],lang);return <tr key={e.entryId}>
+      <tbody>{mine.map((e,i)=>{const point=lang==="fr"?e.pointNameFr:e.pointNameEn,name=patientLabel(who[e.patientId],lang);return <tr key={e.entryId}>
        <td data-primary="" data-label={t.patient}>{person(e.patientId)}</td>
        <td data-label={t.howFar}>—</td>
        <td data-label={t.whyPaused}>{point?<span className={drawnMore.who}><small>{t.point}</small><span>{point}</span></span>:"—"}</td>
        <td data-time="" data-label={t.since}>{e.startedAt?showTime(e.startedAt):"—"}</td>
-       <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.continue+": "+name} onClick={()=>onResume(e)}><ArrowRight aria-hidden="true"/>{t.continue}</button></td>
+       <td data-action=""><button type="button" className={(i===0?"button-primary ":"button-open ")+drawn.rowAction} aria-label={t.continue+": "+name} onClick={()=>onResume(e)}><ArrowRight aria-hidden="true"/>{t.continue}</button></td>
       </tr>;})}</tbody>
      </table></div>
      <NotConnected>{t.progressNotYet}</NotConnected>
@@ -111,15 +143,30 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
    </DrawnCard>}
    {tab==="signed"&&<DrawnCard icon={UserCheck} title={t.signedList} titleId="cons-signed-h"><NotConnected>{t.signedNotYet}</NotConnected></DrawnCard>}
   </div>
+  <DrawnCard icon={History} title={t.history+(historyIds.length?" ("+historyIds.length+")":"")} titleId="cons-history-h" data-consultation-history="">
+   <DrawnTools query={hq} onQuery={setHq} searchLabel={t.historySearch} showing={t.historyShowing.replace("{a}",String(historyRows.length?1:0)).replace("{b}",String(historyRows.length)).replace("{n}",String(historyIds.length))}/>
+   {!historyIds.length?<p className={drawnMore.none}>{t.noHistory}</p>:
+   <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+    <caption className="visually-hidden">{t.history}</caption>
+    <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Hash}/>{t.consultations}</th><th scope="col"><ThIcon icon={Clock}/>{t.last}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+    <tbody>{historyRows.map(id=>{const v=visits[id],name=patientLabel(who[id],lang);return <tr key={id}>
+     <td data-primary="" data-label={t.patient}>{person(id)}</td>
+     <td data-label={t.consultations}>{v===undefined?t.reading:v==="failed"?t.historyFailed:v.count}</td>
+     <td data-label={t.last}>{v&&v!=="failed"&&v.last?showTime(v.last):"—"}</td>
+     <td data-action=""><PatientTaskLink screen="M05-S01" patient={id} className={"button-open "+drawn.rowAction} aria-label={t.seeAll+": "+name}><Eye aria-hidden="true"/>{t.seeAll}</PatientTaskLink></td>
+    </tr>;})}</tbody>
+   </table></div>}
+   {historyIds.length>0&&<p className={drawnMore.none}>{t.historyNote}</p>}
+  </DrawnCard>
   <OtherScreens label={t.other} ids={CONSULTATION_SCREENS} lang={lang}/>
   <DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.today} data-chart="today">
-    {ownReady&&queueReady?<CountRing label={t.today} rows={[{key:"open",label:t.inProgress,value:mine.length,tone:"blue"},{key:"waiting",label:t.waiting,value:waiting.length,tone:"grey"}]}/>:null}
+    {ownReady&&queueReady?<CountRing label={t.today} total={t.today} rows={[{key:"open",label:t.inProgress,value:mine.length,tone:"blue"},{key:"waiting",label:t.waiting,value:waiting.length,tone:"grey"}]}/>:null}
     <NotConnected>{t.signedNotYet}</NotConnected>
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.diagnoses} data-chart="diagnoses"><NotConnected>{t.diagnosesNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={CalendarDays} title={t.week} data-chart="week"><NotConnected>{t.weekNotYet}</NotConnected></DrawnChart>
   </DrawnCharts>
- </div>;
+ </Dw2Page>;
 }
 export default ConsultationsPage;

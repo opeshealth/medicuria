@@ -81,8 +81,7 @@ public final class BillingApi {
   return folios.collectDeposit(cmd(jwt,k),id(id),body);
  }
  @PostMapping("/folios/{id}/interim-bill") public Map<String,Object> interimBill(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  if(body!=null&&!body.isEmpty())throw BillingException.bad("unknown_field");
-  return folios.interimBill(cmd(jwt,k),id(id));
+  return folios.interimBill(cmd(jwt,k),id(id),body);
  }
  @GetMapping("/deposits") public Map<String,Object> deposits(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return folios.deposits(actor(jwt),offset,limit);}
  // ---- consultation fee before triage (V486): the cashier's arrivals list and the one-intent issue-and-pay

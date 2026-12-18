@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {CalendarDays,FolderOpen,House,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
+import {CalendarDays,FolderOpen,House,KeyRound,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -46,7 +46,8 @@ function SignInService({locale}:{locale:Locale}){
   {status==="loading"&&<StateMessage kind="loading" message={t(locale,"Checking the hospital sign-in service.","Vérification du service de connexion de l’hôpital.")}/>}
   {status==="unavailable"&&<StateMessage kind="unavailable" lang={locale} onRetry={()=>void check()}
    message={t(locale,"The hospital sign-in service is not available. Try again, or ask the administrator.","Le service de connexion de l’hôpital n’est pas disponible. Réessayez ou adressez-vous à l’administrateur.")}/>}
-  {status==="ready"&&<div className="ops001-actions"><a className="button-primary" href="/api/auth/oidc/start"><LogIn aria-hidden="true"/>{t(locale,"Continue to sign-in","Continuer vers la connexion")}</a></div>}
+  {status==="ready"&&<div className="ops001-actions"><a className="button-primary" href="/api/auth/oidc/start"><LogIn aria-hidden="true"/>{t(locale,"Continue to sign-in","Continuer vers la connexion")}</a>
+   <a className="button-secondary" href={"/staff-signin/recover?lang="+locale}><KeyRound aria-hidden="true"/>{t(locale,"Recover your account","Récupérer votre compte")}</a></div>}
  </Panel>;
 }
 

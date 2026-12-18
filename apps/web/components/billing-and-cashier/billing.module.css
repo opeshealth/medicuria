@@ -42,7 +42,7 @@ textarea.input{min-block-size:var(--space-8)}
 .totals .grand dt{color:var(--text)}
 .carried{border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--subtle);padding:var(--space-3);font-variant-numeric:tabular-nums}
 .badge{display:inline-block;padding:var(--space-1) var(--space-2);border-radius:var(--radius-tag);font-size:var(--type-label);border:1px solid currentColor}
-.ok{color:var(--success-fg)}.warn{color:var(--warning-fg)}.bad{color:var(--danger-fg)}.info{color:var(--info-fg)}
+.ok{color:var(--success-fg)}.warn{color:var(--warning-fg)}.bad{color:var(--danger-fg)}.info{color:var(--info-fg)}.off{color:var(--neutral-fg)}
 .notice{border:1px solid var(--info-border);border-radius:var(--radius-card);background:var(--info-bg-v3);color:var(--info-fg);padding:var(--space-3) var(--space-4);display:grid;gap:var(--space-2);justify-items:start}
 .noticeBad{border-color:var(--danger-border);background:var(--danger-bg-v3);color:var(--danger-fg)}
 .noticeWarn{border-color:var(--warning-border);background:var(--warning-bg-v3);color:var(--warning-fg)}

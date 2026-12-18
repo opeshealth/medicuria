@@ -5,11 +5,11 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent
-# Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
-wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read
+clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request
+# Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
+wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
-registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose
+registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:create,nursing_task:read
 # Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
 # receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
 admissionapprover|clinical||patient:read
@@ -38,7 +38,6 @@ imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read
 imagingverifier|clinical||imaging:pacs-launch
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.
-billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
 # Hospital administrator: keeps the assigned report templates (see the end of this file). Recording that a report was sent and reopening it
 # belong to the separate statistics report submitter (statsubmitter), so the administrator's settings and account grants are not part of that job.
@@ -235,7 +234,7 @@ imagingconfigchecker|clinical|care|patient:read
 # Portal support finds the patient to invite (identity only).
 portalsupport|clinical|care|patient:read,patient:search
 # Second laboratory technician: receives the specimens another technician collected (the service refuses a receipt by the collector).
-labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit
+labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit,m22:request
 # Menu entries each role exists for (tests/role_menu_grants.test.mjs): the narrowest permission the server checks, one side of every two-person step only.
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
 clinician|scheduling||m02:read,m02:read_patient
@@ -292,3 +291,4 @@ cashier|operations||m37:inbox
 gateattendant|operations||m37:inbox
 labtech|operations||m37:inbox
 pharmacist|operations||m37:inbox
+pharmacist|clinical||m22:request

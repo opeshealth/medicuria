@@ -148,6 +148,10 @@ const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/d
 const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
 const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
 const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
+// S6 (drawn doctor completion): the doctor's Messages page (M37 inbox + compose) rides M37-S03 for physicians, and the drawn
+// "All workflows" catalogue rides G-S05 for physicians; both are physician-only branches below — other roles keep their screens.
+const DoctorMessages=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorMessages").then(m=>m.DoctorMessages));
+const DoctorAllWorkflows=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/AllWorkflows").then(m=>m.AllWorkflows));
 // Doctor "Stock requests" (below Help in 2-doctor.html) renders DepartmentStockRequests above, with the other drawn roles.
 // end doctor-total-replacement imports
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
@@ -188,6 +192,19 @@ const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"]);
 const specialtyScreens=new Set(["M17-S01","M17-S02","M17-S03","M17-S04"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
+/** Diet and kitchen screens (drawing 18) on their catalogue addresses: the drawn register for each, the old workbench kept under it. */
+const nutritionDrawn:Record<string,{page:string;Old:typeof Worklist}>={
+ "M26-S01":{page:"patients",Old:Worklist},"M26-S02":{page:"orders",Old:Orders},"M26-S03":{page:"production",Old:Production},"M26-S04":{page:"delivery",Old:Delivery},
+};
+/** Scheduling and registry screens (drawing 21) on their catalogue addresses. */
+const recordsDrawn:Record<string,string>={"M02-S04":"waitlist","M02-S05":"availability","M01-S05":"duplicates","M01-S06":"merges"};
+/** The administration and IT job (drawing 15) behind a role profile; the director has a workspace of her own and is not one of them. */
+function adminItProfile(profile:string|null|undefined):string|null{
+ for(const p of [profile,dashboardProfile(profile)]){const role=roleForProfile(p);if(p&&role&&role!=="director")return p;}
+ return null;
+}
+type ShellState=Awaited<ReturnType<typeof loadShellState>>;
+type ScreenContext={screen:CanonicalRouteSpec;screenId:string;searchParams?:Promise<Record<string,string|string[]|undefined>>;shellState:ShellState;nurse:boolean;physician:boolean};
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 
 const StatusBoard=nextDynamic(()=>import("../../../../components/offline/StatusBoard"));
@@ -216,6 +233,13 @@ const StatArchive=nextDynamic(()=>import("../../../../components/statistics/Stat
 const StatRecords=nextDynamic(()=>import("../../../../components/statistics/StatRecords").then(m=>m.StatRecords));
 const StatTemplates=nextDynamic(()=>import("../../../../components/statistics/StatTemplates").then(m=>m.StatTemplates));
 import {M33Workstation} from "../../../../components/identity-and-access/M33Workstation";
+// Drawn pages that stand in for the old workbenches on the shared addresses; the old screen is handed to each so a step the drawn page does not carry yet stays reachable.
+import {AdminItWithClassic} from "../../../../components/identity-and-access/admin-it/AdminItWithClassic";
+import {ADMIN_IT_SCREEN_IDS,canOpen,pageFor,roleForProfile} from "../../../../lib/identity-and-access/admin-it/model";
+import {TransportRegisterScreen} from "../../../../components/transport/TransportRegisterScreen";
+import {SupportClinicsScreen} from "../../../../components/support-clinics/SupportClinicsScreen";
+import {RecordsScreen} from "../../../../components/records/RecordsScreen";
+import {DrawnWithClassic} from "../../../../components/app-shell/DrawnWithClassic";
 
 // Existing module owners' screen components, not newly generated copies.
 const sourceScreenComponents={
@@ -237,8 +261,7 @@ const sourceScreenComponents={
  "M40-S06":Telemetry,
  "M24-S01":Directory,"M24-S02":Employment,"M24-S03":Roster,
  "M24-S04":Attendance,"M24-S05":Preparation,"M24-S06":Approval,
- "M26-S01":Worklist,"M26-S02":Orders,"M26-S03":Production,"M26-S04":Delivery,
- "M28-S01":Dashboard,"M28-S04":Reports,"M28-S05":Exports,
+  "M28-S01":Dashboard,"M28-S04":Reports,"M28-S05":Exports,
  "M30-S01":Terminology,"M30-S02":Formulary,"M30-S03":Packages,
  "M30-S04":Approvals,"M30-S05":Activation
 };
@@ -317,8 +340,8 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   "M02-S01":<DoctorAppointments/>,"M02-S03":<DoctorAppointments initialSub={1}/>,
   "M02-S04":<DoctorFollowUps/>,"M16-S05":<DoctorFollowUps/>,"M04-S06":<DoctorFollowUps initialSub={1}/>,"M04-S07":<DoctorFollowUps initialSub={2}/>,
   "M04-S02":<DoctorInpatients/>,"M04-S04":<DoctorInpatients initialTab="beds"/>,"M04-S03":<DoctorInpatients initialSub={3}/>,"M04-S05":<DoctorInpatients initialSub={4}/>,
-  "M01-S01":<DoctorPatients/>,
-  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,
+  "M01-S01":<DoctorPatients/>,"M16-S01":<DoctorReferralsPage/>,
+  "G-S04":<DoctorWorkday/>,"M37-S01":<DoctorNotifications/>,"M37-S02":<DoctorNotifications/>,"M37-S03":<DoctorMessages/>,"G-S05":<DoctorAllWorkflows/>,
   "M10-S03":<DoctorTasks/>,"M10-S02":<DoctorTasks/>,"M10-S05":<DoctorTasks/>,
   "M24-S03":<DoctorTeam/>,"M24-S01":<DoctorTeam initialTab="all"/>,"M24-S04":<DoctorTeam initialTab="cover"/>,
   "M28-S04":<DoctorReports/>,"M28-S05":<DoctorReports/>,
@@ -370,7 +393,32 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(nurse&&screen.module==="M09")return <NurseMedicationRound/>;
  // </total-nurse-med>
  // <total-nurse-3> end
+ const context:ScreenContext={screen,screenId,searchParams,shellState,nurse,physician};
+ // Administration and IT (drawing 15): the drawn page for the five jobs of that drawing, with the old screen kept under it (none of the registers
+ // writes through the drawn forms yet, and ten of them have no list to read). The M33 screens do the same inside M33Workstation; Notifications (M37-S01/S02) took the shared drawn page above.
+ const adminProfile=!nurse&&!physician&&!screenId.startsWith("M33-")&&ADMIN_IT_SCREEN_IDS.includes(screenId)?adminItProfile(shellState.roleProfile):null;
+ if(adminProfile){
+  const rawView=searchParams?(await searchParams).view:undefined;
+  const view=typeof rawView==="string"?rawView:null;
+  const page=pageFor(screenId,view);
+  const classicNode=await renderClassic(context);
+  // The hospital settings are saved on the old page only: the drawn Settings page sends nothing yet.
+  if(screenId==="M29-S01"&&view==="settings")return classicNode;
+  const role=roleForProfile(adminProfile);
+  if(page&&role&&canOpen(role,page))return <AdminItWithClassic screenId={screenId} profile={adminProfile} classic={screenId==="G-S04"||screenId==="G-S11"?undefined:classicNode}/>;
+  return classicNode;
+ }
+ return renderClassic(context);
+}
+
+/** The screens as they were before the drawn administration and IT pages, plus the drawn pages that still keep their old screen under them. */
+async function renderClassic({screen,screenId,searchParams,shellState,nurse,physician}:ScreenContext):Promise<ReactNode>{
  // Use the already registered canonical 261 URLs. No duplicate application screens.
+ const drawnRecords=recordsDrawn[screenId];
+ if(drawnRecords&&screen.module==="M02")return <DrawnWithClassic drawn={<RecordsScreen screen={drawnRecords}/>}><SchedulingWorkbench screen={screenId as SchedulingScreen}/></DrawnWithClassic>;
+ if(drawnRecords)return <DrawnWithClassic drawn={<RecordsScreen screen={drawnRecords}/>}><RegistryWorkbench screen={screenId as RegistryScreen}/></DrawnWithClassic>;
+ const diet=nutritionDrawn[screenId];
+ if(diet){const Old=diet.Old;return <DrawnWithClassic drawn={<SupportClinicsScreen screen={diet.page}/>}><Old/></DrawnWithClassic>;}
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
@@ -441,7 +489,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(ordinary){const ExistingScreen=ordinary;return <ExistingScreen/>;}
  if(screenId==="M28-S02")return <Analytics domain="CLINICAL"/>;
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
- if(screen.module==="M33")return <M33Workstation screen={screenId}/>;
+ if(screen.module==="M33")return <M33Workstation screen={screenId} profile={adminItProfile(shellState.roleProfile)}/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
  // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
@@ -484,7 +532,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   ]}/>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
-  if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
+  if(operationsModule.id==="M25")return <TransportRegisterScreen screenId={screenId}><div className={transportStyles.workspace}>{workbench}</div></TransportRegisterScreen>;
   return operationsModule.id==="M23"?<TabbedScreenStack tabs={[
    {id:"ops",labelEn:"Equipment and work orders",labelFr:"Équipements et ordres de travail",content:workbench},
    {id:"pm",labelEn:"Preventive maintenance and inspections",labelFr:"Maintenance préventive et inspections",content:<MaintenancePanel screenId={opsScreen.id}/>},

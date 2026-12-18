@@ -1,10 +1,11 @@
-import {notFound} from "next/navigation";
+﻿import {ProgrammeAreaPage} from "../../../../../components/programmes/drawn/areaPage";
 import {MalariaWorkspace} from "../../../../../components/programmes/SurveillanceWorkspace";
-import {MAL_PAGES,malPageOf} from "../../../../../lib/programmes/pages";
+import {malPageOf} from "../../../../../lib/programmes/pages";
+import {slugsOf} from "../../../../../lib/programmes/drawn/routes.ts";
 
-export function generateStaticParams(){return MAL_PAGES.map(p=>({page:p.slug}));}
-export default async function MalariaPage({params}:{params:Promise<{page:string}>}){
- const page=malPageOf((await params).page);
- if(!page)notFound();
- return <MalariaWorkspace slug={page.slug}/>;
+export function generateStaticParams(){return slugsOf("malaria").map(page=>({page}));}
+/** A drawn page of 19-health-programmes, or an earlier page of this area (?view=detailed opens the earlier workspace of a page the drawing replaced). */
+export default async function MalariaPage({params,searchParams}:{params:Promise<{page:string}>;searchParams:Promise<{view?:string|string[]}>}){
+ const {page}=await params,view=(await searchParams).view;
+ return <ProgrammeAreaPage area="malaria" slug={page} detailed={view==="detailed"} old={slug=>malPageOf(slug)?<MalariaWorkspace slug={slug as never}/>:null}/>;
 }

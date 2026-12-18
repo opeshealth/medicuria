@@ -147,6 +147,42 @@ public class Api {
  @PostMapping("/counselling/{id}/done")
  public ResponseEntity<Object> doneCounselling(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody CountsCounsellingService.DoneCounselling b,@AuthenticationPrincipal Jwt jwt){return out(counts.doneCounselling(actor(jwt),key(k),id,req(b)));}
 
+ // ---- order care: prescriber questions, holds, pharmacist notes, medication review decisions (drawn pages)
+ @GetMapping("/orders/{order}/questions")
+ public ResponseEntity<List<Map<String,Object>>> questionsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.questionsOf(actor(jwt),order));}
+ @PostMapping("/orders/{order}/questions")
+ public ResponseEntity<Object> askDoctor(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.AskDoctor b,@AuthenticationPrincipal Jwt jwt){return out(dispense.askDoctor(actor(jwt),key(k),order,req(b)));}
+ @PostMapping("/questions/{id}/reply")
+ public ResponseEntity<Object> replyQuestion(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.ReplyQuestion b,@AuthenticationPrincipal Jwt jwt){return out(dispense.replyQuestion(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/orders/{order}/holds")
+ public ResponseEntity<List<Map<String,Object>>> holdsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.holdsOf(actor(jwt),order));}
+ @PostMapping("/orders/{order}/holds")
+ public ResponseEntity<Object> putHold(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.HoldOrder b,@AuthenticationPrincipal Jwt jwt){return out(dispense.putHold(actor(jwt),key(k),order,req(b)));}
+ @PostMapping("/holds/{id}/release")
+ public ResponseEntity<Object> releaseHold(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.ReleaseHold b,@AuthenticationPrincipal Jwt jwt){return out(dispense.releaseHold(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/orders/{order}/notes")
+ public ResponseEntity<List<Map<String,Object>>> notesOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.notesOf(actor(jwt),order));}
+ @PostMapping("/orders/{order}/notes")
+ public ResponseEntity<Object> saveNote(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.SaveNote b,@AuthenticationPrincipal Jwt jwt){return out(dispense.saveNote(actor(jwt),key(k),order,req(b)));}
+ @GetMapping("/orders/{order}/reviews")
+ public ResponseEntity<List<Map<String,Object>>> reviewsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.reviewsOf(actor(jwt),order));}
+ @PostMapping("/orders/{order}/reviews")
+ public ResponseEntity<Object> reviewDecision(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.ReviewDecision b,@AuthenticationPrincipal Jwt jwt){return out(dispense.reviewDecision(actor(jwt),key(k),order,req(b)));}
+ @GetMapping("/overdue-releases")
+ public ResponseEntity<List<Map<String,Object>>> overdueReleases(@AuthenticationPrincipal Jwt jwt){return ok(dispense.overdueReleases(actor(jwt)));}
+
+ // ---- batch care: use-first marks, returns to supplier, transfers between pharmacy locations
+ @PostMapping("/batches/{id}/use-first")
+ public ResponseEntity<Object> setUseFirst(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.UseFirst b,@AuthenticationPrincipal Jwt jwt){return out(stock.setUseFirst(actor(jwt),key(k),id,req(b)));}
+ @PostMapping("/batches/{id}/return-to-supplier")
+ public ResponseEntity<Object> returnToSupplier(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.SupplierReturn b,@AuthenticationPrincipal Jwt jwt){return out(stock.returnToSupplier(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/transfers")
+ public ResponseEntity<List<Map<String,Object>>> transferList(@AuthenticationPrincipal Jwt jwt){return ok(stock.transfers(actor(jwt)));}
+ @PostMapping("/transfers")
+ public ResponseEntity<Object> proposeTransfer(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.NewTransfer b,@AuthenticationPrincipal Jwt jwt){return out(stock.proposeTransfer(actor(jwt),key(k),req(b)));}
+ @PostMapping("/transfers/{id}/decision")
+ public ResponseEntity<Object> decideTransfer(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(stock.decideTransfer(actor(jwt),key(k),id,req(b)));}
+
  // ---- pharmacist reports figures (1, 7 or 30 days ending today, path form: the browser proxy takes no query)
  @GetMapping("/reports/summary/{days}")
  public ResponseEntity<Map<String,Object>> reportSummary(@PathVariable int days,@AuthenticationPrincipal Jwt jwt){return ok(reports.summary(actor(jwt),days));}

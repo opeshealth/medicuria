@@ -1,0 +1,430 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the HR drawing (9-hr.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn HR items that have no service today. The screens (apps/web/components/hr/people) show the
+    drawn layout with a "Not connected" line and never fake data; their Save buttons are disabled. A backend model builds each path below
+    (contract first, then handler, migration with row-level security, runtime-authority grants, tests). Permission names are proposals;
+    reuse an existing one where it fits. Every state change writes its audit record in the same transaction; commands are idempotent by
+    the Idempotency-Key header. Written 18 December 2026 against contracts/openapi/medicuria-m24-hr-v1.yaml.
+    Already served and wired by the screens: GET staff, staff/{id}, staff/{id}/profile, staff/{id}/changes (suspend, reinstate, exit, transfer),
+    organisation, attendance, leave-requests (+decision), me/leave-requests, leave-policy, leave-balances/{id}, roster-swaps, periods,
+    payment-account-changes, shift-templates, profile-reviews, changes.
+servers:
+  - url: /api/v1/hr
+x-common:
+  recordKinds: &kinds
+    # The 90 lists of the drawing that have no service: one record family, one status machine per kind (statuses, fields and actions per kind
+    # are in apps/web/lib/hr/people/catalogue.ts, copied from the drawing). Each kind is a path segment {kind}.
+    - assignments
+    - units
+    - positions
+    - establishment
+    - workforce-plan
+    - job-descriptions
+    - vacancies
+    - adverts
+    - applications
+    - interviews
+    - preemployment
+    - offers
+    - onboarding
+    - contracts-list
+    - renewals
+    - probation
+    - cnps-registration
+    - licences
+    - qualifications
+    - permits
+    - privileges
+    - temporary-privileges
+    - competencies
+    - letters
+    - reminders
+    - documents
+    - civil-changes
+    - dependants
+    - data-requests
+    - externals
+    - imports
+    - sync-log
+    - oncall
+    - callbacks
+    - attendance-imports
+    - absences
+    - overtime
+    - cover
+    - premiums
+    - time-off
+    - permissions
+    - leave-plan
+    - adjustments
+    - advances
+    - salary-scales
+    - payment-issues
+    - journals
+    - cnps-declarations
+    - tax-declarations
+    - annual-returns
+    - claims
+    - medical-cover
+    - attachments
+    - bonuses
+    - missions
+    - housing
+    - transport
+    - meals
+    - training
+    - training-plan
+    - mandatory
+    - bonds
+    - appraisals
+    - improvement-plans
+    - promotions
+    - secondments
+    - acting
+    - discipline
+    - suspensions
+    - grievances
+    - protected-reports
+    - delegate-meetings
+    - medical
+    - accidents
+    - exposures
+    - safety
+    - dosimetry
+    - welfare
+    - revocations
+    - keys
+    - assets
+    - exits
+    - redundancy
+    - retirement
+    - deaths
+    - clearances
+    - exit-interviews
+    - settlements
+    - access
+    - stock
+    - hr-rules
+    - audit-reviews
+paths:
+  /records/{kind}:
+    get:
+      operationId: listHrRecords
+      summary: A drawn HR list (every list of 9-hr.html that has no service), filtered by status and employee
+      description: >-
+        Returns one page of records of the kind, most urgent first. Visibility follows the drawing's per-role view list (officer, manager,
+        head of department scoped to the department, self scoped to own records, payroll, occupational health, director). Confidential kinds
+        (grievances, protected-reports, discipline, medical, exposures, dosimetry, welfare) are returned only to the roles the drawing names.
+        Each item carries the department of the employee so that "By department" and the department filter can be drawn.
+      x-module: M24
+      x-permission: hr:records:read
+      x-audit-event: HR_RECORDS_LISTED
+      x-screens: [every list, Waiting for me, My work, staff file tabs]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: staffId, in: query, schema: {type: string, format: uuid}}
+        - {name: waitingFor, in: query, description: "Only records on which the caller has a pending action", schema: {type: boolean}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        "200": {description: Page, content: {application/json: {schema: {$ref: "#/components/schemas/RecordPage"}}}}
+        "403": {description: Permission denied}
+    post:
+      operationId: createHrRecord
+      summary: Open a record of the kind (the drawn create form of the list)
+      x-module: M24
+      x-permission: hr:records:create
+      x-audit-event: HR_RECORD_CREATED
+      x-screens: [every create form: Request a letter, Request a mission, Request a swap, Log a call-back, Request overtime, Ask for recovery, Ask permission, Open a period, Prepare journal, Compute a settlement, Request adjustment, Record a payment case, Schedule a visit, Report an exposure, Report, Report in confidence, Request training, Open a claim, Apply for housing, File a document, Request a card, Declare a change, Declare a dependant, Add licence, Add qualification, Request privileges]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fields]
+              properties:
+                staffId: {type: string, format: uuid, description: Omitted for the caller's own record}
+                fields: {type: object, additionalProperties: {type: string}, description: "Keys are the field keys of the kind (see catalogue.ts). Money is a decimal string."}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/Record"}}}}
+        "400": {description: Required field missing or invalid}
+        "403": {description: Permission denied}
+  /records/{kind}/{id}:
+    get:
+      operationId: getHrRecord
+      summary: One record with its details, history and attachments
+      x-module: M24
+      x-permission: hr:records:read
+      x-audit-event: HR_RECORD_VIEWED
+      x-screens: [record page: Next action, Details, Employee, History, Attachments and tools]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Record, content: {application/json: {schema: {$ref: "#/components/schemas/RecordDetail"}}}}
+        "404": {description: Not found in the caller's facility}
+  /records/{kind}/{id}/actions/{action}:
+    post:
+      operationId: actOnHrRecord
+      summary: A drawn action on a record (approve, refuse, send back, withdraw, end, renew, record outcome, assess and start PEP, schedule tests...)
+      description: >-
+        The action must be allowed from the record's status for the caller's role. A decision cannot be taken by the person who raised the
+        record (never a setting). Inputs are those the drawing lists for the action. Writes the history line in the same transaction.
+      x-module: M24
+      x-permission: hr:records:act
+      x-audit-event: HR_RECORD_ACTION
+      x-screens: [record page, Waiting for me]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: action, in: path, required: true, schema: {type: string}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [expectedVersion], properties: {expectedVersion: {type: integer}, note: {type: string, maxLength: 1000}, inputs: {type: object, additionalProperties: {type: string}}}}
+      responses:
+        "200": {description: New state, content: {application/json: {schema: {$ref: "#/components/schemas/Record"}}}}
+        "409": {description: Stale version or action not allowed from this status}
+  /records/{kind}/{id}/notes:
+    post:
+      operationId: addHrRecordNote
+      summary: Add a note to a record (drawn "Add note")
+      x-module: M24
+      x-permission: hr:records:note
+      x-audit-event: HR_RECORD_NOTE_ADDED
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [note], properties: {note: {type: string, maxLength: 1000}}}}}}
+      responses: {"201": {description: Added}}
+  /records/{kind}/{id}/attachments:
+    post:
+      operationId: attachHrRecordFile
+      summary: Attach a file to a record (drawn "Attach file"); the file is stored by the document service, only its reference is kept here
+      x-module: M24
+      x-permission: hr:records:attach
+      x-audit-event: HR_RECORD_FILE_ATTACHED
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}}
+      responses: {"201": {description: Attached}}
+  /records/{kind}/{id}/edit:
+    post:
+      operationId: editHrRecord
+      summary: Edit a record that is still open (drawn "Edit", for example Edit QUA-1001)
+      x-module: M24
+      x-permission: hr:records:edit
+      x-audit-event: HR_RECORD_EDITED
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: *kinds}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [expectedVersion, fields], properties: {expectedVersion: {type: integer}, fields: {type: object, additionalProperties: {type: string}}}}}}}
+      responses: {"200": {description: Saved}, "409": {description: Not open or stale}}
+  /me/leave-requests:
+    post:
+      operationId: requestOwnLeaveFull
+      summary: Extend the existing own leave request with the drawn fields Covered by, Reason and Certificate or proof
+      description: >-
+        Today only leaveTypeId, fromDate and toDate are stored. The drawn form also asks for a covering colleague, a reason, and a certificate
+        or proof (required for sick, maternity, paternity, work accident, examination and court leave). Add coverStaffId, reason and
+        proofDocumentRef to LeaveRequestIn and SelfLeaveIn; refuse the required-proof types without it.
+      x-module: M24
+      x-permission: m24:leave_request
+      x-audit-event: LEAVE_REQUESTED
+      x-screens: [Request leave]
+      responses: {"201": {description: Created}}
+  /me/profile/changes:
+    post:
+      operationId: proposeOwnProfileChange
+      summary: Propose a change to telephone, address or emergency contact (drawn "Propose a change", "Edit details")
+      description: Goes to a second person for approval (profile-reviews); the staff file shows it as "Waiting for approval".
+      x-module: M24
+      x-permission: m24:own_profile
+      x-audit-event: PROFILE_CHANGE_PROPOSED
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [field, value], properties: {field: {type: string, enum: [TELEPHONE, ADDRESS, EMERGENCY_CONTACT]}, value: {type: string, maxLength: 200}}}}}}
+      responses: {"201": {description: Proposed}}
+  /staff/{id}/identity:
+    get:
+      operationId: getStaffIdentity
+      summary: Sex, birth date and place, nationality, identity card, marital status, family members (staff file tab Personal and family)
+      x-module: M24
+      x-permission: hr:identity:read
+      x-audit-event: STAFF_IDENTITY_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Identity}}
+    post:
+      operationId: updateStaffIdentity
+      summary: Edit details (given name, family name, born, category) and add a family member (drawn "Edit details", "Family member")
+      x-module: M24
+      x-permission: hr:identity:write
+      x-audit-event: STAFF_IDENTITY_CHANGED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Saved}}
+  /staff/{id}/background:
+    get:
+      operationId: getStaffBackground
+      summary: Education, skills, previous jobs and completed training of a person (staff file tabs Education and skills, Training and appraisal)
+      x-module: M24
+      x-permission: hr:background:read
+      x-audit-event: STAFF_BACKGROUND_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Lists}}
+    post:
+      operationId: addStaffBackground
+      summary: Add a qualification, skill, previous job or completed course (drawn Qualification, Skill, Previous job, Completed course)
+      x-module: M24
+      x-permission: hr:background:write
+      x-audit-event: STAFF_BACKGROUND_ADDED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"201": {description: Added}}
+  /staff/{id}/week:
+    get:
+      operationId: getStaffWeek
+      summary: The published shifts of a person for a week and a month (staff file tabs Overview, Timetable and shifts)
+      x-module: M24
+      x-permission: m24:roster_review
+      x-audit-event: STAFF_WEEK_VIEWED
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+      responses: {"200": {description: Shifts and approved leave}}
+  /staff/{id}/medical-profile:
+    get:
+      operationId: getStaffMedicalProfile
+      summary: Blood group, vaccination state, last fitness visit and fitness (staff file tab Health and safety); health service and the person only
+      x-module: M24
+      x-permission: hr:health:read
+      x-audit-event: STAFF_MEDICAL_PROFILE_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Profile}, "403": {description: Not the health service or the person}}
+  /staff/{id}/payslips:
+    get:
+      operationId: listStaffPayslips
+      summary: Payslips of a person and the payment and registration numbers (staff file tab Pay and benefits); payroll, HR and the person
+      x-module: M24
+      x-permission: m24:payroll_prepare
+      x-audit-event: STAFF_PAYSLIPS_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Payslips and registration}}
+  /staff/{id}/documents:
+    get:
+      operationId: listStaffDocuments
+      summary: Documents of the staff file (tab Documents) with type, date added and expiry
+      x-module: M24
+      x-permission: hr:documents:read
+      x-audit-event: STAFF_DOCUMENTS_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Documents}}
+    post:
+      operationId: addStaffDocument
+      summary: Add a document (drawn "Add document", "File a document")
+      x-module: M24
+      x-permission: hr:documents:write
+      x-audit-event: STAFF_DOCUMENT_ADDED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"201": {description: Added}}
+  /staff/{id}/account-status:
+    get:
+      operationId: getStaffAccountStatus
+      summary: Whether the person has a linked, active sign-in account and the last sign-in (tab Access and assets)
+      x-module: M24
+      x-permission: hr:access:read
+      x-audit-event: STAFF_ACCOUNT_STATUS_VIEWED
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {"200": {description: Status}}
+  /me/activity:
+    get:
+      operationId: listMyHrActivity
+      summary: Latest activity on the records the caller may see (My work, "Latest activity")
+      x-module: M24
+      x-permission: hr:records:read
+      x-audit-event: HR_ACTIVITY_VIEWED
+      responses: {"200": {description: Last 5 history lines}}
+  /expiring:
+    get:
+      operationId: listExpiringHrItems
+      summary: Contracts, licences and permits ending within the warning period (My work, "Expiring soon"; Expiry reminders)
+      description: The warning period (90 days by default) is a hospital setting (register it in registers/facility-settings.d).
+      x-module: M24
+      x-permission: hr:records:read
+      x-audit-event: HR_EXPIRING_VIEWED
+      responses: {"200": {description: Items with status ENDING or EXPIRING}}
+  /contracts:
+    get:
+      operationId: listContracts
+      summary: All contracts (list Contracts, Fixed-term renewals); today contracts are only read inside one staff record
+      x-module: M24
+      x-permission: m24:contract_manage
+      x-audit-event: CONTRACTS_LISTED
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses: {"200": {description: Page}}
+  /reports/workforce:
+    get:
+      operationId: getWorkforceReport
+      summary: Counts for the drawn Reports page - by sex, turnover joined and left, absences, overtime hours, training by status, licences by status
+      description: Counts only, no personal data. Staff by department and job can be counted from /staff today; these cannot.
+      x-module: M24
+      x-permission: hr:reports:read
+      x-audit-event: HR_REPORT_VIEWED
+      parameters: [{name: year, in: query, schema: {type: integer}}]
+      responses: {"200": {description: Counts}}
+  /clock:
+    post:
+      operationId: clockMyself
+      summary: Clock in or out from My work ("My attendance today"); today clocking is only by the gate scan (gate/punch)
+      x-module: M24
+      x-permission: m24:attendance_capture
+      x-audit-event: ATTENDANCE_CLOCKED
+      responses: {"201": {description: Recorded}}
+components:
+  schemas:
+    Record:
+      type: object
+      required: [id, reference, kind, status, version, createdAt, fields]
+      properties:
+        id: {type: string, format: uuid}
+        reference: {type: string, description: "Readable reference such as QUA-1001"}
+        kind: {type: string}
+        status: {type: string}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        staffId: {type: string, format: uuid}
+        staffNumber: {type: string}
+        givenName: {type: string}
+        familyName: {type: string}
+        departmentCode: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    RecordPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Record"}}
+        page: {type: integer}
+        size: {type: integer}
+        total: {type: integer}
+    RecordDetail:
+      allOf:
+        - $ref: "#/components/schemas/Record"
+        - type: object
+          properties:
+            history: {type: array, items: {type: object, properties: {at: {type: string, format: date-time}, by: {type: string, format: uuid}, what: {type: string}, note: {type: string}}}}
+            attachments: {type: array, items: {type: object, properties: {name: {type: string}, addedBy: {type: string, format: uuid}, at: {type: string, format: date-time}}}}
+            allowedActions: {type: array, items: {type: string}}

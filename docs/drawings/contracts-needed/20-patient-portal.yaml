@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the patient portal drawing (20-patient-portal-staff-phone.html), web screens
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn portal screens (apps/web/components/patient-portal, routes /portal/patient and /portal/public) are built on the
+    services that exist today (home, record, appointments, threads, bills, preferences, corrections, queue status, time zone: contracts/openapi portal
+    routes /api/v1/portal/me). The drawn pages and buttons below have no service yet. Each shows its drawn place and one "Not connected: <reason>" line,
+    disabled actions with their reason, and never a sample row. The staff phone app (staff member role) is parked in D:\Medicuria-drawings\mobile and is not built here.
+    A backend model builds each path (contract first, then handler, migration with row-level security, tests). Every state change writes its audit record in the
+    same transaction and is idempotent by Idempotency-Key. M18 stays gated; nothing here enables it.
+servers:
+  - url: /api/v1/portal/me
+x-write-gaps:
+  - "Book an appointment, drawn form: Telephone and Reason have no field in POST /appointments (it takes serviceCode, windowStart, windowEnd, locationRef, contactChannel). The web form shows both disabled and says so. The drawn Day and Time are one point in time; the service needs a window, so the web form adds a required Latest time."
+  - "Ask to move (drawn: a form with a reason): there is no move endpoint. The web button opens Ask for a slot with the service and place filled in, as before; no reason is sent."
+  - "Preferences and corrections, drawn form: Correct my details needs the record item it corrects (POST /corrections takes targetRef); the web form adds a Record item choice for that request only."
+  - "Bills: the drawn rule says payment is made at the cashier and the phone never takes money; POST /bills/pay exists and the web page keeps Start payment. The owner decides which stands."
+  - "Attach a file (every record page) and Correct details (messages, preferences): no upload and no revision endpoint in the portal."
+paths:
+  /care-items:
+    get:
+      operationId: patientCareItems
+      summary: What is coming and what waits for the patient (drawn My care)
+      description: Rows of {id, what, when, actionNeeded, state}. States OPEN and NEW; Mark as seen moves NEW to DONE.
+      x-screens: [My care, My work > My care]
+      responses: {"200": {description: items of {id, what, when, actionNeeded, state, version}}}
+  /care-items/{id}/seen:
+    post:
+      operationId: patientCareItemSeen
+      summary: Mark as seen (drawn form Mark as seen, confirmation only)
+      requestBody: {content: {application/json: {schema: {type: object, required: [expectedVersion], properties: {expectedVersion: {type: integer}}}}}}
+      responses: {"200": {description: seen}}
+  /proxies:
+    get:
+      operationId: patientProxyAccess
+      summary: Who may see this patient's record (drawn Family access, patient role)
+      description: Rows of {id, person, relationship, evidence, mayAccess, until, state}. States PENDING (waiting for a second person), ACTIVE, REJECTED, CLOSED. The person is shown by name only when the proxy consented to it.
+      x-screens: [Family access, Family access > Sarah Tamba]
+      responses: {"200": {description: items}}
+    post:
+      operationId: patientProxyRequest
+      summary: Add a proxy (drawn form Add a proxy; staff check the evidence, another person approves)
+      requestBody: {content: {application/json: {schema: {type: object, required: [person, relationship, evidence, mayAccess, until], properties: {person: {type: string}, relationship: {type: string}, evidence: {type: string}, mayAccess: {type: string, enum: [APPOINTMENTS_ONLY, APPOINTMENTS_AND_BILLS, FULL_RELEASED_RECORD]}, until: {type: string, format: date}}}}}}
+      responses: {"201": {description: requested, state PENDING}}
+  /proxies/{id}/remove:
+    post:
+      operationId: patientProxyRemove
+      summary: Remove access (the patient can always end it)
+      requestBody: {content: {application/json: {schema: {type: object, required: [expectedVersion, reason], properties: {expectedVersion: {type: integer}, reason: {type: string}}}}}}
+      responses: {"200": {description: closed}}
+  /notifications:
+    get:
+      operationId: patientNotifications
+      summary: Notifications of the patient (drawn Notifications)
+      description: Rows of {id, at, title, urgent, read, screen, key}. Urgent ones cannot be turned off; the others follow the mute list.
+      responses: {"200": {description: items}}
+  /notifications/read-all:
+    post: {operationId: patientNotificationsReadAll, summary: Mark all read, responses: {"200": {description: ok}}}
+  /notifications/settings:
+    get: {operationId: patientNotificationSettings, summary: Which kinds are on (drawn Notification settings), responses: {"200": {description: items of {kind, urgent, enabled}}}}
+    put: {operationId: patientNotificationSettingsSet, summary: Turn one kind on or off (never an urgent kind), responses: {"200": {description: saved}}}
+  /activity:
+    get:
+      operationId: patientActivity
+      summary: Latest activity (drawn My work, Latest activity)
+      description: Last events for the patient's items: {at, what, screen, key}. Added to, never edited.
+      responses: {"200": {description: items}}
+  /appointments/{id}/history:
+    get: {operationId: appointmentHistory, summary: Appointment history (added to, never edited; drawn History card), responses: {"200": {description: items of {at, by, what, note}}}}
+  /bills/{ref}/questions:
+    post:
+      operationId: billQuestionAsk
+      summary: Ask about this bill (drawn form, reason or note)
+      requestBody: {content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}}
+      responses: {"201": {description: sent to the cashier team}}
+  /threads/{id}/close:
+    post: {operationId: threadClose, summary: Close a conversation (drawn Close), responses: {"200": {description: closed}}}
+  /attachments:
+    post:
+      operationId: patientAttachmentUpload
+      summary: Attach a file to a record page (drawn Attach a file)
+      description: Multipart upload through the attachments module; the page then lists {file, by}.
+      responses: {"201": {description: stored}}
+  /public/verify:
+    post:
+      operationId: publicVerifyDocument
+      summary: Verify a printed document by its code (drawn Verify a document, public, no clinical detail)
+      description: The billing verification route (/verify?doc=&sig=) exists; the drawn page takes one Code on the document.
+      requestBody: {content: {application/json: {schema: {type: object, required: [code], properties: {code: {type: string}}}}}}
+      responses: {"200": {description: {valid: boolean, issuedOn: date, kind: string}}}
+  /public/queue:
+    get:
+      operationId: publicQueueDisplay
+      summary: Waiting room display rows (numbers and rooms only, never names)
+      responses: {"200": {description: items of {number, room, status}}}
+  /admin/invitations:
+    get: {operationId: portalInvitations, summary: Portal invitations (drawn Portal invitations), responses: {"200": {description: items of {patientRecord, telephone, identityCheckedWith, state}}}}
+    post:
+      operationId: portalInvite
+      summary: Invite a patient (drawn form; the patient record is an OHN-linked reference, never invented)
+      requestBody: {content: {application/json: {schema: {type: object, required: [patientRecord, telephone, identityCheckedWith], properties: {patientRecord: {type: string}, telephone: {type: string}, identityCheckedWith: {type: string, enum: [NATIONAL_IDENTITY_CARD, PASSPORT, KNOWN_TO_STAFF]}}}}}}
+      responses: {"201": {description: invited, state NEW}}
+  /admin/invitations/{id}/send:
+    post: {operationId: portalInviteSend, summary: Send the invitation (confirmation only), responses: {"200": {description: sent}}}
+  /admin/installer-steps:
+    get: {operationId: installerSteps, summary: Installer steps and results (drawn Installer), responses: {"200": {description: items of {step, valueOrResult, state}}}}
+    post:
+      operationId: installerStepRecord
+      summary: Record a step
+      requestBody: {content: {application/json: {schema: {type: object, required: [step, valueOrResult], properties: {step: {type: string, enum: [SERVER_CHECK, HOSPITAL_DETAILS, FIRST_ADMINISTRATOR, SERVICES, BACKUP_TARGET, CERTIFICATE_AND_NETWORK, RESTORE_TEST]}, valueOrResult: {type: string}}}}}}
+      responses: {"201": {description: recorded}}
+  /admin/portal-settings:
+    get: {operationId: portalSettings, summary: Patient portal settings (portal open, release results after N hours, patients may ask for appointments), responses: {"200": {description: values and pending change}}}
+    put:
+      operationId: portalSettingsPropose
+      summary: Send for approval (a change needs a second person; reason required)
+      requestBody: {content: {application/json: {schema: {type: object, required: [reason], properties: {portalOpen: {type: boolean}, releaseResultsAfterHours: {type: integer}, patientsMayAskForAppointments: {type: boolean}, reason: {type: string}}}}}}
+      responses: {"202": {description: waiting for a second person}}

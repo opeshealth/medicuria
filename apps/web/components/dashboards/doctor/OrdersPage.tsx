@@ -12,7 +12,8 @@
  * These are the lists the server lets this role read; a list of only the orders this doctor placed has no read yet. Blood requests have no
  * list read for a doctor yet: the drawn tab says so.
  */
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
+import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
 import {BarChart3,ClipboardList,Clock,Droplet,FlaskConical,ListTree,MousePointerClick,PieChart,Pill,Plus,ScanLine,User} from "lucide-react";
 import {SOURCES,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
@@ -27,6 +28,7 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
+import {Dw2Page} from "./Dw2Page";
 import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
@@ -40,14 +42,16 @@ const TEXT={
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
   failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",
-  bloodNotYet:"Blood requests are not connected to this list yet.",other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got"},
+  bloodNotYet:"Blood requests are not connected to this list yet.",other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
+  bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",bloodGo:"Open blood bank",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
  fr:{title:"Ordonnances et prescriptions",line:"Chaque demande, et où elle en est.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
   rxOpen:"Prescriptions encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore ouvert",noCount:"Pas encore de chiffre",
   tabs:"Listes de demandes",all:"Toutes",rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang",list:"Demandes",patient:"Patient",order:"Demande",ordered:"Demandée",
   progress:"Avancement",action:"Action",open:"Ouvrir",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
   failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",
-  bloodNotYet:"Les demandes de sang ne sont pas encore reliées à cette liste.",other:"Autres écrans des ordonnances et prescriptions",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont"},
+  bloodNotYet:"Les demandes de sang ne sont pas encore reliées à cette liste.",other:"Autres écrans des ordonnances et prescriptions",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
+  bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",bloodGo:"Ouvrir la banque de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
 } as const;
 /** The menu item's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
 export const ORDER_SCREENS=Object.freeze(["M08-S01","M08-S04","M08-S02","M08-S05","M08-S06","M08-S07","M11-S02","M11-S01","M12-S02","M15-S03","M15-S05","M15-S06"]);
@@ -114,7 +118,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
  const newOrder=sidebar.includes(screenPath("M08-S03"))?screenPath("M08-S03"):sidebar.includes(screenPath("M11-S02"))?screenPath("M11-S02"):null;
  const progress=[...new Set(orders.map(o=>o.status).filter(Boolean))].map(s=>({key:s,label:stateLabel(s,lang),value:orders.filter(o=>o.status===s).length}));
- return <div className={drawnMore.page} data-drawn-orders="">
+ return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={newOrder?<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>:undefined}/>
   <DrawnStrip label={t.strip} tiles={[
@@ -132,7 +136,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   ]}/>
   <div id={"ord-panel-"+tab} role="tabpanel" aria-labelledby={"ord-tab-"+tab}>
    <DrawnCard icon={ClipboardList} title={t.list} titleId="ord-list-h">
-    {tab==="blood"?<NotConnected>{t.bloodNotYet}</NotConnected>:<>
+    {tab==="blood"?<BloodTab lang={lang}/>:<>
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
       {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
@@ -163,6 +167,39 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
     <NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={PieChart} title={t.howFar} data-chart="progress"><CountRows label={t.howFar} rows={progress}/></DrawnChart>
   </DrawnCharts>}
- </div>;
+ </Dw2Page>;
+}
+/** Blood tab, as drawn: the hospital's blood units (blood-bank units read) with links into the gated blood-bank screens
+ *  (M15-S03/S05/S06). The module gate stays off here: when M15 is not switched on, the read refuses and the tab says so;
+ *  the links still open the gated screens, which answer honestly. No gate is enabled or invented. */
+function BloodTab({lang}:{lang:Lang}){
+ const t=TEXT[lang];
+ const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:BloodUnit[]}>({phase:"reading",rows:[]});
+ useEffect(()=>{let live=true;void bloodApi<BloodUnit[]>("GET","units",{query:{limit:200}}).then(r=>{if(!live)return;
+  setState(r.ok&&Array.isArray(r.data)?{phase:"ready",rows:r.data}:{phase:"failed",rows:[]});});return()=>{live=false;};},[]);
+ return <>
+  <p>{t.bloodLine}</p>
+  <div className={drawnMore.none}>
+   <Link className="button-secondary" href={screenPath("M15-S03")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S03)</Link>{" "}
+   <Link className="button-secondary" href={screenPath("M15-S05")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S05)</Link>{" "}
+   <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S06)</Link>
+  </div>
+  {state.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
+  {state.phase==="failed"&&<NotConnected>{t.bloodFailed}</NotConnected>}
+  {state.phase==="ready"&&(state.rows.length===0?<p className={drawnMore.none}>{t.bloodNone}</p>:
+   <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+    <caption className="visually-hidden">{t.blood}</caption>
+    <thead><tr><th scope="col"><ThIcon icon={Droplet}/>{t.unit}</th><th scope="col"><ThIcon icon={ListTree}/>{t.group}</th>
+     <th scope="col"><ThIcon icon={Clock}/>{t.stateCol}</th><th scope="col"><ThIcon icon={Clock}/>{t.expires}</th>
+     <th scope="col"><ThIcon icon={MousePointerClick}/>{t.actionCol}</th></tr></thead>
+    <tbody>{state.rows.slice(0,50).map(u=><tr key={u.unitId}>
+     <td data-primary="" data-label={t.unit}>{u.unitRef||u.unitId.slice(0,8)}<small>{u.productCode}</small></td>
+     <td data-label={t.group}>{u.groupCode}</td>
+     <td data-label={t.stateCol}>{stateLabel(u.state,lang)}</td>
+     <td data-time="" data-label={t.expires}>{u.expiresAt?showTime(u.expiresAt):"—"}</td>
+     <td data-action=""><Link className={"button-primary "+drawn.rowAction} href={screenPath("M15-S03")} prefetch={false}><Droplet aria-hidden="true"/>{t.open}</Link></td>
+    </tr>)}</tbody>
+   </table></div>)}
+ </>;
 }
 export default OrdersPage;

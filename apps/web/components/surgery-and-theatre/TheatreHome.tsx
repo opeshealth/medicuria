@@ -1,0 +1,101 @@
+"use client";
+/**
+ * "My work" of the six theatre roles of 13-theatre.html (Theatre nurse, Surgeon, Anaesthetist, Recovery nurse, Sterilisation technician, Ward
+ * manager), drawn as the drawing does: welcome block with three big buttons, four count tiles, then the lists of that role.
+ * The case lists are read live from the M14 endpoints (theatre-data.ts). The sterilisation tiles and lists have no service yet: they keep their
+ * drawn place and say "Not connected" once. No patient, set or cycle is ever made up. M14 is a gated module and stays dark until it is switched on.
+ */
+import {Box,Calendar,CalendarCheck,CalendarPlus,Droplets,Flame,ListChecks,Package,PlayCircle,ShieldCheck,TriangleAlert,Wrench,BedDouble} from "lucide-react";
+import Link from "next/link";
+import {useMemo} from "react";
+import {stateLabel} from "../../lib/clinical/server-message";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {facilityDay} from "../../lib/facility-format";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {StateMessage} from "../dashboards/kit";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {Bars,Card,Empty,Kpis,Pill,Table,type PillTone} from "../drawn-work/DrawnWork";
+import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
+import {w13} from "../drawn-work/words13";
+import {TheatreShell} from "./TheatreShell";
+import {THEATRE_ROUTES} from "./theatre-routes";
+import {dash,screenForState,useTheatreCases,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
+
+const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmier de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmier de salle de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Cadre de service"]};
+const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
+
+export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){
+ const profile=useFacilityProfile();
+ const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
+ const {phase,setPhase,open,config,load}=useTheatreCases();
+ const identities=usePatientIdentities(open.map(c=>c.patientRef));
+ const who=(ref:string)=>patientLabel(identities[ref],l);
+ const proc=(code:string)=>{const r=config.find(x=>x.kind==="PROCEDURE"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
+ const room=(code:string|null)=>{if(!code)return null;const r=config.find(x=>x.kind==="ROOM"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):code;};
+ const stateWord=(s:string)=>s==="PRE_OP_VERIFIED"?w("Ready for theatre"):s==="BOOKED"?w("Booked"):s==="IN_PROCEDURE"?w("In theatre"):s==="RECOVERY"?w("In recovery"):stateLabel(s,l);
+ const today=useMemo(()=>facilityDay(Date.now(),profile.timeZone),[profile.timeZone]);
+ const todays=useMemo(()=>open.filter(c=>c.scheduledStart&&facilityDay(c.scheduledStart,profile.timeZone)===today),[open,today,profile.timeZone]);
+ const next=useMemo(()=>[...open.filter(c=>c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED")].sort((a,b)=>URGENCY.indexOf(a.priority)-URGENCY.indexOf(b.priority)||String(a.scheduledStart??"9").localeCompare(String(b.scheduledStart??"9")))[0]??null,[open]);
+ const notReady=open.filter(c=>c.state==="BOOKED");
+ const when=(c:CaseRow)=>c.scheduledStart?showTime(c.scheduledStart):"—";
+ const openHref=(c:CaseRow)=>screenPath(screenForState(c.state))+"?case="+c.caseId;
+ const openBtn=(c:CaseRow)=><Link className="button-secondary b" href={openHref(c)}><ListChecks aria-hidden="true"/><span>{w("Open")}</span></Link>;
+ const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><TheatreShell>{children}</TheatreShell></div>;
+ const welcome=<>{w("Welcome back,")}</>;
+ const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
+ const dateLine=new Intl.DateTimeFormat(l==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:profile.timeZone??undefined}).format(new Date());
+ const reason=pick(l,"The hospital has no sterilisation service installed yet, so no instrument set, steriliser cycle or test can be shown or recorded here.","L'hôpital n'a pas encore de service de stérilisation installé : aucune boîte, aucun cycle ni aucun test ne peut être affiché ou enregistré ici.");
+
+ if(role==="cssd")return frame(<>
+  <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
+   <HeroLink icon={PlayCircle} label={w("Start a cycle")} primary off={reason}/>
+   <HeroLink icon={Box} label={w("Instrument sets")} href={THEATRE_ROUTES.sets}/>
+   <HeroLink icon={Wrench} label={w("Sterilisers")} href={THEATRE_ROUTES.sterilisers}/>
+  </Hero>
+  <Kpis label={w("Sets by stage")} items={[
+   {key:"clean",icon:Droplets,label:w("To clean"),value:"—",tone:"warn"},{key:"pack",icon:Package,label:w("To pack"),value:"—"},
+   {key:"ster",icon:Flame,label:w("To sterilise"),value:"—"},{key:"ready",icon:ShieldCheck,label:w("Sterile and ready"),value:"—",tone:"ok"}]}/>
+  <Stack>
+   <Card id="th-cycles" title={w("Cycles")}><Table caption={w("Cycles")} cols={[w("Cycle"),w("Steriliser"),w("Sets"),w("State"),""]} rows={[]}/><Empty>{reason}</Empty></Card>
+   <Card id="th-stages" title={w("Sets by stage")}><NotConnected lang={l} why={reason}/></Card>
+  </Stack></>);
+
+ const head=(children:React.ReactNode)=><Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>{children}</Hero>;
+ const third=role==="surgeon"||role==="manager"
+  ?<HeroLink icon={CalendarPlus} label={w("Book a procedure")} href={screenPath("M14-S02")}/>
+  :<HeroLink icon={BedDouble} label={w("Recovery")} href={screenPath("M14-S06")}/>;
+ if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the theatre list…","Chargement de la liste du bloc…")} lang={l}/>);
+ if(phase==="dark")return frame(<StateMessage kind="unavailable" message={pick(l,"Theatre is not switched on at this hospital. Ask your administrator.","Le bloc opératoire n'est pas activé dans cet hôpital. Adressez-vous à votre administrateur.")} lang={l}/>);
+ if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"You do not have access to the theatre list. Ask your administrator.","Vous n'avez pas accès à la liste du bloc. Adressez-vous à votre administrateur.")} lang={l}/>);
+ if(phase==="unauth")return frame(<StateMessage kind="login" message={pick(l,"Sign in to continue.","Connectez-vous pour continuer.")} lang={l} action={<a href="/login">{pick(l,"Sign in","Se connecter")}</a>}/>);
+ if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The theatre list could not be loaded. Nothing was changed.","La liste du bloc n'a pas pu être chargée. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);
+
+ const byRoom=new Map<string,number>();
+ for(const c of todays){const k=room(c.roomCode)??pick(l,"Not yet in a room","Pas encore de salle");byRoom.set(k,(byRoom.get(k)??0)+1);}
+ return frame(<>
+  {head(<>
+   <HeroLink icon={PlayCircle} primary label={w("Next case")} href={next?openHref(next):screenPath("M14-S01")}/>
+   <HeroLink icon={Calendar} label={w("Theatre list")} href={screenPath("M14-S01")}/>
+   {third}
+  </>)}
+  <Kpis label={w("Cases today")} items={[
+   {key:"today",icon:Calendar,label:w("Cases today"),value:todays.length,href:screenPath("M14-S01")},
+   {key:"ready",icon:CalendarCheck,label:w("Ready"),value:todays.filter(c=>c.state==="PRE_OP_VERIFIED").length,tone:"ok",href:screenPath("M14-S01")},
+   {key:"recovery",icon:BedDouble,label:w("In recovery"),value:open.filter(c=>c.state==="RECOVERY").length,tone:"warn",href:screenPath("M14-S06")},
+   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:notReady.length,tone:notReady.length?"urg":undefined,href:screenPath("M14-S03")}]}/>
+  <Stack>
+   <Card id="th-today" title={w("Today’s theatre list")}>
+    {todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
+     when(c),<b key="p">{who(c.patientRef)}</b>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
+   </Card>
+   <Grid2>
+    <Card id="th-missing" title={w("Missing before theatre")}>
+     {notReady.length===0?<Empty>{w("All ready.")}</Empty>:notReady.map(c=><DueRow key={c.caseId} title={who(c.patientRef)} sub={proc(c.procedureCode)+" · "+stateWord(c.state)} action={openBtn(c)}/>)}
+    </Card>
+    <Card id="th-rooms" title={w("Cases by room")}>
+     {byRoom.size===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Cases by room")} data={[...byRoom.entries()]}/>}
+    </Card>
+   </Grid2>
+  </Stack></>);
+}

@@ -9,7 +9,8 @@
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowRight,ClipboardCheck,FileText,PauseCircle,Pill,RefreshCw,ShieldCheck,Stethoscope,Syringe,Truck} from "lucide-react";
-import {Badge,Panel,StateMessage,type Tone} from "../dashboards/kit";
+import {type Tone} from "../dashboards/kit";
+import {Badge,Panel,StateMessage} from "./drawn-kit";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {stashOrder} from "../pharmacy/task-context";

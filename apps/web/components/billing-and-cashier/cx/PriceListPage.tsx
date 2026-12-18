@@ -11,7 +11,7 @@ import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow} from "../ui";
 import {PriceListPrint} from "../PriceListPrint";
-import {Actions,Amount,Badge,Btn,Chart,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,c,useToast} from "./Kit";
+import {Actions,Amount,Badge,Btn,Chart,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
@@ -53,7 +53,7 @@ export function PriceListPage(){
   const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:canConfig?undefined:w("Your job does not change prices."),
    form:{title:w("Retire this item"),ok:w("Retire"),fields:[{k:"why",label:w("Why"),type:"area"}],run:async()=>{await step(r,"retire");return "";}}};
   return <>
-   <div className={c["cx-who"]}><span className={c["cx-mark"]} aria-hidden="true"><Tags/></span><div><h2>{nm(r)}</h2><small>{str(r.charge_code)}</small></div></div>
+   <div className="cx-who"><span className="cx-mark" aria-hidden="true"><Tags/></span><div><h2>{nm(r)}</h2><small>{str(r.charge_code)}</small></div></div>
    <Amount label={w("Price")}>{price(r)}</Amount>
    <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effective_from??r.effectiveFrom)||"—"],[w("Tax"),"—"],[w("Insurers may cover"),"—"]]}/>
    {prop&&<Row><Btn kind="p" label={w("Second person: approve")} icon={<Check aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={w("You proposed it: another person approves")} onClick={()=>void step(r,"approve")}/>
@@ -68,7 +68,7 @@ export function PriceListPage(){
   </Head>
   {prices.failure&&<Note tone="urg">{prices.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
   <List label={w("Price list")} rows={rows} cols={cols} rowKey={r=>str(r.price_id)} search={r=>str(r.charge_code)+" "+nm(r)} per={12}
-   chips={["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"].map(k=>({key:k,label:w(k)}))} chipOf={()=>[]}
+   chips={["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"].map(k=>({key:k,label:w(k)}))} chipOf={()=>["Other"]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel}/>
   <Grid2 insight>
    <Chart title={w("Items by category")} sub={w("Number of items")}><HBars rows={[]} fmt={String} none={w("Not available yet: the tariff keeps no category.")}/></Chart>

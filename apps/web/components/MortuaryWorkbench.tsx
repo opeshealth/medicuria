@@ -10,6 +10,7 @@ import {showTime,useFacilityProfile} from "../lib/facility-profile";
 import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import {CATALOGUE_REGISTER,DrawnOrClassic} from "./drawn-support/register/DrawnOrClassic";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {OutsideShell} from "./app-shell/ShellControls";
 import {RefusalState} from "./app-shell/RefusalState";
@@ -269,7 +270,11 @@ function readableDate(value:string|null){
  const date=new Date(value);
  return showTime(date);
 }
-export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
+/** The drawn register of the drawing (16-blood-bank-mortuary); the working screen below stays at ?classic=1 for the steps the drawn forms cannot carry yet. */
+export function MortuaryWorkbench(props:{screenId:string;name:string;nameFr:string;primaryAction:string}){
+ return <DrawnOrClassic id={CATALOGUE_REGISTER[props.screenId]}><ClassicMortuaryWorkbench {...props}/></DrawnOrClassic>;
+}
+function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
  useFacilityProfile();

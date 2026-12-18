@@ -82,6 +82,9 @@ export function createScreensService({pool}){
      created_at,verified_by,verified_at FROM medicuria_identity.workforce_accounts WHERE facility_id=$1
      ORDER BY created_at DESC,account_id LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["expires_at","created_at","verified_at"]))),
+  /** The subject (the sign-in user_ref) of one account of this facility, or null: who a recovery code is for. */
+  accountSubject:(identity,accountId)=>S(identity,async c=>(await c.query(
+   "SELECT subject_id FROM medicuria_identity.workforce_accounts WHERE account_id=$1 AND facility_id=$2",[accountId,identity.facility])).rows[0]?.subject_id??null),
   submitAccount:(identity,b)=>S(identity,async c=>{
    const r=await c.query("SELECT medicuria_identity.submit_workforce_account($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id",
     [b.accountId,identity.cell,identity.facility,b.subjectId,b.organization,b.evidenceRef,b.contactRef,b.employmentRef,

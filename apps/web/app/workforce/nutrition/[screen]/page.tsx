@@ -1,0 +1,11 @@
+import {notFound} from "next/navigation";
+import {SupportClinicsScreen} from "../../../../components/support-clinics/SupportClinicsScreen";
+import {inGroup_18} from "../../../../components/support-clinics/routes";
+
+export const dynamic="force-dynamic";
+/** Drawing 18, nutrition group: the address segment names the screen; a record is opened with ?record=. */
+export default async function Page({params}:{params:Promise<{screen:string}>}){
+ const {screen}=await params;
+ if(!inGroup_18("/workforce/nutrition/",screen))notFound();
+ return <SupportClinicsScreen screen={screen}/>;
+}

@@ -26,15 +26,29 @@
 /* Drawn .tabs: 8px apart, 10px under them; each 35px, 0 16px, radius 6, a 1px border-strong edge, 14px medium, the icon 14px 7px before the words;
    the selected one navy, white, bold. */
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0;min-width:0}
-.tab{display:inline-flex;align-items:center;gap:7px;height:35px;min-height:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:500;line-height:normal;white-space:nowrap;cursor:pointer}
-.tab:hover{background:var(--surface-subtle)}
-.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
-.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
+.tab.tab{display:inline-flex;align-items:center;gap:7px;height:44px;min-height:0;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:500;line-height:normal;white-space:nowrap;cursor:pointer}
+.tab.tab:hover{background:var(--surface-subtle)}
+.tab.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
 .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.tabIcon{flex:0 0 auto;width:14px;height:14px}
+.tabIcon{flex:0 0 auto;width:14px;height:14px;color:var(--navy)}
+.tab[aria-selected="true"] .tabIcon{color:var(--surface)}
+/* 17 Dec (drawing mc-ui): filters are 32px pills, unselected white with navy text and icon, the selected one solid navy; screens are underlined tabs. */
+.chips{gap:6px}
+.chips .tab.tab{height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;color:var(--navy)}
+.chips .tab.tab[aria-selected="true"]{color:var(--surface)}
+.screens{gap:6px;border-bottom:2px solid var(--navy)}
+.screens .tab.tab{border-color:transparent;border-radius:8px 8px 0 0;color:var(--navy);font-weight:600}
+.screens .tab.tab[aria-selected="true"]{border-color:var(--navy);color:var(--surface);font-weight:700}
+.tab.tab[data-tone="amber"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
+.tab[data-tone="amber"] .tabIcon{color:var(--warning)}
+.tab.tab[data-tone="amber"][aria-selected="true"]{background:var(--warning);color:var(--surface)}
+.tab[data-tone="amber"][aria-selected="true"] .tabIcon{color:var(--surface)}
+.tab.tab[data-tone="red"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+.tab[data-tone="red"] .tabIcon{color:var(--surface)}
 /* Drawn list card: white, 1px border, radius 9, padding 16. Its head (.g4card): 10px between the 32px icon square (radius 8, selected-bg, 18px icon)
    and the 19px bold navy title, a 1px rule 10px under it, 12px above the list. */
-.card{display:grid;gap:0;min-width:0;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+.card{display:grid;gap:0;min-width:0;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
 .cardHead{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--border);min-width:0}
 .cardHead h2{display:flex;align-items:center;gap:10px;flex:1 1 0%;min-width:0;margin:0;font-size:19px;font-weight:700;line-height:normal;color:var(--navy)}
 .cardIcon{display:grid;place-items:center;flex:0 0 auto;width:32px;height:32px;border-radius:8px;background:var(--selected-bg);color:var(--navy)}
@@ -47,10 +61,15 @@
 /* Drawn list: the platform rows without their outer pull (the frame then needs no scroll bar), the header 34px with its icon (navy 15px, 6px
    before the word), each line 53px whatever the box model (the drawn 33px button in 8px padding; the app keeps its 32px row control). */
 .list.list{margin-block:0}
-.list th{height:34px;white-space:nowrap}
+.list th{height:34px;white-space:nowrap;color:var(--navy);font-weight:700;padding-inline:8px}
 .list td{box-sizing:border-box;height:53px}
+/* 17 Dec: every patient row carries a 1.5px sidebar-navy edge (Doctor only); a row whose stored status is urgent or critical, a thin even red one. */
+.list.list tbody tr:has(td) td{border-top:1.5px solid var(--navy);border-bottom:1.5px solid var(--navy)}
+.list.list tbody tr:has(td) td:first-child{border-left:1.5px solid var(--navy)}
+.list.list tbody tr:has(td) td:last-child{border-right:1.5px solid var(--navy)}
+.list.list tbody tr[data-state="urgent"] td,.list.list tbody tr[data-state="critical"] td,.list.list tbody tr:has([data-tone="urgent"]) td{border-color:var(--danger)}
 /* Drawn row action (.sm.p, 33px) on the 32px row scale, over the platform Open button. */
-.rowAction.rowAction.rowAction{height:var(--control-height-row);min-height:var(--control-height-row);padding:0 16px;gap:7px;font-size:13.5px}
+.rowAction.rowAction.rowAction{height:var(--control-height-row);min-height:var(--control-height-row);padding:0 16px;gap:7px;font-size:13.5px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .rowAction.rowAction.rowAction svg{width:13.5px;height:13.5px}
 .thIcon{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
 /* Drawn .pill: 32px, 0 10px, radius 6, 13.5px bold; warn amber, ok green. */
@@ -61,5 +80,5 @@
 .pill[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
 .pill[data-tone="neutral"]{background:var(--neutral-bg);color:var(--text)}
 @media(max-width:859px){.head{align-items:flex-start}.headText h1{font-size:20px}.search{width:100%}}
-@media(max-width:767px){.rowAction.rowAction.rowAction{height:auto;min-height:48px}.tab{height:auto;min-height:48px}.headAction.headAction.headAction{height:auto;min-height:48px}}
-@media(forced-colors:active){.head,.card,.stripTile,.tab{border-color:CanvasText}.tab[aria-selected="true"]{border:2px solid Highlight}}
+@media(max-width:767px){.rowAction.rowAction.rowAction{height:auto;min-height:48px}.tab,.chips .tab.tab{height:auto;min-height:48px}.headAction.headAction.headAction{height:auto;min-height:48px}}
+@media(forced-colors:active){.head,.card,.stripTile,.tab{border-color:CanvasText}.tab.tab[aria-selected="true"]{border:2px solid Highlight}}

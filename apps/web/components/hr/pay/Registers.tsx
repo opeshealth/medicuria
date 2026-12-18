@@ -1,0 +1,101 @@
+"use client";
+/**
+ * The payroll registers that no service holds yet: salary structures, allowances, overtime, advances and court deductions, part-month pay,
+ * final settlement calculation, bank file layouts and pay questions. Each list and each record page is drawn in full (columns, buttons, forms,
+ * documents) so a service can be connected without changing the screen. Nothing is shown as data and nothing is saved: every list says
+ * "Not connected" with the reason, and its forms keep Save off.
+ */
+import {Check,CircleHelp,CalendarRange,Calculator,Gift,Landmark,Layers,MessageCircleQuestion,Paperclip,Pencil,Plus,Printer,Scale,Send,AlarmClockPlus,X,Undo2,FileText} from "lucide-react";
+import Link from "next/link";
+import {useState} from "react";
+import {DwCard,DwEmpty,DwKv,DwTable} from "../dw/Dw";
+import {NcForm,type NcKind} from "./forms";
+import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
+import {payHref,type PaySlug} from "./routes";
+import type {LucideIcon} from "lucide-react";
+import type {PayKey} from "../../../lib/hr/pay-i18n";
+
+type RegKey="structures"|"allowances"|"overtime"|"advances"|"part-month"|"settlement"|"bank-layouts"|"questions";
+type Action={en:string;fr:string;icon:LucideIcon;kind?:"p"|"s";form?:NcKind;off?:PayKey};
+type Reg={slug:PaySlug;icon:LucideIcon;titleKey:"structures.title"|"allowances.title"|"overtime.title"|"advances.title"|"partMonth.title"|"settlement.title"|"bank.title"|"questions.title";
+ sub:[string,string];cols:[string,string][];create:Action[];nc:PayKey;
+ record:{en:string;fr:string;fields:[string,string][];acts:Action[];kind:"request"|"grade"|"register"|"question";extra?:"schedule"|"steps"}};
+const f=(en:string,fr:string):[string,string]=>[en,fr];
+const approveRefuse:Action[]=[{en:"Approve",fr:"Approuver",icon:Check,kind:"p",off:"nc.formOff" as const},{en:"Refuse",fr:"Refuser",icon:X,off:"nc.formOff" as const}];
+const printAct:Action={en:"Print",fr:"Imprimer",icon:Printer,off:"nc.doc" as const};
+const registerActs:Action[]=[{en:"Correct details",fr:"Corriger",icon:Pencil,form:"partCorrect"},printAct,{en:"Attach",fr:"Joindre",icon:Paperclip,form:"attach"}];
+
+const REGS:Record<RegKey,Reg>={
+ structures:{slug:"structures",icon:Layers,titleKey:"structures.title",sub:["Grades and steps. A change needs a second person.","Grades et échelons. Un changement exige une seconde personne."],
+  cols:[f("Grade","Grade"),f("Job","Emploi"),f("Base","Base"),f("Per step","Par échelon"),f("Staff","Employés")],create:[{en:"Propose a new grade",fr:"Proposer un grade",icon:Plus,kind:"p",form:"gradeNew"}],nc:"nc.grades",
+  record:{en:"Grade",fr:"Grade",kind:"grade",fields:[],extra:"steps",acts:[{en:"Propose a change",fr:"Proposer un changement",icon:Pencil,kind:"p",form:"gradeChange"}]}},
+ allowances:{slug:"allowances",icon:Gift,titleKey:"allowances.title",sub:["Types, then who receives them.","Les types, puis les bénéficiaires."],
+  cols:[f("Employee","Employé"),f("Allowance","Prime"),f("Amount","Montant"),f("State","État")],create:[{en:"New type",fr:"Nouveau type",icon:Plus,form:"typeNew"},{en:"Give an allowance",fr:"Attribuer",icon:Plus,kind:"p",form:"allowanceGive"}],nc:"nc.allowances",
+  record:{en:"Allowance",fr:"Prime",kind:"request",fields:[f("Employee","Employé"),f("State","État"),f("Asked by","Demandé par"),f("Decided by","Décidé par"),f("Allowance","Prime"),f("Monthly amount","Montant")],acts:[...approveRefuse,printAct]}},
+ overtime:{slug:"overtime",icon:AlarmClockPlus,titleKey:"overtime.title",sub:["Declared, approved by another person, then paid with the month.","Déclarées, approuvées, puis payées avec le mois."],
+  cols:[f("Employee","Employé"),f("Date","Date"),f("Hours","Heures"),f("Rate","Taux"),f("Why","Motif"),f("State","État")],create:[{en:"Add overtime",fr:"Ajouter",icon:Plus,kind:"p",form:"overtime"}],nc:"nc.overtime",
+  record:{en:"Overtime",fr:"Heures supplémentaires",kind:"request",fields:[f("Employee","Employé"),f("State","État"),f("Asked by","Demandé par"),f("Decided by","Décidé par"),f("Date","Date"),f("Hours","Heures"),f("Rate","Taux"),f("Why","Motif")],acts:[...approveRefuse,printAct]}},
+ advances:{slug:"advances",icon:Scale,titleKey:"advances.title",sub:["Repaid from pay each month until nothing is left.","Retenues chaque mois jusqu’à solde."],
+  cols:[f("Employee","Employé"),f("Kind","Type"),f("Total","Total"),f("Each month","Par mois"),f("Left","Reste"),f("State","État")],create:[{en:"New advance or deduction",fr:"Nouvelle avance ou saisie",icon:Plus,kind:"p",form:"loan"}],nc:"nc.advances",
+  record:{en:"Advance or deduction",fr:"Avance ou saisie",kind:"request",extra:"schedule",fields:[f("Employee","Employé"),f("State","État"),f("Asked by","Demandé par"),f("Decided by","Décidé par"),f("Kind","Type"),f("Total","Total"),f("Each month","Par mois"),f("Left","Reste"),f("Reference","Référence")],
+   acts:[...approveRefuse,{en:"Stop",fr:"Arrêter",icon:X,off:"nc.formOff" as const},printAct]}},
+ "part-month":{slug:"part-month",icon:CalendarRange,titleKey:"partMonth.title",sub:["For people who start or leave during a month.","Entrées et sorties en cours de mois."],
+  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables du mois"),f("State","État")],create:[{en:"Add",fr:"Ajouter",icon:Plus,kind:"p",form:"partAdd"}],nc:"nc.partMonth",
+  record:{en:"Part-month pay",fr:"Paie au prorata",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables du mois"),f("Days worked","Jours travaillés"),f("Why","Motif"),f("Pay for the days worked","Paie des jours travaillés")],
+   acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
+ settlement:{slug:"settlement",icon:Calculator,titleKey:"settlement.title",sub:["Worked out line by line from the figures entered.","Calculé ligne par ligne."],
+  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Days worked, not yet paid","Jours travaillés non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
+  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Days worked, not yet paid","Jours travaillés non payés"),f("Leave days owed","Jours de congé dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de fin de service"),f("Advances still owed","Avances restant dues"),f("To pay, before tax","À payer, avant impôt")],
+   acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
+ "bank-layouts":{slug:"bank-layouts",icon:Landmark,titleKey:"bank.title",sub:["Each bank gets its own columns and order.","Chaque banque a son format."],
+  cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter une banque",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
+  record:{en:"Bank file layout",fr:"Format de fichier bancaire",kind:"register",fields:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("Tested with the bank","Testé avec la banque")],
+   acts:[{en:"Put into use",fr:"Mettre en service",icon:Check,kind:"p",form:"putInUse"},{en:"Stop using",fr:"Retirer",icon:X,off:"nc.formOff" as const},...registerActs]}},
+ questions:{slug:"questions",icon:MessageCircleQuestion,titleKey:"questions.title",sub:["Staff ask, the payroll officer answers.","Les employés demandent, la paie répond."],
+  cols:[f("Employee","Employé"),f("Month","Mois"),f("Question","Question"),f("State","État")],create:[{en:"Ask a question",fr:"Poser une question",icon:Plus,kind:"p",form:"ask"}],nc:"nc.questions",
+  record:{en:"Question",fr:"Question",kind:"question",fields:[],acts:[{en:"Answer",fr:"Répondre",icon:Send,kind:"p",form:"answer"}]}},
+};
+
+/** A register list with no service behind it: the drawn head, tools and columns, the reason, and a link to the record layout. */
+export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactNode}){
+ const {t,l}=usePay();
+ const r=REGS[reg];
+ const [form,setForm]=useState<NcKind|null>(null);
+ const cols=[...r.cols.map(c=>l(c[0],c[1])),""];
+ return <>
+  <PayHead title={t(r.titleKey)} sub={l(r.sub[0],r.sub[1])} icon={r.icon} acts={<>{r.create.map(a=>
+   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={M24.payrollPrepare} onClick={a.form?()=>setForm(a.form!):undefined}/>)}
+   {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} reason={t("nc.doc")}/>}</>}/>
+  {reg==="allowances"&&<DwCard title={l("Allowance types","Types")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Allowance types","Types")} keys={[]} cols={[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable")]} rows={[]}/></DwCard>}
+  {reg==="overtime"&&<DwCard title={l("Rates (sample)","Taux (exemple)")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Rates","Taux")} keys={[]} cols={[l("When","Quand"),l("Extra","Majoration")]} rows={[]}/></DwCard>}
+  {children}
+  <PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>
+  <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
+  {form&&<NcForm kind={form} onClose={()=>setForm(null)}/>}
+ </>;
+}
+
+/** The record page of a register, drawn with empty values. */
+export function NcRecord({reg,id}:{reg:RegKey;id:string}){
+ const {t,l}=usePay();
+ const r=REGS[reg];
+ const [form,setForm]=useState<NcKind|null>(null);
+ const rec=r.record;
+ const title=id==="layout"?l(rec.en,rec.fr):`${l(rec.en,rec.fr)} ${id}`;
+ return <>
+  <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={id==="layout"?"—":id}/>
+  <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.map(a=>
+   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off?t(a.off):undefined} onClick={a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
+  <NotConnected reason={t(r.nc)}/>
+  {rec.kind==="question"?<><DwCard title={l("Question","Question")}><DwEmpty>—</DwEmpty></DwCard><DwCard title={l("Answer","Réponse")}><DwEmpty>{l("Not answered yet.","Pas encore de réponse.")}</DwEmpty></DwCard></>
+   :rec.kind==="grade"?<>
+    <DwCard title={l("Steps","Échelons")}><DwKv rows={[[l("Step","Échelon"),"—"],[l("Monthly base","Base mensuelle"),"—"]]}/></DwCard>
+    <DwCard title={l("Staff on this grade","Employés de ce grade")}><DwEmpty>—</DwEmpty></DwCard></>
+   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={rec.fields.map(([en,fr])=>[l(en,fr),"—"] as [string,string])}/></DwCard>}
+  {rec.extra==="schedule"&&<DwCard title={l("Repayment schedule","Échéancier")}><DwKv rows={[[l("Month","Mois"),"—"],[l("Taken","Retenu"),"—"],[l("Left","Reste"),"—"]]}/></DwCard>}
+  {rec.kind==="register"&&<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>}
+  <DwCard title={rec.kind==="register"?l("History (added to, never edited)","Historique (ajouts seulement)"):l("History","Historique")}><DwEmpty>{l("Nothing recorded.","Rien d’enregistré.")}</DwEmpty></DwCard>
+  {form&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
+ </>;
+}
+export const NC_REGISTERS:RegKey[]=["structures","allowances","overtime","advances","part-month","settlement","bank-layouts","questions"];

@@ -20,7 +20,8 @@ import {
  measurementName,medicationEntries,mergeEntries,nursingEntries,observationEntries,OBSERVATION_CODES,patientUnits,periodWindow,statusTone,tasksNeedingDetail,transfusionEntries
 } from "../../lib/care-chart/care-chart.mjs";
 import {CARE_CHART_TEXT} from "../../lib/care-chart/care-chart-text.mjs";
-import {Badge,Button,Field,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type StateProps} from "../dashboards/kit";
+import {Field,TabPanel,type Column,type StateProps} from "../dashboards/kit";
+import {Badge,DrawnFrame,DrawnHead,Panel,StateMessage,WorklistTable} from "../record-detail/drawn-kit";
 import type {EncounterRow} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {setEncounterContext,isEncounterNavigation} from "../encounters/encounter-context";
@@ -206,7 +207,7 @@ export default function PatientCareChart(){
   return <li key={key} data-source={key} data-source-phase={s.phase}>
    <span className={styles.sourceName}><Icon className="icon-md" aria-hidden="true"/>{t.sources[key]}</span>
    <Badge tone={tone}>{message}</Badge>
-   {(s.phase==="unavailable"||s.partial)&&<Button variant="quiet" icon={RefreshCw} onClick={()=>setReload(n=>n+1)}>{t.retry}</Button>}
+   {(s.phase==="unavailable"||s.partial)&&<button type="button" className="nt-b" onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>}
   </li>;
  };
 
@@ -249,14 +250,10 @@ export default function PatientCareChart(){
  const visitIsAdmission=!!current&&(current.stage==="ACTIVE"||current.stage==="DISCHARGE_PLANNED");
  const kindTabs=[{key:"all" as const,label:t.allKinds,count:all.length},...(KINDS as readonly Kind[]).filter(k=>k!=="other").map(k=>({key:k as Kind,label:t.kinds[k as Kind],count:counts[k as Kind]}))];
 
- return <section className={styles.root} lang={lang} data-care-chart>
-  <header className={styles.head}>
-   <div><h1>{t.title}</h1><p className="form-note">{t.intro}</p></div>
-   {uuid.test(patient)&&<div className={styles.actions}>
-    <Button icon={RefreshCw} busy={loading} onClick={()=>setReload(n=>n+1)}>{t.refresh}</Button>
-    <Button icon={Printer} onClick={()=>window.print()}>{t.print}</Button>
-   </div>}
-  </header>
+ return <DrawnFrame drawing={2} variant="nt"><section className={styles.root} lang={lang} data-care-chart>
+  <DrawnHead icon={ClipboardCheck} title={t.title} lead={t.intro} actions={uuid.test(patient)?<>
+    <button type="button" className="nt-b" disabled={loading} onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
+    <button type="button" className="nt-b" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button></>:undefined}/>
   {seeded&&<PatientContextBar idPrefix="cc" lang={lang as Lang} patient={patient} encounter={current?.encounterId??""} visitRequired={false} onChange={changePatient}/>}
   {uuid.test(patient)&&<>
    <div className={styles.controls}>
@@ -277,7 +274,7 @@ export default function PatientCareChart(){
     </ul>
    </Panel>
    <Panel title={t.timeline} icon={ClipboardCheck}>
-    <TabList idPrefix="cc-kind" label={t.kindFilter} tabs={kindTabs} active={kind} onChange={k=>setKind(k)} className={styles.noPrint}/>
+    <div className={"nt-tabs "+styles.noPrint} role="group" aria-label={t.kindFilter}>{kindTabs.map(k=><button key={k.key} id={"cc-kind-tab-"+k.key} type="button" className={"nt-chip"+(kind===k.key?" on":"")} aria-pressed={kind===k.key} onClick={()=>setKind(k.key)}>{k.label} <b>{k.count}</b></button>)}</div>
     <TabPanel idPrefix="cc-kind" tabKey={kind} active>
      {loading&&!all.length?<StateMessage kind="loading" message={t.loading}/>
       :!shown.length?<StateMessage kind="empty" message={all.length?t.timelineNoMatch:t.timelineEmpty}/>
@@ -295,5 +292,5 @@ export default function PatientCareChart(){
     <WorklistTable caption={t.vitals} columns={valueColumns} rows={sortedValues} rowKey={v=>v.id} clinical state={obsState}/>
    </Panel>
   </>}
- </section>;
+ </section></DrawnFrame>;
 }

@@ -28,6 +28,8 @@ const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
 const m37Preferences=/^connectors\/M37\/preferences$/;
+// Per-person per-type notification toggles (V519): the signed-in person's own rows only; the service takes the actor from the token.
+const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 const m37Settings=/^connectors\/M37\/(?:settings|allocation|limits)$/;
@@ -211,6 +213,10 @@ extraGet.push(m29ProfileDisplay);
 const m29Areas=/^M29\/hospital-areas$/;
 extraGet.push(m29Areas,/^M29\/hospital-areas\/settings$/);
 extraPost.push(m29Areas);
+// M29 emergency status (read by any signed-in member; declare/stand down by POST) and the mass-casualty board (list by incident, record, commands).
+extraGet.push(/^M29\/emergency-status$/,/^M29\/emergency-status\/history$/,/^M29\/casualties$/);
+extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$"));
+extraQuery.push({test:p=>p==="M29/casualties",keys:["incident"]});
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
@@ -278,8 +284,8 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 }});
 // ===== proxy slot M14 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
- if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
+ if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
  return listing.test(path)||transitions.test(path)||m23PolicyWrites.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 // Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).

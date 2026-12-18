@@ -1,0 +1,223 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the doctor drawing (2-doctor.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn doctor items that have no service today. The screens (ConsultationRecord.tsx, PatientRecord.tsx and the
+    drawn doctor pages) show the drawn layout with a "Not connected: <reason>" line and never fake data. A backend model builds each path below
+    (contract first, then handler, migration with row-level security, runtime-authority grants, tests). Permission names are proposals; reuse an
+    existing one where it fits. Every state change writes its audit record in the same transaction; commands are idempotent by commandId.
+    Last checked against the live contracts on 18 December 2026 (M04-M06 restricted 1.x, M08, M11, M12, M16).
+    Source of steps and actors: the encounter audit chain (ClinicalCaseCore.Event carries revision, action, actor, commandId, at). Its read
+    (GET .../encounters/{encounterId}/audit) now returns "actor" on each row (LongitudinalAuthenticatedGateway.AuditRow, local change, not yet
+    in the contract file medicuria-m040506-restricted-v1.json: add the property there). The other steps live in other modules; the new read
+    below composes them ONLY through each module's api package or its outbox events, never through its tables.
+servers:
+  - url: /api/v1/clinical
+paths:
+  /patients/{patientId}/encounters/{encounterId}/consultation-record:
+    get:
+      operationId: readConsultationRecord
+      summary: Every step of one consultation with who did it and when (drawn Consultation detail, "Who did each step")
+      description: >-
+        Read only. Steps, in time order: ARRIVAL, TRIAGE (signer), CONSULT_STARTED (clinician), VITALS_RECORDED (nurse), LAB_REQUESTED (requester),
+        SPECIMEN_COLLECTED (sampler), LAB_RESULT_ENTERED (performer), LAB_RESULT_VERIFIED (verifier), IMAGING_REQUESTED, IMAGING_PERFORMED,
+        IMAGING_REPORT_VERIFIED, RESULT_ACKNOWLEDGED (the doctor who opened or acknowledged the result), PRESCRIBED (prescriber),
+        DISPENSED (dispenser and recipient), NOTE_WRITTEN (author), NOTE_SIGNED (signer, with registration number), DISCHARGED / ADMITTED.
+        Every actor and time is taken from the owning module's audit or event; a step the owner cannot prove is omitted, never filled in.
+        Also returns the issued record (if any) so the page can show the check code and the verification link.
+      x-module: M05
+      x-permission: encounter.audit.read
+      x-audit-event: CONSULTATION_RECORD_READ (read audit, no payload)
+      x-screens: [Consultation detail, Patient record > Consultations, Print summary]
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: The steps and the issued record, content: {application/json: {schema: {$ref: "#/components/schemas/ConsultationRecord"}}}}
+        "403": {description: Permission denied}
+        "404": {description: Visit not found in the caller's facility}
+    post:
+      operationId: issueConsultationRecord
+      summary: Issue the signed consultation record with its check code (drawn "Preview and print", letterhead, seal, reference, signature, QR)
+      description: >-
+        Allowed only once the visit's note is signed. Append-only: one issued record per visit; a later amendment is a new issue that supersedes
+        (the earlier stays and verifies as SUPERSEDED). The server builds the canonical content from the steps above, stores its SHA-256 digest and a
+        check code of at least 80 random bits (for example CNS-XXXX-XXXX-XXXX-XXXX, Crockford base32), and returns the public verification URL.
+      x-module: M05
+      x-permission: encounter.note.sign
+      x-audit-event: CONSULTATION_RECORD_ISSUED (also an outbox event consultation_record.issued)
+      x-table: consultation_records (tenant, facility, record_id, patient_id, encounter_id, check_code unique, content_digest, issued_by, issued_at, supersedes; append-only, FORCE row-level security)
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId]
+              properties:
+                commandId: {type: string, format: uuid}
+      responses:
+        "201": {description: Issued, content: {application/json: {schema: {$ref: "#/components/schemas/IssuedConsultationRecord"}}}}
+        "200": {description: Replay of the same commandId}
+        "409": {description: Visit note not signed (note_not_signed) or command id reused}
+        "403": {description: Permission denied}
+  /public/verify/consultation-record/{checkCode}:
+    get:
+      operationId: verifyConsultationRecord
+      summary: Public verification of a printed consultation record (the QR code and the "Verification link" line)
+      description: >-
+        No sign-in. Returns only: VALID, SUPERSEDED or UNKNOWN; the hospital name; the issue date; the signer's name and registration number; the first
+        12 characters of the content digest; the record number, sex and age band of the patient (no name). Constant-size answer for an unknown code,
+        rate limited per address, never reveals clinical content. SECURITY DEFINER function with a pinned search_path (the V453 pattern).
+      x-module: M05
+      x-permission: none (public, rate limited)
+      x-audit-event: CONSULTATION_RECORD_VERIFIED (counted, no caller identity)
+      x-screens: [Public verification page /verify/consultation/{checkCode}]
+      security: []
+      parameters:
+        - {name: checkCode, in: path, required: true, schema: {type: string, pattern: "^CNS-[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$"}}
+      responses:
+        "200": {description: Verification result, content: {application/json: {schema: {$ref: "#/components/schemas/ConsultationVerification"}}}}
+        "429": {description: Too many checks from this address}
+  /patients/{patientId}/bills:
+    get:
+      operationId: listPatientBillsForClinician
+      summary: Patient record > Bills & payments (charges, paid, to pay, insurance) for the doctor's role
+      description: Read only, no payment actions. Hidden unless the role holds billing.patient_summary.read; totals only, no card or cashier detail.
+      x-module: M19
+      x-permission: billing.patient_summary.read
+      x-audit-event: PATIENT_BILLS_READ
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Bills, content: {application/json: {schema: {$ref: "#/components/schemas/PatientBills"}}}}
+        "403": {description: Permission denied}
+  /patients/{patientId}/documents:
+    get:
+      operationId: listPatientDocuments
+      summary: Patient record > Documents & referrals (documents issued to the patient: certificates, letters, discharge summaries)
+      x-module: M31
+      x-permission: document.read
+      x-audit-event: PATIENT_DOCUMENTS_READ
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Documents (number, kind, issued at, issued by, state), content: {application/json: {schema: {type: object}}}}
+  /patients/{patientId}/encounters/{encounterId}/triage:
+    get:
+      operationId: readEncounterTriage
+      summary: Patient record > Triage (the questions asked at triage and the answers, with who triaged and when) by visit
+      description: Today triage is read per queue entry or case. Return the answers, acuity, signer and time for the triage of this visit.
+      x-module: M03
+      x-permission: triage.read
+      x-audit-event: TRIAGE_READ
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Triage of the visit, content: {application/json: {schema: {type: object}}}}
+  /patients/{patientId}/encounters/{encounterId}/results/{resultId}/acknowledgements:
+    post:
+      operationId: acknowledgeResultSeen
+      summary: "Results seen by the doctor" (the doctor opened and accepted a verified result)
+      description: Append-only; one row per doctor per result; critical results already have their own acknowledgement (M11/M12).
+      x-module: M11/M12
+      x-permission: result.acknowledge
+      x-audit-event: RESULT_ACKNOWLEDGED
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: resultId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId], properties: {commandId: {type: string, format: uuid}}}}}
+      responses:
+        "201": {description: Recorded}
+        "200": {description: Replay}
+  /reports/doctor:
+    get:
+      operationId: readDoctorReport
+      summary: My reports (Report, Figures, Documents) for one period and one report type, all figures and lists from the same records
+      description: >-
+        Types: consolidated, general, consultations, prescriptions, laboratory, imaging, blood, inpatients, referrals-and-follow-ups, safety, documents.
+        Written for the Medical Director: summary sentences, matters needing action with owner and time, figures each with how it is counted, cases
+        (patients by record number, sex and age only), limits. Deadlines such as "At once" and "Before end of shift" and the countersigning role are
+        hospital settings (register in registers/facility-settings.d), not constants.
+      x-module: M28
+      x-permission: report.doctor.read
+      x-audit-event: DOCTOR_REPORT_READ
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: type, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: The report, content: {application/json: {schema: {type: object}}}}
+  /patients/{patientId}/encounters/{encounterId}/observations:
+    get:
+      operationId: readObservationsWithRecorder
+      summary: Existing vitals read, extended (additive) with recordedBy and recordedAt on every observation row (drawn "Vital signs recorded by")
+      x-module: M06
+      x-permission: observation.read
+      x-audit-event: OBSERVATIONS_READ
+      parameters:
+        - {name: patientId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Observations (add recordedBy uuid, recordedAt date-time)}
+components:
+  schemas:
+    Step:
+      type: object
+      required: [step, at, actorId]
+      properties:
+        step: {type: string, enum: [ARRIVAL, TRIAGE, CONSULT_STARTED, VITALS_RECORDED, LAB_REQUESTED, SPECIMEN_COLLECTED, LAB_RESULT_ENTERED, LAB_RESULT_VERIFIED, IMAGING_REQUESTED, IMAGING_PERFORMED, IMAGING_REPORT_VERIFIED, RESULT_ACKNOWLEDGED, PRESCRIBED, DISPENSED, NOTE_WRITTEN, NOTE_SIGNED, ADMITTED, DISCHARGED]}
+        at: {type: string, format: date-time}
+        actorId: {type: string, format: uuid}
+        actorDisplayName: {type: string}
+        registrationNumber: {type: [string, "null"], description: Set by the hospital on the practitioner record; null when none}
+        subject: {type: string, description: "Order, test, study or medicine the step belongs to (a name, no PHI beyond the visit)"}
+        recipient: {type: [string, "null"], description: "DISPENSED only: who received the medicine (name or relationship)"}
+        source: {type: string, description: "Owning module: M03, M05, M06, M08, M11, M12, M13"}
+    IssuedConsultationRecord:
+      type: object
+      required: [recordId, checkCode, verifyUrl, contentDigest, issuedBy, issuedAt, state]
+      properties:
+        recordId: {type: string, format: uuid}
+        checkCode: {type: string}
+        verifyUrl: {type: string, description: "Absolute URL of the public verification page, built from the hospital's public host setting"}
+        contentDigest: {type: string, pattern: "^[0-9a-f]{64}$"}
+        issuedBy: {type: string, format: uuid}
+        issuedAt: {type: string, format: date-time}
+        state: {type: string, enum: [VALID, SUPERSEDED]}
+    ConsultationRecord:
+      type: object
+      required: [steps]
+      properties:
+        steps: {type: array, items: {$ref: "#/components/schemas/Step"}}
+        issued: {oneOf: [{$ref: "#/components/schemas/IssuedConsultationRecord"}, {type: "null"}]}
+    ConsultationVerification:
+      type: object
+      required: [result]
+      properties:
+        result: {type: string, enum: [VALID, SUPERSEDED, UNKNOWN]}
+        hospital: {type: string}
+        issuedOn: {type: string, format: date}
+        signedBy: {type: string}
+        registrationNumber: {type: [string, "null"]}
+        digestPrefix: {type: string, minLength: 12, maxLength: 12}
+        recordNumber: {type: string}
+        sex: {type: string, enum: [male, female]}
+        ageBand: {type: string}
+    PatientBills:
+      type: object
+      properties:
+        lines: {type: array, items: {type: object}}
+        totalCharges: {type: string}
+        paid: {type: string}
+        toPay: {type: string}
+        insurance: {type: string}

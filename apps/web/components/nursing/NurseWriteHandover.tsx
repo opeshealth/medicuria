@@ -11,7 +11,8 @@
  * SBAR parts and needs each one, so Background and Assessment are required too (CONFLICTS in FILES.md); the drawn condition, to-do list,
  * waiting-for, shift and general message are written into "What to do" under their own words (lib/nursing/carry-out handoverBody).
  * Patients: the beds of the chosen ward (M04 bed board). Pre-fill: the latest handover this nurse received for the patient (my-handovers).
- * "Save draft" is the drawing's own: the draft stays on this screen until it is sent. One command id per patient and intent, kept until
+ * "Save draft" is the drawing's own: the draft stays on this screen until it is sent (kept in this tab's memory, restored when the page is
+ * opened again, dropped on send or Cancel; nothing is stored or sent). One command id per patient and intent, kept until
  * answered: a retry after a lost answer is a replay, and a patient already sent is not sent again.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -25,7 +26,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {drawnStyles} from "./NursePage";
+import {kit} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -63,6 +65,10 @@ export const WRITE_HANDOVER_TEXT={
 } as const;
 
 type Note={patientId:string;encounterId:string;bed:string;include:boolean;lv:Level;s:string;b:string;a:string;r:string;td:string;pd:string};
+type Draft={ward:string;shift:number;to:string;general:string;notes:Record<string,Note>};
+/** The drawn "Save draft": the unfinished form is kept in this tab's memory only (never written to storage, never sent) and comes back
+ *  when the nurse opens Write handover again; sending it, or Cancel, drops it. */
+let kept:Draft|null=null;
 
 export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(message:string)=>void}){
  useFacilityProfile();
@@ -70,10 +76,10 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current,sent=useRef(new Set<string>());
  const [wards,setWards]=useState<{rows:{wardId:string;name:string}[]|null;failed:boolean}>({rows:null,failed:false});
- const [ward,setWard]=useState(""),[shift,setShift]=useState(0),[to,setTo]=useState(""),[general,setGeneral]=useState("");
+ const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(kept?.shift??0),[to,setTo]=useState(kept?.to??""),[general,setGeneral]=useState(kept?.general??"");
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
+ useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
   void fetch("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
    const b=r.ok?await r.json() as {wards?:unknown}:null;
    setWards(b&&Array.isArray(b.wards)?{failed:false,rows:rows(b.wards).filter(w=>isId(w.wardId)).map(w=>({wardId:str(w.wardId).toLowerCase(),name:str(w.name)||str(w.ward)}))}:{rows:null,failed:true});
@@ -86,13 +92,17 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   return()=>{live=false;};},[ward]);
  // One card per patient of the ward, pre-filled from the newest handover this nurse received for that patient.
  useEffect(()=>{if(!beds.rows)return;const latest=(pid:string)=>[...received].filter(h=>str(h.patientId).toLowerCase()===pid).sort((x,y)=>str(y.submittedAt).localeCompare(str(x.submittedAt)))[0];
-  setNotes(beds.rows.map(b=>{const h=latest(b.patientId);return {patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"Stable",
-   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};}));},[beds.rows,received]);
+  const saved:Record<string,Note>=kept&&kept.ward===ward?kept.notes:{};
+  setNotes(beds.rows.map(b=>{const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"Stable",
+   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};
+   const d=saved[b.patientId];return d?{...d,encounterId:b.encounterId,bed:b.bed}:base;}));},[beds.rows,received]);
  useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
  const who=usePatientIdentities(notes.map(n=>n.patientId));
  const people=useMemo(()=>staff.entries.filter(e=>e.userRef),[staff.entries]);
  const setNote=(i:number,k:keyof Note,v:string|boolean)=>{setBad("");setNotes(ns=>ns.map((n,j)=>j===i?{...n,[k]:v}:n));};
  const name=(pid:string)=>who[pid]?.name??(who[pid]?.loading?"…":t.someone);
+ const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};setToast(t.draftKept);};
+ const cancel=()=>{kept=null;onClose("");};
  async function send(){
   if(busy)return;
   if(!isId(to)){setBad("hoto");setToast(t.eTo);document.getElementById("hoto")?.focus();return;}
@@ -111,17 +121,18 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
     if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+refusal(r.error,L,serverMessage));return;}
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }
+   kept=null;
    onClose(t.sentAll.replace("{n}",staff.find(to)?.displayName??t.someone));
   }finally{setBusy(false);}
  }
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
   return <label className={c.hoArea} htmlFor={id}>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
  const wardWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
   <div className={c.hoBar}>
    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.back}</button>
    <h1>{t.title}</h1>
-   <button type="button" className={"button-secondary "+s.btn} onClick={()=>setToast(t.draftKept)} data-nurse-handover-draft=""><Save aria-hidden="true"/>{t.draft}</button>
+   <button type="button" className={"button-secondary "+s.btn} onClick={saveDraft} data-nurse-handover-draft=""><Save aria-hidden="true"/>{t.draft}</button>
   </div>
   <form className={c.hoGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
    <section className={c.hoCard} aria-labelledby="ho-shift-title">
@@ -159,10 +170,10 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
    <small className={c.hoNote}>{t.note}</small>
    <div className={c.acts}>
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-handover-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button>
-    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
+    <button type="button" className={"button-secondary "+s.btn} onClick={cancel} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
    </div>
   </form>
   <p className={s.toast} role="status" aria-live="polite" data-nurse-handover-toast="">{toast}</p>
- </div>;
+ </Dw3Page>;
 }
 export default NurseWriteHandover;

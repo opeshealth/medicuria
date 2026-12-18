@@ -9,7 +9,7 @@ import catalog from "../../app/ui/printables/catalog-blo.json";
 import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
 import type {LabResult,TxEvent,Unit} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
-import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
+import {usePreview} from "../drawn-support/DualPreview";
 
 const L={
  en:{identity:"Identity",testing:"Testing",approval:"Approval",stock:"Unit",issue:"Issue",closure:"Handover",reaction:"Reaction",response:"Response",review:"Review",
@@ -61,17 +61,16 @@ export function reactionSections(lang:SlipLang,unit:Unit,events:TxEvent[],n:Name
    [t.note,rv?.note],[t.reviewedBy,rv?n.staff(rv.actorId):null],[t.reviewedAt,time(rv?.recordedAt)]]},
  ];
 }
-/** Prints one sheet in a hidden frame and removes the frame afterwards. */
+/**
+ * Opens one sheet in the drawn two-view preview (17 December 2026): Print preview first (the paper, unchanged), then On screen. Printing is done
+ * from the preview, in its frame, so the workspace around it is never printed. Render node once in the screen.
+ */
 export function useBloodSlip(lang:SlipLang){
  const head=usePrintLetterhead(lang);
- return useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
-  const html=slipHtml({kind,lang,title:title(kind,lang),hospital:head,sections,printedAt:showTime(new Date().toISOString()),warning});
-  const frame=document.createElement("iframe");
-  frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
-  Object.assign(frame.style,{position:"fixed",width:"0",height:"0",border:"0",right:"0",bottom:"0"});
-  frame.setAttribute("sandbox",PRINT_FRAME_SANDBOX);
-  frame.srcdoc=html;
-  frame.onload=()=>{const w=frame.contentWindow;if(!w)return;w.addEventListener("afterprint",()=>frame.remove(),{once:true});w.focus();w.print();setTimeout(()=>frame.remove(),60000);};
-  document.body.appendChild(frame);
- },[head,lang]);
+ const {open,node}=usePreview(lang);
+ const slip=useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
+  const heading=title(kind,lang);
+  open({title:heading,sections,warning,html:slipHtml({kind,lang,title:heading,hospital:head,sections,printedAt:showTime(new Date().toISOString()),warning})});
+ },[head,lang,open]);
+ return {slip,node};
 }

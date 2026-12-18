@@ -17,13 +17,17 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class FacilityProfileService {
  public record Values(String hospitalName,String defaultCurrency,String defaultLanguage,String dateFormat,String timeFormat,
   String address,String phone,String email,String logoMediaType,String logoBase64,
-  String city,String sealMediaType,String sealBase64){}
+  String city,String sealMediaType,String sealBase64,String taxNumber,String authorisationNumber){
+  public Values(String hospitalName,String defaultCurrency,String defaultLanguage,String dateFormat,String timeFormat,
+   String address,String phone,String email,String logoMediaType,String logoBase64,
+   String city,String sealMediaType,String sealBase64){this(hospitalName,defaultCurrency,defaultLanguage,dateFormat,timeFormat,address,phone,email,logoMediaType,logoBase64,city,sealMediaType,sealBase64,null,null);}
+ }
  /** version 0 and configured=false until an administrator saves the first version; name and currency are then null, never guessed. */
  public record Profile(boolean configured,long version,Values values,String changedBy,String changedAt){}
  public record Change(long version,List<String> changedFields,String reason,String changedBy,String changedAt){}
  public record ChangeRequest(Long expectedVersion,UUID commandId,String reason,Values values){}
 
- static final Values DEFAULTS=new Values(null,null,"en","DD/MM/YYYY","24H",null,null,null,null,null,null,null,null);
+ static final Values DEFAULTS=new Values(null,null,"en","DD/MM/YYYY","24H",null,null,null,null,null,null,null,null,null,null);
  static final int MAX_LOGO_BASE64=24000;
  /** A seal of the hospital's own: PNG only (it must be able to carry a transparent background), 64 KB at most. */
  static final int MAX_SEAL_BASE64=88000;
@@ -66,16 +70,16 @@ public final class FacilityProfileService {
     return before;
    }
    if(before.version()!=request.expectedVersion())throw new WorkflowViolation("stale_version");
-   List<String> changed=changedFields(before.configured()?before.values():new Values(null,null,null,null,null,null,null,null,null,null,null,null,null),next);
+   List<String> changed=changedFields(before.configured()?before.values():new Values(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null),next);
    if(changed.isEmpty())throw new WorkflowViolation("facility_profile_unchanged");
    // the audit row is written by a trigger in this transaction
    jdbc.update(c->{
     var s=c.prepareStatement("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,"+
-     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,city,seal_media_type,seal_base64,"+
-     "change_reason,command_id,request_digest,changed_by,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,city,seal_media_type,seal_base64,tax_number,authorisation_number,"+
+     "change_reason,command_id,request_digest,changed_by,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     Object[] v={actor.cell(),actor.facility(),before.version()+1,next.hospitalName(),next.defaultCurrency(),next.defaultLanguage(),next.dateFormat(),
      next.timeFormat(),next.address(),next.phone(),next.email(),next.logoMediaType(),next.logoBase64(),
-     next.city(),next.sealMediaType(),next.sealBase64(),reason,request.commandId(),digest,actor.actor()};
+     next.city(),next.sealMediaType(),next.sealBase64(),next.taxNumber(),next.authorisationNumber(),reason,request.commandId(),digest,actor.actor()};
     for(int i=0;i<v.length;i++)s.setObject(i+1,v[i]);
     s.setArray(v.length+1,c.createArrayOf("text",changed.toArray()));
     return s;
@@ -92,7 +96,7 @@ public final class FacilityProfileService {
  private static Profile row(ResultSet rs)throws SQLException{
   return new Profile(true,rs.getLong("version"),new Values(rs.getString("hospital_name"),rs.getString("default_currency"),rs.getString("default_language"),
    rs.getString("date_format"),rs.getString("time_format"),rs.getString("address"),rs.getString("phone"),rs.getString("email"),
-   rs.getString("logo_media_type"),rs.getString("logo_base64"),rs.getString("city"),rs.getString("seal_media_type"),rs.getString("seal_base64")),
+   rs.getString("logo_media_type"),rs.getString("logo_base64"),rs.getString("city"),rs.getString("seal_media_type"),rs.getString("seal_base64"),rs.getString("tax_number"),rs.getString("authorisation_number")),
    rs.getString("changed_by"),rs.getTimestamp("changed_at").toInstant().toString());
  }
  static List<String> changedFields(Values was,Values now){
@@ -101,7 +105,7 @@ public final class FacilityProfileService {
    {"defaultLanguage",was.defaultLanguage(),now.defaultLanguage()},{"dateFormat",was.dateFormat(),now.dateFormat()},{"timeFormat",was.timeFormat(),now.timeFormat()},
    {"address",was.address(),now.address()},{"phone",was.phone(),now.phone()},{"email",was.email(),now.email()},
    {"logo",was.logoMediaType()+"|"+was.logoBase64(),now.logoMediaType()+"|"+now.logoBase64()},{"city",was.city(),now.city()},
-   {"seal",was.sealMediaType()+"|"+was.sealBase64(),now.sealMediaType()+"|"+now.sealBase64()}};
+   {"seal",was.sealMediaType()+"|"+was.sealBase64(),now.sealMediaType()+"|"+now.sealBase64()},{"taxNumber",was.taxNumber(),now.taxNumber()},{"authorisationNumber",was.authorisationNumber(),now.authorisationNumber()}};
   for(Object[] p:pairs)if(!Objects.equals(p[1],p[2]))out.add((String)p[0]);
   return out;
  }
@@ -143,6 +147,6 @@ public final class FacilityProfileService {
   }
   return new Values(text(v.hospitalName(),2,160,true),currency,v.defaultLanguage(),v.dateFormat(),v.timeFormat(),text(v.address(),3,400,false),
    matching(v.phone(),40,"[+0-9][0-9 ().-]{4,39}"),matching(v.email(),160,"[^@\\s]+@[^@\\s]+[.][^@\\s]+"),media,logo,
-   text(v.city(),2,60,false),sealMedia,seal);
+   text(v.city(),2,60,false),sealMedia,seal,text(v.taxNumber(),1,120,false),text(v.authorisationNumber(),1,120,false));
  }
 }

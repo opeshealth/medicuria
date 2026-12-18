@@ -6,10 +6,10 @@
  */
 import type {Lang} from "./lab-text";
 
-export type LabPage="results"|"patients"|"catalog"|"qc"|"equipment"|"reagents"|"reports"|"team"|"settings"|"stock";
+export type LabPage="results"|"analyser"|"sendout"|"patients"|"catalog"|"qc"|"equipment"|"reagents"|"reports"|"team"|"settings"|"stock";
 /** Plain-word staff addresses under the laboratory work area (M11), so the drawn sidebar offers them to every laboratory job. */
 export const LAB_PAGE_ROUTES:Record<LabPage,string>={
- results:"/workforce/laboratory/results",patients:"/workforce/laboratory/patients",
+ results:"/workforce/laboratory/results",analyser:"/workforce/laboratory/analyser-results",sendout:"/workforce/laboratory/sent-out-tests",patients:"/workforce/laboratory/patients",
  catalog:"/workforce/laboratory/test-catalog",qc:"/workforce/laboratory/quality-control",equipment:"/workforce/laboratory/equipment",
  reagents:"/workforce/laboratory/reagents-and-inventory",reports:"/workforce/laboratory/reports",team:"/workforce/laboratory/team-and-tasks",
  settings:"/workforce/laboratory/settings",stock:"/workforce/laboratory/stock-requests",
@@ -18,8 +18,8 @@ export const LAB_PAGE_ROUTES:Record<LabPage,string>={
 export const LAB_CONFIG_ROUTE="/workforce/laboratory/laboratory-orders?view=settings";
 
 const en={
- title:{results:"Results",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
- sub:{results:"Validate, release, call critical values and correct a report.",patients:"Find a patient to see their requests, samples and results.",
+ title:{results:"Results",analyser:"Analyser results",sendout:"Sent out tests",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
+ sub:{results:"Validate, release, call critical values and correct a report.",analyser:"Results sent by the machines. Check each one before it enters the patient record.",sendout:"Tests the laboratory sends to outside laboratories, and the results that come back.",patients:"Find a patient to see their requests, samples and results.",
   catalog:"Tests the laboratory offers, the sample needed, price and expected time.",
   qc:"Run the daily controls before patient samples; a failed control stops that analyzer.",
   equipment:"State of each machine, faults and planned maintenance.",
@@ -40,7 +40,8 @@ const en={
  ownProposal:"Another person must approve your own proposal",approve:"Approve",reject:"Reject",rejectNote:"Reason for rejecting",needNote:"Give the reason for rejecting.",
  approveConfirm:"Approve this change? It applies to the laboratory at once.",rejectConfirm:"Reject this proposal?",
  noTests:"No test is set up yet.",noRows:"Nothing here.",noMatch:"No test matches.",
- details:"Test details",version:"Version",howToCollect:"How to collect",history:"History",proposeRange:"Propose new range",proposeRetire:"Propose to retire",close:"Close",
+ details:"Test details",version:"Version",howToCollect:"How to collect",history:"History",container:"Container",volume:"Volume",allSections:"All sections",priceFromBilling:"The price comes from billing. No billing read is open to the laboratory role yet, so no price is shown.",hours:"h",min:"min",
+  pfSection:"Section code",pfReadyIn:"Ready in (minutes)",pfContainer:"Container",pfVolume:"Volume (mL)",pfCollect:"How to collect",proposeRange:"Propose new range",proposeRetire:"Propose to retire",close:"Close",
  // Drawn blocks with no source yet: the drawn place stays and says so in one quiet line.
  qcTiles:["Controls run today","Due now","Failed today","Warnings this week"],
  qcEmpty:"Not available yet: quality control runs are not recorded in the laboratory service.",
@@ -91,10 +92,33 @@ const en={
  setStat:"STAT turnaround target",setStatHint:"Minutes; a STAT sample older than this is late",setMinutes:"minutes",setQcStopHint:"When on, a failed control stops patient results on that analyzer. When off, staff may still enter results there; the failure stays recorded.",setReason:"Reason for the change",setSave:"Save settings",setDefault:"(default)",setHospital:"(hospital setting)",setChangeSettings:"Change laboratory settings",setOnePersonNote:"Not available: the second-person checks are safety rules and stay on. There is no setting that turns them off; a one-person site records the reason on the step itself instead.",setHeaderSet:"Set from the facility profile",setHeaderNotSet:"Not set",setProfile:"Facility profile",setStale:"The settings changed since this page was opened. It was reopened; check the values and save again.",
  // Results: awaited follow-up sub-view
  awaited:"Awaited results follow-up",escalateOverdue:"Escalate overdue critical results",escalateConfirm:"Escalate every critical result that is past its call-back time?",escalatedToast:"Overdue critical results escalated.",
+  // Inline proposal forms (test catalog and settings): codes and values come from the hospital; a proposal waits for a second person.
+  pfDisplay:"Name shown to staff",pfTermSystem:"Terminology system",pfTermCode:"Terminology code",pfAnalytes:"Analyte codes, comma separated",
+  pfSpecimen:"Specimen type code",pfTest:"Test code",pfAnalyte:"Analyte code",pfReason:"Reason code",pfLower:"Lower limit",pfUpper:"Upper limit",
+  pfSource:"Source (document or committee decision)",pfTimerMin:"Minutes before escalation",pfEscalateTo:"Escalate to (role code)",
+  pfSend:"Send proposal",pfInvalid:"Fill in every required field and the source. A range or limit needs at least one bound.",
+  pfNote:"A proposal applies only after a different authorised person approves it.",retire:"Retire",
+  retireConfirm:"Retire this value? The laboratory stops using it at once.",cancel:"Cancel",
+  qcLevel1:"Level 1",qcLevel2:"Level 2",
+  qcErrNeed:"Choose the analyzer and level, and give the measured value, target and tolerance together, or state the outcome.",
+  qcSaved:"Control recorded.",
+  eqEventFault:"Fault reported",eqEventService:"Maintenance done",eqEventReturn:"Returned to service",eqRecordedBy:"Recorded by",
+  rgDiscard:"Discard",rgDiscardTitle:"Discard expired item",rgReason:"Reason",rgWitness:"Witness",rgDiscardSave:"Record discard",
+  rgDiscardNote:"The lot is counted at zero and an expired write-off is proposed to the stores; another person decides it there.",
+  rgErrOps:"The stores could not be read or reached. Nothing was changed.",
+  repAllTypes:"All specimen types",repSection:"Section / specimen type",repCsv:"Excel (CSV)",
+  teamWhat:"What to do",teamCategory:"Task category",teamWard:"Ward / unit",teamNote:"Note (optional)",teamAssignSave:"Assign task",
+  teamNoPolicy:"No task category is active yet. Categories are set in the nursing care-plan review.",
+  teamDay:"Day",teamShiftTemplate:"Shift",teamSaveShift:"Save shift",
+  teamNoDraft:"No draft laboratory roster exists for this week. Rosters are created and approved on the staff roster screen.",
+  teamDays:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+  setOff:"Off",setErrForm:"Fill in every field with a valid value.",
+  stockManageNote:"Requests are created and followed in the stock system; this page shows your requests.",
+  stockNewInSystem:"New request in the stock system",stockOpenSystem:"Open the stock requests",
 };
 const fr:typeof en={
- title:{results:"Résultats",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
- sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
+ title:{results:"Résultats",analyser:"Résultats des automates",sendout:"Analyses envoyées à l’extérieur",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
+ sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",analyser:"Résultats envoyés par les appareils. À vérifier un par un avant qu’ils n’entrent dans le dossier du patient.",sendout:"Analyses que le laboratoire envoie à des laboratoires extérieurs, et résultats qui reviennent.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
   catalog:"Examens proposés par le laboratoire, l’échantillon demandé, le prix et le délai prévu.",
   qc:"Passez les contrôles du jour avant les échantillons des patients ; un contrôle en échec arrête cet analyseur.",
   equipment:"État de chaque appareil, pannes et maintenance prévue.",
@@ -114,7 +138,8 @@ const fr:typeof en={
  ownProposal:"Une autre personne doit approuver votre propre proposition",approve:"Approuver",reject:"Rejeter",rejectNote:"Motif du rejet",needNote:"Indiquez le motif du rejet.",
  approveConfirm:"Approuver cette modification ? Elle s’applique aussitôt au laboratoire.",rejectConfirm:"Rejeter cette proposition ?",
  noTests:"Aucun examen n’est encore configuré.",noRows:"Rien ici.",noMatch:"Aucun examen ne correspond.",
- details:"Détails de l’examen",version:"Version",howToCollect:"Prélèvement",history:"Historique",proposeRange:"Proposer un intervalle",proposeRetire:"Proposer le retrait",close:"Fermer",
+ details:"Détails de l’examen",version:"Version",howToCollect:"Prélèvement",history:"Historique",container:"Contenant",volume:"Volume",allSections:"Toutes les sections",priceFromBilling:"Le prix vient de la facturation. Aucune lecture de la facturation n’est ouverte au rôle laboratoire, donc aucun prix n’est affiché.",hours:"h",min:"min",
+  pfSection:"Code de la section",pfReadyIn:"Délai (minutes)",pfContainer:"Contenant",pfVolume:"Volume (mL)",pfCollect:"Comment prélever",proposeRange:"Proposer un intervalle",proposeRetire:"Proposer le retrait",close:"Fermer",
  qcTiles:["Contrôles passés aujourd’hui","À faire maintenant","En échec aujourd’hui","Alertes cette semaine"],
  qcEmpty:"Pas encore disponible : les contrôles qualité ne sont pas enregistrés dans le service du laboratoire.",
  eqTiles:["En service","En cours d’utilisation","Hors service","Maintenance aujourd’hui"],
@@ -319,6 +344,28 @@ const fr:typeof en={
  escalateOverdue:"Escalader les résultats critiques en retard",
  escalateConfirm:"Escalader tous les résultats critiques ayant dépassé leur délai de rappel ?",
  escalatedToast:"Résultats critiques en retard escaladés.",
+  pfDisplay:"Nom affiché au personnel",pfTermSystem:"Système terminologique",pfTermCode:"Code terminologique",pfAnalytes:"Codes des analytes, séparés par des virgules",
+  pfSpecimen:"Code du type d’échantillon",pfTest:"Code de l’examen",pfAnalyte:"Code de l’analyte",pfReason:"Code du motif",pfLower:"Limite inférieure",pfUpper:"Limite supérieure",
+  pfSource:"Source (document ou décision du comité)",pfTimerMin:"Minutes avant l’escalade",pfEscalateTo:"Escalader vers (code du rôle)",
+  pfSend:"Envoyer la proposition",pfInvalid:"Renseignez chaque champ obligatoire et la source. Un intervalle ou une limite exige au moins une borne.",
+  pfNote:"Une proposition s’applique seulement après son approbation par une autre personne autorisée.",retire:"Retirer",
+  retireConfirm:"Retirer cette valeur ? Le laboratoire cesse aussitôt de l’utiliser.",cancel:"Annuler",
+  qcLevel1:"Niveau 1",qcLevel2:"Niveau 2",
+  qcErrNeed:"Choisissez l’analyseur et le niveau, et donnez ensemble la valeur mesurée, la cible et la tolérance, ou indiquez le résultat.",
+  qcSaved:"Contrôle enregistré.",
+  eqEventFault:"Panne signalée",eqEventService:"Maintenance effectuée",eqEventReturn:"Remise en service",eqRecordedBy:"Enregistré par",
+  rgDiscard:"Éliminer",rgDiscardTitle:"Éliminer un article périmé",rgReason:"Motif",rgWitness:"Témoin",rgDiscardSave:"Enregistrer l’élimination",
+  rgDiscardNote:"Le lot est compté à zéro et une sortie pour péremption est proposée au magasin ; une autre personne y décide.",
+  rgErrOps:"Le magasin n’a pas pu être lu ou joint. Rien n’a été modifié.",
+  repAllTypes:"Tous les types d’échantillon",repSection:"Section / type d’échantillon",repCsv:"Excel (CSV)",
+  teamWhat:"Quoi faire",teamCategory:"Catégorie de tâche",teamWard:"Service / unité",teamNote:"Note (facultatif)",teamAssignSave:"Attribuer la tâche",
+  teamNoPolicy:"Aucune catégorie de tâche n’est active. Les catégories se règlent dans la revue du plan de soins infirmiers.",
+  teamDay:"Jour",teamShiftTemplate:"Poste",teamSaveShift:"Enregistrer le poste",
+  teamNoDraft:"Aucun planning de laboratoire en brouillon n’existe pour cette semaine. Les plannings sont créés et approuvés sur l’écran des plannings du personnel.",
+  teamDays:["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"],
+  setOff:"Non",setErrForm:"Renseignez chaque champ avec une valeur valide.",
+  stockManageNote:"Les demandes sont créées et suivies dans le système de stock ; cette page montre vos demandes.",
+  stockNewInSystem:"Nouvelle demande dans le système de stock",stockOpenSystem:"Ouvrir les demandes de stock",
 };
 export const LAB_PAGE_TEXT:Record<Lang,typeof en>={en,fr};
 export type LabPageText=typeof en;

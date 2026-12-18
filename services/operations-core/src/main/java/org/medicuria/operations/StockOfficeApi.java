@@ -17,8 +17,9 @@ import org.springframework.web.bind.annotation.*;
 public final class StockOfficeApi {
  private final WorkforceAdmission admission;
  private final StockOfficeService service;
- public StockOfficeApi(WorkforceAdmission admission, StockOfficeService service) {
-  this.admission = admission; this.service = service;
+ private final StockControlService controlService;
+ public StockOfficeApi(WorkforceAdmission admission, StockOfficeService service, StockControlService controlService) {
+  this.admission = admission; this.service = service; this.controlService = controlService;
  }
  private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
@@ -213,6 +214,84 @@ public final class StockOfficeApi {
  @GetMapping("/periods/checklist")
  public Map<String, Object> checklist(@RequestParam String month, @AuthenticationPrincipal Jwt jwt) {
   return service.periodChecklist(actor(jwt), month);
+ }
+
+ // ---- drawn completion (V524): item profiles, intake quarantine, stock card, counts, KPIs, prints ----
+ @PostMapping("/items/{itemId}/profile") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> itemProfile(@PathVariable UUID itemId, @RequestBody StockOfficeService.ItemProfileRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.saveItemProfile(actor(jwt), itemId, r);
+ }
+ @GetMapping("/duplicate-check")
+ public List<Map<String, Object>> duplicateCheck(@RequestParam(required = false) String sku,
+   @RequestParam(required = false) String title, @AuthenticationPrincipal Jwt jwt) {
+  return service.duplicateCheck(actor(jwt), sku, title);
+ }
+ @GetMapping("/intake-holds")
+ public List<Map<String, Object>> intakeHolds(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.intakeHolds(actor(jwt), limit);
+ }
+ @PostMapping("/intake-holds/{holdId}/decision")
+ public Map<String, Object> intakeDecision(@PathVariable UUID holdId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  String note = body == null || body.get("decisionNote") == null ? null : String.valueOf(body.get("decisionNote"));
+  return service.decideIntake(actor(jwt), holdId, body != null && Boolean.TRUE.equals(body.get("release")),
+    new StockOfficeService.IntakeDecisionRequest(note, command(body)));
+ }
+ @GetMapping("/items/{itemId}/stock-card")
+ public Map<String, Object> stockCard(@PathVariable UUID itemId, @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.stockCard(actor(jwt), itemId, limit);
+ }
+ @GetMapping("/count-plan")
+ public List<Map<String, Object>> countPlan(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.countPlan(actor(jwt), limit);
+ }
+ @PostMapping("/counts/{countId}/sign")
+ public Map<String, Object> signCount(@PathVariable UUID countId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  return service.signCount(actor(jwt), countId, command(body));
+ }
+ @GetMapping("/count-freezes")
+ public List<Map<String, Object>> freezes(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.freezes(actor(jwt), limit);
+ }
+ @PostMapping("/count-freezes") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> startFreeze(@RequestBody StockOfficeService.FreezeRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.startFreeze(actor(jwt), r);
+ }
+ @PostMapping("/count-freezes/{freezeId}/end")
+ public Map<String, Object> endFreeze(@PathVariable UUID freezeId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  return service.endFreeze(actor(jwt), freezeId, command(body));
+ }
+ @GetMapping("/kpis")
+ public Map<String, Object> kpis(@AuthenticationPrincipal Jwt jwt) { return service.kpis(actor(jwt)); }
+ @GetMapping("/periods/export")
+ public List<Map<String, Object>> periodExport(@RequestParam String month, @AuthenticationPrincipal Jwt jwt) {
+  return service.periodExport(actor(jwt), month);
+ }
+ @PostMapping("/lots/use-first") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> useFirst(@RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  Object itemId = body == null ? null : body.get("itemId");
+  String lot = body == null ? null : String.valueOf(body.getOrDefault("lot", ""));
+  if (itemId == null) throw new org.medicuria.operations.domain.WorkflowViolation("invalid_lot");
+  UUID id;
+  try { id = UUID.fromString(itemId.toString()); }
+  catch (RuntimeException e) { throw new org.medicuria.operations.domain.WorkflowViolation("invalid_lot"); }
+  return service.setUseFirst(actor(jwt), id, lot, new StockOfficeService.UseFirstRequest(command(body)));
+ }
+ @PostMapping("/excursions") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> excursion(@RequestBody StockOfficeService.ExcursionRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.startExcursion(actor(jwt), r);
+ }
+ @PostMapping("/recalls/{recallId}/excursion-decision")
+ public Map<String, Object> excursionDecision(@PathVariable UUID recallId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
+  String decision = body == null ? "" : String.valueOf(body.getOrDefault("decision", ""));
+  return service.decideExcursion(actor(jwt), recallId, new StockOfficeService.ExcursionDecisionRequest(decision, command(body)));
+ }
+ @PostMapping("/transfers/{transferId}/receive")
+ public Map<String, Object> receiveTransfer(@PathVariable UUID transferId, @RequestBody StockControlService.ReceiveTransferRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return controlService.receiveTransfer(actor(jwt), transferId, r);
+ }
+ @GetMapping("/print-document")
+ public Map<String, Object> printDocument(@RequestParam String kind, @RequestParam String key, @AuthenticationPrincipal Jwt jwt) {
+  return service.printDocument(actor(jwt), kind, key);
  }
 
  private static UUID command(Map<String, Object> body) {

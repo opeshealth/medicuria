@@ -26,7 +26,7 @@
 .pill[data-tone="ok"]{background:var(--success-bg);color:var(--success)}
 .pill[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.rowBtn.rowBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row);padding:0 12px;font-size:16px;font-weight:600}
+.rowBtn.rowBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row);padding:0 12px;font-size:16px;font-weight:600;white-space:nowrap;overflow-wrap:normal}
 .rowBtn.rowBtn svg{width:15px;height:15px}
 /* Handover */
 .notesCard{box-sizing:border-box;margin:0 0 12px;padding:16px;background:var(--surface);border:0;border-radius:0}
@@ -72,3 +72,40 @@
 @media(max-width:767px){.roundForm{grid-template-columns:1fr}.lineTab.lineTab{min-height:var(--control-height-bedside)}
  .cardRows.cardRows td,.cardRows.cardRows td:first-child,.cardRows.cardRows td:last-child{border:0;border-radius:0;padding:var(--space-1) var(--space-3)}}
 @media(forced-colors:active){.lineTab.lineTab[aria-selected="true"],.boxTab.boxTab[aria-selected="true"]{border:2px solid CanvasText}.step[data-done]{border:2px solid CanvasText}}
+
+/* The drawn Task panel (3-nurse.html openTask(), 17 Dec 2026): flat boxes with 1px borders, tokens only. */
+.pill svg{width:13px;height:13px;margin-right:4px;flex:none}
+.tp{display:grid;gap:12px;min-width:0;font-family:var(--font-ui)}
+.tpHead{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.tpIco{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--selected-bg);color:var(--navy)}
+.tpIco[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
+.tpIco svg{width:21px;height:21px}
+.tpMain{flex:1;min-width:0}
+.tpTitle{display:block;font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.tpPills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tpNote{margin:0;color:var(--muted);font-size:14px}
+.tpBox{border:1px solid var(--border);border-radius:9px;padding:12px;min-width:0;display:grid;gap:10px}
+.tpDo{border-color:var(--navy)}
+.tpGap{margin-top:8px}
+.tpH{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;font-weight:700}
+.tpH svg{width:16px;height:16px;flex:none}
+.tpKv{margin:0;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.tpKvRow{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);border-bottom:1px solid var(--border)}
+.tpKvRow:last-child{border-bottom:0}
+.tpKvRow>dt,.tpKvRow>dd{margin:0;padding:8px 12px;overflow-wrap:anywhere}
+.tpKvRow>dt{display:flex;gap:6px;align-items:center;background:var(--surface-subtle);color:var(--muted);font-weight:600}
+.tpKvRow>dt svg{width:14px;height:14px;flex:none}
+.tpLate{display:flex;gap:8px;align-items:flex-start;padding:9px 12px;border:1px solid var(--danger-border);border-radius:6px;background:var(--danger-bg);color:var(--danger);font-weight:700}
+.tpLate svg{width:16px;height:16px;flex:none;margin-top:2px}
+.tpLabel{display:grid;gap:4px;font-size:13px;font-weight:700}
+.tpIn{box-sizing:border-box;width:100%;min-height:var(--control-height);padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:400}
+.tpIn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.tpLines{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.tpLines>li{display:flex;gap:8px;font-size:14px}
+.tpComment{display:grid;gap:2px;border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.tpComment>small{color:var(--muted)}
+.tpBar{display:flex;gap:8px;align-items:center}
+.tpBar>input{flex:1;min-width:0}
+@media(max-width:600px){.tpIn{min-height:var(--control-height-bedside)}.tpBar{flex-wrap:wrap}}
+.pill[data-tone="info"]{background:var(--info-bg);color:var(--info)}
+.pill[data-tone="off"]{background:var(--neutral-bg);color:var(--neutral-fg)}

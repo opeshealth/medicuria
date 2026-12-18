@@ -74,7 +74,7 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
  const intents=useRef(commandIds());
  const send=async(route:string,body:Record<string,unknown>)=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const intent=route+" "+JSON.stringify(body);
-  const r=await imaging<Record<string,unknown>>("POST",route,{commandId:intents.current.id(intent),...body});intents.current.settle(intent,r.status);list.setBusy(false);
+  const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);list.setBusy(false);
   setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await list.load();};
  const propose=()=>{setTried(true);if(!uuid.test(patient.trim())||!issuer.trim()||!number.trim()){setNotice(t.invalid);return;}
   setTried(false);void send("patient-identifiers",{patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
@@ -130,7 +130,7 @@ function PacsConnection({lang}:{lang:Lang}){
  // eslint-disable-next-line react-hooks/exhaustive-deps -- saved versions are shown when the screen opens
  useEffect(()=>{void load();},[]);
  const intents=useRef(commandIds());
- const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,{commandId:intents.current.id(intent),...body});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
+ const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
  const draft=()=>{const content:Record<string,string|number>={};
   for(const f of FIELDS){const v=(values[f]??"").trim(),range=NUMBERS[f];if(!v)continue;const n=Number(v);
    if(range?!Number.isInteger(n)||n<range[0]||n>range[1]:f.endsWith("Url")&&!v.startsWith("https://")){setNotice(t.invalid);return;}content[f]=range?n:v;}

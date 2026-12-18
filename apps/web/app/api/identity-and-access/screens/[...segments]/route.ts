@@ -4,6 +4,7 @@ import pg from "pg";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../lib/operations-auth";
 import {handleScreens,resolveAdminIdentity} from "../../../../../lib/identity-and-access/screens-http.mjs";
 import {createScreensService} from "../../../../../lib/identity-and-access/screens-service.mjs";
+import {recoveryChannel} from "../../../../../lib/identity-and-access/recovery-channel.mjs";
 import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
 import {syntheticScreensService} from "../../../../../lib/synthetic-preview/identity-and-access.mjs";
 
@@ -57,7 +58,8 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
    {issuer:config.issuer,audience} as never);
  }catch{return out(401,{error:"identity_denied"});}
  const result=await handleScreens({method,segments,body,
-  idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticScreensService():createScreensService({pool:p!})});
+  idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticScreensService():createScreensService({pool:p!}),
+  recovery:recoveryChannel()});
  return out(result.status,result.body);
 }
 export const GET=(r:NextRequest,c:Context)=>handle(r,c,"GET");

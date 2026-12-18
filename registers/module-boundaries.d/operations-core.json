@@ -1,103 +1,108 @@
 {
-  "service": "operations-core",
-  "deployable": "operations",
-  "kernel": {
-    "packages": [
-      "org.medicuria.operations.domain"
-    ],
-    "tables": [
-      "outbox",
-      "audit_events",
-      "command_idempotency",
-      "items",
-      "workforce_grants",
-      "m39_*",
-      "medicuria_operations.outbox",
-      "medicuria_operations.audit_events",
-      "medicuria_operations.command_idempotency",
-      "medicuria_operations.items",
-      "medicuria_operations.workforce_grants",
-      "flyway_schema_history"
-    ]
-  },
-  "modules": [
-    {
-      "code": "M15",
-      "name": "Blood bank",
-      "packages": [
-        "org.medicuria.operations.blood"
-      ],
-      "tables": [
-        "blood_*",
-        "medicuria_operations.blood_*"
-      ],
-      "dependsOn": []
-    },
-    {
-      "code": "M19",
-      "name": "Billing and cashier",
-      "packages": [
-        "org.medicuria.operations.billing"
-      ],
-      "tables": [
-        "billing_*",
-        "m19_*",
-        "medicuria_operations.billing_*",
-        "medicuria_operations.m19_*"
-      ],
-      "dependsOn": []
-    },
-    {
-      "code": "M27",
-      "name": "Mortuary",
-      "packages": [
-        "org.medicuria.operations.mortuary"
-      ],
-      "tables": [
-        "mortuary_*",
-        "m27_*",
-        "medicuria_operations.mortuary_*",
-        "medicuria_operations.m27_*"
-      ],
-      "dependsOn": []
-    },
-    {
-      "code": "M36",
-      "name": "Medical devices",
-      "packages": [
-        "org.medicuria.operations.devices"
-      ],
-      "tables": [
-        "device_*",
-        "m36_*",
-        "medicuria_operations.device_*",
-        "medicuria_operations.m36_*"
-      ],
-      "dependsOn": []
-    },
-    {
-      "code": "M28o",
-      "name": "Operations statistics",
-      "packages": [
-        "org.medicuria.operations.statistics"
-      ],
-      "tables": [],
-      "dependsOn": []
-    },
-    {
-      "code": "OPS-ROOT",
-      "name": "Flat root package (M14, M21, M22, M23, M25, M29, M31, M37): to be split into sub-packages",
-      "packages": [
-        "org.medicuria.operations"
-      ],
-      "tables": [
-        "*"
-      ],
-      "dependsOn": []
-    }
+ "service": "operations-core",
+ "deployable": "operations",
+ "kernel": {
+  "packages": [
+   "org.medicuria.operations.domain"
   ],
-  "legacy": {
-    "packages": [],
-    "tables": []
+  "tables": [
+   "outbox",
+   "audit_events",
+   "command_idempotency",
+   "items",
+   "workforce_grants",
+   "m39_*",
+   "medicuria_operations.outbox",
+   "medicuria_operations.audit_events",
+   "medicuria_operations.command_idempotency",
+   "medicuria_operations.items",
+   "medicuria_operations.workforce_grants",
+   "flyway_schema_history"
+  ]
+ },
+ "modules": [
+  {
+   "code": "M15",
+   "name": "Blood bank",
+   "packages": [
+    "org.medicuria.operations.blood"
+   ],
+   "tables": [
+    "blood_*",
+    "medicuria_operations.blood_*"
+   ],
+   "dependsOn": []
+  },
+  {
+   "code": "M19",
+   "name": "Billing and cashier",
+   "packages": [
+    "org.medicuria.operations.billing"
+   ],
+   "tables": [
+    "billing_*",
+    "m19_*",
+    "medicuria_operations.billing_*",
+    "medicuria_operations.m19_*"
+   ],
+   "dependsOn": [
+    "OPS-ROOT"
+   ]
+  },
+  {
+   "code": "M27",
+   "name": "Mortuary",
+   "packages": [
+    "org.medicuria.operations.mortuary"
+   ],
+   "tables": [
+    "mortuary_*",
+    "m27_*",
+    "medicuria_operations.mortuary_*",
+    "medicuria_operations.m27_*"
+   ],
+   "dependsOn": []
+  },
+  {
+   "code": "M36",
+   "name": "Medical devices",
+   "packages": [
+    "org.medicuria.operations.devices"
+   ],
+   "tables": [
+    "device_*",
+    "m36_*",
+    "medicuria_operations.device_*",
+    "medicuria_operations.m36_*"
+   ],
+   "dependsOn": []
+  },
+  {
+   "code": "M28o",
+   "name": "Operations statistics",
+   "packages": [
+    "org.medicuria.operations.statistics"
+   ],
+   "tables": [],
+   "dependsOn": []
+  },
+  {
+   "code": "OPS-ROOT",
+   "name": "Flat root package (M14, M21, M22, M23, M25, M29, M31, M37): to be split into sub-packages",
+   "packages": [
+    "org.medicuria.operations",
+    "org.medicuria.operations.api"
+   ],
+   "tables": [
+    "*",
+    "stock_request_*",
+    "medicuria_operations.stock_request_*"
+   ],
+   "dependsOn": []
   }
+ ],
+ "legacy": {
+  "packages": [],
+  "tables": []
+ }
 }

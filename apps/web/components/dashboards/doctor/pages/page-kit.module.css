@@ -38,11 +38,11 @@
 .item .actions{display:flex;flex-wrap:wrap;gap:8px}
 /* The drawn week strip (Appointments): seven day buttons, the chosen one navy. */
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
-.week button{display:grid;justify-items:start;gap:2px;width:100%;min-height:58px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.week.week button{display:grid;justify-items:start;gap:2px;width:100%;min-height:58px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .week button b{display:flex;align-items:center;gap:6px;font-size:16px}
 .week button b svg{width:16px;height:16px}
 .week button small{font-size:12.5px}
-.week button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.week.week button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .week button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* The day diary: time 72px, then the slot (a patient line or "Free — book this time" dashed). */
 .diary{display:grid;margin:0;padding:0;list-style:none}

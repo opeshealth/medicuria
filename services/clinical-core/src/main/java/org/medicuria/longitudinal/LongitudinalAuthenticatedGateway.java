@@ -28,7 +28,7 @@ public final class LongitudinalAuthenticatedGateway {
     catch(IllegalArgumentException e){return null;}
   }
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
-  public record AuditRow(long revision,String operation,Instant at,String digest) {}
+  public record AuditRow(long revision,String operation,Instant at,String digest,UUID actor) {}
  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections,boolean secondReviewRequired) {}
  /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
  public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation) {
@@ -213,7 +213,7 @@ public final class LongitudinalAuthenticatedGateway {
     List<Event> matches=s.events.stream().filter(e->e.revision()>afterRevision).limit(limit+1L).toList();
     boolean more=matches.size()>limit;
     var shown=more?matches.subList(0,limit):matches;
-    return new AuditPage(shown.stream().map(e->new AuditRow(e.revision(),e.action(),e.at(),e.hash())).toList(),
+    return new AuditPage(shown.stream().map(e->new AuditRow(e.revision(),e.action(),e.at(),e.hash(),e.actor())).toList(),
       more?shown.get(shown.size()-1).revision():null);
   }
   public NoteView note(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,UUID noteId,Instant now){

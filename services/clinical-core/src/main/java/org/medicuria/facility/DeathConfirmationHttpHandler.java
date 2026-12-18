@@ -1,0 +1,102 @@
+package org.medicuria.facility;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.http.StrictJson;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Doctor death-confirmation HTTP adapter (drawn in 2-doctor.html "Death record"): POST records the signed
+ * confirmation (ticks, causes, manner, family, named witness) and frees the encounter's bed in the same
+ * transaction (AdtWorkflowJdbc.confirmDeath). Scope comes only from the verified bearer; bodies are closed
+ * JSON. Contract: contracts/openapi/medicuria-clinical-death-confirmations-v1.json. Mounted at
+ * /api/v1/clinical/death-confirmations. No witness PIN is taken or stored: the witness confirms in person.
+ */
+public final class DeathConfirmationHttpHandler implements HttpHandler {
+ private static final String PATH="/api/v1/clinical/death-confirmations";
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private final BearerAdmission bearer;
+ private final BedOccupancyHttpHandler.ScopedConnections connections;
+ private final Clock clock;
+ private final EncounterAdmissionGateway gateway;
+ private final GatedPlacementGuard.PatientGate patients;
+ public DeathConfirmationHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);
+  this.clock=Objects.requireNonNull(clock);this.gateway=Objects.requireNonNull(gateway);
+  this.patients=Objects.requireNonNull(patients,"patient gate required");
+ }
+ private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
+ private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
+ private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
+ private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
+ private static boolean optBool(Map<String,Object> b,String k){return b.get(k)==null?false:bool(b,k);}
+ private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
+  if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
+  Set<String> all=new HashSet<>(required);all.addAll(optional);
+  if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+ }
+ static int statusFor(String code){
+  return switch(code){
+   case "permission_denied"->403;
+   case "not_found"->404;
+   case "command_id_reused","encounter_closed","patient_merged","encounter_unverified","encounter_patient_mismatch"->409;
+   case "invalid_death_confirmation","constraint_violation"->422;
+   default->503;
+  };
+ }
+ private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static String json(String s){
+  if(s==null)return "null";
+  StringBuilder b=new StringBuilder("\"");
+  for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");
+   default->{if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}
+  return b.append('"').toString();
+ }
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null||!PATH.equals(uri.getRawPath())){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   if(!"POST".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   var accept=h.get("Accept");
+   if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
+   var ct=h.get("Content-Type");var len=h.get("Content-Length");
+   if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,ClinicalResponse.problem(415,"unsupported_media_type"),rid);return;}
+   if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,3}")||Integer.parseInt(len.get(0))>8192){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Instant now=clock.instant();
+   Optional<TrustedAccessContext> identity=bearer.admit(h,now);
+   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+   var a=identity.get();
+   byte[] raw=x.getRequestBody().readNBytes(8193);
+   if(raw.length>8192||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Map<String,Object> body;
+   try{body=StrictJson.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   try{
+    allow(body,Set.of("commandId","patientId","encounterId","identityConfirmed","examined","noSignsOfLife","causeDirect","manner","witnessName"),
+     Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps"));
+    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
+    var req=new AdtWorkflowJdbc.DeathRequest(
+     uuid(body.get("patientId")),uuid(body.get("encounterId")),
+     bool(body,"identityConfirmed"),bool(body,"examined"),bool(body,"noSignsOfLife"),
+     text(body,"causeDirect"),optText(body,"causeDueTo"),optText(body,"causeUnderlying"),
+     text(body,"manner"),optBool(body,"familyTold"),optText(body,"familyNextSteps"),text(body,"witnessName"));
+    var r=svc.confirmDeath(a,uuid(body.get("commandId")),req,now);
+    send(x,r.replayed()?200:201,"{\"confirmationId\":"+json(r.confirmationId().toString())+",\"encounterId\":"+json(r.encounterId().toString())+",\"status\":"+json(r.status())+",\"replay\":"+r.replayed()+"}",rid);
+   }catch(BedOccupancyJdbc.Refused rf){
+    int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);
+   }catch(IllegalArgumentException e){
+    send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
+   }
+  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+}

@@ -1,0 +1,221 @@
+# Contracts needed by the theatre and sterilisation drawing (13-theatre.html, 16 December 2026) that no service offers yet.
+# Written by the frontend slice B4 for a backend model to build. NOT live contracts: nothing under contracts/openapi describes these.
+# Base path (as the theatre module M14, gated and dark until the owner switches it on): /api/v1/operations/M14. Every write takes a commandId (uuid,
+# idempotent replay), a closed JSON body, and writes its audit record and outbox event in the same transaction. Scope (tenant, facility, actor)
+# comes only from the verified bearer. Sample values in the drawing (programmes, shelf life, rooms) are hospital settings, never code constants.
+# The web screens that wait for these: apps/web/components/surgery-and-theatre/TheatreCssd.tsx (every page and form shows a "Not connected" line),
+# TheatreHome.tsx (sterilisation tiles), TheatreRegisters.tsx (registers, cycle results) and M14Workbench.tsx (sterile sets, incidents, implants).
+drawing: 13-theatre
+module: M14
+items:
+
+  # ---------------------------------------------------------------- Instrument sets
+  - id: cssd-set-list
+    drawn: Instrument sets, table Set / Pieces / Cycle / Sterile until / State, chips by state, search, sort, Export, Print list
+    path: /cssd/sets
+    method: GET
+    query: {state: "ISSUED | STERILE | DIRTY | PACKED | CLEAN | LOADED | QUARANTINE (optional)", limit: "integer 1..200"}
+    response: {items: [{setId: uuid, code: string, name: string, pieces: integer, state: string, lastCycleId: "uuid|null", sterileUntil: "date|null", version: integer}]}
+    permission: m14:cssd_read
+    audit_event: null (read)
+
+  - id: cssd-set-create
+    drawn: Form "New set" (Name, Number of pieces)
+    path: /cssd/sets
+    method: POST
+    body: {commandId: uuid, name: "string 1..120", pieces: "integer 1..500"}
+    response: {setId: uuid, code: string, state: DIRTY}
+    permission: m14:cssd_write
+    audit_event: m14.cssd.set_created
+
+  - id: cssd-set-advance
+    drawn: Set page buttons Record cleaning, Record packing and count, Receive back from theatre, Issue to theatre
+    path: /cssd/sets/{setId}/advance
+    method: POST
+    body: {commandId: uuid, to: "CLEAN | PACKED | ISSUED | DIRTY", expectedVersion: integer, countOk: "boolean, required for PACKED"}
+    rules: only the drawn order DIRTY, CLEAN, PACKED, LOADED, STERILE, ISSUED, back to DIRTY. ISSUED needs STERILE and an unexpired date. A different person releases a load than started it.
+    permission: m14:cssd_write
+    audit_event: m14.cssd.set_advanced
+
+  - id: cssd-set-trace
+    drawn: Set page cards Traceability, Used for (Time / Patient / Procedure / Room / State), History; Print set label
+    path: /cssd/sets/{setId}
+    method: GET
+    response: {set: object, cycle: "object|null", usedFor: [{caseId: uuid, scheduledStart: date-time, patientRef: uuid, procedureCode: string, roomCode: string, state: string}], history: [{at: date-time, by: uuid, action: string, note: "string|null"}]}
+    permission: m14:cssd_read
+
+  - id: case-set-reserve
+    drawn: Case Summary, form "Reserve a sterile set" (Set); card Sterile sets (Set / Cycle / State / Trace)
+    path: /cases/{caseId}/sets
+    method: POST
+    body: {commandId: uuid, setId: uuid, expectedVersion: integer}
+    rules: only a STERILE, unexpired set; one set is reserved for one case at a time.
+    permission: m14:intraop
+    audit_event: m14.case.set_reserved
+
+  # ---------------------------------------------------------------- Steriliser cycles
+  - id: cssd-cycle-list
+    drawn: Steriliser cycles, table Cycle / Steriliser / Sets / State, chips Running / Released
+    path: /cssd/cycles
+    method: GET
+    query: {state: "RUNNING | CHECK | RELEASED | FAILED | RECALLED (optional)", limit: "integer 1..200"}
+    response: {items: [{cycleId: uuid, code: string, sterilizerId: uuid, programme: string, setIds: [uuid], state: string, startedAt: date-time, startedBy: uuid}]}
+    permission: m14:cssd_read
+
+  - id: cssd-cycle-start
+    drawn: Form "Start a cycle" (Steriliser, Programme, sets to load)
+    path: /cssd/cycles
+    method: POST
+    body: {commandId: uuid, sterilizerId: uuid, programmeCode: string, setIds: "[uuid], only PACKED sets"}
+    rules: the steriliser must be in service with today's daily test passed and maintenance not overdue.
+    permission: m14:cssd_write
+    audit_event: m14.cssd.cycle_started
+
+  - id: cssd-cycle-end
+    drawn: Cycle page "Record end of cycle": temperature, pressure, holding time, chemical indicator
+    path: /cssd/cycles/{cycleId}/values
+    method: POST
+    body: {commandId: uuid, temperatureC: number, pressureBar: number, holdingMinutes: number, indicator: "PASS | FAIL"}
+    permission: m14:cssd_write
+    audit_event: m14.cssd.cycle_values_recorded
+
+  - id: cssd-cycle-release
+    drawn: Cycle page "Release or fail" (second person)
+    path: /cssd/cycles/{cycleId}/release
+    method: POST
+    body: {commandId: uuid, decision: "RELEASE | FAIL", note: "string, required for FAIL"}
+    rules: the releaser is never the person who started the cycle. FAIL holds every set and sends it back to cleaning.
+    permission: m14:cssd_release
+    audit_event: m14.cssd.cycle_released | m14.cssd.cycle_failed
+
+  - id: cssd-cycle-recall
+    drawn: Form "Recall this load" (Reason); card Patients who received a set from this load
+    path: /cssd/cycles/{cycleId}/recall
+    method: POST
+    body: {commandId: uuid, reason: "string 8..500"}
+    response: {affectedCases: [{caseId: uuid, patientRef: uuid, procedureCode: string}]}
+    permission: m14:cssd_release
+    audit_event: m14.cssd.cycle_recalled
+    outbox_event: m14.cssd.cycle_recalled (notifies the surgeon and the theatre nurse, urgent)
+
+  # ---------------------------------------------------------------- Sterilisers
+  - id: cssd-steriliser-list
+    drawn: Sterilisers, table Machine / Daily test / Maintenance due / State; History
+    path: /cssd/sterilisers
+    method: GET
+    response: {items: [{sterilizerId: uuid, name: string, state: "IN_SERVICE | OUT_OF_SERVICE", dailyTestOn: "date|null", maintenanceDue: date}]}
+    permission: m14:cssd_read
+
+  - id: cssd-steriliser-daily-test
+    drawn: Form "Daily test" (Result Pass / Fail)
+    path: /cssd/sterilisers/{sterilizerId}/daily-test
+    method: POST
+    body: {commandId: uuid, result: "PASS | FAIL"}
+    permission: m14:cssd_write
+    audit_event: m14.cssd.daily_test_recorded
+
+  - id: cssd-steriliser-service
+    drawn: Form "Take out of service" (What was found or repaired); Return to service
+    path: /cssd/sterilisers/{sterilizerId}/service
+    method: POST
+    body: {commandId: uuid, inService: boolean, note: "string 3..500, required"}
+    permission: m14:cssd_write
+    audit_event: m14.cssd.steriliser_service_changed
+
+  - id: cssd-biological-test
+    drawn: Sterilisers card "Biological tests (weekly)" (Test / Date / Result / By); form "Biological test" (Steriliser, Result)
+    path: /cssd/biological-tests
+    method: GET | POST
+    body: {commandId: uuid, sterilizerId: uuid, result: "PASS | FAIL"}
+    permission: m14:cssd_read (GET), m14:cssd_write (POST)
+    audit_event: m14.cssd.biological_test_recorded
+
+  # ---------------------------------------------------------------- Case records the drawing has and M14 has not
+  - id: case-incident
+    drawn: Case Summary card "Incidents on this case"; form "Report an incident" (Kind, What happened and what was done)
+    path: /cases/{caseId}/incidents
+    method: GET | POST
+    body: {commandId: uuid, kind: "WRONG_COUNT | EQUIPMENT_FAILURE | BURN_OR_PRESSURE_INJURY | MEDICINE_ERROR | WRONG_SITE_NEAR_MISS | OTHER", narrative: "string 3..2000"}
+    permission: m14:intraop
+    audit_event: m14.case.incident_reported
+    outbox_event: m14.case.incident_reported (to the theatre lead, urgent)
+    note: the kinds are a hospital setting, not a constant.
+
+  - id: case-implant
+    drawn: Operation record card "Specimens and implants", form "Implant" (Implant, Lot or serial number); Implant register
+    path: /cases/{caseId}/implants
+    method: GET | POST
+    body: {commandId: uuid, description: "string 1..200", lotOrSerial: "string 1..80"}
+    permission: m14:intraop
+    audit_event: m14.case.implant_recorded
+    note: append only; the register lists every implant by lot so a recall finds the patients.
+
+  - id: case-tests-and-blood
+    drawn: Before theatre card "Tests and blood", form "Tests and blood" (Results seen, Blood reserved)
+    path: /cases/{caseId}/readiness-notes
+    method: POST
+    body: {commandId: uuid, resultsSeen: "string|null", bloodReserved: "string|null"}
+    note: today readiness carries investigationsNote and equipmentNote only; blood reserved has no field and no link to the blood bank (M15).
+    permission: m14:intraop
+    audit_event: m14.case.readiness_noted
+
+  - id: case-team
+    drawn: Case Summary card Team, form "Team" (Scrub nurse, Circulating nurse, Assistant)
+    path: /cases/{caseId}/team
+    method: POST
+    body: {commandId: uuid, scrubNurseId: uuid, circulatingNurseId: uuid, assistantId: "uuid|null"}
+    note: today a team member is one intra-operative event (TEAM_MEMBER) with a free role text; the drawing wants three named roles.
+    permission: m14:intraop
+    audit_event: m14.case.team_named
+
+  # ---------------------------------------------------------------- Registers and documents
+  - id: register-operation
+    drawn: Registers and reports, Operation register
+    path: /registers/operations
+    method: GET
+    query: {from: date, to: date}
+    response: {items: [{caseId: uuid, date: date, patientRef: uuid, procedureCode: string, surgeonId: uuid, outcome: string, bloodLossMl: "integer|null"}]}
+    permission: m14:read
+  - id: register-sterilisation
+    drawn: Registers and reports, Sterilisation register
+    path: /registers/sterilisation
+    method: GET
+    permission: m14:cssd_read
+  - id: register-implants
+    drawn: Registers and reports, Implant register
+    path: /registers/implants
+    method: GET
+    permission: m14:read
+  - id: register-incidents
+    drawn: Registers and reports, Incident register
+    path: /registers/incidents
+    method: GET
+    permission: m14:read
+
+  - id: document-print
+    drawn: Case Documents (Consent form, Anaesthesia assessment, WHO checklist, Count sheet, Specimen labels, Recovery handover); Set label; Cycle record
+    path: /documents/{kind}/{id}/print
+    method: POST
+    body: {commandId: uuid}
+    note: each print is stored with its number so a duplicate is marked DUPLICATA. Today only the operative summary has a stored print (m14 native signing contract).
+    permission: m14:read
+    audit_event: m14.document.printed
+
+  # ---------------------------------------------------------------- Anaesthesia chart list and attachments
+  - id: anaesthesia-chart-attach
+    drawn: Anaesthesia chart, form "Attach a file"; "New chart", "Add a note"
+    path: /cases/{caseId}/anaesthesia/attachments
+    method: POST
+    body: {commandId: uuid, fileRef: "reference of a stored file"}
+    note: the chart itself is the list of anaesthesia entries already recorded by POST /cases/{caseId}/anaesthesia (one field per entry). A chart is a view of those entries; there is no separate chart record to create.
+    permission: m14:anaesthesia
+    audit_event: m14.anaesthesia.file_attached
+
+  # ---------------------------------------------------------------- Settings the drawing has (Theatre settings)
+  - id: settings-sterilisation
+    drawn: Theatre settings, Sterilisation (Sterile shelf life, Biological test cadence, Steriliser programmes) with maker and checker
+    path: /config
+    method: POST
+    note: M14 config kinds today are ROOM, PROCEDURE, CHECKLIST_ITEM, MONITORING_FIELD, COUNT_ITEM, RECOVERY_CRITERION, DESTINATION, EMERGENCY_REASON. Add STERILISER_PROGRAMME and the shelf-life and cadence values. Rooms' opening hours and the gap between two cases are not config rows yet.
+    permission: m14:config (a second person approves)
+    audit_event: m14.config.proposed | m14.config.decided

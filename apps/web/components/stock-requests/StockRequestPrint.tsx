@@ -14,6 +14,7 @@ import {printElement} from "../consultation/print-document";
 import {getRequestUnits,type RequestUnit} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,OFFICE_STATUS,PRIORITY} from "../../lib/stock-requests/labels";
 import {LoadProblem,actorOf,css,cx,useDates,useStockRequest,useStockText} from "./shared";
+import {StockShell} from "../stock-office/StockShell";
 
 export type PrintDoc="request"|"pick"|"issue";
 /** Styles of the sheet body; plain class names, because the sheet is copied into the print frame without the page's CSS modules. */
@@ -36,20 +37,20 @@ export function StockRequestPrint({requestNo,doc="request",office=false,backHref
  const [units,setUnits]=useState<RequestUnit[]>([]);
  useEffect(()=>{if(!office)getRequestUnits().then(setUnits,()=>setUnits([]));},[office]);
  const title=doc==="pick"?t.pickTitlePrint:doc==="issue"?t.issueTitlePrint:t.printTitle;
- const bar=<div className={css.sheetBar}>
+   const bar=<div className={css.sheetBar}>
   <Link className={cx("button-secondary",css.btn)} href={backHref}><ArrowLeft aria-hidden="true"/>{t.printBack}</Link>
   {req.state==="ok"&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{if(paper.current)printElement(paper.current,title+" "+requestNo,lang);}}><Printer aria-hidden="true"/>{t.printNow}</button>}
  </div>;
- if(req.state!=="ok")return <div className={css.page}>{bar}{req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}</div>;
+ if(req.state!=="ok")return <StockShell>{bar}{req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}</StockShell>;
  const r=req.value;
  const f=t.printFacts;
  const requester=r.history.find(h=>h.fromStatus===null)?.actorName??"—";
  const picks=r.picks.filter(p=>doc==="pick"?p.state==="PICKED":p.state==="ISSUED");
  const line=(n:number)=>r.lines.find(l=>l.lineNo===n);
  const statusWord=(office?OFFICE_STATUS:DEPT_STATUS)[lang][r.status];
- return <div className={css.page}>
-  {bar}
-  <article className={cx(css.sheet,"mc-lh-paper","sr-doc")} ref={paper}>
+ return <>
+<StockShell>{bar}</StockShell>
+<article className={cx(css.sheet,"mc-lh-paper","sr-doc")} ref={paper}>
    <style>{SHEET_CSS}</style>
    <PrintWatermark model={model}/>
    <PrintLetterhead model={model} lang={lang}/>
@@ -74,5 +75,5 @@ export function StockRequestPrint({requestNo,doc="request",office=false,backHref
    <div className="sr-doc-signs">{t.signs.map((s,i)=>{const who=i===0?requester:i===1?actorOf(r,"ISSUED")??actorOf(r,"PART_ISSUED"):actorOf(r,"RECEIVED");return <span key={s}>{s}{who&&who!=="—"?": "+who:""}</span>;})}</div>
    <PrintFooter model={model} lang={lang} printedAt={when(new Date().toISOString())}/>
   </article>
- </div>;
+  </>;
 }

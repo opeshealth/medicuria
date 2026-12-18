@@ -13,6 +13,8 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ChevronRight,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
 import {cachedGetJson} from "../../../../lib/request-cache.mjs";
+import {bff} from "../../../../lib/clinical-bff";
+import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-links";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
@@ -33,7 +35,8 @@ import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,Links,ListBa
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null};
 type Placement={ward:string|null;bed:string|null}|null|"unread";
 type Ward={wardId:string;ward:string;name:string;free:number;occupied:number};
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;evs:string|null;reserved:boolean};
+type BedMeta={evs:string;iso:string;cohort:string;acuity:string;expectedDischarge:string};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;evs:string|null;reserved:boolean;meta:BedMeta;metaRevision:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 function parseVisits(body:unknown):Visit[]|null{
@@ -69,7 +72,15 @@ const TEXT={
   noPolicy:"No active task category is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task categories could not be read.",
   acceptTransfer:"Accept transfer",recordTransfer:"Record transfer",cancelTransfer:"Cancel transfer",transferSent:"Transfer requested.",transferDone:"Transfer recorded.",
   authority:"Authorised by (name and title)",needAuthority:"Enter who authorises the discharge.",confirmDischarge:"Sign this discharge? Signing ends the visit.",
-  dischargeSummaryFirst:"Write the summary for the patient first.",discharged:"Discharge signed.",admissionRequested:"Admission requested.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent"},
+  dischargeSummaryFirst:"Write the summary for the patient first.",discharged:"Discharge signed.",admissionRequested:"Admission requested.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent",
+  bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
+  relDischarge:"Discharged",relTransfer:"Transferred",relBedChange:"Bed change",relError:"Assigned in error",relDeceased:"Deceased",
+  noUnreserve:"A reserved bed cannot be released from here yet: the reservation is lifted with the admission.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
+  deathTitle:"Death record",deathPatient:"Patient",deathVisit:"Visit",tickId:"Identity confirmed against the wristband/record",tickExamined:"Patient examined by me",tickNoLife:"No signs of life",
+  causeDirect:"Direct cause",causeDue:"Due to",causeUnder:"Underlying cause",manner:"Manner",manNatural:"Natural",manAccident:"Accident",manViolence:"Violence",manUnknown:"Unknown",
+  familyTold:"Family told",nextSteps:"Family / next steps",witness:"Witness (name)",witnessPin:"Witness PIN",signDeath:"Sign",deathSaved:"Death recorded. The bed is freed.",deathTicksNeeded:"Tick all three confirmations, and enter the direct cause and the witness PIN.",
+  witnessNote:"The witness confirms in person: their name is recorded with this confirmation; no PIN is stored.",
+  wordWardBed:"Ward and bed",wordStay:"Length of stay",wordDays:"day(s)",wordCondition:"Condition at discharge",wordSummary:"Summary",wordFollow:"Follow-up",wordDestination:"Destination",wordHome:"Home",wordAgainst:"Home against medical advice"},
  fr:{title:"Hospitalisés",line:"Vos patients hospitalisés, les tournées et les sorties.",admit:"Admettre un patient",tiles:"Hospitalisés",mine:"Mes patients",toSee:"Encore à voir aujourd’hui",dischargesPlanned:"Sorties prévues",
   freeBeds:"Lits libres",tabs:"Listes des hospitalisés",wardBeds:"Salles et lits",discharges:"Sorties",bed:"Lit",patient:"Patient",mrn:"N° de dossier",day:"Jour",diagnosis:"Diagnostic",vitals:"Dernières constantes",state:"État",
   action:"Action",open:"Ouvrir",other:"Autres écrans des hospitalisés",assignments:"Affectations",bedBoard:"Tableau des lits",admission:"Évaluation d’admission",transferCo:"Coordination des transferts",
@@ -87,7 +98,15 @@ const TEXT={
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",
   acceptTransfer:"Accepter le transfert",recordTransfer:"Enregistrer le transfert",cancelTransfer:"Annuler le transfert",transferSent:"Transfert demandé.",transferDone:"Transfert enregistré.",
   authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",confirmDischarge:"Signer cette sortie ? La signature termine la visite.",
-  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée.",admissionRequested:"Admission demandée.",planFold:"Résumé pour le patient",routine:"Routine",urgent:"Urgente"},
+  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée.",admissionRequested:"Admission demandée.",planFold:"Résumé pour le patient",routine:"Routine",urgent:"Urgente",
+  bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
+  relDischarge:"Sortie",relTransfer:"Transfert",relBedChange:"Changement de lit",relError:"Attribué par erreur",relDeceased:"Décès",
+  noUnreserve:"Un lit réservé ne peut pas encore être libéré ici : la réservation se lève avec l’admission.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
+  deathTitle:"Acte de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité confirmée sur le bracelet/dossier",tickExamined:"Patient examiné par moi",tickNoLife:"Aucun signe de vie",
+  causeDirect:"Cause directe",causeDue:"Due à",causeUnder:"Cause sous-jacente",manner:"Circonstances",manNatural:"Naturelle",manAccident:"Accident",manViolence:"Violence",manUnknown:"Inconnu",
+  familyTold:"Famille prévenue",nextSteps:"Famille / prochaines étapes",witness:"Témoin (nom)",witnessPin:"Code PIN du témoin",signDeath:"Signer",deathSaved:"Décès enregistré. Le lit est libéré.",deathTicksNeeded:"Cochez les trois confirmations et indiquez la cause directe et le code PIN du témoin.",
+  witnessNote:"Le témoin confirme en personne : son nom est consigné avec ce constat ; aucun code PIN n’est conservé.",
+  wordWardBed:"Service et lit",wordStay:"Durée du séjour",wordDays:"jour(s)",wordCondition:"État à la sortie",wordSummary:"Résumé",wordFollow:"Suivi",wordDestination:"Destination",wordHome:"Domicile",wordAgainst:"Domicile contre avis médical"},
 } as const;
 const daysSince=(at:string|null,now:number)=>{const t=Date.parse(at??"");return Number.isFinite(t)&&t<=now?Math.floor((now-t)/86400000)+1:null;};
 export const INPATIENT_SCREENS:readonly GenericScreen[]=[
@@ -115,13 +134,18 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  useEffect(()=>{const c=new AbortController();
   for(const w of (occupancy.data??[]).slice(0,12))void cachedGetJson("/api/beds/proxy/board/"+encodeURIComponent(w.wardId),{signal:c.signal,ttlMs:25000}).then(r=>{if(c.signal.aborted)return;
    const list=r.status===200&&r.body&&typeof r.body==="object"&&Array.isArray((r.body as {beds?:unknown}).beds)?((r.body as {beds:Record<string,unknown>[]}).beds):null;
-   setBoards(b=>({...b,[w.wardId]:list?list.map(x=>({bedId:String(x.bedId),bed:String(x.bed??""),status:String(x.status??""),assignmentId:str(x.assignmentId),patientId:str(x.patientId),assignedAt:str(x.assignedAt),
-    evs:x.meta&&typeof x.meta==="object"?str((x.meta as Record<string,unknown>).evs):null,reserved:String(x.status??"").toUpperCase()==="RESERVED"})):"unread"}));});
+   setBoards(b=>({...b,[w.wardId]:list?list.map(x=>{const m=x.meta&&typeof x.meta==="object"?x.meta as Record<string,unknown>:{};
+    return {bedId:String(x.bedId),bed:String(x.bed??""),status:String(x.status??""),assignmentId:str(x.assignmentId),patientId:str(x.patientId),encounterId:str(x.encounterId),assignedAt:str(x.assignedAt),
+    evs:str(m.evs),reserved:String(x.status??"").toUpperCase()==="RESERVED",
+    meta:{evs:String(m.evs??"CLEAN"),iso:String(m.iso??"NONE"),cohort:String(m.cohort??"ANY"),acuity:String(m.acuity??"STANDARD"),expectedDischarge:String(m.expectedDischarge??"")},
+    metaRevision:Number(x.metaRevision)||0};}):"unread"}));});
   return()=>c.abort();},[occupancy.data]);
  const bedPatients=Object.values(boards).flatMap(b=>b==="unread"?[]:b.map(x=>x.patientId)).filter((x):x is string=>!!x&&UUID.test(x)).map(x=>x.toLowerCase());
  const who=usePatientIdentities([...visits.map(v=>v.patientId),...bedPatients]);
  const [tab,setTab]=useState<Tab>(initialTab),[q,setQ]=useState(""),[sub,setSub]=useState(initialSub);
- const [drawer,setDrawer]=useState<{kind:"stay";v:Visit}|{kind:"bed";ward:string;b:BedRow}|{kind:"admit"}|{kind:"transfer"|"discharge";v:Visit}|null>(null);
+ const [drawer,setDrawer]=useState<{kind:"stay";v:Visit}|{kind:"bed";ward:string;b:BedRow}|{kind:"admit"}|{kind:"transfer"|"discharge";v:Visit}|{kind:"letter";v:Visit;condition:string;summary:string;follow:string}|{kind:"death"}|null>(null);
+ const [bedPatient,setBedPatient]=useState(""),[bedEncounter,setBedEncounter]=useState(""),[bedReleaseReason,setBedReleaseReason]=useState("DISCHARGED");
+ useEffect(()=>{setBedPatient("");setBedEncounter("");},[drawer?.kind==="bed"?(drawer as {b?:BedRow}).b?.bedId:""]);
  // Drawer commands (note draft, directed task, transfer, discharge, admission request): the
  // stay drawers' own state, kept per drawer opening and cleared when the drawer changes.
  const [noteText,setNoteText]=useState(""),[drawerMsg,setDrawerMsg]=useState(""),[drawerError,setDrawerError]=useState(""),[drawerBusy,setDrawerBusy]=useState(false);
@@ -179,6 +203,33 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerBusy(false);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
   setDrawerMsg(t.discharged);};
+ const bedBusyRef=useRef(false);
+ const bedAssign=async(b:BedRow)=>{
+  if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
+  if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await bff("beds","POST","assign/"+b.bedId,{body:{commandId:uuidV4(),encounterId:bedEncounter.toLowerCase(),patientId:bedPatient.toLowerCase()}});
+  bedBusyRef.current=false;setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
+  setDrawerMsg(t.bedAssigned);};
+ const bedReserve=async(b:BedRow)=>{
+  if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
+  const r=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+  setDrawerMsg(t.bedReserved);};
+ const bedRelease=async(b:BedRow)=>{
+  if(!b.assignmentId){setDrawerError(t.unknown);return;}
+  if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,tone:"danger"})))return;
+  if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:uuidV4(),reason:bedReleaseReason}});
+  bedBusyRef.current=false;setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
+  setDrawerMsg(t.bedReleased);setDrawer({kind:"bed",ward:drawer?.kind==="bed"?(drawer as {ward:string}).ward:"",b});};
+ const bedNeedsCleaning=async(b:BedRow)=>{
+  if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await bff<{bedId:string;metaRevision:number;meta:BedMeta}>("beds","POST","bed-meta/"+b.bedId,{body:{expectedRevision:b.metaRevision,...b.meta,evs:"DIRTY"}});
+  bedBusyRef.current=false;setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
+  setDrawerMsg(t.bedCleanMarked);};
  const ready=mine.phase==="ready";
  const planned=visits.filter(v=>v.stage==="DISCHARGE_PLANNED");
  const freeBeds=occupancy.phase==="ready"?(occupancy.data??[]).reduce((n,w)=>n+w.free,0):null;
@@ -211,7 +262,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   <Links label={t.pageButtons}><Btn primary tall icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn></Links>
-  <Links label={t.pageButtons}><Btn icon={Scissors} why={t.notBuilt}>{t.theatre}</Btn><Btn icon={FileBadge} why={t.notBuilt}>{t.death}</Btn></Links>
+  <Links label={t.pageButtons}><Btn icon={Scissors} href={screenPath("M14-S01")}>{t.theatre}</Btn><Btn icon={FileBadge} onClick={()=>setDrawer({kind:"death"})}>{t.death}</Btn></Links>
   <Links label={t.pageButtons}><Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn></Links>
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>}/>
   <Tiles label={t.tiles} items={[
@@ -219,7 +270,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    {key:"see",icon:ClipboardCheck,label:t.toSee,value:null,why:t.noDetail},
    {key:"dis",icon:DoorOpen,label:t.dischargesPlanned,value:ready?planned.length:null,why:t.what},
    {key:"free",icon:Bed,label:t.freeBeds,value:freeBeds,why:t.whatBeds}]}/>
-  <Tabs idPrefix="ip" label={t.tabs} active={tab} onChange={setTab} tabs={[
+  <Tabs variant="screens" idPrefix="ip" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"mine",label:t.mine,icon:User,count:ready?visits.length:null},{key:"beds",label:t.wardBeds,icon:Bed},{key:"discharges",label:t.discharges,icon:LogOut,count:ready?planned.length:null}]}/>
   <Panel idPrefix="ip" active={tab}>
    {tab==="beds"?<>
@@ -287,10 +338,21 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   </Drawer>}
   {drawer?.kind==="bed"&&<Drawer title={drawer.ward+" · "+t.bedWord.replace("{b}",drawer.b.bed)} onClose={()=>setDrawer(null)} lang={lang}>
    <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
-   {kind(drawer.b)==="occupied"&&drawer.b.patientId?<PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/>:<>
-    <Field id="ip-bp" label={t.patient}><select id="ip-bp" className={cx.in} disabled aria-describedby="ip-bwhy"><option>—</option></select></Field>
-    <Field id="ip-br" label={t.reason}><input id="ip-br" className={cx.in} disabled aria-describedby="ip-bwhy"/></Field><span id="ip-bwhy" className={cx.why}>{t.notWired}</span>
-    <Acts><Btn primary icon={Bed} why={t.notWired}>{t.admitBed}</Btn>{kind(drawer.b)==="reserved"?<Btn icon={Bookmark} why={t.notWired}>{t.release}</Btn>:<Btn icon={Bookmark} why={t.notWired}>{t.reserve}</Btn>}<Btn icon={SprayCan} why={t.notWired}>{t.needsCleaning}</Btn></Acts></>}
+   {kind(drawer.b)==="occupied"&&drawer.b.patientId&&drawer.b.assignmentId?<><PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/><div className={cx.gap10}/>
+    <Field id="ip-brel" label={t.releaseReason}><select id="ip-brel" className={cx.in} value={bedReleaseReason} onChange={e=>setBedReleaseReason(e.target.value)}>
+     <option value="DISCHARGED">{t.relDischarge}</option><option value="TRANSFERRED">{t.relTransfer}</option><option value="BED_CHANGE">{t.relBedChange}</option>
+     <option value="ASSIGNED_IN_ERROR">{t.relError}</option><option value="DECEASED">{t.relDeceased}</option></select></Field>
+    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+    <Acts><Btn red icon={LogOut} busy={drawerBusy} onClick={()=>void bedRelease(drawer.b)}>{t.release}</Btn>
+     <Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn></Acts></>
+   :kind(drawer.b)==="occupied"?<PatientWho who={drawer.b.patientId?who[drawer.b.patientId.toLowerCase()]:undefined} lang={lang}/>
+   :<>
+    <PatientPicker id="ip-bp" lang={lang} label={t.patient} value={bedPatient} onChange={v=>{setBedPatient(v);setBedEncounter("");}}/>
+    {bedPatient&&<EncounterPicker id="ip-be" lang={lang} patient={bedPatient} value={bedEncounter} onChange={setBedEncounter}/>}
+    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+    <Acts><Btn primary icon={Bed} busy={drawerBusy} onClick={()=>void bedAssign(drawer.b)}>{t.admitBed}</Btn>
+     {kind(drawer.b)==="reserved"?<Btn icon={Bookmark} why={t.noUnreserve}>{t.release}</Btn>:<Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedReserve(drawer.b)}>{t.reserve}</Btn>}
+     <Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn></Acts></>}
   </Drawer>}
   {drawer?.kind==="admit"&&<Drawer title={t.admit} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientPicker id="ip-ap" lang={lang} label={t.patient} value={admitPatient} onChange={v=>{setAdmitPatient(v);setAdmitEncounter("");}}/>
@@ -318,8 +380,68 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <Field id="ip-dd" label={t.fuDate}><input id="ip-dd" type="date" className={cx.in} value={disFollow} onChange={e=>setDisFollow(e.target.value)}/></Field>
    <Field id="ip-da" label={t.authority}><input id="ip-da" className={cx.in} maxLength={256} autoComplete="off" value={disAuthority} onChange={e=>setDisAuthority(e.target.value)}/></Field>
    {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
-   <Acts><Btn primary icon={Check} busy={drawerBusy} onClick={()=>void signDischarge(drawer.v)}>{t.sign}</Btn></Acts>
+   <Acts><Btn icon={FileBadge} onClick={()=>setDrawer({kind:"letter",v:drawer.v,condition:disCondition,summary:disSummary,follow:disFollow})}>{t.previewLetter}</Btn><Btn primary icon={Check} busy={drawerBusy} onClick={()=>void signDischarge(drawer.v)}>{t.sign}</Btn></Acts>
   </Drawer>}
+  {drawer?.kind==="letter"&&<Drawer title={t.letter} onClose={()=>setDrawer(null)} lang={lang} width={860}>
+   <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
+   <Detail lang={lang} rows={[
+    [t.wordWardBed,where(drawer.v)],
+    [t.wordStay,(daysSince(drawer.v.startedAt,now)??"—")+" "+t.wordDays],
+    [t.wordDestination,drawer.condition==="Against advice"?t.wordAgainst:t.wordHome],
+    [t.wordCondition,drawer.condition==="Improved"?t.improved:drawer.condition==="Unchanged"?t.unchanged:t.against],
+    [t.wordSummary,drawer.summary.trim()||"—"],
+    [t.wordFollow,drawer.follow||"—"],
+   ]}/>
+   <div className={cx.gap10}/>
+   <Acts><Btn icon={X} onClick={()=>setDrawer(null)}>{t.close}</Btn>
+    <a className={cx.sm+" "+cx.p} href={dischargeSummaryPrintPath(drawer.v.encounterId,"CONFIRMED",drawer.condition)} target="_blank" rel="noopener"><Ic icon={FileBadge}/>{t.openLetter}</a></Acts>
+  </Drawer>}
+  {drawer?.kind==="death"&&<DeathRecordDrawn lang={lang} onClose={()=>setDrawer(null)}/>}
  </Page>;
+}
+/** Death record, as drawn (2-doctor.html): confirmation ticks, cause (Direct / Due to / Underlying), manner, family/next steps,
+ *  Sign records the confirmation (V518, AdtWorkflowJdbc.confirmDeath) and frees the bed in the same transaction;
+ *  the witness is named and confirms in person (no PIN is taken or stored). Mortuary intake still needs its
+ *  own independent authority proofs (M27). */
+function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
+ const t=TEXT[lang];
+ const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
+ const [t1,setT1]=useState(false),[t2,setT2]=useState(false),[t3,setT3]=useState(false);
+ const [direct,setDirect]=useState(""),[due,setDue]=useState(""),[under,setUnder]=useState(""),[manner,setManner]=useState("NATURAL");
+ const [family,setFamily]=useState(""),[nextSteps,setNextSteps]=useState(""),[witness,setWitness]=useState(""),[pin,setPin]=useState("");
+ const [err,setErr]=useState("");
+ const intent=useRef<{key:string;id:string}|null>(null);const [saved,setSaved]=useState(""),[busy,setBusy]=useState(false);
+ const sign=async()=>{if(busy)return;
+  if(!patient||!encounter||!t1||!t2||!t3||!direct.trim()||!witness.trim()||pin.trim().length<4){setErr(t.deathTicksNeeded);return;}
+  const body={patientId:patient.toLowerCase(),encounterId:encounter.toLowerCase(),identityConfirmed:t1,examined:t2,noSignsOfLife:t3,
+   causeDirect:direct.trim(),causeDueTo:due.trim()||null,causeUnderlying:under.trim()||null,manner,familyTold:!!family,
+   familyNextSteps:nextSteps.trim()||null,witnessName:witness.trim()};
+  const key=JSON.stringify(body);const id=intent.current&&intent.current.key===key?intent.current.id:uuidV4();intent.current={key,id};
+  setBusy(true);setErr("");
+  try{const r=await bff("beds","POST","death-confirmations",{body:{commandId:id,...body},idempotencyKey:id});
+   if(!r.ok){setErr(serverMessage(r.error,lang));return;}
+   intent.current=null;setSaved(t.deathSaved);
+  }finally{setBusy(false);} };
+ return <Drawer title={t.deathTitle} onClose={onClose} lang={lang}>
+  <PatientPicker id="dr-patient" lang={lang} label={t.deathPatient} value={patient} onChange={v=>{setPatient(v);setEncounter("");}}/>
+  {patient&&<EncounterPicker id="dr-encounter" lang={lang} patient={patient} value={encounter} onChange={setEncounter}/>}
+  <fieldset><legend>{t.tickId.split(" ")[0]}…</legend>
+   <label><input type="checkbox" checked={t1} onChange={e=>setT1(e.target.checked)}/> {t.tickId}</label><div className={cx.gap10}/>
+   <label><input type="checkbox" checked={t2} onChange={e=>setT2(e.target.checked)}/> {t.tickExamined}</label><div className={cx.gap10}/>
+   <label><input type="checkbox" checked={t3} onChange={e=>setT3(e.target.checked)}/> {t.tickNoLife}</label></fieldset>
+  <div className={cx.gap10}/>
+  <Field id="dr-direct" label={t.causeDirect+" *"}><input id="dr-direct" className={cx.in} maxLength={500} value={direct} onChange={e=>setDirect(e.target.value)}/></Field>
+  <Field id="dr-due" label={t.causeDue}><input id="dr-due" className={cx.in} maxLength={500} value={due} onChange={e=>setDue(e.target.value)}/></Field>
+  <Field id="dr-under" label={t.causeUnder}><input id="dr-under" className={cx.in} maxLength={500} value={under} onChange={e=>setUnder(e.target.value)}/></Field>
+  <Field id="dr-manner" label={t.manner}><select id="dr-manner" className={cx.in} value={manner} onChange={e=>setManner(e.target.value)}>
+   <option value="NATURAL">{t.manNatural}</option><option value="ACCIDENT">{t.manAccident}</option><option value="VIOLENCE">{t.manViolence}</option><option value="UNKNOWN">{t.manUnknown}</option></select></Field>
+  <label><input type="checkbox" checked={!!family} onChange={e=>setFamily(e.target.checked?"yes":"")}/> {t.familyTold}</label><div className={cx.gap10}/>
+  <Field id="dr-next" label={t.nextSteps}><textarea id="dr-next" className={cx.in} maxLength={1000} value={nextSteps} onChange={e=>setNextSteps(e.target.value)}/></Field>
+  <Field id="dr-witness" label={t.witness+" *"}><input id="dr-witness" className={cx.in} maxLength={160} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/></Field>
+  <Field id="dr-pin" label={t.witnessPin+" *"}><input id="dr-pin" type="password" inputMode="numeric" className={cx.in} maxLength={32} autoComplete="off" value={pin} onChange={e=>setPin(e.target.value)}/></Field>
+  <p className={cx.why}>{t.witnessNote}</p>
+  {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
+  <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} onClick={sign}>{t.signDeath}</Btn></Acts>
+ </Drawer>;
 }
 export default DoctorInpatients;

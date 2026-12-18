@@ -1,0 +1,128 @@
+﻿"use client";
+/** The shared pages of 19-health-programmes besides the registers: My work, Reports, Notifications, Help and Settings. */
+import Link from "next/link";
+import {useMemo} from "react";
+import {CheckCheck,Eye,Play,Printer,Settings as SettingsIcon,Clock} from "lucide-react";
+import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
+import {SPEC as DRAWN_SPEC} from "../../../lib/programmes/drawn/spec.generated.ts";
+import {connectorOf,stateLabel,type Item} from "../../../lib/programmes/drawn/connectors.ts";
+import {pick,showValue,stepsFor,type Lang} from "../../../lib/programmes/drawn/logic.ts";
+import {canSetUp,hrefOf,menuOf,roleLabel,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
+import {W} from "../../../lib/programmes/drawn/words";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {showDate,showTime} from "../../../lib/facility-profile";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {iconOf} from "./icons";
+import {Bars,Card,Empty,Head,Kv,NotConnected,Pill,Timeline,cx} from "./parts";
+import {Frame} from "./Frame";
+import {registerDoc} from "./docs";
+import {NotAllowed} from "./Register";
+import {useMultiRead} from "./useRead";
+import css from "./drawn.module.css";
+
+const useSpec=()=>localiseDeep(DRAWN_SPEC,useCurrencyCode());
+const useLang=():Lang=>{const [l]=useShellLanguage();return l==="fr"?"fr":"en";};
+type Todo={id:string;item:Item};
+
+export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:string|null}){
+ const lang=useLang(),w=W[lang];
+ const SPEC=useSpec();
+ const mine=menuOf(role),wired=mine.filter(id=>connectorOf(id));
+ const {all,reload}=useMultiRead(wired);
+ const done=SPEC.done;
+ const todo:Todo[]=useMemo(()=>wired.flatMap(id=>(all[id]?.phase==="ready"?all[id].items:[]).filter(r=>!done.includes(r.st)&&(known?stepsFor(SPEC.screens[id],r.st,role):SPEC.screens[id].acts.filter(a=>a.from.includes(r.st))).length>0).map(item=>({id,item}))),[all,wired,done,known,role]);
+ const unread=wired.filter(id=>all[id]&&all[id].phase!=="ready"&&all[id].phase!=="loading");
+ const loading=wired.some(id=>!all[id]||all[id].phase==="loading");
+ const first=todo.find(x=>x.item.st==="ALERT"||x.item.st==="HELD")??todo[0];
+ const quick=mine.slice(0,2);
+ const countOf=(id:string)=>{const r=all[id];return !connectorOf(id)?w.notConnected:!r||r.phase==="loading"?"…":r.phase==="ready"?String(r.items.length):w.notRead;};
+ const bars:[string,number][]=mine.map(id=>[pick(SPEC.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
+ const latest=wired.flatMap(id=>(all[id]?.phase==="ready"?all[id].items:[]).filter(r=>r.at).map(item=>({id,item}))).sort((a,b)=>String(b.item.at).localeCompare(String(a.item.at))).slice(0,6);
+ const label=(id:string)=>pick(SPEC.screens[id].n,lang);
+ const title=(id:string,r:Item)=>showValue(SPEC.screens[id].f[0],r.v.f0,lang,w);
+ return <Frame area="home">
+  <div className="hero">
+   <div className="greet"><span>{w.welcome}</span><b>{user||roleLabel(role,lang)}</b><span>{roleLabel(role,lang)} · {showDate(new Date(),lang)}</span></div>
+   <Link className="button-primary b" href={first?hrefOf(first.id,first.item.id):hrefOf(mine[0])}><Play aria-hidden="true"/><span>{first?w.next:label(mine[0])}</span></Link>
+   {quick.map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} className="button-secondary b" href={hrefOf(id)}><I aria-hidden="true"/><span>{label(id)}</span></Link>;})}
+  </div>
+  {unread.map(id=><p key={id} className={css.bad} role="status">{label(id)}: {w.unread} <button type="button" className="button-secondary b" onClick={reload}><span>{w.retry}</span></button></p>)}
+  <div className="cx-kpis">
+   <div className={cx("cx-kpi",todo.length?"warn":"ok")}><span><Clock aria-hidden="true"/></span><div><small>{w.waiting}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></div>
+   {mine.slice(0,3).map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} href={hrefOf(id)} className="cx-kpi"><span><I aria-hidden="true"/></span><div><small>{label(id)}</small><b>{countOf(id)}</b></div></Link>;})}
+  </div>
+  <div className="stack">
+   <Card title={w.work}>{todo.length
+    ?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className={css.sr}>{w.open}</span></th></tr></thead>
+     <tbody>{todo.slice(0,8).map(({id,item})=><tr key={id+item.id} className={item.st==="ALERT"||item.st==="HELD"?css.rurg:undefined}>
+      <td data-l={w.what}><div><b>{title(id,item)}</b>{item.ref&&<small>{item.ref}</small>}</div></td><td data-l={w.where}><div>{label(id)}</div></td>
+      <td data-l={w.state}><div><Pill st={item.st} lang={lang}/></div></td>
+      <td data-l={w.open}><div><Link className="button-secondary b" href={hrefOf(id,item.id)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
+    :loading?<p className={css.busy} role="status">{w.loading}</p>:unread.length?null:<Empty text={w.nothingWaiting}/>}</Card>
+   {mine.length>wired.length&&<NotConnected lang={lang} why={lang==="en"?"Some of your pages have no service yet, so nothing from them is counted here.":"Certaines de vos pages n'ont pas encore de service ; rien n'en est compté ici."}/>}
+   <div className="grid2">
+    <Card title={w.byArea}><Bars rows={bars} empty={w.nothingYet}/></Card>
+    <Card title={w.latest}><Timeline empty={w.noneRecorded} items={latest.map(({id,item})=>({what:title(id,item)+" · "+stateLabel(item.st,lang).text,at:showTime(String(item.at))+" · "+label(id)}))}/></Card>
+   </div>
+  </div>
+ </Frame>;
+}
+
+export function ReportsPage({role}:{role:RoleId}){
+ const lang=useLang(),w=W[lang];
+ const SPEC=useSpec();
+ const mine=menuOf(role),wired=mine.filter(id=>connectorOf(id));
+ const {all}=useMultiRead(wired);
+ const preview=usePreview(lang);
+ return <Frame area="reports">
+  <Head icon="chart-bar" title={w.reports} sub={w.reportsSub}/>
+  <div className="grid3">{mine.map(id=>{
+   const s=SPEC.screens[id],r=all[id],rows:[string,number][]=[];
+   if(r?.phase==="ready"){const m=new Map<string,number>();r.items.forEach(x=>m.set(x.st,(m.get(x.st)??0)+1));m.forEach((n,k)=>rows.push([stateLabel(k,lang).text,n]));}
+   const ok=r?.phase==="ready";
+   return <Card key={id} title={pick(s.n,lang)} extra={<button type="button" className="button-secondary b" disabled={!ok||!r.items.length} onClick={()=>r&&preview.open(registerDoc(s,r.items,lang))}><Printer aria-hidden="true"/><span>{w.register}</span></button>}>
+    {!connectorOf(id)?<NotConnected lang={lang} why={w.notConnected}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.nothingYet}/>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
+  {preview.node}
+ </Frame>;
+}
+
+export function NoticesPage(){
+ const lang=useLang(),w=W[lang];
+ return <Frame area="notices">
+  <Head icon="bell" title={w.notifications} sub={w.notificationsSub}>
+   <Link className="button-secondary b" href={hrefOf("settings")}><SettingsIcon aria-hidden="true"/><span>{w.settings}</span></Link>
+   <button type="button" className="button-secondary b" disabled title={w.notifyNote}><CheckCheck aria-hidden="true"/><span>{w.markAll}</span></button>
+  </Head>
+  <NotConnected lang={lang} why={w.notifyNote}/>
+  <div className="cx-card"><div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.when}</th><th scope="col">{w.message}</th><th scope="col">{w.priority}</th></tr></thead><tbody/></table></div>
+   <Empty text={lang==="en"?"No notification.":"Aucune notification."}/></div>
+ </Frame>;
+}
+
+export function HelpPage({role}:{role:RoleId}){
+ const lang=useLang(),w=W[lang];
+ const SPEC=useSpec();
+ return <Frame area="help"><Head icon="help-circle" title={w.help} sub={w.helpSub}/>
+  <Card title={w.common}><Kv rows={menuOf(role).map(id=>[pick(SPEC.screens[id].n,lang),pick(SPEC.screens[id].sub,lang)] as [string,string])}/></Card></Frame>;
+}
+
+/** The drawn settings page: sections and rows with their words. The values live in the facility settings registry, so they are not shown here. */
+export function SettingsPage({role,known,sectionId}:{role:RoleId;known:boolean;sectionId?:string}){
+ const lang=useLang(),w=W[lang];
+ const SPEC=useSpec();
+ const can=canSetUp(role);
+ const l2=(v:string)=>v.includes("|")?v.split("|")[lang==="en"?0:1]:v;
+ const sec=SPEC.settings.find(x=>x.id===sectionId)??SPEC.settings[0];
+ if(known&&!can)return <Frame area="settings"><NotAllowed lang={lang}/></Frame>;
+ return <Frame area="settings">
+  <Head icon="settings" title={w.settings} sub={w.settingsSub}/>
+  <NotConnected lang={lang} why={w.settingsOff}/>
+  <div className={css.settingsGrid}>
+   <nav className={css.secNav} aria-label={w.settings}>{SPEC.settings.map(s=>{const I=iconOf(s.icon);return <Link key={s.id} className="button-secondary b" href={hrefOf("settings")+(s.id===SPEC.settings[0].id?"":"?section="+s.id)} aria-current={s.id===sec.id?"true":undefined}><I aria-hidden="true"/><span>{l2(s.name)}</span></Link>;})}</nav>
+   <section className="cx-card"><div className="ch"><h2>{l2(sec.name)}</h2></div>{sec.desc&&<p className="fnote">{l2(sec.desc)}</p>}
+    {!can&&<p className="fnote">{w.settingsRead}</p>}
+    {sec.rows.map(r=><div key={r.k} className={css.settingsRow}><div><b>{l2(r.label)}</b></div><span className={css.settingsVal}>{w.notRead}</span></div>)}</section>
+  </div>
+ </Frame>;
+}
+

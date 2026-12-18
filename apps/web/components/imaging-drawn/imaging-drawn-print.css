@@ -1,0 +1,13 @@
+/* Drawn imaging registers and reports: preview on the page, print through a copy directly under <body> (the M19 price-list
+   pattern). Flat: 1px borders, no shadows, no gradients, black on white. */
+.imaging-print-root{display:none}
+.imaging-print-sheet{font-family:var(--font-ui);font-size:10pt;line-height:1.4;color:#000}
+.imaging-print-sheet table{border-collapse:collapse;width:100%;margin:6pt 0}
+.imaging-print-sheet th,.imaging-print-sheet td{border:1px solid #777;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9pt}
+.imaging-print-sheet thead{display:table-header-group}
+.imaging-print-sheet tr{break-inside:avoid}
+@page imaging-register{size:A4;margin:12mm 10mm}
+@media print{
+ body[data-imaging-print]>*:not(.imaging-print-root){display:none!important}
+ body[data-imaging-print]>.imaging-print-root{display:block;page:imaging-register;background:#fff;color:#000}
+}

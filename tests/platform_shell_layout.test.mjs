@@ -166,8 +166,8 @@ test("referral subpages are deep links above the workspace and the sidebar stays
   const html=renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state:auth,roleHint:"M16"},React.createElement("h1",null,"Follow-up")));
   const aside=html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0]??"";
   const tabs=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
-  assert.ok(aside.includes("Referrals &amp; care transitions"));
-  assert.ok(!aside.includes("Referral worklist")&&!aside.includes("sideTasks"));
+  // Updated 2026-12-18: the referral coordinator has a drawing (17-insurance-referrals-transport), so the sidebar lists the drawn items, one level deep.
+  assert.ok(aside.includes("Referral worklist")&&aside.includes("Transition handover")&&!aside.includes("sideTasks"));
   for(const screen of ["M16-S01","M16-S02","M16-S03","M16-S04","M16-S05"])assert.ok(tabs.includes(screenPath(screen)),screen);
   assert.match(tabs,/aria-current="page"/);
   assert.ok(!html.includes(screenPath("M32-S04")));

@@ -79,7 +79,7 @@ META = {
     ("GET", "/lab-settings"): ("getLabSettings", "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512)", "lab:read", []),
     ("POST", "/lab-settings"): ("changeLabSettings", "Store a new version of the laboratory settings with a reason (optimistic version)", "lab:config_propose", ["lab.settings.changed"]),
 }
-INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion", "statTurnaroundMinutes"}
+INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion", "statTurnaroundMinutes", "readyInMinutes"}
 BOOLEAN = {"conditionAcceptable", "readBackConfirmed", "qcStopOnFail", "usable"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"dueAt", "collectedAt", "observedAt"}

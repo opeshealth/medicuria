@@ -21,12 +21,13 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="occupancy"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
+ return method==="GET"?route==="occupancy"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
  if(route==="occupancy")return base+"/wards/occupancy";
  if(route==="ward")return base+"/wards";
+ if(route==="death-confirmations")return base+"/death-confirmations";
  if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";
  if(NURSE_ASSIGNMENTS.test(route))return base+"/wards/"+route.split("/")[1].toLowerCase()+"/nurse-assignments";
  if(NURSE_ASSIGNMENT_END.test(route))return base+"/nurse-assignments/"+route.split("/")[1].toLowerCase()+"/end";

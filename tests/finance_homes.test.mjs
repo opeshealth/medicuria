@@ -120,9 +120,9 @@ test("the billing homes are wired only from the finance branch of the office hom
  assert.match(src,/Cashier desk[\s\S]*Patient accounts[\s\S]*Invoices[\s\S]*Receipts & refunds[\s\S]*if\(board\.id==="finance"&&job\)/);
  // a profile with no drawn job keeps the billing board (workbench, discharge clearance) in full
  assert.match(src,/\{board\.id==="finance"&&<FinanceDischargeClearance /);assert.match(src,/<BillingWorkbench initial="S04" embed\/>/);
- // total-cashier: the homes use the drawing's own CSS (cx.module.css); cashier-home.module.css is deleted by owner order.
+ // total-cashier: the homes use the drawing's own sheet through Dw1 (cx-overrides.css holds the app's additions); cashier-home.module.css is deleted by owner order.
  assert.ok(!existsSync(path.join(dir,"cashier-home.module.css")),"the old home CSS is deleted");
- const css=readFileSync(path.join(root,"apps/web/components/billing-and-cashier/cx/cx.module.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
+ const css=readFileSync(path.join(root,"apps/web/components/billing-and-cashier/cx/cx-overrides.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|gradient|box-shadow/);
 });
 test("cashier home: next to pay is one row per patient with the drawn service chips; emergencies only when the read says so",()=>{
@@ -226,7 +226,7 @@ test("drawn page bodies: one list card per page, the drawn charts read real endp
  // insurance pages: drawn names, restricted-module note, the workflow pages kept as tabs of the drawn page
  // the drawn list and form bodies of the Screens.tsx pages: search and state chips with counts, person cells, forms behind the drawn buttons
  assert.match(sc,/<DFilter label=\{t\("s01\.list"\)\}/);assert.match(sc,/<DFilter label=\{t\("s03\.list"\)\}/);assert.match(sc,/<DFilter label=\{dw\.receipts\}/);
- assert.match(sc,/\{openForm&&<>\n  <section className=\{styles\.panel\} aria-labelledby="s01-open">/,"Open account opens the form");
+ assert.match(sc,/\{openForm&&<>\r?\n  <section className=\{styles\.panel\} aria-labelledby="s01-open">/,"Open account opens the form");
  assert.match(sc,/<HeadActions><button type="button" className="button-primary" aria-expanded=\{openForm\}/,"Open account is a drawn head action");
  assert.match(sc,/onClick=\{\(\)=>flow\.go\("folios"\)\}><BedDouble aria-hidden="true"\/>\{dw\.chargeWardDays\}/);
  // accounts and invoices: the chips set the service's state filter, the list is read a page at a time with "Load more", and no chip claims a total the page has not read

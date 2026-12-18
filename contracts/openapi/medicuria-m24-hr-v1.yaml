@@ -1577,6 +1577,112 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /roster-swaps:
+    get:
+      operationId: swaps
+      summary: Swaps
+      description: Requires `m24:roster_read`.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:roster_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: swapRequest
+      summary: Swap request
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwapRequest'
+  /roster-swaps/{id}/decision:
+    post:
+      operationId: swapDecision
+      summary: Swap decision
+      description: Requires `m24:roster_review`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_review
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
   /attendance:
     get:
       operationId: attendance
@@ -3203,6 +3309,21 @@ components:
         toDate:
           type: string
           format: date
+    SwapRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        shiftId:
+          type: string
+          format: uuid
+        colleagueStaffId:
+          type: string
+          format: uuid
+        reason:
+          type: string
     SelfLeaveIn:
       type: object
       additionalProperties: false

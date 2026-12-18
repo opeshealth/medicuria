@@ -1,0 +1,96 @@
+# Contracts needed by the pharmacy drawing (5-pharmacy.html, 17 December 2026) that no service offers yet.
+# Written by the frontend slice S4 for a backend model to build. NOT live contracts: nothing under contracts/openapi describes these.
+# Base path (pharmacy module M13): /api/v1/pharmacy. Every write takes a commandId (uuid, idempotent replay), a closed JSON body, and writes its
+# audit record and outbox event in the same transaction. Scope (tenant, facility, actor) comes only from the verified bearer.
+# The web screens that wait for these show a "Not connected" panel or a "Not available yet" tag:
+# apps/web/components/pharmacy/PharmacyDetailPages.tsx, PharmacyStockPages.tsx, drawn/PharmacyDrawnPages.tsx, drawn/NotConnected.tsx.
+drawing: 5-pharmacy
+module: M13
+items:
+
+  - id: medicine-reference
+    drawn: Drug detail Dosing information (Usual adult dose, Caution), Medicine card (Brand, Strength, Group, Controlled, Price) and the Drug Information list columns Usual adult dose · Caution
+    path: /medicines/{productCode}/reference
+    method: GET
+    response: {productCode: string, brandNames: ["string"], strength: "string|null", usualAdultDose: "string|null", caution: "string|null", reorderLevel: "number|null",
+               controlled: boolean, source: "string, the document or committee decision it comes from"}
+    permission: pharmacy:read
+    audit_event: null (read)
+    note: Hospital reference data, entered with a source and approved by a different person; the store starts empty and nothing is shipped.
+
+  - id: medicine-suppliers
+    drawn: Medicine tabs Suppliers and Orders and receipts; supplier profile page (Business information, Contacts, Products supplied, Supply history, Expected next, Purchase orders, Returns and claims, Documents)
+    path: /medicines/{productCode}/suppliers
+    method: GET
+    response: {items: [{supplierId: uuid, name: string, batches: ["batchNo"], contact: "string|null"}]}
+    permission: pharmacy:read
+    audit_event: null (read)
+  - id: medicine-orders-receipts
+    drawn: Orders and receipts (Purchase order · Goods received note · Batch · Supplier · Received · Quantity)
+    path: /medicines/{productCode}/orders-receipts
+    method: GET
+    response: {items: [{purchaseOrder: string, goodsReceivedNote: string, batchNo: string, supplier: string, receivedOn: date, quantity: number}]}
+    permission: pharmacy:read
+    audit_event: null (read)
+  - id: supplier-profile
+    drawn: Supplier profile page opened from a medicine or batch
+    path: /suppliers/{supplierId}
+    method: GET
+    response: {supplierId: uuid, name: string, business: object, contacts: [object], products: [object], history: [object], expectedNext: [object], purchaseOrders: [object], returnsAndClaims: [object], documents: [object]}
+    permission: pharmacy:read
+    audit_event: null (read)
+    note: The data lives with procurement (M21); this read lets the pharmacy role see it without a procurement permission.
+
+  - id: batch-cost-margin
+    drawn: Medicine and batch tab Price (Purchase cost by batch: Batch · Supplier · Cost each · Margin each)
+    path: /batches/{batchId}/price
+    method: GET
+    response: {batchId: uuid, costEachMinor: integer, sellingEachMinor: "integer|null", marginEachMinor: "integer|null", currency: "ISO 4217"}
+    permission: pharmacy:price_read   # new capability; cost is commercially sensitive, the head of pharmacy holds it by default
+    audit_event: pharmacy.batch_price.read
+    note: Selling price comes from the billing tariff of the dispensed-medicine service.
+
+  - id: prescription-sig
+    drawn: Prescription detail: prescriber, prescribed, authorised, valid until, indication, weight, and the medicine lines Dose · Route · Frequency · Duration
+    path: /orders/{orderRef}/prescription
+    method: GET
+    response: {prescriberId: uuid, prescribedAt: date-time, authorizedAt: "date-time|null", validUntil: "date|null", indication: "string|null", patientWeightKg: "number|null",
+               lines: [{productCode: string, dose: string, route: string, frequency: string, durationDays: "integer|null", quantityOrdered: number}]}
+    permission: pharmacy:read
+    audit_event: null (read)
+    note: Today the queue row carries only product and quantity; the dose, route, frequency and duration are in the medication order owned by M08 and are not readable by the pharmacy role.
+
+  - id: prescription-payment-cover
+    drawn: Prescription detail card "Payment and cover" (Insurance · Payment · Amount)
+    path: /orders/{orderRef}/payment-cover
+    method: GET
+    response: {coverage: "string|null", paymentState: "UNPAID|PART_PAID|PAID|EXEMPT", amountMinor: "integer|null", currency: "ISO 4217"}
+    permission: pharmacy:read
+    audit_event: null (read)
+
+  - id: medicine-interactions-and-substitutes
+    drawn: Drug detail sections Interactions and Substitutes
+    path: /medicines/{productCode}/interactions
+    method: GET
+    response: {listVersion: integer, pairs: [{otherProductCode: string, severity: "MAJOR|MODERATE|MINOR", action: string, advice: string}], substitutes: [{productCode: string, inStock: boolean}]}
+    permission: pharmacy:read
+    audit_event: null (read)
+    note: Pairs come from the approved interaction list version; substitutes from a hospital-approved equivalence list.
+
+  - id: queue-flags
+    drawn: Prescription Queue chip Counselling; Patient Medications chip Has allergy (counts per patient)
+    path: /queue
+    method: GET
+    change: add to each queue row {counsellingRequired: boolean, allergyOnRecord: "boolean|null"} (the service reads the allergy and counselling status server to server)
+    permission: pharmacy:read
+    audit_event: null (read)
+
+  - id: stock-controlled-register
+    drawn: Controlled register document (Drug Information > Controlled drug > Controlled register)
+    path: /controlled-register
+    method: GET
+    query: {productCode: "string, optional", from: date, to: date}
+    response: {items: [{at: date-time, productCode: string, batchNo: string, movement: string, quantity: number, balance: number, witnessId: "uuid|null", actorId: uuid}]}
+    permission: pharmacy:controlled_read
+    audit_event: pharmacy.controlled_register.read
+    note: Only if the existing movement ledger cannot already be filtered to controlled medicines with witness; check before building.

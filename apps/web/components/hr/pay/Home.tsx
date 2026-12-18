@@ -1,0 +1,92 @@
+"use client";
+/** My work (11-payroll.html "home"): a role's own start page. Every figure is read from the payroll service; a part with no service says so. */
+import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,PlayCircle,Plus,Receipt,Search,Users,Wallet} from "lucide-react";
+import {useState} from "react";
+import {showMoney} from "../../../lib/hr/client";
+import type {Page} from "../../../lib/hr/client";
+import {enumLabel} from "../../../lib/hr/i18n";
+import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
+import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
+import {NcForm,type NcKind} from "./forms";
+import {useAllAdjustments} from "./hooks";
+import {Failed,Kpis,Loading,NotConnected,PayBtn,PayHead,useApi,usePay,usePayRole} from "./kit";
+import {Payslips} from "./Misc";
+import {payHref} from "./routes";
+
+const ROLE_TITLE={officer:["Payroll officer","Gestionnaire de paie"],accountant:["Accountant","Comptable"],director:["Hospital director","Directeur de l’hôpital"],hr:["HR manager","Responsable RH"],staff:["Staff member","Employé"]} as const;
+
+export function PayHome(){
+ const role=usePayRole();
+ return role==="staff"?<StaffHome/>:<OfficeHome role={role}/>;
+}
+
+function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
+  const {t,lang,l}=usePay();
+  const runs=useApi<Page<Run>>("runs",{page:0,size:50},[],true);
+  const adj=useAllAdjustments();
+  const accts=useApi<Page<AccountChange>>("payment-account-changes",{status:"REQUESTED",size:1},[],true);
+  const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
+  const items=runs.data?.items??[];
+  const last=[...items].filter(r=>r.status!=="REVERSED").sort((a,b)=>b.periodEnd.localeCompare(a.periodEnd)||b.runNo-a.runNo)[0];
+  const pays=useApi<{items:Payment[]}>(last&&["APPROVED","RECONCILED"].includes(last.status)?`runs/${last.id}/payments`:null,undefined,[last?.version]);
+  const submitted=items.filter(r=>r.status==="SUBMITTED").length;
+  const pendAdj=adj.items.filter(a=>a.status==="REQUESTED").length;
+  const pendAcc=accts.data?.total??0;
+  const draftRules=(rules.data??[]).filter(x=>x.status==="DRAFT").length;
+  const waiting=submitted+pendAdj+pendAcc+draftRules;
+  const ready=runs.phase==="ready"&&adj.phase==="ready";
+  const steps:[string,"done"|"todo"|"off"][]=[
+   [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],[t("home.s3"),"off"],
+   [t("home.s4"),last&&["APPROVED","RECONCILED"].includes(last.status)?"done":"todo"],
+   [t("home.s5"),(pays.data?.items.length??0)>0?"done":"todo"],[t("home.s6"),last?.status==="RECONCILED"?"done":"todo"]];
+  const attention:[string,number,string][]=[[t("approvals.runs"),submitted,"approvals"],[t("approvals.changes"),pendAdj,"approvals"],[t("approvals.accounts"),pendAcc,"approvals"],[t("approvals.rates"),draftRules,"approvals"]];
+  return <>
+   <h1 className="visually-hidden">{l("My work","Mon travail")}</h1>
+   <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())}</span></div>
+    <PayBtn kind="p" label={last?t("home.openMonth"):t("runs.title")} icon={PlayCircle} href={last?payHref("runs",last.id):payHref("runs")}/>
+    <PayBtn label={t("home.findStaff")} icon={Search} href={payHref("staff")}/>
+    <PayBtn label={t("payslips.title")} icon={Receipt} href={payHref("payslips")}/></div>
+   {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}
+   <Kpis items={[
+    {label:t("run.staffPaid"),value:last?last.staffCount:"—",icon:Users,href:payHref("staff")},
+    {label:t("home.netLatest"),value:last?`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`:"—",icon:Wallet,href:payHref("runs")},
+    {label:t("run.employerCharges"),value:"—",icon:Building2,href:payHref("declarations")},
+    {label:t("home.waiting"),value:ready?waiting:"—",icon:Clock,tone:waiting>0?"warn":undefined,href:payHref("approvals")}]}/>
+   <div className="home2"><div>
+    <DwCard title={t("home.thisMonth")}>
+     {runs.phase==="loading"&&!runs.data?<Loading/>:<div className="cx-tb"><table className="list-rows" aria-label={t("home.thisMonth")}>
+      <thead><tr><th scope="col">{t("home.step")}</th><th scope="col">{t("c.state")}</th></tr></thead>
+      <tbody>{steps.map(([label,s],i)=><tr key={i}><td data-l={t("home.step")}><div><b>{i+1}.</b> {label}</div></td>
+       <td data-l={t("c.state")}><div>{s==="done"?<DwPill tone="ok">{t("c.done")}</DwPill>:s==="off"?<DwPill tone="rou">{t("nc.title")}</DwPill>:<DwPill tone="warn">{t("c.toDo")}</DwPill>}</div></td></tr>)}</tbody></table></div>}
+     <p className="fnote">{t("home.stepsNote")}</p>
+    </DwCard>
+    <DwCard title={t("home.costByDept")}><NotConnected reason={t("reports.chartOff")}/></DwCard>
+   </div><div>
+    <DwCard title={t("home.needs")}>
+     {attention.filter(a=>a[1]>0).length===0?<DwEmpty>{t("c.nothingWaiting")}</DwEmpty>:attention.filter(a=>a[1]>0).map(([label,n,slug])=>
+      <div className="due" key={label}><div><b>{label}</b><small>{n} {t("c.waiting").toLowerCase()}</small></div><PayBtn label={t("c.open")} icon={Check} href={payHref(slug)}/></div>)}
+    </DwCard>
+    <DwCard title={t("home.lastRun")}>
+     {last?<DwKv rows={[[t("run.period"),runPeriod(last)],[t("c.net"),`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`],[t("c.state"),enumLabel(lang,"run",last.status)]]}/>:<DwEmpty>{t("home.noRun")}</DwEmpty>}
+     {last&&<p><DwPill tone={runTone(last.status)}>{enumLabel(lang,"run",last.status)}</DwPill></p>}
+    </DwCard>
+   </div></div>
+  </>;
+}
+
+function StaffHome(){
+ const {t}=usePay();
+ const [form,setForm]=useState<NcKind|null>(null);
+ return <>
+  <PayHead title={t("home.myPay")} icon={Banknote}/>
+  <Payslips/>
+  <DwCard title={t("home.myRequests")}>
+   <div className="cx-row">
+    <PayBtn kind="p" label={t("home.askAdvance")} icon={Plus} onClick={()=>setForm("advanceAsk")}/>
+    <PayBtn label={t("home.declareOvertime")} icon={AlarmClock} onClick={()=>setForm("overtime")}/>
+    <PayBtn label={t("home.changeAccount")} icon={Landmark} onClick={()=>setForm("accountNew")}/>
+    <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={t("nc.certificate")}/></div>
+  </DwCard>
+  {form&&<NcForm kind={form} onClose={()=>setForm(null)}/>}
+ </>;
+}

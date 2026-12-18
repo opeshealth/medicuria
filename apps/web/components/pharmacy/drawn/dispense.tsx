@@ -9,7 +9,7 @@
  */
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
-import {AlertTriangle,CircleCheck,FileText,Info,MessageCircleQuestion,Package,PauseCircle,Printer,Replace,ShieldCheck,Undo2,Users} from "lucide-react";
+import {AlertTriangle,CircleCheck,FileText,Info,MessageCircleQuestion,Package,PauseCircle,Play,Printer,Replace,Send,ShieldCheck,Undo2,Users} from "lucide-react";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {medicationCall} from "../../../lib/medication/client";
 import {INTERACTION_ACK,type InteractionScreen} from "../../medication/InteractionPanel";
@@ -20,6 +20,7 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {stashOrder} from "../task-context";
 import {SUBSTITUTION_VIEW} from "./route";
 import {B,Check,Field,Note,Ok,Tag,css,isId,s,useIo,useRead,useSay,NOT_YET,type Row} from "./kit";
+import {DocPreview} from "./prints";
 import {priorityOf,stageOf,statusOf,word,type MedicineNames} from "./data";
 
 type Config=Row[];
@@ -46,8 +47,10 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
  const [qty,setQty]=useState(s(row.quantity)),[picked,setPicked]=useState<string[]>([]),[ackInt,setAckInt]=useState(false),[reason,setReason]=useState("");
  const [to,setTo]=useState(""),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
  const reviewCmd=useRef("");
+ const [careMode,setCareMode]=useState<""|"ask"|"hold">(""),[careCode,setCareCode]=useState("OTHER"),[careMsg,setCareMsg]=useState(""),[shortReason,setShortReason]=useState(""),[docSlip,setDocSlip]=useState(false);
+ const heldActive=s(row.holdStatus)==="ACTIVE";
  // FEFO: the batch that expires first with stock for this medicine; its location is where the stock is taken from.
- const batches=Array.isArray(stock)?stock.filter(b=>s(b.productCode)===product&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
+ const batches=Array.isArray(stock)?stock.filter(b=>s(b.productCode)===product&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
  const fefo=batches?.[0];
  const inStock=batches?batches.reduce((n,b)=>n+Number(s(b.available)||"0"),0):null;
  const refused=(e:string)=>setErr(e==="busy"?"":serverMessage(e,lang));
@@ -93,11 +96,12 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
   if(screen==="failed"||!scr)return setErr(say("The interaction check must be read first.","Le contrôle des interactions doit d’abord être lu."));
   if(!scr.pharmacyReview&&scr.status!=="CLEAR"&&(scr.overrideRequired?!reason:!ackInt))return setErr(say("Review the interaction first.","Examinez d’abord l’interaction."));
   if(!QTY.test(qty)||Number(qty)<=0||(inStock!==null&&Number(qty)>inStock)||Number(qty)>Number(s(row.quantity)||qty))return setErr(say("Quantities must be whole numbers, not above what was asked or what is in stock.","Les quantités ne doivent dépasser ni la demande ni le stock."));
-  if(prep&&prep.some(c=>!picked.includes(c)))return setErr(say("Tick the preparation check.","Cochez le contrôle de préparation."));
+  if(Number(qty)<Number(s(row.quantity)||qty)&&!shortReason)return setErr(say("Choose the reason if you give less.","Choisissez le motif si vous donnez moins."));
+   if(prep&&prep.some(c=>!picked.includes(c)))return setErr(say("Tick the preparation check.","Cochez le contrôle de préparation."));
   let id=dispenseId;
   if(!id||stage==="To verify"){
    if(!fefo)return setErr(say("No usable batch in stock","Aucun lot utilisable en stock"));
-   const r=await post("dispenses",{orderRef,productCode:product,quantity:qty,unit:s(row.unit),locationCode:s(fefo.locationCode),substitutionId:null});
+   const r=await post("dispenses",{orderRef,productCode:product,quantity:qty,unit:s(row.unit),locationCode:s(fefo.locationCode),substitutionId:null,partialReasonCode:shortReason||null});
    if(!r.ok)return refused(r.error);
    const list=await get<Row[]>("orders/"+orderRef+"/dispenses");
    // Only a dispense of this prescription: a list for another order is refused, never acted on.
@@ -128,12 +132,28 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
  const notYet=say(...NOT_YET);
  const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {s(row.quantity)}<br/><small>{allergy.status==="present"?say("Check the allergy above","Vérifiez l’allergie ci-dessus"):!batches?"…":!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${s(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${s(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
   {ready||second_?<b>{s(disp?.quantity)||s(row.quantity)}</b>:!fefo&&batches?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock??undefined} value={qty} onChange={e=>setQty(e.target.value)}/></label>}</div>;
- const actions=<div className={css.bar} style={{marginTop:10}}>
-  <B icon={MessageCircleQuestion} off={notYet}>{say("Ask the doctor","Demander au médecin")}</B>
+ const careSubmit=async()=>{
+  setErr("");
+  if(careMode==="ask"){
+   if(careMsg.trim().length<3||careMsg.length>1000)return setErr(say("Write the question (at least 3 letters).","Écrivez la question (au moins 3 lettres)."));
+   const r=await post("orders/"+orderRef+"/questions",{reasonCode:careCode,message:careMsg.trim(),dispenseId:dispenseId||null});
+   if(r.ok)onDone(say("Question sent to the doctor","Question envoyée au médecin"));else refused(r.error);return;
+  }
+  if(careMsg.trim().length<3||careMsg.length>400)return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
+  const r=heldActive?await post("holds/"+s(row.holdId).toLowerCase()+"/release",{reason:careMsg.trim()}):await post("orders/"+orderRef+"/holds",{reason:careMsg.trim(),dispenseId:dispenseId||null});
+  if(r.ok)onDone(heldActive?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente"));else refused(r.error);
+ };
+ const actions=<><div className={css.bar} style={{marginTop:10}}>
+  <B icon={MessageCircleQuestion} onClick={()=>{setCareMode(careMode==="ask"?"":"ask");setErr("");}}>{say("Ask the doctor","Demander au médecin")}</B>
   {second_||ready?<B icon={Undo2} off={busy&&notYet} onClick={()=>void release()}>{say("Release reserved stock","Libérer le stock réservé")}</B>:<Link className={css.b} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onClick={()=>stashOrder(row)}
    aria-label={say("Change medicine: propose, approve or reject a substitution","Changer de médicament : proposer, approuver ou rejeter une substitution")}><Replace aria-hidden="true"/><span>{say("Change medicine","Changer de médicament")}</span></Link>}
-  <B icon={PauseCircle} off={notYet}>{say("Put on hold","Mettre en attente")}</B>
-  <B icon={FileText} off={notYet}>{say("Patient instructions","Conseils au patient")}</B></div>;
+  <B icon={heldActive?Play:PauseCircle} onClick={()=>{setCareMode(careMode==="hold"?"":"hold");setErr("");}}>{heldActive?say("Remove hold","Lever l’attente"):say("Put on hold","Mettre en attente")}</B>
+  <B icon={FileText} onClick={()=>setDocSlip(true)}>{say("Patient instructions","Conseils au patient")}</B></div>
+  {careMode==="ask"&&<><Field label={say("Reason","Motif")}><select value={careCode} onChange={e=>setCareCode(e.target.value)}>{[["ALLERGY","Allergy","Allergie"],["INTERACTION","Interaction","Interaction"],["DOSE","Dose","Dose"],["QUANTITY","Quantity","Quantité"],["OTHER","Other","Autre"]].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+   <Field label={say("Question for the doctor (3 to 1000 letters)","Question pour le médecin (3 à 1000 lettres)")}><textarea rows={3} value={careMsg} onChange={e=>{setCareMsg(e.target.value);setErr("");}}/></Field>
+   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void careSubmit()}>{say("Send question","Envoyer la question")}</Ok></>}
+  {careMode==="hold"&&<><Field label={say("Reason","Motif")}><textarea rows={3} value={careMsg} onChange={e=>{setCareMsg(e.target.value);setErr("");}}/></Field>
+   <Ok err={err} icon={heldActive?Play:PauseCircle} off={busy&&say("Working…","En cours…")} onClick={()=>void careSubmit()}>{heldActive?say("Remove hold","Lever l’attente"):say("Put on hold","Mettre en attente")}</Ok></>}</>;
  let form;
  if(second_)form=<>
   <Note tone="warn" icon={Users}>{say("Prepared by another pharmacist. A different person must check before hand over.","Préparé par un autre pharmacien. Une autre personne doit contrôler avant la remise.")}</Note>
@@ -143,17 +163,18 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel}:{row:Row;patient
  else if(ready)form=<>
   <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
   <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
-  {witnessNeeded&&<StaffPicker id="ph-wit" label={say("Witness (controlled medicine)","Témoin (médicament contrôlé)")} lang={lang} value={wit} onChange={setWit}/>}
+  {witnessNeeded&&<div className={css.f}><StaffPicker id="ph-wit" label={say("Witness (controlled medicine)","Témoin (médicament contrôlé)")} lang={lang} value={wit} onChange={setWit}/></div>}
   <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={setAck}/>
   <Ok err={err} icon={Printer} off={busy&&notYet} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
  else form=<>
-  <Field label={say("Reason if you give less","Motif si vous donnez moins")}><select disabled aria-describedby="ph-short-why"><option>{say("Choose…","Choisir…")}</option></select></Field><span id="ph-short-why" className={css.srOnly}>{notYet}</span>
+  <Field label={say("Reason if you give less","Motif si vous donnez moins")}><select value={shortReason} onChange={e=>setShortReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["LOW_STOCK","Low stock","Stock faible"],["PATIENT_ASKED_PART","Patient asked for part","Le patient n’en veut qu’une partie"],["DOCTOR_CHANGED","Doctor changed it","Le médecin a changé"],["ALLERGY_DOCTOR_ASKED","Allergy, doctor asked","Allergie, le médecin a demandé"]].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
   {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Paramètres.")}</Note>}
   <Ok err={err} icon={Package} off={(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):notYet)} onClick={()=>void give()}>{say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;
  return <div data-testid="pharmacy-dispense-drawer">
   <p>— · {say("— years","— ans")} · — · — · <Tag tone={pri} text={word(lang,pri)}/> <Tag tone={st} text={word(lang,st)}/></p>
   {safety}{line}{actions}{form}
+  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:"",allergy:allergy.status==="present"?allergy.summary:"",items:[{medicine:med(product),dose:"",route:"",frequency:"",duration:"",quantity:`${s(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
 export const drawerTitle=(stage:string,patient:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Remise"):say("Give medicine","Remettre le médicament"))+" · "+patient;

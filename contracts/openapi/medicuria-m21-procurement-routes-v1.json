@@ -785,6 +785,282 @@
      }
     }
    }
+  },
+  "/api/v1/operations/M21/procurement/office/supplier-performance": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_ProcurementOfficeApi_get_supplier_performance",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-required-permission": "m21:read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/supplier-returns-credit": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_ProcurementOfficeApi_get_supplier_returns_credit",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-required-permission": "m21:read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/supplier-returns/{returnId}/credit": {
+   "post": {
+    "operationId": "ProcurementOfficeApi_ProcurementOfficeApi_post_supplier_credit",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-required-permission": "m21:match",
+    "parameters": [
+     {
+      "name": "returnId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "creditState",
+         "commandId"
+        ],
+        "properties": {
+         "creditNoteRef": {
+          "type": "string"
+         },
+         "creditState": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/documents/{itemId}/purchase-requisition": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_ProcurementOfficeApi_get_requisition_document",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-required-permission": "m21:read",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/documents/{itemId}/request-for-quotation": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_ProcurementOfficeApi_get_rfq_document",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-required-permission": "m21:read",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
   }
  }
 }

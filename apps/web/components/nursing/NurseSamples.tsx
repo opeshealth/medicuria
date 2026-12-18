@@ -31,7 +31,8 @@ import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
 import {printLabel} from "../lab/specimen-label";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,drawnStyles,listClass,matches,printButton} from "./NursePage";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,kit,listClass,matches,printButton} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import {useNurseSheet} from "./NursePrintSheet";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -166,7 +167,7 @@ export function NurseSamples(){
   const fld=(id:"readback"|"container"|"at",key:string,label:string,Icon:typeof Clock,extra:Record<string,string>={},cls="")=><div className={s.field}>
    <label className={s.label} htmlFor={"ns-"+key}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in+(cls?" "+cls:"")} id={"ns-"+key} autoComplete="off" value={f[id]} aria-invalid={bad===key||undefined} onChange={e=>{setBad("");const v=e.target.value;setF(x=>({...x,[id]:id==="readback"?v.trim().toUpperCase():v}));}} {...extra}/></div>;
-  return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="collect" data-order-id={str(order.orderId)}>
+  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="collect" data-order-id={str(order.orderId)}>
    <DrawnHead icon={TestTube} title={t.collectTitle} sub={pname(pid)+" · "+tests(order)}/>
    <section className={s.card} aria-label={pname(pid)} data-nurse-samples-banner="">
     <b className={s.who}>{pname(pid)}</b>{demo?<div className={s.g}>{demo}</div>:null}
@@ -193,14 +194,14 @@ export function NurseSamples(){
     </div>
    </form>
    {toastEl}
-  </div>;
+  </Dw3Page>;
  }
  // ---- the list ----
  const heads=[t.patient,t.tests,t.tube,t.state];
  const tubes=[...waiting.reduce((m,o)=>{const k=tubeOf(o);return k==="…"?m:m.set(k,(m.get(k)??0)+1);},new Map<string,number>())] as ChartRow[];
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="list">
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M11-S03" data-nurse-samples="list">
   <DrawnHead icon={TestTube} title={t.title} sub={t.sub}/>
-  <section className={drawnStyles.listCard} aria-label={t.title} data-nurse-samples-list="">
+  <section className={kit.listCard} aria-label={t.title} data-nurse-samples-list="">
    {blockedEl}
    {!blocked?<ListTools lang={L} query={query} onQuery={setQuery} shown={shown.length} total={waiting.length} chip={chip} onChip={setChip}
     chips={[{id:"all",label:t.all,count:waiting.length},{id:"requested",label:t.requested,count:waiting.filter(o=>str(o.status)==="ACCEPTED").length},{id:"again",label:t.again,count:waiting.filter(o=>str(o.status)==="RECOLLECT_REQUIRED").length}]}/>:null}
@@ -219,7 +220,7 @@ export function NurseSamples(){
   </section>
   {sentRows.length?<>
    <h2 className={c.h2}><Send aria-hidden="true"/>{t.sentTitle.replace("{n}",String(sentRows.length))}</h2>
-   <section className={drawnStyles.listCard} aria-label={t.sentTitle.replace("{n}",String(sentRows.length))} data-nurse-samples-sent="">
+   <section className={kit.listCard} aria-label={t.sentTitle.replace("{n}",String(sentRows.length))} data-nurse-samples-sent="">
     <table className={listClass}><thead><tr>{[t.patient,t.tests,t.sent,t.state].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
      <tbody>{sentRows.map(o=>{const at=str(specimensOf(o).find(x=>str(x.status)==="COLLECTED")?.collectedAt);return <tr key={str(o.orderId)}>
       <td data-label={t.patient}><b className={s.n}>{pname(str(o.patientId))}</b><small className={s.small}>{patientRef(str(o.patientId))}</small></td>
@@ -235,6 +236,6 @@ export function NurseSamples(){
    <ChartCard title={t.tubesNeeded}><Bars rows={tubes} empty={t.none}/></ChartCard>
   </ChartGrid>
   {toastEl}
- </div>;
+ </Dw3Page>;
 }
 export default NurseSamples;

@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {AlertTriangle,CheckCircle2,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
+import {AlertTriangle,CheckCircle2,Eye,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
@@ -21,7 +21,18 @@ import ObservationCapture from "../observations/ObservationCapture";
 
 export type DrawerKind="vitals"|"note"|"dx"|"rx"|"lab"|"img"|"print"|null;
 
+/** What the chart already holds for the printed summary (17 Dec: "Print summary" is the complete record). Each list is what was read; a section
+ *  whose read failed is null and the document says "not read", never "none". */
+export type DrawerRecord={
+ vitals:{label:string;value:string;at:string}[]|null;
+ notes:{title:string;status:string}[]|null;
+ labs:{test:string;state:string;results:string}[]|null;
+ imaging:{study:string;state:string;critical:boolean}[]|null;
+ referrals:{urgency:string;status:string;side:string;at:string}[]|null;
+ appointments:{when:string;status:string;where:string}[]|null;
+};
 export type DrawerPatient={
+ record?:DrawerRecord;
  patientId:string;
  encounterId:string;
  name:string;
@@ -72,6 +83,29 @@ const ROUTE_TEXT:Record<string,{en:string;fr:string}>={
  SC:{en:"subcutaneously",fr:"par voie sous-cutanée"},
  INH:{en:"by inhalation",fr:"par inhalation"},
 };
+
+const RECORD_WORDS={
+ en:{vitals:"Vital signs (latest)",notes:"Clinical notes",labs:"Laboratory",imaging:"Imaging",referrals:"Referrals",appointments:"Follow-up appointments",
+  none:"None recorded.",unread:"Not read: this section could not be loaded.",critical:"critical finding",noResult:"no verified result yet",at:"at"},
+ fr:{vitals:"Constantes (dernières)",notes:"Notes cliniques",labs:"Laboratoire",imaging:"Imagerie",referrals:"Orientations",appointments:"Rendez-vous de suivi",
+  none:"Aucun enregistrement.",unread:"Non lu : cette section n’a pas pu être chargée.",critical:"résultat critique",noResult:"pas encore de résultat vérifié",at:"à"},
+} as const;
+/** The rest of the printed summary: every list the chart holds, in the order of the record. A list that could not be read says so. */
+function RecordSections({record,fr}:{record:DrawerRecord;fr:boolean}){
+ const w=RECORD_WORDS[fr?"fr":"en"];
+ const block=<T,>(title:string,rows:T[]|null,line:(r:T)=>string)=><section className="cvw-doc-section" aria-label={title}>
+  <strong>{title}</strong>
+  {rows===null?<p>{w.unread}</p>:rows.length?<ul>{rows.map((r,i)=><li key={i}>{line(r)}</li>)}</ul>:<p>{w.none}</p>}
+ </section>;
+ return <>
+  {block(w.vitals,record.vitals,v=>`${v.label}: ${v.value}${v.at?" ("+v.at+")":""}`)}
+  {block(w.notes,record.notes,n=>`${n.title} — ${n.status}`)}
+  {block(w.labs,record.labs,l=>`${l.test} — ${l.state}${l.results?": "+l.results:" ("+w.noResult+")"}`)}
+  {block(w.imaging,record.imaging,i=>`${i.study} — ${i.state}${i.critical?" ("+w.critical+")":""}`)}
+  {block(w.referrals,record.referrals,r=>`${r.urgency} · ${r.side} — ${r.status}${r.at?" ("+r.at+")":""}`)}
+  {block(w.appointments,record.appointments,a=>`${a.when||"—"} · ${a.where} — ${a.status}`)}
+ </>;
+}
 
 export function ConsultationDrawers({
  kind,locale,patient,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
@@ -168,6 +202,8 @@ export function ConsultationDrawers({
  // Print template state
  // Only documents whose content this drawer actually holds; a certificate or request form needs an approved template (M31) and is not offered here.
  const [docKind,setDocKind]=useState<"summary"|"rx">("summary");
+ /** 17 Dec: the document opens as the print preview first; "On screen" is the same content without the letterhead frame. */
+ const [docView,setDocView]=useState<"paper"|"screen">("paper");
 
  if(!kind)return null;
 
@@ -501,10 +537,14 @@ export function ConsultationDrawers({
        </select>
       </label>
      </div>
-     <article className="cvw-doc-sheet mc-lh-paper" ref={printArea}>
+     <div className="cvw-doc-views" role="group" aria-label={fr?"Aperçu du document":"Document view"}>
+       <button type="button" className="cvw-secondary cvw-inline-btn cvw-doc-view" aria-pressed={docView==="paper"} onClick={()=>setDocView("paper")}><Printer size={16} aria-hidden="true"/>{fr?"Aperçu avant impression":"Print preview"}</button>
+       <button type="button" className="cvw-secondary cvw-inline-btn cvw-doc-view" aria-pressed={docView==="screen"} onClick={()=>setDocView("screen")}><Eye size={16} aria-hidden="true"/>{fr?"À l’écran":"On screen"}</button>
+      </div>
+      <article className={"cvw-doc-sheet "+(docView==="paper"?"mc-lh-paper":"cvw-doc-screen")} ref={printArea} data-doc-view={docView}>
       {/* Universal letterhead (owner's drawing): hospital identity from the settings; the document's own title, patient lines and body are unchanged. */}
-      <PrintWatermark model={head}/>
-      <PrintLetterhead model={head} lang={locale}/>
+      {docView==="paper"&&<PrintWatermark model={head}/>}
+      {docView==="paper"&&<PrintLetterhead model={head} lang={locale}/>}
       <PrintTitle level="h3" lang={locale} date={showDate(Date.now(),fr?"fr":"en")} title={docKind==="summary"?(fr?"COMPTE RENDU DE CONSULTATION":"CLINICAL CONSULTATION SUMMARY"):(fr?"ORDONNANCE MÉDICALE":"MEDICAL PRESCRIPTION")}/>
       <p className="cvw-doc-dept">{fr?"Département de Médecine Clinique · Dossier Patient Officiel":"Department of Clinical Medicine · Official Patient Record"}</p>
       <PrintPatient lang={locale} rows={[
@@ -519,12 +559,13 @@ export function ConsultationDrawers({
        {patient.activeDx.length?<ul>{patient.activeDx.map((d,i)=><li key={i}><code>{d.code}</code> — {d.display}</li>)}</ul>:<p>{fr?"Aucun diagnostic actif enregistré.":"No active diagnosis recorded."}</p>}</>}
        <strong>{fr?"Traitements en cours / prescrits":"Active / Prescribed Medications"}</strong>
        {patient.activeMeds.length?<ul>{patient.activeMeds.map((m,i)=><li key={i}><strong>{m.medication}</strong> — {m.doseLine}</li>)}</ul>:<p>{fr?"Aucune prescription active enregistrée.":"No active medication orders recorded."}</p>}
+       {docKind==="summary"&&patient.record&&<RecordSections record={patient.record} fr={fr}/>}
       </div>
       <footer className="cvw-doc-foot">
        <span>{fr?"Document officiel scellé · Medicuria HIS · non valable sans signature.":"Official Sealed Hospital Document · Medicuria HIS · not valid without a signature."}</span>
        <span>{fr?"Signature du médecin praticien":"Attending Physician Signature"}: _______________________</span>
       </footer>
-      <PrintFooter model={head} lang={locale}/>
+      {docView==="paper"&&<PrintFooter model={head} lang={locale}/>}
      </article>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>

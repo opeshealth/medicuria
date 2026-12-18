@@ -11,7 +11,7 @@ import {showDay} from "../record-detail/medicine-links.mjs";
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {failure,getRequest,newCommandId,retryable,type Failure,type Priority,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE,OFFICE_STATUS,OFFICE_TONE,PRIORITY,PRIORITY_TONE,refusalText,text,type Lang,type Text,type Tone} from "../../lib/stock-requests/labels";
-import css from "./stock-requests.module.css";
+import {pillClass,requestCss as css,type PillTone} from "../drawn-work/DrawnWork";
 
 export {css};
 export type Icon=ComponentType<{"aria-hidden"?:boolean|"true";size?:number}>;
@@ -30,12 +30,12 @@ export function useDates(){
  };
 }
 
-const TONE_CLASS:Record<Tone,string|undefined>={neutral:undefined,info:css.toneInfo,warning:css.toneWarning,good:css.toneGood,urgent:css.toneUrgent};
+const TONE_PILL:Record<Tone,PillTone>={neutral:"idle",info:"info",warning:"waiting",good:"done",urgent:"urgent"};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 export {cx};
 
 export function Pill({tone,office,children}:{tone:Tone;office?:boolean;children:ReactNode}){
- return <span className={cx(office?css.pillOffice:css.pill,TONE_CLASS[tone])}>{children}</span>;
+ return <span className={pillClass(TONE_PILL[tone])} data-office={office?"":undefined}>{children}</span>;
 }
 export function StatusPill({status,lang,office}:{status:RequestStatus;lang:Lang;office?:boolean}){
  return <Pill office={office} tone={office?OFFICE_TONE[status]:DEPT_TONE[status]}>{(office?OFFICE_STATUS:DEPT_STATUS)[lang][status]}</Pill>;

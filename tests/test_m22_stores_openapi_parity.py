@@ -25,7 +25,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
-        self.assertEqual(62, len(contract))  # StockControlApi (16) + StockOfficeApi office section (46); kept equal to the controller route count
+        self.assertEqual(79, len(contract))  # StockControlApi + StockOfficeApi incl. the V524 drawn-completion office section; kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -58,8 +58,8 @@ class M22StoresContractTest(unittest.TestCase):
             "AdjustmentRequest": ("lot", "bin", "direction", "quantity", "reasonCode", "narrative", "commandId"),
             "CountAdjustmentRequest": ("reasonCode", "narrative", "commandId"),
             "Decision": ("accept",),
-            "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId"),
-            "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId"),
+            "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId", "twoStep"),
+            "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId", "costCentre", "coolBoxRef", "minutesOut"),
             "DispositionRequest": ("outcome", "referenceCode", "narrative", "commandId"),
             "TemperatureRequest": ("unitCode", "temperatureCelsius", "freezer", "commandId"),
             "ParRequest": ("unitCode", "itemId", "parQuantity", "topupDay", "commandId"),
@@ -73,6 +73,13 @@ class M22StoresContractTest(unittest.TestCase):
             "DisposalRequest": ("itemId", "lot", "bin", "quantity", "reason", "method", "commandId"),
             "RecallRequest": ("lot", "reason", "commandId"),
             "PeriodRequest": ("month", "commandId"),
+            "ItemProfileRequest": ("titleFr", "purchaseUnit", "issueUnit", "packFactor", "lotTracked", "expiryTracked", "sterile", "hazardous", "assetFlag", "freezeSensitive", "venClass", "abcClass", "barcode", "storageCondition", "defaultStore", "defaultZone", "defaultRack", "defaultShelf", "defaultBin", "preferredSupplierRef", "leadTimeDays", "safetyStock", "minimumLevel", "commandId"),
+            "FreezeRequest": ("reason", "commandId"),
+            "ExcursionRequest": ("lot", "reason", "commandId"),
+            "ExcursionDecisionRequest": ("decision", "commandId"),
+            "IntakeDecisionRequest": ("decisionNote", "commandId"),
+            "UseFirstRequest": ("commandId",),
+            "ReceiveTransferRequest": ("commandId", "note"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -88,7 +95,11 @@ class M22StoresContractTest(unittest.TestCase):
             records["TemperatureRequest"], records["ParRequest"], records["CupboardRequest"], records["KitRequest"],
             records["DonationRequest"], records["LoanRequest"], records["ComplaintRequest"], records["InspectionRequest"],
             records["DisposalRequest"], records["RecallRequest"], records["PeriodRequest"],
-            ("commandId",), ("accept", "commandId")})
+            ("commandId",), ("accept", "commandId"),
+            ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
+            ("reason", "commandId"), ("lot", "reason", "commandId"),
+            ("release", "decisionNote", "commandId"),
+            ("titleFr", "purchaseUnit", "issueUnit", "packFactor", "lotTracked", "expiryTracked", "sterile", "hazardous", "assetFlag", "freezeSensitive", "venClass", "abcClass", "barcode", "storageCondition", "defaultStore", "defaultZone", "defaultRack", "defaultShelf", "defaultBin", "preferredSupplierRef", "leadTimeDays", "safetyStock", "minimumLevel", "commandId")})
 
 
 if __name__ == "__main__":

@@ -56,7 +56,7 @@ const dict={
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée."}
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
-export function EmergencyIntakeWorkbench(){
+export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  useFacilityProfile();
  const {ask,dialog}=useConfirmDialog(lang);
@@ -152,9 +152,9 @@ export function EmergencyIntakeWorkbench(){
  const chartHref=(d:Done)=>screenPath("M05-S01")+"?"+new URLSearchParams({patientId:d.patientId}).toString();
  const handoff=(patientId:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);};
  const isError=notice!==null&&ERRORS.has(notice);
- return <section className={styles.root} lang={lang} data-screen-id="M03-S02">
-  <div className={styles.head}><h1>{t.title}</h1>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+ return <section className={styles.root} lang={lang} data-screen-id="M03-S02" aria-label={embedded?t.title:undefined}>
+  {!embedded&&<div className={styles.head}><h1>{t.title}</h1>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>}
   {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>

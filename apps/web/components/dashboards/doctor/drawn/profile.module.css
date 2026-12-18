@@ -2,7 +2,7 @@
    Colours through globals.css tokens: drawn 073656 -> --navy, 526174 -> --muted, EDF1F5 -> --neutral-bg, CBD2D5 -> --border-strong,
    fff -> --paper, C9C2B2 -> --record-rule (new), the card's 0F8B9D / 104766 / B8923B / E6F4F6 / EEF7F8 -> --card-teal / --card-deep /
    --card-gold / --card-tint / --card-chip (new), F3F5F7 -> --surface-subtle, E8F0FE -> --selected-bg, FFF4D6 -> --warning-bg.
-   Deviations required by AGENTS §5/§6: controls 44px desktop / 48px phone (the drawing's tabs are 40px), focus outlines. */
+   The drawing sheet (Dw2) resets every button and table, so the buttons here carry a doubled class.`n   Deviations required by AGENTS §5/§6: controls 44px desktop / 48px phone (the drawing's tabs are 40px), focus outlines. */
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
 .record{display:flex;align-items:center;background:var(--paper);border:1px solid var(--record-rule);padding:18px 24px;flex-wrap:wrap}
 .photo{width:108px;height:130px;border:1px solid var(--border-strong);padding:4px;margin-right:22px;flex:none}
@@ -17,10 +17,10 @@
 .verify{text-align:center;margin-right:18px}
 .verify small{display:block}
 .tabs{display:flex;flex-wrap:wrap;margin:12px 0}
-.tab{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--record-rule);border-radius:0;background:var(--paper);color:var(--text);font:inherit;cursor:pointer}
-.tab[aria-selected="true"]{background:var(--navy);color:var(--paper);font-weight:700}
+.tab.tab{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--record-rule);border-radius:0;background:var(--paper);color:var(--text);font:inherit;cursor:pointer}
+.tab.tab[aria-selected="true"]{background:var(--navy);color:var(--paper);font-weight:700}
 .tab svg{width:1.15em;height:1.15em;flex:none}
-.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tab.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .sheet{background:var(--paper);border:1px solid var(--record-rule);padding:18px 22px;min-width:0}
 .sheetHead{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px double var(--navy);padding-bottom:6px;margin-bottom:8px}
@@ -33,10 +33,10 @@
 .full{grid-column:1/-1}
 .prefs{display:grid;grid-template-columns:210px 1fr;gap:10px 14px;align-items:center;font-size:14px}
 .choice{display:flex;flex-wrap:wrap}
-.choice button{min-height:44px;padding:0 14px;border:1px solid var(--record-rule);border-radius:0;background:var(--paper);color:var(--text);font:inherit;cursor:pointer}
-.choice button[aria-pressed="true"]{background:var(--navy);color:var(--paper);font-weight:700}
-.choice button:disabled{cursor:not-allowed;opacity:.6}
-.choice button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.choice.choice button{min-height:44px;padding:0 14px;border:1px solid var(--record-rule);border-radius:0;background:var(--paper);color:var(--text);font:inherit;cursor:pointer}
+.choice.choice button[aria-pressed="true"]{background:var(--navy);color:var(--paper);font-weight:700}
+.choice.choice button:disabled{cursor:not-allowed;opacity:.6}
+.choice.choice button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .note{color:var(--muted);font-size:14px;margin:8px 0 0}
 .small{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
 .stack{display:flex;flex-direction:column;gap:14px}
@@ -99,5 +99,5 @@
 
 @media (max-width:859px){.grid,.figs,.payTiles{grid-template-columns:1fr}.facts,.prefs{grid-template-columns:1fr}.facts dt{border-bottom:0;padding-bottom:0}.verify{display:none}
  .days{grid-template-columns:1fr}.dayCol{min-height:0}}
-@media (max-width:767px){.tab,.choice button{min-height:48px}}
+@media (max-width:767px){.tab,.choice.choice button{min-height:48px}}
 @media print{.links,.tabs,.record,.weekBar{display:none}}

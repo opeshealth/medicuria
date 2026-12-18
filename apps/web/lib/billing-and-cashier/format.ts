@@ -33,9 +33,13 @@ export function minorToMajorInput(minor: number | string | bigint | null | undef
  const frac = padded.slice(padded.length - d);
  return (neg ? "-" : "") + whole + "." + frac;
 }
-export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info"> = {
- DRAFT: "info", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
- INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", REVOKED: "bad", CLOSED: "info"
+/* Colour meanings (owner's COLOURS.md, 17 Dec 2026), taken from the stored status value, never from the word shown:
+   green = finished or in order, amber = waiting or late, red tint = refused or to act on, blue = under way,
+   grey ("off") = not live (draft, cancelled, closed, retired). */
+export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info" | "off"> = {
+ DRAFT: "off", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
+ INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", OVERDUE: "warn", REVERSED: "bad", FAILED: "bad", REJECTED: "bad", DENIED: "bad", DISPUTED: "bad", REFUSED: "bad",
+ CANCELLED: "off", RETIRED: "off", REVOKED: "off", CLOSED: "off", EXPIRED: "off"
 };
 /**
  * The name a hospital shows for a currency (facility setting "currency_display_names" of M19, edited in Setup and the admin panel):

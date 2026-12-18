@@ -19,6 +19,7 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
+import {Dw2Page} from "./Dw2Page";
 import {CountRing,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
@@ -85,11 +86,11 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const shown=shownAll.filter(r=>!q||[name(r.patientId),what(r),kindWord(r)].some(x=>x.toLocaleLowerCase().includes(q)));
  const screenOf=(r:Result)=>r.source==="imaging"?(r.critical?"M12-S07":"M12-S01"):r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
- return <div className={drawnMore.page} data-drawn-results="">
+ return <Dw2Page data-drawn-results="">
   <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title"/>
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
    {key:"review",label:t.review,icon:ListChecks,count:anyReady?all.length:undefined},
-   {key:"critical",label:t.critical,icon:AlertTriangle,count:anyReady?all.filter(r=>r.critical).length:undefined},
+   {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.critical).length:undefined},
    {key:"waiting",label:t.waiting,icon:Clock},
    {key:"reviewed",label:t.reviewed,icon:FileText},
   ]}/>
@@ -136,6 +137,6 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
     {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/><NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
    <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRing label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
- </div>;
+ </Dw2Page>;
 }
 export default ResultsInbox;

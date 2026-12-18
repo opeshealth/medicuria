@@ -1,217 +1,30 @@
-/* Restyled Clinical Glass Login Page — Official Seal prominently above header, high-contrast frosted access panel. */
+/* Sign-in page. The gate itself (brand panel and form panel) is drawn by the drawing's sheet, loaded by <Dw2>: the class names gbrand, gform,
+   gseal, gsub, gmsg, glang, gnote, gfoot2 and sm are the drawing's. This file holds the page frame and the quick role access panel of the synthetic demo; what the gate itself needs beyond the drawing's sheet is in
+   styles/gate.css. No literal colours. */
 .page{
  min-height:100dvh;
- display:grid;
- place-items:center;
- padding:clamp(var(--space-3),3vh,var(--space-6)) clamp(var(--space-3),4vw,var(--space-8));
  font-size:1rem;
  line-height:var(--lh-body);
  color:var(--text);
- background:var(--canvas);
-}
-.page svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
-
-.shellCard{
- width:min(1260px,100%);
- display:grid;
- grid-template-columns:minmax(0,1fr);
- border:1px solid rgba(15,23,42,.12);
- border-radius:16px;
- overflow:hidden;
- background:rgba(255,255,255,.86);
- backdrop-filter:blur(18px) saturate(145%);
- box-shadow:0 20px 48px rgba(7,54,86,.12),0 2px 8px rgba(7,54,86,.06);
-}
-.page:not([data-demo]) .shellCard{max-width:600px}
-
-/* Left Clinical Glass Hero with Official Seal prominently ABOVE */
-.hero{
- position:relative;
- display:flex;
- flex-direction:column;
- gap:var(--space-5);
- padding:clamp(var(--space-5),3.2vw,var(--space-7));
- color:var(--sidebar-fg);
  background:var(--sidebar-bg);
 }
-.hero :focus-visible{outline:2px solid var(--sidebar-fg);outline-offset:2px}
-
-.top{
- display:flex;
- justify-content:space-between;
- align-items:flex-start;
- gap:var(--space-3);
-}
-.sealHeader{
- display:flex;
- flex-direction:column;
- align-items:flex-start;
- gap:var(--space-3);
-}
-.sealHalo{
- display:inline-flex;
- align-items:center;
- justify-content:center;
- width:124px;
- height:124px;
- border-radius:999px;
- background:rgba(255,255,255,.11);
- border:1px solid rgba(255,255,255,.32);
- box-shadow:0 0 0 6px rgba(255,255,255,.05),0 10px 24px rgba(2,18,32,.32);
- backdrop-filter:blur(12px);
-}
-.sealEmblem{
- width:108px;
- height:108px;
- display:block;
- opacity:1;
-}
-.sealCaption{
- display:inline-flex;
- align-items:center;
- padding:4px 10px;
- border-radius:6px;
- border:1px solid rgba(186,230,253,.35);
- background:rgba(255,255,255,.09);
- color:var(--sidebar-fg);
- font-size:0.75rem;
- font-weight:700;
- letter-spacing:.11em;
- text-transform:uppercase;
-}
-.brand{margin:0;line-height:0}
-.brand img{height:clamp(38px,5.2vh,48px);width:auto}
-
-.lang{
- display:inline-flex;
- align-items:center;
- gap:var(--space-2);
- min-height:var(--control-height);
- padding:var(--space-2) var(--space-3);
- border:1px solid rgba(255,255,255,.28);
- border-radius:var(--radius-control);
- background:rgba(255,255,255,.08);
- color:var(--sidebar-fg);
- font-size:var(--type-helper);
- font-weight:600;
- text-decoration:none;
- white-space:nowrap;
- transition:background-color 150ms ease,border-color 150ms ease;
-}
-.lang:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.55)}
-
-.heroBody{
- display:flex;
- flex-direction:column;
- gap:var(--space-2);
- margin-block:auto;
- padding-block:var(--space-3);
-}
-.tagline{
- margin:0;
- color:var(--sidebar-muted);
- font-size:var(--type-body);
- font-weight:500;
- letter-spacing:.01em;
-}
-.heroBody h1{
- margin:0;
- font-size:clamp(1.85rem,2.6vw,2.25rem);
- line-height:1.18;
- font-weight:700;
- color:var(--sidebar-fg);
-}
-.intro{
- margin:var(--space-1) 0 0;
- color:var(--sidebar-fg);
- max-width:44ch;
- overflow-wrap:anywhere;
-}
-.heroActions{
- display:flex;
- flex-wrap:wrap;
- gap:var(--space-3);
- margin-top:var(--space-4);
-}
-.heroActions form{margin:0;display:flex}
-
-.primary,.heroSecondary{
- display:inline-flex;
- align-items:center;
- justify-content:center;
- gap:var(--space-2);
- min-height:var(--control-height);
- padding:var(--space-2) var(--space-4);
- border-radius:var(--radius-control);
- font:inherit;
- font-weight:600;
- line-height:var(--lh-helper);
- text-decoration:none;
- white-space:nowrap;
- cursor:pointer;
-}
-/* On the navy panel the main button is the platform outlined button (surface fill, navy label); the second one is the panel's own
-   quiet button in the sidebar colours. Same heights, radius and weight as every other button. */
-.primary{
- background:var(--surface);
- border:1px solid var(--surface);
- color:var(--navy);
-}
-.primary:hover{background:var(--surface-hover);border-color:var(--surface-hover)}
-.heroSecondary{
- background:transparent;
- border:1px solid var(--sidebar-muted);
- color:var(--sidebar-fg);
-}
-.heroSecondary:hover{background:var(--nav-hover);border-color:var(--sidebar-fg)}
-
-.error{
- margin:var(--space-2) 0 0;
- padding:var(--space-3) var(--space-4);
- border:1px solid var(--danger);
- border-radius:var(--radius-control);
- background:var(--danger-bg);
- color:var(--danger);
- font-weight:600;
-}
-
-.heroFoot{
- margin-top:auto;
- padding-top:var(--space-4);
- border-top:1px solid rgba(255,255,255,.16);
- display:flex;
- flex-direction:column;
- gap:var(--space-2);
-}
-.heroNote{
- display:flex;
- align-items:flex-start;
- gap:var(--space-2);
- margin:0;
- font-size:var(--type-helper);
- line-height:var(--lh-helper);
- color:var(--sidebar-muted);
-}
-.heroFootLink{
- display:inline-flex;
- align-items:center;
- gap:var(--space-2);
- align-self:flex-start;
- min-height:var(--control-height);
- color:var(--sidebar-fg);
- font-size:var(--type-helper);
- font-weight:600;
- text-underline-offset:3px;
-}
-
-/* Right Frosted Glass Access Panel */
+.page svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
+.page .brand{margin:0;line-height:0}
+.page .brand img{height:clamp(36px,5vh,48px);width:auto}
+/* Quick role and workspace access (synthetic demo only): a flat card under the gate, on the same navy page. */
 .panel{
+ width:min(1260px,calc(100% - 2 * var(--space-4)));
  min-width:0;
+ margin:0 auto var(--space-6);
  display:flex;
  flex-direction:column;
  gap:var(--space-4);
- padding:clamp(var(--space-5),3.2vw,var(--space-7));
- background:rgba(255,255,255,.90);
+ padding:clamp(var(--space-4),3vw,var(--space-6));
+ border:1px solid var(--border);
+ border-radius:var(--radius-card);
+ background:var(--surface);
+ color:var(--text);
+ scroll-margin-top:var(--space-4);
 }
 .panelHead{display:flex;flex-direction:column;gap:4px}
 .panelHead h2{
@@ -326,12 +139,11 @@
  line-height:1.3;
  text-align:start;
  cursor:pointer;
- transition:border-color 150ms ease,background-color 150ms ease,box-shadow 150ms ease;
+ transition:border-color 150ms ease,background-color 150ms ease;
 }
 .role:hover:enabled{
  background:var(--surface-hover);
  border-color:var(--link);
- box-shadow:0 3px 10px rgba(7,54,86,.08);
 }
 .roleBadge{
  display:inline-flex;
@@ -355,20 +167,11 @@
 .deptMore>summary::-webkit-details-marker{display:none}
 .deptMore[open]>summary svg{transform:rotate(180deg)}
 
-@media(min-width:961px){
- .page[data-demo] .shellCard{
-  grid-template-columns:minmax(380px,5fr) minmax(0,7fr);
-  min-height:min(760px,calc(100dvh - 48px));
-  max-height:calc(100dvh - 40px);
- }
- .page[data-demo] .hero{overflow-y:auto}
- .page[data-demo] .panel{overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:900px){
+ .page .brand img{height:32px}
 }
 @media(max-width:600px){
- .sealHalo{width:96px;height:96px}
- .sealEmblem{width:84px;height:84px}
  .deptFilter{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px;scrollbar-width:thin}
- .heroActions,.heroActions form{flex-direction:column;align-items:stretch}
 }
 @media(forced-colors:active){
  .deptTab[aria-selected="true"]{border:2px solid Highlight}

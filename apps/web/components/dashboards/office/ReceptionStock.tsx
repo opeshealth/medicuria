@@ -4,7 +4,6 @@ import {Eye,Package,Plus,Printer,Redo2,Save,Send,X} from "lucide-react";
 import {uuidV4} from "../../../lib/uuid";
 import {Card,Field,Head,Kv,List,Pill,Problem,Row,postJson,useRead,type Col} from "./reception-kit";
 import {SheetButton,type Sheet} from "./ReceptionOutputs";
-import styles from "./office.module.css";
 
 /**
  * The drawn department "Stock requests" page on the stores service (M22): list, new request form and detail. A request is one M22
@@ -62,18 +61,18 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
  const off=(icon:typeof Save,label:string,why:string)=>{const I=icon;return <button type="button" className="button-secondary" disabled title={why} data-not-available><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({why})</span></button>;};
  const head=<Head icon={Package} title={t.title} sub={t.sub} acts={form?<button type="button" className="button-secondary" onClick={()=>{setForm(null);setError("");}}><X aria-hidden="true"/><span>{t.back}</span></button>
   :<button type="button" className="button-primary" disabled={!stock.length} title={stock.length?undefined:t.noCatalogue} onClick={()=>{setError("");setForm({code:"",qty:"1",needed:"",priority:0,reason:""});}} data-stock-new><Plus aria-hidden="true"/><span>{t.newRequest}</span></button>}/>;
- const alert=error?<p className={styles.rxError} role="alert">{error}</p>:null;
+ const alert=error?<p className="cx-note urg" role="alert">{error}</p>:null;
  if(state.phase!=="ready")return <>{head}<Card><Problem text={state.phase==="denied"||state.phase==="off"?t.denied:state.phase==="loading"?t.loading:t.failed} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Card></>;
  if(form){const set=(k:keyof typeof form)=>(v:string|number)=>{setForm({...form,[k]:v});setError("");};
-  return <>{head}<Card data="stock-form"><div className={styles.rxFields}>
-   <Field label={t.item}><select className={styles.rxIn} value={form.code} onChange={e=>set("code")(e.target.value)}><option value="">{t.choose}</option>{stock.map(i=><option key={i.id} value={f(i,"sku")}>{title(i)} ({f(i,"sku")})</option>)}</select></Field>
-   <Field label={t.quantity}><input className={styles.rxIn} type="number" min={1} step={1} value={form.qty} onChange={e=>set("qty")(e.target.value)}/></Field>
-   <Field label={t.needed}><input className={styles.rxIn} type="date" value={form.needed} onChange={e=>set("needed")(e.target.value)}/></Field>
-   <Field label={t.priority}><select className={styles.rxIn} value={form.priority} onChange={e=>set("priority")(Number(e.target.value))}>{t.priorities.map((p,k)=><option key={p} value={k}>{p}</option>)}</select></Field>
-   <Field label={t.reason} wide><textarea className={styles.rxIn} rows={3} value={form.reason} onChange={e=>set("reason")(e.target.value)}/></Field>
+  return <>{head}<Card data="stock-form"><div className="cx-fields">
+   <Field label={t.item}><select className="in" value={form.code} onChange={e=>set("code")(e.target.value)}><option value="">{t.choose}</option>{stock.map(i=><option key={i.id} value={f(i,"sku")}>{title(i)} ({f(i,"sku")})</option>)}</select></Field>
+   <Field label={t.quantity}><input className="in" type="number" min={1} step={1} value={form.qty} onChange={e=>set("qty")(e.target.value)}/></Field>
+   <Field label={t.needed}><input className="in" type="date" value={form.needed} onChange={e=>set("needed")(e.target.value)}/></Field>
+   <Field label={t.priority}><select className="in" value={form.priority} onChange={e=>set("priority")(Number(e.target.value))}>{t.priorities.map((p,k)=><option key={p} value={k}>{p}</option>)}</select></Field>
+   <Field label={t.reason} wide><textarea className="in" rows={3} value={form.reason} onChange={e=>set("reason")(e.target.value)}/></Field>
   </div>{alert}<Row end>{off(Save,t.draft,t.noDraft)}<button type="button" className="button-primary" disabled={busy} onClick={()=>void submit()} data-stock-submit><Send aria-hidden="true"/><span>{t.submit}</span></button></Row></Card></>;
  }
- const cols:Col<Item>[]=[{t:t.item,f:i=><><b>{title(i)}</b><small className={styles.rxSmall}>{f(i,"sku")}</small></>,sort:title},
+ const cols:Col<Item>[]=[{t:t.item,f:i=><><b>{title(i)}</b><small>{f(i,"sku")}</small></>,sort:title},
   {t:t.quantity,f:i=>[f(i,"quantity"),f(i,"unit")].filter(Boolean).join(" ")||"—"},{t:t.state,f:i=><Pill tone={tone(i.status)}>{word(i.status)}</Pill>,sort:i=>i.status},
   {t:t.action,f:i=><button type="button" className="button-secondary" onClick={()=>setOpen(i.id)}><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>{head}{alert}<List rows={rows} cols={cols} rowKey={i=>i.id} lang={lang} empty={t.none} data="stock" sel={open} onSel={setOpen}

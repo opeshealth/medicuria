@@ -16,7 +16,7 @@ type ProfileSectionKey="profile"|"billing"|"documents";
 type Name=keyof ProfileValues;
 type Outcome="saved"|"stale"|"denied"|"failed";
 const CHOICES:Partial<Record<Name,string[]>>={defaultLanguage:["en","fr"],dateFormat:["DD/MM/YYYY","MM/DD/YYYY","YYYY-MM-DD"],timeFormat:["24H","12H"]};
-const LENGTH:Partial<Record<Name,number>>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160,city:60};
+const LENGTH:Partial<Record<Name,number>>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160,city:60,taxNumber:120,authorisationNumber:120};
 const TEXT_FIELDS:Record<ProfileSectionKey,Name[]>={profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],billing:["defaultCurrency"],documents:["address","phone","email","city"]};
 const same=(a:unknown,b:unknown)=>(a??null)===(b??null);
 const fieldsOf=(section:ProfileSectionKey)=>PROFILE_FIELDS[section] as Name[];

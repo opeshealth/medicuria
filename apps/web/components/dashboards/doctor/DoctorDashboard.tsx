@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,Play,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -22,6 +24,7 @@ import {queueCommand,sendQueueCommand} from "../../../lib/consultation/queue-com
 import {queueNumberText,rowIdentified} from "../../../lib/consultation/patient-summary.mjs";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue,type QueueRead} from "../../triage/ConsultationQueue";
+import {Dw2} from "../../drawn/Dw2";
 import styles from "./doctor.module.css";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
@@ -183,14 +186,14 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
   {/* Drawn: three 53px buttons, the play sign, the magnifier and the history clock. Who is next, and whose consultation resumes, is said to
       assistive technology through aria-describedby; the drawing shows no line under the buttons. */}
   <ul className={styles.bigActions}>
-   {queueOn&&<li data-slot="attend"><button type="button" className={"button-primary "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+   {queueOn&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
     aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Play aria-hidden="true" fill="currentColor"/>{t.attendNext}</button>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
-   {findHref&&<li data-slot="find"><Link href={findHref} className={"button-secondary "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
-   {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"button-secondary "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
+   {findHref&&<li data-slot="find"><Link href={findHref} className={"btn "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
+   {queueOn&&<li data-slot="resume">{resume?<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who"
      onClick={e=>{const ok=handoffQueueWorkspace({patient:resume.patientId,encounter:resume.encounterId??"",...(resume.triageCaseId?{triageEntryId:resume.entryId}:{}),ticketId:resume.entryId},clinicalWorkspaceSessionBoundary());
       if(!ok){e.preventDefault();setAttend({kind:"said",words:t.handoffFailed});}}}><History aria-hidden="true"/>{t.resume}</Link>
-    :<button type="button" className={"button-secondary "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>}
+    :<button type="button" className={"btn "+styles.bigAction} data-doctor-resume disabled aria-describedby="doctor-resume-who"><History aria-hidden="true"/>{t.resume}</button>}
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
   </ul>
   {/* What the last press did: said once, kept until the next press. */}
@@ -250,9 +253,9 @@ function CardHead({id,icon:I,title,action}:{id:string;icon:LucideIcon;title:Reac
  return <div className={styles.cardHead}><h2 id={id}><I aria-hidden="true"/>{title}</h2>{action}</div>;
 }
 function ViewAll({href,t,onClick,disabledReason}:{href?:string;t:T;onClick?:()=>void;disabledReason?:string}){
- if(href)return <Link href={href} className={styles.viewAll} onClick={e=>{if(href.startsWith("#")){onClick?.();}else workspaceNavigationIntent(e,href);}}><ArrowRight aria-hidden="true"/>{t.viewAll}</Link>;
- if(onClick)return <button type="button" className={styles.viewAll} onClick={onClick}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
- return <button type="button" className={styles.viewAll} disabled aria-describedby={disabledReason}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
+ if(href)return <Link href={href} className={"sm "+styles.viewAll} onClick={e=>{if(href.startsWith("#")){onClick?.();}else workspaceNavigationIntent(e,href);}}><ArrowRight aria-hidden="true"/>{t.viewAll}</Link>;
+ if(onClick)return <button type="button" className={"sm "+styles.viewAll} onClick={onClick}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
+ return <button type="button" className={"sm "+styles.viewAll} disabled aria-describedby={disabledReason}><ArrowRight aria-hidden="true"/>{t.viewAll}</button>;
 }
 
 /** "Acuity of those waiting" as drawn: the ring (130px, 6-wide strokes from the top) with the number waiting, and the legend beside it. */
@@ -292,6 +295,15 @@ function NotConnected({children}:{children:ReactNode}){
  * Rows come only from authorised BFF reads (see lib/dashboards/doctor.mjs); each service re-authorises and scopes them to the clinician's care.
  */
 export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+  const router=useRouter();
+  // The emergency physician's My work is the drawn emergency home (10-emergency.html, /workforce/emergency), not the ward doctor's.
+  const emergency=dashboardProfile(state.roleProfile)==="R04"&&(!workArea||workArea==="M03");
+  useEffect(()=>{if(emergency)router.replace("/workforce/emergency");},[emergency,router]);
+  if(emergency)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
+  return <DoctorDashboardDesk state={state} lang={lang} workArea={workArea}/>;
+}
+
+function DoctorDashboardDesk({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
  const [day,setDay]=useState<string|null>(null);
  const read=useDoctorData(state,day);
@@ -340,7 +352,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
   :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
  const resultScreen=(r:Result)=>r.source==="imaging"?(r.critical?"M12-S07":"M12-S01"):r.critical?"M11-S08":"M11-S09";
  const acuity=acuityCounts(data.queueEntries??d.queue);
- return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
+ return <Dw2 className={styles.root}><section className={"doc_home "+styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
   {/* The drawing has no visible page title: the one h1 still names the page "My work", like its tab and menu entry (UI rules 1.5, 2.1). */}
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   {/* Drawn: the 380px welcome card and, beside it, the three large actions, centred on one line. */}
@@ -424,7 +436,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
       stays and one line under it says so. */}
   <section className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase="not-connected">
    <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
-   <div className={styles.activityTable}><table className="list-rows">
+   <div className={styles.activityTable}><table className="tb list-rows">
     <thead><tr><th scope="col"><Clock className={styles.thIconBig} aria-hidden="true"/>{t.time}</th><th scope="col"><NotebookText className={styles.thIcon} aria-hidden="true"/>{t.colWhat}</th>
      <th scope="col"><User className={styles.thIconBig} aria-hidden="true"/>{t.patient}</th><th scope="col"><MousePointerClick className={styles.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
    </table></div>
@@ -432,7 +444,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
   </section>
   {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
   <p className={styles.footer}>MEDICURIA · {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
- </section>;
+ </section></Dw2>;
 }
 
 const ORDER_KINDS={en:["Prescriptions","Laboratory","Imaging","Blood"],fr:["Prescriptions","Laboratoire","Imagerie","Sang"]} as const;

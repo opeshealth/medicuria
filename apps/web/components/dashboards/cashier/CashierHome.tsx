@@ -9,6 +9,7 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {CATEGORY,TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,words,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Empty,Hero,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
+import {Dw1} from "../../drawn/Dw1";
 
 /** The drawn icon of each service chip (the drawing's Tabler icons, drawn with their Lucide counterparts). */
 const CATEGORY_ICON:Record<string,LucideIcon>={CONSULTATION:Stethoscope,LAB_TEST:FlaskConical,IMAGING:Radiation,MEDICATION:PillIcon,PROCEDURE:Bandage,WARD:Bed};
@@ -62,7 +63,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const byCat=[...cats.reduce((m,r)=>{const c=catName(str(r.orderCategory));m.set(c,(m.get(c)??0)+num(r.patientDueMinor));return m;},new Map<string,number>())].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
  const how=(r:Row)=>words(r.tenderCode);
 
- return <div className={styles.home} data-finance-home="cashier">
+ return <Dw1><div className={styles.home} data-finance-home="cashier">
   <Hero who={who} job={t.cashier} dept={t.cashierDept} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.takeNext,icon:Play,href:desk,primary:true},{key:"find",label:t.findPayment,icon:Search,href:receiptHref},
    {key:"resume",label:t.resumePayment,icon:History,title:t.resumeSoon}]}/>
@@ -111,5 +112,5 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
     {src.unpaid?.phase==="ready"&&(!unpaid.length?<Empty text={t.allDone}/>:byCat.length?<Bars list={byCat} show={v=>money.one(v,cur)} t={t}/>:<Soon text={t.noCategory}/>)}
    </Chart>
   </div>
- </div>;
+ </div></Dw1>;
 }

@@ -1,0 +1,73 @@
+/**
+ * Insurance registers (drawing 17) joined to the insurance service (BFF /api/insurance/proxy): payers, coverages, authorizations and claims.
+ * Connected: the lists, Send to payer (authorization submit) and Check the claim (claim validate); both need only the record's version.
+ * Payer answers, adjudication, appeals and payer set-up carry files with a fingerprint, codes and amounts the drawn forms do not have: they stay
+ * on the working screen. M20 is a gated module: a 503 module_not_authorized reads as "not switched on".
+ */
+import {api,type Row} from "../../../lib/insurance/client";
+import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
+import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+
+const base="/workforce/insurance";
+const WHY:Bi=b("this step records a payer decision, adjudication or appeal with a document fingerprint, codes and amounts that the drawn form does not carry. Use the working screen.",
+ "cette étape enregistre une décision du payeur, une adjudication ou un recours avec l’empreinte d’un document, des codes et des montants que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
+const NO_CREATE:Bi=b("the service creates this record from a registered patient, a registered payer and coded services; typed names and numbers are not enough.",
+ "le service crée ce dossier à partir d’un patient enregistré, d’un payeur enregistré et de services codés ; des noms et numéros saisis ne suffisent pas.");
+type Ctx={payers:Record<string,string>};
+const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
+const money=(minor:unknown,cur:unknown)=>{const n=Number(minor);return Number.isFinite(n)&&str(minor)!==""?n.toLocaleString("fr-FR").replace(/\u202f/g," ")+(str(cur)?" "+str(cur):""):"";};
+
+async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadResult>{
+ const [list,payers]=await Promise.all([api<Row[]>("GET",route,{query:{limit:100}}),api<Row[]>("GET","payers",{query:{limit:100}})]);
+ if(!list.ok)return {phase:phaseOf(list.status,list.error)};
+ const c:Ctx={payers:{}};
+ if(payers.ok&&Array.isArray(payers.data))for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
+ return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c};
+}
+const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:short(r.id),key:str(r.id),st,version:Number(r.version)||undefined,raw:r,patientRef:str(r.patient_ref)||undefined,at:str(at)||str(r.updated_at)||str(r.created_at)||null,v,log:[]});
+const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROVED"?"OK":["DENIED","REJECTED"].includes(s)?"REJECTED":["CANCELLED","EXPIRED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
+const claimState=(s:string)=>s==="DRAFT"?"NEW":s==="VALIDATED"?"PENDING":s==="SUBMITTED"?"SENT":["PAID","SETTLED"].includes(s)?"DONE":["DENIED","PARTIALLY_PAID","REJECTED"].includes(s)?"ALERT":s.includes("APPEAL")?"SENT":["CANCELLED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
+
+const post=(path:(r:RegRow)=>string):ActFn=>async(row):Promise<ActResult>=>{
+ const r=await api<unknown>("POST",path(row),{body:{expectedVersion:row.version}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+const common={reasonAct:WHY,reasonCreate:NO_CREATE};
+
+const payers:Connector={...common,classic:base+"/payers-and-plans?classic=1",
+ read:async()=>{
+  const r=await api<Row[]>("GET","payers",{query:{limit:100}});
+  if(!r.ok)return {phase:phaseOf(r.status,r.error)};
+  return {phase:"ready",rows:(Array.isArray(r.data)?r.data:[]).map(x=>base_(x,["ACTIVE","IN_USE"].includes(upper(x.status))||x.active===true?"ACTIVE":"OFF",
+   {f0:first(x,["name","display_name","payer_name","code"]),f1:first(x,["plan","plan_name"]),f2:first(x,["covers","coverage_summary"]),f3:str(x.patient_share_percent??x.patient_share),f4:first(x,["exclusions"])}))};
+ }};
+const eligibility:Connector={...common,classic:base+"/payer-eligibility-review?classic=1",
+ read:()=>load("coverages",(r,c)=>{
+  const s=upper(r.status);
+  return base_(r,["ACTIVE","ELIGIBLE","VERIFIED"].includes(s)?"OK":["INACTIVE","INELIGIBLE","EXPIRED","TERMINATED"].includes(s)?"REJECTED":"NEW",
+   {f0:"",f1:payerName(c,r.payer_id),f2:first(r,["policy_ref","policy_number"]),f3:first(r,["holder_ref","member_ref"]),f4:day(r.coverage_from),f5:day(r.coverage_to)});
+ })};
+const preauth:Connector={...common,classic:base+"/payer-authorization-request?classic=1",act:{a0:post(r=>"auth-submit/"+r.key)},
+ read:()=>load("authorizations",(r,c)=>base_(r,authState(upper(r.status)),{f0:"",f1:payerName(c,r.payer_id),f2:"",f3:"",f4:money(r.estimate_minor,r.currency),f5:""}))};
+const tracking:Connector={...common,classic:base+"/authorization-tracking?classic=1",
+ read:()=>load("authorizations",(r,c)=>{
+  const s=upper(r.status);
+  return ["SUBMITTED","APPROVED","DENIED","EXPIRED"].includes(s)?base_(r,s==="SUBMITTED"?"PROGRESS":"DONE",{f0:short(r.id),f1:day(r.response_due_at),f2:money(r.approved_minor,r.currency),f3:day(r.valid_to)}):null;
+ })};
+const claims:Connector={...common,classic:base+"/claim-preparation?classic=1",act:{a0:post(r=>"claim-validate/"+r.key)},
+ read:()=>load("claims",(r,c)=>{
+  const s=upper(r.status);
+  return ["DRAFT","VALIDATED"].includes(s)?base_(r,claimState(s),{f0:"",f1:payerName(c,r.payer_id),f2:first(r,["encounter_ref","visit_ref"]),f3:"",f4:"",f5:money(r.total_minor,r.currency),f6:""}):null;
+ })};
+const submissions:Connector={...common,classic:base+"/claim-submission-and-adjudication?classic=1",
+ read:()=>load("claims",(r)=>{
+  const s=upper(r.status);
+  return ["DRAFT","VALIDATED","CANCELLED"].includes(s)?null:base_(r,claimState(s),{f0:short(r.id),f1:"",f2:day(r.submitted_at),f3:"",f4:""});
+ })};
+const appeals:Connector={...common,classic:base+"/claim-appeal-and-settlement?classic=1",
+ read:()=>load("claims",(r)=>{
+  const s=upper(r.status);
+  return ["DENIED","PARTIALLY_PAID","REJECTED","APPEALED","APPEAL_SUBMITTED"].includes(s)||s.includes("APPEAL")?base_(r,s.includes("APPEAL")?"SENT":"NEW",{f0:short(r.id),f1:"",f2:"",f3:money(r.total_minor,r.currency)}):null;
+ })};
+
+export const INSURANCE:Connectors={payers,eligibility,preauth,tracking,claims,submissions,appeals};

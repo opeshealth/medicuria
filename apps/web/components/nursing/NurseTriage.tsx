@@ -24,7 +24,8 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {useSignedCases} from "../triage/SignedPatients";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,drawnStyles,listClass,matches} from "./NursePage";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import s from "./nurse-triage.module.css";
 // <total-nurse-3> begin: the drawn "Triage again" (repeat triage, M03-S04 reassessment)
@@ -300,7 +301,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const opt=(id:keyof Form,label:string,Icon:typeof Users,options:[string,string][])=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
    <select className={s.in} id={"nt-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
-  return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M03-S03" data-nurse-triage="form" data-case-id={row.caseId}>
+  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S03" data-nurse-triage="form" data-case-id={row.caseId}>
    <DrawnHead icon={Users} title={t.title} sub={t.formSub.replace("{name}",name(row.patientId)).replace("{n}",String(mins))}/>
    <section className={s.card} aria-label={name(row.patientId)} data-nurse-triage-banner="">
     <b className={s.who}>{name(row.patientId)}</b>
@@ -333,7 +334,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
     </div>
    </form>
    {toastEl}
-  </div>;
+  </Dw3Page>;
  }
  // ---- the queue ----
  const head=[t.patient,t.said,t.waiting,t.state,t.sentTo];
@@ -343,9 +344,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   if(st.kind==="heldPayment")return t.cashier;return "—";};
  const waitRows:ChartRow[]=listed.map(r=>[name(r.patientId),minutesSince(r.arrivedAt,now)]);
  const arrivals:ChartRow[]=[[t.waiting,open.length],[t.triagedState,done2.length]];
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M03-S01" data-nurse-triage="queue">
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S01" data-nurse-triage="queue">
   <DrawnHead icon={Users} title={t.queue} sub={t.sub.replace("{n}",String(open.length))}/>
-  <section className={drawnStyles.listCard} aria-label={t.queue} data-nurse-triage-list="">
+  <section className={kit.listCard} aria-label={t.queue} data-nurse-triage-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={listed.length} total={open.length}/>
    {phase==="loading"?<p className={s.g} role="status">{t.loading}</p>:phase==="denied"?<p className={s.g} role="status">{t.denied}</p>:phase==="failed"?<p className={s.g} role="alert">{t.failed}</p>
    :!listed.length?<p className={s.g} role="status">{t.nobody}</p>
@@ -353,7 +354,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {head.map((h,i)=><SortHead key={h} label={h} on={sort?.col===i} dir={sort?.col===i?sort.dir:"asc"} onSort={()=>setSort(p=>p?.col===i?{col:i,dir:p.dir==="asc"?"desc":"asc"}:{col:i,dir:"asc"})}/>)}
      <th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{listed.map(r=>{const [st,tone]=stateOf(r),why=blocked(r),whyId="nt-why-"+r.caseId;
-     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={urgent(r)||undefined}>
+     return <tr key={r.caseId} data-case-id={r.caseId} data-emergency={urgent(r)||undefined} data-urgent={urgent(r)||undefined}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b>{stationName(r.station)?<small className={s.small}>{stationName(r.station)}</small>:null}</td>
       <td data-label={t.said}>{said[r.caseId]??<span className={s.dash}>—</span>}</td>
       <td data-label={t.waiting}>{minutesSince(r.arrivedAt,now)} min</td>
@@ -367,7 +368,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   </section>
   {done2.length?<>
    <h2 className={s.h2}><Stethoscope aria-hidden="true"/>{t.triagedToday.replace("{n}",String(done2.length))}</h2>
-   <section className={drawnStyles.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
+   <section className={kit.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
     <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageSquare],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
      <tbody>{done2.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode);return <tr key={r.caseId} data-case-id={r.caseId}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b></td>
@@ -385,6 +386,6 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    <ChartCard title={t.arrivals} sub={t.today}><Ring rows={arrivals} label={t.arrivalsLabel} empty={t.nobody}/></ChartCard>
   </ChartGrid>
   {toastEl}
- </div>;
+ </Dw3Page>;
 }
 export default NurseTriage;

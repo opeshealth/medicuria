@@ -21,14 +21,15 @@ export function DrawnStrip({tiles,label}:{label:string;tiles:{key:string;icon:Ic
   <span className={s.stripIcon} aria-hidden="true"><I/></span><span className={s.stripText}><small>{l}</small><b>{value}</b></span></li>)}</ul>;
 }
 
-export type DrawnTab<K extends string>={key:K;label:string;count?:number;icon?:Icon};
-/** Drawn .tabs: "Label (n)" with its icon; arrows, Home and End move between them (WAI-ARIA tabs). */
-export function DrawnTabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly DrawnTab<K>[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string}){
+export type DrawnTab<K extends string>={key:K;label:string;count?:number;icon?:Icon;tone?:"amber"|"red"};
+/** Drawn .tabs: "Label (n)" with its icon; arrows, Home and End move between them (WAI-ARIA tabs).
+ *  17 Dec (HANDOVER 3.4): "screens" are underlined tabs (44px); "chips" (the default) are 32px filter pills with counts. */
+export function DrawnTabs<K extends string>({tabs,active,onChange,label,idPrefix,variant="chips"}:{tabs:readonly DrawnTab<K>[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string;variant?:"screens"|"chips"}){
  const refs=useRef<(HTMLButtonElement|null)[]>([]);
  const move=(i:number)=>{const n=(i+tabs.length)%tabs.length,next=tabs[n];if(!next)return;onChange(next.key);refs.current[n]?.focus();};
- return <div role="tablist" aria-label={label} className={s.tabs} data-drawn-tabs="">{tabs.map((tab,index)=>{const selected=tab.key===active,I=tab.icon;
+ return <div role="tablist" aria-label={label} className={s.tabs+" "+s[variant]} data-drawn-tabs="">{tabs.map((tab,index)=>{const selected=tab.key===active,I=tab.icon;
   return <button key={tab.key} ref={el=>{refs.current[index]=el;}} type="button" role="tab" id={idPrefix+"-tab-"+tab.key} aria-selected={selected}
-   aria-controls={idPrefix+"-panel-"+tab.key} tabIndex={selected?0:-1} data-tab-key={tab.key} className={s.tab} onClick={()=>onChange(tab.key)}
+   aria-controls={idPrefix+"-panel-"+tab.key} tabIndex={selected?0:-1} data-tab-key={tab.key} data-tone={tab.tone} className={s.tab} onClick={()=>onChange(tab.key)}
    onKeyDown={e=>{const k=e.key;if(k==="ArrowRight"||k==="ArrowLeft"||k==="Home"||k==="End"){e.preventDefault();move(k==="ArrowRight"?index+1:k==="ArrowLeft"?index-1:k==="Home"?0:tabs.length-1);}}}>
    {I&&<I className={s.tabIcon} aria-hidden="true"/>}{tab.label}{tab.count!==undefined&&<> ({tab.count})</>}</button>;})}</div>;
 }

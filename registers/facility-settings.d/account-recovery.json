@@ -1,0 +1,76 @@
+[
+ {
+  "key": "m33.recovery.codeMinutes",
+  "module": "M33",
+  "labelEn": "Minutes an account-recovery code works",
+  "labelFr": "Minutes pendant lesquelles un code de récupération de compte est valable",
+  "type": "integer",
+  "default": 10,
+  "min": 5,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/recovery-code",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Drawing 22-account-recovery-and-role (G-S02), 17 December 2026: the code works once and expires after 10 minutes. Industry default 10 minutes for a one-time recovery code handed over in person or by phone. A code issued earlier keeps the expiry it was issued with; wrong tries are limited by the sign-in lock_after setting, which is never weakened.",
+  "table": "medicuria_signin.settings.recovery_code_minutes",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 10). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (10 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.recovery.supervisorIssues",
+  "module": "M33",
+  "labelEn": "A supervisor may issue an account-recovery code",
+  "labelFr": "Un responsable peut délivrer un code de récupération de compte",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/recovery-code",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Drawing 22 (G-S02): the person chooses 'Code from my supervisor' or 'Code from the IT desk'. Who issues codes is a hospital setting; at least one of the two stays on. Nobody can issue a code for their own account, whatever the setting.",
+  "table": "medicuria_signin.settings.recovery_supervisor_issues",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default on). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (activé par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.recovery.itDeskIssues",
+  "module": "M33",
+  "labelEn": "The IT desk may issue an account-recovery code",
+  "labelFr": "Le service informatique peut délivrer un code de récupération de compte",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/recovery-code",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Drawing 22 (G-S02): the IT desk is one of the two ways to confirm identity on the recovery page. At least one of supervisor and IT desk stays on.",
+  "table": "medicuria_signin.settings.recovery_it_desk_issues",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default on). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (activé par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ }
+]

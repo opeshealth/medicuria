@@ -16,7 +16,7 @@ import org.medicuria.pharmacy.Domain.*;
 public class ConfigService {
  public record Propose(String key,Map<String,Object> body,String sourceCitation){}
  public record Review(boolean approve,String note){}
- private static final Set<String> KINDS=Set.of("PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING",StatisticsService.LISTS_KIND);
+ private static final Set<String> KINDS=Set.of("PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","COUNT_REASONS",StatisticsService.LISTS_KIND);
  /** The only lists of kind STATISTICS (V008), read by {@link StatisticsService}: product codes of tracer medicines, and adjustment reason codes that are losses. */
  static final Set<String> STATISTICS_KEYS=Set.of(StatisticsService.TRACER_MEDICINES,StatisticsService.LOSS_REASONS,StatisticsService.RELEASE_WAIT_HOURS,StatisticsService.MOVEMENT_WAIT_HOURS);
  private static final int MAX_STATISTICS_CODES=200;

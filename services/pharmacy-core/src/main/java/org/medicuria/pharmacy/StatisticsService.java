@@ -147,8 +147,7 @@ public class StatisticsService {
     "Disponibilité et jours de rupture des médicaments traceurs (l'hôpital n'a pas encore approuvé sa liste de médicaments traceurs dans la configuration de la pharmacie ; les chiffres de stock sont donnés pour chaque produit)","NEEDS_HOSPITAL_DEFINITION");
   r.notCaptured(P+"reversal_after_handover","Dispensing reversed after handover (a handover is final: no reversal or return against a dispense is recorded; stock returned to the pharmacy is given without a link to the dispense)",
     "Délivrances annulées après la remise (une remise est définitive : aucune annulation ni aucun retour lié à une délivrance n'est enregistré ; les retours en stock sont donnés sans lien avec la délivrance)","NO_SOURCE_FIELD")
-   .notCaptured(P+"transfers_between_locations","Stock transfers between locations (stock movements are receipts, returns and adjustments at one location; no transfer from one location to another is recorded)",
-    "Transferts de stock entre emplacements (les mouvements de stock sont des réceptions, retours et ajustements sur un emplacement ; aucun transfert d'un emplacement à un autre n'est enregistré)","NO_SOURCE_FIELD");
+   ;
   if(losses==null)r.notCaptured(P+"stock_losses","Stock losses (recorded only as a downward adjustment; the hospital has not yet approved, in the pharmacy configuration, which adjustment reasons are losses; downward adjustments are given by reason)",
     "Pertes de stock (enregistrées seulement comme ajustement négatif ; l'hôpital n'a pas encore approuvé, dans la configuration de la pharmacie, les motifs d'ajustement qui sont des pertes ; les ajustements négatifs sont donnés par motif)","NEEDS_HOSPITAL_DEFINITION");
   r.notCaptured(P+"strength_and_form","Breakdown by strength and pharmaceutical form (the pharmacy holds a product code and a unit only; strength and form are held by another service)",
@@ -224,6 +223,7 @@ public class StatisticsService {
    .indicator(P+"stock_adjustments_in","Upward stock adjustments in the period","Ajustements positifs du stock pendant la période","QUANTITY","STOCK")
    .indicator(P+"stock_adjustments_out","Downward stock adjustments in the period (category: adjustment reason code)","Ajustements négatifs du stock pendant la période (catégorie : code du motif d'ajustement)","QUANTITY","STOCK")
    .indicator(P+"stock_returns","Stock returned to the pharmacy in the period","Quantités retournées à la pharmacie pendant la période","QUANTITY","STOCK")
+   .indicator(P+"stock_transfers","Stock transfers between locations approved in the period (quantity moved, per product and unit; units are never added together)","Transferts de stock entre emplacements approuvés pendant la période (quantité déplacée, par produit et unité ; les unités ne sont jamais additionnées)","QUANTITY","STOCK")
    .indicator(P+"stock_closing","Closing stock on hand at the end of the period (opening stock plus every movement in the period)",
     "Stock final à la fin de la période (stock initial plus tous les mouvements de la période)","QUANTITY","STOCK")
    .indicator(P+"stock_days_out","Days out of stock: days of the period, ended at cutoff, on which stock on hand at the end of the local day (midnight in the requested time zone) was zero or less, "+
@@ -287,6 +287,10 @@ public class StatisticsService {
     "WHERE l.movement_type='RETURN' AND l.status='APPROVED' AND l.decided_at>=? AND l.decided_at<? GROUP BY b.product_code,b.unit",start,end))
    returns.put(line(row),n(row,"events"));
   counts(r,P+"returns_approved",returns);
+   Map<Line,BigDecimal> transferred=new TreeMap<>();
+   for(var row:db.jdbc.queryForList("SELECT b.product_code,b.unit,sum(t.quantity) AS quantity FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id WHERE t.status='APPROVED' AND t.decided_at>=? AND t.decided_at<? GROUP BY b.product_code,b.unit",start,end))
+    transferred.put(line(row),(BigDecimal)row.get("quantity"));
+   quantities(r,P+"stock_transfers",transferred);
  }
 
  /** One pass over the ledger up to the period end: bucket 0 is everything before the period (opening stock), bucket n is local day n-1 of the period. */

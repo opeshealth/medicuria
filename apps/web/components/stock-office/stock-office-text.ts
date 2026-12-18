@@ -1671,7 +1671,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
  "purchase-orders": {
   "en": {
    "title": "Purchase orders",
-   "sub": "Orders above 200 000 FCFA are approved by the director (setting)",
+   "sub": "Orders above the approval limit are approved by the director (setting)",
    "chips": [
     "All",
     "Waiting approval",
@@ -1703,7 +1703,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Bons de commande",
-   "sub": "Les commandes de plus de 200 000 FCFA sont approuvées par le directeur (paramètre)",
+   "sub": "Les commandes au-dessus du plafond d'approbation sont approuvées par le directeur (paramètre)",
    "chips": [
     "Tout",
     "En attente d’approbation",
@@ -2067,7 +2067,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
  "supplier-statements": {
   "en": {
    "title": "Supplier statements",
-   "sub": "Supplier statement against our unpaid invoices less credit notes. Figures in FCFA",
+   "sub": "Supplier statement against our unpaid invoices less credit notes. Figures in the hospital's currency",
    "actions": [
     "Prepare for sign-off",
     "Report"
@@ -2107,7 +2107,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Relevés fournisseurs",
-   "sub": "Relevé du fournisseur face à nos factures impayées moins les avoirs. Montants en FCFA",
+   "sub": "Relevé du fournisseur face à nos factures impayées moins les avoirs. Montants dans la devise de l'hôpital",
    "actions": [
     "Préparer pour signature",
     "Rapport"

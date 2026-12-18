@@ -20,7 +20,8 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,Eye,FilePen,FileText,History,Inbox,LayoutGrid,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,TriangleAlert,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
-import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,drawnStyles,listClass,listIn,matches,printButton,ofText,headAction} from "./NursePage";
+import {cx,ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,kit,listClass,listIn,matches,printButton,ofText,headAction} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
 import {NurseNewTask} from "./NurseNewTask"; // NURSE TOTAL REPLACEMENT
@@ -473,7 +474,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <NurseWriteHandover received={received.rows??[]} onClose={message=>{setWritingHandover(false);if(message)setNotice(message);setTick(n=>n+1);window.scrollTo(0,0);}}/>
  </section>;
  // <total-nurse-3> end
- return <section className={styles.root+" "+drawnStyles.page} lang={lang} data-real-screen-id={view}>
+ return <Dw3Page className={styles.root+" "+kit.page} lang={lang} data-real-screen-id={view}>
   {view==="M10-S04"&&!locked&&hoTop}
   {head}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
@@ -491,11 +492,11 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}><Eraser aria-hidden="true"/>{t.clear}</button></div>}
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
-  {view==="M10-S01"&&!locked&&<div className={drawnStyles.kpis} data-nursing-kpis="">
+  {view==="M10-S01"&&!locked&&<div className={kit.kpis} data-nursing-kpis="">
    {([[t.kForMe,source==="mine"&&state==="ready"&&!loading?tasks.length:null,ListChecks,""],[t.kToVerify,toVerify.rows?toVerify.rows.length:null,ClipboardCheck,"warn"],[t.kMissed,state==="ready"&&!loading?tasks.filter(r=>r.overdue===true).length:null,CircleAlert,"urg"],[t.kDone,null,CircleCheck,"ok"]] as const).map(([label,value,Icon,tone])=>
-    <div key={label} className={drawnStyles.kpi} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span><div><b>{value??"—"}</b><small>{value===null?label+" · "+DRAWN_TEXT[lang].notYet:label}</small></div></div>)}
+    <div key={label} className={cx(kit.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span><div><b>{value??"—"}</b><small>{value===null?label+" · "+DRAWN_TEXT[lang].notYet:label}</small></div></div>)}
   </div>}
-  {view==="M10-S01"&&!locked&&<div className={styles.panel+" "+drawnStyles.listCard} data-drawn-list="">
+  {view==="M10-S01"&&!locked&&<div className={styles.panel+" "+kit.listCard} data-drawn-list="">
    <p>{t.start}</p>
    <TabList idPrefix="nw-list" label={t.tabs} active={source} onChange={setSource} tabs={[
     {key:"mine",label:t.mine,count:source==="mine"&&state==="ready"&&!loading?tasks.length:undefined},
@@ -506,11 +507,11 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     {source==="ward"&&<div className={"form-stack "+styles.picker}><WardPicker id="nw-ward" value={f.ward} onChange={set("ward")} lang={lang} label={t.ward}/></div>}
     {source==="ward"&&!ok(f.ward)?<StateMessage kind="empty" message={t.wardFirst}/>:<>
      {state==="ready"&&tasks.length>0&&<div data-drawn-tools="">
-      <div className={drawnStyles.bar}><label className={drawnStyles.search}><Search aria-hidden="true"/><input type="search" aria-label={t.search} placeholder={t.search} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/></label><span className={drawnStyles.count} role="status">{ofText(lang,filteredTasks.length,tasks.length)}</span></div>
-      <div className={drawnStyles.chips} role="group" aria-label={t.search}>
-       <button type="button" className={drawnStyles.chip} aria-pressed={!overdueOnly&&!criticalOnly} onClick={()=>{setOverdueOnly(false);setCriticalOnly(false);}}><span>{t.allTasks}</span><em>{tasks.length}</em></button>
-       <button type="button" className={drawnStyles.chip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(v=>!v)}><span>{t.overdue}</span><em>{tasks.filter(r=>r.overdue===true).length}</em></button>
-       <button type="button" className={drawnStyles.chip} aria-pressed={criticalOnly} onClick={()=>setCriticalOnly(v=>!v)}><span>{t.critical}</span><em>{tasks.filter(r=>r.critical===true).length}</em></button>
+      <div className={kit.bar}><label className={kit.search}><Search aria-hidden="true"/><input type="search" aria-label={t.search} placeholder={t.search} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/></label><span className={kit.count} role="status">{ofText(lang,filteredTasks.length,tasks.length)}</span></div>
+      <div className={kit.chips} role="group" aria-label={t.search}>
+       <button type="button" className={kit.chip} aria-pressed={!overdueOnly&&!criticalOnly} onClick={()=>{setOverdueOnly(false);setCriticalOnly(false);}}><span>{t.allTasks}</span><em>{tasks.length}</em></button>
+       <button type="button" className={kit.chip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(v=>!v)}><span>{t.overdue}</span><em>{tasks.filter(r=>r.overdue===true).length}</em></button>
+       <button type="button" className={kit.chip} aria-pressed={criticalOnly} onClick={()=>setCriticalOnly(v=>!v)}><span>{t.critical}</span><em>{tasks.filter(r=>r.critical===true).length}</em></button>
       </div>
      </div>}
      {loading?<StateMessage kind="loading" message={t.loading}/>:readFailure?unread(readFailure,()=>void reload()):state==="ready"?taskTable(filteredTasks,row=>openContext(row,"M10-S02")):null}
@@ -745,5 +746,5 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {!drawnOnly&&view==="M10-S05"&&!locked&&<NursingTaskRules lang={lang}/>}
   </fieldset>
   {confirmDialog}
- </section>;
+ </Dw3Page>;
 }

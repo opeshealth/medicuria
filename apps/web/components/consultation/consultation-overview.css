@@ -188,6 +188,14 @@
 .cvw-doc-body{display:grid;gap:var(--space-2);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .cvw-doc-body ul{margin:0;padding-left:var(--space-5);display:grid;gap:var(--space-1)}
 .cvw-doc-body p{margin:0;color:var(--text-muted)}
+.cvw-doc-section{display:grid;gap:var(--space-1);break-inside:avoid}
+.cvw-doc-section>strong{color:var(--navy)}
+/* 17 Dec: the printed summary opens as the print preview; "On screen" is the same content without the letterhead frame. Filter-chip look (32px pills). */
+.cvw-doc-views{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.cvw-doc-view{min-height:32px;padding:0 14px;border-radius:16px;color:var(--navy);font-weight:600}
+.cvw-doc-view[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
+.cvw-doc-screen{border-style:dashed}
+@media(max-width:767px){.cvw-doc-view{min-height:48px}}
 .cvw-doc-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--border-strong);font-size:var(--type-helper);color:var(--text-muted)}
 
 /* FINAL-doctor.html (13 Dec), consultation. The seven numbered steps: white cards (1px border, radius 10, padding 10px 12px), 8px apart;

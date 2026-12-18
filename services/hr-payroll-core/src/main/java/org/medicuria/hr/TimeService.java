@@ -376,6 +376,83 @@ public class TimeService {
    return new Reply(200,roster(id));
   });
  }
+ // ---------------------------------------------------------------- shift swaps (V504)
+ /** One colleague is asked to take one named shift from the staff member it is rostered to. No colleague consent is recorded here: the roster reviewer decides, and the colleague's own roster is re-checked before a published shift moves. */
+ public record SwapRequest(UUID staffId,UUID shiftId,UUID colleagueStaffId,String reason){}
+ public Reply requestSwap(Actor a,UUID cmd,SwapRequest r){
+  a.require(Perm.SELF_PROFILE);
+  return db.command(a,cmd,"ROSTER_SWAP",r,()->{
+   if(r==null||r.staffId()==null||r.shiftId()==null||r.colleagueStaffId()==null||r.colleagueStaffId().equals(r.staffId())
+    ||r.reason()==null||r.reason().strip().length()<5||r.reason().strip().length()>300)throw new Violation("invalid_swap");
+   if(!a.has(Perm.LEAVE_REQUEST)&&!a.has(Perm.ROSTER_MANAGE)){   // self-service: only for the caller's own linked staff record
+    List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+    if(own.isEmpty()||!r.staffId().toString().equals(own.getFirst().get("id").toString()))throw new Violation("permission_denied");
+   }
+   List<Map<String,Object>> sh=db.rows("SELECT s.roster_id,s.staff_id,s.starts_at,r.status FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR SHARE OF s",r.shiftId());
+   if(sh.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=sh.getFirst();
+   if(!r.staffId().toString().equals(String.valueOf(x.get("staffId"))))throw new Violation("invalid_swap",List.of("NOT_YOUR_SHIFT"));
+   if(!List.of("DRAFT","SUBMITTED","PUBLISHED").contains(x.get("status")))throw new Violation("invalid_transition");
+   List<Map<String,Object>> col=db.rows("SELECT status FROM medicuria_hr.staff WHERE id=?",r.colleagueStaffId());
+   if(col.isEmpty())throw new Violation("not_found");
+   if(!"ACTIVE".equals(col.getFirst().get("status")))throw new Violation("roster_conflict",List.of("STAFF_NOT_ACTIVE"));
+   LocalDate day=Instant.parse((String)x.get("startsAt")).atZone(db.zone()).toLocalDate();
+   if(!db.rows("SELECT 1 FROM medicuria_hr.leave_requests WHERE staff_id=? AND status='APPROVED' AND from_date<=? AND to_date>=?",r.colleagueStaffId(),Date.valueOf(day),Date.valueOf(day)).isEmpty())
+    throw new Violation("roster_conflict",List.of("ON_APPROVED_LEAVE"));
+   if(!db.rows("SELECT 1 FROM medicuria_hr.roster_swap_requests WHERE shift_id=? AND status='REQUESTED'",r.shiftId()).isEmpty())throw new Violation("duplicate_record");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.roster_swap_requests(id,cell_id,facility_id,roster_id,shift_id,staff_id,colleague_staff_id,reason,status,requested_by,version) VALUES (?,?,?,?,?,?,?,?,'REQUESTED',?,1)",
+    id,a.cell(),a.facility(),x.get("rosterId"),r.shiftId(),r.staffId(),r.colleagueStaffId(),r.reason().strip(),a.id());
+   db.audit(a,cmd,"ROSTERSWAP",id,"REQUEST",null,"REQUESTED",1,m("shiftId",r.shiftId().toString(),"staffId",r.staffId().toString()));
+   return new Reply(201,db.one("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=?",id));
+  });
+ }
+ /** Independent roster reviewer decides. Approval re-points the shift; on a PUBLISHED roster the whole roster is re-checked (rest, overlap, overtime, coverage) and the approval is refused when it would break it. */
+ public Reply decideSwap(Actor a,UUID cmd,UUID id,Decision d){
+  a.require(Perm.ROSTER_REVIEW);
+  return db.command(a,cmd,"ROSTER_SWAP_DECIDE|"+id,d,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
+   if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
+   UUID shift=(UUID)x.get("shiftId"),rosterId=(UUID)x.get("rosterId");
+   Map<String,Object> ro=roster(rosterId);
+   if(d.approve()){
+    List<Map<String,Object>> sh=db.rows("SELECT staff_id,starts_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shift);
+    if(sh.isEmpty()||!String.valueOf(x.get("staffId")).equals(String.valueOf(sh.getFirst().get("staffId"))))throw new Violation("invalid_transition");
+    if(!db.rows("SELECT 1 FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id=? AND starts_at=(SELECT starts_at FROM medicuria_hr.roster_shifts WHERE id=?) AND id<>?",rosterId,x.get("colleagueStaffId"),shift,shift).isEmpty())
+     throw new Violation("roster_conflict",List.of("OVERLAP:"+x.get("colleagueStaffId")));
+    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET staff_id=? WHERE id=?",x.get("colleagueStaffId"),shift);
+    if("PUBLISHED".equals(ro.get("status"))){
+     List<String> p=problems(rosterId,ro);
+     if(!p.isEmpty())throw new Violation(codeFor(p),p);
+    }
+   }
+   String to=d.approve()?"APPROVED":"REJECTED";
+   db.jdbc.update("UPDATE medicuria_hr.roster_swap_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
+   db.audit(a,cmd,"ROSTERSWAP",id,d.approve()?"APPROVE":"REJECT","REQUESTED",to,d.expectedVersion()+1,m("shiftId",shift.toString()));
+   if(d.approve())db.audit(a,cmd,"ROSTER",rosterId,"SWAP_SHIFT",(String)ro.get("status"),(String)ro.get("status"),((Number)ro.get("version")).longValue(),m("shiftId",shift.toString(),"swapId",id.toString()));
+   return new Reply(200,db.one("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=?",id));
+  });
+ }
+ /** Swap requests, newest first. A staffId filter matches requests made by that person and requests asking them to cover. */
+ public Map<String,Object> listSwaps(Actor a,UUID staff,String status,int page,int size){
+  a.require(Perm.ROSTER_READ);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(staff!=null){w.append(" AND (w.staff_id=? OR w.colleague_staff_id=?)");args.add(staff);args.add(staff);}
+   if(status!=null){w.append(" AND w.status=?");args.add(status);}
+   String f=" FROM medicuria_hr.roster_swap_requests w JOIN medicuria_hr.staff s1 ON s1.id=w.staff_id JOIN medicuria_hr.staff s2 ON s2.id=w.colleague_staff_id JOIN medicuria_hr.roster_shifts sh ON sh.id=w.shift_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT w.id,w.roster_id,w.shift_id,w.staff_id,w.colleague_staff_id,w.reason,w.status,w.requested_by,w.decided_by,w.decision_note,w.version,s1.staff_number,s1.family_name,s1.given_name,s2.staff_number AS colleague_staff_number,s2.family_name AS colleague_family_name,s2.given_name AS colleague_given_name,sh.starts_at,sh.ends_at"+f+w+
+    " ORDER BY w.created_at DESC,w.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
  /**
   * Shift-authority feed. A person has shift authority ONLY while: the roster is PUBLISHED (independently reviewed), the staff record is
   * ACTIVE with an opaque P03 user_ref, an approved leave does not cover the shift day, and any overtime shift is independently authorised, and the roster reviewer is not the staff member themself (SELF_REVIEWED is withheld).

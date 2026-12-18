@@ -127,3 +127,8 @@ table.roundList tbody tr:hover td{background:var(--surface-hover)}
 @media(forced-colors:active){.card,.head,.sm,.pill{border:1px solid CanvasText}}
 /* Drawn (3-nurse.html): "Use without connection" stands above the head card, at its right. */
 .offlineRow{display:flex;justify-content:flex-end;margin-bottom:12px}
+
+/* Drawn 17 Dec 2026 (COLOURS.md): an urgent row gets a thin, even red edge, never a thick side strip. The row says so with data-urgent. */
+table.roundList tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
+table.roundList tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
+table.roundList tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}

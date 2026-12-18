@@ -1,22 +1,36 @@
 /**
- * M12 imaging browser BFF policy (GATED BUILD, Issue #71): documented routes only, canonical ids, no query parameters, no scope from the browser.
+ * M12 imaging browser BFF policy (GATED BUILD, Issue #71): documented routes only, canonical ids, the two documented query
+ * parameters (critical-alerts state, schedule day), no scope from the browser.
  * The BFF is DARK: unless MEDICURIA_M12_ENABLED=true AND MEDICURIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_RES=[
- /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers)$/,
+ /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail)$/,
  new RegExp("^requests/"+U+"$","i"),
- /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$/
+ /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$/,
+ /^critical-alerts$/,
+ /^settings$/,
+ /^schedule$/
 ];
 const POST_RES=[
  /^requests$/,
- new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch)$","i"),
+ new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject)$","i"),
  new RegExp("^reports/"+U+"/(edit|submit|verify|return|acknowledge)$","i"),
  /^modality-worklist\/sync$/,
  /^patient-identifiers$/,
  new RegExp("^patient-identifiers/"+U+"/(approve|retire)$","i"),
  /^config$/,
- new RegExp("^config/"+U+"/(approve|retire)$","i")
+ new RegExp("^config/"+U+"/(approve|retire)$","i"),
+ new RegExp("^critical-alerts/"+U+"/(acknowledge|attempts)$","i"),
+ /^settings$/,
+ /^machines$/,
+ new RegExp("^machines/"+U+"/state$","i"),
+ /^maintenance$/,
+ new RegExp("^maintenance/"+U+"/update$","i"),
+ /^badges$/,
+ new RegExp("^badges/"+U+"/send-for-reading$","i"),
+ /^stock-items$/,
+ new RegExp("^stock-items/"+U+"/movements$","i")
 ];
 export const REFUSAL="module_not_authorized";
 export const NOT_INTEGRATED="cell_not_integrated";
@@ -35,7 +49,18 @@ export function upstreamRoute(method:"GET"|"POST",route:string){
  if(!policy(method,route))return null;
  return "/api/v1/imaging/"+route.toLowerCase();
 }
-export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+/**
+ * The only query parameters the service documents are `state=open|all` on GET critical-alerts and `day=YYYY-MM-DD` on
+ * GET schedule. One parameter, once, with a documented value; every other query is refused. No scope ever comes from here.
+ */
+export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){
+ if(search.size===0)return new URLSearchParams();
+ if(search.size!==1)return null;
+ const [key,value]=[...search.entries()][0];
+ if(key==="state"&&(value==="open"||value==="all"))return new URLSearchParams([["state",value]]);
+ if(key==="day"&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value))return new URLSearchParams([["day",value]]);
+ return null;
+}
 /**
  * The browser is only ever given a viewer address on the one https origin configured for this web tier. Without that setting, or for any other origin, the address is removed and
  * the stored study metadata is kept.

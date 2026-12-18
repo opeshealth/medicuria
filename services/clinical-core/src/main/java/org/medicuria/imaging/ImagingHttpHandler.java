@@ -40,7 +40,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/imaging/critical-alerts/{id}/{acknowledge|attempts}
  *   GET|POST /api/v1/imaging/settings                        V509 imaging settings (ack minutes, escalation role, vetting required)
  *   GET  /api/v1/imaging/schedule?day=YYYY-MM-DD             V509 room-by-time grid
- *   POST /api/v1/imaging/requests/{id}/{vet|resend|check-in|release|repeat-reject}
+ *   POST /api/v1/imaging/requests/{id}/{vet|resend|check-in|no-show|release|repeat-reject}
  *   POST /api/v1/imaging/machines, machines/{id}/state, maintenance, maintenance/{id}/update (V509 registers)
  *   POST /api/v1/imaging/badges, badges/{id}/send-for-reading, stock-items, stock-items/{id}/movements (V509 registers)
  */
@@ -55,7 +55,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
- private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|release|repeat-reject)$");
+ private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject)$");
  private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return|acknowledge)$");
  private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$");
  private static final Pattern SYNC=Pattern.compile(P+"modality-worklist/sync$");
@@ -292,6 +292,10 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "check-in"->{
     allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of());
     reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation")),now),"requestId",rid);}
+   case "no-show"->{
+    allow(b,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
+    var missed=svc.noShow(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),text(b,"reasonCode"),now);
+    svc.afterScheduleChange(a,id);reply(x,missed,"requestId",rid);}
    case "release"->{
     allow(b,Set.of("commandId","expectedVersion","releasedToCode","identityChecked"),Set.of("collectorName"));
     reply(x,svc.release(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.ReleaseInput(text(b,"releasedToCode"),optText(b,"collectorName"),bool(b,"identityChecked")),now),"requestId",rid);}

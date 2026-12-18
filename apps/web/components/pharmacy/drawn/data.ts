@@ -9,10 +9,12 @@ import type {Lang,Row} from "./kit";
 import {s} from "./kit";
 
 /** Medicine names for product references: one read of the approved formulary (the same read as the pharmacy screens). */
-let medicineRead:Promise<Record<string,string>|null>|null=null;
+export type MedicineDetailInfo={permittedUse:string;route:string;formulation:string;restrictions:string[]};
+type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>};
+let medicineRead:Promise<MedicineRead|null>|null=null;
 function readMedicines(){
  if(!medicineRead)medicineRead=(async()=>{try{
-  type Page={items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[];total?:number};
+  type Page={items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
   const items:NonNullable<Page["items"]>=[];
   for(let page=0;page<50;page++){
    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
@@ -21,16 +23,19 @@ function readMedicines(){
    items.push(...p.items);
    if(p.items.length<100||(typeof p.total==="number"&&items.length>=p.total))break;
   }
-  return Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode?[[e.productCode.toLowerCase(),n]]:[])];}));
+  const detailOfEntry=(e:NonNullable<Page["items"]>[number]):MedicineDetailInfo=>({permittedUse:s(e.permittedUse),route:s(e.route),formulation:s(e.formulation),restrictions:Array.isArray(e.restrictions)?e.restrictions.map(String).filter(Boolean):[]});
+   return {names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode?[[e.productCode.toLowerCase(),n]]:[])];})),
+    details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
 }
-export type MedicineNames=((code:unknown)=>string)&{list:{code:string;name:string}[]};
+export type MedicineNames=((code:unknown)=>string)&{list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null};
 export function useMedicineNames(lang:Lang):MedicineNames{
  const [names,setNames]=useState<Record<string,string>|null>(null);
- useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});return()=>{live=false;};},[]);
+ const [details,setDetails]=useState<Record<string,MedicineDetailInfo>|null>(null);
+ useEffect(()=>{let live=true;void readMedicines().then(r=>{if(live){setNames(r?.names??{});setDetails(r?.details??{});}});return()=>{live=false;};},[]);
  const name=(code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);}return uuid.test(k)?(names===null?"…":lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable"):k;};
- return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]}))});
+ return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details?.[s(code).toLowerCase()]??null});
 }
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */
@@ -45,10 +50,11 @@ export function stageOf(r:Row):Stage{
  return "To verify";
 }
 export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente du second contrôle","Ready to hand over":"Prêt à remettre","Handed over":"Remis","Stop requested":"Arrêt demandé","Outcome unknown":"Résultat inconnu","Denied":"Refusé","Exception":"Exception","Urgent":"Urgent","Normal":"Normal","Counselling":"Conseil",
- "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Fait"};
+ "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Fait","On hold":"En attente","Use first":"À utiliser en premier"};
 export const word=(lang:Lang,en:string)=>lang==="fr"?STAGE_FR[en]??en:en;
 /** The status shown in a queue row (the drawing: Stop requested when the doctor asked to stop). */
 export function statusOf(r:Row):string{
+ if(s(r.holdStatus)==="ACTIVE")return "On hold";
  if(Boolean(r.stopRequested))return "Stop requested";
  const st=s(r.latestDispenseStatus);
  if(st==="CONSUME_PENDING")return "Outcome unknown";
@@ -57,6 +63,7 @@ export function statusOf(r:Row):string{
 }
 /** The drawing's row action word (ACTWORD). */
 export function actWord(r:Row):[string,string]{
+ if(s(r.holdStatus)==="ACTIVE")return ["Held","En attente"];
  const st=stageOf(r);
  if(Boolean(r.stopRequested))return ["Stop","Arrêt"];
  if(st==="Awaiting second check")return ["Check","Contrôler"];

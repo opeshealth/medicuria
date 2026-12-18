@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the records and corrections drawing (21-records-corrections.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. The drawn registers (apps/web/components/records, spec-21.ts, connections-21.ts) read what services already give: the registry merge queue
+    (/api/registry/proxy/merge-queue), scheduling slots and the waiting list (/api/scheduling/proxy). Connected steps: Approve the merge and Refuse (with a governed
+    decision reason added to the form), Open again (slot), Remove (waiting list). Everything below is what the other drawn forms and registers need.
+    Where a service exists but wants more than the drawn form carries, the screen shows "Not connected: <reason>", keeps the form readable, disables its submit and
+    links to the working screen. The screens never show a sample row. A backend model builds each path (contract first, handler, migration with row-level
+    security, tests). Every state change writes its audit record in the same transaction and is idempotent by Idempotency-Key. The second person is never the first.
+servers:
+  - url: /api/v1/recordscorrections
+x-write-gaps:
+  - Possible duplicate patients: the registry gives candidates of one patient (GET /patients/{id}/duplicate-candidates), not a list of all pairs. Report a duplicate needs two registry identifiers; Same person: propose merge needs an evidence document (kind and number); Different people needs a coded reason.
+  - Propose a merge: takes source and target patient identifiers and an evidence reference; the drawn form has record numbers and "Fields chosen" text. Decide whether a picker fills the identifiers and the evidence is added to the form.
+  - Approve the merge and Refuse: the service needs a governed decision reason code; the screen adds it as a select. Undo the merge needs the unmerge preview and its digest.
+  - Patient documents (Document workbench, Signature and amendment, Document archive and print): no service lists, drafts, signs, amends, voids, reprints (marked DUPLICATA) or releases a patient certificate, referral letter or attendance slip. The operations documents are governed forms.
+  - Allergy status correction, Observation correction, Administration correction: maker-checker requests with a list are not offered; the administration service takes a correction for one dose with a witness but gives no list. Observations to verify has no queue of device readings.
+  - Medication reassessment: no list of orders due for review; Continue, Change dose or route and Stop act on the medication order.
+  - Doctor and room availability: Add a slot needs a registered resource and roster; Stop bookings needs a governed block reason (added as a select); away dates are not on a slot.
+  - Waiting list: Add to the list needs a verified patient and a service; Give a slot needs the slot; Priority is a number in the service, Routine, Soon and Urgent in the drawing.
+  - Stock transfer between stores and Return to store or supplier: the stores service has office transfers and a returns review report whose answers are not documented; Send, Receive, Accept into stock and Accept to quarantine need lot and bin.
+  - Settings: the record settings (device readings must be verified) are held by the observation service; no read or approval path exists for the drawn page.
+  - Correct details and Attach a file on every register: a correction that adds a revision with a reason and keeps the old one; attachments through the attachments module.
+paths:
+  /duplicate-pairs:
+    get: {operationId: duplicatePairList, summary: List possible duplicate pairs (first record, second record, what matches, state), x-screens: [Possible duplicate patients], responses: {"200": {description: page}}}
+    post: {operationId: duplicatePairReport, summary: Report a duplicate (two records, what matches, what differs), x-screens: [Possible duplicate patients], responses: {"201": {description: reported}}}
+  /duplicate-pairs/{id}/judgement:
+    post: {operationId: duplicatePairJudge, summary: Same person - propose merge, or Different people (reason), x-screens: [Possible duplicate patients], responses: {"200": {description: judged}}}
+  /patient-documents:
+    get: {operationId: patientDocumentList, summary: List patient documents (patient, template, content, state), x-screens: [Document workbench, Document archive and print], responses: {"200": {description: page}}}
+    post: {operationId: patientDocumentCreate, summary: New document from an approved template (patient, template, content, language), x-screens: [Document workbench], responses: {"201": {description: drafted}}}
+  /patient-documents/{id}/ready:
+    post: {operationId: patientDocumentReady, summary: Ready to sign, or Discard (reason), x-screens: [Document workbench], responses: {"200": {description: changed}}}
+  /patient-documents/{id}/signature:
+    post: {operationId: patientDocumentSign, summary: Sign (tick), Send back, Add an amendment, Void with reason; a signed version is never edited, x-screens: [Signature and amendment], responses: {"200": {description: signed}}}
+  /patient-documents/{id}/copies:
+    post: {operationId: patientDocumentCopy, summary: Print a copy (reason; marked DUPLICATA) and Release to patient (tick), x-screens: [Document archive and print], responses: {"200": {description: recorded}}}
+  /allergy-corrections:
+    get: {operationId: allergyCorrectionList, summary: List status corrections (patient, allergy, new status, state), x-screens: [Allergy status correction], responses: {"200": {description: page}}}
+    post: {operationId: allergyCorrectionAsk, summary: Ask to correct (entered in error, disproved, resolved; why; second person confirms), x-screens: [Allergy status correction], responses: {"201": {description: asked}}}
+  /observation-verifications:
+    get: {operationId: observationVerifyQueue, summary: Device readings waiting for a nurse (patient, reading, value, source, time), x-screens: [Observations to verify], responses: {"200": {description: page}}}
+  /observation-corrections:
+    get: {operationId: observationCorrectionList, summary: List observation corrections (the old value stays visible), x-screens: [Observation correction], responses: {"200": {description: page}}}
+  /administration-corrections:
+    get: {operationId: administrationCorrectionList, summary: List dose record corrections waiting for a countersignature, x-screens: [Administration correction], responses: {"200": {description: page}}}
+  /medication-reassessments:
+    get: {operationId: medicationReassessmentDue, summary: Orders due for review (patient, medicine, started, review due), x-screens: [Medication reassessment], responses: {"200": {description: page}}}
+  /availability:
+    post: {operationId: availabilityAdd, summary: Add a slot (doctor or room, day, from, to, places, away from, away until), x-screens: [Doctor and room availability], responses: {"201": {description: added}}}
+  /stock-transfers:
+    get: {operationId: stockTransferList, summary: List transfers between stores (from, to, items and quantities, state), x-screens: [Stock transfer between stores], responses: {"200": {description: page}}}
+  /stock-returns:
+    get: {operationId: stockReturnList, summary: List returns to store or supplier (returned by, to, items, reason, state), x-screens: [Return to store or supplier], responses: {"200": {description: page}}}
+  /settings/records:
+    get: {operationId: recordsSettingsRead, summary: Read the records settings, x-screens: [Settings], responses: {"200": {description: settings}}}
+    post: {operationId: recordsSettingsPropose, summary: Send a change for approval by a second person (reason), x-screens: [Settings], responses: {"202": {description: waiting}}}

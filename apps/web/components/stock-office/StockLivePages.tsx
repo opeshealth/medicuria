@@ -10,17 +10,26 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ArrowRight} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
+import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {uuidV4} from "../../lib/uuid";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {StockShell} from "./StockShell";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
-const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/reports/expiry?limit=100",
+const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/reports/expiry?withinDays=180&limit=100",
  adjustments:"M22/stores/adjustments?limit=50","stock-counts":"M22/stores/stock-counts?limit=50"};
+const OFFICE="M22/stores/office/";
+const moneyMinor=(minor:number|null,currency:string,lang:Lang)=>{
+ if(minor===null||!Number.isFinite(minor))return "—";
+ if(/^[A-Z]{3}$/.test(currency)){try{return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency,currencyDisplay:"code"}).format(minor);}catch{/* plain */}}
+ return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(minor);
+};
 const PER_PAGE=8;
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
 const num=(v:unknown)=>typeof v==="number"?v:typeof v==="string"&&v.trim()!==""&&Number.isFinite(Number(v))?Number(v):null;
@@ -40,11 +49,13 @@ const W={
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not built yet: no service records this step.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
   partial:"Not available yet: the stores service does not give this view.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
+  useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Requisition created.",print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
  fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
   partial:"Pas encore disponible : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
+  useFirst:"À utiliser en premier",dispose:"Détruire",approve:"Approuver",reject:"Refuser",createReq:"Créer la demande d’achat",reqCreated:"Demande d’achat créée.",print:"Imprimer",buckets:(a:number,b:number,c:number)=>`Expire sous 30 j : ${a} · 90 j : ${b} · 180 j : ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recomptage requis en cas d’écart",
   search:"Rechercher dans cette liste",reasons:{DAMAGED:"Abîmé",EXPIRED_WRITE_OFF:"Mise au rebut pour péremption",LOST:"Perdu",FOUND:"Retrouvé",DATA_CORRECTION:"Correction de saisie",COUNT_VARIANCE:"Écart d’inventaire"} as Record<string,string>},
 };
 type Words=(typeof W)["en"];
@@ -61,18 +72,24 @@ function chipOf(page:LivePage,r:Row):number[]{
 /** Drawn chips that the read covers (others show no count and the "not available" line). */
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
 
-function cells(page:LivePage,r:Row,w:Words,href:string):ReactNode[]{
+type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean};
+function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}>{w.open}</Link>;
- const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}</span>;
+ const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
  switch(page){
-  case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—","—","—",open];
+  case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—","—","—",
+   <span key="a" className={css.actions}>{open}<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.createReq(r)}>{w.createReq}</button></span>];
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
-    num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,open];}
+    num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,
+    <span key="a" className={css.actions}>{open}{r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}>{w.useFirst}</button>}
+     <Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal">{w.dispose}</Link></span>];}
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{str(r.adjustmentId).slice(0,8).toUpperCase()}</b>{str(r.requestedAt)&&<small className={css.sub}>{showTime(str(r.requestedAt))}</small>}</span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
-    w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}</span>,open];}
+    w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}</span>,
+    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}>{w.print}</Link>{st==="PENDING"&&<><button type="button" className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
+     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,false)}>{w.reject}</button></>}</span>];}
   case "stock-counts":return [<span key="c"><b>{str(r.countId).slice(0,8).toUpperCase()}</b>{str(r.requestedAt)&&<small className={css.sub}>{showTime(str(r.requestedAt))}</small>}</span>,
    <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,open];
  }
@@ -83,7 +100,23 @@ export function StockLivePage({page}:{page:LivePage}){
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
  const [data,setData]=useState<Read>({state:"loading"});
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
- const load=useCallback(()=>{void read(ROUTE[page]).then(setData);},[page]);
+ const [problem,setProblem]=useState<string|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [heldCount,setHeldCount]=useState<number|null>(null);
+ const load=useCallback(()=>{void read(ROUTE[page]).then(setData);
+  if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
+ const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);
+  try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
+ const rowActs:RowActions={
+  useFirst:r=>void act(async()=>{await call(OFFICE+"lots/use-first",{method:"POST",body:{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()}});}),
+  decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
+  createReq:r=>void act(async()=>{
+   const suggested=num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
+   const created=await call<{id:string}>("M21/items",{method:"POST",body:{recordType:"REQUISITION",commandId:uuidV4(),
+    fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}}});
+   setProblem(lang==="fr"?`${w.reqCreated} ${created.id.slice(0,8)}`:`${w.reqCreated} ${created.id.slice(0,8)}`);
+  }),
+  busy};
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const rows=useMemo(()=>data.state==="ok"?(page==="reorder"?data.rows.filter(r=>r.belowReorderPoint===true):data.rows):[],[data,page]);
@@ -95,11 +128,21 @@ export function StockLivePage({page}:{page:LivePage}){
  const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];
  const kpis=page==="batches-and-expiry"&&spec.kpis?spec.kpis.map((label,i)=>({key:label,icon:STOCK_ICON[page],label,
-  value:data.state==="ok"&&i===0?rows.filter(r=>str(r.status)==="EXPIRED").length:data.state==="ok"&&i===1?rows.filter(r=>str(r.status)==="EXPIRING").length:"—"})):null;
+  value:data.state!=="ok"?"—":i===0?rows.filter(r=>str(r.status)==="EXPIRED").length:i===1?rows.filter(r=>str(r.status)==="EXPIRING").length
+   :i===2?(()=>{const priced=rows.filter(r=>num(r.unitCostMinor)!==null);if(!priced.length)return "—";
+     const cur=priced.map(r=>str(r.costCurrency)).find(c=>c)||"";
+     return moneyMinor(priced.reduce((s,r)=>s+(num(r.onHand)??0)*(num(r.unitCostMinor)??0),0),cur,lang);})()
+   :i===3?(heldCount??"—"):"—"})):null;
+ const buckets=page==="batches-and-expiry"&&data.state==="ok"
+  ?w.buckets(rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=30;}).length,
+     rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=90;}).length,
+     rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
- return <div className={css.page}>
+ return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
+  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {buckets&&<p className={css.line} role="status">{buckets}</p>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={w.search}/>
@@ -112,12 +155,49 @@ export function StockLivePage({page}:{page:LivePage}){
       message={failed.status===401?w.login:failed.code==="module_not_authorized"?w.off:failed.status===403?w.denied:w.noRead} onRetry={failed.status===401||failed.status===403?undefined:load}/>
     :!known?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{w.partial}</Empty></>
     :shown.length===0?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
-    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,href)}))}/>}
+    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,href,rowActs)}))}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
+  {page==="stock-counts"&&<><FreezePanel lang={lang}/><CountPlanPanel lang={lang}/></>}
   {(spec.lists?.length??0)>1&&spec.lists!.slice(1).map((l,i)=><section key={i} className={cx(css.card,css.flush)} aria-label={l.title??spec.title}>
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
- </div>;
+ </StockShell>;
+}
+
+/** Count freeze (start needs a reason; ending needs another person) and the cycle-count due list. */
+function FreezePanel({lang}:{lang:Lang}){
+ const fr=lang==="fr";
+ const L=fr?{title:"Gel des mouvements pendant l’inventaire",reason:"Motif du gel",start:"Démarrer le gel",end:"Terminer le gel",active:"Gel actif — les sorties et réceptions sont bloquées.",none:"Aucun gel actif.",by:"Démarré par",at:"le"}:{title:"Movement freeze during a count",reason:"Reason for the freeze",start:"Start freeze",end:"End freeze",active:"Freeze active — dispatch and GRN stock creation are blocked.",none:"No active freeze.",by:"Started by",at:"at"};
+ const [rows,setRows]=useState<Row[]|null>(null);const [reason,setReason]=useState("");const [problem,setProblem]=useState<string|null>(null);const [busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{try{setRows(await call<Row[]>(OFFICE+"count-freezes?limit=20"));}catch{setRows([]);}},[]);
+ useEffect(()=>{void load();},[load]);
+ const active=rows?.find(r=>!r.endedAt)??null;
+ const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);try{await fn();setReason("");await load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}};
+ return <section className={cx(css.card,css.flush)} aria-label={L.title}>
+  <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
+  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
+   :active?<><p className={css.line} role="status">{L.active} {L.by} {str(active.startedBy).slice(0,8)} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
+    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}>{L.end}</button></div></>
+   :<><p className={css.line}>{L.none}</p>
+    <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}>{L.start}</button></div></>}
+ </section>;
+}
+function CountPlanPanel({lang}:{lang:Lang}){
+ const fr=lang==="fr";
+ const L=fr?{title:"Plan d’inventaire tournant (ABC/VEN)",item:"Article",ven:"VEN",abc:"ABC",bin:"Emplacement par défaut",last:"Dernier comptage",never:"Jamais compté",due:"À planifier"}:{title:"Cycle count plan (ABC/VEN)",item:"Item",ven:"VEN",abc:"ABC",bin:"Default bin",last:"Last counted",never:"Never counted",due:"To plan"};
+ const [rows,setRows]=useState<Row[]|null>(null);
+ useEffect(()=>{let live=true;(async()=>{try{const r=await call<Row[]>(OFFICE+"count-plan?limit=100");if(live)setRows(r);}catch{if(live)setRows([]);}})();return ()=>{live=false;};},[]);
+ return <section className={cx(css.card,css.flush)} aria-label={L.title}>
+  <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
+  {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
+   :rows.length===0?<Empty>{fr?"Aucun article.":"No items."}</Empty>
+   :<Table caption={L.title} cols={[L.item,L.ven,L.abc,L.bin,L.last,""]} rows={rows.slice(0,20).map((r,i)=>({key:str(r.itemId)+i,cells:[
+    <span key="t"><b>{str(r.title)||"—"}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.venClass)||"—",str(r.abcClass)||"—",str(r.defaultBin)||"—",
+    r.everCounted===true?showTime(str(r.lastCountedAt)):L.never,
+    r.everCounted===true?"":<span key="d" className={cx(css.opill,css.warn)}>{L.due}</span>]}))}/>}
+ </section>;
 }

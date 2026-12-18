@@ -12,3 +12,29 @@
  .lab-print-root .lab-print-sheet thead{display:table-header-group}
  .lab-print-root .lab-print-sheet tr{break-inside:avoid}
 }
+
+/* The preview dialog (LabPaperPreview.tsx): on screen only. Print preview shows the paper; On screen reads the same rows without letterhead or footer. */
+@media screen{
+ .lab-preview-veil{position:fixed;inset:0;background:var(--overlay);z-index:var(--layer-modal);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 12px}
+ .lab-preview-box{background:var(--surface);color:var(--text);border-radius:10px;width:min(980px,100%);padding:18px 22px;font-size:14px}
+ .lab-preview-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+ .lab-preview-head h2{flex:1;font-size:20px;margin:0;min-width:200px}
+ .lab-preview-btn{min-height:44px;padding:0 16px;border:1px solid var(--navy);border-radius:7px;background:var(--surface);color:var(--navy);font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+ .lab-preview-btn svg{width:16px;height:16px;flex:none}
+ .lab-preview-btn[aria-pressed="true"],.lab-preview-primary{background:var(--navy);color:var(--surface)}
+ .lab-preview-btn:disabled{opacity:.5;cursor:default}
+ .lab-preview-btn:focus-visible{outline:3px solid var(--link);outline-offset:1px}
+ .lab-preview-views{display:flex;gap:8px;justify-content:center;margin:12px 0}
+ .lab-preview-views .lab-preview-btn{min-width:140px;justify-content:center}
+ .lab-preview-stage{background:var(--surface-subtle);border-radius:8px;padding:14px;overflow:auto}
+ .lab-preview-paper{background:var(--paper,#fff);color:#000;border:1px solid var(--border-strong);margin:0 auto;padding:22px;max-width:900px;font-size:12px;line-height:1.45}
+ .lab-preview-paper p{margin:6px 0}
+ .lab-preview-paper table,.lab-preview-screen table{border-collapse:collapse;width:100%;margin:8px 0}
+ .lab-preview-paper th,.lab-preview-paper td{border:1px solid #777;padding:3px 6px;text-align:left;vertical-align:top;font-size:11px}
+ .lab-preview-screen{max-width:760px;margin:0 auto;padding:16px;border:1px solid var(--border);border-radius:8px;overflow:auto;font-size:15px;line-height:1.45}
+ .lab-preview-screen h3{font-size:18px;color:var(--navy);margin:0 0 6px}
+ .lab-preview-screen p{margin:6px 0}
+ .lab-preview-screen th{background:var(--surface-subtle);color:var(--navy);text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+ .lab-preview-screen td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+}
+@media print{.lab-preview-veil{display:none!important}}

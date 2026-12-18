@@ -7,17 +7,22 @@
  *
  * Safety (AGENTS.md section 5, not settings): "Record as given" runs the server's pre-administration check first (identity, the five rights,
  * allergy and dose safety from the approved policy); a refusal is shown in the one CriticalAlert and nothing is recorded. A controlled medicine
- * needs a second person: today only through their own list (Witness requests, the existing real path). The staff ID and PIN fields are drawn
- * and on, but the bedside PIN check is not connected yet (backend to come): the PIN is never sent and the nurse is told nothing was saved.
+ * needs a second person: today only through their own list (Witness requests, the existing real path). The witness endpoint
+ * (medication-dose-witnesses) attests by the signed-in witness themselves and takes no PIN; no PIN-verification endpoint exists in
+ * any contract, so the drawn staff ID and PIN fields stay on screen but the PIN is never read or sent and the nurse is told to use
+ * the witness's own list. "Ask pharmacy / Ask the doctor" on a stopped dose opens the drawn question form and sends it through the
+ * M37 compose command (POST /api/operations/proxy/connectors/M37/compose, one message to one chosen staff member).
  * The PIN is read once from an uncontrolled field, cleared at once, never kept in React state, storage, the command key or the offline queue
  * (medicationCall refuses offline), and never shown in a message. Dose records are only added to: a correction is a linked record.
  *
  * No medicine, dose, unit, route, site or reason is written here: they come from the order, the MAR and the hospital's approved lists.
  */
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,Printer,RefreshCw,ScanLine,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,Printer,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
 import {uuidV4} from "../../lib/uuid";
-import {uuid} from "../../lib/clinical-bff";
+import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {useNurseSheet} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -32,7 +37,8 @@ import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/faci
 import {CriticalAlert,CriticalAlerts,StateMessage,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
-import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NursePage";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
 import css from "./nurse-medication-round.module.css";
@@ -62,6 +68,7 @@ export function NurseMedicationRound(){
  useFacilityProfile();
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
  const staff=useStaffDirectory();
+ const registerSheet=useNurseSheet(lang as Lang);
  const staffName=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??t("unknown"):"—";
  const [toastText,setToastText]=useState("");const toastTimer=useRef<number|undefined>(undefined);
  const toast=(m:string)=>{setToastText(m);window.clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToastText(""),4000);};
@@ -266,6 +273,25 @@ export function NurseMedicationRound(){
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
   setNote("");setNoteForm({kind:"",reason:"",tm:""});toast(t("tRecorded"));void loadHist(d.doseId);
  };
+ // ---- ask pharmacy / ask the doctor (M37 compose: one internal message to one staff member) ----
+ const [askOpen,setAskOpen]=useState<string|null>(null); // dose id with the question form open
+ const [askTo,setAskTo]=useState(""),[askQuestion,setAskQuestion]=useState(""),[askAbout,setAskAbout]=useState("");
+ const askKey=useRef<{k:string;id:string}|null>(null);
+ const openAsk=(d:Dose)=>{setAskOpen(open=>open===d.doseId?null:d.doseId);setAskTo("");setAskQuestion("");setAskAbout(`${name(cur??"")} · ${d.medicationDisplay??codeOf(d.medication)}`);};
+ const sendAsk=async()=>{
+  if(!askTo||!staff.entries.some(e=>e.userRef===askTo))return toast(t("askChooseTo"));
+  if(!askQuestion.trim())return toast(t("askWriteQuestion"));
+  const payload={recipientRef:"staff:"+askTo,title:(askAbout.trim()||t("askQuestion")).slice(0,200),body:askQuestion.trim().slice(0,2000),severity:"MEDIUM",locale:lang as string};
+  const ks=JSON.stringify(payload);if(askKey.current?.k!==ks)askKey.current={k:ks,id:newCommand()};
+  setBusy(true);
+  try{
+   const res=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":askKey.current.id,...csrfHeader()},credentials:"same-origin",cache:"no-store",body:JSON.stringify({...payload,commandId:askKey.current.id})});
+   if(res.ok){askKey.current=null;setAskOpen(null);setAskQuestion("");return toast(t("askSent"));}
+   let code="";try{const v=await res.json() as {code?:unknown;error?:unknown};code=String(v.code??v.error??"");}catch{/* unreadable */}
+   toast(t("askRefused")+serverMessage(code||"request_failed",lang as Lang));
+  }catch{toast(t("askRefused")+serverMessage("operations_unavailable",lang as Lang));}
+  finally{setBusy(false);}
+ };
  const witnessFromQueue=async(w:WitnessRequest)=>{
   if(!window.confirm(`${name(w.patientId)} · ${w.medicationDisplay??""}. ${t("wqConfirm")}`))return;
   const r=await send("witness",w.doseId,{doseId:w.doseId.toLowerCase(),patientId:w.patientId.toLowerCase(),purpose:"ADMINISTRATION",checkId:w.checkId.toLowerCase()});
@@ -290,7 +316,7 @@ export function NurseMedicationRound(){
   pick.state==="ok"&&codes?<select className={css.in} id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{t("chooseReason")}</option>{codes.map(c=><option key={c} value={c}>{labelOf(c)}</option>)}</select>
   :<select className={css.in} id={id} aria-describedby={id+"-h"}><option value="">{t("chooseReason")}</option></select>,pick.state==="ok"?undefined:t("policyMissing"));
 
- if(refusal)return <div className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></div>;
+ if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
  const toastLine=<div className={css.toast} role="status" aria-live="polite">{toastText}</div>;
 
  // ================= patient page =================
@@ -325,9 +351,14 @@ export function NurseMedicationRound(){
      {reasonSelect("mr-hold",t("why"),form.hold,up("hold"),pick.data?.reasonCodes.HELD)}
      {(pick.data?.escalationRequiredOutcomes??[]).includes("HELD")&&field("mr-hesc",t("escalation"),<input className={css.in} id="mr-hesc" autoComplete="off" value={form.esc} onChange={e=>up("esc")(e.target.value)}/>)}
      {btn(t("holdTell"),()=>void notGiven(d,form.hold?"HELD:"+form.hold:"",form.esc),{primary:true,icon:<Phone aria-hidden="true"/>})}
-     {/* <enable-nurse> drawn Ask the doctor / Ask pharmacy: no message service yet; nothing is sent. */}
-     {btn(stop==="outside_time_window"?t("askDoctor"):t("askPharmacy"),()=>toast(t("notConnected")),{icon:<Phone aria-hidden="true"/>})}
-    </div></>;
+     {btn(stop==="outside_time_window"?t("askDoctor"):t("askPharmacy"),()=>openAsk(d),{icon:<Phone aria-hidden="true"/>})}
+    </div>
+    {askOpen===d.doseId&&<div className={css.row}>
+     {field("mr-ask-to",t("askTo"),<select className={css.in} id="mr-ask-to" value={askTo} disabled={staff.phase!=="ready"} onChange={e=>setAskTo(e.target.value)}><option value="">{staff.phase==="failed"?t("askStaffDown"):t("choose")}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}{e.role?" — "+e.role:""}</option>)}</select>)}
+     {field("mr-ask-q",t("askQuestion"),<input className={css.in} id="mr-ask-q" autoComplete="off" maxLength={2000} value={askQuestion} onChange={e=>setAskQuestion(e.target.value)}/>)}
+     {field("mr-ask-about",t("askAbout"),<input className={css.in} id="mr-ask-about" autoComplete="off" maxLength={200} value={askAbout} onChange={e=>setAskAbout(e.target.value)}/>)}
+     {btn(t("askSend"),()=>void sendAsk(),{primary:true,icon:<Send aria-hidden="true"/>})}
+    </div>}</>;
    if(mode==="no"){
     const groups=NOT_GIVEN.map(o=>[o,pick.data?.reasonCodes[o]??[]] as const).filter(([,c])=>c.length);
     const outcome=form.why.includes(":")?form.why.slice(0,form.why.indexOf(":")):"";
@@ -375,7 +406,7 @@ export function NurseMedicationRound(){
      ...(r.lateReasonCode?[[t("lateBecause"),labelOf(String(r.lateReasonCode))] as [string,ReactNode]]:[]),...(r.reasonCode?[[t("why"),labelOf(String(r.reasonCode))] as [string,ReactNode]]:[]),
      ...(r.witnessId?[[t("witness"),staffName(r.witnessId)] as [string,ReactNode]]:[])])}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
-    {out==="ADMINISTERED"&&<div className={css.row}>{off("mr-eff-"+d.doseId,t("effect"),t("effectOff"))}{btn(t("saveCheck"),()=>toast(t("notConnected")),{icon:<Check aria-hidden="true"/>})}</div>}
+    {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"}><option value="">{t("choose")}</option><option>{t("effHelped")}</option><option>{t("effNoChange")}</option><option>{t("effSide")}</option></select>,t("effectOff"))}{btn(t("saveCheck"),()=>toast(t("notConnected")),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}
      {reasonSelect("mr-nt",t("noteField"),noteForm.reason,v=>setNoteForm(f=>({...f,reason:v})),pick.data?.reasonCodes.CORRECTION)}
@@ -384,7 +415,7 @@ export function NurseMedicationRound(){
     </div>:<div className={css.row}>{btn(t("addNote"),()=>{setNote(d.doseId);setNoteForm({kind:"",reason:"",tm:""});},{icon:<Pencil aria-hidden="true"/>})}</div>}
    </>;
   };
-  return <div className={css.page} lang={lang} data-nurse-medication-round="patient">
+  return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="patient">
    <DrawnHead icon={Pill} title={t("give")} sub={`${name(cur)} · —`}>
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
@@ -405,7 +436,7 @@ export function NurseMedicationRound(){
      {done?record(d):open===d.doseId?giveForm(d):<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
     </section>;})}
    {toastLine}
-  </div>;
+  </Dw3Page>;
  }
 
  // ================= list =================
@@ -427,7 +458,7 @@ export function NurseMedicationRound(){
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  const notYet=<><span aria-hidden="true">—</span><span className="visually-hidden">{t("chipNotYet")}</span></>;
  const retry=btn(t("retry"),()=>void loadWork(),{icon:<RefreshCw aria-hidden="true"/>});
- return <div className={css.page} lang={lang} data-nurse-medication-round="list">
+ return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="list">
   <DrawnHead icon={Pill} title={t("title")} sub={work?fill(t("sub"),{n:todo.length}):undefined}>
    {urgent&&<button type="button" className={"button-primary "+headAction} onClick={()=>start(urgent.patientId,urgent.doseId)} data-m09-start-urgent=""><Play aria-hidden="true"/>{t("startUrgent")}</button>}
   </DrawnHead>
@@ -454,7 +485,9 @@ export function NurseMedicationRound(){
     </table></div>}
    </>}
   </section>
-  <PrintRow><button type="button" className={printButton} onClick={()=>toast(t("notConnected"))}><Printer aria-hidden="true"/>{t("printRegister")}</button></PrintRow>
+  <PrintRow><button type="button" className={printButton} onClick={()=>registerSheet.print(t("printRegister"))} data-nurse-register-print=""><Printer aria-hidden="true"/>{t("printRegister")}</button></PrintRow>
+  {registerSheet.sheet(t("printRegister"),<table><thead><tr><th scope="col">{t("colPatient")}</th><th scope="col">{t("colMedicine")}</th><th scope="col">{t("colAmount")}</th><th scope="col">{t("colDue")}</th><th scope="col">{t("colState")}</th></tr></thead>
+   <tbody>{todo.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"—"}</td><td>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:"—"}</td><td>{d.scheduledAt?showTime(d.scheduledAt):"—"}</td><td>{d.overdue?t("st_overdue"):t("st_due")}</td></tr>)}</tbody></table>)}
   {todo.length>0&&<ChartGrid data-m09-charts="">
    <ChartCard title={t("dosesToday")}><Ring rows={[[t("chipOverdue"),todo.filter(d=>chipOf(d)==="overdue").length],[t("chipDue"),todo.filter(d=>chipOf(d)==="due").length],[t("chipTooSoon"),todo.filter(d=>chipOf(d)==="soon").length]]} label={t("doses")} empty={t("noDue")}
     missing={[t("chipAllergy"),t("chipPharmacy")].map(label=>({label,words:notYet}))}/></ChartCard>
@@ -471,5 +504,5 @@ export function NurseMedicationRound(){
      <td data-action="">{btn(t("wqWitness"),()=>void witnessFromQueue(w),{primary:true,row:true,icon:<UserCheck aria-hidden="true"/>})}</td></tr>)}</tbody></table></div>}
   </section>}
   {toastLine}
- </div>;
+ </Dw3Page>;
 }

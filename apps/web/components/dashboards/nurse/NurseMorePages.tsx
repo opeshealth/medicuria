@@ -11,7 +11,7 @@ import {ChevronLeft,ChevronRight,Eye,type LucideIcon} from "lucide-react";
 import {call,type Result} from "../../../lib/hr/client";
 import {showTime} from "../../../lib/facility-profile";
 import {StateMessage} from "../kit/index";
-import {listClass,ofText} from "../../nursing/NursePage";
+import {listClass,ofText} from "../../nursing/NurseKit";
 import nursingTemplates from "../../../app/ui/printables/catalog-nur.json";
 import {profileFor} from "../../../app/ui/printables/print-profiles";
 import {printablePath} from "../../../lib/app-shell/public-page-routes.mjs";
@@ -60,20 +60,21 @@ export const MORE_TEXT={
 } as const;
 export type MoreWords={[K in keyof typeof MORE_TEXT.en]:string};
 
-/** Drawn .g4card: the 32px icon tile, the 20px title, a rule, then the body. */
-export function MoreCard({icon:Icon,title,id,actions,children,narrow,...rest}:{icon:LucideIcon;title:ReactNode;id:string;actions?:ReactNode;children:ReactNode;narrow?:boolean}&Record<`data-${string}`,string|boolean|undefined>){
- return <section className={narrow?more.card+" "+more.narrow:more.card} aria-labelledby={id} {...rest}>
-  <div className={more.cardHead}><span aria-hidden="true"><Icon/></span><h2 id={id}>{title}</h2>{actions?<div className={more.cardActs}>{actions}</div>:null}</div>
+/** A drawn .cx-card with its title (and the card's own actions on the right of the title). Must sit inside a drawn nurse screen (Dw3Page).
+ *  icon is kept so every call keeps compiling; the drawing's NURX card has no icon tile. */
+export function MoreCard({icon:_icon,title,id,actions,children,narrow,...rest}:{icon:LucideIcon;title:ReactNode;id:string;actions?:ReactNode;children:ReactNode;narrow?:boolean}&Record<`data-${string}`,string|boolean|undefined>){
+ return <section className={narrow?"cx-card narrow":"cx-card"} aria-labelledby={id} {...rest}>
+  {actions?<div className="cx-row between"><h2 id={id}>{title}</h2><div className="cx-row">{actions}</div></div>:<h2 id={id}>{title}</h2>}
   {children}
  </section>;
 }
 export const moreStyles=more;
 
-/** Drawn .g4tabs: buttons with an icon and their count; the chosen one is filled. */
+/** Drawn .cx-tabs: the underlined screen tabs, each with its count; the chosen one is underlined in navy. */
 export function MoreTabs<K extends string>({label,tabs,active,onChange,idPrefix}:{label:string;idPrefix:string;tabs:{key:K;label:string;icon:LucideIcon;count?:number|null}[];active:K;onChange:(k:K)=>void}){
- return <div className={more.tabs} role="tablist" aria-label={label}>
-  {tabs.map(x=>{const Icon=x.icon;return <button key={x.key} id={idPrefix+"-"+x.key} type="button" role="tab" aria-selected={active===x.key} aria-controls={idPrefix+"-panel"} className={more.tab} onClick={()=>onChange(x.key)}>
-   <Icon aria-hidden="true"/><span>{x.label}{typeof x.count==="number"?` (${x.count})`:""}</span></button>;})}
+ return <div className="cx-tabs" role="tablist" aria-label={label}>
+  {tabs.map(x=><button key={x.key} id={idPrefix+"-"+x.key} type="button" role="tab" aria-selected={active===x.key} aria-controls={idPrefix+"-panel"} onClick={()=>onChange(x.key)}>
+   {x.label}{typeof x.count==="number"?` (${x.count})`:""}</button>)}
  </div>;
 }
 
@@ -86,10 +87,10 @@ export function WorkdayShift({lang,department}:{lang:Lang;department?:string|nul
  if(!r)return <StateMessage kind="loading" message={w.shiftLoading}/>;
  if(!r.ok)return ["unauthorized","forbidden","notfound"].includes(r.kind)?<StateMessage kind="denied" message={w.shiftDenied}/>:<StateMessage kind="unavailable" message={w.shiftFailed}/>;
  const shifts=Array.isArray(r.data?.shifts)?r.data.shifts.filter(s=>typeof s.startsAt==="string"):[];
- if(!shifts.length)return <p className={more.line}>{w.noShift}</p>;
+ if(!shifts.length)return <p className="g">{w.noShift}</p>;
  const at=(iso:string)=>showTime(iso,{part:"time"});
- return <>{shifts.map((s,k)=><p key={k} className={more.big}><time dateTime={s.startsAt}>{at(s.startsAt)}</time> – {s.endsAt?<time dateTime={s.endsAt}>{at(s.endsAt)}</time>:"—"}</p>)}
-  {department?<p className={more.line}>{department}</p>:null}</>;
+ return <>{shifts.map((s,k)=><p key={k}><b><time dateTime={s.startsAt}>{at(s.startsAt)}</time> – {s.endsAt?<time dateTime={s.endsAt}>{at(s.endsAt)}</time>:"—"}</b></p>)}
+  {department?<small>{department}</small>:null}</>;
 }
 
 /** A drawn button whose work has no hospital service yet: on (owner order 14 Dec 2026); pressing it says nothing was saved. */
@@ -108,8 +109,8 @@ export function NurseDocuments({lang}:{lang:Lang}){
  const pages=Math.max(1,Math.ceil(list.length/PAGE)),now=Math.min(page,pages-1);
  const paper=(x:Template)=>{const m=profileFor(x).media;return m.startsWith("a4")?"A4":m==="a5-proof"?"A5":m==="receipt-proof"?w.receipt:w.label;};
  return <>
-  <p className={more.lead}>{w.docsLead}</p>
-  <p className={more.count}>{ofText(lang,list.length,list.length)}</p>
+  <small>{w.docsLead}</small>
+  <p className="cx-row end"><span className="cx-count">{ofText(lang,list.length,list.length)}</span></p>
   <table className={listClass}><thead><tr><th scope="col">{w.document}</th><th scope="col">{w.paper}</th><th scope="col">{w.inPlatform}</th><th scope="col">{w.action}</th></tr></thead>
    <tbody>{list.slice(now*PAGE,now*PAGE+PAGE).map(x=><tr key={x.id}>
     <td data-label={w.document}><b>{lang==="fr"?x.fr:x.en}</b><small lang={lang==="fr"?"en":"fr"}>{lang==="fr"?x.en:x.fr}</small></td>
@@ -117,7 +118,7 @@ export function NurseDocuments({lang}:{lang:Lang}){
     <td data-label={w.inPlatform}>{w.template}</td>
     <td data-label={w.action}><Link className="button-secondary" href={printablePath(x.id)}><Eye aria-hidden="true"/><span>{w.preview}</span></Link></td>
    </tr>)}</tbody></table>
-  {pages>1&&<nav className={more.pages} aria-label={w.docsTitle}>
+  {pages>1&&<nav className="cx-pages" aria-label={w.docsTitle}>
    <button type="button" className="button-secondary" disabled={now===0} onClick={()=>setPage(now-1)}><ChevronLeft aria-hidden="true"/>{w.previous}</button>
    <span>{w.page.replace("{p}",String(now+1)).replace("{n}",String(pages))}</span>
    <button type="button" className="button-secondary" disabled={now>=pages-1} onClick={()=>setPage(now+1)}>{w.next}<ChevronRight aria-hidden="true"/></button>

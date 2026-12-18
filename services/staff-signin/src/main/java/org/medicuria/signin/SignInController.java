@@ -36,6 +36,18 @@ class SignInController {
   @PostMapping("/change-pin")
   void changePin(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server.limited(server::changePin)); }
 
+  @GetMapping("/recover")
+  void recoverForm(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::recoverForm); }
+
+  @PostMapping("/recover")
+  void recoverStart(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server.limited(server::recoverStart)); }
+
+  @PostMapping("/recover/code")
+  void recoverCode(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server.limited(server::recoverCode)); }
+
+  @PostMapping("/internal/recovery-code")
+  void issueRecoveryCode(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::issueRecoveryCode); }
+
   @PostMapping("/internal/redeem")
   void redeem(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::redeem); }
 

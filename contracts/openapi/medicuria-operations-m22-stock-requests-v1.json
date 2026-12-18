@@ -1,0 +1,2912 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria operations M22 department stock requests",
+  "version": "1.0.0",
+  "description": "Department stock requests (record type DEPT_REQUEST): a department raises a request from the store catalogue, optionally its head decides first, the stock office approves or rejects, picks first-expiry-first-out against the existing M22 stock ledger, issues, and the department confirms receipt (full or short with a reason). Every write carries a commandId for exactly-once retry after a lost reply and the expectedVersion last read. Engineering contract matching apps/web/lib/stock-requests/api.ts exactly; not hospital acceptance."
+ },
+ "servers": [
+  {
+   "url": "https://operations.invalid"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": "Live issuer/audience and independently provisioned facility, shift and role grants."
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "error"
+    ],
+    "properties": {
+     "error": {
+      "type": "string",
+      "enum": [
+       "cancel_after_picking_denied",
+       "capability_denied",
+       "idempotency_collision",
+       "idempotency_key_required",
+       "insufficient_available_stock",
+       "internal_error",
+       "invalid_limit",
+       "invalid_reference",
+       "invalid_stock_request",
+       "invalid_transition",
+       "lot_expired",
+       "m22_medication_item_refused",
+       "m22_stock_class_not_allowed",
+       "mortuary_or_resource_integrity_conflict",
+       "not_found",
+       "not_unit_member",
+       "operations_unavailable",
+       "permission_denied",
+       "receipt_by_issuer_denied",
+       "self_approval_denied",
+       "short_reason_required",
+       "stale_stock_balance",
+       "stale_version",
+       "stock_not_released"
+      ]
+     }
+    }
+   },
+   "RequestStatus": {
+    "type": "string",
+    "enum": [
+     "DRAFT",
+     "HEAD_APPROVAL",
+     "SUBMITTED",
+     "APPROVED",
+     "REJECTED",
+     "PICKED",
+     "ISSUED",
+     "PART_ISSUED",
+     "RECEIVED",
+     "CANCELLED"
+    ]
+   },
+   "Priority": {
+    "type": "string",
+    "enum": [
+     "ROUTINE",
+     "URGENT",
+     "EMERGENCY"
+    ]
+   },
+   "UnitRole": {
+    "type": "string",
+    "enum": [
+     "REQUESTER",
+     "HEAD"
+    ]
+   },
+   "RequestUnit": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "unitCode",
+     "en",
+     "fr",
+     "roles"
+    ],
+    "properties": {
+     "unitCode": {
+      "type": "string",
+      "pattern": "^[A-Z0-9_]{2,32}$"
+     },
+     "en": {
+      "type": "string"
+     },
+     "fr": {
+      "type": "string"
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/UnitRole"
+      }
+     }
+    }
+   },
+   "UnitMember": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "actorId",
+     "role"
+    ],
+    "properties": {
+     "actorId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "role": {
+      "$ref": "#/components/schemas/UnitRole"
+     },
+     "addedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "addedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "CatalogueEntry": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "stockItemId",
+     "sku",
+     "title",
+     "unit",
+     "stockClass",
+     "available"
+    ],
+    "properties": {
+     "stockItemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "sku": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "unit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stockClass": {
+      "type": "string"
+     },
+     "available": {
+      "type": "integer",
+      "format": "int64"
+     }
+    }
+   },
+   "StockRequestSummary": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "requestNo",
+     "unitCode",
+     "status",
+     "priority",
+     "neededBy",
+     "requestedBy",
+     "requestedByName",
+     "createdAt",
+     "submittedAt",
+     "lineCount",
+     "backOrderQuantity",
+     "version"
+    ],
+    "properties": {
+     "requestNo": {
+      "type": "string",
+      "pattern": "^REQ-[0-9]{4,9}$"
+     },
+     "unitCode": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RequestStatus"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "neededBy": {
+      "type": "string",
+      "format": "date"
+     },
+     "requestedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "requestedByName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "submittedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "lineCount": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "backOrderQuantity": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "version": {
+      "type": "integer",
+      "format": "int64"
+     }
+    }
+   },
+   "StockRequestLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lineNo",
+     "stockItemId",
+     "sku",
+     "title",
+     "unit",
+     "quantityRequested",
+     "quantityApproved",
+     "quantityPicked",
+     "quantityIssued",
+     "quantityReceived",
+     "approvalNote",
+     "available"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "stockItemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "sku": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "unit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "quantityRequested": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "quantityApproved": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64"
+     },
+     "quantityPicked": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "quantityIssued": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "quantityReceived": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "approvalNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "available": {
+      "description": "Stock office callers only; null for department callers.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64"
+     }
+    }
+   },
+   "StockRequestPick": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "pickId",
+     "lineNo",
+     "lot",
+     "bin",
+     "expiryDate",
+     "quantity",
+     "state",
+     "issueRef",
+     "pickedBy",
+     "pickedAt"
+    ],
+    "properties": {
+     "pickId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "lot": {
+      "type": "string"
+     },
+     "bin": {
+      "type": "string"
+     },
+     "expiryDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "quantity": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "PICKED",
+       "ISSUED",
+       "UNDONE"
+      ]
+     },
+     "issueRef": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pickedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "pickedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "StockRequestEvent": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "at",
+     "actorId",
+     "actorName",
+     "action",
+     "fromStatus",
+     "toStatus",
+     "note"
+    ],
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "actorId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "actorName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "action": {
+      "type": "string"
+     },
+     "fromStatus": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "DRAFT",
+       "HEAD_APPROVAL",
+       "SUBMITTED",
+       "APPROVED",
+       "REJECTED",
+       "PICKED",
+       "ISSUED",
+       "PART_ISSUED",
+       "RECEIVED",
+       "CANCELLED",
+       null
+      ]
+     },
+     "toStatus": {
+      "$ref": "#/components/schemas/RequestStatus"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "StockRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "requestId",
+     "requestNo",
+     "unitCode",
+     "status",
+     "priority",
+     "neededBy",
+     "reason",
+     "approvalRequired",
+     "headApprovalRequired",
+     "receiptByOtherRequired",
+     "requestedBy",
+     "createdAt",
+     "submittedAt",
+     "headApprovedBy",
+     "headApprovedAt",
+     "approvedBy",
+     "approvedAt",
+     "approvalNote",
+     "rejectedBy",
+     "rejectedAt",
+     "rejectionReason",
+     "pickedBy",
+     "pickedAt",
+     "issueRef",
+     "issuedBy",
+     "issuedAt",
+     "carriedBy",
+     "receivedBy",
+     "receivedAt",
+     "shortReason",
+     "cancelledBy",
+     "cancelledAt",
+     "cancelReason",
+     "lines",
+     "picks",
+     "history",
+     "version"
+    ],
+    "properties": {
+     "requestId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "requestNo": {
+      "type": "string",
+      "pattern": "^REQ-[0-9]{4,9}$"
+     },
+     "unitCode": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RequestStatus"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "neededBy": {
+      "type": "string",
+      "format": "date"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "approvalRequired": {
+      "type": "boolean"
+     },
+     "headApprovalRequired": {
+      "type": "boolean"
+     },
+     "receiptByOtherRequired": {
+      "type": "boolean"
+     },
+     "requestedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "submittedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "headApprovedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "headApprovedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "approvedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "approvedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "approvalNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rejectedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "rejectedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "rejectionReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pickedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "pickedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "issueRef": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "issuedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "issuedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "carriedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "receivedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "receivedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "shortReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "cancelledBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "cancelledAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "cancelReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StockRequestLine"
+      }
+     },
+     "picks": {
+      "description": "Empty for department callers.",
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StockRequestPick"
+      }
+     },
+     "history": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StockRequestEvent"
+      }
+     },
+     "version": {
+      "type": "integer",
+      "format": "int64"
+     }
+    }
+   },
+   "PickInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lineNo",
+     "lot",
+     "bin",
+     "quantity"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "lot": {
+      "type": "string"
+     },
+     "bin": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "expiryDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "RequestLineInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "stockItemId",
+     "quantity"
+    ],
+    "properties": {
+     "stockItemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "quantity": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     }
+    }
+   },
+   "CreateRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "unitCode",
+     "neededBy",
+     "priority",
+     "reason",
+     "lines",
+     "submit",
+     "commandId"
+    ],
+    "properties": {
+     "unitCode": {
+      "type": "string",
+      "pattern": "^[A-Z0-9_]{2,32}$"
+     },
+     "neededBy": {
+      "type": "string",
+      "format": "date"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/RequestLineInput"
+      }
+     },
+     "submit": {
+      "type": "boolean"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SaveDraft": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "neededBy",
+     "priority",
+     "reason",
+     "lines",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "neededBy": {
+      "type": "string",
+      "format": "date"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/RequestLineInput"
+      }
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "VersionedCommand": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "CancelRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "ReceiptLineInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lineNo",
+     "quantityReceived"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "quantityReceived": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     }
+    }
+   },
+   "ConfirmReceipt": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lines",
+     "shortReason",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/components/schemas/ReceiptLineInput"
+      }
+     },
+     "shortReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "HeadDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "decision",
+     "reason",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ]
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "ApproveLineInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lineNo",
+     "approvedQuantity",
+     "note"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "approvedQuantity": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     }
+    }
+   },
+   "ApproveRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lines",
+     "note",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/components/schemas/ApproveLineInput"
+      }
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "RejectRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "PickLineInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lineNo",
+     "lot",
+     "bin",
+     "quantity"
+    ],
+    "properties": {
+     "lineNo": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "lot": {
+      "type": "string"
+     },
+     "bin": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     }
+    }
+   },
+   "PickRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "picks",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "picks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/components/schemas/PickLineInput"
+      }
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "IssueRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "carriedBy",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "carriedBy": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "MemberInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "actorId",
+     "role",
+     "commandId"
+    ],
+    "properties": {
+     "actorId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "role": {
+      "$ref": "#/components/schemas/UnitRole"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/operations/M22/stores/request-units": {
+   "get": {
+    "operationId": "StockRequestApi_get_request_units",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request (units the actor is a member of, with the actor's roles)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RequestUnit"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/request-units/{unitCode}/members": {
+   "get": {
+    "operationId": "StockRequestApi_get_request_units_unitCode_members",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:read|m22:approve|m22:reserve|m22:issue|m22:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/UnitMember"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "StockRequestApi_post_request_units_unitCode_members",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/UnitMember"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/request-catalogue": {
+   "get": {
+    "operationId": "StockRequestApi_get_request_catalogue",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CatalogueEntry"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests": {
+   "get": {
+    "operationId": "StockRequestApi_get_requests",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "scope=mine: m22:request + unit membership; scope=queue: m22:read|m22:approve|m22:reserve|m22:issue|m22:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "mine",
+        "queue"
+       ]
+      }
+     },
+     {
+      "name": "unit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/RequestStatus"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StockRequestSummary"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "StockRequestApi_post_requests",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership (REQUESTER or HEAD)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}": {
+   "get": {
+    "operationId": "StockRequestApi_get_requests_requestNo",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership, or stock-office capability (m22:read|m22:approve|m22:reserve|m22:issue|m22:configure)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/pick-suggestion": {
+   "get": {
+    "operationId": "StockRequestApi_get_requests_requestNo_pick_suggestion",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:reserve",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PickInput"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/draft": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_draft",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaveDraft"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/submit": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_submit",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VersionedCommand"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/cancel": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_cancel",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/receipt": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_receipt",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + unit membership (and not the issuer when the stamped receiptByOtherRequired setting is on)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmReceipt"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/head-decision": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_head_decision",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request + HEAD role in the request's unit",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HeadDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/approve": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_approve",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:approve (never the requester)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApproveRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/reject": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_reject",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:approve (never the requester)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/pick": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_pick",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:reserve",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PickRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/undo-pick": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_undo_pick",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:reserve",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VersionedCommand"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/requests/{requestNo}/issue": {
+   "post": {
+    "operationId": "StockRequestApi_post_requests_requestNo_issue",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:issue",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "requestNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^REQ-[0-9]{4,9}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IssueRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockRequest"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

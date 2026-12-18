@@ -14,7 +14,10 @@ import {SOURCES,resultsToReview,parseQueue,type QueueTicket,type Result} from ".
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {facilityToday,showTime} from "../../../../lib/facility-profile";
 import {useJsonRead} from "../DrawnMore";
-import {Btn,Card,Head,Page,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
+import {Btn,Card,Head,Page,PatientWho,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 
 type Shift={startsAt:string;endsAt:string|null};
 function parseWorkday(body:unknown):Shift[]|null{
@@ -23,6 +26,12 @@ function parseWorkday(body:unknown):Shift[]|null{
  return shifts.filter((s):s is Record<string,unknown>=>!!s&&typeof s==="object"&&typeof (s as Record<string,unknown>).startsAt==="string").map(s=>({startsAt:String(s.startsAt),endsAt:typeof s.endsAt==="string"?s.endsAt:null}));
 }
 const listOf=(key:string)=>(body:unknown)=>{const v=body&&typeof body==="object"?(body as Record<string,unknown>)[key]:null;return Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]:null;};
+const UUIDX=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type ApptDay={id:string;patientId:string|null;status:string;startsAt:string};
+function parseAppts(body:unknown):ApptDay[]|null{const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
+ if(!items)return null;
+ return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&typeof (r as Record<string,unknown>).appointmentId==="string"&&typeof (r as Record<string,unknown>).startsAt==="string")
+  .map(r=>({id:String(r.appointmentId),patientId:typeof r.patientRef==="string"&&UUIDX.test(r.patientRef)?r.patientRef.toLowerCase():null,status:String(r.status??"").toUpperCase(),startsAt:String(r.startsAt)}));}
 const parseTasks=listOf("tasks"),parseHandovers=listOf("handovers");
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
 const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults");
@@ -32,10 +41,12 @@ const WEEKDAY={en:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","
 const TEXT={
  en:{back:"Back",title:"My workday",line:"Your day in one place",duty:"On duty",open:"Still open",openLine:"{t} tasks · {r} results · {h} handover",today:"Today",leave:"Ask for leave or a swap",
   soFar:"My day so far",seen:"Seen",waiting:"Still waiting",patients:"patients",notOnDuty:"No published shift today.",what:"your shifts",
-  noPlan:"Not connected yet: the plan of your day (ward round, clinic, breaks) has no read.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Not connected yet: the patients you saw today are not counted by any read."},
+  noPlan:"Not connected yet: the plan of your day (ward round, clinic, breaks) has no read.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Not connected yet: the patients you saw today are not counted by any read.",
+  timelineNote:"Your day from today's reads: published shifts, today's appointments and tasks due today.",openAction:"Open",taskWord:"Task",apptWord:"Appointment",shiftWord:"Shift"},
  fr:{back:"Retour",title:"Ma journée",line:"Votre journée en un seul endroit",duty:"De garde",open:"Encore ouvert",openLine:"{t} tâches · {r} résultats · {h} transmission",today:"Aujourd’hui",leave:"Demander un congé ou un échange",
   soFar:"Ma journée jusqu’ici",seen:"Vus",waiting:"Encore en attente",patients:"patients",notOnDuty:"Aucune garde publiée aujourd’hui.",what:"vos gardes",
-  noPlan:"Pas encore relié : le plan de votre journée (tournée, consultation, pauses) n’a pas de lecture.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Pas encore relié : aucun relevé ne compte les patients vus aujourd’hui."},
+  noPlan:"Pas encore relié : le plan de votre journée (tournée, consultation, pauses) n’a pas de lecture.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Pas encore relié : aucun relevé ne compte les patients vus aujourd’hui.",
+  timelineNote:"Votre journée d’après les lectures du jour : gardes publiées, rendez-vous du jour et tâches dues aujourd’hui.",openAction:"Ouvrir",taskWord:"Tâche",apptWord:"Rendez-vous",shiftWord:"Garde"},
 } as const;
 
 export function DoctorWorkday({lang:asked}:{lang?:Lang}){
@@ -48,6 +59,10 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const handovers=useJsonRead("/api/nursing/proxy/my-handovers",parseHandovers);
  const crit=useJsonRead<Result[]>(LAB_CRITICAL.url(now),pCrit),lab=useJsonRead<Result[]>(LAB_RESULTS.url(now),pLab),img=useJsonRead<Result[]>(IMAGING.url(now),pImg);
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
+ const apptUrl=useMemo(()=>{const from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(from.toISOString())+"&to="+encodeURIComponent(to.toISOString())+"&limit=100";},[now]);
+ const appts=useJsonRead<ApptDay[]>(apptUrl,parseAppts);
+ const apptWho=usePatientIdentities((appts.data??[]).map(a=>a.patientId).filter((x):x is string=>!!x));
  const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
  const resultsKnown=[crit.phase,lab.phase,img.phase].some(p=>p==="ready");
  const openTasks=(tasks.data??[]).filter(x=>!["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"].includes(String(x.status??"").toUpperCase()));
@@ -68,7 +83,21 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
    </Card>
   </div>
   <div className={cx.gap10}/>
-  <Card icon={CalendarDays} title={t.today} id="wd-today"><p className={cx.empty}>{t.noPlan}</p></Card>
+  <Card icon={CalendarDays} title={t.today} id="wd-today">
+   <p className={cx.why}>{t.timelineNote}</p>
+   {(()=>{const dueToday=openTasks.filter(x=>typeof x.dueAt==="string"&&String(x.dueAt).slice(0,10)===day);
+    const rows=[
+     ...(shift.data??[]).map(x=>({at:x.startsAt,label:t.shiftWord+" "+showTime(x.startsAt,{part:"time"})+(x.endsAt?" – "+showTime(x.endsAt,{part:"time"}):""),href:null as string|null,patient:null as string|null})),
+     ...(appts.data??[]).filter(a=>a.status!=="CANCELLED").map(a=>({at:a.startsAt,label:t.apptWord,href:null as string|null,patient:a.patientId})),
+     ...dueToday.map(x=>({at:String(x.dueAt),label:t.taskWord+": "+String(x.description??x.categoryDisplay??""),href:screenPath("M10-S03"),patient:typeof x.patientId==="string"&&UUIDX.test(String(x.patientId))?String(x.patientId).toLowerCase():null})),
+    ].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+    const anyReady=shift.phase==="ready"||appts.phase==="ready"||tasks.phase==="ready";
+    if(!anyReady)return <Unread phase={shift.phase} lang={lang} what={t.what}/>;
+    return rows.length===0?<p className={cx.empty}>{t.noPlan}</p>:<ol className={cx.lines}>{rows.map((r,i)=><li key={i} className={cx.line}>
+     <b>{showTime(r.at,{part:"time"})}</b><span>{r.patient?<PatientWho who={apptWho[r.patient]} lang={lang}/>:r.label}</span>
+     {r.href?<Btn primary icon={ListChecks} href={r.href}>{t.openAction}</Btn>:r.patient&&<span data-row-actions=""><PatientTaskLink screen="M01-S03" patient={r.patient} className={cx.sm+" "+cx.p}>{t.openAction}</PatientTaskLink></span>}
+    </li>)}</ol>;})()}
+  </Card>
   <div className={cx.acts}><Btn icon={Plane} why={t.noLeave}>{t.leave}</Btn></div>
   <div className={cx.gap10}/>
   <Card icon={Users} title={t.soFar} id="wd-sofar">

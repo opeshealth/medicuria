@@ -30,7 +30,8 @@ import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
-import {DrawnHead,drawnStyles} from "./NursePage";
+import {DrawnHead,kit} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -152,7 +153,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const opt=(id:keyof Form,label:string,Icon:typeof Activity,options:readonly (readonly [string,string])[])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"nv-"+id} value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
- return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="" data-patient-id={patientId}>
+ return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="" data-patient-id={patientId}>
   <DrawnHead icon={HeartPulse} title={t.title} sub={[name,where].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-vitals-banner="">
    <b className={s.who}>{name}</b>
@@ -182,7 +183,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    </div>
   </form>
   <p className={s.toast} role="status" aria-live="polite" data-nurse-vitals-toast="">{toast}</p>
- </div>;
+ </Dw3Page>;
 }
 
 /** M06-S01 for a nurse: the patient handed over from a list (shared patient context); without one, the Vital signs list says what to do. */
@@ -194,11 +195,11 @@ export function NurseVitalsRecordRoute(){
  // Client navigation keeps the saved message (takeVitalsFlash) for the list page's toast.
  const back=()=>{router.push("/workforce/nurse?view=vitals");};
  if(who===undefined)return null;
- if(who===null)return <div className={drawnStyles.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="none">
+ if(who===null)return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="none">
   <DrawnHead icon={HeartPulse} title={t.title}/>
   <section className={s.card}><p className={s.g} role="status">{t.noPatient}</p>
    <div className={s.end}><a className={"button-primary "+s.btn} href="/workforce/nurse?view=vitals"><ArrowLeft aria-hidden="true"/>{lang==="fr"?"Signes vitaux":"Vital signs"}</a></div></section>
- </div>;
+ </Dw3Page>;
  return <NurseVitalsRecord patientId={who.patient} encounterId={who.encounter} onClose={back}/>;
 }
 export default NurseVitalsRecord;

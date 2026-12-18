@@ -1,0 +1,161 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria doctor death confirmations (clinical-core, M04)",
+  "version": "1.0.0",
+  "description": "Engineering contract for org.medicuria.facility.DeathConfirmationHttpHandler (services/clinical-core). The drawn doctor death record (2-doctor.html): ticks for identity/examination/no signs of life, direct/due-to/underlying causes, manner, family told and next steps, and the named witness. Signing records the confirmation and frees the encounter's bed in the same transaction; the ADT DECEASED outcome (maker-checker) remains the administrative closure. No witness PIN is taken or stored. Tenant, facility and actor come only from the verified bearer. Capability: encounter.discharge.authorize."
+ },
+ "paths": {
+  "/api/v1/clinical/death-confirmations": {
+   "post": {
+    "operationId": "confirmDeath",
+    "summary": "Record a signed death confirmation (append-only, idempotent by commandId; frees the encounter bed in the same transaction). Needs encounter.discharge.authorize.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "DeathConfirmationHttpHandler",
+    "x-required-permission": "encounter.discharge.authorize",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeathConfirmationRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId with the same content (replay=true)"
+     },
+     "201": {
+      "description": "Recorded: {confirmationId, encounterId, status, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or refused scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing encounter.discharge.authorize"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "409": {
+      "description": "command_id_reused, encounter_closed, patient_merged, encounter_unverified or encounter_patient_mismatch"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     },
+     "422": {
+      "description": "invalid_death_confirmation (a tick missing, unknown manner, or a required text empty/too long)"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  },
+  "schemas": {
+   "DeathConfirmationRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId",
+     "patientId",
+     "encounterId",
+     "identityConfirmed",
+     "examined",
+     "noSignsOfLife",
+     "causeDirect",
+     "manner",
+     "witnessName"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Idempotency key: a retry with the same commandId and the same content replays the same confirmation; different content is refused (409 command_id_reused)"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "identityConfirmed": {
+      "type": "boolean",
+      "description": "Identity confirmed against the wristband/record; must be true"
+     },
+     "examined": {
+      "type": "boolean",
+      "description": "Patient examined by the confirmer; must be true"
+     },
+     "noSignsOfLife": {
+      "type": "boolean",
+      "description": "No signs of life; must be true"
+     },
+     "causeDirect": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "causeDueTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "causeUnderlying": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "manner": {
+      "type": "string",
+      "enum": [
+       "NATURAL",
+       "ACCIDENT",
+       "VIOLENCE",
+       "UNKNOWN"
+      ]
+     },
+     "familyTold": {
+      "type": "boolean",
+      "default": false
+     },
+     "familyNextSteps": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     },
+     "witnessName": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "Name of the witness present at signing; no PIN is taken or stored"
+     }
+    }
+   }
+  }
+ }
+}

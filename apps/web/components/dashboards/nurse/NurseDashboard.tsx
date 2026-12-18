@@ -12,7 +12,11 @@ import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {handOffActivePatient} from "../../../lib/patient-context/active-patient";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {handOff as handOffDose} from "../../../lib/dose-administration/task-context";
-import {csrfHeader} from "../../../lib/clinical-bff";
+import {bff,csrfHeader} from "../../../lib/clinical-bff";
+import {nursingCall} from "../../../lib/nursing/client";
+import {medicationCall} from "../../../lib/medication/client";
+import {listIncidents} from "../../../lib/nursing/incidents";
+import {useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -26,7 +30,8 @@ import {
 } from "../../../lib/dashboards/nurse.mjs";
 import styles from "./nurse.module.css";
 import {Bars,Cols,Ring,type ChartRow} from "./NurseCharts";
-import {ChartCard,ChartGrid,DrawnHead,ListTools,headAction,listClass,matches} from "../../nursing/NursePage";
+import {ChartCard,ChartGrid,DrawnHead,ListTools,headAction,listClass,matches} from "../../nursing/NurseKit";
+import {Dw3Page} from "../../nursing/Dw3Page";
 import {HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
@@ -50,7 +55,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 // <total-nurse-3> begin: the nurse's drawn Record vital signs form, Doctor's orders and Samples (3-nurse.html, 13 Dec 2026)
 import {NurseVitalsRecord,takeVitalsFlash} from "../../nursing/NurseVitalsRecord";
-import {NurseDoctorOrders} from "../../nursing/NurseDoctorOrders";
+import {DOCTOR_POSITION,NurseDoctorOrders} from "../../nursing/NurseDoctorOrders";
 import {NurseSamples} from "../../nursing/NurseSamples";
 import tri from "../../nursing/nurse-triage.module.css";
 // <total-nurse-3> end
@@ -138,9 +143,10 @@ type KpiProps={key:string;label:string;Icon:typeof Pill;tone?:"warn"|"urg"|"ok";
 /** One drawn count tile (.cx-kpi): round icon, label, figure; the whole tile opens its list. A refused, failed or not-yet-connected list says so
  *  in place of the figure, at the tile's drawn size. */
 function Kpi({label,Icon,tone,value,href,state,pending}:KpiProps){
- const body=<><span className={styles.kpiIco}><Icon aria-hidden="true"/></span>
-  <span className={styles.kpiText}><small>{label}</small>{pending?<><b className={styles.kpiDash} aria-hidden="true">—</b><span className={styles.srOnly}>{pending}</span></>:state?<span className={styles.kpiNa} data-kind={state.kind} role="status" title={state.message}>{state.kind==="unavailable"&&/^(Not available yet|Pas encore disponible)/.test(state.message)?state.message.split(/\s*:\s/)[0]:state.message}</span>:<b>{value}</b>}</span></>;
- return <li>{href&&!state&&!pending?<Link className={styles.kpi} data-tone={tone} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<div className={styles.kpi} data-tone={tone} title={pending}>{body}</div>}</li>;
+ const body=<><span aria-hidden="true"><Icon/></span>
+  <div><small>{label}</small>{pending?<><b aria-hidden="true">—</b><span className="visually-hidden">{pending}</span></>:state?<small className={styles.kpiNa} data-kind={state.kind} role="status" title={state.message}>{state.kind==="unavailable"&&/^(Not available yet|Pas encore disponible)/.test(state.message)?state.message.split(/\s*:\s/)[0]:state.message}</small>:<b>{value}</b>}</div></>;
+ const cls=tone?"cx-kpi "+tone:"cx-kpi";
+ return <li>{href&&!state&&!pending?<Link className={cls} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<div className={cls} title={pending}>{body}</div>}</li>;
 }
 const QUEUE_ROWS=8,MED_ROWS=2;
 type Staffing={phase:Phase;on?:(Shift&{department:string})[];later?:(Shift&{department:string})[];all?:(Shift&{department:string})[]};
@@ -349,6 +355,35 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const [recording,setRecording]=useState<{patientId:string;encounterId:string;where:string}|null>(null);
  const [recordPatient,setRecordPatient]=useState<{patientId:string;encounterId:string}|null>(null);
  const [incReload,setIncReload]=useState(0);
+ // Home tile counts from the same reads their pages use: Doctor's orders due (doctor-given tasks in
+ // my-tasks plus authorised medicine orders, as NurseDoctorOrders counts them) and samples to collect
+ // (laboratory orders ACCEPTED or RECOLLECT_REQUIRED, as NurseSamples lists them). A failed read keeps
+ // its tile saying so; nothing here counts a list that was not read.
+ const [dueCounts,setDueCounts]=useState<{orders:number|null;ordersFailed:boolean;samples:number|null;samplesFailed:boolean}>({orders:null,ordersFailed:false,samples:null,samplesFailed:false});
+ const handoverSheet=useNurseSheet(lang);
+ useEffect(()=>{let live=true;void (async()=>{
+  const doctor=(ref:unknown)=>{const e=typeof ref==="string"?directory.find(ref):null;return !!e&&DOCTOR_POSITION.test(e.role);};
+  const [tasksRes,medsRes,samplesRes]=await Promise.all([
+   nursingCall("GET","my-tasks",undefined,"limit=100"),
+   medicationCall<{items?:unknown[]}>("GET","worklist"),
+   bff<{orders?:unknown}>("lab","GET","orders"),
+  ]);
+  if(!live)return;
+  const taskRows=tasksRes.ok&&Array.isArray(tasksRes.data.tasks)?tasksRes.data.tasks.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  const medRows=medsRes.ok&&Array.isArray(medsRes.data.items)?medsRes.data.items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  const ordersOk=tasksRes.ok&&medsRes.ok&&directory.phase==="ready";
+  const orders=taskRows.filter(x=>x.status==="ASSIGNED"&&doctor(x.assignedBy)).length+medRows.filter(x=>x.status==="AUTHORIZED").length;
+  const sampleRows=samplesRes.ok&&Array.isArray(samplesRes.data.orders)?samplesRes.data.orders.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"):[];
+  setDueCounts({orders:ordersOk?orders:null,ordersFailed:!ordersOk&&directory.phase!=="loading",samples:samplesRes.ok?sampleRows.filter(x=>["ACCEPTED","RECOLLECT_REQUIRED"].includes(String(x.status??""))).length:null,samplesFailed:!samplesRes.ok});
+ })();return()=>{live=false;};},[directory.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+ // Incidents home tiles (Open / Reported by me / With harm) from the incidents lists themselves.
+ const [incCounts,setIncCounts]=useState<{open:number|null;mine:number|null;harm:number|null;failed:boolean}>({open:null,mine:null,harm:null,failed:false});
+ useEffect(()=>{if(page!=="incidents")return;let live=true;void (async()=>{
+  const [open,mine]=await Promise.all([listIncidents("open"),listIncidents("mine")]);
+  if(!live)return;
+  if(open.failed||mine.failed){setIncCounts({open:null,mine:null,harm:null,failed:true});return;}
+  setIncCounts({open:open.rows?.length??0,mine:mine.rows?.length??0,harm:(open.rows??[]).filter(r=>r.severity!=="NO_HARM").length,failed:false});
+ })();return()=>{live=false;};},[page,incReload]);
  const [vitalsToast,setVitalsToast]=useState("");
  useEffect(()=>{const m=takeVitalsFlash();if(m)setVitalsToast(m);},[]);
  useEffect(()=>{if(!vitalsToast)return;const h=setTimeout(()=>setVitalsToast(""),6000);return()=>clearTimeout(h);},[vitalsToast]);
@@ -621,8 +656,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {key:"triage",label:h.toTriage,Icon:Users,tone:"warn",value:waitingTriage.length,href:screenRoute("M03-S01"),state:stateFor(triageRead)},
   {key:"meds",label:h.medsDue,Icon:Pill,tone:"warn",value:loaded.doses?.total??doses.length,href:screenRoute(SCREENS.doses),state:stateFor(loaded.doses)},
   {key:"vitals",label:h.vitalsDue,Icon:HeartPulse,value:overdueRoundsCount,href:screenRoute(SCREENS.capture),state:vitalsState},
-  {key:"orders",label:h.ordersDue,Icon:ClipboardList,pending:h.ordersNotYet},
-  {key:"samples",label:h.samplesTitle,Icon:TestTube,pending:h.samplesNotYet},
+  {key:"orders",label:h.ordersDue,Icon:ClipboardList,value:dueCounts.orders??undefined,href:dueCounts.orders!==null?"/workforce/nurse?view=orders":undefined,state:dueCounts.ordersFailed?{kind:"unavailable",message:t.unavailable}:undefined,pending:dueCounts.orders===null&&!dueCounts.ordersFailed?h.ordersNotYet:undefined},
+  {key:"samples",label:h.samplesTitle,Icon:TestTube,value:dueCounts.samples??undefined,href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined,state:dueCounts.samplesFailed?{kind:"unavailable",message:t.unavailable}:undefined,pending:dueCounts.samples===null&&!dueCounts.samplesFailed?h.samplesNotYet:undefined},
   {key:"inpatients",label:h.inpatients,Icon:BedDouble,value:inpatients,href:screenRoute(SCREENS.board),state:stateFor(loaded.occupancy)},
  ];
  const today=useMemo(()=>{
@@ -635,21 +670,21 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[lang,profile?.timeZone,home.asOf]);
  const job=me?.role?.trim()?(lang==="fr"?frenchRoleTitle(me.role.trim())??me.role.trim():me.role.trim()):t.title;
- const welcome=<div className={styles.greet} data-nurse-welcome>
+ const welcome=<div className="cx-greet" data-nurse-welcome>
   <span>{h.welcome}</span>
   <b>{me?.displayName?.trim()||state.user||"—"}</b>
-  <span className={styles.greetLine} suppressHydrationWarning>{[job,me?.department?.trim()].filter(Boolean).join(" | ")} · {today.long}</span>
+  <span className="m" suppressHydrationWarning>{[job,me?.department?.trim()].filter(Boolean).join(" | ")} · {today.long}</span>
  </div>;
  const next=waitingTriage[0];
  // "Resume": a triage already called or under way (oldest first), opened where it was left. With none, the button stays, disabled, and says why.
  const resume=rows<TriageWaiting>("triageQueue").filter(q=>["CALLED","ASSESSING"].includes(q.stage)).sort((a,b)=>(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity))[0];
- const bigActions=<nav aria-label={h.pageActions} data-home-actions className={styles.three}>
-  {next&&on("M03")?<PatientTaskLink screen="M03-S03" patient={next.patientId} triageCase={next.caseId} className={`button-primary ${styles.threeBtn}`}><Play aria-hidden="true"/><span>{h.triageNext}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className={`button-primary ${styles.threeBtn}`} onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
-  {on("M01")?<Link className={`button-secondary ${styles.threeBtn}`} href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
-   :<button type="button" className={`button-secondary ${styles.threeBtn}`} disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
-  {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className={`button-secondary ${styles.threeBtn}`} title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
-   :/* >>> enable-nurse-2 */<button type="button" className={`button-secondary ${styles.threeBtn}`} onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
+ const bigActions=<nav aria-label={h.pageActions} data-home-actions className="cx-three">
+  {next&&on("M03")?<PatientTaskLink screen="M03-S03" patient={next.patientId} triageCase={next.caseId} className="button-primary"><Play aria-hidden="true"/><span>{h.triageNext}</span></PatientTaskLink>
+   :/* >>> enable-nurse-2 */<button type="button" className="button-primary" onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
+  {on("M01")?<Link className="button-secondary" href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
+   :<button type="button" className="button-secondary" disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
+  {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className="button-secondary" title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
+   :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
   {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
  </nav>;
  // The alert bar: what is waiting or could not be loaded. A zero is one quiet bar of the same size, not a row of tiles.
@@ -664,28 +699,28 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const reasonOf=(pid:string)=>worseAlerts.find(a=>a.patientId===pid)?.reason?.trim()||h.criticalReading;
  const worseWords=<><b>{(worsePatients.length===1?h.worseOne:h.worseMany).replace("{n}",String(worsePatients.length))}.</b> {worsePatients.map(p=><span key={p}><b>{nameOnly(p)}</b> <span>{reasonOf(p)}</span> · </span>)}<span>{h.tellDoctor}</span></>;
  const urgentStrip=(
-  <section className={styles.alertZone} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
-   <h2 id="nurse-urgent" className={styles.srOnly}>{t.urgent}</h2>
-   {view.allLocked?<p className={styles.note} role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
+  <section aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
+   <h2 id="nurse-urgent" className="visually-hidden">{t.urgent}</h2>
+   {view.allLocked?<p className="cx-note" role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
    :attention.length?(top?(top.key==="observations"&&worst
      ?<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={worseWords} href={screenRoute(top.screen)} actionLabel={h.seeReadings}/></CriticalAlerts>
      :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{(top.more?t.more:"")+top.count+" "+lower(t["u_"+top.key])}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
-    :<p className={styles.calmBar} role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
+    :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
-   :<p className={styles.calmBar} role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
+   :<p className="cx-note ok" role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
   </section>
  );
  // "Try again" only where a new read can help: a failed read or an expired sign-in, never a refusal or a switched-off module.
  const canRetry=(x:StateProps)=>x.kind==="unavailable"&&x.message!==t.off||x.kind==="login";
  // Drawn "Work queue": most urgent first. Patients getting worse (Tell doctor), then arrivals waiting for triage (Triage),
  // as drawn. Overdue doses are on the side tiles, the count tile and the medication round. Eight rows are shown, as drawn.
- const who=(pid:string,sub?:string)=>{const n=nameOnly(pid);return <div className={styles.who}><span className={styles.av} aria-hidden="true">{initials(n)}</span><span><b>{n}</b><small>{sub??[patientRef(pid),placeOf(pid)].filter(Boolean).join(" · ")}</small></span></div>;};
- const queue:{key:string;patient:string;why:ReactNode;since:ReactNode;action:ReactNode}[]=[
-  ...worsePatients.map(p=>({key:"w"+p,patient:p,why:reasonOf(p),since:<span className={styles.pill} data-tone="urg"><TriangleAlert aria-hidden="true"/>{h.urgent}</span>,
+ const who=(pid:string,sub?:string)=>{const n=nameOnly(pid);return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(n)}</span><span><b>{n}</b><small>{sub??[patientRef(pid),placeOf(pid)].filter(Boolean).join(" · ")}</small></span></div>;};
+ const queue:{key:string;patient:string;why:ReactNode;since:ReactNode;action:ReactNode;urgent?:boolean}[]=[
+  ...worsePatients.map(p=>({key:"w"+p,patient:p,urgent:true,why:reasonOf(p),since:<span className="pill urg"><TriangleAlert aria-hidden="true"/>{h.urgent}</span>,
    action:<NurseTellDoctor patientId={p}/>})),
-  ...waitingTriage.map(q=>{const m=minutesFrom(q.arrivedAt);return {key:"t"+q.caseId,patient:q.patientId,
-   why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}</span>:<span className={styles.whyNone}>{h.waitingTriage}</span>,
-   since:<span className={styles.since}>{m===null?"—":waitText(-m,lang)}</span>,
+  ...waitingTriage.map(q=>{const m=minutesFrom(q.arrivedAt);return {key:"t"+q.caseId,patient:q.patientId,urgent:!!q.emergency,
+   why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}</span>:<span className="g">{h.waitingTriage}</span>,
+   since:<span>{m===null?"—":waitText(-m,lang)}</span>,
    action:<PatientTaskLink screen="M03-S03" patient={q.patientId} triageCase={q.caseId} className="button-primary"><span>{h.triage}</span></PatientTaskLink>};}),
  ];
  const queueParts=[triageRead,loaded.observations];
@@ -694,15 +729,15 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const handoverState=!loaded.handovers||!hasRows(loaded.handovers)?stateOf(loaded.handovers?.phase,t):null;
  const myOpen=hasRows(loaded.myTasks)?rows<Task>("myTasks").length:null;
  const sideTile=(p:{id?:string;data?:string;Icon:typeof Pill;title:ReactNode;sub:ReactNode;tone?:string;href?:string;go?:ReactNode;kind?:string})=>{
-  const body=<><span className={styles.tileIco}><p.Icon aria-hidden="true"/></span><span className={styles.tileText}><b>{p.title}</b><small data-kind={p.kind}>{p.sub}</small></span>{(p.href||p.go)&&<ChevronRight className={styles.tileGo} aria-hidden="true"/>}</>;
-  return <li id={p.id} {...(p.data?{[p.data]:"true"}:{})}>{p.go??(p.href?<Link className={styles.tile} data-tone={p.tone} href={p.href} onClick={e=>workspaceNavigationIntent(e,p.href as string)}>{body}</Link>:<div className={styles.tile} data-tone={p.tone}>{body}</div>)}</li>;
+  const body=<><span aria-hidden="true"><p.Icon/></span><div><b>{p.title}</b><small data-kind={p.kind}>{p.sub}</small></div>{(p.href||p.go)&&<ChevronRight aria-hidden="true"/>}</>;
+  return <li id={p.id} {...(p.data?{[p.data]:"true"}:{})}>{p.go??(p.href?<Link className={p.tone?"cx-tile "+p.tone:"cx-tile"} href={p.href} onClick={e=>workspaceNavigationIntent(e,p.href as string)}>{body}</Link>:<div className={p.tone?"cx-tile "+p.tone:"cx-tile"}>{body}</div>)}</li>;
  };
- const sideList=<ul className={styles.tiles} aria-label={h.sideList} data-nurse-side>
-  {medsState?<li id="nurse-meds-next" data-nurse-meds-next="true"><div className={styles.tile}><span className={styles.tileIco}><Pill aria-hidden="true"/></span><span className={styles.tileText}><b>{h.medsTitle}</b><small data-kind={medsState.kind} role="status">{medsState.message}</small></span>{canRetry(medsState)&&retry}</div></li>
-   :doses.slice(0,MED_ROWS).map((d,i)=>{const tone=d.overdue?"urg":undefined;
-    const body=<><span className={styles.tileIco}><Pill aria-hidden="true"/></span><span className={styles.tileText}><b>{nameOnly(d.patientId)} · {d.medication||"—"}</b><small>{clock(d.scheduledAt)} · {d.overdue?h.overdue:h.due}</small></span><ChevronRight className={styles.tileGo} aria-hidden="true"/></>;
-    return <li key={d.doseId} id={i===0?"nurse-meds-next":undefined} data-nurse-meds-next={i===0?"true":undefined}><Go screen="M09-S02" patientId={d.patientId} encounterId={d.patientId?encounterByPatient.get(d.patientId):undefined} doseId={d.doseId} className={styles.tile} tone={tone} showArrow={false}>{body}</Go></li>;})}
-  {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:h.notConnected,kind:"none"})}
+ const sideList=<ul className="cx-tiles" aria-label={h.sideList} data-nurse-side>
+  {medsState?<li id="nurse-meds-next" data-nurse-meds-next="true"><div className="cx-tile"><span aria-hidden="true"><Pill/></span><div><b>{h.medsTitle}</b><small data-kind={medsState.kind} role="status">{medsState.message}</small></div>{canRetry(medsState)&&retry}</div></li>
+   :doses.slice(0,MED_ROWS).map((d,i)=>{const tone=d.overdue?"warn":undefined;
+    const body=<><span aria-hidden="true"><Pill/></span><div><b>{nameOnly(d.patientId)} · {d.medication||"—"}</b><small>{clock(d.scheduledAt)} · {d.overdue?h.overdue:h.due}</small></div><ChevronRight aria-hidden="true"/></>;
+    return <li key={d.doseId} id={i===0?"nurse-meds-next":undefined} data-nurse-meds-next={i===0?"true":undefined}><Go screen="M09-S02" patientId={d.patientId} encounterId={d.patientId?encounterByPatient.get(d.patientId):undefined} doseId={d.doseId} className={tone?"cx-tile "+tone:"cx-tile"} tone={tone} showArrow={false}>{body}</Go></li>;})}
+  {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:dueCounts.samplesFailed?t.unavailable:dueCounts.samples!==null?String(dueCounts.samples):h.notConnected,kind:dueCounts.samplesFailed?"unavailable":dueCounts.samples!==null?undefined:"none",href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined})}
   {sideTile({id:"nurse-handover-next",data:"data-nurse-handover-next",Icon:ArrowLeftRight,title:h.handoverTitle,
    sub:handoverState?handoverState.message:handovers.length?h.toAccept.replace("{n}",String(handovers.length)):h.allRead,kind:handoverState?.kind,href:handoverState?undefined:screenRoute(SCREENS.handovers)})}
   {sideTile({id:"nurse-tasks-next",Icon:ListChecks,title:h.tasksTitle,sub:myOpen===null?stateOf(loaded.myTasks?.phase,t).message:h.openForMe.replace("{n}",String(myOpen)),kind:myOpen===null?stateOf(loaded.myTasks?.phase,t).kind:undefined,href:myOpen===null?undefined:screenRoute(SCREENS.tasks)})}
@@ -717,45 +752,45 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?showTime(d.scheduledAt as string,{part:"time"}):h.whenNeeded,n:0};m[k].n++;return m;},{}))
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  // "Work still open" by kind: the home's ring, drawn again on My workday.
- const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[[h.kindTriage,stateFor(triageRead)?0:waitingTriage.length],[h.kindMeds,stateFor(loaded.doses)?0:doses.length],[h.kindVitals,vitalsState?0:overdueRoundsCount]]}
-  missing={[h.kindOrders,h.kindSamples].map(label=>({label,words:<><span aria-hidden="true">—</span><span className={styles.srOnly}>{h.notConnected}</span></>}))}/>;
- const chartState=(read:{phase:Phase}|undefined)=>{const s=stateFor(read);return s?<div className={styles.cardState}><StateMessage {...s} action={canRetry(s)?retry:undefined}/></div>:null;};
- const charts=<div className={styles.grid2} data-nurse-charts>
-  <section className={styles.card} aria-labelledby="nurse-chart-wait"><h2 id="nurse-chart-wait">{h.waitTitle}</h2><small>{h.waitSub}</small>{chartState(triageRead)??<Bars rows={waitRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</section>
-  <section className={styles.card} aria-labelledby="nurse-chart-open"><h2 id="nurse-chart-open">{h.openTitle}</h2><small>{h.openSub}</small>
+ const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[[h.kindTriage,stateFor(triageRead)?0:waitingTriage.length],[h.kindMeds,stateFor(loaded.doses)?0:doses.length],[h.kindVitals,vitalsState?0:overdueRoundsCount],...(dueCounts.orders!==null?[[h.kindOrders,dueCounts.orders] as ChartRow]:[]),...(dueCounts.samples!==null?[[h.kindSamples,dueCounts.samples] as ChartRow]:[])]}
+  missing={[...(dueCounts.orders===null?[{label:h.kindOrders,words:<><span aria-hidden="true">—</span><span className="visually-hidden">{h.notConnected}</span></>}]:[]),...(dueCounts.samples===null?[{label:h.kindSamples,words:<><span aria-hidden="true">—</span><span className="visually-hidden">{h.notConnected}</span></>}]:[])]}/>;
+ const chartState=(read:{phase:Phase}|undefined)=>{const s=stateFor(read);return s?<div><StateMessage {...s} action={canRetry(s)?retry:undefined}/></div>:null;};
+ const charts=<div className="cx-grid2" data-nurse-charts>
+  <section className="cx-card" aria-labelledby="nurse-chart-wait"><h2 id="nurse-chart-wait">{h.waitTitle}</h2><small>{h.waitSub}</small>{chartState(triageRead)??<Bars rows={waitRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</section>
+  <section className="cx-card" aria-labelledby="nurse-chart-open"><h2 id="nurse-chart-open">{h.openTitle}</h2><small>{h.openSub}</small>
    {openRing}</section>
-  <section className={styles.card} aria-labelledby="nurse-chart-score"><h2 id="nurse-chart-score">{h.scoreTitle}</h2><small>{h.scoreSub}</small>{chartState(loaded.occupancy)??(home.wards.length?chartState(home.board):null)??<Bars rows={scoreRows} empty={h.nothingYet}/>}</section>
-  <section className={styles.card} aria-labelledby="nurse-chart-doses"><h2 id="nurse-chart-doses">{h.dosesTitle}</h2><small>{h.dosesSub}</small>{chartState(loaded.doses)??<Cols rows={dueRows} label={h.dosesTitle} empty={h.nothingYet}/>}</section>
+  <section className="cx-card" aria-labelledby="nurse-chart-score"><h2 id="nurse-chart-score">{h.scoreTitle}</h2><small>{h.scoreSub}</small>{chartState(loaded.occupancy)??(home.wards.length?chartState(home.board):null)??<Bars rows={scoreRows} empty={h.nothingYet}/>}</section>
+  <section className="cx-card" aria-labelledby="nurse-chart-doses"><h2 id="nurse-chart-doses">{h.dosesTitle}</h2><small>{h.dosesSub}</small>{chartState(loaded.doses)??<Cols rows={dueRows} label={h.dosesTitle} empty={h.nothingYet}/>}</section>
  </div>;
- const drawnHome=<div className={styles.drawn}>
-  <div className={styles.top}>{welcome}{bigActions}</div>
+ const drawnHome=<Dw3Page home>
+  <div className="cx-top">{welcome}{bigActions}</div>
   {urgentStrip}
   <section aria-labelledby="nurse-today" data-nurse-today>
-   <h2 id="nurse-today" className={styles.srOnly}>{h.today}</h2>
-   <ul className={styles.kpis} aria-label={h.today}>{kpis.map(x=><Kpi {...x} key={x.key}/>)}</ul>
+   <h2 id="nurse-today" className="visually-hidden">{h.today}</h2>
+   <ul className="cx-kpis" aria-label={h.today}>{kpis.map(x=><Kpi {...x} key={x.key}/>)}</ul>
   </section>
-  <div className={styles.grid3} data-nurse-work>
-   <section className={styles.card} id="nurse-work-queue" aria-labelledby="nurse-queue-title">
+  <div className="cx-grid3" data-nurse-work>
+   <section className="cx-card" id="nurse-work-queue" aria-labelledby="nurse-queue-title">
     <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{h.queueSub.replace("{n}",String(queue.length))}</small>
-    {queueState?<div className={styles.cardState}><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
-     :<table className={`list-rows ${styles.tb}`} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
+    {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
+     :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
       <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
-      <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key}>
+      <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
        <td data-label={t.patient}>{who(r.patient)}</td>
        <td data-label={h.why}>{r.why}</td>
        <td data-label={h.since}>{r.since}</td>
        <td data-label={h.action} data-action>{r.action}</td>
       </tr>)}</tbody></table>}
-    <div className={styles.rowEnd}><Link className="button-secondary" href={screenRoute("M03-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M03-S01"))}><ChevronRight aria-hidden="true"/><span>{h.allWaiting}</span></Link></div>
+    <div className="cx-row end"><Link className="button-secondary" href={screenRoute("M03-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M03-S01"))}><ChevronRight aria-hidden="true"/><span>{h.allWaiting}</span></Link></div>
    </section>
    {sideList}
   </div>
   {charts}
-  <section className={`${styles.card} ${styles.activity}`} aria-labelledby="nurse-activity" data-nurse-activity>
+  <section className="cx-card" aria-labelledby="nurse-activity" data-nurse-activity>
    <h2 id="nurse-activity">{h.activityTitle}</h2><small>{h.activitySub}</small>
-   <p className={styles.quietEmpty} role="status">{h.activityNotYet}</p>
+   <p className="g" role="status">{h.activityNotYet}</p>
   </section>
- </div>;
+ </Dw3Page>;
  // The drawn home is the whole of "My work": nothing below it. The ward lists, census, handovers, on-duty alerts, admissions and discharges,
  // staffing and capacity live on the Inpatients page (menu "Inpatients", ?view=...), under the drawn inpatient list.
  // Ward-check list of each stay on the Inpatients page (a hook, so it runs before any page returns).
@@ -768,39 +803,39 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  if(nurseR06&&page==="home"){
   const queue2=queue.map(r=>{const q=waitingTriage.find(x=>"t"+x.caseId===r.key);if(!q)return r;
    const said=reasonOf2(q.caseId);
-   return {...r,why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}{said?" · "+said:""}</span>:said??<span className={styles.whyNone}>{h.notSaid}</span>};});
-  return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home" data-total-nurse-2="">
+   return {...r,why:q.emergency?<span className={styles.whyUrgent}>{h.emergency}{said?" · "+said:""}</span>:said??<span className="g">{h.notSaid}</span>};});
+  return <section aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home" data-total-nurse-2="">
    <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
-   <div className={styles.drawn}>
-    <div className={styles.top}>{welcome}{bigActions}</div>
+   <Dw3Page home>
+    <div className="cx-top">{welcome}{bigActions}</div>
     {urgentStrip}
     <section aria-labelledby="nurse-today" data-nurse-today>
-     <h2 id="nurse-today" className={styles.srOnly}>{h.today}</h2>
-     <ul className={styles.kpis} aria-label={h.today}>{kpis.map(x=><Kpi {...x} key={x.key}/>)}</ul>
+     <h2 id="nurse-today" className="visually-hidden">{h.today}</h2>
+     <ul className="cx-kpis" aria-label={h.today}>{kpis.map(x=><Kpi {...x} key={x.key}/>)}</ul>
     </section>
-    <div className={styles.grid3} data-nurse-work>
-     <section className={styles.card} id="nurse-work-queue" aria-labelledby="nurse-queue-title">
+    <div className="cx-grid3" data-nurse-work>
+     <section className="cx-card" id="nurse-work-queue" aria-labelledby="nurse-queue-title">
       <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{h.queueSub.replace("{n}",String(queue2.length))}</small>
-      {queueState?<div className={styles.cardState}><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
-       :<table className={`list-rows ${styles.tb}`} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
+      {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
+       :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
         <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
-        <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key}>
+        <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
          <td data-label={t.patient}>{who(r.patient)}</td>
          <td data-label={h.why}>{r.why}</td>
          <td data-label={h.since}>{r.since}</td>
          <td data-label={h.action} data-action>{r.action}</td>
         </tr>)}</tbody></table>}
-      <div className={styles.rowEnd}><Link className="button-secondary" href={screenRoute("M03-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M03-S01"))}><ChevronRight aria-hidden="true"/><span>{h.allWaiting}</span></Link></div>
+      <div className="cx-row end"><Link className="button-secondary" href={screenRoute("M03-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M03-S01"))}><ChevronRight aria-hidden="true"/><span>{h.allWaiting}</span></Link></div>
      </section>
      {sideList}
     </div>
     {charts}
     <LatestActivity lang={lang}/>
-   </div>
+   </Dw3Page>
   </section>;
  }
  // <total-nurse-2> end
- if(page==="home")return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
+ if(page==="home")return <section aria-labelledby="my-work" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="home">
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   {drawnHome}
  </section>;
@@ -827,17 +862,17 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   .map(r=>({r,late:Date.parse(r.nextRoundDueAt as string)<nowMs})).sort((a,b)=>Date.parse(a.r.nextRoundDueAt as string)-Date.parse(b.r.nextRoundDueAt as string));
  const vitalsChips=[{id:"all",label:NEED_TEXT[lang].all,count:vitalsRows.length},{id:"late",label:h.overdue,count:vitalsRows.filter(x=>x.late).length},{id:"due",label:h.dueNow,count:vitalsRows.filter(x=>!x.late).length}];
  const vitalsShown=vitalsRows.filter(x=>(vitalsChip==="all"||(vitalsChip==="late")===x.late)&&matches(vitalsQuery,nameOf(x.r.patientId),patientRef(x.r.patientId),x.r.bed));
- const emptyTable=(cols:string[],label:string,words:string)=><><table className={listClass+" "+styles.tb} aria-label={label}><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody/></table><p className={styles.quietEmpty} role="status">{words}</p></>;
+ const emptyTable=(cols:string[],label:string,words:string)=><><table className={listClass} aria-label={label}><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody/></table><p className="g" role="status">{words}</p></>;
  // >>> enable-nurse-2: drawn buttons with no hospital service yet are on (owner order 14 Dec 2026); pressing one says nothing was saved.
  const notBuiltButton=(label:string,Icon:typeof Pill,id:string)=><NotConnectedButton lang={lang} label={label} icon={Icon} className="button-secondary" data={id}/>;
  // <<< enable-nurse-2
  const viewHead=(Icon:typeof Pill,title:string,sub:string,id:string)=><DrawnHead icon={Icon} title={<span id={id}>{title}</span>} sub={sub}/>;
  // Drawn My workday, Incidents, Team & roster and Reports (?view=workday|incidents|team|reports). Each figure comes from a list this home
  // already reads; a figure with no list behind it keeps its drawn place with a quiet dash, and its button is disabled with the reason.
- if(page==="patientrecord")return <section className={styles.home} lang={lang} data-role-home data-nurse-page="patientrecord"><div className={styles.drawn}>
-  {recordPatient?<><div className={styles.rowEnd}><button type="button" className="button-secondary" onClick={()=>{setPage("ward");window.scrollTo(0,0);}}><ArrowLeft aria-hidden="true"/><span>{h.inpatientsTitle}</span></button></div>
+ if(page==="patientrecord")return <section lang={lang} data-role-home data-nurse-page="patientrecord"><>
+  {recordPatient?<><div className="cx-row end"><button type="button" className="button-secondary" onClick={()=>{setPage("ward");window.scrollTo(0,0);}}><ArrowLeft aria-hidden="true"/><span>{h.inpatientsTitle}</span></button></div>
    <NursePatientRecord patientId={recordPatient.patientId} encounterId={recordPatient.encounterId}/></>:<NursePatientRecordRoute/>}
- </div></section>;
+ </></section>;
  if(page==="workday"||page==="incidents"||page==="team"||page==="reports"){
   const w=MORE_TEXT[lang];
   const id="nurse-"+page+"-title";
@@ -857,13 +892,13 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    ].sort((a,b)=>String(a.at).localeCompare(String(b.at)));
    body=<>
     <DrawnHead back={w.back} icon={CalendarClock} title={<span id={id}>{w.workday} · <span suppressHydrationWarning>{today.short}</span></span>} sub={w.workdaySub}/>
-    <div className={moreStyles.two}>
+    <div className="cx-grid2">
      <MoreCard icon={Clock} title={w.onDuty} id="nurse-on-duty" data-nurse-on-duty=""><WorkdayShift lang={lang} department={dept}/></MoreCard>
-     <MoreCard icon={CalendarCheck} title={w.stillOpen} id="nurse-still-open" data-nurse-still-open=""><p className={moreStyles.plain}>{open}</p></MoreCard>
+     <MoreCard icon={CalendarCheck} title={w.stillOpen} id="nurse-still-open" data-nurse-still-open=""><p>{open}</p></MoreCard>
     </div>
-    <MoreCard icon={CalendarClock} title={w.today} id="nurse-day" narrow data-nurse-day="">{dayEntries.length?<ol className={moreStyles.timeline}>{dayEntries.map((e,i)=><li key={i}><time dateTime={e.at}>{showTime(e.at,{part:"time"})}</time><span><b>{e.title}</b>{e.sub?<small>{e.sub}</small>:null}</span></li>)}</ol>:<p className={styles.quietEmpty} role="status">{w.dayNotYet}</p>}</MoreCard>
-    <div className={moreStyles.acts} data-nurse-leave=""><MyLeave lang={lang} label={w.askLeave}/></div>
-    <section className={styles.card} aria-labelledby="nurse-workday-open" data-nurse-workday-open=""><h2 id="nurse-workday-open">{w.workOpen}</h2>{openRing}</section>
+    <MoreCard icon={CalendarClock} title={w.today} id="nurse-day" narrow data-nurse-day="">{dayEntries.length?<ol className={moreStyles.timeline}>{dayEntries.map((e,i)=><li key={i}><time dateTime={e.at}>{showTime(e.at,{part:"time"})}</time><span><b>{e.title}</b>{e.sub?<small>{e.sub}</small>:null}</span></li>)}</ol>:<p className="g" role="status">{w.dayNotYet}</p>}</MoreCard>
+    <div className="cx-row" data-nurse-leave=""><MyLeave lang={lang} label={w.askLeave}/></div>
+    <section className="cx-card" aria-labelledby="nurse-workday-open" data-nurse-workday-open=""><h2 id="nurse-workday-open">{w.workOpen}</h2>{openRing}</section>
    </>;
   }else if(page==="incidents"){
    const missed=rows<Task>("myTasks").filter(x=>x.overdue);
@@ -871,22 +906,24 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const missedShown=missed.filter(x=>matches(missedQuery,x.description,nameOf(x.patientId)));
    body=<>
     <DrawnHead icon={LayoutGrid} title={<span id={id}>{w.incidents}</span>} sub={w.incidentsSub}><IncidentReportForm lang={lang} onReported={()=>setIncReload(n=>n+1)}/></DrawnHead>
-    <ul className={styles.kpis} aria-label={w.incidents}>
-     {[pend("open",w.open,FolderOpen),pend("mine",w.reportedByMe,User),pend("harm",w.withHarm,TriangleAlert),
-       {key:"missed",label:w.missedNow,Icon:Clock,value:missed.length,state:missedState} as KpiProps].map(x=><Kpi {...x} key={x.key}/>)}
+    <ul className="cx-kpis" aria-label={w.incidents}>
+     {([{key:"open",label:w.open,Icon:FolderOpen,value:incCounts.open??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.open===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"mine",label:w.reportedByMe,Icon:User,value:incCounts.mine??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.mine===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"harm",label:w.withHarm,Icon:TriangleAlert,value:incCounts.harm??undefined,state:incCounts.failed?{kind:"unavailable",message:t.unavailable}:undefined,pending:incCounts.harm===null&&!incCounts.failed?w.figureNotYet:undefined},
+       {key:"missed",label:w.missedNow,Icon:Clock,value:missed.length,state:missedState}] as KpiProps[]).map(x=><Kpi {...x} key={x.key}/>)}
     </ul>
     <MoreCard icon={Clock} title={w.missedTitle} id="nurse-missed" data-nurse-missed="">
      {missedState?<StateMessage {...missedState} action={canRetry(missedState)?retry:undefined}/>
-     :!missed.length?<p className={styles.quietEmpty} role="status">{w.noMissed}</p>
+     :!missed.length?<p className="g" role="status">{w.noMissed}</p>
      :<><ListTools lang={lang} query={missedQuery} onQuery={setMissedQuery} shown={missedShown.length} total={missed.length} label={w.missedTitle}/>
-      <table className={listClass+" "+styles.tb} aria-labelledby="nurse-missed">
+      <table className={listClass} aria-labelledby="nurse-missed">
        <thead><tr><th scope="col">{w.task}</th><th scope="col">{t.patient}</th><th scope="col">{w.givenTo}</th><th scope="col">{w.lateBy}</th><th scope="col">{h.action}</th></tr></thead>
        <tbody>{missedShown.map(x=>{const m=minutesFrom(x.dueAt);return <tr key={x.taskId}>
         <td data-label={w.task}><b>{x.description||x.category||"—"}</b></td>
         <td data-label={t.patient}>{x.patientId?who(x.patientId):"—"}</td>
         <td data-label={w.givenTo}>{w.me}</td>
-        <td data-label={w.lateBy}>{m===null?"—":<span className={moreStyles.late}>{waitText(-m,lang)}</span>}</td>
-        <td data-label={h.action} data-action><div className={moreStyles.acts}>
+        <td data-label={w.lateBy}>{m===null?"—":<span className="pill urg">{waitText(-m,lang)}</span>}</td>
+        <td data-label={h.action} data-action><div className="cx-row">
          <Go screen={SCREENS.recordTask} taskId={x.taskId} patientId={x.patientId} encounterId={x.encounterId} className="button-primary" showArrow={false}><Eye aria-hidden="true"/><span>{w.openTask}</span></Go>
          <IncidentReportForm lang={lang} presetCategory="MISSED_OR_DELAYED_CARE" presetText={x.description||x.category||""} onReported={()=>setIncReload(n=>n+1)}/>
         </div></td></tr>;})}</tbody></table></>}
@@ -898,7 +935,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
       
      </MoreCard>
     </div>
-    <ChartGrid data-nurse-incident-charts=""><ChartCard title={w.missedByPerson}>{missedState?<p className={styles.quietEmpty}>{missedState.message}</p>:<Bars rows={missed.length?[[myName,missed.length]]:[]} empty={w.noMissed}/>}</ChartCard></ChartGrid>
+    <ChartGrid data-nurse-incident-charts=""><ChartCard title={w.missedByPerson}>{missedState?<p className="g">{missedState.message}</p>:<Bars rows={missed.length?[[myName,missed.length]]:[]} empty={w.noMissed}/>}</ChartCard></ChartGrid>
    </>;
   }else if(page==="team"){
    const st=home.staffing;
@@ -906,30 +943,32 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const on=st.on??[],all=st.all??[];
    const nameOfShift=(x:Shift)=>x.familyName?.trim()||x.staffNumber||"—";
    const hours=(x:Shift)=>x.startsAt&&x.endsAt?`${showTime(x.startsAt,{part:"time"})}–${showTime(x.endsAt,{part:"time"})}`:"—";
-   const phone=<span className={styles.whyNone} title={w.phoneNotSent}>—</span>;
+   const phone=<span className="g" title={w.phoneNotSent}>—</span>;
+    // The staff directory sends no phone today (id, name, role, department only); show one only if a read ever sends it.
+    const phoneOf=(x:unknown)=>{const v=(x as {phone?:string;workPhone?:string})?.phone??(x as {workPhone?:string})?.workPhone;return v?<a href={"tel:"+v.replace(/[^+0-9]/g,"")}>{v}</a>:phone;};
    const assign=<Link className="button-secondary" href={screenRoute(SCREENS.tasks)} onClick={e=>workspaceNavigationIntent(e,screenRoute(SCREENS.tasks))}><ListChecks aria-hidden="true"/><span>{w.assignTask}</span></Link>;
    const areaRows:ChartRow[]=[...on.reduce((m,x)=>m.set(x.department||"—",(m.get(x.department||"—")??0)+1),new Map<string,number>()).entries()];
    const head=(cols:string[])=><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>;
-   const panel=teamTab==="on"?(staffState?<StateMessage {...staffState} action={canRetry(staffState)?retry:undefined}/>:!on.length?<p className={styles.quietEmpty} role="status">{st.phase==="empty"?w.noWeek:w.noOnDuty}</p>
-     :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.shiftToday,w.phone,h.action])}
-      <tbody>{on.map((x,k)=><tr key={x.id||k}><td data-label={w.staff}><b>{nameOfShift(x)}</b>{x.staffNumber&&<small className={styles.cardSub}>{x.staffNumber}</small>}</td><td data-label={w.area}>{x.department||"—"}</td>
-       <td data-label={w.shiftToday}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.phone}>{phone}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
-    :teamTab==="week"?(staffState?<StateMessage {...staffState}/>:!all.length?<p className={styles.quietEmpty} role="status">{w.noWeek}</p>
-     :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.day,w.shift,w.area])}
+   const panel=teamTab==="on"?(staffState?<StateMessage {...staffState} action={canRetry(staffState)?retry:undefined}/>:!on.length?<p className="g" role="status">{st.phase==="empty"?w.noWeek:w.noOnDuty}</p>
+     :<table className={listClass} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.shiftToday,w.phone,h.action])}
+      <tbody>{on.map((x,k)=><tr key={x.id||k}><td data-label={w.staff}><b>{nameOfShift(x)}</b>{x.staffNumber&&<small>{x.staffNumber}</small>}</td><td data-label={w.area}>{x.department||"—"}</td>
+       <td data-label={w.shiftToday}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
+    :teamTab==="week"?(staffState?<StateMessage {...staffState}/>:!all.length?<p className="g" role="status">{w.noWeek}</p>
+     :<table className={listClass} aria-labelledby="nurse-team-list">{head([w.staff,w.day,w.shift,w.area])}
       <tbody>{all.map((x,k)=><tr key={x.id||k}><td data-label={w.staff}><b>{nameOfShift(x)}</b></td><td data-label={w.day}>{x.startsAt?showTime(x.startsAt,{part:"date"}):"—"}</td><td data-label={w.shift}>{[x.template,hours(x)].filter(Boolean).join(" ")}</td><td data-label={w.area}>{x.department||"—"}</td></tr>)}</tbody></table>)
-    :teamTab==="all"?(directory.phase==="loading"?<StateMessage kind="loading" message={t.loading}/>:directory.phase==="failed"?<StateMessage kind="unavailable" message={t.unavailable}/>:!directory.entries.length?<p className={styles.quietEmpty} role="status">{w.noStaff}</p>
-     :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.phone,h.action])}
-      <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small className={styles.cardSub}>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phone}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
-    :<p className={styles.quietEmpty} role="status">{w.swapsNotYet}</p>;
+    :teamTab==="all"?(directory.phase==="loading"?<StateMessage kind="loading" message={t.loading}/>:directory.phase==="failed"?<StateMessage kind="unavailable" message={t.unavailable}/>:!directory.entries.length?<p className="g" role="status">{w.noStaff}</p>
+     :<table className={listClass} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.phone,h.action])}
+      <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
+    :<p className="g" role="status">{w.swapsNotYet}</p>;
    body=<>
-    <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><NotBuiltButton lang={lang} label={w.messages} icon={MessagesSquare} id="nurse-messages-why"/></DrawnHead>
+    <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><Link className="button-secondary" href={screenRoute("M37-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M37-S01"))} data-nurse-messages=""><MessagesSquare aria-hidden="true"/>{w.messages}</Link></DrawnHead>
     <MoreTabs idPrefix="nurse-team" label={w.team} active={teamTab} onChange={setTeamTab} tabs={[
      {key:"on",label:w.onDutyNow,icon:Users,count:st.phase==="ready"||st.phase==="empty"?on.length:null},{key:"week",label:w.weekRoster,icon:CalendarClock},
      {key:"all",label:w.allStaff,icon:UsersRound,count:directory.phase==="ready"?directory.entries.length:null},{key:"swaps",label:w.coverSwaps,icon:ArrowLeftRight}]}/>
     <div id="nurse-team-panel" role="tabpanel" aria-labelledby={"nurse-team-"+teamTab}>
      <MoreCard icon={Users} title={teamTab==="on"?w.onDutyNow:teamTab==="week"?w.weekRoster:teamTab==="all"?w.allStaff:w.coverSwaps} id="nurse-team-list" data-nurse-team="">{panel}</MoreCard>
     </div>
-    <ChartGrid data-nurse-team-charts=""><ChartCard title={w.byArea}>{staffState?<p className={styles.quietEmpty}>{staffState.message}</p>:<Ring rows={areaRows} label={w.staffLabel} empty={w.noOnDuty}/>}</ChartCard></ChartGrid>
+    <ChartGrid data-nurse-team-charts=""><ChartCard title={w.byArea}>{staffState?<p className="g">{staffState.message}</p>:<Ring rows={areaRows} label={w.staffLabel} empty={w.noOnDuty}/>}</ChartCard></ChartGrid>
    </>;
   }else{
    const queueRows=rows<TriageWaiting>("triageQueue");
@@ -938,7 +977,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     .reduce((m,q)=>{const k=showTime(q.arrivedAt as string,{part:"time"}).replace(/:\d\d$/,"");return m.set(k,(m.get(k)??0)+1);},new Map<string,number>()).entries()];
    const lateDoses=doses.filter(d=>d.overdue).length;
    const triageState=stateFor(triageRead),dosesState=stateFor(loaded.doses);
-   const quiet=(s:StateProps|undefined)=>s?<p className={styles.quietEmpty}>{s.message}</p>:null;
+   const quiet=(s:StateProps|undefined)=>s?<p className="g">{s.message}</p>:null;
    body=<>
     <DrawnHead icon={ChartColumn} title={<span id={id}>{w.reports}</span>} sub={<span suppressHydrationWarning>{[dept,today.date].filter(Boolean).join(" · ")}</span>}>
      <ShiftReportActions lang={lang} rows={[
@@ -950,7 +989,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
       ]}/>
      
     </DrawnHead>
-    <ul className={styles.kpis} aria-label={w.reports}>
+    <ul className="cx-kpis" aria-label={w.reports}>
      {[pend("arrivals",w.arrivals,Users),pend("triaged",w.triaged,ClipboardCheck),pend("given",w.dosesGiven,Pill),
        {key:"vitals",label:w.vitalsStillDue,Icon:HeartPulse,value:overdueRoundsCount,state:vitalsState} as KpiProps,
        {key:"inpatients",label:w.inpatients,Icon:BedDouble,value:inpatients,state:stateFor(loaded.occupancy)} as KpiProps,
@@ -980,136 +1019,138 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     </div>
    </>;
   }
-  return <section className={styles.home} aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><div className={styles.drawn}>{body}</div></section>;
+  return <section aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><Dw3Page>{body}</Dw3Page></section>;
  }
  // <total-nurse-3> begin: the nurse's drawn form and pages. Vital signs > Record opens the drawn form in place; Doctor's orders and Samples
  // are the drawn pages with their real lists and actions (NurseDoctorOrders, NurseSamples). R07 and R57 keep the pages below.
- if(page==="vitals"&&recording)return <section className={styles.home} lang={lang} data-role-home data-nurse-page="vitals-record"><div className={styles.drawn}>
-  <NurseVitalsRecord patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={m=>{setRecording(null);if(m)setVitalsToast(m);home.refresh();window.scrollTo(0,0);}}/></div></section>;
- if(dashboardProfile(state.roleProfile)==="R06"&&(page==="orders"||page==="samples"))return <section className={styles.home} lang={lang} data-role-home data-nurse-page={page}><div className={styles.drawn}>
-  {page==="orders"?<NurseDoctorOrders/>:<NurseSamples/>}</div></section>;
+ if(page==="vitals"&&recording)return <section lang={lang} data-role-home data-nurse-page="vitals-record"><>
+  <NurseVitalsRecord patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={m=>{setRecording(null);if(m)setVitalsToast(m);home.refresh();window.scrollTo(0,0);}}/></></section>;
+ if(dashboardProfile(state.roleProfile)==="R06"&&(page==="orders"||page==="samples"))return <section lang={lang} data-role-home data-nurse-page={page}><>
+  {page==="orders"?<NurseDoctorOrders/>:<NurseSamples/>}</></section>;
  // <total-nurse-3> end
  if(page==="vitals"||page==="orders"||page==="samples"){
   const id="nurse-"+page+"-title";
   const body=page==="vitals"?<>
    {viewHead(HeartPulse,h.vitalsTitle,h.vitalsSub,id)}
-   <section className={styles.card} aria-labelledby={id} data-nurse-vitals>
-    {inpatientsState?<div className={styles.cardState}><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
-    :!vitalsRows.length?<p className={styles.quietEmpty} role="status">{h.vitalsNone}</p>
+   <section className="cx-card" aria-labelledby={id} data-nurse-vitals>
+    {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
+    :!vitalsRows.length?<p className="g" role="status">{h.vitalsNone}</p>
     :<><ListTools lang={lang} query={vitalsQuery} onQuery={setVitalsQuery} shown={vitalsShown.length} total={vitalsRows.length} chips={vitalsChips} chip={vitalsChip} onChip={setVitalsChip} label={h.vitalsTitle}/>
-     <table className={listClass+" "+styles.tb} aria-labelledby={id}>
+     <table className={listClass} aria-labelledby={id}>
       <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.where}</th><th scope="col">{h.dueCol}</th><th scope="col">{h.state}</th><th scope="col">{h.action}</th></tr></thead>
       <tbody>{vitalsShown.map(({r,late})=><tr key={r.bedId}>
        <td data-label={t.patient}>{who(r.patientId)}</td>
        <td data-label={h.where}>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
-       <td data-label={h.dueCol}><span className={styles.since}>{clock(r.nextRoundDueAt??null)}</span></td>
-       <td data-label={h.state}><span className={styles.pill} data-tone={late?"urg":"warn"}>{late?h.overdue:h.dueNow}</span></td>
+       <td data-label={h.dueCol}><span>{clock(r.nextRoundDueAt??null)}</span></td>
+       <td data-label={h.state}><span className="pill warn">{late?h.overdue:h.dueNow}</span></td>
        {/* <total-nurse-3> begin: the drawn Record opens the drawn form on this page (a stay is needed to record against). */}
        <td data-label={h.action} data-action>{r.encounterId?<button type="button" className="button-primary" data-nurse-vitals-open="" onClick={()=>{setRecording({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")});window.scrollTo(0,0);}}><HeartPulse aria-hidden="true"/><span>{h.record}</span></button>
         :<Go screen={SCREENS.capture} patientId={r.patientId} encounterId={r.encounterId} className="button-primary" showArrow={false}><HeartPulse aria-hidden="true"/><span>{h.record}</span></Go>}</td>
        {/* <total-nurse-3> end */}
       </tr>)}</tbody></table></>}
-    <p className={styles.quietEmpty}>{h.vitalsOutpatients}</p>
+    <p className="g">{h.vitalsOutpatients}</p>
    </section>
-   <section className={styles.card} aria-labelledby="nurse-worse-title" data-nurse-worse>
+   <section className="cx-card" aria-labelledby="nurse-worse-title" data-nurse-worse>
     <h2 id="nurse-worse-title">{h.worseTitle}</h2>
-    {stateFor(loaded.observations)?<div className={styles.cardState}><StateMessage {...stateFor(loaded.observations)!}/></div>
-    :!worsePatients.length?<p className={styles.quietEmpty} role="status">{h.worseNone}</p>
-    :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-worse-title">
+    {stateFor(loaded.observations)?<div><StateMessage {...stateFor(loaded.observations)!}/></div>
+    :!worsePatients.length?<p className="g" role="status">{h.worseNone}</p>
+    :<table className={listClass} aria-labelledby="nurse-worse-title">
      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.whatCol}</th><th scope="col">{h.state}</th><th scope="col">{h.action}</th></tr></thead>
      <tbody>{worsePatients.map(p=>{const a=worseAlerts.find(x=>x.patientId===p);return <tr key={p}>
       <td data-label={t.patient}>{who(p)}</td>
       <td data-label={h.whatCol}>{reasonOf(p)}</td>
-      <td data-label={h.state}><span className={styles.pill} data-tone={a?.acknowledged?"ok":"urg"}>{a?.acknowledged?h.acknowledged:h.notAcknowledged}</span></td>
+      <td data-label={h.state}><span className={"pill "+(a?.acknowledged?"ok":"warn")}>{a?.acknowledged?h.acknowledged:h.notAcknowledged}</span></td>
       <td data-label={h.action} data-action><NurseTellDoctor patientId={p}/></td>
      </tr>;})}</tbody></table>}
    </section>
    <ChartGrid data-nurse-vitals-charts="">
     <ChartCard title={h.readingsTitle} sub={h.readingsSub}><Ring label={h.patientsLabel} empty={h.nothingYet} rows={[[h.stillDue,vitalsRows.filter(x=>x.late).length],[h.onTime,vitalsRows.filter(x=>!x.late).length]]}/></ChartCard>
-    <ChartCard title={h.scoreTitle} sub={h.scoreSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
+    <ChartCard title={h.scoreTitle} sub={h.scoreSub}>{inpatientsState?<p className="g">{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
    </ChartGrid>
    {/* <total-nurse-3> begin: the drawing's toast after Save readings */}
    <p className={tri.toast} role="status" aria-live="polite" data-nurse-vitals-toast="">{vitalsToast}</p>
    {/* <total-nurse-3> end */}
   </>:page==="orders"?<>
    {viewHead(ClipboardList,h.ordersTitle,h.ordersSub,id)}
-   <section className={styles.card} aria-labelledby={id} data-nurse-orders>
+   <section className="cx-card" aria-labelledby={id} data-nurse-orders>
     {emptyTable([t.patient,h.orderCol,h.orderedBy,h.state,h.action],h.ordersTitle,h.ordersNotYet)}
    </section>
-   <section className={styles.card} aria-labelledby="nurse-ward-orders" data-nurse-ward-orders><h2 id="nurse-ward-orders">{h.wardOrders}</h2><p className={styles.quietEmpty}>{h.notConnected}</p></section>
-   <ChartGrid data-nurse-orders-charts=""><ChartCard title={h.ordersByDoctor}><p className={styles.quietEmpty}>{h.notConnected}</p></ChartCard></ChartGrid>
+   <section className="cx-card" aria-labelledby="nurse-ward-orders" data-nurse-ward-orders><h2 id="nurse-ward-orders">{h.wardOrders}</h2><p className="g">{h.notConnected}</p></section>
+   <ChartGrid data-nurse-orders-charts=""><ChartCard title={h.ordersByDoctor}><p className="g">{h.notConnected}</p></ChartCard></ChartGrid>
   </>:<>
    {viewHead(TestTube,h.samplesPageTitle,h.samplesSub,id)}
-   <section className={styles.card} aria-labelledby={id} data-nurse-samples-page>
+   <section className="cx-card" aria-labelledby={id} data-nurse-samples-page>
     {emptyTable([t.patient,h.testsCol,h.tubeCol,h.state,h.action],h.samplesPageTitle,h.samplesNotYet)}
    </section>
-   <div className={styles.rowEnd}>{notBuiltButton(h.printDispatch,Printer,"nurse-dispatch-why")}</div>
+   <div className="cx-row end">{notBuiltButton(h.printDispatch,Printer,"nurse-dispatch-why")}</div>
    <ChartGrid data-nurse-samples-charts="">
-    <ChartCard title={h.samplesChart}><p className={styles.quietEmpty}>{h.notConnected}</p></ChartCard>
-    <ChartCard title={h.tubesNeeded}><p className={styles.quietEmpty}>{h.notConnected}</p></ChartCard>
+    <ChartCard title={h.samplesChart}><p className="g">{h.notConnected}</p></ChartCard>
+    <ChartCard title={h.tubesNeeded}><p className="g">{h.notConnected}</p></ChartCard>
    </ChartGrid>
   </>;
-  return <section className={styles.home} aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><div className={styles.drawn}>{body}</div></section>;
+  return <section aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><Dw3Page>{body}</Dw3Page></section>;
  }
 
- const inpatientsList=<section className={styles.card} aria-labelledby="nurse-inpatients-list" data-nurse-inpatients>
-  <h2 id="nurse-inpatients-list" className={styles.srOnly}>{h.inpatientsTitle}</h2>
+ const inpatientsList=<section className="cx-card" aria-labelledby="nurse-inpatients-list" data-nurse-inpatients>
+  <h2 id="nurse-inpatients-list" className="visually-hidden">{h.inpatientsTitle}</h2>
   {home.wards.length>1&&<div className={styles.wardPick}><label htmlFor="nurse-ward-top">{t.ward}</label>
    <select id="nurse-ward-top" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
     {home.wards.map(w=><option key={w.wardId} value={w.wardId} data-ward-code={w.ward}>{wardTitle(w,lang)}</option>)}
    </select></div>}
-  {inpatientsState?<div className={styles.cardState}><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
-   :!inRows.length?<p className={styles.quietEmpty} role="status">{h.inpatientsEmpty}</p>
+  {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
+   :!inRows.length?<p className="g" role="status">{h.inpatientsEmpty}</p>
    :<><ListTools lang={lang} query={inQuery} onQuery={setInQuery} shown={inShown.length} total={inRows.length} chips={inChips} chip={chipNow} onChip={setInChip} label={h.inpatientsTitle}/>
-    {!inShown.length?<p className={styles.quietEmpty} role="status">{h.inpatientsNone}</p>
-    :<table className={listClass+" "+styles.tb} aria-labelledby="nurse-inpatients-list">
+    {!inShown.length?<p className="g" role="status">{h.inpatientsNone}</p>
+    :<table className={listClass} aria-labelledby="nurse-inpatients-list">
      <thead><tr><th scope="col">{h.wardAndBed}</th><th scope="col">{t.patient}</th><th scope="col">{h.inFor}</th><th scope="col">{h.warningScore}</th><th scope="col">{h.doctorsOrders}</th><th scope="col">{h.action}</th></tr></thead>
      <tbody>{inShown.map(r=><tr key={r.bedId} data-patient-row>
       <td data-label={h.wardAndBed}><b>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</b></td>
-      <td data-label={t.patient}><b>{nameOnly(r.patientId)}</b><small className={styles.cardSub}>{patientRef(r.patientId)}</small></td>
-      <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className={styles.whyNone} title={h.notConnected}>—</span>;})()}</td>
-      <td data-label={h.warningScore}>{typeof r.lastNews2==="number"?<span className={styles.pill} data-tone={scoreTone(r.lastNews2)}>{r.lastNews2}</span>:<span className={styles.whyNone}>{h.noReadings}</span>}</td>
-      <td data-label={h.doctorsOrders}>{(()=>{const o=ordersFor(r);return o===null?"…":o.length?o.map((x,i)=><span key={i} className={styles.orderLine}>{x}</span>):<span className={styles.whyNone}>—</span>;})()}</td>
-      <td data-label={h.action} data-action><div className={styles.rowActs}>
+      <td data-label={t.patient}><b>{nameOnly(r.patientId)}</b><small>{patientRef(r.patientId)}</small></td>
+      <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className="g" title={h.notConnected}>—</span>;})()}</td>
+      <td data-label={h.warningScore}>{typeof r.lastNews2==="number"?<span className={"pill "+scoreTone(r.lastNews2)}>{r.lastNews2}</span>:<span className="g">{h.noReadings}</span>}</td>
+      <td data-label={h.doctorsOrders}>{(()=>{const o=ordersFor(r);return o===null?"…":o.length?o.map((x,i)=><span key={i} className={styles.orderLine}>{x}</span>):<span className="g">—</span>;})()}</td>
+      <td data-label={h.action} data-action><div className="cx-row">
        <button type="button" className="button-primary" onClick={()=>selectPatient(r.patientId)}><BedDouble aria-hidden="true"/><span>{h.openBtn}</span></button>
         {r.encounterId&&<button type="button" className="button-secondary" onClick={()=>{handOffActivePatient({patient:r.patientId,encounter:r.encounterId,target:"M31-S04"});setRecordPatient({patientId:r.patientId,encounterId:r.encounterId as string});setPage("patientrecord");window.scrollTo(0,0);}}><FileText aria-hidden="true"/><span>{h.recordBtn}</span></button>}
-       <Go screen="M04-S02" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
+       <Go screen="M04-S03" patientId={r.patientId} encounterId={r.encounterId} className="button-secondary" showArrow={false}><ClipboardCheck aria-hidden="true"/><span>{h.admissionBtn}</span></Go>
       </div></td>
      </tr>)}</tbody></table>}</>}
  </section>;
  // Drawn after the list: the free beds line, the "Care plans" card, then "Print handover sheet"; the charts follow.
  const inpatientsMore=<>
-  {!inpatientsState&&hasRows(home.board)&&<p className={styles.freeLine} data-nurse-free-beds=""><b>{ip.freeBeds}</b> {freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p>}
+  {!inpatientsState&&hasRows(home.board)&&<p className="cx-note" data-nurse-free-beds=""><b>{ip.freeBeds}</b> {freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p>}
   {!inpatientsState&&<InpatientCarePlans lang={lang} stays={inRows.filter(r=>!!r.encounterId).map(r=>({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}))} nameOf={id=>nameOnly(id)} refOf={id=>patientRef(id)} initials={initials}/>}
-  <div className={styles.printRow}>{notBuiltButton(h.printHandoverSheet,Printer,"nurse-inpatients-print-why")}</div>
+  <div className="cx-row end"><button type="button" className="button-secondary" disabled={!handovers.length} onClick={()=>handoverSheet.print(h.printHandoverSheet)} data-nurse-inpatients-print=""><Printer aria-hidden="true"/>{h.printHandoverSheet}</button></div>
+  {handoverSheet.sheet(h.printHandoverSheet,<table><thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.handoverTitle}</th><th scope="col">{t.state}</th></tr></thead>
+   <tbody>{handovers.map(x=><tr key={x.handoverId}><td>{x.patientId?nameOnly(x.patientId):"—"}</td><td>{(x as {situation?:string}).situation||"—"}</td><td>{x.submittedAt?showTime(x.submittedAt):"—"} · {stateLabel(x.status,lang)}</td></tr>)}</tbody></table>)}
  </>;
  const inpatientsCharts=<ChartGrid data-nurse-inpatients-charts="">
-  <ChartCard title={h.warningScore} sub={h.scoreChartSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
-  <ChartCard title={h.checksTitle} sub={h.checksSub}>{inpatientsState?<p className={styles.quietEmpty}>{inpatientsState.message}</p>:<Bars rows={checkRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</ChartCard>
+  <ChartCard title={h.warningScore} sub={h.scoreChartSub}>{inpatientsState?<p className="g">{inpatientsState.message}</p>:<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
+  <ChartCard title={h.checksTitle} sub={h.checksSub}>{inpatientsState?<p className="g">{inpatientsState.message}</p>:<Bars rows={checkRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</ChartCard>
  </ChartGrid>;
  // ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
  // A nurse (R06) sees the drawn Inpatients page only. The ward census, figures, work tabs, side panels and task assignment below are the
  // charge nurse's and ward manager's (R07, R57: no drawing yet) and are not rendered for her.
- if(dashboardProfile(state.roleProfile)==="R06")return <section className={styles.home} aria-labelledby="nurse-inpatients-title" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="inpatients">
-  <div className={styles.drawn}>
+ if(dashboardProfile(state.roleProfile)==="R06")return <section aria-labelledby="nurse-inpatients-title" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="inpatients">
+  <Dw3Page>
    <DrawnHead icon={BedDouble} title={<span id="nurse-inpatients-title">{h.inpatientsTitle}</span>} sub={h.inpatientsSub}>
     <Link className={"button-primary "+headAction} href={screenRoute("M04-S08")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M04-S08"))}><BedDouble aria-hidden="true"/><span>{h.wardRoundBtn}</span></Link>
    </DrawnHead>
    {inpatientsList}
    {inpatientsMore}
    {inpatientsCharts}
-  </div>
+  </Dw3Page>
  </section>;
  // ---- NURSE TOTAL REPLACEMENT: end ----
  return <section className={styles.home} aria-labelledby="nurse-inpatients-title" lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page="inpatients">
-  <div className={styles.drawn}>
+  <Dw3Page>
    <DrawnHead icon={BedDouble} title={<span id="nurse-inpatients-title">{h.inpatientsTitle}</span>} sub={h.inpatientsSub}>
     <Link className={"button-primary "+headAction} href={screenRoute("M04-S08")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M04-S08"))}><BedDouble aria-hidden="true"/><span>{h.wardRoundBtn}</span></Link>
    </DrawnHead>
    {inpatientsList}
    {inpatientsMore}
    {inpatientsCharts}
-  </div>
+  </Dw3Page>
   <h2 className={styles.srOnly}>{h.wardLists}</h2>
 
   {/* Multi-Ward Census Overview Strip: click any ward to inspect its live bed board */}

@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: Contracts needed by the director drawing (12-director.html)
+  version: 0.1.0-proposal
+  description: >-
+    NOT a live contract. These are the drawn director items that have no service today. The screens show the drawn layout with a
+    "Not connected" line and never fake data. A backend model builds each path below (contract first, then handler, migration with
+    row-level security, runtime-authority grants, tests). Permission names are proposals; reuse an existing one where it fits.
+    Every state change writes its audit record in the same transaction; commands are idempotent by commandId. Nobody approves or grants
+    something for themselves. Connected today: the statistics areas (Hospital activity, Money totals, Departments, Reports figures),
+    the facility profile (read of Hospital settings), the incident list (Quality and safety), the M37 inbox (Notifications).
+servers:
+  - url: /api/v1/operations
+paths:
+  /M29/director/approvals:
+    get:
+      operationId: listDirectorApprovals
+      summary: One inbox of everything that needs the director (drawn Approvals and "Waiting for your decision"): payroll, purchase, expense, fee exemption, department-head leave, recruitment, price change, outgoing report, system access, stock write-off
+      description: >-
+        Each item points at the owning record in HR, procurement, billing, stores, statistics or IT and carries kind, title, amount, asker, state
+        (WAITING, APPROVED, REFUSED, MORE_INFORMATION_ASKED), urgent flag and whether a second signature is needed (amount above the hospital's
+        two-signature limit for purchase, expense, write-off). The count behind "Waiting for you" comes from here.
+      x-module: M29
+      x-permission: director:approve_read
+      x-screens: [My work, Approvals, Reports]
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [WAITING, APPROVED, REFUSED, MORE_INFORMATION_ASKED]}}
+        - {name: kind, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ApprovalItem"}}}}}
+  /M29/director/approvals/{approvalId}:
+    get:
+      operationId: getDirectorApproval
+      summary: One request with its detail lines, history and attachments (drawn detail page)
+      responses: {"200": {description: OK}}
+  /M29/director/approvals/{approvalId}/decision:
+    post:
+      operationId: decideDirectorApproval
+      summary: Approve (note optional), Refuse (reason), Ask for more information (what you need). Above the limit the first signature waits for a second person (deputy director).
+      description: Refused when the decider is the asker, or the same person signs twice. Delegation to an acting director must be active for ACTING_DIRECTOR.
+      x-module: M29
+      x-permission: director:approve
+      x-audit-event: DIRECTOR_APPROVAL_DECIDED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, expectedVersion, decision], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}, decision: {type: string, enum: [APPROVE, REFUSE, ASK_MORE, SECOND_SIGNATURE]}, note: {type: string, maxLength: 1000}}}}}
+      responses: {"200": {description: Decided}, "403": {description: Own request, or not delegated}, "409": {description: Stale version}}
+  /M29/director/actions:
+    get:
+      operationId: listDirectorActions
+      summary: Action follow-up (drawn list: Action, Owner, Due, with All, Open, Late)
+      responses: {"200": {description: OK}}
+    post:
+      operationId: createDirectorAction
+      summary: New action (drawn form: what to do, who, by when; the date cannot be past). Also opened from a department, and from Supplies "Ask stores".
+      x-module: M29
+      x-permission: director:action
+      x-audit-event: DIRECTOR_ACTION_CREATED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, text, owner, dueDate], properties: {commandId: {type: string, format: uuid}, text: {type: string}, owner: {type: string}, dueDate: {type: string, format: date}}}}}
+      responses: {"201": {description: Created}}
+  /M29/director/actions/{actionId}/done:
+    post:
+      operationId: markDirectorActionDone
+      summary: Mark done (drawn form: what was done)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, note], properties: {commandId: {type: string, format: uuid}, note: {type: string}}}}}
+      responses: {"200": {description: Done}}
+  /M29/director/announcements:
+    get:
+      operationId: listAnnouncements
+      summary: Announcements to staff (drawn: Title, To, Sent) and the printed staff notice
+      responses: {"200": {description: OK}}
+    post:
+      operationId: sendAnnouncement
+      summary: New announcement (drawn form: title, message, To = all staff or one department). Delivered through M37.
+      x-module: M29
+      x-permission: director:announce
+      x-audit-event: ANNOUNCEMENT_SENT
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, title, message, audience], properties: {commandId: {type: string, format: uuid}, title: {type: string}, message: {type: string}, audience: {type: string}}}}}
+      responses: {"201": {description: Sent}}
+  /M29/director/delegations:
+    get:
+      operationId: listDelegations
+      summary: Acting-director delegations (drawn Delegation: Person, From, To, State; printed decision letter)
+      responses: {"200": {description: OK}}
+    post:
+      operationId: nameActingDirector
+      summary: Name an acting director (drawn form: person from the staff directory, from, to; end after start). Recorded, dated and limited. Only the hospital director may name.
+      x-module: M29
+      x-permission: director:delegate
+      x-audit-event: DIRECTOR_DELEGATED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, staffId, from, to], properties: {commandId: {type: string, format: uuid}, staffId: {type: string, format: uuid}, from: {type: string, format: date}, to: {type: string, format: date}}}}}
+      responses: {"201": {description: Named}}
+  /M29/director/delegations/{delegationId}/end:
+    post:
+      operationId: endDelegation
+      summary: End now
+      responses: {"200": {description: Ended}}
+  /M29/director/account/entries:
+    get:
+      operationId: listDirectorAccountEntries
+      summary: The director's own account of money advanced to or by the director (drawn: Date, Kind, Amount XAF, State). Added to, never edited.
+      responses: {"200": {description: OK}}
+    post:
+      operationId: recordDirectorAccountEntry
+      summary: Record an entry (date, kind ADVANCE_TO_DIRECTOR | PAID_BACK_BY_DIRECTOR | PAID_BY_DIRECTOR_FOR_HOSPITAL | REPAID_TO_DIRECTOR, amount XAF > 0, purpose, proof). Waits for a second person.
+      x-module: M29
+      x-permission: director:account_write
+      x-audit-event: DIRECTOR_ACCOUNT_ENTRY
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, date, kind, amount, purpose], properties: {commandId: {type: string, format: uuid}, date: {type: string, format: date}, kind: {type: string}, amount: {type: integer, minimum: 1}, purpose: {type: string}, proof: {type: string}}}}}
+      responses: {"201": {description: Recorded}}
+  /M29/director/account/entries/{entryId}/correction:
+    post:
+      operationId: correctDirectorAccountEntry
+      summary: Correct details with a reason; the earlier values stay in the history (added to, never edited)
+      responses: {"201": {description: Corrected}}
+  /M29/director/account/entries/{entryId}/attachments:
+    post:
+      operationId: attachDirectorAccountProof
+      summary: Attach a file
+      responses: {"201": {description: Attached}}
+  /M29/director/account/entries/{entryId}/confirmation:
+    post:
+      operationId: confirmDirectorAccountEntry
+      summary: Confirm (drawn checkbox "I have checked this"); only the deputy director, never the person who recorded it. Refuse needs a reason.
+      x-module: M29
+      x-permission: director:account_confirm
+      x-audit-event: DIRECTOR_ACCOUNT_CONFIRMED
+      responses: {"200": {description: Confirmed}, "403": {description: Same person}}
+  /M29/director/closings:
+    get:
+      operationId: listDailyClosings
+      summary: Daily closings with Received, Paid out, Net and the split cash / mobile money / insurance (drawn Money and "Closing of <date>"); read only, published by the cashier and finance
+      x-module: M19
+      x-permission: m28:read_financial
+      responses: {"200": {description: OK}}
+  /M29/director/finance-position:
+    get:
+      operationId: getFinancePosition
+      summary: Cash and bank, owed to suppliers and the budget used this year by line (drawn Money tiles and "Budget used this year")
+      x-module: M19
+      x-permission: m28:read_financial
+      responses: {"200": {description: OK}}
+  /M29/director/staff-figures:
+    get:
+      operationId: getStaffFigures
+      summary: Employed, on duty now, on leave today, posts vacant, by department, contracts and licences expiring in 90 days, absence this month (drawn Staff). Numbers only; HR owns the files.
+      x-module: M24
+      x-permission: director:staff_figures
+      responses: {"200": {description: OK}}
+  /M29/director/supplies-below-level:
+    get:
+      operationId: listItemsBelowLevel
+      summary: Items below the agreed level with what is left and the level (drawn Supplies)
+      x-module: M22
+      x-permission: director:supplies_read
+      responses: {"200": {description: OK}}
+  /M29/director/complaints:
+    get:
+      operationId: listComplaints
+      summary: Complaints (drawn Quality and safety card; detail page; answer recorded; printed complaint and answer)
+      responses: {"200": {description: OK}}
+    post:
+      operationId: recordComplaintAnswer
+      summary: Record the answer (drawn form on the complaint page)
+      responses: {"200": {description: Answered}}
+  /M29/director/incidents/{incidentId}/assignment:
+    post:
+      operationId: assignIncident
+      summary: Assign (who follows it up); an incident cannot be closed before it is assigned
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, required: [commandId, owner], properties: {commandId: {type: string, format: uuid}, owner: {type: string}}}}}
+      responses: {"200": {description: Assigned}}
+  /M29/director/incidents/{incidentId}/closure:
+    post:
+      operationId: closeIncident
+      summary: Close incident (what was found and changed)
+      responses: {"200": {description: Closed}}
+  /M29/director/emergency-access-reviews/{accessId}/finding:
+    post:
+      operationId: reviewEmergencyAccess
+      summary: Review emergency access (finding JUSTIFIED | NOT_JUSTIFIED with a note, required when not justified); refused for the person who used the access. The existing M33 review screen is the same work.
+      responses: {"200": {description: Reviewed}}
+  /M29/director/departments/{departmentCode}:
+    get:
+      operationId: getDepartmentSummary
+      summary: Department page: head, patients, staff, revenue and open matters this month, incidents, history (drawn Departments > Open)
+      responses: {"200": {description: OK}}
+  /M29/director/departments/{departmentCode}/head:
+    post:
+      operationId: changeDepartmentHead
+      summary: Change head of department (drawn form: new head). HR owns the post; this asks HR to apply it.
+      x-module: M24
+      x-permission: director:department_head
+      x-audit-event: DEPARTMENT_HEAD_CHANGED
+      responses: {"200": {description: Changed}}
+  /M29/director/hospital-settings/proposals:
+    post:
+      operationId: proposeHospitalSettings
+      summary: Send for approval (name, city, telephone, time zone, two-signature limit, main fees; plus a reason). A second person (hospital director or deputy) approves; nobody approves their own proposal.
+      x-module: M29
+      x-permission: director:settings_propose
+      x-audit-event: HOSPITAL_SETTINGS_PROPOSED
+      responses: {"201": {description: Proposed}}
+  /M29/director/approval-limits:
+    get:
+      operationId: getApprovalLimits
+      summary: The hospital's two-signature limit (XAF) and the main fees (general consultation, specialist consultation, delivery), read from the price list
+      responses: {"200": {description: OK}}
+  /M29/director/decision-register:
+    get:
+      operationId: getDecisionRegister
+      summary: Register of decisions for printing (every approval not waiting)
+      responses: {"200": {description: OK}}
+components:
+  schemas:
+    ApprovalItem:
+      type: object
+      required: [approvalId, kind, title, state, askedBy]
+      properties:
+        approvalId: {type: string}
+        kind: {type: string, enum: [PAYROLL, PURCHASE, EXPENSE, FEE_EXEMPTION, DEPARTMENT_HEAD_LEAVE, RECRUITMENT, PRICE_CHANGE, OUTGOING_REPORT, SYSTEM_ACCESS, STOCK_WRITE_OFF]}
+        title: {type: string}
+        amount: {type: integer}
+        askedBy: {type: string}
+        state: {type: string, enum: [WAITING, APPROVED, REFUSED, MORE_INFORMATION_ASKED]}
+        urgent: {type: boolean}
+        secondSignatureNeeded: {type: boolean}
+        firstSignedBy: {type: string}
+        owner: {type: object, description: "Module and record id that owns the request"}
+        version: {type: integer}

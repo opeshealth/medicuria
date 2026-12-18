@@ -13,7 +13,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {showDate} from "../../lib/facility-profile";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {readWardChecks,type NursingCall,type Plan} from "./ward-round.mjs";
-import {ListTools,drawnStyles,listClass,matches} from "./NursePage";
+import {ListTools,kit,listClass,matches} from "./NurseKit";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Lang="en"|"fr";
@@ -76,7 +76,7 @@ export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang
  const shown=(rows??[]).filter(r=>(chip==="all"||kindOf(r.status)===chip)&&matches(query,nameOf(r.patientId),r.title,r.where));
  const word=(s:string)=>{const k=kindOf(s);return k==="other"?s:t[k as "published"|"toReview"|"draft"];};
  const tone=(s:string)=>{const k=kindOf(s);return k==="published"?"ok":k==="toReview"?"warn":undefined;};
- return <section className={drawnStyles.listCard} aria-labelledby="nurse-care-plans-h" data-nurse-care-plans="">
+ return <section className={kit.listCard} aria-labelledby="nurse-care-plans-h" data-nurse-care-plans="">
   <h2 id="nurse-care-plans-h"><ClipboardList aria-hidden="true"/>{t.carePlans}</h2><small>{t.carePlansSub}</small>
   {rows===null?<p className={d2.quiet} role="status">{t.reading}</p>
    :!rows.length?<p className={d2.quiet} role="status">{failed?t.unread:t.noPlans}</p>

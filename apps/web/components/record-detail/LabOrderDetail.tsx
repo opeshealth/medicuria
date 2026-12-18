@@ -7,7 +7,8 @@
 import Link from "next/link";
 import {useCallback,useMemo} from "react";
 import {ClipboardCheck,FileText,FlaskConical,PackageCheck,TestTube,type LucideIcon} from "lucide-react";
-import {Badge,Panel,StateMessage,WorklistTable,type Tone} from "../dashboards/kit";
+import {type Tone} from "../dashboards/kit";
+import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {handoffLabTask,type LabTask} from "../lab/lab-workflow";

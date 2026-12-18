@@ -73,7 +73,11 @@ public final class IncidentJdbc {
 
  public record ReportInput(String category,String severity,String description,String immediateAction,String place,
                            java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
-                           Instant occurredAt,String witness,boolean hideReporter){}
+                           Instant occurredAt,String witness,boolean hideReporter,String whyItHappened){
+   public ReportInput(String category,String severity,String description,String immediateAction,String place,
+                      java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
+                      Instant occurredAt,String witness,boolean hideReporter){this(category,severity,description,immediateAction,place,unitId,encounterId,patientId,patientRef,occurredAt,witness,hideReporter,null);}
+  }
  public record Result(Map<String,Object> body,boolean replayed){}
 
  private final NursingHttpHandler.ScopedConnections connections;
@@ -141,7 +145,7 @@ public final class IncidentJdbc {
   });
  }
 
- private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version";
+ private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version,why_it_happened";
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
@@ -152,7 +156,7 @@ public final class IncidentJdbc {
   m.put("occurredAt",NursingDb.iso(r,11));m.put("reportedAt",NursingDb.iso(r,12));
   m.put("reportedById",hidden?null:r.getString(13));m.put("reportedByMe",a.actorId().equals(reporter));m.put("hideReporter",hidden);
   m.put("witness",r.getString(15));m.put("status",r.getString(16));m.put("reviewDueAt",NursingDb.iso(r,17));
-  m.put("immediateAlert",r.getBoolean(18));m.put("settingsVersion",r.getLong(19));
+  m.put("immediateAlert",r.getBoolean(18));m.put("settingsVersion",r.getLong(19));m.put("whyItHappened",r.getString(20));
   return m;
  }
  private Map<String,Object> reportBody(Connection c,java.util.UUID incidentId,TrustedAccessContext a) throws SQLException {
@@ -170,6 +174,7 @@ public final class IncidentJdbc {
   String immediate=text(in.immediateAction(),1000,false);
   String place=text(in.place(),120,false);
   String witness=text(in.witness(),200,false);
+   String why=text(in.whyItHappened(),1000,false);
   String patientRef=in.patientRef()==null?null:in.patientRef().strip();
   if(patientRef!=null&&(patientRef.isEmpty()||patientRef.length()>64||patientRef.chars().anyMatch(ch->ch<0x20||ch==0x7f)))throw new Refused("invalid_incident");
   if(in.patientId()!=null&&patientRef!=null&&!patientRef.equals(in.patientId().toString()))throw new Refused("invalid_incident");
@@ -188,7 +193,7 @@ public final class IncidentJdbc {
      &&Objects.equals(immediate,prior.get("immediateAction"))&&Objects.equals(place,prior.get("place"))&&Objects.equals(witness,prior.get("witness"))
      &&Objects.equals(in.unitId()==null?null:in.unitId().toString(),prior.get("unitId"))&&Objects.equals(in.encounterId()==null?null:in.encounterId().toString(),prior.get("encounterId"))
      &&Objects.equals(in.patientId()==null?null:in.patientId().toString(),prior.get("patientId"))&&Objects.equals(patientRef,prior.get("patientRef"))
-     &&Objects.equals(at.toString(),prior.get("occurredAt"))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"));
+     &&Objects.equals(at.toString(),prior.get("occurredAt"))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"))&&Objects.equals(why,prior.get("whyItHappened"));
     if(!same)throw new Refused("command_id_reused");
     return new Result(prior,true);
    }
@@ -198,14 +203,14 @@ public final class IncidentJdbc {
    boolean alert=settings.immediateAlertSeverities().contains(sev);
    java.util.UUID id=java.util.UUID.randomUUID();
    // FK failures (unknown patient, unknown unit) surface as constraint_violation via NursingDb.map
-   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_reports (tenant_id,facility_id,incident_id,command_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,witness,occurred_at,reported_at,reported_by,hide_reporter,status,review_due_at,immediate_alert,settings_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_reports (tenant_id,facility_id,incident_id,command_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,witness,occurred_at,reported_at,reported_by,hide_reporter,status,review_due_at,immediate_alert,settings_version,why_it_happened,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
     s.setQueryTimeout(5);int i=1;
     s.setObject(i++,a.tenantId());s.setObject(i++,a.facilityId());s.setObject(i++,id);s.setObject(i++,command);
     s.setString(i++,cat);s.setString(i++,sev);s.setString(i++,description);s.setString(i++,immediate);s.setString(i++,place);
     s.setObject(i++,in.unitId());s.setObject(i++,in.encounterId());s.setObject(i++,in.patientId());s.setString(i++,patientRef);
     s.setString(i++,witness);s.setTimestamp(i++,java.sql.Timestamp.from(at));s.setTimestamp(i++,java.sql.Timestamp.from(now));
     s.setObject(i++,a.actorId());s.setBoolean(i++,in.hideReporter());s.setString(i++,"REPORTED");
-    s.setTimestamp(i++,java.sql.Timestamp.from(due));s.setBoolean(i++,alert);s.setLong(i++,settings.version());s.setString(i++,authRef);
+    s.setTimestamp(i++,java.sql.Timestamp.from(due));s.setBoolean(i++,alert);s.setLong(i++,settings.version());s.setString(i++,why);s.setString(i++,authRef);
     s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,

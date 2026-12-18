@@ -298,16 +298,23 @@ public class FolioService {
   * POST folios/{id}/interim-bill: the folio's calculated charges are posted and put on one DRAFT invoice, in one transaction. A charge waiting for a
   * discount decision stays on the folio. Issuing the invoice is still a second person's step (m19:issue); this never issues it.
   */
- public Map<String,Object> interimBill(Cmd c,UUID accountId){
+ public Map<String,Object> interimBill(Cmd c,UUID accountId){return interimBill(c,accountId,Map.of());}
+ public Map<String,Object> interimBill(Cmd c,UUID accountId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
-  Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.interim","id",accountId),()->{
+  Body b=Body.of(raw,"billToPayerRef","dueDate");
+  UUID billTo=b.optUuid("billToPayerRef");
+  java.sql.Date due=null;
+  String dueText=b.optText("dueDate",10);
+  if(dueText!=null){try{due=java.sql.Date.valueOf(dueText);}catch(RuntimeException e){throw BillingException.bad("invalid_interim_bill");}}
+  final UUID billToF=billTo;final java.sql.Date dueF=due;
+  Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.interim","id",accountId,"billTo",billToF,"due",dueF),()->{
    openAccount(a,accountId);
    if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='DRAFT')",Boolean.class,a.cell(),a.facility(),accountId)))
     throw BillingException.conflict("draft_invoice_exists");
    List<UUID> calculated=core.jdbc.queryForList("SELECT charge_id FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status='CALCULATED' "+
     "AND discount_request_status IS DISTINCT FROM 'PENDING' ORDER BY created_at,charge_id",UUID.class,a.cell(),a.facility(),accountId);
    for(UUID ch:calculated)billing.post(new Cmd(a,derived(c.id(),"post|"+ch)),ch,Map.of());
-   Map<String,Object> draft=billing.draftInvoice(new Cmd(a,derived(c.id(),"draft|"+accountId)),accountId);
+   Map<String,Object> draft=billing.draftInvoice(new Cmd(a,derived(c.id(),"draft|"+accountId)),accountId,billToF,dueF);
    core.event(c,"ACCOUNT",accountId,"INTERIM_BILL_DRAFTED",null,null,null,Map.of("invoiceId",draft.get("invoiceId"),"postedCharges",calculated.size()));
    return Map.of("invoiceId",draft.get("invoiceId"),"postedCount",calculated.size());
   });

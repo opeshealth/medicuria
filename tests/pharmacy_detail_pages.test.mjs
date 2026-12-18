@@ -64,9 +64,9 @@ test("the record pages carry no sample data or dosing text from the drawing, in 
  const keys=o=>Object.entries(o).flatMap(([k,v])=>v&&typeof v==="object"&&!Array.isArray(v)?keys(v).map(x=>k+"."+x):[k]);
  assert.deepEqual(keys(t.fr).sort(),keys(t.en).sort(),"every English text has its French");
  assert.equal(t.en.cols.length,t.fr.cols.length);assert.equal(t.en.cols.length,10,"the drawn medicines table has ten columns");
- const css=read("apps/web/components/pharmacy/pharmacy-detail.module.css");
- assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/shadow|gradient/i);assert.match(css,/\.page\{background:var\(--surface\);border:1px solid var\(--border\);border-radius:10px;padding:20px 24px/,"the drawn page card");
- assert.match(css,/\.page \.b\.row\{height:32px\}/,"row controls are 32px");
+ const css=read("apps/web/components/pharmacy/drawn/pharmacy-drawn-overrides.module.css");
+ assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/shadow|gradient/i);assert.match(css,/\.host:global\(\.dw-5\) :global\(\.page\)\{position:static;width:auto;height:auto;overflow:visible/,"the drawn page card is the drawing's .page, placed in the flow");
+ assert.match(css,/\.host:global\(\.dw-5\) :global\(\.b\)\.row\{height:32px\}/,"row controls are 32px");
 });
 
 test("the task screens are drawn as the drawing's pages: white page card, drawn bars, drawn actions with no service say so",()=>{

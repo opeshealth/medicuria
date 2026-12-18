@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {ArrowLeft,BedDouble,BriefcaseMedical,ExternalLink,FolderOpen,ListOrdered} from "lucide-react";
+import {ArrowLeft,BedDouble,BriefcaseMedical,ExternalLink,FolderOpen,ListOrdered,MapPin} from "lucide-react";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -9,23 +9,18 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {call as hrCall} from "../../lib/hr/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {areaName,codeFromSlug,kindLabel,onDutyNow,rostersCovering,type Area,type DutyShift} from "../../lib/hospital-areas/areas.mjs";
-import {Badge,StateMessage} from "../dashboards/kit";
+import {Dw,DwCard,DwHead,Msg,Tag} from "./drawn";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {getJson,refused,useHospitalAreas} from "./data";
 import {wardPath} from "../../lib/beds/ward-slug.mjs";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
-import styles from "./hospital-areas.module.css";
 
 type Phase<T>={phase:"loading"}|{phase:"denied"}|{phase:"failed"}|{phase:"ready";data:T};
 const href=(id:string)=>{try{return screenPath(id);}catch{return null;}};
 
-function Block({title,icon:Icon,link,children}:{title:string;icon:typeof BedDouble;link?:{href:string|null;label:string};children:ReactNode}){
- return <section className={styles.block} aria-label={title}>
-  <div className={styles.blockHead}><h2><Icon aria-hidden="true"/>{title}</h2>
-   {link?.href&&<Link href={link.href}>{link.label}<ExternalLink aria-hidden="true"/></Link>}</div>
-  {children}
- </section>;
+function Block({title,icon,link,children}:{title:string;icon:typeof BedDouble;link?:{href:string|null;label:string};children:ReactNode}){
+ return <DwCard title={title} icon={icon} extra={link?.href?<Link className="button-secondary b" href={link.href}>{link.label}<ExternalLink aria-hidden="true" width={16} height={16}/></Link>:undefined}>{children}</DwCard>;
 }
 
 type QueueEntry={entryId:string;patientId:string;pointId:string;pointNameEn:string;pointNameFr:string;state:string;emergency:boolean;queueNumber?:number|null;waitedMinutes?:number};
@@ -45,20 +40,20 @@ function QueueBlock({pointIds,lang,t}:{pointIds:string[];lang:Lang;t:Text}){
  const count=(state:string)=>rows.filter(r=>r.state===state).length;
  const stateLabel=(s:string)=>s==="CALLED"?t.called:s==="IN_CONSULTATION"?t.inConsultation:t.waiting;
  return <Block title={t.queue} icon={ListOrdered} link={{href:href("M03-S01"),label:t.openQueue}}>
-  {result.phase==="loading"&&<StateMessage kind="loading" lang={lang} message={t.loading}/>}
-  {result.phase==="denied"&&<StateMessage kind="denied" lang={lang} message={t.queueDenied}/>}
-  {result.phase==="failed"&&<StateMessage kind="unavailable" lang={lang} message={t.queueFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
+  {result.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
+  {result.phase==="denied"&&<Msg kind="denied" message={t.queueDenied}/>}
+  {result.phase==="failed"&&<Msg kind="unavailable" message={t.queueFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
   {result.phase==="ready"&&<>
-   <div className={styles.counts}><Badge tone="info">{t.waiting}: {count("WAITING")}</Badge><Badge tone="info">{t.called}: {count("CALLED")}</Badge>
-    <Badge tone="good">{t.inConsultation}: {count("IN_CONSULTATION")}</Badge>{rows.some(r=>r.emergency)&&<Badge tone="urgent">{t.emergency}: {rows.filter(r=>r.emergency).length}</Badge>}</div>
-   {rows.length===0?<StateMessage kind="empty" lang={lang} message={t.queueNone}/>:
+   <div className="cx-row"><Tag tone="info">{t.waiting}: {count("WAITING")}</Tag><Tag tone="info">{t.called}: {count("CALLED")}</Tag>
+    <Tag tone="good">{t.inConsultation}: {count("IN_CONSULTATION")}</Tag>{rows.some(r=>r.emergency)&&<Tag tone="urgent">{t.emergency}: {rows.filter(r=>r.emergency).length}</Tag>}</div>
+   {rows.length===0?<Msg kind="empty" message={t.queueNone}/>:
     // Patients are always a list (owner rule): one row per patient, stacked as labelled rows on a phone.
     <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.queue}</caption>
      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.point}</th><th scope="col">{t.status}</th></tr></thead>
      <tbody>{rows.map(r=><tr key={r.entryId}>
-      <td data-primary="" data-label={t.patient}>{r.queueNumber!=null?r.queueNumber+" · ":""}{patientLabel(who[r.patientId],lang)}</td>
-      <td data-label={t.point}>{lang==="fr"?r.pointNameFr:r.pointNameEn}</td>
-      <td data-label={t.status}>{r.emergency&&<><Badge tone="urgent">{t.emergency}</Badge> </>}<Badge tone={r.state==="WAITING"?"info":"good"}>{stateLabel(r.state)}</Badge></td>
+      <td data-primary="" data-l={t.patient}>{r.queueNumber!=null?r.queueNumber+" · ":""}{patientLabel(who[r.patientId],lang)}</td>
+      <td data-l={t.point}>{lang==="fr"?r.pointNameFr:r.pointNameEn}</td>
+      <td data-l={t.status}>{r.emergency&&<><Tag tone="urgent">{t.emergency}</Tag> </>}<Tag tone={r.state==="WAITING"?"info":"good"}>{stateLabel(r.state)}</Tag></td>
      </tr>)}</tbody></table></div>}
   </>}
  </Block>;
@@ -84,25 +79,25 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
  const data=result.phase==="ready"?result.data:{wards:[],beds:[]};
  const who=usePatientIdentities(data.beds.map(b=>b.patientId));
  return <Block title={t.inpatients} icon={BedDouble} link={{href:href("M04-S04"),label:t.openBoard}}>
-  {result.phase==="loading"&&<StateMessage kind="loading" lang={lang} message={t.loading}/>}
-  {result.phase==="denied"&&<StateMessage kind="denied" lang={lang} message={t.bedsDenied}/>}
-  {result.phase==="failed"&&<StateMessage kind="unavailable" lang={lang} message={t.bedsFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
+  {result.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
+  {result.phase==="denied"&&<Msg kind="denied" message={t.bedsDenied}/>}
+  {result.phase==="failed"&&<Msg kind="unavailable" message={t.bedsFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
   {result.phase==="ready"&&<>
-   <div className={styles.counts}>{wardIds.map(id=>{
+   <div className="cx-row">{wardIds.map(id=>{
     const w=data.wards.find(x=>String(x.wardId).toLowerCase()===id);
     const label=w?`${w.name||w.ward}: ${w.occupied} ${t.occupied}, ${w.free} ${t.free}`:t.wardUnknown,to=w?wardPath(w.ward):null;
     // A ward opens its own page with every bed and its state.
-    return to?<Link key={id} href={to} className="button-open"><BedDouble aria-hidden="true"/>{label}</Link>:<Badge key={id} tone={w?"info":"warning"}>{label}</Badge>;
+    return to?<Link key={id} href={to} className="button-secondary b"><BedDouble aria-hidden="true"/>{label}</Link>:<Tag key={id} tone={w?"info":"warning"}>{label}</Tag>;
    })}</div>
-   {data.beds.length===0?<StateMessage kind="empty" lang={lang} message={t.inpatientsNone}/>:
+   {data.beds.length===0?<Msg kind="empty" message={t.inpatientsNone}/>:
     <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.inpatients}</caption>
      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.ward}</th><th scope="col">{t.bed}</th><th scope="col">{t.open}</th></tr></thead>
      <tbody>{data.beds.map(b=>{const w=data.wards.find(x=>String(x.wardId).toLowerCase()===b.wardId);const name=patientLabel(who[b.patientId],lang);
       return <tr key={b.wardId+b.bed+b.patientId}>
-       <td data-primary="" data-label={t.patient}>{name}</td>
-       <td data-label={t.ward}>{w&&wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.name||w.ward}</Link>:w?.name||w?.ward||"—"}</td>
-       <td data-time="" data-label={t.bed}>{b.bed}</td>
-       <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-open" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
+       <td data-primary="" data-l={t.patient}>{name}</td>
+       <td data-l={t.ward}>{w&&wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.name||w.ward}</Link>:w?.name||w?.ward||"—"}</td>
+       <td data-time="" data-l={t.bed}>{b.bed}</td>
+       <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-secondary b" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
       </tr>;})}</tbody></table></div>}
   </>}
  </Block>;
@@ -126,11 +121,11 @@ function DutyBlock({departmentIds,lang,t}:{departmentIds:string[];lang:Lang;t:Te
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,true,300_000);
  return <Block title={t.duty} icon={BriefcaseMedical} link={{href:href("M24-S03"),label:t.openRoster}}>
-  {result.phase==="loading"&&<StateMessage kind="loading" lang={lang} message={t.loading}/>}
-  {result.phase==="denied"&&<StateMessage kind="denied" lang={lang} message={t.dutyDenied}/>}
-  {result.phase==="failed"&&<StateMessage kind="unavailable" lang={lang} message={t.dutyFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
-  {result.phase==="ready"&&(result.data.length===0?<StateMessage kind="empty" lang={lang} message={t.dutyNone}/>:
-   <ul className={styles.rows}>{result.data.map(s=>{const p=directory.find(s.staffId);
+  {result.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
+  {result.phase==="denied"&&<Msg kind="denied" message={t.dutyDenied}/>}
+  {result.phase==="failed"&&<Msg kind="unavailable" message={t.dutyFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
+  {result.phase==="ready"&&(result.data.length===0?<Msg kind="empty" message={t.dutyNone}/>:
+   <ul className="tl">{result.data.map(s=>{const p=directory.find(s.staffId);
     return <li key={s.staffId}><div><strong>{p?.displayName||s.familyName||s.staffNumber}</strong>{p?.role&&<><br/><span>{p.role}</span></>}</div>
      <span>{s.templateCode&&s.templateCode+" · "}{t.until} {showTime(s.endsAt)}</span></li>;})}</ul>)}
  </Block>;
@@ -143,25 +138,23 @@ export function AreaPage({slug}:{slug:string}){
  const {state,reload}=useHospitalAreas();
  const code=codeFromSlug(slug);
  const area:Area|undefined=state.phase==="ready"&&code?state.areas.find(a=>a.code===code):undefined;
- const back=<Link href="/workforce/hospital-areas" className="button-secondary"><ArrowLeft aria-hidden="true"/>{t.back}</Link>;
- if(state.phase!=="ready"||!area)return <div className={styles.page}>
-  <header className={styles.head}><div><h1>{t.title}</h1></div><div className={styles.toolbar}>{back}</div></header>
-  {state.phase==="loading"&&<StateMessage kind="loading" lang={l} message={t.loading}/>}
-  {state.phase==="failed"&&<StateMessage kind="unavailable" lang={l} message={t.failed} onRetry={reload} retryLabel={t.retry}/>}
-  {state.phase==="ready"&&<StateMessage kind="empty" lang={l} message={t.notFound}/>}
- </div>;
+ const back=<Link href="/workforce/hospital-areas" className="button-secondary b"><ArrowLeft aria-hidden="true" width={16} height={16}/>{t.back}</Link>;
+ const Icon0=MapPin;
+ if(state.phase!=="ready"||!area)return <Dw>
+  <DwHead icon={Icon0} title={t.title} acts={back}/>
+  {state.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
+  {state.phase==="failed"&&<Msg kind="unavailable" message={t.failed} onRetry={reload} retryLabel={t.retry}/>}
+  {state.phase==="ready"&&<Msg kind="empty" message={t.notFound}/>}
+ </Dw>;
  const Icon=KIND_ICONS[area.kind];
  const theatre=area.kind==="THEATRE"?href("M14-S01"):null;
  const nothing=!area.pointIds.length&&!area.wardIds.length&&!area.departmentIds.length;
- return <div className={styles.page}>
-  <header className={styles.head}>
-   <div><h1><Icon aria-hidden="true"/>{areaName(area,l)}</h1><p className={styles.lead}>{kindLabel(area.kind,l)}</p></div>
-   <div className={styles.toolbar}>{theatre&&<Link href={theatre} className="button-secondary"><ExternalLink aria-hidden="true"/>{t.theatre}</Link>}{back}</div>
-  </header>
-  {nothing?<StateMessage kind="empty" lang={l} message={t.nothingLinked}/>:<div className={styles.sections}>
+ return <Dw>
+  <DwHead icon={Icon} title={areaName(area,l)} sub={kindLabel(area.kind,l)} acts={<>{theatre&&<Link href={theatre} className="button-secondary b"><ExternalLink aria-hidden="true" width={16} height={16}/>{t.theatre}</Link>}{back}</>}/>
+  {nothing?<Msg kind="empty" message={t.nothingLinked}/>:<div className="stack">
    {area.departmentIds.length>0&&<DutyBlock departmentIds={area.departmentIds} lang={l} t={t}/>}
    {area.pointIds.length>0&&<QueueBlock pointIds={area.pointIds} lang={l} t={t}/>}
    {area.wardIds.length>0&&<InpatientBlock wardIds={area.wardIds} lang={l} t={t}/>}
   </div>}
- </div>;
+ </Dw>;
 }

@@ -4,7 +4,7 @@
  * and the contact band are shared. There is no national header.
  *
  * Every hospital value comes from the administration settings (M29 hospital profile, M31 print branding); nothing about a hospital is
- * typed here. A value with no setting yet (tax number NIU, licence number, confidentiality line, verification code, copy number) keeps its
+ * typed here. The tax number (NIU) and the authorisation number come from the facility profile (taxNumber, authorisationNumber). A value with no setting yet (confidentiality line, verification code, copy number) keeps its
  * slot at the drawn size and stays empty: it is never invented. Page numbers come from the browser at print time (CSS page counter).
  *
  * The parts are built once as a small node tree, so the same markup is rendered by React (Letterhead.tsx) and as an HTML string for the
@@ -18,17 +18,19 @@ export const PAPERS=["a4","a4-landscape","a5","receipt-80mm"] as const;
 export type Paper=(typeof PAPERS)[number];
 
 export const LETTERHEAD_TEXT={
- en:{noName:"Hospital name not set in the hospital settings",address:"Address",phone:"Telephone",email:"Email",number:"No.",date:"Date",
+ en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",number:"No.",date:"Date",
   prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
- fr:{noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",number:"N°",date:"Date",
+ fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",number:"N°",date:"Date",
   prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
 } as const;
 
 /** What the letterhead prints, read from the settings only. null means "not set": the slot stays, the value is never guessed. */
 export type LetterheadModel={
  name:string|null;altName:string|null;emblem:string;seal:string;address:string|null;phone:string|null;email:string|null;footer:string|null;
+ /** Tax number (NIU) and authorisation number (the drawing's "Licence" / "Autorisation"): the facility profile settings; null when not set. */
+ taxNumber:string|null;licenceNumber:string|null;
  /** Slots drawn by the owner that have no setting yet (backend to be built). Always null today. */
- taxNumber:null;licenceNumber:null;confidentiality:null;verificationCode:null;copyNumber:null;
+ confidentiality:null;verificationCode:null;copyNumber:null;
 };
 type Values=Record<string,unknown>;
 const obj=(v:unknown)=>(v&&typeof v==="object"&&!Array.isArray(v)?v:{}) as Values;
@@ -52,7 +54,7 @@ export function letterheadModel(profile:{values?:Values}|null|undefined,branding
  const seal=uploadedSealUrl(v.sealMediaType,v.sealBase64)??svgUri(sealSvg({hospitalName:local??"",city:str(v.city)??"",color:BRAND.blue,id:"letterhead-seal"}));
  const phone=str(v.phone),email=str(v.email);
  return {name,altName,emblem:logo??seal,seal,address:str(v.address)??str(b.address),phone:phone??(email?null:str(b.contact)),email,
-  footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:null,licenceNumber:null,confidentiality:null,verificationCode:null,copyNumber:null};
+  footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:str(v.taxNumber),licenceNumber:str(v.authorisationNumber),confidentiality:null,verificationCode:null,copyNumber:null};
 }
 
 /** A node of the shared markup: [tag, attributes, ...children]. Attribute "class" becomes className in React. */
@@ -73,6 +75,10 @@ const contact=(n:keyof typeof ICONS,label:string,value:string|null)=>value?el("s
 export function watermarkNode(m:LetterheadModel):LhElement{
  return el("div",{class:"mc-lh mc-lh-wm","aria-hidden":"true"},el("img",{src:m.seal,alt:""}));
 }
+const idsNode=(m:LetterheadModel,t:{taxNumber:string;licenceNumber:string}):LhElement=>{
+ const ids=[m.taxNumber?t.taxNumber+" : "+m.taxNumber:null,m.licenceNumber?t.licenceNumber+" : "+m.licenceNumber:null].filter(Boolean).join(" · ");
+ return ids?el("p",{class:"mc-lh-ids","data-tax-number":m.taxNumber??"","data-licence-number":m.licenceNumber??""},ids):el("p",{class:"mc-lh-ids","data-awaiting-setting":"tax-number licence-number"});
+};
 /** Hospital header and the double rule under it. */
 export function headNode(m:LetterheadModel,paper:Paper,lang:PrintLang):LhElement{
  const t=LETTERHEAD_TEXT[lang];
@@ -82,8 +88,8 @@ export function headNode(m:LetterheadModel,paper:Paper,lang:PrintLang):LhElement
    el("div",{class:"mc-lh-nm"},
     m.name?el("p",{class:"mc-lh-name"},m.name):el("p",{class:"mc-lh-name mc-lh-unset"},"["+t.noName+"]"),
     m.altName?el("p",{class:"mc-lh-alt"},m.altName):null,
-    // Tax number (NIU) and licence number: drawn, no setting yet. The slot keeps its height and stays empty.
-    el("p",{class:"mc-lh-ids","data-awaiting-setting":"tax-number licence-number"})),
+    // Tax number (NIU) and authorisation number, as drawn ("NIU : x · Licence : y"). With neither set the slot keeps its height and stays empty.
+    idsNode(m,t)),
    el("address",{class:"mc-lh-ct"},contact("pin",t.address,m.address),contact("tel",t.phone,m.phone),contact("mail",t.email,m.email))),
   el("div",{class:"mc-lh-rule","aria-hidden":"true"}));
 }

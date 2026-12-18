@@ -72,6 +72,7 @@
         "ward_*",
         "admission_*",
         "encounter_outcomes",
+        "death_confirmations",
         "encounter_worklist_index",
         "practitioner_*",
         "professional_authority_grants"

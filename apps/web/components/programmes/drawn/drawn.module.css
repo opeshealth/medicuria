@@ -1,0 +1,23 @@
+/* Deviations from the verbatim drawing sheet (AGENTS.md section 6): flat 1px edges, a visible focus ring, a thin even urgent edge, and the lines the drawing does not have
+   (Not connected, Not read). Everything else on these screens is the drawing's own class names inside components/drawn/Dw19. */
+.root :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.root :is(:global(.button-primary),:global(.button-secondary),:global(.b)):disabled{cursor:not-allowed;opacity:1}
+.root .nc{margin:6px 0 10px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface-subtle);color:var(--muted);font-size:13px}
+.root .bad{margin:6px 0 10px;padding:8px 12px;border:1px solid var(--danger-border);border-radius:6px;background:var(--danger-bg);color:var(--danger);font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.root .busy{margin:6px 0 10px;color:var(--muted);font-size:13px}
+.root .rurg td:first-child{border-inline-start:2px solid var(--danger)}
+.root .link{text-decoration:none}
+.root .lnk{background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer;min-height:0}
+.root .sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.root .actsCell{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.root .bar0{margin-top:0}
+.root .rule{margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-subtle)}
+.root .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.root .tabs{display:flex;gap:6px;flex-wrap:wrap}
+.root .settingsRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
+.root .settingsRow small{display:block;color:var(--muted)}
+.root .settingsVal{color:var(--muted);font-size:13px;text-align:end}
+.root .secNav{display:flex;flex-direction:column;gap:6px}
+.root .settingsGrid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:767px){.root .settingsGrid{grid-template-columns:minmax(0,1fr)}.root .settingsRow{grid-template-columns:minmax(0,1fr)}.root .settingsVal{text-align:start}}
+.root .noscroll{overflow-x:visible}

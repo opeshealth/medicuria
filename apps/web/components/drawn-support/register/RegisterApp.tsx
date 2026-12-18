@@ -1,0 +1,275 @@
+"use client";
+/**
+ * The drawn register screens of drawings 16 and 17, in the drawings' own markup and class names inside the scoped sheets
+ * (components/drawn/Dw16, Dw17): heading, state chips, search and sort, list, record page (details, attachments, history), forms, the
+ * paper of a list or a record (Print preview first, then On screen). Nothing is invented: a screen whose service does not give the
+ * register shows the drawn layout with a "Not connected" line and its steps disabled; a step with no service says why and never changes a row.
+ */
+import Link from "next/link";
+import {usePathname,useRouter,useSearchParams} from "next/navigation";
+import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type FormEvent,type ReactNode} from "react";
+import {CircleCheck,Download,Eye,Paperclip,Pencil,Plus,Printer,Search,TriangleAlert,RotateCw,Check} from "lucide-react";
+import {Dw16} from "../../drawn/Dw16";
+import {Dw17} from "../../drawn/Dw17";
+import {InFrontDialog} from "../../dashboards/kit";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {serverMessage} from "../../../lib/clinical/server-message";
+import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
+import {showTime} from "../../../lib/facility-profile";
+import {usePreview} from "../DualPreview";
+import type {Lang} from "../support-text";
+import css from "../support.module.css";
+import {CONNECTORS} from "./connectors";
+import {iconOf} from "./icons";
+import {screenHref} from "./routes";
+import {specOf} from "./spec-lookup";
+import {SPEC16} from "./spec16";
+import {SPEC17} from "./spec17";
+import {R} from "./text";
+import type {ActResult,Bi,Connector,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
+
+export const SPECS:Record<16|17,RegSpec>={16:SPEC16,17:SPEC17};
+
+const DW:Record<16|17,ComponentType<{children:ReactNode;className?:string}>>={16:Dw16,17:Dw17};
+const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
+const pick=(b:Bi,l:Lang)=>b[l];
+export const useLang=():Lang=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";};
+const FALLBACK:Bi={en:"the service does not offer this step for this register yet.",fr:"le service ne propose pas encore cette étape pour ce registre."};
+const toneOf=(spec:RegSpec,st:string)=>String(spec.states[st]?.tone??"rou");
+
+export function Pill({spec,st,lang}:{spec:RegSpec;st:string;lang:Lang}){
+ const s=spec.states[st];
+ const tone=toneOf(spec,st);
+ return <span className={cx("pill",tone,css[tone as "crit"|"info"|"off"])}>{s?s.l[lang]:st}</span>;
+}
+
+function csvDownload(name:string,rows:string[][]){
+ const body="\uFEFF"+rows.map(r=>r.map(x=>{let v=String(x??"").replace(/\s+/g," ").trim();if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}).join(";")).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+type Dialog={kind:"create"}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
+export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown};
+
+/** Reads a register through its connector. A screen with no read says so instead of showing an empty list. */
+export function useRegisterRows(conn:Connector|undefined){
+ const [state,setState]=useState<Loaded>({phase:conn?.read?"loading":"unconnected",rows:[]});
+ const [turn,setTurn]=useState(0);
+ useEffect(()=>{
+  const read=conn?.read;
+  if(!read){setState({phase:"unconnected",rows:[]});return;}
+  let live=true;
+  setState(s=>({...s,phase:"loading"}));
+  void read().then((r:ReadResult)=>{if(!live)return;setState(r.phase==="ready"?{phase:"ready",rows:r.rows,ctx:r.ctx}:{phase:r.phase,rows:[]});}).catch(()=>{if(live)setState({phase:"unavailable",rows:[]});});
+  return()=>{live=false;};
+ },[conn,turn]);
+ return {state,reload:useCallback(()=>setTurn(n=>n+1),[])};
+}
+
+export function RegisterScreen({id,recordKey}:{id:string;recordKey?:string|null}){
+ const code=useCurrencyCode();
+ const found=specOf(id);
+ if(!found)return null;
+ const spec=localiseDeep(found.spec,code),screen=spec.screens.find(s=>s.id===found.screen.id)??found.screen;
+ return <RegisterView spec={spec} screen={screen} recordKey={recordKey??null}/>;
+}
+
+function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;recordKey:string|null}){
+ const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
+ const conn=CONNECTORS[screen.id];
+ const {state,reload}=useRegisterRows(conn);
+ const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
+ const router=useRouter(),pathname=usePathname(),params=useSearchParams();
+ // The open record is part of the address (?record=): the back button, a reload and a shared link land on the same page.
+ const key=params.get("record")??recordKey;
+ const [dialog,setDialog]=useState<Dialog|null>(null);
+ const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
+ const preview=usePreview(lang);
+ const names=usePatientNames(state.rows.map(x=>x.patientRef));
+ const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:[Bi,string][]}|null>(null);
+ const Icon=iconOf(screen.icon);
+ const cols=screen.f.slice(0,3);
+ const [fetched,setFetched]=useState<RegRow|null>(null);
+ const inList=key?state.rows.find(x=>x.id===key||x.key===key)??null:null;
+ const row=inList??(key&&fetched&&(fetched.id===key||fetched.key===key)?fetched:null);
+ useEffect(()=>{
+  if(!key||inList||state.phase!=="ready"||!conn?.one)return;
+  let live=true;
+  void conn.one(key).then(x=>{if(live)setFetched(x);}).catch(()=>{});
+  return()=>{live=false;};
+ },[key,inList,state.phase,conn]);
+ useEffect(()=>{
+  if(!row||!conn?.detail){setExtra(null);return;}
+  let live=true;
+  void conn.detail(row).then(d=>{if(live&&d)setExtra({key:row.key,...d});}).catch(()=>{});
+  return()=>{live=false;};
+ },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
+
+ const shown=(x:RegRow,f:Field)=>f.k===patientField(screen)&&x.patientRef?names(x.patientRef):show(x.v[f.k],f,lang);
+ const text=(x:RegRow)=>[x.id,...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
+ const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
+ const list=useMemo(()=>{
+  let a=state.rows.filter(x=>(tab==="All"||x.st===tab)&&(!q||text(x).toLowerCase().includes(q.toLowerCase())));
+  if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
+  return a;
+ },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
+ const steps=(x:RegRow)=>screen.acts.filter(a=>a.from.includes(x.st));
+ const open=(x:RegRow|null)=>{
+  setNotice(null);
+  const next=new URLSearchParams(params.toString());
+  if(x)next.set("record",x.id);else next.delete("record");
+  const q=next.toString();
+  router.push(pathname+(q?"?"+q:""));
+ };
+
+ const printList=()=>preview.open({title:screen.n[lang],table:{columns:[cols[0].l[lang],...cols.slice(1).map(f=>f.l[lang]),r.state],rows:list.map(x=>[shown(x,cols[0])||x.id,...cols.slice(1).map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])}});
+ const exportList=()=>csvDownload(screen.id,[[ "", ...cols.map(f=>f.l[lang]),r.state],...list.map(x=>[x.id,...cols.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])]);
+ const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
+  {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string])]},
+  {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+(l.by?" · "+l.by:""),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string])}]});
+
+ const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
+ const phaseLine=state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
+  :state.phase==="unconnected"?<p className={cx(css.state,css.bad)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {conn?.reasonRead?pick(conn.reasonRead,lang):r.noList}</p>
+  :state.phase==="ready"?null
+  :<p className={cx(css.state,css.bad)} role="alert">{state.phase==="login"?r.login:state.phase==="denied"?r.denied:state.phase==="off"?r.off:r.unreadable}{" "}
+   {state.phase==="unavailable"&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{r.retry}</button>}</p>;
+ const classic=conn?.classic?<Link className={cx("button-secondary","b",css.lnk)} href={conn.classic}><Eye aria-hidden="true"/><span>{r.workingScreen}</span></Link>:null;
+
+ let body:ReactNode;
+ if(key&&row){
+  const acts=steps(row),log=extra?.key===row.key&&extra.log?extra.log:row.log??[];
+  const stepBtn=(a:Step,i:number)=>{const I=iconOf(a.icon);return <button key={a.id} type="button" className={cx(i===0?"button-primary":"button-secondary","b")} onClick={()=>setDialog({kind:"act",step:a,row})}><I aria-hidden="true"/><span>{a.l[lang]}</span></button>;};
+  body=<>
+   <p className="crumb"><button type="button" className="lnk" onClick={()=>open(null)}>{screen.n[lang]}</button> / {row.id}</p>
+   {head(<>
+    <Pill spec={spec} st={row.st} lang={lang}/>
+    {acts.map(stepBtn)}
+    {screen.create&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
+    <button type="button" className="button-secondary b" onClick={()=>printRecord(row)}><Printer aria-hidden="true"/><span>{r.print}</span></button>
+    {classic}
+   </>)}
+   {notice&&<p className={cx(css.state,!notice.ok&&css.bad)} role="status">{notice.text}</p>}
+   <div className="cx-card"><div className="ch"><h2>{r.details}</h2></div>
+    <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...(extra?.key===row.key?(extra.extra??[]).map(([k,v])=>[k[lang],v] as [string,string]):[])].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
+   </div>
+   <div className="cx-card"><div className="ch"><h2>{r.attachments}</h2>
+    <button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button></div>
+    <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.noFile}</b></div></div>
+   <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
+    {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
+     :<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.none}</b></div>}</div>
+  </>;
+ }else{
+  const create=screen.create;
+  const CreateIcon=Plus;
+  body=<>
+   {head(<>
+    {create&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}><CreateIcon aria-hidden="true"/><span>{create.l[lang]}</span></button>}
+    {classic}
+   </>)}
+   {phaseLine}
+   <div className="cx-card">
+    {kinds.length>0&&<div className="cx-chips">{["All",...kinds].map(s=><button key={s} type="button" aria-pressed={tab===s} onClick={()=>setTab(s)}>{s==="All"?r.all:spec.states[s]?.l[lang]??s}<em>{s==="All"?state.rows.length:state.rows.filter(x=>x.st===s).length}</em></button>)}</div>}
+    <div className="cx-bar fil">
+     <label className="cx-search"><Search aria-hidden="true"/><input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={r.search} aria-label={r.searchAria}/></label>
+     <label className="fsel">{r.sort}<select value={sort} onChange={e=>setSort(e.target.value)}><option value="">{r.asListed}</option><option value="name">{r.byName}</option></select></label>
+     <span className="cx-count">{r.records(list.length,state.rows.length)}</span>
+    </div>
+    {list.length?<div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map(f=><th key={f.k} scope="col">{f.l[lang]}</th>)}<th scope="col">{r.state}</th><th scope="col"><span className="visually-hidden">{r.open}</span></th></tr></thead>
+     <tbody>{list.map(x=>{const a=steps(x)[0],A=a?iconOf(a.icon):null;const urgent=["urg","crit"].includes(toneOf(spec,x.st));
+      return <tr key={x.key} className={urgent?css.rurg:undefined}>
+       {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{shown(x,f)||x.id}</b><small>{x.id}</small></>:shown(x,f)}</div></td>)}
+       <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/></div></td>
+       <td data-l={r.open}><div>
+        <button type="button" className="button-secondary b" onClick={()=>open(x)}><Eye aria-hidden="true"/><span>{r.open}</span></button>
+        {a&&A&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"act",step:a,row:x})}><A aria-hidden="true"/><span>{a.l[lang]}</span></button>}
+       </div></td></tr>;})}</tbody></table></div>
+     :state.phase==="ready"||state.phase==="unconnected"?<><div className="cx-tb"><table className="list-rows"><thead><tr>{cols.map(f=><th key={f.k} scope="col">{f.l[lang]}</th>)}<th scope="col">{r.state}</th></tr></thead><tbody/></table></div>
+       <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{state.phase==="unconnected"?r.notConnected:r.nothing}</b></div></>:null}
+   </div>
+   <div className="listtools">
+    <button type="button" className="button-secondary b" disabled={!list.length} onClick={exportList}><Download aria-hidden="true"/><span>{r.export}</span></button>
+    <button type="button" className="button-secondary b" disabled={!list.length} onClick={printList}><Printer aria-hidden="true"/><span>{r.printList}</span></button>
+   </div>
+  </>;
+ }
+ return <Dw><div data-register={screen.id}>
+  {body}
+  {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
+   onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});reload();}}/>}
+  {preview.node}
+ </div></Dw>;
+}
+
+const patientField=(s:RegScreen)=>s.f.find(f=>f.l.en==="Patient record"||f.l.en==="Name")?.k;
+const show=(v:string|undefined,f:Field,lang:Lang)=>{
+ if(v===undefined||v==="")return "";
+ if(f.t==="check")return v==="true"?R[lang].yes:R[lang].no;
+ if(f.t==="select"){const o=f.o?.find(x=>x.v===v);return o?o.l[lang]:v;}
+ if(f.t==="date"&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4);
+ return v;
+};
+
+function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;onClose:()=>void;onDone:(text:string)=>void}){
+ const r=R[lang];
+ const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ const sending=useRef(false);
+ const step=dialog.kind==="act"?dialog.step:null;
+ const row=dialog.kind==="create"?null:dialog.row;
+ const title=dialog.kind==="create"?screen.create!.l[lang]:dialog.kind==="act"?dialog.step.l[lang]:dialog.kind==="correct"?r.correct:r.attachFile;
+ const fn:((f:Input)=>Promise<ActResult>)|undefined=dialog.kind==="create"?(conn?.create?i=>conn.create!(i,ctx):undefined)
+  :dialog.kind==="act"?(conn?.act?.[dialog.step.id]?i=>conn.act![dialog.step.id]!(dialog.row,i,ctx):undefined):undefined;
+ const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
+ const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
+ const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:[];
+ const submit=async(e:FormEvent<HTMLFormElement>)=>{
+  e.preventDefault();
+  if(sending.current)return;
+  const fd=new FormData(e.currentTarget),input:Input={};
+  fd.forEach((v,k)=>{input[k]=typeof v==="string"?v.trim():"";});
+  for(const f of fields)if(f.t==="check")input[f.k]=fd.get(f.k)==="on";
+  if(dialog.kind==="attach"){const file=e.currentTarget.elements.namedItem("file") as HTMLInputElement|null;if(!file?.files?.length){setErr(r.chooseFile);return;}return;}
+  const miss=fields.find(f=>f.r&&f.t!=="check"&&!String(input[f.k]??"").trim());
+  if(miss){setErr(r.fillIn+miss.l[lang]);return;}
+  if(dialog.kind==="correct"&&!String(input.why??"").trim()){setErr(r.fillIn+r.correctWhy);return;}
+  const bad=fields.find(f=>f.t==="number"&&input[f.k]!==""&&!(Number(input[f.k])>=0));
+  if(bad){setErr(bad.l[lang]+": "+r.zero);return;}
+  if(step?.confirm&&!input.ok){setErr(r.tickIt);return;}
+  if(step?.reason&&!String(input.why??"").trim()){setErr(r.fillIn+r.reasonNote);return;}
+  if(!fn)return;
+  sending.current=true;setBusy(true);setErr("");
+  try{
+   const res=await fn(input);
+   if(res.ok){onDone(r.saved);return;}
+   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403?r.denied:res.error==="stale_version"||res.status===409?r.changed:r.notSaved+serverMessage(res.error,lang));
+  }catch{setErr(r.notSaved);}
+  finally{sending.current=false;setBusy(false);}
+ };
+ return <InFrontDialog open onClose={onClose} title={title} icon={step?iconOf(step.icon):Plus} size="form" placement="side" lang={lang} busy={busy}>
+  <div className={css.regForm}><form className="cx-form" noValidate onSubmit={submit}>
+   {row&&<p><b>{row.id}</b></p>}
+   {step?.second&&<p className="fnote">{r.second}</p>}
+   {dialog.kind==="attach"&&<p className="fnote">{r.attachNote}</p>}
+   {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
+   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:undefined}/>)}
+   {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
+   {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
+   {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
+   {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
+   <p id="ferr" role="alert">{err}</p>
+   <button type="submit" className="button-primary b wide" disabled={busy||!fn}><Check aria-hidden="true"/><span>{dialog.kind==="create"?r.save:dialog.kind==="act"?dialog.step.l[lang]:dialog.kind==="correct"?r.save:r.attach}</span></button>
+  </form></div>
+ </InFrontDialog>;
+}
+
+function FieldInput({f,lang,value}:{f:Field;lang:Lang;value?:string}){
+ const label=<span>{f.l[lang]}{f.r?" *":""}</span>;
+ if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
+ if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;
+ if(f.t==="check")return <label className="chk"><input type="checkbox" name={f.k} defaultChecked={value==="true"}/> {f.l[lang]}</label>;
+ return <label>{label}<input name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
+}
+
+

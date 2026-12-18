@@ -263,9 +263,9 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
  const open=Object.fromEntries([...modules].map(id=>[id,"available"]));
  const signIn=(roleProfile,statuses=open)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:true,identityReady:true,user:"u",facility:"f",statuses,roleProfile}}));
  for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["JOB-MEDICALRECORDSOFFICER","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
-  ["JOB-HROFFICER","hr"],["JOB-PAYROLLOFFICER","hr"],["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
+  ["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
- // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.
+ // 2026-12-18: HR and payroll open their own My work pages (checked in unified_workspace_home), so they are no office boards here. // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.
  for(const [profile,home] of [["JOB-STOREKEEPER","storekeeper"],["JOB-PROCUREMENTOFFICER","procurement"]])assert.match(signIn(profile),new RegExp('data-stock-home="'+home+'"'),profile);
  // Unknown role or the role's own area closed: the general home stays.
  for(const html of [signIn(undefined),signIn("JOB-RECEPTIONIST",{...open,M01:"role"}),signIn("JOB-CASHIER",{...open,M19:"unreachable"})])assert.doesNotMatch(html,/data-office-dashboard/);
@@ -319,7 +319,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  assert.equal((html.match(/data-not-available/g)||[]).length,3,"Alert emergency nurse, last 7 days, handover notes");
  assert.match(t,/Not available yet/);assert.match(t,/Handover notes: not available yet\./);
  // Before the arrivals read answers, no count is printed as zero.
- assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/li>).)*<b>0<\/b>/s);
+ assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/(?:a|div|button|li)>).)*<b>0<\/b>/s);
  assert.match(html,/href="\/workforce\?desk=patients"[^>]*data-reception-action="find"|data-reception-action="find"[^>]*href="\/workforce\?desk=patients"/,"Find patient opens the drawn Patients search");
  assert.match(html,/data-reception-handover[^>]*>(?:(?!<\/div>).)*href="\/workforce\?desk=handover"(?:(?!<\/div>).)*Open handover/s,"the drawn yellow note opens Handover");
  assert.match(html,/href="\/workforce\?desk=points"/,"Self check-in opens the drawn check-in points page");
@@ -347,10 +347,11 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
   assert.match(render(board,all,loaded),/data-reception-counts/,"an unknown page is the home");
  }finally{delete globalThis.__officeSearch;}
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/office.module.css"),"utf8");
- assert.match(css,/\.rxPage:has\(> \.rxHome\[data-reception-view\]\) > :not\(\.rxHome\)\{display:none\}/);
- // Fluid as drawn: fr columns, never a fixed 1382px frame.
- assert.match(css,/\.rxGrid3\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(0,1fr\)/);
- assert.doesNotMatch(css,/1382px/);
+  assert.match(css,/\.rxPage:has\(> :global\(\.dw-4\) \[data-reception-view\]\) > :not\(:global\(\.dw-4\)\)\{display:none\}/);
+  // Fluid as drawn (the drawing's own sheet, through Dw4): fr columns, never a fixed 1382px frame.
+  const sheet=readFileSync(path.join(root,"apps/web/styles/drawn/4-reception.css"),"utf8");
+  assert.match(sheet,/\.dw-4 \.cx-grid3\{display:grid;grid-template-columns:minmax\(0,1\.6fr\) minmax\(0,1fr\)/);
+  assert.doesNotMatch(css,/1382px/);
  const desk=load("apps/web/components/dashboards/office/ReceptionDesk.tsx");
  assert.deepEqual(desk.pointLinks({pointId:"p 1",qrToken:"a".repeat(43)},"fr"),{screen:"/queue-display?point=p%201&lang=fr",phone:"/check-in?point="+"a".repeat(43)+"&lang=fr"});
  assert.equal(desk.pointLinks({pointId:"p",qrToken:"short"},"en").phone,null,"no usable QR token, no phone link");
@@ -374,9 +375,10 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
    assert.doesNotMatch(e,/>0 unread</);
   }
   globalThis.__officeSearch=new URLSearchParams("desk=handover");
-  assert.match(text(render(board,all,loaded)),/Handover notes: not available yet\./);
+  assert.match(text(render(board,all,loaded)),/Read what the last shift left, and write for the next one\./);
+  assert.match(text(render(board,all,loaded)),/Add note/);
   globalThis.__officeSearch=new URLSearchParams("desk=incidents");
-  assert.match(text(render(board,all,loaded,"fr")),/Les signalements d’incident de l’accueil ne sont pas encore disponibles\./);
+  assert.match(text(render(board,all,loaded,"fr")),/Signalez tout ce qui a mal tourné ou a failli mal tourner\./);
   globalThis.__officeSearch=new URLSearchParams("desk=patients");
   const pt=text(render(board,all,loaded));assert.match(pt,/Search by name to see records\./);assert.match(pt,/Search also works by phone number or record number\./);
   globalThis.__officeSearch=new URLSearchParams("desk=help");
@@ -400,15 +402,16 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  }finally{delete globalThis.__officeSearch;}
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionPages.tsx"),"utf8");
  // Confirm identity is the arrivals desk's own command with the ticket's revision; sex is shown only when recorded (male or female).
- assert.match(src,/call\("\/"\+arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked\}\)/);
+ assert.match(src,/arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked/);
+ assert.match(src,/visitType\?\{\s*visitType\s*\}/);
  // Calling and removing a ticket are the consultation queue's own commands (one command key kept across a retry); removal needs a reason.
  assert.match(src,/sendQueueCommand\(command,body=>postQueueAction\(e\.entryId,body\)\)/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
  assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
- const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/office.module.css"),"utf8");
- assert.match(css,/\.rxTb td :is\(a,button\)\{--control-height:var\(--control-height-row\);min-height:var\(--control-height-row\)/);
- assert.match(css,/@media\(max-width:767px\)\{\.rxTb td :is\(a,button\)\{--control-height:var\(--control-height-bedside\)/);
+  const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
+  assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
+  assert.match(css,/@media \(max-width:700px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
  assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);

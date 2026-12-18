@@ -27,8 +27,10 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {OBSERVATION_CODES} from "../../lib/care-chart/care-chart.mjs";
-import {DrawnHead,listClass,drawnStyles} from "./NursePage";
+import {DrawnHead,listClass,kit} from "./NurseKit";
+import {Dw3Page} from "./Dw3Page";
 import {readWardChecks,ordersOf,listedChecks,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {NurseCarePlanForm} from "./NurseCarePlanForm";
 import ClinicalDocuments from "../clinical-documents/ClinicalDocuments";
 import PatientCareChart from "../care-chart/PatientCareChart";
 import d2 from "./nurse-drawn-2.module.css";
@@ -46,13 +48,13 @@ export const PATIENT_RECORD_TEXT={
   inFor:"In for",dueToday:"Checks due today",nothingDue:"Nothing listed for today.",planUnread:"The check list could not be read.",loading:"Loading…",failed:"This part could not be loaded. This does not mean there is nothing here.",
   when:"When",readings:"Readings",medicine:"Medicine",dose:"Dose",route:"Route",due:"Due",state:"State",task:"Task",tests:"Tests",problem:"Problem",review:"Review",
   none:"Nothing recorded yet.",recordVitals:"Record vital signs",wardRound:"Ward round",giveMedicines:"Medicines",openCarePlan:"Open care plan",noPatient:"Choose the patient from Inpatients first.",backInpatients:"Inpatients",
-  ordersWord:"Doctor's orders",noTitle:"No title written"},
+  ordersWord:"Doctor's orders",noTitle:"No title written",newCarePlan:"New care plan"},
  fr:{title:"Dossier patient",summary:"Résumé",vitals:"Signes vitaux",medicines:"Médicaments",orders:"Prescriptions et prélèvements",chart:"Feuille de service",careplan:"Plan de soins",documents:"Documents",
   tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies pas encore vérifiées",
   inFor:"Motif",dueToday:"Contrôles dus aujourd’hui",nothingDue:"Rien n’est listé pour aujourd’hui.",planUnread:"La liste des contrôles n’a pas pu être lue.",loading:"Chargement…",failed:"Cette partie n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien.",
   when:"Heure",readings:"Mesures",medicine:"Médicament",dose:"Dose",route:"Voie",due:"À faire",state:"État",task:"Tâche",tests:"Examens",problem:"Problème",review:"Révision",
   none:"Rien n’est encore enregistré.",recordVitals:"Saisir les signes vitaux",wardRound:"Tour de salle",giveMedicines:"Médicaments",openCarePlan:"Ouvrir le plan",noPatient:"Choisissez d’abord le patient dans Hospitalisés.",backInpatients:"Hospitalisés",
-  ordersWord:"Prescriptions du médecin",noTitle:"Aucun titre écrit"},
+  ordersWord:"Prescriptions du médecin",noTitle:"Aucun titre écrit",newCarePlan:"Nouveau plan de soins"},
 } as const;
 type Tab="summary"|"vitals"|"medicines"|"orders"|"chart"|"careplan"|"documents";
 const VITAL_CODES=["BODY_TEMPERATURE","BP_SYSTOLIC","BP_DIASTOLIC","HEART_RATE","RESPIRATORY_RATE","SPO2_ROOM_AIR","SPO2_ON_OXYGEN","CONSCIOUSNESS_AVPU","PAIN_SCORE"] as const;
@@ -74,7 +76,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const [meds,setMeds]=useState<ReadState>(LOADING);
  const [tasks,setTasks]=useState<ReadState>(LOADING);
  const [lab,setLab]=useState<ReadState>(LOADING);
- const [plans,setPlans]=useState<ReadState>(LOADING);
+ const [showDocPlan,setShowDocPlan]=useState(false);
  useEffect(()=>{let live=true;void readWardChecks(nursingCall as unknown as NursingCall,enc).then(p=>{if(live)setPlan(p);});return()=>{live=false;};},[enc]);
  useEffect(()=>{if(tab!=="vitals")return;let live=true;setVitals(LOADING);
   void (async()=>{const byTime=new Map<string,Json[]>();
@@ -102,18 +104,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
    if(!live)return;const rows=r.ok&&Array.isArray(r.data.orders)?r.data.orders.filter((x):x is Json=>!!x&&typeof x==="object"):null;
    setLab(rows?{phase:"ready",rows}:FAIL);});
   return()=>{live=false;};},[tab,pid,enc]);
- useEffect(()=>{if(tab!=="careplan")return;let live=true;setPlans(LOADING);
-  void (async()=>{const list=await nursingCall("GET","encounters/"+enc+"/care-plans");
-   if(!live)return;if(!list.ok||!Array.isArray(list.data.carePlans)){setPlans(FAIL);return;}
-   const rows:Json[]=[];
-   for(const p of (list.data.carePlans as Json[])){
-    const detail=await nursingCall("GET","care-plans/"+str(p.planId).toLowerCase());
-    const revs=detail.ok&&Array.isArray(detail.data.revisions)?detail.data.revisions.map(obj):[];
-    const content=obj(revs[revs.length-1]?.content);
-    rows.push({...p,_title:str(content.title),_reviewDate:typeof content.reviewDate==="string"?content.reviewDate:null});
-   }
-   if(live)setPlans({phase:"ready",rows});})();
-  return()=>{live=false;};},[tab,enc]);
+ // The Care-plan tab is NurseCarePlanForm (its own list, detail and commands), so no read is kept here.
  const openTab=(next:Tab)=>{
   if(next==="chart")handOffActivePatient({patient:pid,encounter:enc,target:"M06-S04"});
   if(next==="documents")handOffActivePatient({patient:pid,encounter:enc,target:"M31-S04"});
@@ -126,7 +117,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const vitLabel=(code:string)=>{const c=OBSERVATION_CODES.find(x=>x.code===code);return c?(L==="fr"?c.fr:c.en):code;};
  const failedLine=(r:ReadState)=>r.phase==="failed"?<p className={s.g} role="alert">{t.failed}</p>:null;
  const tabs:[Tab,string,typeof Activity][]=[["summary",t.summary,LayoutGrid],["vitals",t.vitals,HeartPulse],["medicines",t.medicines,Pill],["orders",t.orders,ClipboardList],["chart",t.chart,Activity],["careplan",t.careplan,NotebookText],["documents",t.documents,FileText]];
- return <div className={drawnStyles.page+" "+s.page} data-nurse-patient-record="" data-patient-id={pid}>
+ return <Dw3Page className={kit.page+" "+s.page} data-nurse-patient-record="" data-patient-id={pid}>
   <DrawnHead icon={LayoutGrid} title={t.title} sub={[name,demo].filter(Boolean).join(" · ")}>
    {backHref?<a className={"button-secondary "+s.btn} href={backHref}>{t.backInpatients}</a>:null}
   </DrawnHead>
@@ -186,16 +177,15 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
    </div>}
    {tab==="chart"&&<PatientCareChart/>}
    {tab==="careplan"&&<div className={s.card}>
-    {failedLine(plans)}
-    {plans.phase==="loading"?<p className={s.g} role="status">{t.loading}</p>:plans.phase==="ready"&&!plans.rows.length?<p className={s.g}>{t.none}</p>
-     :plans.phase==="ready"?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.problem}</th><th scope="col">{t.review}</th><th scope="col">{t.state}</th><th scope="col">{t.documents}</th></tr></thead>
-      <tbody>{plans.rows.map((r,i)=><tr key={str(r.planId)||i}><td data-label={t.problem}><b>{str(r._title)||t.noTitle}</b></td>
-       <td data-label={t.review}>{str(r._reviewDate)||"—"}</td><td data-label={t.state}>{stateLabel(str(r.status),L)}</td>
-       <td data-action=""><PatientTaskLink screen="M10-S02" patient={pid} encounter={enc} className={"button-secondary "+s.btn}><NotebookText aria-hidden="true"/>{t.openCarePlan}</PatientTaskLink></td></tr>)}</tbody></table></div>:null}
+    <NurseCarePlanForm patientId={pid} encounterId={enc}/>
    </div>}
-   {tab==="documents"&&<ClinicalDocuments role="nurse"/>}
+   {tab==="documents"&&<div>
+    <div className={s.row}><button type="button" className={"button-primary "+s.btn} aria-expanded={showDocPlan} onClick={()=>setShowDocPlan(v=>!v)} data-nurse-doc-new-care-plan=""><NotebookText aria-hidden="true"/>{t.newCarePlan}</button></div>
+    {showDocPlan&&<div className={s.card}><NurseCarePlanForm patientId={pid} encounterId={enc}/></div>}
+    <ClinicalDocuments role="nurse"/>
+   </div>}
   </section>
- </div>;
+ </Dw3Page>;
 }
 
 /** The record for the patient handed over from Inpatients/Patients; without one it says so. */
@@ -205,11 +195,11 @@ export function NursePatientRecordRoute(){
  const [who,setWho]=useState<{patient:string;encounter:string}|null|undefined>(undefined);
  useEffect(()=>{const a=takeActivePatient();setWho(a&&UUID.test(a.patient)&&UUID.test(a.encounter)?{patient:a.patient.toLowerCase(),encounter:a.encounter.toLowerCase()}:null);},[]);
  if(who===undefined)return null;
- if(who===null)return <div className={drawnStyles.page+" "+s.page} data-nurse-patient-record="none">
+ if(who===null)return <Dw3Page className={kit.page+" "+s.page} data-nurse-patient-record="none">
   <DrawnHead icon={LayoutGrid} title={t.title}/>
   <section className={s.card}><p className={s.g} role="status">{t.noPatient}</p>
    <div className={s.end}><button type="button" className={"button-primary "+s.btn} onClick={()=>router.push("/workforce/nurse?view=inpatients")}>{t.backInpatients}</button></div></section>
- </div>;
+ </Dw3Page>;
  return <NursePatientRecord patientId={who.patient} encounterId={who.encounter}/>;
 }
 export default NursePatientRecord;

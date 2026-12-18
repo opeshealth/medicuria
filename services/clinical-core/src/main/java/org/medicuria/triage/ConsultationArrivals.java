@@ -23,7 +23,7 @@ public final class ConsultationArrivals {
  public record Recorded(UUID arrivalId,int queueNumber,boolean created,UUID patient,UUID pointId,String state,int revision){}
  public record Arrival(UUID arrivalId,UUID pointId,String pointCode,String pointNameEn,String pointNameFr,boolean pointActive,LocalDate serviceDay,int queueNumber,String channel,
    UUID patient,String declaredName,String declaredPhone,String language,List<Map<String,Object>> answers,String state,String admission,UUID entryId,String queueState,
-   int revision,Instant recordedAt){}
+   int revision,Instant recordedAt,String visitType,String paymentIntent,String payLaterReason){}
  public static final Set<String> CHANNELS=Set.of("SELF","GATE","TRIAGE"),KINDS=Set.of("TEXT","YES_NO","CHOICE");
  public static final String AGGREGATE="consultation_arrival";
  private final BedOccupancyJdbc.Connections connections;
@@ -109,7 +109,7 @@ public final class ConsultationArrivals {
   return ContentJson.canonical(out);
  }
  private static final String ARRIVAL="SELECT a.arrival_id,a.point_id,p.code,p.name_en,p.name_fr,p.active,a.service_day,a.queue_number,a.channel,a.patient_id,a.declared_name,a.declared_phone,a.language,"
-  +"a.answers::text,a.state,a.admission,a.entry_id,q.state,a.revision,a.recorded_at "
+  +"a.answers::text,a.state,a.admission,a.entry_id,q.state,a.revision,a.recorded_at,a.visit_type,a.payment_intent,a.pay_later_reason "
   +"FROM consultation_arrivals a JOIN consultation_points p ON p.tenant_id=a.tenant_id AND p.facility_id=a.facility_id AND p.point_id=a.point_id "
   // The queue state of the visit this arrival started: the patient's latest entry at the point since the arrival.
   +"LEFT JOIN LATERAL (SELECT e.state FROM consultation_queue_entries e WHERE a.patient_id IS NOT NULL AND e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id "
@@ -118,7 +118,7 @@ public final class ConsultationArrivals {
   var answers=ContentJson.objects(ContentJson.parse(r.getString(14).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   return new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getObject(7,LocalDate.class),r.getInt(8),
    r.getString(9),r.getObject(10,UUID.class),r.getString(11),r.getString(12),r.getString(13),answers,r.getString(15),r.getString(16),r.getObject(17,UUID.class),r.getString(18),
-   r.getInt(19),r.getTimestamp(20).toInstant());
+   r.getInt(19),r.getTimestamp(20).toInstant(),r.getString(21),r.getString(22),r.getString(23));
  }
  /**
   * Records an arrival and gives it the next number of the service day. The same command returns the same ticket; a patient already holding a
@@ -172,8 +172,9 @@ public final class ConsultationArrivals {
   return tx(c->SafetySql.query(c,ARRIVAL+"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) ORDER BY a.queue_number LIMIT ?",ConsultationArrivals::arrival,
    serviceDay,point==null?null:point.toString(),point==null?null:point.toString(),limit));
  }
- /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. */
- public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,Instant now){
+ /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. The desk also records
+  *  this visit's type and payment intent (V521; the handler has already closed the codes and the pay-later pairing). */
+ public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,String visitType,String paymentIntent,String payLaterReason,Instant now){
   return tx(c->{
    var row=SafetySql.one(c,"SELECT state,revision,point_id,service_day,queue_number FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
     r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,LocalDate.class),r.getInt(5)},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
@@ -181,7 +182,7 @@ public final class ConsultationArrivals {
    if(!"AWAITING_IDENTITY".equals(row[0]))throw new ConsultationJdbc.Refused("state_conflict");
    if(SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND service_day=? AND state<>'CANCELLED' AND arrival_id<>?",r->1,patient,row[2],row[3],arrivalId).isPresent())
     throw new ConsultationJdbc.Refused("already_arrived");
-   SafetySql.exec(c,"UPDATE consultation_arrivals SET patient_id=?,state='REGISTERED',revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",patient,a.actorId(),now,arrivalId);
+   SafetySql.exec(c,"UPDATE consultation_arrivals SET patient_id=?,state='REGISTERED',visit_type=?,payment_intent=?,pay_later_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",patient,visitType,paymentIntent,payLaterReason,a.actorId(),now,arrivalId);
    audit(c,a,arrivalId,patient,"arrival.identified",null,now);
    var payload=new LinkedHashMap<String,Object>();
    payload.put("arrivalId",arrivalId.toString());payload.put("pointId",row[2].toString());payload.put("queueNumber",row[4]);payload.put("patientId",patient.toString());

@@ -164,7 +164,7 @@ class StatisticsPgIntegrationTest {
   assertEquals(0,quality(doc,"open_dispense_exceptions"));assertEquals(0,quality(doc,"expired_batches_with_stock"));
   assertEquals(0,quality(doc,"movements_awaiting_decision"));assertEquals(0,quality(doc,"negative_balances"));
   @SuppressWarnings("unchecked") var notCaptured=(List<Map<String,Object>>)doc.get("notCaptured");
-  assertEquals(List.of("pharmacy.tracer_medicines","pharmacy.reversal_after_handover","pharmacy.transfers_between_locations","pharmacy.stock_losses","pharmacy.strength_and_form"),
+  assertEquals(List.of("pharmacy.tracer_medicines","pharmacy.reversal_after_handover","pharmacy.stock_losses","pharmacy.strength_and_form"),
    notCaptured.stream().map(n->n.get("key")).toList());
   assertEquals("NEEDS_HOSPITAL_DEFINITION",notCaptured.getFirst().get("reason"));
  }

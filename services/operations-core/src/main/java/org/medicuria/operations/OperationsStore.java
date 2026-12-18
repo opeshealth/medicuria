@@ -412,7 +412,8 @@ public final class OperationsStore {
     getVersionedReplay("M22",replay,req.expectedVersion()+1);
     return loadBalance(stockItem,lot,bin,false);
    }
-   OperationWorkflow.Item item=getLocked("M22",stockItem,true);
+   StockControlService.requireNotFrozen(jdbc,actor);
+    OperationWorkflow.Item item=getLocked("M22",stockItem,true);
    if(!"STOCK_ITEM".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
    org.medicuria.operations.domain.StockClassGuard.check(item.fields(),false);
    if(item.version()!=req.expectedVersion())throw new WorkflowViolation("stale_version");

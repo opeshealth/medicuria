@@ -23,7 +23,7 @@ export function pharmacyRoute(screenId:string,q:Query):PharmacyRoute{
   if(one(q,"batch"))return {page:"inventory",focus:{batch:one(q,"batch")}};
   const view=one(q,"view");
   if(view==="expiry"||view==="out")return {page:"stock",focus:{view}};
-  if(view==="count")return {page:"inventory",focus:{view}};
+  if(view==="count")return {page:"count"};
   if(view==="stock")return {page:"inventory"};
  }
  if(screenId==="M13-S03"){
