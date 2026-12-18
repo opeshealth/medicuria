@@ -67,14 +67,16 @@ export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;
  const why=bi(binding?.why??UNCONNECTED[page],lang);
  const name=bi(s.n,lang);
  const row=record?rows.find(r=>r.key===record):undefined;
- return <Dw15 className={css.root}>
+ return <>
+  <Dw15 className={css.root}>
   {record&&row?<RecordView s={s} page={page} role={role} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
    :<ListView s={s} page={page} role={role} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
-  {below}
   {forms.node}{preview.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
- </Dw15>;
+ </Dw15>
+ {below}
+ </>;
 }
 
 function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;

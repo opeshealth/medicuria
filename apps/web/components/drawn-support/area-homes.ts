@@ -153,7 +153,23 @@ const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"
 const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT],
  areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history")]};
 
-const SPECS:Record<string,HomeSpec>={M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,
+// Roles of drawings 18 and 19 whose job differs from their area's default home: the kitchen lead (not the dietitian), the coverage officer and the finance officer (not the programme lead).
+const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST],areas:[
+ {id:"production",label:b("Meal production","Production des repas"),icon:UtensilsCrossed,target:"/workforce/nutrition/meal-production?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","\u00C0 jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
+ {id:"incidents",label:b("Kitchen incidents","Incidents de cuisine"),icon:Eye,target:"/workforce/nutrition/kitchen-incidents?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>r.hasException===true).map(r=>meal(r,b("Needs attention","\u00C0 v\u00E9rifier"),"urg",true,true))},
+]};
+const coverage:HomeSpec={id:"programmes-uhc",dw:19,role:b("Coverage officer","Agent de couverture"),first:b("Coverage dashboard","Tableau de couverture"),sources:[APPS],areas:[
+ {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],
+  pick:d=>d.apps.map(r=>prog(r,b("Submitted","Soumise"),"rou"))},
+]};
+const financing:HomeSpec={id:"programmes-financing",dw:19,role:b("Finance officer","Agent des finances"),first:b("Charges, invoices and claims","Charges, factures et demandes"),sources:[CLAIMS],areas:[
+ {id:"claims",label:b("Charges, invoices and claims","Charges, factures et demandes"),icon:FolderCheck,target:"/workforce/programmes/health-financing/charges-claims",sources:["claims"],
+  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d\u2019une deuxi\u00E8me personne"),"warn",true))},
+]};
+
+const SPECS:Record<string,HomeSpec>={"M26-kitchen":kitchen,"programmes-uhc":coverage,"programmes-financing":financing,M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,
  "M15-lead":bloodLead,"M15-nurse":bloodNurse,"M27-director":mortuaryDirector,M20:insurance,"M20-director":insuranceDirector,"M16-doctor":referralsDoctor,"M25-crew":transportCrew};
 export const supportHomeFor=(workArea?:string|null):HomeSpec|null=>workArea&&Object.hasOwn(SPECS,workArea)?SPECS[workArea]:null;
 export const SUPPORT_HOME_AREAS=Object.keys(SPECS);

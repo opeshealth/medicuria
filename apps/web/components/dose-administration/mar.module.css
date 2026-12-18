@@ -38,3 +38,8 @@
 .statePill{display:inline-flex;align-items:center;min-height:var(--badge-height);padding:0 10px;border-radius:5px;font-size:13.5px;font-weight:700;white-space:nowrap}
 .statePill[data-tone="warn"]{background:var(--warning-bg);color:var(--warning)}
 .statePill[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
+/* Due list: the drawn cells break words anywhere, which crushed Due, State and Action beside a long medicine name. Narrow cells keep their words; the medicine wraps. */
+.workTable.workTable th,.workTable.workTable td{overflow-wrap:normal}
+.workTable.workTable td b{white-space:normal;overflow-wrap:anywhere}
+.workTable.workTable td:nth-child(n+4){white-space:nowrap}
+.workTable.workTable td:nth-child(n+4) *{white-space:nowrap}

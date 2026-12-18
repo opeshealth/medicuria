@@ -121,7 +121,7 @@ export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
 export type Io={get:<X>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
-export function PharmacyFrame({title,page,children}:{title:string;page?:string;children:ReactNode}){
+export function PharmacyFrame({title:given,page,children}:{title:string|readonly [string,string];page?:string;children:ReactNode}){
  const [lang]=useShellLanguage();
  const [toast,setToast]=useState("");const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const showToast=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),2200);},[]);
@@ -138,6 +138,7 @@ export function PharmacyFrame({title,page,children}:{title:string;page?:string;c
    return {ok:true,error:""};}finally{pending.current=false;setBusy(false);}
  },[explain]);
  const say:Say=(en,fr)=>lang==="fr"?fr:en;
+  const title=typeof given==="string"?given:say(given[0],given[1]);
  const main=blocked==="signedout"?<><h2>{say("Signed out","Déconnecté")}</h2><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
   :blocked==="notallowed"||blocked==="off"?<><h2>{say("Not allowed","Non autorisé")}</h2><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
   :<><h2>{title}</h2>{children}</>;

@@ -176,7 +176,7 @@ form.card{padding:20px}
 /* Ward & beds (the drawn bed buttons, inline in V["Inpatients"] Ward & beds): grid auto-fill minmax(190px,1fr) gap 8px; each bed 1px border-strong,
    radius 9px, padding 10px, min-height 104px, left text; occupied blue tint, reserved amber tint, free white, cleaning grey; state word 12px bold. */
 .between{justify-content:space-between}
-.wardBlock{margin-bottom:10px}
+.wardBlock{height:auto;margin-bottom:10px}
 .beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .root.root .bedTile{display:block;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);padding:10px;min-height:104px;text-align:left;cursor:pointer}
 .root.root .bedTile[data-kind="occupied"]{background:var(--selected-bg)}

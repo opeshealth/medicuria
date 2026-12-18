@@ -109,7 +109,7 @@ export function Crumb({label,href,id}:{label:string;href:string;id:string}){
 /** The drawing's pending banner (.tbb) used for "Not connected". Always says why. */
 export function NotConnected({reason}:{reason?:string}){
  const {t}=usePay();
- return <div className="tbb" role="note"><Plug aria-hidden="true"/><b>{t("nc.title")}</b><span>{reason??t("nc.noService")}</span></div>;
+ return <div className="tbb" role="note"><Plug aria-hidden="true"/><b>{t("nc.title")}</b><span>{reason?.replace(/^(Not connected|Non relié)\s*:\s*(.)/i,(_m,_p,c:string)=>c.toUpperCase())||t("nc.noService")}</span></div>;
 }
 export function Alert({title,text,acts}:{title:string;text:string;acts?:ReactNode}){
  return <div className="crit" role="alert"><CircleAlert aria-hidden="true"/><div><b>{title}</b><span>{text}</span></div>{acts}</div>;

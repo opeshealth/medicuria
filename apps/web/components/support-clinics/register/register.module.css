@@ -20,15 +20,20 @@
 .dim{color:var(--muted)}
 .notes{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
 .grow{flex:1 1 auto}
+.root{min-width:0}
+.root :global(.cx-tb) td :global(.b){white-space:nowrap;flex:none}
+.root :global(.cx-note)>b{flex:none;white-space:nowrap}
+.root :global(.cx-note)>span{min-width:0;flex:1 1 auto}
 
-.cx button:focus-visible,.cx a:focus-visible,.cx input:focus-visible,.cx select:focus-visible,.cx textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.root :global(.cx) button:focus-visible,.root :global(.cx) a:focus-visible,.root :global(.cx) input:focus-visible,.root :global(.cx) select:focus-visible,.root :global(.cx) textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:700px){
- .cx button.b,.cx .cx-form input,.cx .cx-form select,.cx .cx-form textarea{min-height:48px}
+ .root :global(.cx) button:global(.b),.root :global(.cx) :global(.cx-form) input,.root :global(.cx) :global(.cx-form) select,.root :global(.cx) :global(.cx-form) textarea{min-height:48px}
  .tabs button{min-height:48px}
 }
 @media print{.toast{display:none}}
 
 .glass{position:relative;isolation:isolate}
 .glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
-.glass .cx-card,.glass .cx-kpi{background-color:rgba(255,255,255,.55)}
+.glass :global(.cx-card),.glass :global(.cx-kpi){background-color:rgba(255,255,255,.55)}
 @media print{.glass::before{display:none}}
+.root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}

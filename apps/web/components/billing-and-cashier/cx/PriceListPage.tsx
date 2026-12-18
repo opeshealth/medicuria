@@ -68,7 +68,7 @@ export function PriceListPage(){
   </Head>
   {prices.failure&&<Note tone="urg">{prices.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
   <List label={w("Price list")} rows={rows} cols={cols} rowKey={r=>str(r.price_id)} search={r=>str(r.charge_code)+" "+nm(r)} per={12}
-   chips={["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"].map(k=>({key:k,label:w(k)}))} chipOf={()=>[]}
+   chips={["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"].map(k=>({key:k,label:w(k)}))} chipOf={()=>["Other"]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel}/>
   <Grid2 insight>
    <Chart title={w("Items by category")} sub={w("Number of items")}><HBars rows={[]} fmt={String} none={w("Not available yet: the tariff keeps no category.")}/></Chart>

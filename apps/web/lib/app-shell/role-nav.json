@@ -5234,9 +5234,8 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Package",
-       "ids": [
-        "M22-S03"
-       ]
+       "ids": [],
+       "href": "/workforce/stock-requests"
       }
      ]
     }
@@ -5247,6 +5246,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find a patient, receipt or account",
+    "fr": "Chercher un patient, un reçu ou un compte"
    },
    "place": {
     "en": "Cashier",
@@ -5330,6 +5333,10 @@
     "fr": "Mon travail",
     "icon": "House"
    },
+   "searchText": {
+    "en": "Find a patient, receipt or account",
+    "fr": "Chercher un patient, un reçu ou un compte"
+   },
    "place": {
     "en": "Billing",
     "fr": "Facturation"
@@ -5403,6 +5410,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find a patient, receipt or account",
+    "fr": "Chercher un patient, un reçu ou un compte"
    },
    "place": {
     "en": "Finance",
@@ -5555,6 +5566,10 @@
     "fr": "Mon travail",
     "icon": "House"
    },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
+   },
    "help": false,
    "sections": [
     {
@@ -5687,6 +5702,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
    },
    "help": false,
    "sections": [
@@ -5828,6 +5847,10 @@
     "fr": "Mon travail",
     "icon": "House"
    },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
+   },
    "help": false,
    "sections": [
     {
@@ -5954,6 +5977,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
    },
    "help": false,
    "sections": [
@@ -6114,6 +6141,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
    },
    "help": false,
    "sections": [
@@ -6369,6 +6400,10 @@
     "en": "My work",
     "fr": "Mon travail",
     "icon": "House"
+   },
+   "searchText": {
+    "en": "Find, then press Enter",
+    "fr": "Chercher, puis Entrée"
    },
    "help": false,
    "sections": [
@@ -9403,7 +9438,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/support-clinics?role=diet"
    },
    "help": false,
    "sections": [
@@ -9509,7 +9545,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/support-clinics?role=kitchen"
    },
    "help": false,
    "sections": [
@@ -9595,7 +9632,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/support-clinics?role=biomed"
    },
    "help": false,
    "sections": [
@@ -9833,7 +9871,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/support-clinics?role=stat"
    },
    "help": false,
    "sections": [
@@ -10672,7 +10711,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/records?role=records"
    },
    "help": false,
    "sections": [
@@ -10769,7 +10809,8 @@
    "home": {
     "en": "My work",
     "fr": "Mon travail",
-    "icon": "House"
+    "icon": "House",
+    "href": "/workforce/records?role=clerk"
    },
    "help": false,
    "sections": [

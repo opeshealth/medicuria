@@ -542,7 +542,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    </Card>}
 
    {ward&&<>
-    <div className="cx-bar"><h2>{activeWardInfo&&<activeWardInfo.Icon aria-hidden="true"/>}{activeWard?<>{wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}{activeWard.name?.trim()&&<span className="visually-hidden"> ({wardHead(activeWardInfo?.wardNumber,activeWard.ward)})</span>}</>:t.beds}</h2>
+    <div className="cx-bar"><h2 style={{display:"flex",alignItems:"center",gap:8}}>{activeWardInfo&&<activeWardInfo.Icon aria-hidden="true"/>}{activeWard?<>{wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}{activeWard.name?.trim()&&<span className="visually-hidden"> ({wardHead(activeWardInfo?.wardNumber,activeWard.ward)})</span>}</>:t.beds}</h2>
      <Chips label={lang==="fr"?"Affichage du service":"Ward view"} items={viewChips} active={bedView} onChange={k=>setBedView(k as typeof bedView)}/></div>
     {activeWard&&<Kpis label={lang==="fr"?"Synthèse de l’unité":"Ward occupancy and turnover summary"} items={[
      {key:"occ",icon:BedDouble,label:lang==="fr"?"Occupation du service":"Ward occupancy",value:wardOccPct+"%",sub:activeWard.occupied+" / "+activeWard.bedsInService+" "+t.inService.toLowerCase(),tone:wardPressure==="full"?"urg":wardPressure==="high"?"warn":undefined},

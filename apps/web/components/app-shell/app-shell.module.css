@@ -19,6 +19,7 @@
 .wordmark{font-size:29px;font-weight:700;letter-spacing:-.5px;line-height:35px;color:var(--navy);white-space:nowrap}
 /* The laboratory drawing's wordmark: a 60 px navy circle with the white icon, then MEDICURIA LAB at 25 px, LAB in the selected-menu blue. */
 .brandMark{width:60px;height:60px;border-radius:50%;background:var(--navy);color:var(--surface);display:inline-flex;align-items:center;justify-content:center;flex:none;margin-right:10px}
+.brandMark svg{color:inherit}
 .brand[data-drawn-brand] .wordmark{font-size:25px;letter-spacing:-.3px}
 .wordmarkSuffix{color:var(--nav-selected)}
 .barRule{flex:none;width:1px;height:36px;background:var(--border-strong)}
@@ -26,14 +27,14 @@
 .place{display:flex;flex:0 1 auto;align-items:center;gap:8px;margin:0 0 0 20px;min-width:0;color:var(--text)}
 .place svg{flex:none;fill:none;color:var(--navy)}
 .placeSeal{flex:none;width:48px;height:48px}
-.place>span{display:flex;flex-direction:column;min-width:0;max-width:300px;line-height:1.35}
-/* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. */
+.place>span{display:flex;flex-direction:column;min-width:0;max-width:260px;line-height:1.35}
+/* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. A long name is cut with an ellipsis (the bar stays one 68px row), never wrapped to many lines. */
 .place>span>*{line-height:21.6px}
-.place strong{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
-.place span span{font-size:14px;color:var(--text);overflow-wrap:anywhere}
-.search{flex:0 1 472px;min-width:0;min-height:0;margin-left:53px;display:flex;align-items:center;gap:16px;height:43px;padding:0 9px 0 13px;background:transparent;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font:inherit;text-align:start;cursor:pointer}
+.place strong{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.place span span{font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.search{flex:0 1 472px;min-width:180px;min-height:0;margin-left:53px;display:flex;align-items:center;gap:16px;height:43px;padding:0 9px 0 13px;background:transparent;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font:inherit;text-align:start;cursor:pointer}
 .search svg{flex:none;width:22px;height:22px;fill:none}
-.search>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:14.5px;color:var(--kbd-text)}
+.search>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;color:var(--kbd-text)}
 .search kbd{flex:none;padding:2px 8px;border:1px solid var(--border);border-radius:5px;background:var(--neutral-bg);color:var(--text);font:inherit;font-size:13px;line-height:normal;white-space:nowrap}
 .searchShort{display:none}
 .online{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;width:175px;height:33px;margin:0 0 0 47px;padding:0;border-radius:7px;background:var(--success-bg);color:var(--text);font-size:13.5px;white-space:nowrap}
@@ -97,13 +98,17 @@
    the current row and hover on #14667F, the current row bold; section titles 11.5px bold capitals in #9FC3D8. Gaps the drawing leaves above a section
    or a row come from the drawn menu (--section-gap, --item-gap). */
 .body{display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);align-items:start}
-.sidebar{position:sticky;top:var(--nav-top,68px);height:calc(100dvh - var(--nav-top,68px));display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:10px 9px 10px 13px;min-width:0}
+.sidebar{position:sticky;top:var(--nav-top,68px);height:calc(100dvh - var(--nav-top,68px));display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:10px 9px 10px 13px;min-width:0}
 .sideBrand{display:none}
 .sidebar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 .sidebar li{margin-top:var(--item-gap,0px)}
 .sidebar [data-menu-section]{margin-top:var(--section-gap,6px)}
-.sidebar a{position:relative;display:flex;align-items:center;gap:13px;height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:19px;white-space:nowrap;text-decoration:none}
-.sidebar a span{min-width:0;overflow:hidden}
+/* A long label wraps onto a second line, as the drawings do, and the column never scrolls sideways. The row grows from 36px only for a second line;
+   the bold of the current row is reserved in advance (the hidden copy in ::after, same cell, set bold) so the rows below never move when it lights. */
+.sidebar a{position:relative;display:flex;align-items:center;gap:13px;min-height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:1.2;white-space:normal;text-decoration:none}
+.sidebar a span{min-width:0;overflow:hidden;overflow-wrap:break-word}
+.sidebar a>span[data-text]{display:grid}
+.sidebar a>span[data-text]::after{content:attr(data-text);grid-area:1/1;font-weight:700;visibility:hidden;pointer-events:none;user-select:none}
 .sidebar svg{width:21px;height:21px;flex:none;fill:none;stroke-width:2;color:inherit}
 .sidebar a:hover,.allAreasToggle:hover,.railToggle:hover{background:var(--nav-selected-bg)}
 .sidebar a[aria-current="page"]{background:var(--nav-selected-bg);font-weight:700}
@@ -176,6 +181,15 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .sidebar{grid-column:1;grid-row:2}
  .content{grid-column:2;grid-row:2}
 }
+/* Below 1536 the drawn gaps (45, 53 and 47px at 1672) shrink to 16px so the hospital name and the search keep their room; between 1440 and 1535 the
+   Ctrl + K key is dropped as well (the search hint stays in full). */
+@media(min-width:768px) and (max-width:1535px){
+ .brand+.barRule{margin-left:16px}
+ .place{margin-left:16px}
+ .search{margin-left:16px}
+ .online{margin-left:16px}
+}
+@media(min-width:1440px) and (max-width:1535px){.search kbd{display:none}}
 /* Below 1440 the bar keeps one row: short search hint, no shortcut key, and the connection chip shows its icon (Wifi or WifiOff, so the state is
    not told by colour alone); its word stays in the accessible name. Offline always shows its word. */
 @media(min-width:768px) and (max-width:1439px){
@@ -327,7 +341,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 .lockScreen::backdrop{background:var(--overlay)}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
-@media(min-width:1280px){.top{flex-wrap:nowrap}.main{padding:8px 16px 20px 21px}}
+@media(min-width:1280px){.top{flex-wrap:nowrap}.place{flex:0 0 auto}.main{padding:8px 16px 20px 21px}}
 /* Pharmacy drawing (5-pharmacy.html, 13 Dec 2026), the shell's own bar (role-nav.json drawn.R11.bar), values copied from the drawing, tokens where identical:
    an 89px white bar right of a full-height sidebar with the white logo at its top; an 805 x 50 search box (#F3F5F7, 1px #CBD2D5, radius 8, 16px in, 16px
    gaps, 24px search icon in #0B4AA2) with a 30px barcode button; the 30px bell; a 228 x 50 hospital button (1px #D9E0E7, radius 8, 14px in and between,

@@ -28,6 +28,9 @@
 .primary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height-touch);padding:var(--space-3) var(--space-5);border-radius:var(--radius-control);border:1px solid var(--action);background:var(--action);color:var(--on-action);
  font-weight:700;font-size:var(--type-body);cursor:pointer}
 .primary:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--divider);cursor:not-allowed}
+/* The drawn sheets colour buttons with a heavier rule (.dw-10 button); the filled button keeps its own colours. */
+.root .primary{color:var(--on-action)}
+.root .primary:disabled{color:var(--disabled-text)}
 .root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .root button{min-height:var(--control-height-touch)}
 .notice{padding:var(--space-3) var(--space-4);border:1px solid var(--info-border);background:var(--info-bg);color:var(--info-fg);border-radius:var(--radius-card);line-height:1.5}

@@ -42,8 +42,9 @@
 .listBar[data-queue-held][data-tone="urgent"]{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
 
 /* The drawn list (873px): the platform rows with no outer margin; columns 54 / 129 / 104 / 178 / 97 / 122 / 189px as drawn. */
-table.table{table-layout:fixed;margin-block:0}
-.colNumber{width:54px}.colPatient{width:129px}.colRecord{width:104px}.colReason{width:178px}.colWait{width:97px}.colAcuity{width:122px}.colAction{width:189px}
+/* The drawn proportions, as shares of the card: in a card narrower than 873px the columns narrow with it, so the Consult button is never behind a sideways scroll. */
+table.table{table-layout:fixed;margin-block:0;width:100%}
+.colNumber{width:6.19%}.colPatient{width:14.78%}.colRecord{width:11.91%}.colReason{width:20.39%}.colWait{width:11.11%}.colAcuity{width:13.97%}.colAction{width:21.65%}
 /* Drawn on one line; a longer French word wraps inside its column rather than run into the next. */
 table.table th{height:40px;overflow-wrap:break-word}
 /* Header icons: navy 15px, 6px before the word, 2px under the line; Patient, Reason and Acuity carry theirs at 1.2em in the header colour. */

@@ -39,10 +39,9 @@ const useFocus=()=>useContext(FocusContext);
 /** Runs `act` once, the first time `ready` is true. */
 function useOnce(ready:boolean,act:()=>void){const done=useRef(false);useEffect(()=>{if(ready&&!done.current){done.current=true;act();}});}
 export function PharmacyDrawnPage({page,focus={}}:{page:PharmacyPage;focus?:PharmacyFocus}){
- const {say}=useSay();
  const P={queue:QueuePage,dispensing:DispensingPage,patients:PatientsPage,druginfo:DrugInfoPage,inventory:InventoryPage,procurement:ProcurementPage,reports:ReportsPage,review:ReviewPage,counselling:CounsellingPage,interactions:InteractionsPage,stock:StockPage,returns:ReturnsPage,users:UsersPage,settings:SettingsPage,count:CountPage}[page];
  const titlePair:[string,string]=page==="count"?["Stock count","Inventaire"]:PHARMACY_PAGE_TITLE[page];
- return <PharmacyFrame title={say(...titlePair)} page={page}><FocusContext.Provider value={focus}><P/></FocusContext.Provider></PharmacyFrame>;
+ return <PharmacyFrame title={titlePair} page={page}><FocusContext.Provider value={focus}><P/></FocusContext.Provider></PharmacyFrame>;
 }
 
 /** The drawn stock count page (its own record page) inside the drawn frame, for the pharmacist role. */

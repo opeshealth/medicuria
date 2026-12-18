@@ -383,7 +383,7 @@ export function Workspace(p:WorkspaceProps){
  const Dw=DW[p.dw];
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const sub=p.screen;
- return <Dw>
+ return <Dw className={css.root}>
   {sub==="home"?<Home {...p} lang={lang} w={w}/>
    :sub==="reports"?<Reports {...p} lang={lang} w={w}/>
    :sub==="help"?<Help {...p} lang={lang} w={w}/>

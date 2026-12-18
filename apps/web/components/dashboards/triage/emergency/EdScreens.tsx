@@ -61,7 +61,7 @@ export function HomeView(){
  return <>
   {st&&typeof st!=="string"&&st.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={st.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert} detail={[st.incident,st.location].filter(Boolean).join(" · ")} href="/workforce/emergency?view=mass" actionLabel={tr("Open board","Ouvrir le tableau")}/></Alerts>}
   <div className="hero">
-   <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {showTime(now.toISOString())}</span></div>
+   <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {showTime(now.toISOString())}</span></div>
    {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?t.unavailable:t.nothingWaiting}/>}
    {canArrival?<Btn icon={UserPlus} label={t.newArrival} onClick={()=>go("arrival")}/>:<Btn icon={Search} label={t.findPatient} onClick={()=>go("patients")}/>}
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
@@ -108,7 +108,7 @@ export function ArrivalView(){
  const {t}=useEd();const tr=useTrEd();const f=useEdForms();
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
-  <Card title={t.v_arrival} id="em-arr"><p className="note">{t.arrivalNote}</p><EmergencyIntakeWorkbench/></Card>
+  <Card id="em-arr"><p className="note">{t.arrivalNote}</p><EmergencyIntakeWorkbench embedded/></Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert")}/>}>
    <NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={t.ambulanceNone}/>
   </Card>

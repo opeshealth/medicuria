@@ -11,11 +11,16 @@
 .root.root :global(.ph h1 svg){inline-size:24px;block-size:24px;flex:none}
 .root.root :global(.card>header h2 svg),.root.root :global(.ch h2 svg){inline-size:20px;block-size:20px;flex:none}
 .root.root :global(.cx-empty svg){inline-size:34px;block-size:34px}
+:global(.dw-8) .root :global(.cx-empty),:global(.dw-8) :global(.cx-empty){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-5) var(--space-4);text-align:center;color:var(--muted)}
 .root.root :global(.b),.root.root :global(.b svg){flex:none}
 .root.root :global(a.b){text-decoration:none}
 
 /* controls: 44px on desktop (drawing: 34 to 38), row controls 32px, 48px on the phone */
 .root.root :global(.cx-chips button),.root.root :global(.tabs button){min-block-size:var(--control-height)}
+/* A button outside a table row is a full control (44px, 48px on a phone); inside a row it reads the row scope of globals.css (--control-height is 32px there). */
+.root.root :global(.b){min-block-size:var(--control-height)}
+/* The settings side menu lists its sections from the left; the global button rule centres their content. */
+.root.root :global(.su-nav button){justify-content:flex-start}
 .root.root :global(.cx-search input),.root.root :global(.fsel select),.root.root :global(.fsel input),.root.root :global(.search input),.root.root :global(.inl select),.root.root :global(.inl input){min-block-size:var(--control-height)}
 .root.root :global(.fsel select),.root.root :global(.fsel input),.root.root :global(.inl select),.root.root :global(.inl input){border:1px solid var(--control-border);border-radius:var(--radius-control);padding-inline:var(--space-2);background:var(--surface);color:var(--text);font-size:var(--type-helper)}
 .root.root :global(.search),.root.root :global(.cx-search){border-color:var(--control-border)}
@@ -23,6 +28,7 @@
 .root.root :global(.ff select),.root.root :global(.ff input),.root.root :global(.ff textarea),.root.root :global(.cx-form select),.root.root :global(.cx-form input),.root.root :global(.cx-form textarea){border:1px solid var(--control-border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);min-block-size:var(--control-height);inline-size:100%;background:var(--surface);color:var(--text);font-size:var(--type-body)}
 .root.root :global(.cx-fields select),.root.root :global(.cx-fields input),.root.root :global(.cx-fields textarea){border:1px solid var(--control-border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);min-block-size:var(--control-height);inline-size:100%;background:var(--surface);color:var(--text)}
 .root.root :global(.cx-fields label),.root.root :global(.ff),.root.root :global(.cx-form label){font-size:var(--type-helper)}
+.root.root :global(.cx-fields label.c input),.root.root :global(.cx-form label.chk input),.root.root :global(.cx-form input[type="checkbox"]),.root.root :global(.cx-fields input[type="checkbox"]){inline-size:20px;block-size:20px;min-block-size:0;padding:0;flex:none}
 .root.root :global(.cx-tb td .b),.root.root :global(.cx-tb td a.b){min-block-size:var(--control-height-row);block-size:var(--control-height-row)}
 .root.root :global(.cx-bar.fil .b){min-block-size:var(--control-height)}
 .root.root :global(.cx-bar h2),.root.root :global(.cx-bar.fil h2){margin:0}
@@ -83,8 +89,8 @@
 @media(max-width:767px){.two{grid-template-columns:minmax(0,1fr)}.sheet{padding:var(--space-3)}.signs{grid-template-columns:minmax(0,1fr)}}
 @media print{.sheet{border:0;padding:0;max-inline-size:none}}
 .contents{display:contents}
-.check{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:var(--type-helper)}
-.check input{inline-size:20px;block-size:20px;flex:none;margin-block-start:2px;accent-color:var(--navy)}
+.check{display:flex;grid-column:1/-1;gap:10px;align-items:center;min-block-size:var(--control-height);font-weight:600;font-size:var(--type-helper)}
+.root.root .check input{inline-size:20px;block-size:20px;min-block-size:0;padding:0;flex:none;accent-color:var(--navy)}
 .notice{border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:8px 10px;margin:0;background:var(--surface-subtle)}
 .err{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger)}
 .hint{color:var(--muted);margin:0;font-size:var(--type-helper)}

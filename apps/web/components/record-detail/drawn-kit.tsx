@@ -62,7 +62,7 @@ export function StateMessage(p:StateProps){
  const retry=p.onRetry&&<button type="button" className={(v==="nt"?"nt-b":"button-secondary b")} onClick={p.onRetry}><RefreshCw aria-hidden="true"/>{p.retryLabel??(p.lang==="fr"?"Réessayer":"Try again")}</button>;
  const body=<>{p.title&&<b>{p.title} </b>}{p.message}</>;
  if(bad){
-  if(v==="nt")return <p className="nt-err" role={p.kind==="error"?"alert":"status"}><I aria-hidden="true"/> {body} {retry}{p.action}</p>;
+  if(v==="nt")return <p className="nt-err" style={{color:"var(--danger)"}} role={p.kind==="error"?"alert":"status"}><I aria-hidden="true" style={{display:"inline-block",verticalAlign:"middle",marginInlineEnd:6}}/> {body} {retry}{p.action}</p>;
   return <div className="crit" role={p.kind==="error"?"alert":"status"}><I aria-hidden="true"/><div>{body}</div>{retry}{p.action}</div>;
  }
  if(v==="nt")return <p className="nt-note" role="status" aria-busy={p.kind==="loading"||undefined}>{body}</p>;

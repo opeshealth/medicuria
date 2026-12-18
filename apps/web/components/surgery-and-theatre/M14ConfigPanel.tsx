@@ -96,7 +96,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const decide=(e:Entry,activate:boolean)=>run("config/decision",{kind:e.kind,code:e.code,activate});
   const stillNeeded=[...new Set(ALL_SCREENS.flatMap(s=>missingConfig(s,status)))];
   const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
-  const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h1>{w("Theatre settings")}</h1><p>{t.intro}</p></div></div>
+  const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h2>{w("Theatre settings")}</h2><p>{t.intro}</p></div></div>
    <div className="cx-acts"><button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
   if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
   if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;
@@ -106,10 +106,10 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const reasonLine=lang==="fr"?"Le service de stérilisation n’existe pas encore : durée de stérilité, test biologique et programmes ne peuvent pas être réglés ici.":"There is no sterilisation service yet: the sterile shelf life, the biological test and the steriliser programmes cannot be set here.";
   return <>
    {head}
-   {stillNeeded.length>0&&<div className="tbb" role="status"><div><b>{entries.length===0?t.empty:t.missing}</b><span>{stillNeeded.map(k=>configKindLabel(k,lang)).join(" · ")}</span></div></div>}
+   {stillNeeded.length>0&&<div className="tbb" role="status"><div><b>{entries.length===0?t.empty:t.missing}</b>{" "}<span>{stillNeeded.map(k=>configKindLabel(k,lang)).join(" · ")}</span></div></div>}
    <div role="status" aria-live="polite">{notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
    <div className="su">
-    <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
+    <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" style={{justifyContent:"flex-start",textAlign:"start"}} aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
     <div className="su-body">
      <section className="cx-card su-panel"><header><h2>{w(sec.en)}</h2></header>
       {kinds.length===0&&<NotConnected lang={lang} why={reasonLine}/>}

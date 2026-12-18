@@ -894,7 +894,9 @@ export const FR:Record<string,string>={
  "Reconciliation":"Rapprochement",
  "Claim form":"Feuille de soins",
  "Write off this claim":"Passer cette demande en perte",
- "The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up.":"La demande est définitivement close. Le montant revient à ce que le patient doit ; la part de l'assureur est abandonnée."
+ "The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up.":"La demande est définitivement close. Le montant revient à ce que le patient doit ; la part de l'assureur est abandonnée.",
+ "Print templates":"Modèles d'impression",
+ "Not kept yet: the insurance service has no field for it.":"Pas encore conservé : le service d'assurance n'a pas de champ pour cela.",
 };
 /** The drawn words in the workspace language. */
 export function useW(){

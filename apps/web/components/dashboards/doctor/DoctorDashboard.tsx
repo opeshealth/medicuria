@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,Play,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -293,6 +295,15 @@ function NotConnected({children}:{children:ReactNode}){
  * Rows come only from authorised BFF reads (see lib/dashboards/doctor.mjs); each service re-authorises and scopes them to the clinician's care.
  */
 export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+  const router=useRouter();
+  // The emergency physician's My work is the drawn emergency home (10-emergency.html, /workforce/emergency), not the ward doctor's.
+  const emergency=dashboardProfile(state.roleProfile)==="R04"&&(!workArea||workArea==="M03");
+  useEffect(()=>{if(emergency)router.replace("/workforce/emergency");},[emergency,router]);
+  if(emergency)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
+  return <DoctorDashboardDesk state={state} lang={lang} workArea={workArea}/>;
+}
+
+function DoctorDashboardDesk({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
  const [day,setDay]=useState<string|null>(null);
  const read=useDoctorData(state,day);

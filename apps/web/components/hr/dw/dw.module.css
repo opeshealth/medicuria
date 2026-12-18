@@ -9,6 +9,7 @@
 .root :global(.cx-card)>:global(.cx-bar){padding:0 14px}
 .root :global(.cx-tb) :global(.lnk){min-height:32px}
 .root :global(.fsel) select{min-height:44px}
+.root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:44px}
 .root :global(.cx-search) input{min-height:42px}
 .root :global(.cx-chips) button{min-height:44px}
 .root :global(.cx-form) :global(.cx-row) button{min-height:44px}
@@ -17,7 +18,9 @@
 .why{font-size:12.5px;color:var(--muted)}
 .dialog{min-width:0}
 @media(max-width:900px){
+ .root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:48px}
  .root :global(.fsel) select,.root :global(.cx-search) input,.root :global(.cx-chips) button,.root :global(.cx-form) :global(.cx-row) button{min-height:48px}
  .root :global(.cx-tb) td button{min-height:48px}
  .root :global(.cx-pages) button{min-height:48px}
 }
+.root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}

@@ -71,43 +71,43 @@ export function NotificationsView({sub}:{sub?:string}){
   setBusy(true);setProblem("");
   let ok=0;for(const i of unread)if(await ack(i.id))ok++;
   setBusy(false);
-  if(ok<unread.length)setProblem(tr("Some messages could not be marked read. Try again.","Certains messages nâ€™ont pas pu Ãªtre marquÃ©s lus. RÃ©essayez."));
+  if(ok<unread.length)setProblem(tr("Some messages could not be marked read. Try again.","Certains messages n’ont pas pu être marqués lus. Réessayez."));
   reload();
  };
- const state=phase==="loading"?{kind:"loading" as const,message:tr("Loadingâ€¦","Chargementâ€¦")}
-  :phase==="denied"?{kind:"denied" as const,message:tr("You do not have access to your notifications.","Vous nâ€™avez pas accÃ¨s Ã  vos notifications.")}
+ const state=phase==="loading"?{kind:"loading" as const,message:tr("Loading…","Chargement…")}
+  :phase==="denied"?{kind:"denied" as const,message:tr("You do not have access to your notifications.","Vous n’avez pas accès à vos notifications.")}
   :phase==="login"?{kind:"login" as const,message:tr("Sign in to continue.","Connectez-vous pour continuer.")}
-  :phase==="unavailable"?{kind:"unavailable" as const,message:tr("Your notifications could not be read. Nothing was changed.","Vos notifications nâ€™ont pas pu Ãªtre lues. Rien nâ€™a Ã©tÃ© modifiÃ©."),onRetry:reload,retryLabel:tr("Try again","RÃ©essayer")}:null;
+  :phase==="unavailable"?{kind:"unavailable" as const,message:tr("Your notifications could not be read. Nothing was changed.","Vos notifications n’ont pas pu être lues. Rien n’a été modifié."),onRetry:reload,retryLabel:tr("Try again","Réessayer")}:null;
 
  if(view==="settings"){
-  const off=tr("Not connected: your delivery choices have no read or write for you yet, so nothing can be changed here.","Non reliÃ© : vos choix de rÃ©ception nâ€™ont pas encore de lecture ni dâ€™Ã©criture pour vous ; rien ne peut Ãªtre changÃ© ici.");
+  const off=tr("Not connected: your delivery choices have no read or write for you yet, so nothing can be changed here.","Non relié : vos choix de réception n’ont pas encore de lecture ni d’écriture pour vous ; rien ne peut être changé ici.");
   const sections:SetSection[]=[
-   {id:"off",name:tr("Messages you can turn off","Messages dÃ©sactivables"),icon:Mail,desc:tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immÃ©diat."),rows:[{k:"ordinary",label:tr("Ordinary messages","Messages ordinaires"),help:tr("Shown in your notifications.","AffichÃ© dans vos notifications."),type:"toggle",value:true}]},
+   {id:"off",name:tr("Messages you can turn off","Messages désactivables"),icon:Mail,desc:tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immédiat."),rows:[{k:"ordinary",label:tr("Ordinary messages","Messages ordinaires"),help:tr("Shown in your notifications.","Affiché dans vos notifications."),type:"toggle",value:true}]},
    {id:"urgent",name:tr("Urgent messages","Messages urgents"),icon:Bell,desc:tr("Urgent: cannot be turned off.","Urgent : toujours actif."),rows:[{k:"urgent",label:tr("Urgent messages","Messages urgents"),help:tr("Urgent: cannot be turned off.","Urgent : toujours actif."),type:"lock"}]},
   ];
   return <>
-   <Crumb items={[{label:tr("Notifications","Notifications"),go:()=>setView("list")}]} current={tr("Settings","RÃ©glages")}/>
-   <SetupPage icon={Settings} title={tr("Notification settings","RÃ©glages des notifications")} sub={tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immÃ©diat.")} sections={sections} at="off" onAt={()=>{}} off={off}/></>;
+   <Crumb items={[{label:tr("Notifications","Notifications"),go:()=>setView("list")}]} current={tr("Settings","Réglages")}/>
+   <SetupPage icon={Settings} title={tr("Notification settings","Réglages des notifications")} sub={tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immédiat.")} sections={sections} at="off" onAt={()=>{}} off={off}/></>;
  }
  if(view==="one"&&one)return <>
   <Crumb items={[{label:tr("Notifications","Notifications"),go:()=>setView("list")}]} current={one.title}/>
-  <Head icon={Bell} title={one.title} sub={one.createdAt?showTime(one.createdAt):"â€”"}>{urgent(one)&&<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>}</Head>
+  <Head icon={Bell} title={one.title} sub={one.createdAt?showTime(one.createdAt):"—"}>{urgent(one)&&<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>}</Head>
   <Card title={tr("Message","Message")} id="nt-one"><p>{one.title}</p><div className="cx-row">{one.deepLink&&<Btn primary icon={Eye} label={tr("Open","Ouvrir")} href={one.deepLink}/>}{!one.read&&<Btn icon={CheckCheck} label={tr("Mark read","Marquer lu")} onClick={async()=>{if(await ack(one.id)){setView("list");reload();}}}/>}</div></Card></>;
 
  return <>
-  <Head icon={Bell} title={tr("Notifications","Notifications")} sub={sub??tr("Urgent ones cannot be turned off.","Les urgentes ne peuvent pas Ãªtre dÃ©sactivÃ©es.")}>
-   <Btn icon={Settings} label={tr("Settings","RÃ©glages")} onClick={()=>setView("settings")}/>
+  <Head icon={Bell} title={tr("Notifications","Notifications")} sub={sub??tr("Urgent ones cannot be turned off.","Les urgentes ne peuvent pas être désactivées.")}>
+   <Btn icon={Settings} label={tr("Settings","Réglages")} onClick={()=>setView("settings")}/>
    <Btn icon={CheckCheck} label={tr("Mark all read","Tout marquer lu")} onClick={markAll} disabled={busy||!(items??[]).some(i=>!i.read)}/>
   </Head>
   {problem&&<p role="alert">{problem}</p>}
   <div className="cx-card">{state?<StateMessage {...state} lang={tr("en","fr") as "en"|"fr"}/>
    :!items||items.length===0?<Empty>{tr("No notification.","Aucune notification.")}</Empty>
-   :<Table cols={[tr("When","Quand"),tr("Message","Message"),tr("Priority","PrioritÃ©"),""]} rows={items.map(i=>({key:i.id,urgent:urgent(i)&&!i.read,cells:[
-     i.createdAt?showTime(i.createdAt):"â€”",<b key="m">{i.title}</b>,
+   :<Table cols={[tr("When","Quand"),tr("Message","Message"),tr("Priority","Priorité"),""]} rows={items.map(i=>({key:i.id,urgent:urgent(i)&&!i.read,cells:[
+     i.createdAt?showTime(i.createdAt):"—",<b key="m">{i.title}</b>,
      urgent(i)?<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>:<Pill tone={i.read?"rou":"warn"}>{i.read?tr("Read","Lu"):tr("New","Nouveau")}</Pill>,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>{setOne(i);setView("one");}}/>]}))}/>}
   </div>
-  {phase==="ready"&&<NotConnected title={tr("Not shown","Non affichÃ©")} why={tr("The inbox sends no message type, so the messages cannot be sorted by kind.","La boÃ®te nâ€™envoie pas le type du message ; les messages ne peuvent pas Ãªtre triÃ©s par type.")}/>}
+  {phase==="ready"&&<NotConnected title={tr("Not shown","Non affiché")} why={tr("The inbox sends no message type, so the messages cannot be sorted by kind.","La boîte n’envoie pas le type du message ; les messages ne peuvent pas être triés par type.")}/>}
  </>;
 }
 

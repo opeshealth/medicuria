@@ -196,10 +196,10 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
    </Card>
 
-   <div className="cx-grid2">
+   {!embedded&&<div className="cx-grid2">
     {[{h:t.cssdSets,cols:t.cssdColsSets},{h:t.cssdCycles,cols:t.cssdColsCycles},{h:t.cssdMachines,cols:t.cssdColsMachines}].map((s,n)=><Card key={s.h} id={"th-cssd-"+n} title={s.h}><small>{s.cols}</small><Line>{t.cssdNotYet}</Line></Card>)}
-   </div>
+   </div>}
 
-   <Card id="th-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{printBtn}</div></Card>
+   {!embedded&&<Card id="th-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{printBtn}</div></Card>}
   </>);
 }

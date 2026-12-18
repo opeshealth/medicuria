@@ -145,7 +145,7 @@ const w=(s:string)=>w14(locale,s);
   const why=(en:string,fr:string)=>pick(locale,en,fr);
   const noService=why("No service stores this yet, so it can be shown here but not saved.","Aucun service ne l'enregistre encore : il peut être affiché ici mais pas enregistré.");
   const formOpener=(k:MaternityFormKey,icon:typeof Baby,primary?:boolean)=>{const s=maternityForm(k,locale);const I=icon;
-   return <button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" onClick={()=>setForm(k)}><I aria-hidden="true"/><span>{s.title}</span></button>;};
+   return <button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" style={{minBlockSize:"var(--control-height)",whiteSpace:"nowrap"}} onClick={()=>setForm(k)}><I aria-hidden="true"/><span>{s.title}</span></button>;};
   const formDialog=form&&(()=>{const s=maternityForm(form,locale);return <FormDialog title={s.title} ok={s.ok} fields={s.fields} lang={locale} close={w("Close")} notConnected={noService} onClose={()=>setForm(null)}/>;})();
   const tab=(k:MaternityView)=>WARD_ROUTES.maternity+"?view="+k;
   const headFor:Record<MaternityView,{title:string;sub:string;icon:typeof Baby}>={
@@ -172,7 +172,7 @@ const w=(s:string)=>w14(locale,s);
      </div>
      <div className="cx-row" style={{paddingInline:14}}>
       <Link className="button-primary b" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/><span>{t.registerPregnancy}</span></Link>
-      {formOpener("pregnancy",Baby)}{printBtn}{exportBtn}
+      {printBtn}{exportBtn}
      </div>
      <Line>{t.registerHint}</Line>
      {ancPhase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={locale}/>}
@@ -182,7 +182,7 @@ const w=(s:string)=>w14(locale,s);
      {ancPhase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>void loadAnc()} retryLabel={t.retry}/>}
      {ancPhase==="ready"&&(shown.length===0?<Empty>{t.noAnc}</Empty>:<Table caption={t.anc} cols={[t.woman,t.status,t.since,t.nextDue,t.followupsDue,""]} rows={shown.map(e=>({key:e.id,cells:[
       <b key="w">{who(e.patient_ref)}</b>,stateLabel(e.status,locale),e.episode_start?showTime(e.episode_start):"—",e.next_followup_due??"—",String(e.followups_due??0),
-      <Link key="o" className="button-secondary b" href={tab("anc")+"&id="+encodeURIComponent(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>]}))}/>)}
+      <Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&id="+encodeURIComponent(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>]}))}/>)}
     </section>
    </>}
 
@@ -240,7 +240,7 @@ const w=(s:string)=>w14(locale,s);
    </>}
 
    {view==="newborn"&&<>
-    <Card id="mat-newborn" title={w("Newborn records")} actions={<>{formOpener("newbornRegister",Baby,true)}{formOpener("tag",ClipboardCheck)}</>}>
+    <Card id="mat-newborn" title={w("Newborn records")} actions={<div className="cx-row">{formOpener("newbornRegister",Baby,true)}{formOpener("tag",ClipboardCheck)}</div>}>
      <Table caption={w("Newborn records")} cols={[w("Time"),w("Mother"),w("Baby"),w("By")]} rows={[]}/>
      <Empty>{t.newbornNotYet}</Empty>
     </Card>

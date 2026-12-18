@@ -18,7 +18,7 @@ const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
 const money=(minor:unknown,cur:unknown)=>{const n=Number(minor);return Number.isFinite(n)&&str(minor)!==""?n.toLocaleString("fr-FR").replace(/\u202f/g," ")+(str(cur)?" "+str(cur):""):"";};
 
 async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadResult>{
- const [list,payers]=await Promise.all([api<Row[]>("GET",route,{query:{limit:200}}),api<Row[]>("GET","payers",{query:{limit:100}})]);
+ const [list,payers]=await Promise.all([api<Row[]>("GET",route,{query:{limit:100}}),api<Row[]>("GET","payers",{query:{limit:100}})]);
  if(!list.ok)return {phase:phaseOf(list.status,list.error)};
  const c:Ctx={payers:{}};
  if(payers.ok&&Array.isArray(payers.data))for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);

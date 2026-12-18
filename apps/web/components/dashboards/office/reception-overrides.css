@@ -361,3 +361,7 @@
 /* the drawing greys every button on hover; a disabled primary keeps its own look */
 .dw-4 .button-primary:disabled:hover{background-color:var(--action);color:var(--on-action)}
 .dw-4 .button-secondary:disabled:hover{background-color:var(--surface)}
+
+/* the drawing's #cx-preview button rule (id weight) would paint the chosen view of the preview white */
+.dw-4 #cx-preview .mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
+

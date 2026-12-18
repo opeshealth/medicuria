@@ -76,9 +76,9 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const ready=inbox.phase==="ready";
  const pick=items.find(i=>i.id===chosen)??null;
  const head=<Head icon={BellRing} title={view==="list"?t.title:t.settingsTitle} line={view==="list"&&ready?fill(t.unreadN,{n:items.filter(i=>!i.read).length}):undefined} id="nt-title" actions={view==="list"?<>
-  <Btn primary icon={CheckCheck} busy={busy} why={ready&&!items.some(i=>!i.read)?t.unreadN.replace("{n}","0"):null} onClick={()=>void markAll()}>{t.markAll}</Btn>
-  <Btn icon={Settings} onClick={()=>setView("settings")}>{t.settings}</Btn><Btn icon={X} onClick={()=>router.back()}>{t.close}</Btn></>
-  :<><Btn icon={ArrowLeft} onClick={()=>setView("list")}>{t.backList}</Btn><Btn icon={X} onClick={()=>router.back()}>{t.close}</Btn></>}/>;
+  <Btn primary tall icon={CheckCheck} busy={busy} why={ready&&!items.some(i=>!i.read)?t.unreadN.replace("{n}","0"):null} onClick={()=>void markAll()}>{t.markAll}</Btn>
+  <Btn tall icon={Settings} onClick={()=>setView("settings")}>{t.settings}</Btn><Btn tall icon={X} onClick={()=>router.back()}>{t.close}</Btn></>
+  :<><Btn tall icon={ArrowLeft} onClick={()=>setView("list")}>{t.backList}</Btn><Btn tall icon={X} onClick={()=>router.back()}>{t.close}</Btn></>}/>;
  if(view==="settings")return <Page data-drawn-doctor="notification-settings">{head}
   <Card icon={Settings} title={t.settingsTitle} id="nt-set">
    <NotificationPrefs lang={lang}/>
@@ -88,9 +88,9 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:Bell,count:ready?items.length:null},{key:"unread",label:t.unread,icon:Bell,count:ready?items.filter(i=>!i.read).length:null},
    {key:"action",label:t.action,icon:Bell,count:ready?items.filter(actionNeeded).length:null},{key:"urgent",label:t.urgent,icon:Bell,count:ready?items.filter(urgent).length:null},{key:"read",label:t.read,icon:Bell,count:ready?items.filter(i=>i.read).length:null}]}/>
   <div className={cx.bar}>
-   <label className={cx.f}>{t.types} <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length} aria-describedby={types.length?undefined:"nt-notype"}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+   <label className={cx.f}><span style={{flex:"none",whiteSpace:"nowrap"}}>{t.types}</span> <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length} aria-describedby={types.length?undefined:"nt-notype"}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
    {!types.length&&<span id="nt-notype" className={cx.why}>{t.noType}</span>}
-   <label className={cx.f}>{t.dates} <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
+   <label className={cx.f}><span style={{flex:"none",whiteSpace:"nowrap"}}>{t.dates}</span> <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
   </div>
   <Panel idPrefix="nt" active={tab}>
    <div className={cx.grid2}>
@@ -107,7 +107,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
     <Card icon={Eye} title={pick?pick.title||t.notification:t.notification} id="nt-preview">
      {!pick?<p className={cx.empty}>{t.preview}</p>:<>
       {pick.patientName&&<p>{pick.patientName}</p>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
-      <div className={cx.acts}>{!pick.read&&<Btn primary icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}</div></>}
+      <div className={cx.acts}>{!pick.read&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}</div></>}
     </Card>
    </div>
   </Panel>

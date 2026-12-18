@@ -11,7 +11,11 @@
 .root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:32px}
 .root :global(.cx-chips) button,.root :global(.fsel) select,.root :global(.ptabs) button{min-height:44px}
 .root :global(.cx-search) input{min-height:42px}
+.root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:44px}
 .root :global(.tile){min-height:84px;text-align:left}
+.root a:global(.tile),.root a:global(.cx-kpi){color:var(--text);text-decoration:none}
+.root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
+.root a:global(.tile) b,.root a:global(.cx-kpi) b{color:inherit}
 .root :global(.cx-bar){display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .root :global(.cx-card)>:global(.cx-bar){padding:0 14px}
 .root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible,.dialog button:focus-visible,.dialog input:focus-visible,.dialog select:focus-visible,.dialog textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -43,6 +47,7 @@
 @media(max-width:900px){
  .root :global(.b),.root a:global(.b),.root :global(.cx-chips) button,.root :global(.fsel) select,.root :global(.ptabs) button,.root :global(.cx-search) input{min-height:48px}
  .root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:48px}
+ .root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:48px}
  .dialog{width:calc(100vw - 16px);padding:14px}
  .dialog :global(.b){min-height:48px}
 }

@@ -41,7 +41,8 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
    [t("home.s5"),(pays.data?.items.length??0)>0?"done":"todo"],[t("home.s6"),last?.status==="RECONCILED"?"done":"todo"]];
   const attention:[string,number,string][]=[[t("approvals.runs"),submitted,"approvals"],[t("approvals.changes"),pendAdj,"approvals"],[t("approvals.accounts"),pendAcc,"approvals"],[t("approvals.rates"),draftRules,"approvals"]];
   return <>
-   <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Date().toISOString().slice(0,10)}</span></div>
+   <h1 className="visually-hidden">{l("My work","Mon travail")}</h1>
+   <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())}</span></div>
     <PayBtn kind="p" label={last?t("home.openMonth"):t("runs.title")} icon={PlayCircle} href={last?payHref("runs",last.id):payHref("runs")}/>
     <PayBtn label={t("home.findStaff")} icon={Search} href={payHref("staff")}/>
     <PayBtn label={t("payslips.title")} icon={Receipt} href={payHref("payslips")}/></div>

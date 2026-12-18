@@ -1,6 +1,7 @@
 /* The one-record pages inside a drawing (AGENTS section 6 deviations only, after the verbatim sheet): a visible focus ring, the 44px and 48px controls, tokens. */
 .root{min-width:0}
 .nt{display:block;min-width:0}
+.root .nt{position:static!important;inset:auto!important;z-index:auto!important;overflow:visible!important;background:transparent!important}
 .cardHead{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-2)}
 .cardHead h2,.cardHead h3{margin:0}
 .urgent{border-color:var(--danger)}

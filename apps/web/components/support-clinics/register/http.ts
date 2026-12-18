@@ -51,15 +51,15 @@ export const short=(v:unknown):string=>str(v).slice(0,8).toUpperCase();
 /** What a failed step says to the person. The code is the service's own; nothing is invented. */
 export function refusal(error:string,lang:"en"|"fr"):string{
  const known:Record<string,Both>={
-  offline:["You are offline. Nothing was sent.","Hors connexion. Rien n'a Ã©tÃ© envoyÃ©."],
-  unavailable:["The service did not answer. Try again.","Le service n'a pas rÃ©pondu. RÃ©essayez."],
-  forbidden:["Your job does not include this step.","Votre fonction ne comprend pas cette Ã©tape."],
-  stale_version:["This record changed meanwhile. It was read again; check it and try again.","Cet enregistrement a changÃ©. Il a Ã©tÃ© relu ; vÃ©rifiez puis rÃ©essayez."],
-  different_person_required:["A different person must do this step.","Une autre personne doit faire cette Ã©tape."],
-  second_person_required:["A different person must do this step.","Une autre personne doit faire cette Ã©tape."],
+  offline:["You are offline. Nothing was sent.","Hors connexion. Rien n'a été envoyé."],
+  unavailable:["The service did not answer. Try again.","Le service n'a pas répondu. Réessayez."],
+  forbidden:["Your job does not include this step.","Votre fonction ne comprend pas cette étape."],
+  stale_version:["This record changed meanwhile. It was read again; check it and try again.","Cet enregistrement a changé. Il a été relu ; vérifiez puis réessayez."],
+  different_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
+  second_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
  };
  const k=known[error];
- return k?k[lang==="fr"?1:0]:(lang==="fr"?"RefusÃ© par le service : ":"Refused by the service: ")+error;
+ return k?k[lang==="fr"?1:0]:(lang==="fr"?"Refusé par le service : ":"Refused by the service: ")+error;
 }
 export const fail=(r:{status:number;error:string}):ActResult=>({ok:false,status:r.status,error:r.status===403?"forbidden":r.error});
 

@@ -113,7 +113,6 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <dt>{t.activeDx}</dt><dd>{dx.phase==="ready"?activeDx.map(d=>d.display).join("; ")||t.none:e?ph(dx.phase):t.noVisit}</dd>
     <dt>{t.latest}</dt><dd>{visits.phase==="ready"?(visitsList[0]?when(visitsList[0].startedAt)+" · "+(visitsList[0].stage||"—"):t.noVisit):ph(visits.phase)}</dd>
    </dl>
-+
 
    <div className={r.acts} role="group" aria-label={t.actions}>
     <PatientTaskLink {...go("M05-S01")} className="sm p"><Stethoscope size={14} aria-hidden="true"/>{t.consult}</PatientTaskLink>

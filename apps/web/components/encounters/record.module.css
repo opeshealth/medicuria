@@ -7,6 +7,9 @@
 .mv h2 svg{width:18px;height:18px;flex:none}
 .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.acts a:global(.p){color:var(--on-action)}
+.acts a svg{flex:none;stroke:currentColor}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .dl{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0;font-size:14px}
 .dl dt{color:var(--muted)}

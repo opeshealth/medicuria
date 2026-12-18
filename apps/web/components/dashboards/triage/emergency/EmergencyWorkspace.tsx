@@ -11,6 +11,7 @@ import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Btn,Dw,DwCtx,Head,NotConnected,useAddress} from "../../dw/dw";
 import {NotificationsView} from "../../dw/dw-inbox";
 import {showTime} from "../../../../lib/facility-profile";
+import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
 import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
@@ -24,7 +25,9 @@ import {EdProvider} from "./ed-context";
 import {MENUS,ROLES,ROLE_TITLE,isView,roleOf,type View} from "./ed-config";
 import {phaseState} from "./ed-phase";
 
-export function EmergencyWorkspace({profile=null,person=null}:{profile?:string|null;person?:string|null}){
+export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{profile?:string|null;person?:string|null}){
+ /* The shell gives a job id (JOB-TRIAGENURSE); the drawn menus are keyed by the designed profile that job behaves as (R05). */
+ const profile=dashboardProfile(shellProfile);
  const [lang]=useShellLanguage();
  const L:Lang=lang==="fr"?"fr":"en";
  const t=EM[L] as EmText;

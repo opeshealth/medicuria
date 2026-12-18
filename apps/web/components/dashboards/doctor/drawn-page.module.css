@@ -69,7 +69,7 @@
 .list.list tbody tr:has(td) td:last-child{border-right:1.5px solid var(--navy)}
 .list.list tbody tr[data-state="urgent"] td,.list.list tbody tr[data-state="critical"] td,.list.list tbody tr:has([data-tone="urgent"]) td{border-color:var(--danger)}
 /* Drawn row action (.sm.p, 33px) on the 32px row scale, over the platform Open button. */
-.rowAction.rowAction.rowAction{height:var(--control-height-row);min-height:var(--control-height-row);padding:0 16px;gap:7px;font-size:13.5px}
+.rowAction.rowAction.rowAction{height:var(--control-height-row);min-height:var(--control-height-row);padding:0 16px;gap:7px;font-size:13.5px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .rowAction.rowAction.rowAction svg{width:13.5px;height:13.5px}
 .thIcon{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
 /* Drawn .pill: 32px, 0 10px, radius 6, 13.5px bold; warn amber, ok green. */

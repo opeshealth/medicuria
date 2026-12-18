@@ -76,7 +76,7 @@ type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?
  * button and the person; language, lock and server state are in the account menu. Words and switches only: they grant nothing. */
 type DrawnBar={search:{en:string;fr:string};scan?:{en:string;fr:string};hospitalPicker?:boolean;sideLogo?:boolean};
 // <total-pharmacy-lab> role names the drawn sidebar for its copied CSS.
-type DrawnMenu={role?:string;home:{en:string;fr:string;icon:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[];
+type DrawnMenu={role?:string;home:{en:string;fr:string;icon:string;href?:string};help:boolean;helpGap?:number;brand?:{en:string;fr:string;icon:string};place?:{en:string;fr:string};searchText?:{en:string;fr:string};bar?:DrawnBar;sections:{en:string|null;fr:string|null;gap?:number;items:DrawnItem[]}[];after?:DrawnItem[];
  /* total-reception: a drawn role whose drawing replaces every old page. "replaces" sends an old page of this role to its drawn page ("*" for any other
   * catalogued page, unless "keep" lists it); "allAreas":false takes the All work areas item away. Server permissions are unchanged. */
  replaces?:Record<string,string>;keep?:string[];allAreas?:boolean;
@@ -122,6 +122,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const facility=useFacilityProfile().values,hospital=facility.hospitalName;
  const [lang,change]=useShellLanguage();
  const t=T[lang];
+ // The tab title is made on the server from the language cookie: after an in-page EN/FR change the server renders the page again so the title follows.
+ const shownLang=useRef(lang);
+ useEffect(()=>{if(shownLang.current===lang)return;shownLang.current=lang;router.refresh();},[lang,router]);
  const [open,setOpen]=useState(false);
  const [railExpanded,setRailExpanded]=useState(false);
  const [allAreasOpen,setAllAreasOpen]=useState(false);
@@ -373,7 +376,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.
- const drawnExact=drawn?[...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].find(item=>item.match==="exact"&&!!item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)&&linkActive(item.href))?.en??null:null;
+ const drawnExact=drawn?[...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].find(item=>(item.match==="exact"||/[?#]/.test(item.href??""))&&!!item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)&&linkActive(item.href))?.en??null:null;
  const drawnItem=(item:DrawnItem)=>{
   const ids=item.ids??[];
   const direct=item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)?item.href:null;
@@ -423,7 +426,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const sidebarRoutes=useMemo(()=>menuRoutes?menuRoutes.split(" "):[],[menuRoutes]);
 
  const homePath=shell==="platform"?"/platform":"/workforce";
- const home=shell==="workforce"&&state.identityReady&&roleArea?roleHomePath(roleArea)+"#app-content":homePath;
+ // A drawn menu may name its own My work address (drawings 18 and 21 carry ?role= to the drawn role's home).
+ const home=shell==="workforce"&&drawn?.home.href?drawn.home.href:shell==="workforce"&&state.identityReady&&roleArea?roleHomePath(roleArea)+"#app-content":homePath;
  const onHome=currentPath===homePath||!!selectedHome;
  const homeLabel=drawn?drawn.home[lang]:useRoleMenu?t.myWork:t.home;
  const HomeIcon=drawn?DRAWN_ICONS[drawn.home.icon]??Home:Home;
@@ -488,7 +492,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     if(k==="n"&&notificationsHref){e.preventDefault();router.push(notificationsHref);return;}
    }
   };
-  window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
+  // A page action that finds a patient where the role has no patient-search page asks the shell's own search (event medicuria:open-search).
+   const find=()=>setSearchOpen(true);
+   window.addEventListener("keydown",key);window.addEventListener("medicuria:open-search",find);
+   return()=>{window.removeEventListener("keydown",key);window.removeEventListener("medicuria:open-search",find);};
  },[state.signedIn,router,home,notificationsHref]);
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
  const lockHref=SCREEN_INDEX.get(LOCK_SCREEN)?.route??null;
@@ -515,6 +522,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // A drawing that names the line under the hospital (cashier, billing officer, finance manager) shows its words; the hospital and seal stay the profile's.
  const place=drawn?.place?.[lang]??me?.department??area;
  const drawnBar=drawn?.bar??null;
+ const searchHint=drawn?.searchText?.[lang]??t.searchDrawn;
  const personName=me?.name??staffTitle(state.user,lang);
  const menuTitle=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.name??null:null;
  const jobTitle=menuTitle?(lang==="fr"?JOB_TITLES.find(card=>card.menu===effectiveRoleKey&&card.en===menuTitle)?.fr??staffTitle(menuTitle,"fr"):menuTitle):null;
@@ -605,7 +613,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    {state.signedIn&&!drawnBar&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {/* The pharmacy drawing's search: one wide box with the search words and a barcode button. No scanner is connected yet, so the button says why. */}
    {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={drawnBar.search[lang]} aria-label={drawnBar.search[lang]} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{drawnBar.search[lang]}</span></button>{drawnBar.scan&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
-   {state.signedIn&&!drawnBar&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={t.searchDrawn} aria-label={t.searchDrawn} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/><span className={styles.searchLong}>{t.searchDrawn}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span><kbd>Ctrl + K</kbd></button>}
+   {state.signedIn&&!drawnBar&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/>{drawn?.searchText?<span>{searchHint}</span>:<><span className={styles.searchLong}>{t.searchDrawn}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span></>}<kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&!drawnBar&&(offlineHref
     ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
     :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></p>)}
@@ -660,13 +668,13 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     <div className={styles.sideBrand} aria-hidden="true" data-drawn-logo={drawnBar?.sideLogo?"":undefined}><Logo height={drawnBar?.sideLogo?44:34} reversed/></div>
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}><HomeIcon size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!(drawn&&drawnCurrent)?"page":undefined}><HomeIcon size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
      {/* The drawn sidebar of this job: only the drawn sections, items and order. */}
      {drawn&&<div data-role-menu={effectiveRoleKey} data-drawn-menu>{drawnSections.map(section=><div key={section.key} data-menu-section={section.key} style={gapStyle("--section-gap",section.gap)}>{section.label&&<p className={styles.sideLabel}>{section.label}</p>}
-      <ul>{section.items.map(item=>{const count=item.count&&criticalCount?criticalCount:item.queue&&queueCount?queueCount:0;const shown=item.queue&&count>=PHARMACY_QUEUE_CAP?PHARMACY_QUEUE_CAP+"+":String(count);return <li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}{count>0&&<span className="visually-hidden">, {shown} {item.queue?t.queueWaiting:t.criticalWaiting}</span>}</span>{count>0&&<b className={item.queue?styles.navBadge+" "+styles.navBadgePill:styles.navBadge} aria-hidden="true" data-nav-count>{shown}</b>}</Link></li>;})}</ul></div>)}</div>}
+      <ul>{section.items.map(item=>{const count=item.count&&criticalCount?criticalCount:item.queue&&queueCount?queueCount:0;const shown=item.queue&&count>=PHARMACY_QUEUE_CAP?PHARMACY_QUEUE_CAP+"+":String(count);return <li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span data-text={item.label}>{item.label}{count>0&&<span className="visually-hidden">, {shown} {item.queue?t.queueWaiting:t.criticalWaiting}</span>}</span>{count>0&&<b className={item.queue?styles.navBadge+" "+styles.navBadgePill:styles.navBadge} aria-hidden="true" data-nav-count>{shown}</b>}</Link></li>;})}</ul></div>)}</div>}
      {/* Flat single-level role menu: workflow pages render as top-level horizontal tabs in the workspace pane. */}
      {!drawn&&useRoleMenu&&<div data-role-menu={effectiveRoleKey}>{menuSections.map(section=><div key={section.key} data-menu-section={section.key}><p className={styles.sideLabel}>{section.label}</p>
-      <ul>{section.items.map(item=>{const count=item.key===criticalGroup&&criticalCount?criticalCount:0;return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:20,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span>{item.label}{count>0&&<span className="visually-hidden">, {count} {t.criticalWaiting}</span>}</span>{count>0&&<b className={styles.navBadge} aria-hidden="true" data-nav-count>{count}</b>}</Link></li>;})}</ul></div>)}
+      <ul>{section.items.map(item=>{const count=item.key===criticalGroup&&criticalCount?criticalCount:0;return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}>{labRole&&LAB_MENU_ICONS[item.key]?createElement(LAB_MENU_ICONS[item.key],{size:20,"aria-hidden":true}):<item.icon size={20} aria-hidden="true"/>}<span data-text={item.label}>{item.label}{count>0&&<span className="visually-hidden">, {count} {t.criticalWaiting}</span>}</span>{count>0&&<b className={styles.navBadge} aria-hidden="true" data-nav-count>{count}</b>}</Link></li>;})}</ul></div>)}
       {roleArea==="programmes"&&programmesLink}</div>}
      {(drawn?allAreasOpen&&drawn.allAreas!==false:useRoleMenu)&&canListAreas&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
      {showAreas&&workAreas.map(group=>{
@@ -690,11 +698,11 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}
    <div className={styles.content}>
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
-    {state.signedIn&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    {!onHome&&<nav className={styles.crumbs} aria-label={t.crumb}>
+    {state.signedIn&&onHome&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
+    {!onHome&&!drawn&&<nav className={styles.crumbs} aria-label={t.crumb}>
      <ol>{trail.map((crumb,i)=><li key={i}>{crumb.href?<Link href={crumb.href} onClick={event=>navigateIntent(event,crumb.href!)}>{crumb.label}</Link>:<span aria-current={crumb.current?"page":undefined}>{crumb.label}</span>}</li>)}</ol>
     </nav>}
-    {workspaceTabs.length>0&&<nav className={styles.workspaceTabs} data-workspace-tabs data-workspace-pages aria-label={workspaceTabsLabel}>
+    {workspaceTabs.length>0&&(!drawn||accountPage)&&<nav className={styles.workspaceTabs} data-workspace-tabs data-workspace-pages aria-label={workspaceTabsLabel}>
      <ul>{workspaceTabs.map(tab=><li key={tab.id}><Link ref={tab.active?activeTabRef:undefined} href={tab.href} onClick={event=>navigateIntent(event,tab.href)} aria-current={tab.active?"page":undefined}><tab.icon size={16} aria-hidden="true"/><span>{tab.label}</span></Link></li>)}</ul>
     </nav>}
     <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={!!drawn}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>

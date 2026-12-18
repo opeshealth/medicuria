@@ -45,8 +45,8 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
  const q=useQuery();
  const reason=why(l);
  const labels={search:w("Search this list"),sort:w("Sort"),asListed:w("As listed"),byName:w("By name")};
- const exportBtn=<button type="button" className="button-secondary b" disabled title={reason}><Download aria-hidden="true"/><span>{w("Export")}</span></button>;
- const printBtn=<button type="button" className="button-secondary b" disabled title={reason}><Printer aria-hidden="true"/><span>{w("Print list")}</span></button>;
+ const exportBtn=<button type="button" className="button-secondary b" style={{minBlockSize:"var(--control-height)"}} disabled title={reason}><Download aria-hidden="true"/><span>{w("Export")}</span></button>;
+ const printBtn=<button type="button" className="button-secondary b" style={{minBlockSize:"var(--control-height)"}} disabled title={reason}><Printer aria-hidden="true"/><span>{w("Print list")}</span></button>;
  const open=(k:FormKey,label:string,Icon:typeof Plus,primary?:boolean)=><button type="button" className={cx(primary?"button-primary":"button-secondary","b")} aria-haspopup="dialog" onClick={()=>setForm(k)}><Icon aria-hidden="true"/><span>{label}</span></button>;
  const dialog=form&&(()=>{const s=formSpec(form,l);return <FormDialog title={s.title} ok={s.ok} fields={s.fields} lang={l} close={w("Close")} notConnected={reason} onClose={()=>setForm(null)}/>;})();
  const chips=(items:string[]):Chip[]=>[{key:"all",label:w("All")},...items.map(s=>({key:s,label:w(s)}))];

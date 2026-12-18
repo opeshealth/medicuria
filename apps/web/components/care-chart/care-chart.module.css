@@ -4,6 +4,7 @@
 .root h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);margin:0}
 .root h3{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);margin:0 0 var(--space-3)}
 .root select{width:100%;min-width:0;min-height:var(--control-height);font-family:inherit;font-size:var(--type-body)}
+.root button{min-height:var(--control-height)}
 .root svg{fill:none;flex:none}
 .root :is(a,button,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-4)}

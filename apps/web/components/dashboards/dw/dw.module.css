@@ -34,7 +34,9 @@
 .root :global(.cx-tb) table tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
 .root :global(.cx-tb) table tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
 .root :global(.cx-tb) table tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}
+.root :global(.b){min-height:var(--control-height)}
 .root :global(.cx-tb) td :global(.b){min-height:32px}
+.root :global(.su-nav) button{justify-content:flex-start}
 .root :global(.wait-urg){color:var(--danger);font-weight:700}
 .root :global(.wait-warn){color:var(--warning);font-weight:700}
 .root :global(.cx-fields) input,.root :global(.cx-fields) select,.root :global(.cx-fields) textarea{min-height:var(--control-height);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);padding:0 10px;font:inherit;font-weight:400}

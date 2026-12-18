@@ -44,7 +44,7 @@ export function StaffList(){
    top={<><div className="cx-chips" role="group" aria-label={t("c.method")}>
     <button type="button" aria-pressed="true">{t("c.all")}<em>{rows.length}</em></button>
     {METHODS.map(m=><button key={m} type="button" aria-pressed="false" disabled title={t("staff.methodOff")}>{m}<em>—</em></button>)}</div>
-    <p className="fnote">{t("staff.methodOff")}</p></>}/>
+    <div className="cx-bar"><p className="fnote">{t("staff.methodOff")}</p></div></>}/>
  </>;
 }
 

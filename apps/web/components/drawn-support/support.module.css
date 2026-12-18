@@ -51,3 +51,4 @@
 .regForm :global(.cx-form) input[type=file]{min-height:44px;padding:8px}
 .notConnected:global(.note),.notConnected{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:6px;padding:8px 12px}
 @media(max-width:700px){.regForm :global(.cx-form) input:not([type=checkbox]),.regForm :global(.cx-form) select,.regForm :global(.cx-form) textarea{min-height:48px}}
+.glass :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}

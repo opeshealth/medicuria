@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,Ticket,TriangleAlert,WifiOff} from "lucide-react";
 import {CriticalAlert,CriticalAlerts,Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -149,7 +151,16 @@ function WaitCell({arrivedAt,now,lang}:{arrivedAt:string;now:Date;lang:Lang}){
  return <span className={styles.waitValue} data-tone={tone}>{durationText(mins,lang)}</span>;
 }
 
-export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
+/** The triage nurse's My work is the drawn emergency home (10-emergency.html, /workforce/emergency); the older desk below stays for a session whose job is not confirmed. */
+export function TriageDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+ const router=useRouter();
+ const drawn=dashboardProfile(state.roleProfile)==="R05";
+ useEffect(()=>{if(drawn)router.replace("/workforce/emergency");},[drawn,router]);
+ if(drawn)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
+ return <TriageDesk state={state} lang={lang} workArea={workArea}/>;
+}
+
+function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
  const fp=useFacilityProfile();
  const fr=lang==="fr";
  // The hospital seal behind the home, cards as flat glass (drawn 17 December 2026; never on inner pages or print). No seal uploaded: the home stays plain.

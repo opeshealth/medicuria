@@ -77,12 +77,12 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   b.bed,<b key="n">{who(b.patientId)}</b>,"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
-  b.patientId?<Link key="o" className="button-secondary b" href={screenPath("M04-S04")+"?ward="+(wards.find(x=>x.ward===b.wardLabel)?.wardId??"")}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
+  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={screenPath("M04-S04")+"?ward="+(wards.find(x=>x.ward===b.wardLabel)?.wardId??"")}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
  return frame(<>
   <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
    <HeroLink primary icon={m?HeartPulse:c?UserPlus:Play} label={m?w("Labour ward"):c?w("Admissions"):w("Next patient")} href={m?WARD_ROUTES.maternity+"?view=labour":c?screenPath("M04-S03"):first?screenPath("M04-S04"):screenPath("M04-S04")}/>
    <HeroLink icon={BedDouble} label={w("Bed board")} href={screenPath("M04-S04")}/>
-   <HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>
+   {!c&&<HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>}
   </Hero>
   <Kpis label={w("On the wards")} items={[
    {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},

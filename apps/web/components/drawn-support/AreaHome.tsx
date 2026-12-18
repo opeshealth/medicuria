@@ -72,7 +72,8 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
  const open=(a:Area)=>href(a.target);
  const titleOf=(i:Item)=>i.patientRef?names(i.patientRef):i.title||i.ref||"";
  const first=todo.find(x=>x.i.urgent)??todo[0];
- const second=spec.areas.slice(0,2);
+ // With nothing waiting the main button is labelled with the first screen: the same area is not offered again beside it under the same name.
+ const second=(first?spec.areas:spec.areas.filter(a=>a.label[l]!==spec.first[l])).slice(0,2);
  const phaseWords=(p:Phase)=>p==="login"?w.login:p==="denied"?w.denied:p==="off"?w.off:w.unread;
  const latest=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.at).map(i=>({a,i}))).sort((x,y)=>String(y.i.at).localeCompare(String(x.i.at))).slice(0,6);
  const bars=areas.map(({a,items})=>[a.label[l],(items??[]).filter(i=>i.needs).length] as [string,number]).filter(x=>x[1]);
@@ -84,7 +85,7 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
     <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.first[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
    </div>
-   {unread.map(s=><p key={s.id} className={cx(css.state,css.bad)} role="status">{phaseWords(reads[s.id].phase)} <button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button></p>)}
+   {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className={css.state} role="status">{w.loading}</p>}
    <div className="cx-kpis">
     <div className={cx("cx-kpi",todo.length?"warn":"ok",css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></div>
