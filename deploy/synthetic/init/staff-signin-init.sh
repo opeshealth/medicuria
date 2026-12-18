@@ -71,6 +71,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public, medicuria_signin FROM PUBLIC, medicur
 REVOKE ALL ON SCHEMA medicuria_signin FROM PUBLIC, medicuria_signin_runtime;
 GRANT USAGE ON SCHEMA medicuria_signin TO medicuria_signin_runtime;
 GRANT SELECT, INSERT, UPDATE ON medicuria_signin.settings, medicuria_signin.credentials TO medicuria_signin_runtime;
+GRANT SELECT, INSERT, UPDATE ON medicuria_signin.recovery_codes TO medicuria_signin_runtime;
 GRANT SELECT, INSERT ON medicuria_signin.settings_history, medicuria_signin.audit TO medicuria_signin_runtime;
 SQL
 # The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
