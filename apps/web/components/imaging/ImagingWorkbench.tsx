@@ -37,7 +37,7 @@ import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
-import {DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup} from "../imaging-drawn/ReportKit";
+import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup} from "../imaging-drawn/ReportKit";
 import {Card as DwCard,Head as DwHead} from "../drawn-work/DrawnWork";
 /** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
 const COL_ICON:Record<string,LucideIcon>={patient:User,exam:ScanLine,number:Hash,modality:LayoutDashboard,priority:CircleAlert,screening:ShieldCheck,state:ListChecks,action:MousePointerClick,time:Clock};
@@ -678,6 +678,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang}/>:null;})()}
    <DrawnSection legend={t.findings}><DrawnField full label={t.findings} lang={lang} required error={need("sign",!!f.findings.trim())}><textarea id="im-fi" rows={8} maxLength={20000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></DrawnField></DrawnSection>
    <DrawnSection legend={t.impression}><DrawnField full label={t.impression} lang={lang} required error={need("sign",!!f.impression.trim())}><textarea id="im-im" rows={4} maxLength={4000} value={f.impression} onChange={e=>set("impression")(e.target.value)}/></DrawnField></DrawnSection>
+   <AttachImages lang={lang}/>
    <DrawnSection legend={t.criticalShort} note={t.criticalNote}>
     <DrawnCheck id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
     {f.critical&&<DrawnField label={t.criticalDef} lang={lang} error={need("report",reportValid())}><select id="im-cd" value={f.criticalDef} onChange={e=>set("criticalDef")(e.target.value)}><option value="">{t.none}</option>

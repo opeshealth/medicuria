@@ -5,7 +5,7 @@
 .dw-2 #gate.gx svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
 .dw-2 #gate.gx :focus-visible{outline:3px solid var(--sidebar-fg);outline-offset:2px}
 
-.dw-2 #gate.gx .gbrand h1{font-size:clamp(2rem,3.6vw,3.5rem);line-height:1.08;overflow-wrap:anywhere}
+.dw-2 #gate.gx .gbrand h1{font-size:clamp(2rem,3.6vw,3.5rem);line-height:1.08;overflow-wrap:break-word;hyphens:auto}
 .dw-2 #gate.gx .gbrand p{max-width:46ch}
 .dw-2 #gate.gx .gx-top{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-5)}
 
@@ -91,4 +91,10 @@
 .dw-2 #gate.gx .gform .gx-lockout{display:block;margin-top:var(--space-2);color:var(--sidebar-muted)}
 /* The tagline is longer than the drawing's two-line hospital name: keep it left of, and above, the anatomy figure. */
 .dw-2 #gate.gx .gbrand>div:not(.ganat){position:relative;z-index:1}
-@media(min-width:901px){.dw-2 #gate.gx .gbrand h1{max-width:9.5em}}
+@media(min-width:901px){.dw-2 #gate.gx .gbrand h1{max-width:9.5em}
+ /* The anatomy figure and vitals sit absolute at the right of the brand column: keep the text out of their box. */
+ .dw-2 #gate.gx .gbrand>div:not(.ganat){max-width:56%}}
+/* Drawing bands 1500 and 1340: the figure narrows, so the text column gets a little more room and the tagline steps down like the drawing's name. */
+@media(min-width:901px) and (max-width:1500px){.dw-2 #gate.gx .gbrand h1{font-size:clamp(2rem,3.3vw,3rem)}}
+@media(min-width:901px) and (max-width:1340px){.dw-2 #gate.gx .gbrand h1{font-size:clamp(1.75rem,3vw,2.5rem)}.dw-2 #gate.gx .gbrand>div:not(.ganat){max-width:60%}.dw-2 #gate.gx .gbrand p{max-width:none}}
+@media(max-width:900px){.dw-2 #gate.gx .gbrand h1{font-size:2rem;max-width:none}}

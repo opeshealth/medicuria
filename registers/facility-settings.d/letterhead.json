@@ -67,5 +67,50 @@
    "valuePath": "values.openingHours"
   },
   "max": 120
+ },
+ {
+  "key": "m29.facilityProfile.confidentialityLine",
+  "module": "M29",
+  "labelEn": "Confidentiality line on prints",
+  "labelFr": "Mention de confidentialité sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): a confidentiality line is printed in the footer of every document, filled from the administration settings and never typed on a document. Industry default is empty (nothing printed) until the hospital enters its own wording at installation; administrators can change it. Saved with the facility profile (M29).",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.confidentialityLine"
+  },
+  "max": 240
+ },
+ {
+  "key": "m29.facilityProfile.sealWatermark",
+  "module": "M29",
+  "labelEn": "Faint seal behind printed sheets",
+  "labelFr": "Sceau en filigrane derrière les feuilles imprimées",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Owner's drawn universal letterhead (0-letterhead.html): the hospital seal is drawn faintly behind the sheet. On by default (every print already showed the faint seal; nothing that exists is removed); a hospital can switch it off at installation; administrators can change it. Saved with the facility profile (M29).",
+  "table": "medicuria_operations.facility_profile_versions",
+  "clinical": false,
+  "web": {
+   "read": "",
+   "valuePath": "values.sealWatermark"
+  }
  }
 ]

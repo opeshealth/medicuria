@@ -5466,7 +5466,6 @@
        "fr": "Équipe et planning",
        "icon": "UsersRound",
        "href": "/workforce?desk=team",
-       "area": "M24",
        "ids": [
         "M24-S03",
         "M24-S01",
@@ -5538,7 +5537,6 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce?desk=stock",
-     "area": "M22",
      "ids": [
       "M22-S03"
      ]

@@ -4,8 +4,9 @@
  * and the contact band are shared. There is no national header.
  *
  * Every hospital value comes from the administration settings (M29 hospital profile, M31 print branding); nothing about a hospital is
- * typed here. The tax number (NIU) and the authorisation number come from the facility profile (taxNumber, authorisationNumber). A value with no setting yet (confidentiality line, verification code, copy number) keeps its
- * slot at the drawn size and stays empty: it is never invented. Page numbers come from the browser at print time (CSS page counter).
+ * typed here. The tax number (NIU) and the authorisation number come from the facility profile (taxNumber, authorisationNumber). The confidentiality line (confidentialityLine) and the faint seal behind the sheet (sealWatermark, off by default)
+ * are facility profile settings too. The verification code and the copy number have no service yet: their drawn slots keep their size and show
+ * "Not connected" (the copy number on screen only, never on paper); no value is ever invented. Page numbers come from the browser at print time (CSS page counter).
  *
  * The parts are built once as a small node tree, so the same markup is rendered by React (Letterhead.tsx) and as an HTML string for the
  * documents printed from a frame (blood bank slips, consultation print). Pure and dependency-free, so it is unit-tested without a browser.
@@ -19,8 +20,10 @@ export type Paper=(typeof PAPERS)[number];
 
 export const LETTERHEAD_TEXT={
  en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",hours:"Opening hours",number:"No.",date:"Date",
+  scan:"Scan to verify",notConnected:"Not connected",verificationCode:"verification code",copyNumber:"copy number",
   prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
  fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",hours:"Heures d’ouverture",number:"N°",date:"Date",
+  scan:"Scanner pour vérifier",notConnected:"Non connecté",verificationCode:"code de vérification",copyNumber:"numéro d’exemplaire",
   prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
 } as const;
 
@@ -31,8 +34,12 @@ export type LetterheadModel={
  hours:string|null;
  /** Tax number (NIU) and authorisation number (the drawing's "Licence" / "Autorisation"): the facility profile settings; null when not set. */
  taxNumber:string|null;licenceNumber:string|null;
- /** Slots drawn by the owner that have no setting yet (backend to be built). Always null today. */
- confidentiality:null;verificationCode:null;copyNumber:null;
+ /** Confidentiality line of the footer: M29 profile value confidentialityLine; null (nothing printed) when not set. */
+ confidentiality:string|null;
+ /** Faint seal behind the sheet: M29 profile value sealWatermark; true (seal shown) by default; hidden only when explicitly false. */
+ sealWatermark:boolean;
+ /** Drawn slots with no service yet (verification code, print count). Always null: shown as "Not connected". */
+ verificationCode:null;copyNumber:null;
 };
 type Values=Record<string,unknown>;
 const obj=(v:unknown)=>(v&&typeof v==="object"&&!Array.isArray(v)?v:{}) as Values;
@@ -56,7 +63,7 @@ export function letterheadModel(profile:{values?:Values}|null|undefined,branding
  const seal=uploadedSealUrl(v.sealMediaType,v.sealBase64)??svgUri(sealSvg({hospitalName:local??"",city:str(v.city)??"",color:BRAND.blue,id:"letterhead-seal"}));
  const phone=str(v.phone),email=str(v.email);
  return {name,altName,emblem:logo??seal,seal,address:str(v.address)??str(b.address),phone:phone??(email?null:str(b.contact)),email,
-  hours:str(v.openingHours),footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:str(v.taxNumber),licenceNumber:str(v.authorisationNumber),confidentiality:null,verificationCode:null,copyNumber:null};
+  hours:str(v.openingHours),footer:str(lang==="fr"?b.footerFr:b.footerEn),taxNumber:str(v.taxNumber),licenceNumber:str(v.authorisationNumber),confidentiality:str(v.confidentialityLine),sealWatermark:v.sealWatermark!==false,verificationCode:null,copyNumber:null};
 }
 
 /** A node of the shared markup: [tag, attributes, ...children]. Attribute "class" becomes className in React. */
@@ -74,8 +81,9 @@ const ICONS:Record<"pin"|"tel"|"mail"|"time",LhNode[]>={
 const icon=(n:keyof typeof ICONS)=>el("svg",{viewBox:"0 0 24 24","aria-hidden":"true",focusable:"false"},...ICONS[n]);
 const contact=(n:keyof typeof ICONS,label:string,value:string|null)=>value?el("span",{},icon(n),el("span",{},el("span",{class:"mc-lh-sr"},label+": "),value)):null;
 
-/** Pale seal behind the page. Decorative. */
+/** Pale seal behind the page. Decorative. Hidden only when the hospital set sealWatermark to false. */
 export function watermarkNode(m:LetterheadModel):LhElement{
+ if(!m.sealWatermark)return el("div",{class:"mc-lh mc-lh-wm","aria-hidden":"true","data-seal-watermark":"off"});
  return el("div",{class:"mc-lh mc-lh-wm","aria-hidden":"true"},el("img",{src:m.seal,alt:""}));
 }
 const idsNode=(m:LetterheadModel,t:{taxNumber:string;licenceNumber:string}):LhElement=>{
@@ -121,13 +129,14 @@ export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printed
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
   el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
-   // Verification code: drawn, not built yet. The slot keeps its size and stays empty; no picture of a code is drawn.
-   el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","aria-hidden":"true"}),
+   // Verification code: drawn "Scan to verify" block. No verification service exists: the block says so; no picture of a code is drawn.
+   el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
+    el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode),el("span",{class:"mc-lh-qr-cap"},t.scan)),
    el("div",{class:"mc-lh-m"},
     m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
-    el("p",{class:"mc-lh-line","data-awaiting-setting":"confidentiality-line"}),
+    m.confidentiality?el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality):el("p",{class:"mc-lh-line","data-awaiting-setting":"confidentiality-line"}),
     printed?el("p",{class:"mc-lh-line"},printed):null),
-   el("div",{class:"mc-lh-pg"},el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"}),el("span",{},"Medicuria"))),
+   el("div",{class:"mc-lh-pg"},el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
   band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
 }
 
@@ -177,7 +186,9 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-signs b{color:var(--navy,#073656);font-weight:600;font-size:var(--lh-f4)}.mc-lh-signs span{color:var(--print-muted,#52606D);border-top:1px solid var(--border,#D9E0E7);padding-top:4px}",
  ".mc-lh-bottom{margin-top:18px;break-inside:avoid}",
  ".mc-lh-foot{border:0;border-top:1px solid var(--navy,#073656);margin:0;padding:9px 0 0;display:flex;justify-content:flex-start;gap:12px;align-items:center;font-size:var(--lh-f4);color:var(--print-muted,#52606D)}",
- ".mc-lh-qr{width:58px;height:58px;flex:none}.mc-lh-m{flex:1;min-width:0}.mc-lh-line{margin:0;min-height:1.5em}.mc-lh-pre{white-space:pre-wrap}",
+ ".mc-lh-qr{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc-lh-qr-box{width:58px;height:58px;border:1px dashed var(--border,#D9E0E7);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.2;color:var(--print-muted,#52606D);padding:2px;overflow-wrap:anywhere}.mc-lh-qr-cap{font-size:11px;color:var(--print-muted,#52606D)}.mc-lh-conf{font-weight:600}",
+ ".mc-lh-screen{font-size:11px;font-weight:400;color:var(--print-muted,#52606D)}",
+ ".mc-lh-m{flex:1;min-width:0}.mc-lh-line{margin:0;min-height:1.5em}.mc-lh-pre{white-space:pre-wrap}",
  ".mc-lh-foot b{color:var(--navy,#073656);font-weight:600}.mc-lh-pg{text-align:right;white-space:nowrap;display:flex;flex-direction:column}.mc-lh-pg b{font-size:var(--lh-f3);min-height:1.5em}",
  ".mc-lh-band{display:flex;justify-content:space-between;gap:12px;background:var(--navy,#073656);color:var(--paper,#FFFFFF);font-size:var(--lh-f4);padding:5px 12px;margin-top:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  ".mc-lh-receipt-80mm .mc-lh-head{flex-direction:column;text-align:center;gap:6px}.mc-lh-receipt-80mm .mc-lh-emblem{width:56px;height:56px}",
@@ -187,7 +198,7 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-receipt-80mm.mc-lh-signs{display:none}",
  ".mc-lh-receipt-80mm .mc-lh-foot{flex-direction:column;text-align:center}.mc-lh-receipt-80mm .mc-lh-pg{text-align:center}",
  ".mc-lh-receipt-80mm .mc-lh-band{flex-direction:column;align-items:center;gap:0}",
- "@media print{.mc-lh-wm{position:fixed}}",
+ "@media print{.mc-lh-wm{position:fixed}.mc-lh-screen{display:none}}",
  // Page numbers: the browser numbers each printed page ("Page" is the same word in French). The rule exists only while a document with the
  // letterhead is on the screen, because these styles travel with the letterhead; the document keeps its own page size and margins.
  "@page{@bottom-right{content:\"Page \" counter(page) \" / \" counter(pages);font-family:Inter,sans-serif;font-size:12px;font-weight:600;color:var(--navy,#073656)}}",

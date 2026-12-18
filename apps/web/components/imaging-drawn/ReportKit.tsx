@@ -51,3 +51,11 @@ export function EchoMeasurements({group,lang}:{group:string;lang:Lang}){
   {rows.map(([en,f,uen,ufr])=><label key={en}>{(fr?f:en)+((fr?ufr:uen)?" ("+(fr?ufr:uen)+")":"")}<input type="text" disabled readOnly aria-disabled="true" value=""/></label>)}
  </>;
 }
+
+/** Drawing 8 item 8-F11 "Attach images": the drawn control, disabled. There is no image-upload service (the PACS link only); nothing is faked. */
+export function AttachImages({lang}:{lang:Lang}){
+ const fr=lang==="fr",id=useId();
+ return <label className="full" data-not-connected="image-upload">{fr?"Joindre des images":"Attach images"}
+  <input type="file" accept="image/*,application/dicom" multiple disabled aria-disabled="true" aria-describedby={id}/>
+  <small id={id}>{fr?"Non connecté : téléversement d’images":"Not connected: image upload"}</small></label>;
+}

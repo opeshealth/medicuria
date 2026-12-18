@@ -116,3 +116,8 @@
 .glass :global(.cx-card),.glass :global(.card),.glass :global(.cx-kpi){background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
 .glass :global(table td),.glass :global(table th){background-color:transparent}
 @media print{.glass::before{display:none}}
+
+/* auto-fit that never forces sideways scroll: the drawing's 420px and 400px track minimums are capped at the screen width (375px phones), wider screens keep the drawn columns */
+:global(.dw-7) .root :global(.cx-grid2),:global(.dw-7).root :global(.cx-grid2){grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+:global(.dw-7) .root :global(.cx-split.two),:global(.dw-7).root :global(.cx-split.two){grid-template-columns:minmax(0,1fr) minmax(min(400px,100%),500px)}
+@media(max-width:900px){:global(.dw-7) .root :global(.cx-split.two),:global(.dw-7).root :global(.cx-split.two){grid-template-columns:minmax(0,1fr)}}

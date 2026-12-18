@@ -719,7 +719,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={!!drawn}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>
    </div>
   </div>
-  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang}/>}
+  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang} drawnFind={Boolean(drawnBar)}/>}
   {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;
 }

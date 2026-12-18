@@ -69,6 +69,77 @@ function renameAnimations(rootNode, names) {
   });
 }
 
+
+// The .theme.css holds the drawing's main <style> only. Later <style> elements (platform, mc-colors, mc-inapp-css, ...)
+// and CSS that the drawing's script injects (el.textContent=`...`) carry rules too, among them @media(max-width:640px),
+// auto-fit grids and clamp(). Every top-level rule of those sources that the theme does not already hold is appended,
+// in document order, so the theme's own rules keep their place and output stays deterministic.
+const stripPlaceholders = (t) => t.replace(/@page\s*\{(?:[^{}]|\$\{[^{}]*\})*\}/g, (m) => (m.includes("${") ? "" : m));
+const norm = (n) => n.toString().replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, "");
+// Reads a JS template literal starting just after its opening backtick. Each ${...} is replaced by the text of any
+// template literals nested in it (a drawing switches optional CSS in this way: ${isKit?'':`...`}); other expression
+// text is dropped. Returns [text, index after the closing backtick].
+function readTemplate(src, i) {
+  let text = "";
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "\\") { text += src[i + 1]; i += 2; continue; }
+    if (ch === "`") return [text, i + 1];
+    if (ch === "$" && src[i + 1] === "{") {
+      i += 2;
+      let depth = 1, inner = "";
+      while (i < src.length && depth) {
+        const c = src[i];
+        if (c === "`") { const [t, j] = readTemplate(src, i + 1); inner += t; i = j; continue; }
+        if (c === "'" || c === '"') { i++; while (i < src.length && src[i] !== c) i += src[i] === "\\" ? 2 : 1; i++; continue; }
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+        i++;
+      }
+      text += inner;
+      continue;
+    }
+    text += ch; i++;
+  }
+  return [text, i];
+}
+function htmlCssSources(html) {
+  const out = [];
+  const re = /<style\b[^>]*>([\s\S]*?)<\/style>|textContent\s*=\s*`/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[1] !== undefined) { out.push(m[1]); continue; }
+    const [css, end] = readTemplate(html, re.lastIndex);
+    re.lastIndex = end;
+    // Script string: keep it only if it reads as CSS rules (not a status sentence).
+    if (/[^{}]+\{[^{}]*:[^{}]*\}/.test(css)) out.push(css);
+  }
+  return out;
+}
+function appendMissingHtmlCss(tree, htmlPath) {
+  if (!fs.existsSync(htmlPath)) return;
+  const seen = new Set();
+  tree.walk((n) => { if (n.type === "rule" || n.type === "atrule") seen.add(norm(n)); });
+  for (const css of htmlCssSources(fs.readFileSync(htmlPath, "utf8"))) {
+    let part;
+    try { part = postcss.parse(stripPlaceholders(css)); } catch (e) {
+      throw new Error(`${path.basename(htmlPath)}: cannot parse a <style>/script CSS block: ${e.message}`);
+    }
+    part.each((n) => {
+      if (n.type === "comment") return;
+      if (n.type === "atrule" && /^(import|charset)$/i.test(n.name)) return;
+      const k = norm(n);
+      if (seen.has(k)) return;
+      n.walkDecls?.((d) => { if (!d.value.replace(/!important/i, "").trim()) d.remove(); }); // a ${} value built by script
+      n.walk?.((c) => { if (c.type === "atrule" && c.nodes && !c.nodes.length) c.remove(); });
+      if (n.type === "atrule" && n.nodes && !n.nodes.length) return;
+      seen.add(k);
+      n.raws.before = "\n";
+      tree.append(n.clone());
+    });
+  }
+}
+
 const files = fs.readdirSync(src).filter((f) => f.endsWith(".theme.css")).sort();
 let changed = 0;
 const compOut = path.join(root, "apps", "web", "components", "drawn");
@@ -80,6 +151,7 @@ for (const f of files) {
   // Raw pass: a drawing's script builds an @page rule from JavaScript (@page{size:${PV.paper...}}); the braces of ${} break CSS parsing and it is sample behaviour, so it is dropped.
   const rawCss = fs.readFileSync(path.join(src, f), "utf8").replace(/@page\s*\{(?:[^{}]|\$\{[^{}]*\})*\}/g, (m) => (m.includes("${") ? "" : m));
   const tree = postcss.parse(rawCss);
+  appendMissingHtmlCss(tree, path.join(src, f.replace(".theme.css", ".html")));
   const names = new Map();
   scopeContainer(tree, wrap, id, names);
   renameAnimations(tree, names);

@@ -71,7 +71,7 @@ export function CensusPanel({lang}:{lang:Locale}){
  useAutoRefresh(load,state==="ready");
  return <div className="cx-card">
   <div className="cx-row between"><h2>{t.census}</h2>
-   <label className="fsel" htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
+   <label className={"fsel "+bb.fselControl} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
   <p className="cx-note warn" role="note">{t.note}</p>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

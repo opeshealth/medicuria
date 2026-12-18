@@ -146,9 +146,9 @@
 /* Task / item cards (Tasks): flex wrap gap 12, centre, 1px #D9E0E7, radius 9, white, 12px 14px, margin-bottom 8. */
 .groupTitle{display:block;margin:10px 0 6px;font-size:15px;font-weight:700}
 .item{display:flex;flex-wrap:wrap;gap:12px;align-items:center;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:12px 14px;margin-bottom:8px}
-.itemMain{flex:2;min-width:230px}
+.itemMain{flex:2;min-width:min(230px,100%)}
 .itemMain>b{font-size:16px;display:block}
-.itemFrom{flex:1;min-width:150px}
+.itemFrom{flex:1;min-width:min(150px,100%)}
 .itemDue{min-width:120px}
 .itemDue b,.itemFrom b{font-weight:700}
 

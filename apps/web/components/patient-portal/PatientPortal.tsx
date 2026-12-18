@@ -422,6 +422,8 @@ function S06({c,onSent}:{c:Ctx;onSent:()=>void}){
   <FormField label={x.subject} required error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></FormField>
   <FormField label={x.message} required error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></FormField>
   <FormField label={x.fileRef+" ("+t.attachments+")"} error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></FormField>
+  <FormField label={c.lang==="fr"?"Joindre un fichier":"Attach a file"}><input type="file" disabled aria-disabled="true" aria-describedby="pp-msg-file-nc" data-not-connected="document-store"/></FormField>
+  <p id="pp-msg-file-nc" className="fnote">{c.lang==="fr"?"Non connecté : stockage des documents":"Not connected: document store"}</p>
  </DrawnForm>;
 }
 

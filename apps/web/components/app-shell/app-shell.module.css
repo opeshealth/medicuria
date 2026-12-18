@@ -448,3 +448,17 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 }
 .topActions{display:flex;align-items:center;gap:8px;margin-left:12px}
 .topActions:empty{display:none}
+/* Drawing 8 (8-F13): titled "Find a patient or order" dialog; title on its own line, input and close below. */
+.searchDialogHeader:has(.searchDialogTitle){flex-wrap:wrap}
+.searchDialogTitle{flex:1 0 100%;margin:0;font-size:var(--type-h3,1.125rem);font-weight:600;color:var(--text)}
+@media(max-width:767px){.searchDialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.searchDialogInput{font-size:16px;min-height:48px}.searchDialogClose{min-width:48px;min-height:48px}}
+/* Responsive parity with the drawings' shared shell (8-imaging.theme.css and drawings 9-21, checked at 375/768/1024/1366/1920px, 18 Dec 2026):
+   the page never scrolls sideways (overflow clipped on the shell, the work area may shrink); on phones the drawn bar is 60px with a 16px wordmark,
+   as the drawings' @media(max-width:899px) bar. Controls keep the 48px phone minimum. */
+.shell{max-inline-size:100%;overflow-x:clip}
+.main,.content{min-inline-size:0}
+@media(max-width:767px){
+ .shell[data-drawn-set] .top{min-height:60px}
+ .shell[data-drawn-set] .wordmark{font-size:16px;line-height:24px}
+ .shell .top :is(button,summary,a){min-height:48px}
+}
