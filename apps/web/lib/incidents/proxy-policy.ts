@@ -3,7 +3,7 @@
  * nurse/reception incident reports list+create ("reports") and the incident settings, through
  * /api/incidents/proxy. Scope (tenant, facility, actor) comes from the verified bearer only.
  */
-import {moduleAuthorized} from "../nursing/proxy-policy";
+import {moduleAuthorized} from "../nursing/proxy-policy.ts";
 export {moduleAuthorized};
 export function validSegments(parts: unknown): parts is string[] {
   return Array.isArray(parts) && parts.length >= 1 && parts.length <= 2 &&

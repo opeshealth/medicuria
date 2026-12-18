@@ -147,6 +147,7 @@ const MODULES=[
  {proxy:"lab",policy:"lib/lab/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-m11-laboratory-v1.json"]},
  {proxy:"pharmacy",policy:"lib/pharmacy/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"pharmacy-core",contracts:["medicuria-m13-pharmacy-v1.json"]},
  {proxy:"nursing",policy:"lib/nursing/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-m10-nursing-v1.json"]},
+{proxy:"incidents",policy:"lib/incidents/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-incidents-v1.json"]},
  {proxy:"imaging",policy:"lib/imaging/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r),contracts:["medicuria-m12-imaging-v1.json"]},
  {proxy:"insurance",policy:"lib/insurance/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"insurance-core",contracts:["medicuria-m20-insurance-v1.json"]},
  {proxy:"diagnoses",policy:"lib/diagnoses/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-m05-diagnoses-v1.json","medicuria-m05-practitioner-registry-v1.json","medicuria-m05-attachments-authority-v1.json"]},

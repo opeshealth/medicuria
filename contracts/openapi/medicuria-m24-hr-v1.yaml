@@ -1623,10 +1623,10 @@ paths:
     post:
       operationId: swapRequest
       summary: Swap request
-      description: Requires a read permission checked in the service.
+      description: Requires `staff:self_profile`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
-      x-permission: null
+      x-permission: staff:self_profile
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'

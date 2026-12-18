@@ -380,7 +380,7 @@ public class TimeService {
  /** One colleague is asked to take one named shift from the staff member it is rostered to. No colleague consent is recorded here: the roster reviewer decides, and the colleague's own roster is re-checked before a published shift moves. */
  public record SwapRequest(UUID staffId,UUID shiftId,UUID colleagueStaffId,String reason){}
  public Reply requestSwap(Actor a,UUID cmd,SwapRequest r){
-  if(!a.has(Perm.LEAVE_REQUEST)&&!a.has(Perm.ROSTER_MANAGE)&&!a.has(Perm.SELF_PROFILE))throw new Violation("permission_denied");
+  a.require(Perm.SELF_PROFILE);
   return db.command(a,cmd,"ROSTER_SWAP",r,()->{
    if(r==null||r.staffId()==null||r.shiftId()==null||r.colleagueStaffId()==null||r.colleagueStaffId().equals(r.staffId())
     ||r.reason()==null||r.reason().strip().length()<5||r.reason().strip().length()>300)throw new Violation("invalid_swap");
