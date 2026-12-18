@@ -509,7 +509,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <button type="button" className={cx("button-secondary", css.btn)} disabled title={lang === "fr" ? "Le raccordement financier externe n’est pas connecté." : "External finance is not connected."}>{spec.actions?.[0]}</button> : actionButtons}/>
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {((page === "items" && !rows.some(r => (num(r.stockValueMinor) ?? 0) > 0)) || page === "reports") && <p className={css.line} role="status">{w.noValue}</p>}
-  {page === "controlled-register" && <p className={css.line} role="status">{lang === "fr" ? "Les médicaments contrôlés relèvent de la pharmacie (M13) ; seuls les articles du magasin marqués contrôlés apparaissent ici." : "Controlled medicines belong to pharmacy (M13); only stores items flagged controlled appear here."}</p>}
+  {page === "controlled-register" && <p className={css.line} role="status">{lang === "fr" ? "Les médicaments contrôlés relèvent de la pharmacie ; seuls les articles du magasin marqués contrôlés apparaissent ici." : "Controlled medicines belong to pharmacy; only stores items flagged controlled appear here."}</p>}
   {page === "stock-and-accounts" && <p className={css.line} role="status">{lang === "fr" ? "Le compte financier n’est pas raccordé : la colonne des comptes reste vide jusqu’à ce que le comptable confirme les numéros." : "Finance is not connected: the account column stays empty until the accountant confirms the numbers."}</p>}
   <section className={cx(css.card, css.flush)} aria-label={spec.title}>
    <div className={css.bar}>

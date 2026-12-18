@@ -40,7 +40,7 @@ try{
    assert.equal(route.request().method(),"GET","no domain writes in this fixture");
    return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--canvas:#f7f5f0;--surface:#fff;--text:#172b4d;--navy:#073656;--muted:#475569;--border:#cbd2d5;--focus:#1664d4;--subtle:#f1f4f6;--action:#1664d4}</style><div id="root"></div></html>'});
   });
-  await page.goto("https://tablet-shell.fixture/workforce/clinical/M05-S01");
+  await page.goto("https://tablet-shell.fixture/workforce/clinical-notes/clinical-workspace");
   await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
   const cdp=await context.newCDPSession(page),{windowId}=await cdp.send("Browser.getWindowForTarget");
   const setLayoutSize=async(width,height)=>{
@@ -51,7 +51,7 @@ try{
   const menu=page.locator('header button[aria-controls="app-sidebar"]'),sidebar=page.locator("#app-sidebar"),links=sidebar.locator("nav a");
   for(const nominalWidth of [768,1024])for(const language of ["en","fr"]){
    const width=nominalWidth/zoom,height=900/zoom;
-   await setLayoutSize(width,height);await page.evaluate(()=>window.__route("/workforce/clinical/M05-S01"));
+   await setLayoutSize(width,height);await page.evaluate(()=>window.__route("/workforce/clinical-notes/clinical-workspace"));
    await page.locator("header").getByRole("button",{name:new RegExp("^"+language.toUpperCase()+", ")}).click();
    await page.locator('.shell[lang="'+language+'"]').waitFor();
    await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="false");
@@ -106,7 +106,7 @@ try{
  await focusPage.route("https://tablet-shell.fixture/**",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--surface:#fff;--focus:#1664d4}.workstation-skip{position:absolute;left:-9999px;top:0;padding:12px;z-index:30}.workstation-skip:focus{left:12px;top:12px}</style><div id="root"></div></html>'}));
  for(const width of [320,768,1280]){
   await focusPage.setViewportSize({width,height:900});
-  await focusPage.goto("https://tablet-shell.fixture/workforce/clinical/M05-S01");
+  await focusPage.goto("https://tablet-shell.fixture/workforce/clinical-notes/clinical-workspace");
   await focusPage.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
   await focusPage.locator("#primary-action").waitFor();
   await focusPage.addStyleTag({content:containingRule+"\n"+scrollRule});

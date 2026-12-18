@@ -162,7 +162,7 @@ async function main() {
         });
       }
       if (!mobile && signed && MODULE !== "M01") record({ module: MODULE, screen: mod.screens[0].id, case: "linked-journey", lang: "en", viewport, status: "NOT_VERIFIED", detail: `no automated save-readback journey into ${actor.next.screen} yet for ${MODULE}` });
-      if (!mobile && signed && MODULE === "M01") await run({ screen: "M01-S02", case: "register-readback-journey", lang: "en", viewport, path: "/workforce/clinical/M01-S02" }, page, () => journeyM01(page));
+      if (!mobile && signed && MODULE === "M01") await run({ screen: "M01-S02", case: "register-readback-journey", lang: "en", viewport, path: "/workforce/patients/new-patient-registration" }, page, () => journeyM01(page));
       await c.close();
     }
     // Denial: a signed-in persona without the module's grants. Expiry: the session cookies are removed mid-session.
@@ -196,7 +196,7 @@ async function main() {
 // M01 -> M02: register a synthetic provisional patient, read the row back, then follow into scheduling. Patient context must not travel in the URL.
 async function journeyM01(page) {
   const name = `SYNTHETIC-DEMO NAV ${Date.now().toString(36)}`;
-  await page.goto(WEB + "/workforce/clinical/M01-S02", { waitUntil: "domcontentloaded" }); await settle(page); await setLang(page, "en");
+  await page.goto(WEB + "/workforce/patients/new-patient-registration", { waitUntil: "domcontentloaded" }); await settle(page); await setLang(page, "en");
   await page.locator("#rg-name").fill(name);
   await page.locator("#rg-dob").fill("1980-01-01");
   await page.locator("#rg-cleared").check();
@@ -207,7 +207,7 @@ async function journeyM01(page) {
   const id = (await resp.json()).patientId;
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${id}'`) !== "1") throw broken("registered patient not read back from patient_master_index");
   if (page.url().includes(id)) throw broken("patient identifier placed in URL");
-  await page.goto(WEB + "/workforce/clinical/M01-S01", { waitUntil: "domcontentloaded" }); await settle(page);
+  await page.goto(WEB + "/workforce/patients/patient-search", { waitUntil: "domcontentloaded" }); await settle(page);
   await assertScreen(page, mod.screens[0], "en");
   const next = catalog.groups.flatMap(g => g.modules).find(m => m.id === actor.next.module).screens.find(s => s.id === actor.next.screen);
   await page.goto(WEB + next.route, { waitUntil: "domcontentloaded" }); await settle(page);

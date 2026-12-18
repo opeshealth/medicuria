@@ -25,8 +25,8 @@
       "layout": "F",
       "data_input_groups": "Challenge, approved recovery method, expiry and safe retry",
       "primary_action": "Verify challenge",
-      "slug": "workspace/mfa-and-account-recovery",
-      "path": "/workforce/workspace/mfa-and-account-recovery"
+      "slug": "workspace/forgot-pin",
+      "path": "/workforce/workspace/forgot-pin"
     },
     {
       "id": "G-S03",
@@ -85,8 +85,8 @@
       "layout": "F",
       "data_input_groups": "Named account, safe draft status, reason and reauthentication",
       "primary_action": "Resume session",
-      "slug": "workspace/session-lock-and-reauthentication",
-      "path": "/workforce/workspace/session-lock-and-reauthentication"
+      "slug": "workspace/session-locked",
+      "path": "/workforce/workspace/session-locked"
     },
     {
       "id": "G-S08",
@@ -3309,8 +3309,8 @@
       "layout": "F",
       "data_input_groups": "Challenge, approved recovery method, expiry and safe retry",
       "primary_action": "Verify challenge",
-      "slug": "workspace/mfa-and-account-recovery",
-      "path": "/workforce/workspace/mfa-and-account-recovery"
+      "slug": "workspace/forgot-pin",
+      "path": "/workforce/workspace/forgot-pin"
     },
     {
       "id": "G-S03",
@@ -3369,8 +3369,8 @@
       "layout": "F",
       "data_input_groups": "Named account, safe draft status, reason and reauthentication",
       "primary_action": "Resume session",
-      "slug": "workspace/session-lock-and-reauthentication",
-      "path": "/workforce/workspace/session-lock-and-reauthentication"
+      "slug": "workspace/session-locked",
+      "path": "/workforce/workspace/session-locked"
     },
     {
       "id": "G-S08",
@@ -6587,8 +6587,8 @@
       "layout": "F",
       "data_input_groups": "Challenge, approved recovery method, expiry and safe retry",
       "primary_action": "Verify challenge",
-      "slug": "workspace/mfa-and-account-recovery",
-      "path": "/workforce/workspace/mfa-and-account-recovery"
+      "slug": "workspace/forgot-pin",
+      "path": "/workforce/workspace/forgot-pin"
     },
     "G-S03": {
       "id": "G-S03",
@@ -6647,8 +6647,8 @@
       "layout": "F",
       "data_input_groups": "Named account, safe draft status, reason and reauthentication",
       "primary_action": "Resume session",
-      "slug": "workspace/session-lock-and-reauthentication",
-      "path": "/workforce/workspace/session-lock-and-reauthentication"
+      "slug": "workspace/session-locked",
+      "path": "/workforce/workspace/session-locked"
     },
     "G-S08": {
       "id": "G-S08",

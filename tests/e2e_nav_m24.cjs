@@ -77,8 +77,8 @@ async function recordFlow(page, screen) {
   const response = await pageGet(page, url);
   if (response.status !== 200 || !Array.isArray(JSON.parse(response.text).items)) throw new Error("scoped HR read returned " + response.status + " " + errCode(response.text));
   if (screen.id === "M24-S01" && JSON.parse(response.text).items.length) {
-    await page.locator('main[data-real-screen-id] a[href^="/workforce/clinical/M24-S02?staffId="]').first().click();
-    await page.waitForURL(u => u.pathname === "/workforce/clinical/M24-S02");
+    await page.locator('main[data-real-screen-id] a[href^="/workforce/human-resources/employment-record?staffId="]').first().click();
+    await page.waitForURL(u => u.pathname === "/workforce/human-resources/employment-record");
     await page.locator('main[data-real-screen-id="M24-S02"]').waitFor();
     await page.goBack();
     await assertRealScreen(page, screen);

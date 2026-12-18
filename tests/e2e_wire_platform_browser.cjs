@@ -47,7 +47,7 @@ async function savedAfterReload(page, text) {
 const journeys = [
  ["M28-S04 report definition", "reportdesigner", async page => {
   const key = "synthetic.report_" + token;
-  await fromWorkspace(page, "/workforce/clinical/M28-S01", "/workforce/clinical/M28-S04");
+  await fromWorkspace(page, "/workforce/analytics/hospital-operations-dashboard", "/workforce/analytics/report-catalogue-and-execution");
   await page.locator("#gv-rk").fill(key);
   await page.locator("#gv-re").fill("Synthetic report " + token);
   await page.locator("#gv-rf").fill("Rapport synthétique " + token);
@@ -60,7 +60,7 @@ const journeys = [
  }],
  ["M32-S02 consent directive", "privacyclerk", async page => {
   const subject = crypto.randomUUID();
-  await fromWorkspace(page, "/workforce/clinical/M32-S01", "/workforce/clinical/M32-S02", true);
+  await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
   await page.getByLabel("Verified subject UUID").fill(subject);
   await page.getByLabel("Purpose code").fill("CARE");
   await page.getByLabel("Recipient code").fill("HOSPITAL");
@@ -96,7 +96,7 @@ const journeys = [
  }],
  ["M38-S01 offline contract", "contractauthor", async page => {
   const operation = "synthetic.op_" + token;
-  await fromWorkspace(page, "/workforce/clinical/M38-S01", "/workforce/clinical/M38-S01", true);
+  await fromWorkspace(page, "/workforce/offline/offline-synchronization-status", "/workforce/offline/offline-synchronization-status", true);
   await page.locator("#ad-op").fill(operation);
   await page.locator("#ad-rt").fill("note");
   await page.locator("#ad-dm").fill("synthetic-domain");

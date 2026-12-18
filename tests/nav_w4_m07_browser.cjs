@@ -127,7 +127,7 @@ async function gate(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, NAV_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M07-S01", { waitUntil: "domcontentloaded" });
+    await page.goto(WEB + "/workforce/allergies/allergy-summary", { waitUntil: "domcontentloaded" });
     const r = await allergyRead(page);
     if (r.status === 503) throw new Blocked(`M07 BFF answers 503 (${r.text}); module gated pending Issue #71`);
     return `BFF answered ${r.status} to ${NAV_PERSONA}`;
@@ -138,7 +138,7 @@ async function denial(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, DENIED_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M07-S01", { waitUntil: "domcontentloaded" });
+    await page.goto(WEB + "/workforce/allergies/allergy-summary", { waitUntil: "domcontentloaded" });
     const r = await allergyRead(page);
     await shot(page, "M07-S01-denied");
     if (r.status >= 200 && r.status < 300) throw new Broken(`allergy BFF answered ${r.status} to the denied persona`);
@@ -150,7 +150,7 @@ async function expiry(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, NAV_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M07-S01", { waitUntil: "domcontentloaded" });
+    await page.goto(WEB + "/workforce/allergies/allergy-summary", { waitUntil: "domcontentloaded" });
     await ctx.clearCookies();
     const r = await allergyRead(page);
     if (r.status >= 200 && r.status < 300) throw new Broken(`allergy BFF answered ${r.status} after the session cookies were removed`);
@@ -163,16 +163,16 @@ async function contextCarry(browser) {
   const page = await ctx.newPage();
   try {
     await signIn(page, NAV_PERSONA);
-    await page.goto(WEB + "/workforce/clinical/M07-S01", { waitUntil: "domcontentloaded" });
+    await page.goto(WEB + "/workforce/allergies/allergy-summary", { waitUntil: "domcontentloaded" });
     await realTask(page, "M07-S01");
     const synthetic = "00000000-0000-4000-8000-0000000000a7";
     await page.locator("#al-patient").fill(synthetic);
-    await Promise.all([page.waitForURL(u => u.pathname === "/workforce/clinical/M07-S02", { timeout: 15000 }), page.locator('main nav a[href="/workforce/clinical/M07-S02"]').click()]);
+    await Promise.all([page.waitForURL(u => u.pathname === "/workforce/allergies/allergy-entry", { timeout: 15000 }), page.locator('main nav a[href="/workforce/allergies/allergy-entry"]').click()]);
     await realTask(page, "M07-S02");
     if (page.url().includes(synthetic)) throw new Broken("patient identifier placed in the URL");
     if ((await page.locator("#al-patient").inputValue()) !== synthetic) throw new Broken("patient context did not carry from M07-S01 to M07-S02");
     await page.goBack({ waitUntil: "domcontentloaded" });
-    if (new URL(page.url()).pathname !== "/workforce/clinical/M07-S01") throw new Broken("Back did not return to M07-S01");
+    if (new URL(page.url()).pathname !== "/workforce/allergies/allergy-summary") throw new Broken("Back did not return to M07-S01");
     return "S01 -> S02 with patient context in memory, no identifier in URL, Back to S01";
   } finally { await ctx.close(); }
 }

@@ -115,7 +115,7 @@ async function deepLinkHistory(page, lang) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await assertActive(page, s.id, lang);
   }
-  await page.goto(WEB + "/workforce/clinical/M08-S01", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/prescriptions/medication-worklist", { waitUntil: "domcontentloaded" });
   await clickTask(page, lang, "M08-S05");
   await page.goBack(); await assertActive(page, "M08-S01", lang);
   await page.goForward(); await assertActive(page, "M08-S05", lang);
@@ -164,7 +164,7 @@ async function handOff(page, lang) {
   await assertNoOrders(page);
   // Legacy links with ?order= are honoured once and scrubbed from the address bar.
   const legacy = crypto.randomUUID();
-  await page.goto(WEB + `/workforce/clinical/M08-S06?order=${legacy}`, { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + `/workforce/prescriptions/medication-hold-and-cancellation?order=${legacy}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !location.search, null, { timeout: 10000 });
   await page.waitForFunction(expected => document.querySelector("#md-order")?.value === expected, legacy);
   await assertActive(page, "M08-S06", lang);
@@ -202,7 +202,7 @@ async function darkWrites(page) {
   return replies.length + " medication commands refused with 503 module_not_authorized";
 }
 async function dirtyGuard(page, lang) {
-  await page.goto(WEB + "/workforce/clinical/M08-S03", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/prescriptions/prescription-editor", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
   await page.locator("#e-i").fill("SYNTHETIC-NAV indication text");
   let prompted = false;

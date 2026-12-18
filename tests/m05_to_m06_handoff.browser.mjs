@@ -56,7 +56,7 @@ try{
  await page.evaluate(()=>{window.__setDirty(false);window.__setContext(null);});await page.locator('[data-current=""]').waitFor();
  await page.evaluate(({patient,encounter})=>{window.__setContext({patient,encounter});window.__target="/workforce/clinical-notes/note-editor";},{patient:P,encounter:E});await page.locator(`[data-current="${P}"]`).waitFor();
  await top().click();assert.deepEqual(await page.evaluate(()=>window.__takeNote()),{patient:P,encounter:E});assert.equal(await page.evaluate(()=>window.__takeNote()),null);pass();
- await page.evaluate(()=>window.__target='/workforce/clinical/M05-S03');await top().click();assert.deepEqual(await page.evaluate(()=>window.__takeNote()),{patient:P,encounter:E});pass();
+ await page.evaluate(()=>window.__target='/workforce/clinical-notes/diagnosis-and-problem-list');await top().click();assert.deepEqual(await page.evaluate(()=>window.__takeNote()),{patient:P,encounter:E});pass();
  for(const target of ["/workforce/clinical-notes/note-editor?patient=bad","/workforce/clinical-notes/note-editor#bad","https://untrusted.invalid/workforce/clinical-notes/note-editor","/workforce/observations/observation-verification-queue"]){
   await page.evaluate(value=>window.__target=value,target);await top().click();assert.equal(await page.evaluate(()=>window.__takeNote()),null);
  }pass();

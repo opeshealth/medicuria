@@ -8,6 +8,9 @@ const {spawn,execFileSync}=require("node:child_process");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
+const {pathToFileURL}=require("node:url");
+// Staff addresses are plain words (AGENTS.md section 6): every screen is opened at its registered address, never /workforce/clinical/<code>.
+let screenPath=null;
 const {chromium}=(()=>{try{return require("playwright");}
  catch{return require(path.join(execFileSync("npm",["root","-g"],{encoding:"utf8"}).trim(),"playwright"));}})();
 const screens=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"];
@@ -26,7 +29,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function serverReady(){
  for(let tries=0;tries<65;tries++){
   if(server.exitCode!==null)throw Error("Next server failed: "+serverOutput.slice(-1400));
-  try{const r=await fetch(host+"/workforce/clinical/G-S01");if(r.status===200)return;}
+  try{const r=await fetch(host+screenPath("G-S01"));if(r.status===200)return;}
   catch{}
   await delay(300);
  }
@@ -34,6 +37,7 @@ async function serverReady(){
 }
 let browser=null;
 (async()=>{
+ ({screenPath}=await import(pathToFileURL(path.join(root,"apps","web","lib","app-shell","workforce-routes.mjs")).href));
  await serverReady();
  const configuredBrowser=process.env.MEDICURIA_CHROME_EXECUTABLE;
  if(configuredBrowser&&!path.isAbsolute(configuredBrowser)){
@@ -49,12 +53,12 @@ let browser=null;
   const failures=[];
   page.on("pageerror",error=>failures.push(error.message));
   for(const id of screens){
-   const response=await page.goto(host+"/workforce/clinical/"+id,{waitUntil:"domcontentloaded"});
+   const response=await page.goto(host+screenPath(id),{waitUntil:"domcontentloaded"});
    assert.equal(response?.status(),200,"route "+id+" at "+width);
    const isLiveRegistry=id==="M01-S02";
    const locator=isLiveRegistry
     ?page.getByRole("heading",{level:1,name:"New patient registration"})
-    :page.locator('main.ops001-page[data-screen-id="'+id+'"]');
+    :page.locator('.ops001-page[data-screen-id="'+id+'"]');
    await locator.waitFor({timeout:20000});
    if(isLiveRegistry){
     assert.equal(await page.locator("#rg-cleared").isChecked(),false,
@@ -71,7 +75,7 @@ let browser=null;
    });
    assert.ok(overflow<=2,"horizontal document overflow "+overflow+"px at "+width+" for "+id);
    assert.equal(failures.length,0,"client runtime error at "+width+" for "+id+": "+failures.join("; "));
-   const h1=isLiveRegistry?locator:page.locator("main.ops001-page h1");
+   const h1=isLiveRegistry?locator:locator.locator("h1");
    assert.ok((await h1.textContent()||"").trim().length>5,"screen title missing");
    if(id==="G-S05"){
     assert.equal(await page.locator("#ops001-patient").isDisabled(),true,

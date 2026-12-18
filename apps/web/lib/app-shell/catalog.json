@@ -13,7 +13,8 @@
     "id": "G-S02",
     "en": "MFA and account recovery",
     "fr": "MFA et récupération du compte",
-    "route": "/workforce/workspace/mfa-and-account-recovery"
+    "route": "/workforce/workspace/forgot-pin",
+    "legacyRoute": "/workforce/workspace/mfa-and-account-recovery"
    },
    {
     "id": "G-S03",
@@ -43,7 +44,8 @@
     "id": "G-S07",
     "en": "Session lock and reauthentication",
     "fr": "Verrouillage de session et réauthentification",
-    "route": "/workforce/workspace/session-lock-and-reauthentication"
+    "route": "/workforce/workspace/session-locked",
+    "legacyRoute": "/workforce/workspace/session-lock-and-reauthentication"
    },
    {
     "id": "G-S08",

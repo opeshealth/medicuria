@@ -31,7 +31,7 @@
     {
       "screen_id": "G-S02",
       "module": "SHARED",
-      "route": "/workforce/workspace/mfa-and-account-recovery",
+      "route": "/workforce/workspace/forgot-pin",
       "implementation_status": "route_registered_domain_adapter_missing",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -76,7 +76,7 @@
     {
       "screen_id": "G-S07",
       "module": "SHARED",
-      "route": "/workforce/workspace/session-lock-and-reauthentication",
+      "route": "/workforce/workspace/session-locked",
       "implementation_status": "route_registered_domain_adapter_missing",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,

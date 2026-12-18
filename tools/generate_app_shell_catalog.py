@@ -108,6 +108,7 @@ ROUTES.update({f"M40-S0{i}": f"/workforce/reliability/{p}" for i, p in enumerate
 ROUTES.update({f"M19-S0{i}": f"/workforce/revenue/billing?screen=M19-S0{i}" for i in range(1, 8)})
 ROUTES.update({f"M18-S0{i}": f"/portal/patient?screen=M18-S0{i}" for i in [1, 2, 3, 4, 5, 6, 8, 9]})
 ROUTES.update({f"M17-S0{i}": f"/workforce/specialties/M17-S0{i}" for i in range(1, 5)})
+ROUTES.update({"G-S02": "/workforce/workspace/mfa-and-account-recovery", "G-S07": "/workforce/workspace/session-lock-and-reauthentication"})  # plain-word renames 2026-12-18; old addresses redirect
 for module, prefix, count in [("M15", "/workforce/blood-bank/", 6), ("M36", "/workforce/devices/", 5), ("M33", "/workforce/access-admin/", 7), ("M20", "/workforce/insurance/", 6)]:
     ROUTES.update({f"{module}-S0{i}": f"{prefix}{module}-S0{i}" for i in range(1, count + 1)})
 

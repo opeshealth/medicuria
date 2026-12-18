@@ -97,7 +97,7 @@ const ctxState = {};
 
 async function navigation(page, lang, screen) {
   await page.goto(WEB + "/workforce", {waitUntil:"domcontentloaded"});
-  const entry="/workforce/clinical/M02-S01";
+  const entry="/workforce/appointments/appointment-calendar";
   const link=page.locator('#app-content a[href="'+entry+'"]').first();
   await link.waitFor({state:"attached"});
   const disclosure=link.locator("xpath=ancestor::details[not(@open)][1]");
@@ -137,7 +137,7 @@ async function mobile(page, lang, screen) {
 
 async function registerPatient(page, lang) {
   await signIn(page, "registrar");
-  await page.goto(WEB + "/workforce/clinical/M01-S02", { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + "/workforce/patients/new-patient-registration", { waitUntil: "domcontentloaded" });
   await page.locator("#rg-name").fill(`SYNTHETIC-E2E nav ${lang} ${uniq}`);
   await page.locator("#rg-dob").fill("1980-01-01"); // synthetic
   await page.locator("#rg-cleared").check();
@@ -244,7 +244,7 @@ async function offlineDirty(page, lang) {
   await page.getByLabel(t.proof).first().fill(newUuid());
   let asked = false;
   page.once("dialog", d => { asked = true; void d.dismiss(); });
-  await page.locator('main nav a[href="/workforce/clinical/M02-S01"]').click();
+  await page.locator('main nav a[href="/workforce/appointments/appointment-calendar"]').click();
   await page.waitForTimeout(800);
   if (!asked || !page.url().endsWith("M02-S02")) throw new Error("leaving with unsaved entries did not ask or did not stay");
   await page.context().setOffline(true);

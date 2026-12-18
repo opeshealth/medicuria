@@ -20,7 +20,7 @@ function pass(name){journal.checks.push(name);record(name);}
 function bounded(promise,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),30000)})]).finally(()=>clearTimeout(timer));}
 function matches(response,method,suffix){return response.request().method()===method&&new URL(response.url()).pathname.endsWith(suffix);}
 function observe(page,label){page.on('request',request=>{const pathname=new URL(request.url()).pathname;if(request.method()==='POST'&&pathname.startsWith('/api/operations/proxy/M31/')){assert.ok(pathname.endsWith('/definition')||pathname.endsWith('/items'),'Unexpected M31 mutation');journal.requests.push({page:label,method:'POST',pathname,payload:request.postDataJSON()});journal.mutationOutcome='REQUEST_STARTED_AWAITING_RECEIPT';record('M31 request recorded');}});}
-async function openTemplate(page,title){await page.goto(origin+'/workforce/clinical/M31-S02?lang=en');await page.getByRole('button').filter({hasText:title}).first().click();await page.getByLabel('Label (English)',{exact:true}).waitFor();}
+async function openTemplate(page,title){await page.goto(origin+'/workforce/documents/template-editor?lang=en');await page.getByRole('button').filter({hasText:title}).first().click();await page.getByLabel('Label (English)',{exact:true}).waitFor();}
 async function storedDefinition(page,id){return page.evaluate(async({id})=>{const response=await fetch('/api/operations/proxy/M31/templates/'+id+'/definition',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});return {status:response.status,body:await response.json()};},{id});}
 (async()=>{
  let context,cdp;
@@ -39,13 +39,13 @@ async function storedDefinition(page,id){return page.evaluate(async({id})=>{cons
   const resume=fs.existsSync(resumePath)?JSON.parse(fs.readFileSync(resumePath)):null;
   if(resume){
    assert.match(resume.id,/^[0-9a-f-]{36}$/i);assert.match(resume.title,/^SYNTHETIC-NONCLINICAL-OFFICE-TEMPLATE-/);assert.ok(Number.isSafeInteger(resume.version)&&resume.version>=1);
-   await page.goto(origin+'/workforce/clinical/M31-S02?lang=en');
+   await page.goto(origin+'/workforce/documents/template-editor?lang=en');
    const items=await page.evaluate(async()=>{const r=await fetch('/api/operations/proxy/M31/items?limit=100',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(r.status!==200){const body=await r.json().catch(()=>({}));throw Error('Existing draft read denied HTTP'+r.status+' '+String(body.error||'unavailable'));}return r.json();});
    item=items.find(row=>row.id===resume.id);assert.ok(item);assert.equal(item.status,'DRAFT');assert.equal(item.version,resume.version);assert.equal(item.fields.title,resume.title);title=resume.title;
    await openTemplate(page,title);const baseline=await storedDefinition(page,item.id);assert.equal(baseline.status,200);assert.equal(baseline.body.definitionVersion,item.version);
    journal.resumedExistingDraft=true;pass('same previously committed anonymous DRAFT resumed at version'+item.version);
   }else{
-   await page.goto(origin+'/workforce/clinical/M31-S02?lang=en');
+   await page.goto(origin+'/workforce/documents/template-editor?lang=en');
    title='SYNTHETIC-NONCLINICAL-OFFICE-TEMPLATE-'+crypto.randomUUID();
    await page.getByLabel('New template title',{exact:true}).fill(title);
    const createResponse=page.waitForResponse(response=>matches(response,'POST','/M31/items'));
