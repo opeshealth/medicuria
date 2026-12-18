@@ -10,6 +10,7 @@
  */
 import type {ReactNode} from "react";
 import {ArrowLeft,ArrowUpDown,Search,type LucideIcon} from "lucide-react";
+import headStyles from "./nurse-head.module.css";
 
 export type DrawnLang="en"|"fr";
 export const DRAWN_TEXT={
@@ -57,7 +58,7 @@ export function Pill({tone,icon,children,...rest}:{tone?:Tone;icon?:ReactNode;ch
 /** Drawn .cx-head: the 46px icon tile, the title with its one-line purpose, and the page's own actions on the right.
  *  back: the words of the drawn "Back" button some pages put before the tile; it returns to the page before. */
 export function DrawnHead({icon:Icon,title,sub,children,back}:{icon:LucideIcon;title:ReactNode;sub?:ReactNode;children?:ReactNode;back?:string}){
- return <header className="cx-head" data-drawn-head="">
+ return <header className={"cx-head "+headStyles.head} data-drawn-head="">
   {back?<button type="button" className="button-secondary" onClick={()=>{if(window.history.length>1)window.history.back();else window.location.assign("/workforce");}}><ArrowLeft aria-hidden="true"/><span>{back}</span></button>:null}
   <div className="cx-title"><span className="cx-mark" aria-hidden="true"><Icon/></span><div><h1>{title}</h1>{sub?<p>{sub}</p>:null}</div></div>
   {children?<div className="cx-acts">{children}</div>:null}

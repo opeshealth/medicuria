@@ -1,0 +1,10 @@
+/* Drawing 3 (nurse) page head: the drawn .g4 .g4head card (3-nurse.theme.css).
+   Measured 18 Dec: card #fff, 1px border, radius 10px, padding 12px 16px, gap 12px, margin-bottom 10px;
+   tile 46x46 radius 10px on the light blue; title 23px / 1.25; sub-line 13px muted. Flat, no shadow (AGENTS §6). */
+.head{background:var(--surface,#fff);border:1px solid var(--border,#D9E0E7);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;box-shadow:none;min-width:0}
+.head :global(.cx-title){display:flex;align-items:center;gap:12px;flex:1 1 200px;min-width:min(200px,100%)}
+.head :global(.cx-mark){width:46px;height:46px;flex:none;border-radius:10px;display:grid;place-items:center}
+.head.head h1{font-size:23px;line-height:1.25;margin:0;font-weight:700;overflow-wrap:anywhere}
+.head.head p{font-size:13px;line-height:1.4;margin:2px 0 0;color:var(--muted,#526174)}
+.head :global(.cx-acts){display:flex;flex-wrap:wrap;gap:8px}
+.head.head{justify-content:flex-start;padding:12px 16px;margin:0 0 10px}

@@ -585,6 +585,7 @@
     "pendingExtractionItems": 2
   },
   "implementationProgress": [
+    "2026-12-19 engineering only, no requirement status changed (unverified): visual pass round 2 against the drawings (drawing CSS generator fixed for script-built and page-prefixed rules, line-height normal, measured screen fixes, five-step consultation, letterhead on every printed page, demo job grants for drawn menu items, doctors get health programmes per owner 18 Dec). Run: apps/web tsc clean; related node tests pass. No clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): integration-guide pass: notifications page. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #287, #316 integrated. Dark by default: /api/v1/insurance and /api/insurance/proxy answer 503 module_not_authorized unless MEDICURIA_M20_ENABLED=true and MEDICURIA_M20_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",
     "2026-11-09 deploy/synthetic: insurance-core added to the synthetic stack, dark under Issue #71 (503 module_not_authorized). Its BFF now exchanges the staff session for a service token instead of forwarding the web-audience session token. No requirement verified, statuses unverified; gate unchanged.",

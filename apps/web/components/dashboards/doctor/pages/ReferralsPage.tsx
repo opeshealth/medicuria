@@ -14,7 +14,7 @@ import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
 import {stateLabel} from "../../../../lib/clinical/server-message";
 import Link from "next/link";
-import {ArrowRight,BarChart3,CalendarDays,CircleAlert,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,Share2,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
+import {ArrowRight,BarChart3,CalendarDays,CircleAlert,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,Share2,LayoutGrid,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {showTime} from "../../../../lib/facility-profile";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -85,7 +85,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const sentAll=of([...SENT,...DECLINED,...CLOSED]);
  const urgent=sentAll.filter(r=>urgentOf(r.urgency)).length;
  return <Dw2Page data-drawn-referrals="">
-  <DrawnHead icon={Share2} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
+  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox},
    {key:"declined",label:t.declined,icon:XCircle,count:ready?lists.declined!.length:undefined},{key:"closed",label:t.closed,icon:Archive,count:ready?lists.closed!.length:undefined}]}/>

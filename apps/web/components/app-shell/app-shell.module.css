@@ -30,11 +30,11 @@
 .place>span{display:flex;flex-direction:column;min-width:0;max-width:260px;line-height:1.35}
 /* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. A long name is cut with an ellipsis (the bar stays one 68px row), never wrapped to many lines. */
 .place>span>*{line-height:21.6px}
-.place strong{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
-.place span span{font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.place strong{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
+.place span span{font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;overflow-wrap:normal}
 .search{flex:0 1 472px;min-width:180px;min-height:0;margin-left:53px;display:flex;align-items:center;gap:16px;height:43px;padding:0 9px 0 13px;background:transparent;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font:inherit;text-align:start;cursor:pointer}
 .search svg{flex:none;width:22px;height:22px;fill:none}
-.search>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;color:var(--kbd-text)}
+.search>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:14.5px;color:var(--kbd-text)}
 .search kbd{flex:none;padding:2px 8px;border:1px solid var(--border);border-radius:5px;background:var(--neutral-bg);color:var(--text);font:inherit;font-size:13px;line-height:normal;white-space:nowrap}
 .searchShort{display:none}
 .online{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;width:175px;height:33px;margin:0 0 0 47px;padding:0;border-radius:7px;background:var(--success-bg);color:var(--text);font-size:13.5px;white-space:nowrap}
@@ -105,10 +105,12 @@
 .sidebar [data-menu-section]{margin-top:var(--section-gap,6px)}
 /* A long label wraps onto a second line, as the drawings do, and the column never scrolls sideways. The row grows from 36px only for a second line;
    the bold of the current row is reserved in advance (the hidden copy in ::after, same cell, set bold) so the rows below never move when it lights. */
-.sidebar a{position:relative;display:flex;align-items:center;gap:13px;min-height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:1.2;white-space:normal;text-decoration:none}
+.sidebar a{position:relative;display:flex;align-items:center;gap:13px;min-height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:19px;white-space:normal;text-decoration:none}
 .sidebar a span{min-width:0;overflow:hidden;overflow-wrap:break-word}
-.sidebar a>span[data-text]{display:grid}
-.sidebar a>span[data-text]::after{content:attr(data-text);grid-area:1/1;font-weight:700;visibility:hidden;pointer-events:none;user-select:none}
+/* The label keeps the width of its bold (current) form so a row never reflows when it becomes current. A zero-height copy, not a grid cell:
+   a grid put the text on a second row and made every row 37-38px instead of the drawn 36 (W2/W5/W6/W7 18 Dec). */
+.sidebar a>span[data-text]{display:flex;flex-direction:column}
+.sidebar a>span[data-text]::after{content:attr(data-text);height:0;overflow:hidden;font-weight:700;visibility:hidden;pointer-events:none;user-select:none}
 .sidebar svg{width:21px;height:21px;flex:none;fill:none;stroke-width:2;color:inherit}
 .sidebar a:hover,.allAreasToggle:hover,.railToggle:hover{background:var(--nav-selected-bg)}
 .sidebar a[aria-current="page"]{background:var(--nav-selected-bg);font-weight:700}
@@ -474,7 +476,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 @media(max-width:900px){
  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:calc(var(--layer-drawer) + 1);background:var(--surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
  .mbar>a,.mbar>button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:7px 2px;border:0;background:none;color:var(--text);font:inherit;font-size:12px;line-height:1.2;text-align:center;text-decoration:none;cursor:pointer}
- .mbar>a>span,.mbar>button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mbar>a>span,.mbar>button>span{max-width:100%;overflow:hidden;overflow-wrap:anywhere}
  .mbar>a[aria-current]{color:var(--nav-selected-bg);font-weight:700}
  .mbar>a:focus-visible,.mbar>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
  .shell:has([data-shell-mbar]) .menu{display:none}
@@ -482,3 +484,41 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .shell:has([data-shell-mbar]) .sidebar{padding-bottom:90px}
 }
 @media print{.mbar{display:none}}
+/* SHELL round 2 (18 Dec 2026, defects W1-W8). */
+/* 1024 to 1279 (W8): a drawn menu keeps its sidebar, labels shown, 204px wide (the drawings' 254px sidebar scaled to a 1024 window), and no rail
+   toggle; the bar stays one row (the hospital name gives way first). Menus without a drawing keep the expandable icon rail above. */
+@media(min-width:1024px) and (max-width:1279px){
+ .shell:has([data-drawn-menu]){--side-width:204px;grid-template-columns:var(--side-width) minmax(0,1fr)}
+ .shell:has([data-drawn-menu]) .railToggle{display:none}
+ .shell:has([data-drawn-menu]) .sidebar{width:var(--side-width);padding:8px 8px 10px}
+ .shell:has([data-drawn-menu]) .sidebar a{justify-content:flex-start;padding-inline:10px 0;gap:10px}
+ .shell:has([data-drawn-menu]) .sidebar a span,.shell:has([data-drawn-menu]):not([data-rail-expanded]) .sidebar a:is(:focus-visible,:hover)>span{position:static;inset:auto;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip-path:none;white-space:normal;background:none;color:inherit;border:0;transform:none}
+ .shell:has([data-drawn-menu]) .sideLabel{position:static;width:auto;height:auto;margin:0 0 3px 10px;padding:0 0 2px;overflow:visible;clip-path:none;white-space:normal}
+ .shell:has([data-drawn-menu]):not([data-rail-expanded]) .navBadge{top:0;bottom:0;left:auto;inset-inline-end:6px;margin:auto 0}
+ .top{flex-wrap:nowrap}
+ .place{flex:0 1 auto;max-width:240px}
+ .place strong,.place [data-shell-department]{overflow:hidden;white-space:nowrap}
+ .search{flex:0 1 200px;min-width:44px}
+}
+/* Phones, below 768 (W8): one 58px row as drawn: the menu, the seal and wordmark, then search, the bell and the initials. Language, lock and the
+   connection state are in the account menu; offline still shows on the bar as its icon, with its words in the account menu. */
+@media(max-width:767px){
+ .shell .top{flex-wrap:nowrap;min-height:58px;height:58px;padding:5px 8px;gap:4px}
+ .menu{font-size:0;gap:0;padding:0;justify-content:center;width:48px;min-width:48px}
+ .place{display:flex;flex:none;margin:0;order:0}
+ .place>span{display:none}
+ .placeSeal,.shell[data-drawn-set="b"] .placeSeal{width:36px;height:36px}
+ .wordmark,.shell[data-drawn-set] .wordmark{font-size:16px;line-height:24px;margin:0}
+ .brand{min-width:0;margin-inline-end:auto}
+ .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;border:0;background:transparent}
+ .search>span,.search kbd,.barSearchOpen>span,.barScan{display:none}
+ .barSearchOpen{width:48px;min-width:48px;height:48px;padding:0;justify-content:center;border:0;background:transparent}
+ .online[data-online="false"]{order:0;flex:none;flex-basis:auto;font-size:0;gap:0;width:24px;padding:0}
+ .tools{gap:2px;padding-left:0;margin-left:0}
+ .tools>[data-bar-lang],.tools>[data-shell-lock]{display:none}
+ .menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}
+ .menuOnlySmall>[data-menu-lang]{display:inline-flex}
+ .avatar,.shell[data-drawn-set="b"] .avatar,.shell[data-drawn-bar] .avatar{width:40px;height:40px}
+}
+/* The initials avatar of the drawings: the person's initials on the navy disc (decorative; the name is in the account button). */
+.avatar[data-initials]{background:var(--navy);color:var(--surface);font-size:14px;font-weight:700;letter-spacing:.3px;font-variant-numeric:tabular-nums}

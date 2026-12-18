@@ -53,3 +53,10 @@
 /* An old screen under a drawn page keeps its page heading for screen readers only: the drawn heading above is the one visible page heading.
    Its lead line goes with it. A record's own title (M37-S02 notification detail) stays visible. Actions in the same head row stay. */
 .classic h1:not([data-screen-id="M37-S02"]),.classic h1:not([data-screen-id="M37-S02"])+p{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}
+/* Visual pass 19 Dec (measured against 15-administration-it.html at 1366): the drawing's page text is 14px with line-height normal
+   (app inherited 16px/24px, so sub-lines were 24px tall, not 17px); the page title is weight 700 (app 600); the drawing's main pads
+   18px 22px against the shell's 8px 16px 21px, so the drawn page starts 10px lower and ends 6px further from the right edge. */
+.root{font-size:14px;line-height:normal}
+.root h1{font-weight:700}
+.root :global(.listtools) :global(.b){min-height:44px}
+@media (max-width:600px){.root :global(.listtools) :global(.b){min-height:48px}}

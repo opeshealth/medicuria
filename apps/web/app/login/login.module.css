@@ -172,6 +172,9 @@
 }
 @media(max-width:600px){
  .deptFilter{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px;scrollbar-width:thin}
+ /* Phones: every tap target on the sign-in page is at least 48px (AGENTS section 6). */
+ .deptTab,.role{min-height:48px}
+ .role{min-height:54px}
 }
 @media(forced-colors:active){
  .deptTab[aria-selected="true"]{border:2px solid Highlight}

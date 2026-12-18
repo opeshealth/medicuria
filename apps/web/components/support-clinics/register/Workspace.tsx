@@ -220,7 +220,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
      {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?show(c,r.values[c.k],lang):<><b>{titleOf(r)}</b><small>{refOf(r)}</small></>}</div></td>)}
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} onClick={()=>openAct(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>
-   :read.phase==="ready"?<Empty text={w.nothingHere}/>:null}
+   :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
   </div>
   {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={exportCsv}/><Btn ic="printer" label={w.printList} onClick={listPreview}/></div>}
   {dialogs}
@@ -248,24 +248,24 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  return <div style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} className={css.glass}>
   <div className="hero">
    <div className="greet"><span>{w.welcome}</span><b>{pick([person.en,person.fr],lang)}</b><span>{showDate(new Date(),lang)}</span></div>
-   {first?<Btn kind="p" ic="player-play" label={w.next} href={href(first.id,first.r.id)}/>:<Btn kind="p" ic="player-play" label={pick(spec.screens[ids[0]].n,lang)} href={href(ids[0])}/>}
+   <Btn kind="p" ic="player-play" label={w.next} href={first?href(first.id,first.r.id):href(ids[0])}/>
    {two.map(id=><Btn key={id} ic={spec.screens[id].icon} label={pick(spec.screens[id].n,lang)} href={href(id)}/>)}
   </div>
   {unread.map(id=><p key={id} className={cx(css.state,css.bad)} role="status">{pick(spec.screens[id].n,lang)}: {phaseWords(data[id].phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>)}
   {notConn.length>0&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{notConn.map(i=>pick(spec.screens[i].n,lang)).join(", ")}</span></div>}
-  {loading&&<p className={css.state} role="status">{w.loading}</p>}
+  {loading&&<p className="visually-hidden" role="status">{w.loading}</p>}
   <div className="cx-kpis">
    <div className={cx("cx-kpi",todo.length?"warn":"ok")}><span><Play aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":todo.length}</b></div></div>
    {ids.slice(0,3).map(id=>{const I=icon(spec.screens[id].icon);return <Link key={id} href={href(id)} className={cx("cx-kpi",css.lnk)}><span><I aria-hidden="true"/></span><div><small>{pick(spec.screens[id].n,lang)}</small><b>{count(id)}</b></div></Link>;})}
   </div>
   <div className="stack">
-   <Card title={w.work}>{todo.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-    <tbody>{todo.slice(0,8).map(({id,r})=><tr key={id+r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
+   <Card title={w.work}><div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
+    <tbody>{todo.length?todo.slice(0,8).map(({id,r})=><tr key={id+r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
      <td data-l={w.what}><div><b>{title(id,r)}</b><small>{refOf(r)}</small></div></td>
      <td data-l={w.where}><div>{pick(spec.screens[id].n,lang)}</div></td>
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
-     <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/></div></td></tr>)}</tbody></table></div>
-    :!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
+     <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/></div></td></tr>)
+     :<tr><td colSpan={4}><Empty text={loading?w.loading:unread.length?w.notRead:w.nothingWaiting}/></td></tr>}</tbody></table></div></Card>
    <div className="grid2">
     <Card title={w.byArea}>{bars.length?<Bars items={bars}/>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
     <Card title={w.latest}>{latest.length?<ul className="tl">{latest.map(({id,r})=><li key={id+r.id}><b>{title(id,r)} · {pick([spec.st[r.state]?.[0]??r.state,spec.st[r.state]?.[1]??r.state],lang)}</b><small>{showTime(String(r.at))} · {pick(spec.screens[id].n,lang)}</small></li>)}</ul>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>

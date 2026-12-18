@@ -176,7 +176,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 76px;
+    min-height: 62px;
     background: var(--surface);
     border: 1px solid var(--border-drawn);
     border-radius: 6px;
@@ -369,3 +369,10 @@
 /* the drawing's #cx-preview button rule (id weight) would paint the chosen view of the preview white */
 .dw-1 #cx-preview .mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
 
+
+/* visual pass 18 Dec (W4, measured against the drawing at 1366): figure tiles 71px with line-height normal (app inherited 24px: 88px);
+ * the row action stays on one line (drawing 136x31, one line); quick tiles 62px (above). */
+.dw-1 .cx-kpi{line-height:normal}
+@media (min-width:701px){.dw-1 .cx-home .cx-kpi{height:72px;box-sizing:border-box}}
+.dw-1 .cx-tb td .button-primary,.dw-1 .cx-tb td .button-secondary{white-space:nowrap}
+.dw-1 .cx-tb td .cx-cat svg{width:14px;height:14px}

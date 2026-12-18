@@ -3,7 +3,7 @@
  * workbenches use) are listed; a row's tone comes from its stored status, never from its wording (COLOURS.md). Nothing is invented: an area
  * whose read failed shows "Not read", never zero.
  */
-import {Ambulance,Clock,Droplet,Eye,FolderCheck,Globe2,Hourglass,Send,Snowflake,TestTube,UserCheck,UtensilsCrossed,Inbox,CircleCheck} from "lucide-react";
+import {Ambulance,Clock,Droplet,Eye,FlaskConical,FolderCheck,Globe2,HeartHandshake,Hourglass,Send,Snowflake,TestTubeDiagonal,UserCheck,UtensilsCrossed,ChefHat,Inbox,CircleCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 
 export type Both={en:string;fr:string};
@@ -12,7 +12,8 @@ export type Row=Record<string,unknown>;
 export type Item={key:string;title:string;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null};
 export type Data=Record<string,Row[]>;
 export type Source={id:string;url:string};
-export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[]};
+/** off: the drawn area has no service behind it yet; its tile keeps its drawn place and says "Not connected", never a made-up count. */
+export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[];off?:boolean};
 export type HomeSpec={id:string;dw:16|17|18|19;role:Both;first:Both;sources:Source[];areas:Area[]};
 
 const b=(en:string,fr:string):Both=>({en,fr});
@@ -33,8 +34,10 @@ const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200"};
 const REACTIONS:Source={id:"reactions",url:"/api/blood-bank/proxy/open-reactions"};
 const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.productCode)+" "+str(u.groupCode);
 const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
-const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Blood unit inventory","Inventaire des unités de sang"),sources:[UNITS,REACTIONS],areas:[
- {id:"intake",label:b("Unit intake and screening","Réception et dépistage des unités"),icon:TestTube,target:"M15-S02",sources:["units"],
+const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS],areas:[
+ // Drawing 16 menu order of the technician: Donors and collection, Unit intake and screening, Blood unit inventory (the hero and the first tiles follow it).
+ {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:[],off:true,pick:()=>[]},
+ {id:"intake",label:b("Unit intake and screening","Réception et dépistage"),icon:FlaskConical,target:"M15-S02",sources:["units"],
   pick:d=>d.units.filter(u=>upper(u.state)==="RECEIVED").map(u=>unit(u,b("Held","En attente"),"warn",true))},
  {id:"inventory",label:b("Blood unit inventory","Inventaire des unités de sang"),icon:Droplet,target:"M15-S01",sources:["units"],
   pick:d=>d.units.filter(u=>["AVAILABLE","QUARANTINED"].includes(upper(u.state))).map(u=>{
@@ -84,6 +87,11 @@ const trip=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.id)||str
 const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur des transports"),first:b("Transport dispatch board","Tableau de régulation"),sources:[TRANSPORT],areas:[
  {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:Ambulance,target:"/workforce/transport/dispatch-board",sources:["trips"],
   pick:d=>d.trips.filter(r=>["REQUESTED","OPEN","PENDING","SCHEDULED"].includes(upper(r.status))).map(r=>trip(r,b("To dispatch","À affecter"),"warn",true))},
+ // Drawing 17 (dispatcher menu: board trequest assign trips exceptions fleet tripcost): the 2nd and 3rd tiles are Transport requests and Dispatch assignment (W4, 18 Dec).
+ {id:"trequest",label:b("Transport requests","Demandes de transport"),icon:Inbox,target:"/workforce/transport/transport-requests",sources:["trips"],
+  pick:d=>d.trips.filter(r=>!["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,b("Open","Ouverte"),"rou",false))},
+ {id:"assign",label:b("Dispatch assignment","Affectation"),icon:UserCheck,target:"/workforce/transport/dispatch-assignment",sources:["trips"],
+  pick:d=>d.trips.filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))).map(r=>trip(r,b("Assigned","Affectée"),"rou",false))},
  {id:"active",label:b("Trips and handover","Courses et remise"),icon:Send,target:"/workforce/transport/trips-and-handover",sources:["trips"],
   pick:d=>d.trips.filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))},
  {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:Clock,target:"/workforce/transport/delays-and-exceptions",sources:["trips"],
@@ -97,6 +105,9 @@ const nutrition:HomeSpec={id:"M26",dw:18,role:b("Dietitian","Diététicien"),fir
   pick:d=>d.worklist.filter(r=>r.hasException===true||!str(r.orderId)).map(r=>r.hasException===true?meal(r,b("Needs attention","À vérifier"),"urg",true,true):meal(r,b("No diet order","Pas de régime prescrit"),"warn",true))},
  {id:"orders",label:b("Diet orders","Prescriptions diététiques"),icon:CircleCheck,target:"M26-S02",sources:["worklist"],
   pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","À jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
+ // Fourth tile of drawing 18 (Meal production): the trays of the worklist that the kitchen has planned or prepared and not yet delivered.
+ {id:"production",label:b("Meal production","Production des repas"),icon:ChefHat,target:"/workforce/nutrition/production",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>["PLANNED","PREPARED"].includes(upper(r.mealStatus))).map(r=>meal(r,upper(r.mealStatus)==="PREPARED"?b("Prepared","Préparé"):b("Planned","Planifié"),upper(r.mealStatus)==="PREPARED"?"ok":"info",false))},
 ]};
 
 const SIGNALS:Source={id:"signals",url:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25"};
@@ -115,7 +126,7 @@ const programmes:HomeSpec={id:"programmes",dw:19,role:b("Programme lead","Respon
 // ---- The other roles of drawings 16 and 17: the same home, built from the registers each role's menu lists (INTEGRATION.md "Roles and menus").
 const area=(spec:HomeSpec,id:string):Area=>{const a=spec.areas.find(x=>x.id===id);if(!a)throw new Error("home area "+id);return a;};
 const LABS:Source={id:"labs",url:"/api/blood-bank/proxy/lab-results?limit=200"};
-const compatArea:Area={id:"compat",label:b("Compatibility and reservation","Compatibilité et réservation"),icon:TestTube,target:"M15-S03",sources:["labs"],
+const compatArea:Area={id:"compat",label:b("Compatibility and reservation","Compatibilité et réservation"),icon:TestTubeDiagonal,target:"M15-S03",sources:["labs"],
  pick:d=>d.labs.filter(x=>upper(x.status)==="RECORDED").map(x=>({key:str(x.resultId),title:str(x.sampleRef),patientRef:str(x.patientRef),state:b("Waiting for a second person","En attente d’une deuxième personne"),tone:"warn",needs:true,at:str(x.recordedAt)||null} as Item))};
 const verifyArea:Area={id:"verify",label:b("Bedside verification","Vérification au chevet"),icon:UserCheck,target:"M15-S05",sources:["units"],
  pick:d=>d.units.filter(u=>upper(u.state)==="ISSUED").map(u=>{
@@ -133,6 +144,7 @@ const mortuaryDirector:HomeSpec={id:"M27-director",dw:16,role:b("Hospital direct
 const AUTHS:Source={id:"auths",url:"/api/insurance/proxy/authorizations?limit=200"};
 const CLAIMS:Source={id:"claims",url:"/api/insurance/proxy/claims?limit=200"};
 const COVERS:Source={id:"covers",url:"/api/insurance/proxy/coverages?limit=200"};
+const PAYERS:Source={id:"payers",url:"/api/insurance/proxy/payers?limit=200"};
 const ins=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.id),title:short(r.id),patientRef:str(r.patient_ref),state,tone,needs,urgent,at:str(r.updated_at)||str(r.created_at)||null});
 const DESK="/workforce/insurance/desk/";
 const eligibilityArea:Area={id:"eligibility",label:b("Eligibility","Vérification des droits"),icon:UserCheck,target:DESK+"eligibility",sources:["covers"],
@@ -145,8 +157,13 @@ const claimArea:Area={id:"claims",label:b("Claim preparation","Préparation des 
  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))};
 const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et règlement"),icon:Inbox,target:DESK+"appeals-and-settlement",sources:["claims"],
  pick:d=>d.claims.filter(r=>["DENIED","PARTIALLY_PAID","REJECTED"].includes(upper(r.status))).map(r=>ins(r,b("New","Nouveau"),"urg",true,true))};
-const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Eligibility","Vérification des droits"),sources:[COVERS,AUTHS,CLAIMS],
- areas:[eligibilityArea,authArea,trackArea,claimArea,appealArea]};
+/** Payers and plans: the drawing's first insurance page (menu: payers eligibility preauth tracking claims submissions appeals); a count, nothing to do. */
+const payersArea:Area={id:"payers",label:b("Payers and plans","Assureurs et régimes"),icon:Globe2,target:DESK+"payers-and-plans",sources:["payers"],
+ pick:d=>d.payers.map(r=>({key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),state:b("Active","Actif"),tone:"ok" as Tone,needs:false,at:null}))};
+const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envoi et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims"],
+ pick:d=>d.claims.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("Waiting for the insurer","En attente de l’assureur"),"rou",false))};
+const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Payers and plans","Assureurs et régimes"),sources:[PAYERS,COVERS,AUTHS,CLAIMS],
+ areas:[payersArea,eligibilityArea,authArea,trackArea,claimArea,submissionArea,appealArea]};
 const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Claim preparation","Préparation des factures assurance"),sources:[CLAIMS],areas:[claimArea,appealArea]};
 const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Referral preparation","Préparer une référence"),sources:[REFERRALS,AUTHS],
  areas:[authArea,area(referrals,"toSend"),area(referrals,"waiting"),area(referrals,"followup")]};

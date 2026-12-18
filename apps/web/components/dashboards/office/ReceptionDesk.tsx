@@ -307,7 +307,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
    </div>
   </div>
 
-  <div className="cx-grid2">{byHour}{byHow}{byPoint}{byWeek}</div>
+  <div className="cx-grid2" data-reception-charts>{byHour}{byHow}{byPoint}{byWeek}</div>
   <Box title={t.activity} id="reception-activity-title" data={{"data-reception-activity":day.kind}}>
    {day.kind!=="ready"?notRead
     :activity.length===0?<p className="g">{t.nothing}</p>

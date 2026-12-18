@@ -58,3 +58,9 @@
  .end .btn.btn{flex:1 1 auto}
 }
 @media(forced-colors:active){.pill{border:1px solid CanvasText}}
+/* Visual pass 19 Dec (drawing 3 Medication round, 1366): long medicine names held one line and pushed State and Action off the card.
+   Drawn cells wrap: name 13px/600, the list never clips its last columns. */
+.page :global(table.list-rows) td .n{white-space:normal;font-size:13px;font-weight:600;line-height:1.35}
+.page :global(table.list-rows) td{white-space:normal}
+.page :global(table.list-rows) td[data-action]{white-space:nowrap}
+.page :global(.list-rows-wrap){overflow-x:auto;max-width:100%}

@@ -1,8 +1,8 @@
 import {notFound} from "next/navigation";
-import {WardRoleHome,wardRoleFor} from "../../../../../components/wards-maternity/WardsHome";
+import {WardRoleHome} from "../../../../../components/wards-maternity/WardsHome";
 import {WardViewScreen} from "../../../../../components/wards-maternity/WardScreens";
 import {InpatientRecord,WardSettings,WardStayList} from "../../../../../components/wards-maternity/InpatientRecord";
-import {WARD_VIEWS,type WardView} from "../../../../../components/wards-maternity/ward-routes";
+import {WARD_VIEWS,wardRoleFor,type WardView} from "../../../../../components/wards-maternity/ward-routes";
 import {loadShellState} from "../../../../../lib/app-shell/load-shell-state";
 import {bilingualTitle} from "../../../../../lib/app-shell/page-title";
 export const generateMetadata=bilingualTitle("Wards — Medicuria","Services — Medicuria");

@@ -414,8 +414,8 @@
   "persona": "jobmortuaryattendant2",
   "area": "M27",
   "menu": "JOB-MORTUARYATTENDANT",
-  "en": "Mortuary attendant, department head",
-  "fr": "Agent de la morgue, chef de service",
+  "en": "Mortuary attendant, colleague",
+  "fr": "Agent de la morgue, collègue",
   "like": "mortuary",
   "second": true
  },

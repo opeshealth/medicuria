@@ -574,12 +574,13 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
      const body=<><span className={ph.phBoxPic} aria-hidden="true"/><b>{m.name}</b><span className={"g"}>{m.form||"—"}</span></>;
      return <li key={m.code}>{to?<Link href={to} className={ph.phTile} onClick={e=>nav(e,to)} title={w(`${m.count} handed over`,`${m.count} remis`)}>{body}</Link>:<span className={ph.phTile}>{body}</span>}</li>;})}</ul>}
    </section>
-   <section id="diag-stock" className={ph.phCard+" "+ph.phStock}><div className={ph.phStockHead}><h2 className={ph.phH}>{w("Stock Alerts","Alertes de stock")}</h2>
+   {/* AGENTS §6: a list this viewer may not read is left out, not shown as a refusal card. */}
+   {stockPhase!=="denied"&&<section id="diag-stock" className={ph.phCard+" "+ph.phStock}><div className={ph.phStockHead}><h2 className={ph.phH}>{w("Stock Alerts","Alertes de stock")}</h2>
     {go(g.stock)&&<Link href={go(g.stock)!} className={ph.phLink} onClick={e=>nav(e,go(g.stock)!)}>{w("View All","Tout voir")}</Link>}</div>
     {!known(stockPhase)?<p className={ph.phMsg}>{stateFor(stockPhase,t)?.message}</p>:alerts.length===0?<p className={ph.phMsg}>{w("No stock alert.","Aucune alerte de stock.")}</p>
     :<ul aria-label={p.stockAlerts}>{alerts.slice(0,5).map(a=>{const to=a.href??go(a.to);const body=<><PillBottle aria-hidden="true"/><span>{a.name}</span><strong>{a.units}{/\d$/.test(a.units)?w(" units"," unités"):""}</strong><span className={"pill"+" "+ph.pillA+" "+a.cls}>{a.word}</span></>;
      return <li key={a.key}>{to?<Link href={to} onClick={e=>nav(e,to)}>{body}</Link>:<a>{body}</a>}</li>;})}</ul>}
-   </section>
+   </section>}
   </div>
  </div></Dw5>;
 }

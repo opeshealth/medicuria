@@ -65,12 +65,15 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const third=role==="surgeon"||role==="manager"
   ?<HeroLink icon={CalendarPlus} label={w("Book a procedure")} href={screenPath("M14-S02")}/>
   :<HeroLink icon={BedDouble} label={w("Recovery")} href={screenPath("M14-S06")}/>;
- if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the theatre list…","Chargement de la liste du bloc…")} lang={l}/>);
  if(phase==="dark")return frame(<StateMessage kind="unavailable" message={pick(l,"Theatre is not switched on at this hospital. Ask your administrator.","Le bloc opératoire n'est pas activé dans cet hôpital. Adressez-vous à votre administrateur.")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"You do not have access to the theatre list. Ask your administrator.","Vous n'avez pas accès à la liste du bloc. Adressez-vous à votre administrateur.")} lang={l}/>);
  if(phase==="unauth")return frame(<StateMessage kind="login" message={pick(l,"Sign in to continue.","Connectez-vous pour continuer.")} lang={l} action={<a href="/login">{pick(l,"Sign in","Se connecter")}</a>}/>);
  if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The theatre list could not be loaded. Nothing was changed.","La liste du bloc n'a pas pu être chargée. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);
 
+ // While the list is read the drawn page keeps its place (welcome, tiles, cards) with "…" and a loading line, as the drawing lays it out.
+ const busy=phase==="loading";
+ const n=(v:number)=>busy?"…":v;
+ const loadingWords=pick(l,"Loading the theatre list…","Chargement de la liste du bloc…");
  const byRoom=new Map<string,number>();
  for(const c of todays){const k=room(c.roomCode)??pick(l,"Not yet in a room","Pas encore de salle");byRoom.set(k,(byRoom.get(k)??0)+1);}
  return frame(<>
@@ -80,21 +83,21 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
    {third}
   </>)}
   <Kpis label={w("Cases today")} items={[
-   {key:"today",icon:Calendar,label:w("Cases today"),value:todays.length,href:screenPath("M14-S01")},
-   {key:"ready",icon:CalendarCheck,label:w("Ready"),value:todays.filter(c=>c.state==="PRE_OP_VERIFIED").length,tone:"ok",href:screenPath("M14-S01")},
-   {key:"recovery",icon:BedDouble,label:w("In recovery"),value:open.filter(c=>c.state==="RECOVERY").length,tone:"warn",href:screenPath("M14-S06")},
-   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:notReady.length,tone:notReady.length?"urg":undefined,href:screenPath("M14-S03")}]}/>
+   {key:"today",icon:Calendar,label:w("Cases today"),value:n(todays.length),href:screenPath("M14-S01")},
+   {key:"ready",icon:CalendarCheck,label:w("Ready"),value:n(todays.filter(c=>c.state==="PRE_OP_VERIFIED").length),tone:"ok",href:screenPath("M14-S01")},
+   {key:"recovery",icon:BedDouble,label:w("In recovery"),value:n(open.filter(c=>c.state==="RECOVERY").length),tone:"warn",href:screenPath("M14-S06")},
+   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:n(notReady.length),tone:notReady.length?"urg":undefined,href:screenPath("M14-S03")}]}/>
   <Stack>
    <Card id="th-today" title={w("Today’s theatre list")}>
-    {todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
+    {busy?<Empty icon={false}>{loadingWords}</Empty>:todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
      when(c),<b key="p">{who(c.patientRef)}</b>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
    </Card>
    <Grid2>
     <Card id="th-missing" title={w("Missing before theatre")}>
-     {notReady.length===0?<Empty>{w("All ready.")}</Empty>:notReady.map(c=><DueRow key={c.caseId} title={who(c.patientRef)} sub={proc(c.procedureCode)+" · "+stateWord(c.state)} action={openBtn(c)}/>)}
+     {busy?<Empty icon={false}>{loadingWords}</Empty>:notReady.length===0?<Empty>{w("All ready.")}</Empty>:notReady.map(c=><DueRow key={c.caseId} title={who(c.patientRef)} sub={proc(c.procedureCode)+" · "+stateWord(c.state)} action={openBtn(c)}/>)}
     </Card>
     <Card id="th-rooms" title={w("Cases by room")}>
-     {byRoom.size===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Cases by room")} data={[...byRoom.entries()]}/>}
+     {busy?<Empty icon={false}>{loadingWords}</Empty>:byRoom.size===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Cases by room")} data={[...byRoom.entries()]}/>}
     </Card>
    </Grid2>
   </Stack></>);

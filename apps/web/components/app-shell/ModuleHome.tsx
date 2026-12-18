@@ -30,6 +30,8 @@ import {TheatreRoleHome} from "../surgery-and-theatre/TheatreHome";
 import {theatreRoleFor} from "../surgery-and-theatre/theatre-data";
 import {WardRoleHome,wardRoleFor} from "../wards-maternity/WardsHome";
 import {ownHomeArea,profileHome} from "../../lib/app-shell/role-profile.mjs";
+import {screenPath as adminItScreenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {roleForProfile as adminItRoleFor} from "../../lib/identity-and-access/admin-it/model";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
@@ -68,7 +70,7 @@ const workAreas=new Map(catalog.groups.flatMap(group=>group.modules).map(module=
 function OpenOwnPage({href,text}:{href:string;text:string}){
  const router=useRouter();
  useEffect(()=>{router.replace(href);},[href,router]);
- return <section className={styles.refusal} role="status" data-own-home={href}><div><p>{text}</p></div></section>;
+ return <section className={styles.refusal} role="status" data-own-home={href}><div><p><a href={href}>{text}</a></p></div></section>;
 }
 
 function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
@@ -103,7 +105,10 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const home=scope==="workforce"&&allowed;
  // The HR and payroll roles open their drawn "My work" page (a route of its own) when they are on their own area's home.
  const ownArea=state.roleProfile?profileHome(state.roleProfile):null;
- const ownPage=home&&profile&&Object.hasOwn(OWN_HOME_PAGES,profile)&&(workArea===ownArea||(profile==="R58"&&!workArea))?OWN_HOME_PAGES[profile]:null;
+ // The administration and IT jobs of drawing 15 (not the director) open the drawn My work on the role home address (G-S04) when no other area was asked for.
+ const adminItRole=[profile,dashboardProfile(profile)].map(p=>adminItRoleFor(p)).find(Boolean);
+ const adminItHome=home&&!askedArea&&!!adminItRole&&adminItRole!=="director"?adminItScreenPath("G-S04"):null;
+ const ownPage=(home&&profile&&Object.hasOwn(OWN_HOME_PAGES,profile)&&(workArea===ownArea||(profile==="R58"&&!workArea))?OWN_HOME_PAGES[profile]:null)??adminItHome;
  // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
  // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
  const triage=home&&(profile?profile==="R05":isTriageArea(workArea)&&!isPhysicianUser);
@@ -116,8 +121,11 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  // Surgeons, anaesthetists and specialists get the role home of their own area (theatre list, specialty worklist), not the ward doctor's.
  const doctor=home&&!triage&&!specialHome&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)&&(profile?PHYSICIAN_PROFILES.has(profile):true)||isPhysicianUser&&(workArea==="M03"||workArea==="M06"||!!profile&&workArea==="M04"));
  const effectiveOfficeArea=clerkOffice?"M01":workArea;
- const office=home&&!triage&&!specialHome&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
- const diagnostics=scope==="workforce"&&allowed&&!triage&&!specialHome&&!nurse&&!doctor&&!office?diagnosticsRole(workArea,state.statuses):null;
+ // A drawn support role on its own area (R27 insurance, drawing 17) opens its drawn support home, never the older office desk of that area.
+ const ownSupport=home&&!!profile&&Object.hasOwn(SUPPORT_HOMES,profile)&&workArea===ownArea&&!!supportHomeFor(SUPPORT_HOMES[profile]);
+ const office=home&&!triage&&!specialHome&&!nurse&&!doctor&&!ownSupport&&!!officeRoleFor(effectiveOfficeArea);
+ // Blood bank (M15) is drawn in 16-blood-bank-mortuary.html: its "My work" is the drawn support home below, which replaces the old diagnostics one (W6, 18 Dec).
+ const diagnostics=scope==="workforce"&&allowed&&!triage&&!specialHome&&!nurse&&!doctor&&!office&&workArea!=="M15"?diagnosticsRole(workArea,state.statuses):null;
  const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
  // The stock office (stores M22, buying M21) and imaging homes are the owner's drawings (7-stock-office.html, 8-imaging.html, 13 December 2026).
  const stockHome=office&&(effectiveOfficeArea==="M22"||effectiveOfficeArea==="M21")?effectiveOfficeArea:null;

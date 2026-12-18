@@ -123,10 +123,10 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
-    <button type="button" className={drawn.headAction} onClick={()=>setForm("hold")}><Ban aria-hidden="true"/>{lang==="fr"?"Suspendre ou annuler un médicament":"Hold or cancel a medicine"}</button>
-    <button type="button" className={drawn.headAction} onClick={()=>setForm("tx")}><Droplets aria-hidden="true"/>{lang==="fr"?"Contrôle transfusionnel au lit":"Bedside transfusion check"}</button>
-    <button type="button" className={drawn.headAction} onClick={()=>setForm("req")}><Droplets aria-hidden="true"/>Transfusion</button>
-    <Link className={drawn.headAction} href={screenPath("M15-S03")} prefetch={false}><Send aria-hidden="true"/>{lang==="fr"?"Envoyer à la banque de sang":"Send to blood bank"}</Link></>}/>
+    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("hold")}><Ban aria-hidden="true"/>{lang==="fr"?"Suspendre ou annuler un médicament":"Hold or cancel a medicine"}</button>
+    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("tx")}><Droplets aria-hidden="true"/>{lang==="fr"?"Contrôle transfusionnel au lit":"Bedside transfusion check"}</button>
+    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("req")}><Droplets aria-hidden="true"/>Transfusion</button>
+    <Link className={"button-secondary "+drawn.headMinor} href={screenPath("M15-S03")} prefetch={false}><Send aria-hidden="true"/>{lang==="fr"?"Envoyer à la banque de sang":"Send to blood bank"}</Link></>}/>
   {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>setForm(null)}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
   {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)}/>}

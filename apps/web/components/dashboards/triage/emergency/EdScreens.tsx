@@ -108,16 +108,9 @@ export function ArrivalView(){
  const {t}=useEd();const tr=useTrEd();const f=useEdForms();
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
-  <Card id="em-arr"><p className="note">{t.arrivalNote}</p><EmergencyIntakeWorkbench embedded/></Card>
-  {/* 10-emergency New arrival fields the intake service does not take yet: drawn, disabled, with the reason (18 Dec 2026 guide audit). */}
-  <Card id="em-arr-more" title={tr("More about the arrival","Plus sur l’arrivée")}>
-   <div className="cx-bar fil">
-    <label className="fsel">{tr("Already registered? Choose the record","Déjà enregistré ? Choisir le dossier")}<select disabled title={tr("Not connected: choosing an existing record at arrival needs the intake service to accept a record.","Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.")}><option>—</option></select></label>
-    <label className="fsel">{tr("Sex (leave empty until examined)","Sexe (laisser vide avant l’examen)")}<select disabled title={tr("Not connected: the intake service does not take the sex yet; it is recorded at triage.","Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.")}><option value="">—</option><option>{tr("Male","Masculin")}</option><option>{tr("Female","Féminin")}</option></select></label>
-    <label className="fsel">{tr("Accompanying person","Accompagnant")}<input type="text" disabled title={tr("Not connected: the intake service does not store an accompanying person yet.","Non relié : le service d’admission n’enregistre pas encore d’accompagnant.")}/></label>
-   </div>
-   <p className="note">{tr("Not connected: these fields are not stored by the intake service yet.","Non relié : ces champs ne sont pas encore enregistrés par le service d’admission.")}</p>
-  </Card>
+  {/* 10-emergency New arrival: one card with the drawn form in its order (Already registered?, Arrival mode *, Name, Sex, Estimated age,
+      Presenting concern, Accompanying person, Register arrival). Fields the intake service does not take yet are drawn switched off with the reason. */}
+  <Card id="em-arr"><EmergencyIntakeWorkbench embedded/></Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert")}/>}>
    <NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={t.ambulanceNone}/>
   </Card>
@@ -204,11 +197,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  return <>
   <Head icon={MessagesSquare} title={t.v_handover} sub={tr("The outgoing person writes; another accepts.","La personne sortante rédige ; une autre accepte.")}><Btn primary icon={Pencil} label={tr("Write handover","Rédiger la relève")} onClick={()=>f.open("handoverWrite")}/></Head>
   <div className="cx-card"><NcTable cols={[tr("Reference","Référence"),tr("From","De"),tr("Patients","Patients"),tr("Status","Statut"),""]} why={why}/></div>
-  <Card title={t.handoverTitle} id="em-ho" extra={<Btn icon={ArrowRight} label={t.handoverWrite} href={screenRoute(SCREENS.handover)}/>}>
-   <p className="note">{t.handoverNote}</p>
-   {handoverState?<StateMessage {...handoverState}/>:handovers.length===0?<Empty>{t.handoverNone}</Empty>
-    :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={handovers.map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<b key="n">{ed.nameOf(r.patientId)}</b>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,<OpenLink key="o" href={targetOf(r)} patientId={r.patientId} label={t.open}/>]}))}/>}
-  </Card>
+  {/* Drawn: the handover list only. Patients handed over stay on Patients (chip "Handed over"); the second card was not drawn (W2, 18 Dec). */}
   {f.node}</>;
 }
 

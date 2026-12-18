@@ -14,6 +14,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
+import {Flow} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {labSettingBody} from "../../lib/lab/settings";
@@ -265,16 +266,20 @@ function Results({t}:{t:LabPageText}){
  const action=(r:Row)=>{
   const order=s(r.orderId);
   if(tab==="critical")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>;
-  if(tab==="validate")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.doVerify}</button>;
+  if(tab==="validate")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}>{lang==="fr"?"Valider":"Validate"}</button>;
   if(tab==="release")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
   return <button type="button" className={css.chip} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{lt.doReport}</button>;
  };
  const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.crit}[tab];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.results}>{(Object.keys(t.resultTabs) as ResultTab[]).map(k=>{const n=byTab[k];
-   return <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
-  {tab==="critical"&&<><p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>
-   <div className={css.bar}><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div></>}
+   // Drawn: the Critical tab is filled red while any critical result is open (6-laboratory.html, Results).
+   const hot=k==="critical"&&!!n&&n.length>0&&tab!==k;
+   return <button key={k} type="button" className={css.chip} style={hot?{background:"var(--danger)",borderColor:"var(--danger)",color:"var(--on-danger)"}:undefined} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
+  {tab==="critical"&&<p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>}
+  {/* Drawn: the escalation action sits on every Results tab, under the tabs; then the six-step bar with Validate current. */}
+  <div className={css.bar}><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
+  <Flow now={tab==="validate"?5:tab==="critical"?5:6}/>
   {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
     <><b>{patient(r.patientId)}</b><small>{recordNumber(s(r.patientId))}</small></>,

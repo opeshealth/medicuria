@@ -14,6 +14,10 @@
 /* Drawn head action (.sm.p at 53px, 17px, its icon 27px), over the platform primary button. */
 .headAction.headAction.headAction{height:53px;min-height:0;padding:0 16px;gap:10px;border-radius:5px;font-size:17px;font-weight:600;text-decoration:none}
 .headAction.headAction.headAction svg{width:27px;height:27px}
+/* 19 Dec measured (drawing 2 Orders "Transfusion"): a secondary page action is the drawn .sm button: 36px (44px kept), 0 14px, 1px border-strong, radius 5, 13px semibold, icon 14px. */
+.headMinor.headMinor.headMinor{display:inline-flex;align-items:center;gap:8px;height:44px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.headMinor.headMinor.headMinor svg{width:14px;height:14px;flex:none}
+@media(max-width:767px){.headMinor.headMinor.headMinor{height:auto;min-height:48px}}
 /* Drawn strip of count tiles: white, 1px border, radius 9, padding 12px, the 55 x 53 icon square, the label (small 12.5px muted) over the figure 22px bold. */
 .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin:0;min-width:0}
 .stripTile{display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
@@ -34,8 +38,9 @@
 .tabIcon{flex:0 0 auto;width:14px;height:14px;color:var(--navy)}
 .tab[aria-selected="true"] .tabIcon{color:var(--surface)}
 /* 17 Dec (drawing mc-ui): filters are 32px pills, unselected white with navy text and icon, the selected one solid navy; screens are underlined tabs. */
-.chips{gap:6px}
-.chips .tab.tab{height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;color:var(--navy)}
+/* 19 Dec measured: chips keep 32px (HANDOVER 3.4) with the drawing's .tab shape: radius 6, 0 16px, 14px medium, 8px apart. */
+.chips{gap:8px}
+.chips .tab.tab{height:32px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;color:var(--text)}
 .chips .tab.tab[aria-selected="true"]{color:var(--surface)}
 .screens{gap:6px;border-bottom:2px solid var(--navy)}
 .screens .tab.tab{border-color:transparent;border-radius:8px 8px 0 0;color:var(--navy);font-weight:600}
@@ -44,8 +49,8 @@
 .tab[data-tone="amber"] .tabIcon{color:var(--warning)}
 .tab.tab[data-tone="amber"][aria-selected="true"]{background:var(--warning);color:var(--surface)}
 .tab[data-tone="amber"][aria-selected="true"] .tabIcon{color:var(--surface)}
-.tab.tab[data-tone="red"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
-.tab[data-tone="red"] .tabIcon{color:var(--surface)}
+.tab.tab[data-tone="red"][aria-selected="true"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+.tab[data-tone="red"][aria-selected="true"] .tabIcon{color:var(--surface)}
 /* Drawn list card: white, 1px border, radius 9, padding 16. Its head (.g4card): 10px between the 32px icon square (radius 8, selected-bg, 18px icon)
    and the 19px bold navy title, a 1px rule 10px under it, 12px above the list. */
 .card{display:grid;gap:0;min-width:0;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}

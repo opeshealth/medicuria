@@ -27,9 +27,12 @@ export type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
 export const OPEN_STATES=["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"];
 export const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
 
+const READ_TIMEOUT_MS=20000;
 export async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;data:T}|{ok:false;status:number;error:string}>{
  try{
-  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal});
+  // A read that has not answered in 20 s ends as "could not be loaded" with Try again, never "Loading the theatre list…" for ever (W6, 18 Dec).
+  const timed=AbortSignal.timeout(READ_TIMEOUT_MS);
+  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:signal?AbortSignal.any([signal,timed]):timed});
   let value:unknown=null; try{value=await res.json();}catch{/* generic below */}
   if(!res.ok)return {ok:false,status:res.status,error:value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"unavailable"};
   return {ok:true,data:value as T};

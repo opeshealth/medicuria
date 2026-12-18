@@ -11,6 +11,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type Fo
 import {CircleCheck,Download,Eye,Paperclip,Pencil,Plus,Printer,Search,TriangleAlert,RotateCw,Check} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
+import {shellClass} from "../../drawn-work/DrawnWork";
 import {InFrontDialog} from "../../dashboards/kit";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -31,7 +32,9 @@ import type {ActResult,Bi,Connector,Field,Input,Phase,ReadResult,RegRow,RegScree
 
 export const SPECS:Record<16|17,RegSpec>={16:SPEC16,17:SPEC17};
 
-const DW:Record<16|17,ComponentType<{children:ReactNode;className?:string}>>={16:Dw16,17:Dw17};
+// Blood bank and mortuary (drawing 16) take the shared drawn shell class, so the drawing's heading and card rules apply.
+const Dw16Shell=({children,className}:{children:ReactNode;className?:string})=><Dw16 className={className?shellClass+" "+className:shellClass}>{children}</Dw16>;
+const DW:Record<16|17,ComponentType<{children:ReactNode;className?:string}>>={16:Dw16Shell,17:Dw17};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 const pick=(b:Bi,l:Lang)=>b[l];
 export const useLang=():Lang=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";};

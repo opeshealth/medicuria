@@ -97,6 +97,7 @@
  },
  "personas": {
   "clinician": "R01",
+  "programmesclinician": "R52",
   "surgeon": "R20",
   "anaesthetist": "R21",
   "specialtyclinician": "R02",
@@ -4895,6 +4896,234 @@
   ]
  },
  "drawn": {
+  "JOB-BILLINGANDINSURANCEOFFICER": {
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "searchText": {
+    "en": "Find a patient, receipt or account",
+    "fr": "Chercher un patient, un reçu ou un compte"
+   },
+   "place": {
+    "en": "Billing",
+    "fr": "Facturation"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Billing",
+     "fr": "Facturation",
+     "items": [
+      {
+       "en": "Patient accounts",
+       "fr": "Comptes patients",
+       "icon": "Folders",
+       "ids": [
+        "M19-S01"
+       ]
+      },
+      {
+       "en": "Charges",
+       "fr": "Actes facturés",
+       "icon": "ListChecks",
+       "ids": [
+        "M19-S02"
+       ]
+      },
+      {
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "ReceiptText",
+       "ids": [
+        "M19-S03"
+       ]
+      },
+      {
+       "en": "Price list",
+       "fr": "Liste des prix",
+       "icon": "Tags",
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "M19"
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "href": "/workforce/billing/billing-account?tab=reports",
+       "area": "M19"
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "href": "/workforce/billing/billing-account?tab=help",
+       "area": "M19"
+      }
+     ]
+    }
+   ],
+   "after": [
+    {
+     "en": "Stock requests",
+     "fr": "Demandes de stock",
+     "icon": "Package",
+     "href": "/workforce/billing/billing-account?tab=stock-requests",
+     "area": "M19"
+    }
+   ]
+  },
+  "JOB-PHARMACIST": {
+   "allAreas": false,
+   "role": "pharmacy",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ],
+       "count": "pharmacyQueue"
+      },
+      {
+       "en": "Dispensing",
+       "fr": "Dispensation",
+       "icon": "Pill",
+       "ids": [
+        "M13-S02",
+        "M13-S05"
+       ]
+      },
+      {
+       "en": "Patient Medications",
+       "fr": "Médicaments du patient",
+       "icon": "User",
+       "ids": [
+        "M08-S01",
+        "M09-S01"
+       ]
+      },
+      {
+       "en": "Drug Information",
+       "fr": "Informations sur les médicaments",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02",
+        "M30-S01"
+       ]
+      },
+      {
+       "en": "Inventory",
+       "fr": "Inventaire",
+       "icon": "Package",
+       "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
+       "area": "M13",
+       "ids": [
+        "M22-S01",
+        "M22-S03"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Pharmacy services",
+     "fr": "Services de pharmacie",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Medication Review",
+       "fr": "Revue des traitements",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M13-S03"
+       ]
+      },
+      {
+       "en": "Counselling",
+       "fr": "Conseil au patient",
+       "icon": "MessageSquare",
+       "ids": [
+        "M13-S04"
+       ]
+      },
+      {
+       "en": "Drug Interactions",
+       "fr": "Interactions médicamenteuses",
+       "icon": "Link",
+       "ids": [
+        "M08-S04",
+        "M08-S07"
+       ]
+      },
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et déchets",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Administration",
+     "fr": "Administration",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "area": "M22",
+       "ids": [
+        "M22-S03"
+       ]
+      }
+     ]
+    }
+   ]
+  },
   "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it.",
   "R01": {
    "home": {
@@ -6068,34 +6297,6 @@
        "icon": "Tags",
        "href": "/workforce/billing/billing-account?tab=prices",
        "area": "M19"
-      },
-      {
-       "en": "Cover & permission",
-       "fr": "Couverture et accord",
-       "icon": "ShieldCheck",
-       "ids": [
-        "M20-S01",
-        "M20-S02",
-        "M20-S03"
-       ]
-      },
-      {
-       "en": "Claims",
-       "fr": "Demandes de remboursement",
-       "icon": "FileBadge",
-       "ids": [
-        "M20-S04",
-        "M20-S05",
-        "M20-S06"
-       ]
-      },
-      {
-       "en": "Insurers & rules",
-       "fr": "Assureurs et règles",
-       "icon": "Building2",
-       "ids": [
-        "M20-S07"
-       ]
       },
       {
        "en": "Reports",
@@ -9578,7 +9779,7 @@
       {
        "en": "Compatibility and reservation",
        "fr": "Compatibilité et réservation",
-       "icon": "TestTube",
+       "icon": "TestTubeDiagonal",
        "ids": [
         "M15-S03"
        ]

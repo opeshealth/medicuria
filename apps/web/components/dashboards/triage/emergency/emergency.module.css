@@ -1,0 +1,4 @@
+/* 10-emergency count tiles (measured 18 Dec): drawn 72px high (14px 16px padding, label over figure). The "Not connected" note under a figure
+   stays for screen readers and as the tile's reason, but does not add a third line the drawing does not have. */
+.ws :global(.cx-kpi){box-sizing:border-box;min-height:72px;height:72px;padding:14px 16px}
+.ws :global(.cx-kpi)>div>small+b+small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

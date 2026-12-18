@@ -122,7 +122,7 @@ export function Worklist(){
  useEffect(()=>{if(changed)void bench.load();},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
  const list=(bench.rows??[]).filter(BENCH_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"receivedAt"));
  return <div className={pages.page}>
-  <div className={pages.bar}>{BENCH_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({bench.rows?bench.rows.filter(c.match).length:"—"})</button>)}
+  <div className={pages.bar}>{BENCH_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} style={c.key==="stat"&&chip!==c.key?{borderColor:"var(--danger)",color:"var(--danger)"}:undefined} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({bench.rows?bench.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><PrintWorklist list={bench} className={pages.chip}/></div>
   <Flow now={3}/>
   {!bench.rows?<p className={pages.empty} role="status">{bench.failed?t.listFailedTitle:t.loading}</p>

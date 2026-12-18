@@ -229,3 +229,10 @@
 .cvw-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary):hover{background:var(--navy-hover-drawn)}
 @media(max-width:1199px){.cvw-flow-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:767px){.cvw-flow-list{grid-template-columns:minmax(0,1fr)}.cvw-flow-card{min-height:var(--control-height-touch)}.cvw-bar .cvw-actions{justify-content:flex-start}}
+/* 2-doctor.html consultation: five steps in one row (was seven); sub-actions under steps 1 and 2 keep triage, laboratory, imaging and blood. */
+.cvw-flow-list[data-steps="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cvw-flow-group{cursor:default}
+.cvw-flow-subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cvw-flow-subs button{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+.cvw-flow-subs svg{width:16px;height:16px}
+@media (max-width:767px){.cvw-flow-list[data-steps="5"]{grid-template-columns:minmax(0,1fr)}.cvw-flow-subs button{min-height:48px}}

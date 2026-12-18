@@ -64,6 +64,10 @@
 .root.root :global(.cx-three) a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--control-height-bedside);font-size:16px;width:100%}
 .root.root :global(.cx-three) button svg,.root.root :global(.cx-three) a svg{width:20px;height:20px}
 .root.root ul:global(.cx-kpis)>li{display:contents}
+/* Drawn: every count tile in one row (the drawing's 1672px page fits six at minmax 210px); the app's narrower main area keeps one row with
+   150px minimum tiles, then wraps to two per row on a phone (W2 defect 18 Dec: app was 4+2). */
+.root.root ul:global(.cx-kpis){grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+@media(max-width:767px){.root.root ul:global(.cx-kpis){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .root.root :global(.cx-kpi) small[data-kind]{font-size:13px}
 .root.root ul:global(.cx-tiles){list-style:none}
 .root.root :global(.cx-tile):global(.warn)>span{background:var(--warning-bg);color:var(--warning)}
@@ -91,3 +95,17 @@
 .root.root :global(.cx-form) small{font-weight:400}
 .root.root :global(.cx-three)>[data-nurse-home-said]{grid-column:1/-1;font-size:13.5px;color:var(--muted)}
 .root.root :global(.cx-three)>[data-nurse-home-said]:empty{display:none}
+
+/* Work queue (18 Dec measure): the row action and the waiting time never break inside a word ("Tri/ag/e" at 1366 before). */
+.root.root :global(.cx-tb) td[data-action] :is(a,button){white-space:nowrap}
+.root.root [data-nurse-triage-list] td:nth-child(3){white-space:nowrap}
+/* Visual pass 19 Dec (drawing 3): list headers and row buttons keep their words on one line, as drawn
+   ("Admission", "Open plan", "No readings" broke mid-word on the Inpatients page at 1366). Phone cards (<768px) are unchanged. */
+@media (min-width:768px){
+ .pg :global(table.list-rows th){white-space:nowrap}
+ .pg :global(table.list-rows td a),.pg :global(table.list-rows td button){white-space:nowrap;flex:none}
+ .pg :global(table.list-rows td){overflow-wrap:normal;word-break:normal}
+}
+/* My work (drawing 3, 1366): six KPI tiles on one row (drawn tile ~178px wide, gap 12px); the queue's "Triage" button never breaks ("Tri/ag/e"). */
+.pg:global(.cx-homepage) :global(.cx-kpis){grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.pg:global(.cx-homepage) td :global(.button-primary),.pg:global(.cx-homepage) td :global(.button-secondary){white-space:nowrap}

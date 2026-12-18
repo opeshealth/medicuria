@@ -214,6 +214,7 @@ M28|actingdirector|SYNTHETIC M28 acting director (facility aggregates only)|anal
 M28|deputydirector|SYNTHETIC M28 deputy director (second signature)|analytics|m28:read_operations,m28:read_financial,m28:report_read,m28:report_approve
 PROGRAMMES|programmelead|SYNTHETIC programme lead|programmes|programmes:inbox:read,programmes:outbox:read,programmes:surveillance:read
 PROGRAMMES|communityagent|SYNTHETIC community health agent|programmes|programmes:surveillance:read,programmes:surveillance:signal
+PROGRAMMES|programmesclinician|SYNTHETIC programme clinician (drawing 19, owner 18 Dec: Doctor and Specialist doctor jobs)|programmes|programmes:surveillance:read,programmes:surveillance:signal,programmes:coverage:read,programmes:inbox:read
 M18|portalstaffphone|SYNTHETIC M18 staff member (phone app)|operations|m37:read,m37:acknowledge,m37:receipt
 M18|selfcheckin|SYNTHETIC M18 self check-in kiosk and public screens (no names)|clinical|
 M10|midwife|SYNTHETIC midwife|clinical|

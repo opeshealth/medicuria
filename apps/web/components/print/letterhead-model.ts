@@ -173,7 +173,7 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-ct svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--navy,#073656);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
  ".mc-lh-rule{height:3px;background:var(--navy,#073656);position:relative;margin-bottom:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  ".mc-lh-rule::after{content:\"\";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--navy,#073656)}",
- ".mc-lh-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 10px;color:var(--navy,#073656);border:1px solid var(--navy,#073656);border-left:6px solid var(--navy,#073656);padding:8px 14px}",
+ ".mc-lh-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 10px;color:var(--navy,#073656);border:1px solid var(--navy,#073656);padding:8px 14px}",
  ".mc-lh-title-text{margin:0;font-size:var(--lh-f0);line-height:1.28;letter-spacing:.02em;font-weight:700;color:var(--navy,#073656)}",
  ".mc-lh-title dl{display:block;margin:0;font-size:var(--lh-f4);color:var(--print-ink,#17202A)}.mc-lh-title dl div{display:flex;gap:8px;justify-content:flex-end}",
  ".mc-lh-title dt{color:var(--print-muted,#52606D)}.mc-lh-title dd{margin:0;font-weight:600;min-width:100px;text-align:right}",

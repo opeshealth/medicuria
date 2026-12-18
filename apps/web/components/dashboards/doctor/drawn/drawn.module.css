@@ -49,6 +49,8 @@
 .root.root .tileButton{background:var(--surface);border:1px solid var(--border);text-align:start;cursor:pointer;width:100%}
 .root.root .tileButton:hover{background:var(--surface);border-color:var(--navy)}
 .root.root .tileButton[aria-pressed="true"]{border:2px solid var(--navy);padding:11px}
+/* 19 Dec: the module .ico had no base, so tile icons showed bare (tasks, appointments). Drawn .ico: 55x53, radius 9, selected-bg, 30px navy icon. */
+.ico{width:55px;height:53px;border-radius:9px;background:var(--selected-bg);display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--navy);flex:none}
 .ico[data-tone="urg"]{background:var(--danger-bg);color:var(--danger)}
 :is(.ico,.sw,.ringPart)[data-tone="navy"]{background:var(--navy);stroke:var(--navy)}
 :is(.ico,.sw,.ringPart)[data-tone="blue"]{background:var(--chart-blue);stroke:var(--chart-blue)}
@@ -62,8 +64,9 @@
 .root.root :global(.tab){height:auto;min-height:44px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:7px;cursor:pointer;line-height:normal}
 .root.root :global(.tab)[aria-selected="true"],.root.root :global(.tab)[aria-current="page"],.root.root :global(.tab)[aria-pressed="true"]{background:var(--navy);border-color:var(--border-strong);color:var(--surface);font-weight:700}
 .root.root :global(.tab):hover:not([aria-selected="true"]){background-color:var(--surface-subtle)}
-.root.root .chips{gap:6px}
-.root.root .chips :global(.tab){min-height:32px;height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;color:var(--navy)}
+/* 19 Dec measured: chips keep 32px (HANDOVER 3.4) but take the drawing's .tab shape: radius 6, 0 16px, 14px medium, 8px apart. */
+.root.root .chips{gap:8px}
+.root.root .chips :global(.tab){min-height:32px;height:32px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;color:var(--text)}
 .root.root .chips :global(.tab)[aria-selected="true"],.root.root .chips :global(.tab)[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
 .root.root :global(.tabs) :global(.tab)[data-tone="amber"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
 .root.root :global(.tabs) :global(.tab)[data-tone="amber"] svg{color:var(--warning)}
@@ -248,3 +251,7 @@ form.card{padding:20px}
 /* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
 .keep{flex:none;white-space:nowrap}
 .fieldGap{gap:8px;margin:0 0 10px}
+
+/* 19 Dec measured (drawing 2 Help): the column is 735px of 1128; the how-to buttons stack 6px apart. */
+.helpCol{max-width:735px;min-width:0}
+.helpList{display:grid;gap:6px;margin-top:5px}

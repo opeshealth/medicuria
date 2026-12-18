@@ -56,7 +56,7 @@ export type WardDialogKey=keyof typeof WARD_DIALOGS;
 export function WardFormButton({k,l}:{k:WardDialogKey;l:L}){
  const [open,setOpen]=useState(false);const s:Spec=WARD_DIALOGS[k];const I=s.icon;
  return <>
-  <button type="button" className={s.primary?"b p":"b s"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>setOpen(true)}><I aria-hidden="true"/>{tr(l,s.button)}</button>
+  <button type="button" className={s.primary?"button-primary b":"button-secondary b"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>setOpen(true)}><I aria-hidden="true"/>{tr(l,s.button)}</button>
   {open&&<FormDialog title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} notConnected={tr(l,s.why)} onClose={()=>setOpen(false)}
    fields={s.fields.map(f=>({name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
  </>;
@@ -66,7 +66,7 @@ export function WardFormButton({k,l}:{k:WardDialogKey;l:L}){
 export function RetireRuleButton({l}:{l:L}){
  const [open,setOpen]=useState(false);
  return <>
-  <button type="button" className="b s" aria-haspopup="dialog" onClick={()=>setOpen(true)}><Archive aria-hidden="true"/>{tr(l,["Retire","Retirer"])}</button>
+  <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setOpen(true)}><Archive aria-hidden="true"/>{tr(l,["Retire","Retirer"])}</button>
   {open&&<ConfirmSheet title={tr(l,["Retire the rule","Retirer la règle"])} body={tr(l,["The rule stops applying to new tasks. Tasks already open keep it.","La règle ne s’applique plus aux nouvelles tâches. Les tâches ouvertes la gardent."])}
    ok={tr(l,["Retire","Retirer"])} close={tr(l,["Close","Fermer"])} onOk={()=>setOpen(false)} onClose={()=>setOpen(false)}
    off={tr(l,["Not connected: ward task rules are not yet stored in the facility settings service.","Non connecté : les règles de tâches ne sont pas encore enregistrées dans le service des paramètres."])}/>}
@@ -77,7 +77,7 @@ export function RetireRuleButton({l}:{l:L}){
 export function PrintListButton({l,title,cols}:{l:L;title:Bi;cols:Bi[]}){
  const [open,setOpen]=useState(false);
  return <>
-  <button type="button" className="b s" aria-haspopup="dialog" onClick={()=>setOpen(true)}><Printer aria-hidden="true"/>{tr(l,["Print list","Imprimer la liste"])}</button>
+  <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setOpen(true)}><Printer aria-hidden="true"/>{tr(l,["Print list","Imprimer la liste"])}</button>
   <DualPreview lang={l} onClose={()=>setOpen(false)} content={open?{title:tr(l,title),table:{columns:cols.map(c=>tr(l,c)),rows:[]},
    warning:tr(l,["Not connected: no service lists inpatient stays yet, so the list is empty.","Non connecté : aucun service ne liste encore les séjours ; la liste est vide."])}:null}/>
  </>;

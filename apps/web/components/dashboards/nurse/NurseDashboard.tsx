@@ -32,7 +32,7 @@ import styles from "./nurse.module.css";
 import {Bars,Cols,Ring,type ChartRow} from "./NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListTools,headAction,listClass,matches} from "../../nursing/NurseKit";
 import {Dw3Page} from "../../nursing/Dw3Page";
-import {HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
+import {HomeRetry} from "../../app-shell/RoleDashboard";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {WardRoundsPanel} from "../../beds/WardRoundsPanel";
@@ -707,7 +707,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      ?<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={worseWords} href={screenRoute(top.screen)} actionLabel={h.seeReadings}/></CriticalAlerts>
      :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{(top.more?t.more:"")+top.count+" "+lower(t["u_"+top.key])}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
     :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
-   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
+   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?null
    :<p className="cx-note ok" role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
   </section>
  );

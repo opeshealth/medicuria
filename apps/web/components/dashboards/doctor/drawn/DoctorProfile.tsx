@@ -93,6 +93,9 @@ export function DoctorProfile(){
  const [state,setState]=useState<Result<Mine>|null>(null);
  const [tick,setTick]=useState(0);
  const [tab,setTab]=useState<Tab>("overview");
+ /* 19 Dec: deep links (?tab=schedule, ?tab=card …) open that tab, as the menu and the brief expect. */
+ useEffect(()=>{const q=new URLSearchParams(window.location.search).get("tab");const all:readonly Tab[]=["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","contact","preferences","security"];
+  const k=(q==="id-card"?"card":q) as Tab|null;if(k&&all.includes(k))setTab(k);},[]);
  const [editing,setEditing]=useState(false);
  const [asking,setAsking]=useState(false);
  const [notice,setNotice]=useState("");

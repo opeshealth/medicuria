@@ -252,6 +252,7 @@ export const DEMO_SIGN_IN_ROLES=Object.freeze([...PICKER_ROLES,...JOB_ROLES.filt
  * configuration personas hold both halves of a maker-checker pair and are kept only for the browser test lanes.
  */
 export const NO_SIGN_IN=Object.freeze({
+ programmesclinician:"grant-only persona folded into the Doctor and Specialist doctor job accounts (owner 18 Dec: doctors get health programmes)",
  labtechbench:"refusal test account (no facility access)",
  pharmacistdenied:"refusal test account (no clinical facility access)",
  portalpatient:"mobile patient portal account (signs in from the patient app)",

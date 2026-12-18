@@ -8,10 +8,10 @@
  * account, cash and bank, supplier debts, staff figures and budgets have no service: they are drawn in full, "Not connected", actions disabled
  * (see docs/drawings/contracts-needed/12-director.yaml). Links to other modules open the drawn page when one exists.
  */
-import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,type LucideIcon} from "lucide-react";
+import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useState,type ReactNode} from "react";
 import {CriticalAlert,StateMessage} from "../../dashboards/kit";
-import {Alerts,Banner,Bars,Btn,Card,Crumb,Chips,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
+import {Alerts,Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
@@ -28,6 +28,7 @@ import {PeriodPicker,chosenRange,type PeriodChoice} from "../../statistics/Perio
 import {monthOf} from "../../statistics/periods";
 import {useAreaData,type AreaData} from "../../statistics/useAreaData";
 import {Busy,StatProvider,isOff,useStat} from "../../statistics/ui";
+import dirCss from "./director.module.css";
 
 export type View="home"|"approvals"|"money"|"activity"|"departments"|"staff"|"supplies"|"quality"|"followup"|"announce"|"delegation"|"reports"|"settings"|"account"|"notices"|"help";
 type Role="director"|"acting"|"deputy";
@@ -111,8 +112,11 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
 
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  const links=(v:View)=>(LINKS[v]??[]).filter(l=>allowedModule(l.module));
- const linksCard=(v:View)=>{const ls=links(v);return <Card title={tr("Where this is done today","Où cela se fait aujourd’hui")} id={"dr-links-"+v}>{ls.length===0?<Empty>{tr("No screen of this kind is open to your job.","Aucun écran de ce type n’est ouvert à votre poste.")}</Empty>
-  :<Table cols={[tr("Screen","Écran"),""]} rows={ls.map(l=>({key:l.href,cells:[<b key="n">{l.label[L==="fr"?1:0]}</b>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={l.href}/>]}))}/>}</Card>;};
+ /* Not drawn as a card: the screens that hold this work today are named in the drawing's own footnote style, one line under the page. */
+ const linksCard=(v:View)=>{const ls=links(v);return ls.length===0?null:<p className="fnote" id={"dr-links-"+v}>{tr("Done today on: ","Se fait aujourd’hui sur : ")}
+  {ls.map((l,i)=><span key={l.href}>{i>0?" · ":""}<a href={l.href}>{l.label[L==="fr"?1:0]}</a></span>)}</p>;};
+ /* Count chips of a list with no service: the drawn chip without a count (a dash in a pill reads as broken; a zero would be a false figure). */
+ const ncChips=(label:string,items:{id:string;label:string}[])=><div className="cx-chips" role="group" aria-label={label}>{items.map(c=><button key={c.id} type="button" aria-pressed={chip===c.id} onClick={()=>setChip(c.id)}>{c.label}</button>)}</div>;
 
  const areaState=(d:AreaData,a:StatArea)=>{
   const s=d.states.find(x=>x.area===a);
@@ -204,8 +208,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   <div className="home2"><div><Card title={tr("Request","Demande")} id="ap-req"><NotConnected why={noApprovals}/></Card></div><div><Card title={tr("History","Historique")} id="ap-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card><Card title={tr("Attachments","Pièces jointes")} id="ap-a"><Empty>{tr("No file.","Aucun fichier.")}</Empty></Card></div></div></>
   :<>
   <Head icon={Signature} title={PAGE.approvals[L]} sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur. Personne n’approuve sa propre demande.")}/>
-  <div className="cx-card"><Chips label={PAGE.approvals[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"wait",label:tr("Waiting","En attente"),n:"—"},{id:"ok",label:tr("Approved","Approuvé"),n:"—"}]}/>
-   <div className="cx-bar fil"><label className="cx-search"><Eye aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><label className="fsel">{tr("Sort","Trier")}<select disabled><option>{tr("As listed","Ordre initial")}</option><option>{tr("By name","Par nom")}</option></select></label><span className="cx-count">0 / 0</span></div>
+  <div className="cx-card">{ncChips(PAGE.approvals[L],[{id:"all",label:tr("All","Tous")},{id:"wait",label:tr("Waiting","En attente")},{id:"ok",label:tr("Approved","Approuvé")}])}
+   <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><label className="fsel">{tr("Sort","Trier")}<select disabled><option>{tr("As listed","Ordre initial")}</option><option>{tr("By name","Par nom")}</option></select></label><span className="cx-count">0 / 0</span></div>
    <NcTable cols={approvalCols} why={noApprovals}/></div>
   <ListTools><Btn icon={Download} label={tr("Export","Exporter")} why={noApprovals}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={noApprovals}/></ListTools>
   {linksCard("approvals")}</>;
@@ -299,8 +303,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const followWhy=tr("Actions given by the director have no service yet.","Les actions confiées par le directeur n’ont pas encore de service.");
  const followup=<>
   <Head icon={ListChecks} title={PAGE.followup[L]} sub={tr("What you asked people to do.","Ce que vous avez demandé.")}><Btn primary icon={Plus} label={tr("New action","Nouvelle action")} onClick={form_("action")}/></Head>
-  <div className="cx-card"><Chips label={PAGE.followup[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"open",label:tr("Open","Ouvert"),n:"—"},{id:"late",label:tr("Late","En retard"),n:"—"}]}/>
-   <div className="cx-bar fil"><label className="cx-search"><Eye aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><span className="cx-count">0 / 0</span></div>
+  <div className="cx-card">{ncChips(PAGE.followup[L],[{id:"all",label:tr("All","Tous")},{id:"open",label:tr("Open","Ouvert")},{id:"late",label:tr("Late","En retard")}])}
+   <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><span className="cx-count">0 / 0</span></div>
    <NcTable cols={[tr("Action","Action"),tr("Owner","Responsable"),tr("Due","Échéance"),""]} why={followWhy}/></div>
   <ListTools><Btn icon={Check} label={tr("Mark done","Marquer fait")} onClick={form_("markDone")}/><Btn icon={Download} label={tr("Export","Exporter")} why={followWhy}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={followWhy}/></ListTools></>;
  const announce=<>
@@ -318,7 +322,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   <Card title={tr("History (added to, never edited)","Historique (ajouts seulement)")} id="ac-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card></>
   :<>
   <Head icon={Banknote} title={PAGE.account[L]} sub={tr("Money advanced to or by the director, with proof. Added to, never edited.","Avances et apports, avec justificatifs. Ajouts seulement.")}><Btn primary icon={Plus} label={tr("Record an entry","Saisir une écriture")} onClick={form_("entry")}/></Head>
-  <div className="cx-card"><Chips label={PAGE.account[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:"—"},{id:"wait",label:tr("Waiting for a second person","En attente d’une seconde personne"),n:"—"}]}/>
+  <div className="cx-card">{ncChips(PAGE.account[L],[{id:"all",label:tr("All","Tous")},{id:"wait",label:tr("Waiting for a second person","En attente d’une seconde personne")}])}
    <NcTable cols={[tr("Date","Date"),tr("Kind","Type"),inCurrency(tr("Amount ({currency})","Montant ({currency})")),tr("State","État"),""]} why={accountWhy}/></div>
   <ListTools><Btn icon={Check} label={tr("Confirm","Confirmer")} onClick={form_("confirm")}/><Btn icon={Download} label={tr("Export","Exporter")} why={accountWhy}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={accountWhy}/></ListTools></>;
 
@@ -359,12 +363,12 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const ctx={L,doc};
  return <>
   <Dw n="12" home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang:L}}>
-   <DwCtx.Provider value={ctx}>
+   <DwCtx.Provider value={ctx}><div className={dirCss.page}>
     {askedRole&&<p className="note">{TITLE[role][L==="fr"?1:0]}</p>}
     {allowed?body[view]:<Head icon={ShieldAlert} title={tr("Not allowed","Non autorisé")} sub={tr("Your job cannot open this page.","Votre poste ne permet pas d’ouvrir cette page.")}><Btn primary icon={ArrowLeft} label={tr("Back to work","Revenir")} onClick={()=>go("home")}/></Head>}
     {form&&<FormDrawer spec={form} onClose={()=>setForm(null)}/>}
     {dlg&&<Drawer title={dlg.title} onClose={()=>setDlg(null)}>{dlg.body}</Drawer>}
-   </DwCtx.Provider>
+   </div></DwCtx.Provider>
   </Dw>
   {sheet.sheet(docTitle,docNode)}</>;
 }

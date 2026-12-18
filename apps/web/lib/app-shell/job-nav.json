@@ -215,6 +215,14 @@
       "M15-S05",
       "M15-S06"
      ]
+    },
+    {
+     "en": "My notifications",
+     "fr": "Mes notifications",
+     "ids": [
+      "M37-S01",
+      "M37-S02"
+     ]
     }
    ]
   },
@@ -472,6 +480,134 @@
       "M15-S05",
       "M15-S06"
      ]
+    },
+    {
+     "en": "Malaria care",
+     "fr": "Prise en charge du paludisme",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/dashboard",
+       "en": "Malaria overview",
+       "fr": "Vue d’ensemble du paludisme"
+      },
+      {
+       "href": "/workforce/programmes/malaria/screening",
+       "en": "Fever screening",
+       "fr": "Dépistage de la fièvre"
+      },
+      {
+       "href": "/workforce/programmes/malaria/cases",
+       "en": "Case register",
+       "fr": "Registre des cas"
+      },
+      {
+       "href": "/workforce/programmes/malaria/outcomes",
+       "en": "Outcome and follow-up",
+       "fr": "Issue et suivi"
+      }
+     ]
+    },
+    {
+     "en": "Prevention and vaccination",
+     "fr": "Prévention et vaccination",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/vaccination",
+       "en": "Malaria vaccine services",
+       "fr": "Vaccination antipaludique"
+      },
+      {
+       "href": "/workforce/programmes/malaria/maternal",
+       "en": "Malaria in pregnancy",
+       "fr": "Paludisme pendant la grossesse"
+      },
+      {
+       "href": "/workforce/programmes/malaria/campaigns",
+       "en": "Intervention delivery",
+       "fr": "Distribution d’interventions"
+      }
+     ]
+    },
+    {
+     "en": "Commodities and reports",
+     "fr": "Produits et rapports",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/stock",
+       "en": "Commodity status",
+       "fr": "État des produits"
+      },
+      {
+       "href": "/workforce/programmes/malaria/report",
+       "en": "Facility malaria report",
+       "fr": "Rapport de paludisme de l’établissement"
+      }
+     ]
+    },
+    {
+     "en": "Staff roster",
+     "fr": "Planning du personnel",
+     "ids": [
+      "M24-S03"
+     ]
+    },
+    {
+     "en": "Attendance and leave",
+     "fr": "Présences et congés",
+     "ids": [
+      "M24-S04"
+     ]
+    },
+    {
+     "en": "Staff directory",
+     "fr": "Annuaire du personnel",
+     "ids": [
+      "M24-S01"
+     ]
+    },
+    {
+     "en": "Dashboard",
+     "fr": "Tableau de bord",
+     "ids": [
+      "M28-S21"
+     ]
+    },
+    {
+     "en": "Reporting areas",
+     "fr": "Domaines de rapport",
+     "ids": [
+      "M28-S22"
+     ]
+    },
+    {
+     "en": "Data requiring attention",
+     "fr": "Données à vérifier",
+     "ids": [
+      "M28-S23"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "ids": [
+      "M28-S24",
+      "M28-S25",
+      "M28-S27"
+     ]
+    },
+    {
+     "en": "Indicators and exports",
+     "fr": "Indicateurs et exports",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
+     ]
     }
    ]
   },
@@ -656,6 +792,134 @@
       "M15-S04",
       "M15-S05",
       "M15-S06"
+     ]
+    },
+    {
+     "en": "Malaria care",
+     "fr": "Prise en charge du paludisme",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/dashboard",
+       "en": "Malaria overview",
+       "fr": "Vue d’ensemble du paludisme"
+      },
+      {
+       "href": "/workforce/programmes/malaria/screening",
+       "en": "Fever screening",
+       "fr": "Dépistage de la fièvre"
+      },
+      {
+       "href": "/workforce/programmes/malaria/cases",
+       "en": "Case register",
+       "fr": "Registre des cas"
+      },
+      {
+       "href": "/workforce/programmes/malaria/outcomes",
+       "en": "Outcome and follow-up",
+       "fr": "Issue et suivi"
+      }
+     ]
+    },
+    {
+     "en": "Prevention and vaccination",
+     "fr": "Prévention et vaccination",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/vaccination",
+       "en": "Malaria vaccine services",
+       "fr": "Vaccination antipaludique"
+      },
+      {
+       "href": "/workforce/programmes/malaria/maternal",
+       "en": "Malaria in pregnancy",
+       "fr": "Paludisme pendant la grossesse"
+      },
+      {
+       "href": "/workforce/programmes/malaria/campaigns",
+       "en": "Intervention delivery",
+       "fr": "Distribution d’interventions"
+      }
+     ]
+    },
+    {
+     "en": "Commodities and reports",
+     "fr": "Produits et rapports",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/stock",
+       "en": "Commodity status",
+       "fr": "État des produits"
+      },
+      {
+       "href": "/workforce/programmes/malaria/report",
+       "en": "Facility malaria report",
+       "fr": "Rapport de paludisme de l’établissement"
+      }
+     ]
+    },
+    {
+     "en": "Staff roster",
+     "fr": "Planning du personnel",
+     "ids": [
+      "M24-S03"
+     ]
+    },
+    {
+     "en": "Attendance and leave",
+     "fr": "Présences et congés",
+     "ids": [
+      "M24-S04"
+     ]
+    },
+    {
+     "en": "Staff directory",
+     "fr": "Annuaire du personnel",
+     "ids": [
+      "M24-S01"
+     ]
+    },
+    {
+     "en": "Dashboard",
+     "fr": "Tableau de bord",
+     "ids": [
+      "M28-S21"
+     ]
+    },
+    {
+     "en": "Reporting areas",
+     "fr": "Domaines de rapport",
+     "ids": [
+      "M28-S22"
+     ]
+    },
+    {
+     "en": "Data requiring attention",
+     "fr": "Données à vérifier",
+     "ids": [
+      "M28-S23"
+     ]
+    },
+    {
+     "en": "Reports",
+     "fr": "Rapports",
+     "ids": [
+      "M28-S24",
+      "M28-S25",
+      "M28-S27"
+     ]
+    },
+    {
+     "en": "Indicators and exports",
+     "fr": "Indicateurs et exports",
+     "ids": [
+      "M28-S01",
+      "M28-S02",
+      "M28-S03",
+      "M28-S04",
+      "M28-S05"
      ]
     },
     {
@@ -1462,6 +1726,14 @@
      "fr": "Liste des régimes",
      "ids": [
       "M26-S01"
+     ]
+    },
+    {
+     "en": "My notifications",
+     "fr": "Mes notifications",
+     "ids": [
+      "M37-S01",
+      "M37-S02"
      ]
     }
    ]
@@ -3542,6 +3814,72 @@
       "M31-S05",
       "M31-S06"
      ]
+    },
+    {
+     "en": "Malaria care",
+     "fr": "Prise en charge du paludisme",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/dashboard",
+       "en": "Malaria overview",
+       "fr": "Vue d’ensemble du paludisme"
+      },
+      {
+       "href": "/workforce/programmes/malaria/screening",
+       "en": "Fever screening",
+       "fr": "Dépistage de la fièvre"
+      },
+      {
+       "href": "/workforce/programmes/malaria/cases",
+       "en": "Case register",
+       "fr": "Registre des cas"
+      },
+      {
+       "href": "/workforce/programmes/malaria/outcomes",
+       "en": "Outcome and follow-up",
+       "fr": "Issue et suivi"
+      }
+     ]
+    },
+    {
+     "en": "Prevention and vaccination",
+     "fr": "Prévention et vaccination",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/vaccination",
+       "en": "Malaria vaccine services",
+       "fr": "Vaccination antipaludique"
+      },
+      {
+       "href": "/workforce/programmes/malaria/maternal",
+       "en": "Malaria in pregnancy",
+       "fr": "Paludisme pendant la grossesse"
+      },
+      {
+       "href": "/workforce/programmes/malaria/campaigns",
+       "en": "Intervention delivery",
+       "fr": "Distribution d’interventions"
+      }
+     ]
+    },
+    {
+     "en": "Commodities and reports",
+     "fr": "Produits et rapports",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/stock",
+       "en": "Commodity status",
+       "fr": "État des produits"
+      },
+      {
+       "href": "/workforce/programmes/malaria/report",
+       "en": "Facility malaria report",
+       "fr": "Rapport de paludisme de l’établissement"
+      }
+     ]
     }
    ]
   },
@@ -3646,6 +3984,72 @@
       "M31-S04",
       "M31-S05",
       "M31-S06"
+     ]
+    },
+    {
+     "en": "Malaria care",
+     "fr": "Prise en charge du paludisme",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/dashboard",
+       "en": "Malaria overview",
+       "fr": "Vue d’ensemble du paludisme"
+      },
+      {
+       "href": "/workforce/programmes/malaria/screening",
+       "en": "Fever screening",
+       "fr": "Dépistage de la fièvre"
+      },
+      {
+       "href": "/workforce/programmes/malaria/cases",
+       "en": "Case register",
+       "fr": "Registre des cas"
+      },
+      {
+       "href": "/workforce/programmes/malaria/outcomes",
+       "en": "Outcome and follow-up",
+       "fr": "Issue et suivi"
+      }
+     ]
+    },
+    {
+     "en": "Prevention and vaccination",
+     "fr": "Prévention et vaccination",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/vaccination",
+       "en": "Malaria vaccine services",
+       "fr": "Vaccination antipaludique"
+      },
+      {
+       "href": "/workforce/programmes/malaria/maternal",
+       "en": "Malaria in pregnancy",
+       "fr": "Paludisme pendant la grossesse"
+      },
+      {
+       "href": "/workforce/programmes/malaria/campaigns",
+       "en": "Intervention delivery",
+       "fr": "Distribution d’interventions"
+      }
+     ]
+    },
+    {
+     "en": "Commodities and reports",
+     "fr": "Produits et rapports",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/programmes/malaria/stock",
+       "en": "Commodity status",
+       "fr": "État des produits"
+      },
+      {
+       "href": "/workforce/programmes/malaria/report",
+       "en": "Facility malaria report",
+       "fr": "Rapport de paludisme de l’établissement"
+      }
      ]
     },
     {
@@ -4212,6 +4616,14 @@
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
+     ]
+    },
+    {
+     "en": "My notifications",
+     "fr": "Mes notifications",
+     "ids": [
+      "M37-S01",
+      "M37-S02"
      ]
     }
    ]

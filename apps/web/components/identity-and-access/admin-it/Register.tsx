@@ -104,7 +104,6 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
   <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
-  {phase!=="ready"&&phase!=="none"?<PhaseMessage phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>:
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>
@@ -126,8 +125,9 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
        {first&&<Btn primary label={actLabel(first,lang)} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
-    :<Empty text={ready?t.nothing:phase==="none"?t.notConnectedList:t.loading}/>}
-  </div>}
+    :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>
+    :<Empty text={ready?t.nothing:t.notConnectedList}/>}
+  </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
    <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:name,table:table(),landscape:head.length>5})}/>

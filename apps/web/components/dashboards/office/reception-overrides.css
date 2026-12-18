@@ -365,3 +365,18 @@
 /* the drawing's #cx-preview button rule (id weight) would paint the chosen view of the preview white */
 .dw-4 #cx-preview .mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
 
+
+/* Visual pass 18 Dec (measured, drawing 4 at 1366 vs app):
+   - count tiles: drawn five in one row (each 1/5 of the page); the app's main area is narrower, so a 160px minimum keeps the five in one row;
+     their labels are plain text as drawn, not underlined links;
+   - home card titles: drawn 24px / 700 in the text colour (app was 17px);
+   - home charts: drawn three across (452px each) with "Arrivals, 7 days" on the next row; two across under 1100px, one on a phone. */
+.dw-4 .cx-kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+@media(max-width:767px){.dw-4 .cx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dw-4 a.cx-kpi{text-decoration:none;color:var(--text)}
+.dw-4 a.cx-kpi:hover{border-color:var(--navy)}
+.dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row>h2,
+.dw-4 .cx-home[data-reception-home]:not([data-reception-view]) [data-reception-charts] .cx-card>h2{font-size:24px;font-weight:700;color:var(--text);line-height:normal}
+.dw-4 [data-reception-charts]{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1100px){.dw-4 [data-reception-charts]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.dw-4 [data-reception-charts]{grid-template-columns:minmax(0,1fr)}}

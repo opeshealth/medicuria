@@ -45,7 +45,7 @@ type Source={id:string;billing?:string;insurance?:string;query?:Record<string,st
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
 const INS=(id:string,insurance:string):Source=>({id,insurance});
 const SOURCES:Record<Job,Source[]>={
- cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("shifts","shifts"),
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
   B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:100}),
   B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100})],
@@ -151,7 +151,7 @@ export const TEXT={
   alerts:"Alerts",shiftClosed:"Your shift is closed",shiftClosedSub:"Open it before taking cash",toCheck:"{n} payments to check",toCheckOne:"1 payment to check",toCheckSub:"Mobile money, card or bank",
   requestsWaiting:"{n} requests waiting",requestWaiting:"1 request waiting",withSupervisor:"With the supervisor",
   latestReceipts:"Latest receipts",receipt:"Receipt",how:"How",amount:"Amount",state:"State",
-  byCategory:"To collect, by category",stillOwed:"Money still owed",noCategory:"Not available yet: the list of unpaid bills does not say which service each bill is for. To be built.",
+  byCategory:"To collect, by category",stillOwed:"Money still owed",noCategory:"The unpaid bills do not say which service they are for.",
   chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",withInsurers:"With insurers",waitingAnswer:"waiting for answer",
   deniedClaims:"Denied claims",reviseAppeal:"revise or appeal",claimsAction:"Claims needing action",claim:"Claim",toDo:"To do today",postCharges:"Post charges",nWaiting:"{n} waiting",
   issueInvoices:"Issue invoices",nDrafts:"{n} drafts",disputes:"Disputes",nOpen:"{n} open",permissions:"Permissions",claimsByState:"Claims by state",balanceOwed:"Balance owed",
@@ -175,7 +175,7 @@ export const TEXT={
   alerts:"Alertes",shiftClosed:"Votre session est fermée",shiftClosedSub:"Ouvrez-la avant d’encaisser",toCheck:"{n} paiements à vérifier",toCheckOne:"1 paiement à vérifier",toCheckSub:"Mobile money, carte ou banque",
   requestsWaiting:"{n} demandes en attente",requestWaiting:"1 demande en attente",withSupervisor:"Chez le superviseur",
   latestReceipts:"Derniers reçus",receipt:"Reçu",how:"Mode",amount:"Montant",state:"État",
-  byCategory:"À encaisser, par catégorie",stillOwed:"Montants encore dus",noCategory:"Pas encore disponible : la liste des factures impayées n’indique pas le service de chaque facture. À construire.",
+  byCategory:"À encaisser, par catégorie",stillOwed:"Montants encore dus",noCategory:"Les factures impayées n’indiquent pas le service concerné.",
   chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"à valider par une autre personne",withInsurers:"Chez les assureurs",waitingAnswer:"en attente de réponse",
   deniedClaims:"Demandes refusées",reviseAppeal:"à corriger ou contester",claimsAction:"Demandes à traiter",claim:"Demande",toDo:"À faire aujourd’hui",postCharges:"Valider les actes",nWaiting:"{n} en attente",
   issueInvoices:"Émettre les factures",nDrafts:"{n} brouillons",disputes:"Contestations",nOpen:"{n} ouvertes",permissions:"Accords préalables",claimsByState:"Demandes par état",balanceOwed:"Soldes dus",

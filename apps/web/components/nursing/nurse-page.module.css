@@ -72,3 +72,6 @@
 table.list tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
 table.list tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
 table.list tr[data-urgent] td:last-child{border-right:1px solid var(--danger)}
+/* Visual pass 19 Dec (Tasks, 1366): the tiles split into icon and figure cells across a 2x2 grid; drawn: four tiles in one row, icon beside the label. */
+.kpiList.kpiList{list-style:none;padding:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.kpiList>.kpi.kpi{display:flex;grid-column:auto}

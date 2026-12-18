@@ -134,8 +134,8 @@
 .swatch[data-acuity="routine"]{background:var(--chart-blue)}
 .swatch[data-acuity="unset"]{background:var(--chart-green)}
 
-/* Drawn "Latest activity": 12px above, the chart card's frame, the platform list with the drawn header icons. Drawn 500px high. */
-.activity{margin-top:12px;min-height:500px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
+/* Drawn "Latest activity": 12px above, the chart card's frame, the platform list with the drawn header icons. Hugs its content (W1: the drawn 500px only holds sample rows). */
+.activity{margin-top:12px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
 .activity .cardHead{margin-bottom:10px}
 .activityTable{overflow-x:auto}
 .activityTable table{margin-block:0}
@@ -214,3 +214,8 @@
 .drawnList{min-width:0;margin:0 0 12px}
 .rowActions :global(.sm){min-height:var(--control-height-row)}
 @media(max-width:767px){.rowActions :global(.sm){min-height:var(--control-height-touch)}}
+
+/* Drawn "All workflows": navy, fixed bottom right (drawing 127x32 at 1672, 13.5px/700), raised to the 44px control minimum (AGENTS §6). Flat. */
+.allFlows{position:fixed;right:12px;bottom:12px;z-index:20;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:var(--navy);color:var(--surface);font-size:13.5px;font-weight:700;text-decoration:none}
+.allFlows:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (max-width:767px){.allFlows{bottom:76px;min-height:48px}}

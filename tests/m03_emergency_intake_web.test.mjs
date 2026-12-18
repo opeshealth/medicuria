@@ -114,7 +114,7 @@ test("the route file is POST-only and the M03-S02 screen is a bedside intake wit
  assert.ok(!/disabled aria-disabled|ei-disp|openEncounter|ei-blocked/.test(ui),"no dead encounter or disposition controls");
  assert.equal((ui.match(/className=\{styles\.primary\}/g)||[]).length,1,"exactly one primary button");
  assert.ok(ui.includes("ARRIVAL=[\"WALK_IN\",\"APPOINTMENT\",\"REFERRAL\",\"TRANSFER\"]"));
- assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|AMBULANCE|localStorage/i.test(ui),"no acuity, scope, invented fields or storage");
+ assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|localStorage/i.test(ui)&&!/value="AMBULANCE"|arrivalMode:"AMBULANCE"/.test(ui),"no acuity, scope, invented fields or storage; drawn Ambulance stays switched off");
  const css=read("apps/web/components/triage/EmergencyIntakeWorkbench.module.css");
  assert.ok(css.includes("min-height:var(--control-height-touch)")&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
 });

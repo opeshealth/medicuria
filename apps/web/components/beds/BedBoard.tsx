@@ -399,7 +399,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  /** Opens the patient's work on another screen: the patient and the stay travel in memory, the address carries the screen only. */
  const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>
-  <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className="b s">{label}</PatientTaskLink>;
+  <PatientTaskLink key={target} screen={target} patient={patientId} encounter={encounterId} className="button-secondary b">{label}</PatientTaskLink>;
 
  // The chosen bed's detail opens in the detail panel over the board (full screen on a phone), never below the bed list.
  const [bedSheet,setBedSheet]=useState(false);
@@ -429,17 +429,17 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     lang={lang}
    />
    <nav className="cx-row" aria-label={t.openFor}>
-    <Link className="b p" href={"/workforce/wards/views/record?patient="+encodeURIComponent(bed.patientId)+"&bed="+encodeURIComponent(bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
+    <Link className="button-primary b" href={"/workforce/wards/views/record?patient="+encodeURIComponent(bed.patientId)+"&bed="+encodeURIComponent(bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
     {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
     {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
     {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
-    <CareChartLink patient={bed.patientId} encounter={bed.encounterId} lang={lang} className="b s"/>
+    <CareChartLink patient={bed.patientId} encounter={bed.encounterId} lang={lang} className="button-secondary b"/>
     {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
-    {bed.encounterId&&<button type="button" className="b s" onClick={()=>{
+    {bed.encounterId&&<button type="button" className="button-secondary b" onClick={()=>{
      setF(s=>({...s,patient:bed.patientId!,encounter:bed.encounterId!}));
      setNotice(t.transferReady);setBedSheet(false);
     }}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button>}
-    {screen==="M04-S04"&&bed.assignmentId&&<button type="button" className="b s" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>}
+    {screen==="M04-S04"&&bed.assignmentId&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/>{t.releaseBed}</button>}
    </nav>
    {bed.clearance&&<div className={"cx-note "+(bed.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={bed.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
@@ -448,7 +448,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <span>({t.wipShort}: {money(bed.clearance.unbilledWipMinor,bed.clearance.currency,lang,currencyName)})</span>
      <span>· {bed.clearance.cleared?t.cleared:t.balanceDue}</span>
     </div>
-    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className="b s">
+    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className="button-secondary b">
      <Wallet size={14} aria-hidden="true"/>{t.openFolio}
     </Link>
    </div>}
@@ -457,7 +457,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   {bed&&chosenBedMeta&&<section className="cx-card" data-bed-prep="">
    <div className="cx-row between">
     <b className="cx-title">{t.bedPrep} · {bed.bed}</b>
-    {chosenBedMeta.evs!=="CLEAN"&&!bed.assignmentId&&<button type="button" className="b s" onClick={()=>void setMeta(bed,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button>}
+    {chosenBedMeta.evs!=="CLEAN"&&!bed.assignmentId&&<button type="button" className="button-secondary b" onClick={()=>void setMeta(bed,{evs:"CLEAN"})}><Check aria-hidden="true"/>{t.markClean}</button>}
    </div>
    <div className={"cx-fields "+bb.bedsideFields}>
     <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
@@ -633,7 +633,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     {clearanceBlocked&&<div className={"cx-note urg "+bb.clearanceAlert} role="alert">
      <strong>{t.clearanceBlocked}</strong>
      <div className="cx-row">
-      {bed?.patientId&&<Link className="b s" href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
+      {bed?.patientId&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
       <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{const intent=["override",clearanceBlocked.route,JSON.stringify(clearanceBlocked.body)].join("|");void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:commandFor(intent),forceEmergencyOverride:true},intent);}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
      </div>
     </div>}
