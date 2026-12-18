@@ -1,0 +1,48 @@
+/* Staff identity card, drawn in 2-doctor.html doctorPage(): waves(), chip, seal, face(), slot, micro, front, back (lines 1137-1161).
+   340 x 540 face, radius 20, gold inner rule 6px in, guilloche waves and two rosettes behind, curved two-tone header band,
+   photo frame overlapping the band, chip left and seal right, name, department, pill role band, three chips, barcode, microtext.
+   Colours are the card tokens in globals.css (--card-teal #0F8B9D, --card-deep #104766, --card-gold #B8923B, --card-tint, --card-chip). */
+.cards{display:flex;gap:30px;justify-content:center;flex-wrap:wrap;padding:8px 0}
+.face{position:relative;flex:none;width:340px;height:540px;border:1px solid var(--control-border);border-radius:20px;overflow:hidden;background:var(--paper);color:var(--text);font-family:var(--font-ui)}
+.waves{position:absolute;inset:0;width:100%;height:100%}
+.rule{position:absolute;inset:6px;border:1px solid var(--card-gold);border-radius:15px;pointer-events:none;z-index:2}
+.inner{position:relative;height:100%}
+.slot{position:absolute;left:142px;top:9px;width:56px;height:11px;border-radius:6px;background:var(--surface-subtle);border:1px solid var(--control-border);z-index:3}
+.head{position:relative;height:146px;color:#fff;text-align:center;padding-top:30px}
+.headBg{position:absolute;inset:0;width:100%;height:100%}
+.headText{position:relative;padding:0 24px}
+.headText svg{width:22px;height:22px;display:block;margin:0 auto}
+.headText b{display:block;font-size:17px;letter-spacing:.5px;line-height:1.3;overflow-wrap:anywhere}
+.headText span{display:block;font-size:11px;opacity:.9}
+.photo{position:relative;margin:-24px auto 8px;width:136px;height:150px;border:4px solid #fff;outline:2px solid var(--card-teal);border-radius:22px;background:var(--card-tint);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--control-border)}
+.photo svg{width:84px;height:84px}
+.photo small{font-size:10px;color:var(--muted)}
+.seal{position:absolute;right:22px;top:184px;width:70px;height:70px;object-fit:contain}
+.chip{position:absolute;left:28px;top:194px}
+.name{text-align:center;padding:0 16px}
+.name b{display:block;font-size:22px;line-height:1.25;color:var(--navy);overflow-wrap:anywhere}
+.name span{font-size:13px;color:var(--navy);font-weight:600}
+.role{background:var(--card-teal);color:#fff;text-align:center;margin:10px 70px 12px;border-radius:30px;padding:5px;font-weight:700;letter-spacing:4px;font-size:15px;text-transform:uppercase;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font-size:10px;color:var(--muted);padding:0 12px;margin:0}
+.facts>div{background:var(--card-chip);border-radius:8px;margin:0 3px;padding:4px 0}
+.facts dt{margin:0}
+.facts dd{margin:0;font-size:13px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.bars{text-align:center;margin-top:10px}
+.micro{position:absolute;bottom:3px;left:0;right:0;font-size:5px;letter-spacing:1px;white-space:nowrap;overflow:hidden;color:var(--muted)}
+/* back */
+.backBar{height:44px;margin-top:34px;background:var(--navy)}
+.backBody{position:relative;padding:16px 22px;font-size:12px;line-height:1.6}
+.qrRow{display:flex;gap:14px;align-items:center}
+.qrRow img{width:84px;height:84px;image-rendering:pixelated;background:#fff}
+.muted{color:var(--muted)}
+.backFacts{display:grid;grid-template-columns:130px 1fr;margin:14px 0 0;background:rgba(255,255,255,.82);border-radius:8px;padding:4px 6px}
+.backFacts dt{color:var(--muted)}
+.backFacts dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.sig{border-bottom:1px solid var(--navy);height:34px;margin-top:18px}
+.sig2{border-bottom:1px solid var(--navy);height:30px}
+.belongs{margin:12px 0 0;font-size:11px}
+.foot{position:absolute;bottom:0;left:0;right:0;background:var(--card-teal);color:#fff;text-align:center;font-size:11px;padding:8px;z-index:3}
+/* Phones: the drawn face is fixed-size artwork; scale the whole card so it fits 375px with no sideways scroll. */
+@media (max-width:440px){.face{zoom:.82}.cards{gap:16px}}
+@media (max-width:340px){.face{zoom:.7}}
+@media print{.cards{gap:12px}.face{break-inside:avoid;zoom:1}}

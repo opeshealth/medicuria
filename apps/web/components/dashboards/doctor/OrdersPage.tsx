@@ -15,7 +15,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
-import {BarChart3,ClipboardList,Clock,Droplet,FlaskConical,ListTree,MousePointerClick,PieChart,Pill,Plus,ScanLine,User} from "lucide-react";
+import {BarChart3,ClipboardList,Ban,Droplets,Send,Clock,Droplet,FlaskConical,ListTree,MousePointerClick,PieChart,Pill,Plus,ScanLine,User} from "lucide-react";
 import {SOURCES,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -29,6 +29,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
+import {HoldMedicineDrawer,TransfusionCheckDrawer,TransfusionRequestDrawer} from "./drawn/DoctorOrderForms";
 import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
@@ -80,6 +81,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
  const [shell]=useShellLanguage();
  const lang:Lang=asked??(shell==="fr"?"fr":"en"),t=TEXT[lang];
+ const [form,setForm]=useState<"hold"|"tx"|"req"|null>(null);
  const sidebar=useSidebarRoutes();
  const rx=useJsonRead<MedicationOrder[]>(MEDICATION.url(new Date(0)),parseMedication);
  const l0=useJsonRead<Result[]>(LAB_URLS[0],parseLab),l1=useJsonRead<Result[]>(LAB_URLS[1],parseLab),l2=useJsonRead<Result[]>(LAB_URLS[2],parseLab),
@@ -120,7 +122,14 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const progress=[...new Set(orders.map(o=>o.status).filter(Boolean))].map(s=>({key:s,label:stateLabel(s,lang),value:orders.filter(o=>o.status===s).length}));
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
-   actions={newOrder?<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>:undefined}/>
+   actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
+    <button type="button" className={drawn.headAction} onClick={()=>setForm("hold")}><Ban aria-hidden="true"/>{lang==="fr"?"Suspendre ou annuler un médicament":"Hold or cancel a medicine"}</button>
+    <button type="button" className={drawn.headAction} onClick={()=>setForm("tx")}><Droplets aria-hidden="true"/>{lang==="fr"?"Contrôle transfusionnel au lit":"Bedside transfusion check"}</button>
+    <button type="button" className={drawn.headAction} onClick={()=>setForm("req")}><Droplets aria-hidden="true"/>Transfusion</button>
+    <Link className={drawn.headAction} href={screenPath("M15-S03")} prefetch={false}><Send aria-hidden="true"/>{lang==="fr"?"Envoyer à la banque de sang":"Send to blood bank"}</Link></>}/>
+  {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>setForm(null)}/>}
+  {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
+  {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)}/>}
   <DrawnStrip label={t.strip} tiles={[
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},

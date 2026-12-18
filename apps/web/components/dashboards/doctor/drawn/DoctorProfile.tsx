@@ -12,13 +12,13 @@
  */
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
-import {ArrowLeftRight,BadgeCheck,Banknote,CalendarDays,FileSignature,History,IdCard,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,ShieldCheck,Smartphone,User,UserRound,Users} from "lucide-react";
+import {Contact,ArrowLeftRight,BadgeCheck,Banknote,CalendarDays,FileSignature,History,IdCard,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,ShieldCheck,Smartphone,User,UserRound,Users} from "lucide-react";
 import {call,hasActiveLicence,type Result} from "../../../../lib/hr/client";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {ContactsForm} from "../../../profile/MyProfile";
 import type {Pay} from "../../../profile/MyPay";
-import {DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule} from "./ProfileTabs";
+import {DrawnDocuments,DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule} from "./ProfileTabs";
 import {NotificationPrefs} from "./NotificationPrefs";
 import {COPY,day,label,LoadFailure,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import {useJsonRead} from "../DrawnMore";
@@ -26,13 +26,14 @@ import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 
 type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
-type Tab="overview"|"card"|"schedule"|"leave"|"contract"|"pay"|"licence"|"privileges"|"signature"|"activity"|"preferences"|"security";
+type Tab="overview"|"card"|"schedule"|"leave"|"contract"|"pay"|"licence"|"privileges"|"signature"|"activity"|"contact"|"preferences"|"security";
 const TAB_ICONS:Record<Tab,typeof User>={overview:LayoutDashboard,card:IdCard,schedule:CalendarDays,leave:LogOut,contract:Users,pay:Banknote,licence:Users,
- privileges:Users,signature:FileSignature,activity:History,preferences:ArrowLeftRight,security:Users};
-const TAB_ORDER:Tab[]=["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","preferences","security"];
+ privileges:Users,signature:FileSignature,activity:History,contact:Contact,preferences:ArrowLeftRight,security:Users};
+const TAB_ORDER:Tab[]=["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","contact","preferences","security"];
 const T={
  en:{tabs:{overview:"Overview",card:"Staff ID card",schedule:"Schedule",leave:"Leave",contract:"Employment contract",pay:"My pay",licence:"Licence & qualifications",
-   privileges:"Privileges",signature:"Signature & stamp",activity:"Activity",preferences:"Preferences",security:"Security"} as Record<Tab,string>,
+   contact:"Contact & emergency",
+   privileges:"Privileges",signature:"Signature & stamp",activity:"Activity",preferences:"Language & notifications",security:"Security"} as Record<Tab,string>,
   parts:"Parts of my profile",changePin:"Change PIN",lock:"Lock screen",signOut:"Sign out",record:"MEDICAL STAFF RECORD",staffId:"Staff ID",onDuty:"On duty",
   licenceActive:"Licence active",verify:"Scan to verify",qr:"QR code with the staff ID",mobile:"Mobile view",
   mobileWhy:"Not connected yet: the phone app view of the profile is not built for the doctor.",
@@ -50,7 +51,8 @@ const T={
   notLinked:"Your account is not yet linked to a staff record. Human resources link it; My profile shows the request.",reading:"Reading your staff record…",
   editTitle:"My contact details",saved:"Saved."},
  fr:{tabs:{overview:"Vue d’ensemble",card:"Carte professionnelle",schedule:"Planning",leave:"Congés",contract:"Contrat de travail",pay:"Ma paie",licence:"Autorisation et diplômes",
-   privileges:"Privilèges",signature:"Signature et cachet",activity:"Activité",preferences:"Préférences",security:"Sécurité"} as Record<Tab,string>,
+   contact:"Contact et urgence",
+   privileges:"Privilèges",signature:"Signature et cachet",activity:"Activité",preferences:"Langue et notifications",security:"Sécurité"} as Record<Tab,string>,
   parts:"Parties de mon profil",changePin:"Changer le code PIN",lock:"Verrouiller l’écran",signOut:"Se déconnecter",record:"DOSSIER DU PERSONNEL MÉDICAL",staffId:"Matricule",onDuty:"En service",
   licenceActive:"Autorisation valide",verify:"Scanner pour vérifier",qr:"Code QR contenant le matricule",mobile:"Vue mobile",
   mobileWhy:"Pas encore relié : la vue téléphone du profil n’est pas construite pour le médecin.",
@@ -140,13 +142,20 @@ export function DoctorProfile(){
   card:<DrawnIdCard lang={L} employment={emp} profile={c} credentials={data?.credentials??[]}/>,
   schedule:<DrawnSchedule lang={L} onLeave={()=>{setTab("leave");setAsking(true);}}/>,
   leave:<DrawnLeave lang={L} asking={asking} onAsk={setAsking}/>,
-  contract:<Sheet icon={Users} title={t.contractTitle} id="dp-contract">{contract?<Facts t={t} rows={[[t.employer,contract.employerCode],[t.basis,contract.payBasis],
-   [t.from,day(contract.effectiveFrom)],[t.to,contract.effectiveTo?day(contract.effectiveTo):t.open],[t.status,label(emp.status,L)]]}/>:<p>{t.noContract}</p>}</Sheet>,
+  contract:<div className={p.stack}><Sheet icon={Users} title={t.contractTitle} id="dp-contract">{contract?<Facts t={t} rows={[[t.employer,contract.employerCode],[t.basis,contract.payBasis],
+   [t.from,day(contract.effectiveFrom)],[t.to,contract.effectiveTo?day(contract.effectiveTo):t.open],[t.status,label(emp.status,L)]]}/>:<p>{t.noContract}</p>}</Sheet><DrawnDocuments lang={L}/></div>,
   pay:<DrawnPay lang={L} pay={data?.pay}/>,
   licence:<DrawnLicence lang={L} items={data?.credentials??[]} onDone={done}/>,
-  privileges:<Sheet icon={ShieldCheck} title={t.tabs.privileges} id="dp-privileges"><Missing why={t.privilegesWhy}/></Sheet>,
+  privileges:<Sheet icon={ShieldCheck} title={t.tabs.privileges} id="dp-privileges"><table className="list-rows"><caption><Missing why={t.privilegesWhy}/></caption>
+   <thead><tr><th scope="col">{L==="fr"?"Autorisé à":"Allowed to"}</th><th scope="col">{t.status}</th></tr></thead><tbody><tr><td colSpan={2}>—</td></tr></tbody></table></Sheet>,
   signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><Missing why={t.signatureWhy}/></Sheet>,
   activity:<Sheet icon={History} title={t.tabs.activity} id="dp-activity"><Missing why={t.activityWhy}/></Sheet>,
+  contact:<div className={p.grid}>
+   <Sheet icon={Contact} title={t.editTitle} id="dp-contact" actions={<Btn icon={Pencil} onClick={()=>setEditing(true)}>{t.requestChange}</Btn>}>
+    <Facts t={t} rows={[[t.telephone,has(c?.workPhone,c?.personalPhone)],[t.address,has(c?.addressLine,c?.city)]]}/></Sheet>
+   <Sheet icon={Contact} title={t.emergency} id="dp-emergency" actions={<Btn icon={Pencil} onClick={()=>setEditing(true)}>{t.requestChange}</Btn>}>
+    <Facts t={t} rows={[[(L==="fr"?"Nom":"Name"),c?.emergencyName||null],[t.telephone,c?.emergencyPhone||null]]}/></Sheet>
+  </div>,
   preferences:<Sheet icon={ArrowLeftRight} title={t.prefsTitle} id="dp-prefs">
    <div className={p.prefs}>
     <span id="dp-lang">{t.language}</span><div className={p.choice} role="group" aria-labelledby="dp-lang">{choose(L==="en","English",()=>setLang("en"))}{choose(L==="fr","Français",()=>setLang("fr"))}</div>

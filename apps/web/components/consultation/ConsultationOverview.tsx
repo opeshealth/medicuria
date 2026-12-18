@@ -10,7 +10,7 @@ import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} f
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
  AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
- ArrowDownRight,ArrowRight,ArrowUpRight,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
+ ArrowDownRight,ArrowRight,ArrowUpRight,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,ListOrdered,ArrowLeft,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
  type LucideIcon
 } from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
@@ -94,7 +94,7 @@ const T={
   tabsLabel:"Chart sections",
   tab_overview:"Overview",tab_vitals:"Vitals",tab_notes:"Notes and diagnoses",tab_meds:"Medicines",tab_diagnostics:"Lab and imaging",tab_history:"Allergies and history",tab_visits:"Visits",tab_followup:"Referrals and follow-up",
   actions:"Actions for this patient",a_admit:"Admit",a_discharge_plan:"Plan discharge",takenAt:"Taken",upFrom:"up from",downFrom:"down from",sameAs:"same as before",stepOf:"step",of:"of",dispensedNot:"Not yet dispensed",dispensedGiven:"Given to patient",atPharmacy:"At pharmacy",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",
-  lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",
+  lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",stepView:"Step view",backProfile:"Back to profile",
   visitsNote:"Visits are listed from the lab, imaging, referral and appointment records read for this patient. Open the encounter worklist for the full history.",
   vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
   alerts:"Needs attention",unverified:"Not yet verified",critical:"Critical value",critNote:"recorded as critical",
@@ -131,7 +131,7 @@ const T={
   tabsLabel:"Sections du dossier",
   tab_overview:"Vue d’ensemble",tab_vitals:"Constantes",tab_notes:"Notes et diagnostics",tab_meds:"Médicaments",tab_diagnostics:"Laboratoire et imagerie",tab_history:"Allergies et antécédents",tab_visits:"Consultations",tab_followup:"Orientations et suivi",
   actions:"Actions pour ce patient",a_admit:"Hospitaliser",a_discharge_plan:"Planifier la sortie",takenAt:"Mesuré",upFrom:"en hausse depuis",downFrom:"en baisse depuis",sameAs:"inchangé",stepOf:"étape",of:"sur",dispensedNot:"Pas encore dispensé",dispensedGiven:"Remis au patient",atPharmacy:"En pharmacie",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",
-  lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",problems:"Problèmes actifs",
+  lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",stepView:"Vue par étapes",backProfile:"Retour au profil",problems:"Problèmes actifs",
   visitsNote:"Les consultations sont reprises des dossiers de laboratoire, d’imagerie, d’orientation et de rendez-vous lus pour ce patient. Ouvrez la liste des consultations pour l’historique complet.",
   vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
   alerts:"À surveiller",unverified:"Non vérifiée",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
@@ -725,7 +725,7 @@ export default function ConsultationOverview({
   :placement==="none"?t.notAdmitted:placement==="unknown"?t.admissionUnknown:"";
  const SIDE_MEDS=5;
  if(overlay?.kind==="visit")return <ConsultationRecord patientId={patientId} encounterId={overlay.id} lang={locale} onBack={()=>setOverlay(null)}/>;
- if(overlay?.kind==="record")return <div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}>{t.chart}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>;
+ if(overlay?.kind==="record")return <div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>;
  return <section className="cvw" aria-label={t.chart}>
   <PatientSummaryCard patientId={patientId} encounterId={encounterId} entryId={triageEntryId??null} lang={locale}
    nameHint={identity?.loading?undefined:patientLabel(identity,locale)} place={admission||undefined}
@@ -736,7 +736,8 @@ export default function ConsultationOverview({
   {criticals.length>0&&<div className="cvw-alert" role="alert"><AlertTriangle aria-hidden="true"/><div><strong>{t.alerts}</strong><p>{criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p></div></div>}
 
   {/* FINAL-doctor.html: the seven numbered steps, a check once this visit holds the step; the first step still to do is the next one. */}
-  <nav className="cvw-flow cvw-noprint" aria-label={t.flow} data-consult-flow="">
+  <p className="cvw-noprint"><button type="button" className="sm" onClick={()=>document.getElementById("cvw-steps")?.scrollIntoView({block:"start"})}><ListOrdered aria-hidden="true"/>{t.stepView}</button></p>
+  <nav id="cvw-steps" className="cvw-flow cvw-noprint" aria-label={t.flow} data-consult-flow="">
    <ol className="cvw-flow-list">{FLOW.map(({key,Icon},n)=>{
     const state=key==="triage"||key==="blood"?null:stateOf(key);
     const kind=INLINE_DRAWER_KEYS[key];

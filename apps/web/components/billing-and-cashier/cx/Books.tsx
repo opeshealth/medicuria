@@ -127,11 +127,11 @@ export function Ledger(){
  else if(tab==="Cash & transfers"){const t=(stm.data?.treasury??{}) as R;
   const trs=listOf(transfers.data?.items);const shs=listOf(shiftsNow.data);
   const move:Act={id:"transfer",label:w("Move money"),icon:<ArrowLeftRight aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
-   form:{title:w("Move money"),ok:w("Record"),info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
+   form:{title:w("Move money"),ok:w("Record transfer"),info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
     fields:[{k:"kind",label:w("Kind"),type:"select",options:[{v:"BANK_DEPOSIT",l:w("Deposit to bank")},{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")}],def:"INTERNAL_TRANSFER"},
-     {k:"from",label:w("From account"),type:"select",options:accOpts},{k:"to",label:w("To account"),type:"select",options:accOpts},
+     {k:"from",label:w("From"),type:"select",options:accOpts},{k:"to",label:w("To"),type:"select",options:accOpts},
      {k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:cur||(Object.keys(digits).length===1?Object.keys(digits)[0]:undefined)},
-     {k:"amt",label:w("Amount"),type:"money"},{k:"ref",label:w("Reference"),type:"text"}],
+     {k:"amt",label:w("Amount"),type:"money"},{k:"ref",label:w("Slip or transaction number"),type:"text"}],
     run:async o=>{const mm=toMinor(o.amt,decimalsFor(digits,o.cur));if(!mm.ok||mm.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
      const r=await call("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
   const printAct=(aid:string,label:string,icon:React.ReactNode,path:(o:Record<string,string>)=>string,title:string,fields:{k:string;label:string;type:"select"|"datetime";options?:{v:string;l:string}[]}[]):Act=>({id:aid,label:w(label),icon,

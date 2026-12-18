@@ -43,7 +43,7 @@ const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/wor
  // Profiles added 18 December 2026 from drawings 9, 11 and 19 (occupational health, payroll roles, programme roles): their drawn homes are role-aware pages.
  R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes"};
 /** Theatre (13-theatre) and ward (14-wards-maternity) profiles: R20B and R20E are the ward manager of the theatre drawing. */
-const THEATRE_PROFILES=new Set(["R20","R20B","R20C","R20E","R21","R22"]);
+const THEATRE_PROFILES=new Set(["R20","R20B","R20C","R20E","R21","R22","R22R","R22S"]);
 const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
 /** Profile to the key of its home in drawn-support/area-homes (16 and 17): a profile whose job differs from its area's default home. */
 const SUPPORT_HOMES:Record<string,string>={R23:"M15",R36:"M27",R27:"M20",R24:"M16",R33:"M25",R49:"M25-crew",R35:"M26-kitchen",R53:"programmes-uhc",R54:"programmes-financing"};

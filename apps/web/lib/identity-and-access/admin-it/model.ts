@@ -55,7 +55,8 @@ export const roleForProfile=(id:string|null|undefined):RoleKey|null=>id&&Object.
 /** Text written "English|French" in the drawing is shown in the chosen language. */
 export const L2=(v:unknown,lang:Lang)=>{const s=String(v??"");const i=s.indexOf("|");return i<0?s:lang==="en"?s.slice(0,i):s.slice(i+1);};
 export const bi=(p:readonly [string,string]|undefined,lang:Lang)=>p?p[lang==="en"?0:1]:"";
-export const fieldLabel=(f:FieldDef,lang:Lang)=>lang==="fr"?f.fr:f.en;
+/** Drawing 15 "Fee (XAF)": the currency comes from the hospital setting defaultCurrency, never hardcoded. */
+export const fieldLabel=(f:FieldDef,lang:Lang,currency?:string|null)=>(lang==="fr"?f.fr:f.en)+(f.money&&currency?" ("+currency+")":"");
 export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en;
 export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */

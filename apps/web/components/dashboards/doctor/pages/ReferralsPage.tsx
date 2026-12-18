@@ -24,6 +24,8 @@ import {Dw2Page} from "../Dw2Page";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
+import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
+import {Printer} from "lucide-react";
 
 type Ref={id:string;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -41,7 +43,7 @@ const SENT=["SENT","ACCEPTED","TRANSFERRED","ATTENDED"],DECLINED=["REJECTED"],CL
 const TEXT={
  en:{title:"Referrals",line:"Refer in one screen, then follow where it is",refer:"Refer a patient",tabs:"Referral lists",sent:"Sent",answer:"To answer",declined:"Declined",closed:"Closed",
   patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
-  steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",routine:"Routine",search:"Search this list",showing:"Showing {a}–{b} of {n}",
+  steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
   none:"No referral in this list.",answerNotYet:"Referrals sent to you are not told apart from those you sent in the list read yet, so this list is not connected.",
   receivedNotYet:"Received is not recorded as its own step yet: it shows once the referral is accepted.",
   charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
@@ -50,7 +52,7 @@ const TEXT={
   answerNote:"Sent referrals waiting for the receiving decision are listed here. Accepting or declining is refused by the service when this referral is not yours to answer.",detailFailed:"This referral could not be opened. Try again.",close:"Close"},
  fr:{title:"Références",line:"Orientez en un seul écran, puis suivez où en est la référence",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
   patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
-  steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",routine:"Routine",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",
+  steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",routine:"Routine",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
   none:"Aucune référence dans cette liste.",answerNotYet:"La liste lue ne distingue pas encore les références reçues de celles que vous avez envoyées : cette liste n’est donc pas reliée.",
   receivedNotYet:"« Reçue » n’est pas encore une étape enregistrée : elle s’affiche une fois la référence acceptée.",
   charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"références",src:"références",
@@ -72,7 +74,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const read=useJsonRead<Ref[]>("/api/referrals/proxy/page?limit=50",parseRefs,tick);
  const all=useMemo(()=>read.data??[],[read.data]);
  const who=usePatientIdentities(all.map(r=>r.patientId).filter((x):x is string=>!!x));
- const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState("");
+ const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState(""),[letter,setLetter]=useState<PreviewContent|null>(null);
  const ready=read.phase==="ready";
  const of=(s:readonly string[])=>all.filter(r=>s.includes(r.status));
  const lists:Record<Tab,Ref[]|null>={sent:of(SENT),answer:of(["SENT"]),declined:of(DECLINED),closed:of(CLOSED)};
@@ -106,9 +108,10 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
         <td data-label={t.urgency}><Pill tone={urgentOf(r.urgency)?"urgent":"info"}>{urgentOf(r.urgency)?t.urgent:t.routine}</Pill></td>
         <td data-label={t.where}><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol></td>
         <td data-action="">{r.status==="SENT"&&<button type="button" className="button-secondary" onClick={()=>setAnswering(r)}><MailOpen aria-hidden="true"/>{t.answerBtn}</button>}{r.patientId?<PatientTaskLink screen={r.status==="ATTENDED"||r.status==="TRANSFERRED"?"M16-S05":"M16-S01"} patient={r.patientId} className={"button-primary "+drawn.rowAction}>
-         {r.status==="ATTENDED"?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{t.open}</PatientTaskLink>:"—"}</td>
+         {r.status==="ATTENDED"?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{r.status==="ATTENDED"?t.readReply:t.open}</PatientTaskLink>:"—"}<button type="button" className="button-secondary" onClick={()=>setLetter({title:(lang==="fr"?"Lettre de référence":"Referral letter"),sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[t.to,r.to||null],[t.reason,r.reason?referralReasonLabel(r.reason,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,urgentOf(r.urgency)?t.urgent:t.routine],[t.where,t.steps[Math.max(0,referralSteps(r.status)-1)]??null]]}]})}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la lettre":"Print letter"}</button></td>
        </tr>;})}</tbody>
       </table></div>
+      <DualPreview content={letter} lang={lang} onClose={()=>setLetter(null)}/>
       <NotConnected>{t.receivedNotYet}</NotConnected>
      </>)}
     </>}

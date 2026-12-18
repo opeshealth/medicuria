@@ -14,6 +14,7 @@ import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Kv,NotConnected,PTabs,Profile,Stack,type L} from "../drawn-work/DrawnKit";
 import {PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
+import {PrintListButton,RetireRuleButton,WardFormButton} from "./WardDialogs";
 
 const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";};
 
@@ -31,6 +32,7 @@ export function InpatientRecord({patient,bed}:{patient?:string;bed?:string}){
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
    <NotConnected lang={l} why={why}/>
+   {T.key==="summary"&&<p className="cx-row"><WardFormButton k="action" l={l}/></p>}
    {T.cards.map((c,i)=><Card key={i} id={"rec-"+T.key+"-"+i} title={tr(l,c.title)}
      actions={c.actions?<div className="cx-row">{c.actions.map(a=><button key={a.form} type="button" className={a.primary?"b p":"b s"} onClick={()=>setForm(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
     {c.kv&&<Kv rows={c.kv.map(k=>[tr(l,k),"—"] as [string,string])}/>}
@@ -54,6 +56,7 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
   <Head variant="stock" icon={Users} title={tr(l,kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"])}
    sub={tr(l,kind==="transfers"?["A transfer happens when the receiving ward accepts.","Le transfert a lieu quand le service accepte."]:["Planned by one person, authorised by another.","Préparées par l’un, autorisées par l’autre."])}/>
   <NotConnected lang={l} why={why}/>
+  <p className="cx-row"><PrintListButton l={l} title={kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p>
   {cards.map((c,i)=><Card key={i} id={kind+"-"+i} title={tr(l,c)}><Table caption={tr(l,c)} cols={cols} rows={[]}/><Empty>{tr(l,["Nothing to show.","Rien à afficher."])}</Empty></Card>)}
  </WardShell></div>;
 }
@@ -65,6 +68,7 @@ export function WardSettings(){
  return <div lang={l} data-ward-view="settings"><WardShell>
   <Head variant="stock" icon={Settings} title={tr(l,["Ward settings","Paramètres des services"])} sub={tr(l,["Chosen at installation; changed here afterwards. A second person approves.","Choisis à l’installation ; modifiables ici avec approbation."])}/>
   <NotConnected lang={l} why={why}/>
+  <p className="cx-row"><WardFormButton k="rule" l={l}/><RetireRuleButton l={l}/></p>
   <Stack>{WARD_SETTINGS.map(s=><Card key={s.id} id={"ws-"+s.id} title={tr(l,s.name)}>
    {s.desc&&<p className="fnote">{tr(l,s.desc)}</p>}
    <Kv rows={s.rows.map(r=>[tr(l,r.label),r.type==="lock"?<span key={r.k}><Lock aria-hidden="true"/> {tr(l,["Always on","Toujours actif"])}</span>:<span key={r.k}>—{r.unit?" "+r.unit:""}{r.help?<small> · {tr(l,r.help)}</small>:null}</span>] as [string,React.ReactNode])}/>

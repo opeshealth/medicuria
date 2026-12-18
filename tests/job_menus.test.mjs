@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { DEMO_ROLES, JOB_ROLES, SIGN_IN_ROLES, demoRole } from "../apps/web/lib/demo-login.mjs";
+import { DEMO_ROLES, JOB_ROLES, PICKER_ROLES, SIGN_IN_ROLES, demoRole } from "../apps/web/lib/demo-login.mjs";
 import roleNav, { dashboardProfile } from "../apps/web/lib/app-shell/role-nav.mjs";
 import { profileFromPersona, profileHome } from "../apps/web/lib/app-shell/role-profile.mjs";
 import { roleHomes, screens } from "../apps/web/lib/app-shell/workforce-routes.mjs";
@@ -72,14 +72,16 @@ test("each job has one home, one menu, a card for the job and one for a second p
   }
   assert.equal(dashboardProfile("R01"), "R01"); assert.equal(dashboardProfile(null), null);
   assert.equal(new Set(SIGN_IN_ROLES.map((c) => c.id)).size, SIGN_IN_ROLES.length);
-  assert.equal(demoRole("job-doctor").persona, "jobdoctor"); assert.equal(demoRole("doctor").persona, "clinician");
+  assert.equal(demoRole("job-doctor").persona, "jobdoctor"); assert.equal(demoRole("doctor"), null);
+  assert.ok(jobCards.filter((c) => c.second).every((c) => demoRole(c.id)?.second), "second persons still sign in on the server");
 });
 
-test("the sign-in page shows jobs first and keeps the other accounts in a fold-out", () => {
+test("the sign-in page offers only the primary jobs and the patient portal", () => {
   const ui = readFileSync("apps/web/app/login/LoginRolePicker.tsx", "utf8");
   const quick = ui.slice(ui.indexOf("const QUICK_ROLES"), ui.indexOf("];", ui.indexOf("const QUICK_ROLES"))).match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
   for (const id of quick) assert.ok(id === "patient" || jobCards.some((c) => c.id === id && !c.second), id);
-  assert.match(ui, /const isExtra = \(role: DemoRoleEntry\): boolean => role\.job \? Boolean\(role\.second\) : !role\.portal;/);
-  assert.match(ui, /<details className=\{styles\.deptMore\}/);
+  assert.doesNotMatch(ui, /isExtra|<details/);
+  assert.deepEqual(PICKER_ROLES.map((r) => r.id).sort(), [...jobCards.filter((c) => !c.second).map((c) => c.id), "patient"].sort());
+  assert.equal(PICKER_ROLES.length, 39);
   assert.match(ui, /ICONS\[role\.like \?\? role\.id\]/);
 });

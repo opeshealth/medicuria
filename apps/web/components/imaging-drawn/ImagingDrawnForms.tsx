@@ -6,6 +6,7 @@
  * Every command goes to the M12 service through the imaging BFF with one command id per intent (a retry after a lost answer
  * reuses it, so nothing acts twice); a refusal shows the service's own code in the shared wording. Nothing is decided here.
  */
+import {NcField} from "./DrawnExtras";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
@@ -81,7 +82,7 @@ export function VetForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang;t:
     <Field label={t.contrastGivenYes}><select className={fcss.input} value={contrast} onChange={e=>setContrast(e.target.value)}>
      <option value="">{t.keepContrast}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option><option value="false">{lang==="fr"?"Non":"No"}</option></select></Field>
    </div>
-  </>:<Field label={t.reasonWords} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>}
+  </>:<Field label={lang==="fr"?"Note ou motif du retour":"Note or reason for return"} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>}
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Send aria-hidden="true"/>{mode==="ACCEPT"?t.acceptProtocol:t.returnToDoctorBtn}</button>
  </form>;
@@ -218,7 +219,7 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
   {alert.canAcknowledge!==false&&<form onSubmit={e=>void ack(e)} className={fcss.form}>
    <h3>{t.ackAfterReadBack}</h3>
    <CheckField label={t.readBackWord} checked={readBack} onChange={setReadBack}/>
-   <Field label={t.noteOptional}><input className={fcss.input} value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field>
+   <Field label={lang==="fr"?"Paroles dites":"Words said"}><input className={fcss.input} value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field>
    <button type="submit" className={cx("button-primary",css.btn)} disabled={busy||!readBack}><Check aria-hidden="true"/>{t.acknowledgeBtn}</button>
   </form>}
   <NoticeBox notice={notice}/>
@@ -242,9 +243,9 @@ export function RepeatForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{t.logRepeat}</h3>
-  <Field label={t.reasonLabel} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>
+  <Field label={lang==="fr"?"Motif des rejets":"Reason for rejects"} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>
   <div className={fcss.row2}>
-   <Field label={t.countLabel}><input className={fcss.input} type="number" min={1} value={count} onChange={e=>setCount(e.target.value)} required/></Field>
+   <Field label={lang==="fr"?"Images rejetées / répétées":"Rejected / repeated images"}><input className={fcss.input} type="number" min={1} value={count} onChange={e=>setCount(e.target.value)} required/></Field>
    <Field label={t.noteOptional}><input className={fcss.input} value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></Field>
   </div>
   <NoticeBox notice={notice}/>
@@ -280,7 +281,7 @@ export function MachineForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>
    <Field label={t.serialLabel}><input className={fcss.input} value={v.serialNumber} maxLength={80} onChange={set("serialNumber")}/></Field>
   </div>
   <div className={fcss.row2}>
-   <Field label={t.aeTitle}><input className={fcss.input} value={v.aeTitle} maxLength={64} onChange={set("aeTitle")}/></Field>
+   <Field label={lang==="fr"?"Titre du scanner":"Scanner title"}><input className={fcss.input} value={v.aeTitle} maxLength={64} onChange={set("aeTitle")}/></Field>
    <Field label={t.nextService}><input className={fcss.input} type="date" value={v.nextServiceDate} onChange={set("nextServiceDate")}/></Field>
   </div>
   <NoticeBox notice={notice}/>
@@ -335,14 +336,14 @@ export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[]
    <Field label={t.kindLabel}><select className={fcss.input} value={v.kind} onChange={set("kind")}>
     <option value="WORK_ORDER">{t.workOrder}</option><option value="QC_CHECK">{t.qcCheck}</option></select></Field>
   </div>
-  <Field label={t.titleWord}><input className={fcss.input} value={v.title} maxLength={200} onChange={set("title")} required/></Field>
+  <Field label={v.kind==="WORK_ORDER"?(lang==="fr"?"Ce qui ne va pas":"What is wrong"):t.titleWord}><input className={fcss.input} value={v.title} maxLength={200} onChange={set("title")} required/></Field>
   <div className={fcss.row2}>
    <Field label={t.dueDate}><input className={fcss.input} type="date" value={v.dueDate} onChange={set("dueDate")}/></Field>
    <Field label={t.resultValue}><input className={fcss.input} value={v.resultValue} maxLength={500} onChange={set("resultValue")}/></Field>
   </div>
   <div className={fcss.row2}>
-   <Field label={t.noteOptional}><input className={fcss.input} value={v.note} maxLength={1000} onChange={set("note")}/></Field>
-   <Field label={t.alsoMachineState}><select className={fcss.input} value={v.machineStateCode} onChange={set("machineStateCode")}>
+   <Field label={v.kind==="QC_CHECK"?(lang==="fr"?"Action en cas d'échec":"Action if failed"):t.noteOptional}><input className={fcss.input} value={v.note} maxLength={1000} onChange={set("note")}/></Field>
+   <Field label={lang==="fr"?"L'appareil peut-il encore servir ?":"Can the machine still be used?"}><select className={fcss.input} value={v.machineStateCode} onChange={set("machineStateCode")}>
     <option value="">{t.chooseOne}</option><option value="IN_SERVICE">{t.inService}</option><option value="RESTRICTED">{t.restricted}</option><option value="OUT_OF_SERVICE">{t.outOfService}</option></select></Field>
   </div>
   <NoticeBox notice={notice}/>
@@ -370,7 +371,8 @@ export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:st
      </>:<><option value="PASSED">PASSED</option><option value="FAILED">FAILED</option></>}</select></Field>
    {!workOrder&&<Field label={t.resultValue}><input className={fcss.input} value={resultValue} maxLength={500} onChange={e=>setResultValue(e.target.value)} required/></Field>}
   </div>
-  <Field label={lang==="fr"?"Note (requise)":"Note (required)"}><input className={fcss.input} value={note} maxLength={1000} onChange={e=>setNote(e.target.value)} required/></Field>
+  {workOrder&&<NcField lang={lang} kind="check" label={["Return the machine to service","Remettre l’appareil en service"]} why={["change the machine state on Rooms and machines","changez l’état de l’appareil dans Salles et appareils"]}/>}
+  <Field label={lang==="fr"?"Travail fait ou étape suivante":"Work done or next step"}><input className={fcss.input} value={note} maxLength={1000} onChange={e=>setNote(e.target.value)} required/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.updateRecord}</button>
  </form>;
@@ -399,7 +401,7 @@ export function BadgeForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>vo
   </div>
   <Field label={t.periodLabel}><input className={fcss.input} value={v.periodLabel} maxLength={80} onChange={set("periodLabel")} required/></Field>
   <div className={fcss.row2}>
-   <Field label={t.monthMsv}><input className={fcss.input} inputMode="decimal" value={v.monthMsv} onChange={set("monthMsv")} required/></Field>
+   <Field label={lang==="fr"?"Lecture (mSv)":"Reading (mSv)"}><input className={fcss.input} inputMode="decimal" value={v.monthMsv} onChange={set("monthMsv")} required/></Field>
    <Field label={t.yearMsv}><input className={fcss.input} inputMode="decimal" value={v.yearMsv} onChange={set("yearMsv")} required/></Field>
   </div>
   <NoticeBox notice={notice}/>

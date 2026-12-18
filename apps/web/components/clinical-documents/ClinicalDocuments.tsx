@@ -54,7 +54,7 @@ const TEXT={
   one_note:"Clinical note",one_lab:"Laboratory report",one_imaging:"Imaging report",one_referral:"Referral letter",one_discharge:"Discharge summary",one_prescription:"Prescription",
   title:"Document",date:"Date",status:"Status",open:"Open",untitled:"Untitled note",confidential:"Confidential",amendment:"Amendment",
   loading:"Reading the patient's documents.",empty:"No clinical document has been recorded for this patient yet.",emptyType:"No document of this type for this patient.",
-  retry:"Try again",close:"Close",print:"Print",printForm:"Print hospital form",signing:"Signature and amendments",editor:"Open in the note editor",
+  retry:"Try again",close:"Close",print:"Print",printForm:"Print hospital form",signing:"Signature and amendments",editor:"Open in the note editor",previewSign:"Preview and sign",showFr:"Show in French",showFrNc:"Not connected: a document is kept in the language it was written in; no translation service is connected.",sendPt:"Send to patient",sendHow:"How",sendPortal:"Patient portal",sendSms:"SMS link",sendPaper:"Printed copy handed over",sendConfirm:"I confirmed the patient's contact details",send:"Send",sendNc:"Not connected: no service sends a signed document to the patient yet. Print it and hand it over.",
   src_partial:"Some records could not be read; part of the list is missing.",src_limited:"Only the most recent records were searched; older ones may be missing.",
   src_failed:"Could not be read. Try again.",src_denied:"Not available to your role.",src_login:"Your session has ended. Sign in again.",
   src_imaging:"Imaging reports cannot be listed per patient yet. Open them from the imaging screens.",
@@ -80,7 +80,7 @@ const TEXT={
   one_note:"Note clinique",one_lab:"Compte rendu de laboratoire",one_imaging:"Compte rendu d'imagerie",one_referral:"Lettre d'orientation",one_discharge:"Résumé de sortie",one_prescription:"Ordonnance",
   title:"Document",date:"Date",status:"État",open:"Ouvrir",untitled:"Note sans titre",confidential:"Confidentiel",amendment:"Modification",
   loading:"Lecture des documents du patient.",empty:"Aucun document clinique n'a encore été enregistré pour ce patient.",emptyType:"Aucun document de ce type pour ce patient.",
-  retry:"Réessayer",close:"Fermer",print:"Imprimer",printForm:"Imprimer le formulaire de l'hôpital",signing:"Signature et modifications",editor:"Ouvrir dans l'éditeur de notes",
+  retry:"Réessayer",close:"Fermer",print:"Imprimer",printForm:"Imprimer le formulaire de l'hôpital",signing:"Signature et modifications",editor:"Ouvrir dans l'éditeur de notes",previewSign:"Aperçu et signature",showFr:"Afficher en français",showFrNc:"Pas encore relié : un document reste dans la langue où il a été écrit ; aucun service de traduction n'est relié.",sendPt:"Envoyer au patient",sendHow:"Comment",sendPortal:"Portail patient",sendSms:"Lien par SMS",sendPaper:"Copie imprimée remise",sendConfirm:"J'ai vérifié les coordonnées du patient",send:"Envoyer",sendNc:"Pas encore relié : aucun service n'envoie encore un document signé au patient. Imprimez-le et remettez-le.",
   src_partial:"Certains dossiers n'ont pas pu être lus ; une partie de la liste manque.",src_limited:"Seuls les dossiers les plus récents ont été consultés ; les plus anciens peuvent manquer.",
   src_failed:"Lecture impossible. Réessayez.",src_denied:"Non accessible à votre rôle.",src_login:"Votre session est terminée. Reconnectez-vous.",
   src_imaging:"Les comptes rendus d'imagerie ne peuvent pas encore être listés par patient. Ouvrez-les depuis les écrans d'imagerie.",
@@ -224,6 +224,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
+ const [sending,setSending]=useState(false),[sendOk,setSendOk]=useState(false);
  const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
  const [doctorKind,setDoctorKind]=useState<"sick"|"report"|null>(null);
  const [carePlanOpen,setCarePlanOpen]=useState(false);
@@ -382,7 +383,9 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
     <button type="button" className="button-primary" onClick={()=>printDocument(printable.current,titleOf(d,note))}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
     {d.type==="note"&&d.encounterId&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={patient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
-    {d.type==="note"&&d.encounterId&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={patient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{t.editor}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={patient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
+    <button type="button" className="button-secondary" disabled title={t.showFrNc} aria-label={t.showFr+". "+t.showFrNc}><ListTree className="icon-md" aria-hidden="true"/>{t.showFr}</button>
+    {d.type==="note"&&(d.status==="SIGNED"||d.status==="AMENDED")&&<button type="button" className="button-secondary" onClick={()=>setSending(true)}><Send className="icon-md" aria-hidden="true"/>{t.sendPt}</button>}
    </>}>
    {opened?.phase==="loading"&&<StateMessage kind="loading" message={t.readLoading} lang={lang as Lang}/>}
    {opened?.phase==="denied"&&<StateMessage kind="denied" message={t.readDenied} lang={lang as Lang}/>}
@@ -456,6 +459,14 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
     </dl>}
     <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
    </div>}
+   {sending&&d&&<section className={styles.doc} aria-label={t.sendPt} data-send-to-patient="">
+    <h3>{t.sendPt}</h3>
+    <label>{t.sendHow} <select className="input"><option>{t.sendPortal}</option><option>{t.sendSms}</option><option>{t.sendPaper}</option></select></label>
+    <label><input type="checkbox" checked={sendOk} onChange={e=>setSendOk(e.target.checked)}/> {t.sendConfirm}</label>
+    <p role="note">{t.sendNc}</p>
+    <div><button type="button" className="button-secondary" onClick={()=>{setSending(false);setSendOk(false);}}><X className="icon-md" aria-hidden="true"/>{t.close}</button>
+     <button type="button" className="button-primary" disabled title={t.sendNc}><Send className="icon-md" aria-hidden="true"/>{t.send}</button></div>
+   </section>}
   </DetailPanel>
  </section></Dw2Page>;
 }

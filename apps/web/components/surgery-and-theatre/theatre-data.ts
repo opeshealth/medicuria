@@ -9,8 +9,10 @@ import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/thea
 
 export type TheatreRole="nurse"|"surgeon"|"anaesthetist"|"recovery"|"cssd"|"manager";
 export const THEATRE_ROLES:TheatreRole[]=["nurse","surgeon","anaesthetist","recovery","cssd","manager"];
-/** Role menu profile (role-nav.json) to the drawn theatre role. Recovery nurse and sterilisation technician have no profile of their own yet: the caller passes the role. */
+/** Role menu profile (role-nav.json) to the drawn theatre role. R22R recovery nurse and R22S sterilisation technician have their own profiles (18 Dec 2026). */
 export function theatreRoleFor(profile:string|null|undefined,fallback:TheatreRole="nurse"):TheatreRole{
+ if(profile==="R22R")return "recovery";
+ if(profile==="R22S")return "cssd";
  switch((profile??"").slice(0,3)){
   case "R20": return "surgeon";
   case "R21": return "anaesthetist";

@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import {useState} from "react";
-import {CircleCheck,Lock,Printer,TriangleAlert} from "lucide-react";
+import {Bell,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
@@ -79,5 +79,19 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
     <button type="button" className="button-secondary b" disabled>{r.discard}</button>
     <button type="button" className="button-primary b" disabled>{r.sendApproval}</button></div></div>
   </div>
+ </div></Wrap>;
+}
+
+/** Notifications of drawing 17: the drawn table (When · Message · Priority) with Settings and Mark all read. No notification service is wired to these
+ * workspaces yet, so the page says so instead of showing sample messages. */
+export function RegisterNotifications({area,workingSettings}:{area:Area;workingSettings?:string}){
+ const lang=useLang(),r=R[lang],dw=AREA_DW[area];
+ return <Wrap dw={dw}><div data-register-page="notifications">
+  <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Bell aria-hidden="true"/></span><div><h1>{r.notifications}</h1><p>{r.notificationsSub}</p></div></div>
+   <div className="cx-acts">{workingSettings?<Link className="button-secondary b" href={workingSettings}><Settings aria-hidden="true"/><span>{r.settings}</span></Link>:<button type="button" className="button-secondary b" disabled><Settings aria-hidden="true"/><span>{r.settings}</span></button>}
+    <button type="button" className="button-secondary b" disabled><CheckCheck aria-hidden="true"/><span>{r.markAllRead}</span></button></div></div>
+  <p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}:</b> {r.notifOff}</p>
+  <div className="cx-card"><table className="list-rows"><thead><tr><th scope="col">{r.notifWhen}</th><th scope="col">{r.notifMessage}</th><th scope="col">{r.notifPriority}</th></tr></thead>
+   <tbody><tr><td colSpan={3}><div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.nothing}</b></div></td></tr></tbody></table></div>
  </div></Wrap>;
 }

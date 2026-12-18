@@ -5,6 +5,8 @@
  */
 import {useStaffOptions} from "./hooks";
 import {PayForm,usePay,type FieldSpec} from "./kit";
+import {localiseCurrency} from "../../../lib/facility-currency";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGive"|"overtime"|"loan"|"rates"|"accountNew"|"partAdd"|"partCorrect"|"settlementNew"
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
@@ -12,6 +14,8 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
 export function NcForm({kind,onClose,code,staffId}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
+ // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
+ const hospital=useFacilityProfile();const cur=(text:string)=>localiseCurrency(text+" ({currency})",hospital.values.defaultCurrency);
  const who:FieldSpec={name:"staff",label:l("Employee","Employé"),type:"select",required:true,value:staffId,
   options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`})),hint:staff.more?t("forms.moreStaff"):undefined};
  const why:FieldSpec={name:"why",label:l("Why","Motif"),type:"area",required:true};
@@ -45,14 +49,14 @@ export function NcForm({kind,onClose,code,staffId}:{kind:NcKind;onClose:()=>void
    ...["IRPP","RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit ; value (last line has no limit)","une tranche par ligne : plafond ; valeur")}`,type:"area" as const,required:true}))]},
   accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),[["BANK","BANK"],["MOMO","MOMO"],["CASH","CASH"]]),
    txt("account",l("Account or number (sample)","Compte ou numéro (exemple)"))],reason:t("nc.accountNew")},
-  partAdd:{title:l("Add","Ajouter"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",l("Monthly salary","Salaire mensuel")),n("days",l("Working days in the month","Jours ouvrables du mois")),
+  partAdd:{title:l("Add","Ajouter"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
    n("worked",l("Days worked","Jours travaillés")),sel("why",l("Why","Motif"),[["starter",l("New starter","Nouvel employé")],["leaver",l("Leaver","Départ")]])],reason:t("nc.partMonth")},
-  partCorrect:{title:l("Correct details","Corriger"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",l("Monthly salary","Salaire mensuel")),n("days",l("Working days in the month","Jours ouvrables du mois")),
+  partCorrect:{title:l("Correct details","Corriger"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
    n("worked",l("Days worked","Jours travaillés")),sel("why",l("Why","Motif"),[["starter",l("New starter","Nouvel employé")],["leaver",l("Leaver","Départ")]]),
    {name:"correction",label:l("Reason for the correction","Motif de la correction"),type:"area",required:true}],reason:t("nc.partMonth")},
-  settlementNew:{title:l("New settlement","Nouveau solde"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",l("Monthly salary","Salaire mensuel")),
-   n("days",l("Days worked, not yet paid","Jours travaillés non payés")),n("leave",l("Leave days owed","Jours de congé dus")),n("notice",l("Notice pay","Préavis")),
-   n("service",l("End of service pay","Indemnité de fin de service")),n("advances",l("Advances still owed","Avances restant dues"))],reason:t("nc.settlement")},
+  settlementNew:{title:l("New settlement","Nouveau solde"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),
+   n("days",l("Days worked, not yet paid","Jours travaillés non payés")),n("leave",l("Leave days owed","Jours de congé dus")),n("notice",cur(l("Notice pay","Préavis"))),
+   n("service",cur(l("End of service pay","Indemnité de fin de service"))),n("advances",cur(l("Advances still owed","Avances restant dues")))],reason:t("nc.settlement")},
   finalSettle:{title:l("Final settlement","Solde de tout compte"),submit:l("Calculate","Calculer"),fields:[{name:"last",label:l("Last working day","Dernier jour travaillé"),type:"date",required:true},
    sel("reason",l("Reason","Motif"),[["resignation",l("Resignation","Démission")],["end",l("End of contract","Fin de contrat")],["dismissal",l("Dismissal","Licenciement")],["retirement",l("Retirement","Retraite")]]),
    n("leave",l("Leave days not taken","Jours de congé non pris"),{max:90}),n("severance",l("Severance (from HR)","Indemnité (RH)"))],reason:t("nc.settlement")},

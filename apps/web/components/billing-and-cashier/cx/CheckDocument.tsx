@@ -25,8 +25,8 @@ export function CheckDocument(){
   if(!r.ok){if(r.kind==="notfound"){setFound("none");return "";}return w("The billing service is not answering");}const v=normalizeVerify(r.data as never);setFound(v&&v.found?v:"none");return "";};
  const chk={title:w("Is this receipt or invoice real?"),ok:w("Check"),icon:<ShieldCheck aria-hidden="true"/>,fields:[{k:"no",label:w("Number on the document, or scan its QR code"),type:"text" as const,def:flow.carry.docNumber}],
   run:async(v:Record<string,string>)=>{const e=await check(v.no,flow.carry.signature??"");return e||"keep";}};
- const qr:Act={id:"qr",label:w("Use camera or QR picture"),icon:<Camera aria-hidden="true"/>,form:{title:w("Scan or upload the QR code"),ok:w("Check"),icon:<QrCode aria-hidden="true"/>,
-  fields:[{k:"f",label:w("Picture of the QR code"),type:"file",optional:true,onFile:file=>void readQr(file).then(p=>{if(!p)toast.show(w("No QR code was found in the picture"));else{qrDoc=p;toast.show(w("QR code read"));}})},
+ const qr:Act={id:"qr",label:w("Use camera or QR picture"),icon:<Camera aria-hidden="true"/>,form:{title:w("Scan the receipt code"),ok:w("Check"),icon:<QrCode aria-hidden="true"/>,
+  fields:[{k:"f",label:w("Or choose a picture of the code"),type:"file",optional:true,onFile:file=>void readQr(file).then(p=>{if(!p)toast.show(w("No QR code was found in the picture"));else{qrDoc=p;toast.show(w("QR code read"));}})},
    {k:"code",label:w("Or type the verification code"),type:"text",optional:true}],
   run:async v=>{if(!v.f&&!v.code)return w("Add a picture or a code");if(qrDoc){const e=await check(qrDoc.doc,qrDoc.sig);return e||"";}
    const typed=(document.getElementById("f_no") as HTMLInputElement|null)?.value??"";if(!typed)return w("Fill in:")+" "+w("Number on the document, or scan its QR code");const e=await check(typed,v.code);return e||"";}}};

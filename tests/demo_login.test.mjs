@@ -77,7 +77,9 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
 test("the requested role cards exist, each mapped to one distinct seeded persona",()=>{
  // The cards first asked for all stay; later cards (one per remaining persona) were added beside them, grouped by department.
  const FIRST=["doctor","nurse","triage-nurse","patient","pharmacist","pharmacy-technician","stock-approver","lab-technician","radiographer","radiologist","radiologist-verifier","receptionist","identity-verifier","ward-manager","admission-approver","ward-clerk","accountant","cashier","billing-approver","lab-verifier","lab-config-maker","lab-config-checker","prescription-authorizer","dose-witness","hr-manager","hr-officer","hr-approver","roster-planner","roster-reviewer","payroll-officer","payroll-approver","procurement","stores","facilities","driver","dietitian","blood-bank-technician","blood-bank-reviewer","transfusion-nurse","transfusion-physician","mortuary","facility-admin","facility-approver","evidence-requester","evidence-issuer","it-admin","reliability-approver","auditor","audit-reviewer","programmes-coverage","programmes-finance","programmes-surveillance","portal-support","portal-verifier","portal-activator","payer-configurer","payer-activator","claims-adjudicator","adjudication-checker"];
- for(const id of FIRST)assert.ok(demoRole(id),id);
+ for(const id of FIRST)assert.ok(DEMO_ROLES.some(r=>r.id===id),id);
+ // The page and the server sign in only the jobs (with their second person) and the patient portal (owner 12-18).
+ for(const id of FIRST)assert.equal(Boolean(demoRole(id)),id==="patient",id);
  assert.equal(new Set(DEMO_ROLES.map(r=>r.id)).size,DEMO_ROLES.length,"one card per id");
  // One persona per card, except the shared clinician account: its three doctor cards differ only by the role the issuer signs into the token.
  const byPersona=Map.groupBy(DEMO_ROLES,r=>r.persona);

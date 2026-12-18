@@ -232,8 +232,8 @@ export const DEMO_ROLES=Object.freeze([
  role("staff-phone","portalstaffphone",home("M18"),"R18S","Staff member (phone app)","Membre du personnel (application mobile)"),
  role("self-check-in","selfcheckin",home("M18"),"R18K","Self check-in and public screens","Enregistrement libre-service et écrans publics"),
  role("midwife","midwife",home("M10"),"R06","Midwife","Sage-femme"),
- role("recovery-nurse","recoverynurse",home("M14"),"R22","Recovery nurse","Infirmier ou infirmière de salle de réveil"),
- role("sterilisation-technician","sterilisationtech",home("M14"),"R22","Sterilisation technician","Technicien de stérilisation"),
+ role("recovery-nurse","recoverynurse",home("M14"),"R22R","Recovery nurse","Infirmier ou infirmière de salle de réveil"),
+ role("sterilisation-technician","sterilisationtech",home("M14"),"R22S","Sterilisation technician","Technicien de stérilisation"),
  role("imaging-reception","imagingreception",home("M12"),"R18","Imaging reception clerk","Agent d’accueil de l’imagerie"),
  role("staff-self-service","staffselfservice",home("M37"),"R58","Staff self-service","Libre-service du personnel"),
 ]);
@@ -241,6 +241,12 @@ export const DEMO_ROLES=Object.freeze([
 export const JOB_ROLES=Object.freeze(jobCards.map(card=>Object.freeze({id:card.id,persona:card.persona,home:home(card.area),menu:card.menu,portal:false,en:card.en,fr:card.fr,job:true,second:card.second,like:card.like})));
 /** Everything the sign-in page offers: the jobs first, then the single-step accounts they replace (kept for testing one step at a time). */
 export const SIGN_IN_ROLES=Object.freeze([...JOB_ROLES,...DEMO_ROLES]);
+/** The patient portal entry: the patient sign-in, not a staff account type. */
+export const PORTAL_ROLE=DEMO_ROLES.find(r=>r.portal&&r.id==="patient");
+/** What the sign-in page offers (owner 12-18): the primary job cards and the patient portal, nothing else. */
+export const PICKER_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE]);
+/** What the server accepts: the page's roles plus each job's second person (approvals need one), never shown on the page. Single-step accounts stay for the OIDC preview only. */
+export const DEMO_SIGN_IN_ROLES=Object.freeze([...PICKER_ROLES,...JOB_ROLES.filter(r=>r.second)]);
 /**
  * Personas with no sign-in, and why. Refusal test accounts prove a denial and would only confuse a demo; the legacy
  * configuration personas hold both halves of a maker-checker pair and are kept only for the browser test lanes.
@@ -270,4 +276,4 @@ export function demoLoginEnabled(env){
   env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
 }
-export function demoRole(id){return SIGN_IN_ROLES.find(r=>r.id===id)??null;}
+export function demoRole(id){return DEMO_SIGN_IN_ROLES.find(r=>r.id===id)??null;}

@@ -58,6 +58,7 @@ type DupCheck=null|"checking"|"failed"|"noName"|Match[];
 export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;register:(body:RegistrationBody)=>Promise<Answer>;guard:(proceed:()=>void)=>void;onRegistered:(patientId:string)=>void}){
  const t=dict[lang];
  const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState<{id:string;name:string}|null>(null),[dup,setDup]=useState<DupCheck>(null);
+ const [careConsent,setCareConsent]=useState(false);
  const [busy,setBusy]=useState(false),[codes,setCodes]=useState<GovernedCode[]|null|undefined>(undefined);
  const pending=useRef(false),command=useRef<{key:string;id:string}|null>(null),form=useRef<HTMLFormElement>(null),dupRun=useRef(0);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:null);});return()=>{live=false;};},[]);
@@ -147,6 +148,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   event.preventDefault();
   // Enter in a field submits the form too: without a duplicate check that read the register and was cleared, nothing is sent.
   if(!v.cleared||!Array.isArray(dup)){setDone(null);setFailure(t.dupFirst);return;}
+  // The care-consent tick is recorded on screen only; it does not block registration (emergency patients) until the registry stores consent and a hospital setting asks for it.
+
   const found=validate();setErrors(found);
   if(Object.keys(found).length){setDone(null);setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
   guard(()=>void send());
@@ -184,6 +187,12 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   <FormSection legend={t.health} note={t.healthNote}>
    <div><Link className={ps.secondary} href="/workforce/programmes/exchange/identity"><Link2 size={20} aria-hidden="true"/>{t.healthLink}</Link></div>
   </FormSection>
+  <FormSection legend={lang==="fr"?"Consentement et photo":"Consent and photo"} note={lang==="fr"?"Non connecté : le registre ne garde pas encore la photo ni ces consentements ; la case de soins ne bloque pas l’enregistrement.":"Not connected: the registry does not keep the photo or these consents yet; the care box does not block registration."}>
+   <Field label={lang==="fr"?"Photo (facultatif)":"Photo (optional)"} lang={lang} hint={lang==="fr"?"Non connecté : stockage des documents":"Not connected: document store"}><input id="rg-photo" type="file" accept="image/*" disabled/></Field>
+   <CheckField id="rg-consent" label={lang==="fr"?"Le patient a accepté que l’hôpital garde et utilise ces informations pour les soins":"The patient agreed that the hospital keeps and uses this information for care"} lang={lang} checked={careConsent} onChange={setCareConsent}/>
+   <div className="field-check"><label htmlFor="rg-share"><input id="rg-share" type="checkbox" disabled aria-describedby="rg-share-why"/><span>{lang==="fr"?"Le patient accepte de partager le dossier avec d’autres hôpitaux (Health ID)":"The patient agrees to share the record with other hospitals (Health ID)"}</span></label>
+    <span id="rg-share-why" className="form-note">{lang==="fr"?"Non connecté : le partage passe par le lien Health ID d’OHN.":"Not connected: sharing goes through the OHN Health ID link."}</span></div>
+  </FormSection>
   <FormSection legend={t.duplicates} note={t.duplicatesNote}>
    <div><button type="button" className={ps.secondary} disabled={busy||dup==="checking"} aria-busy={dup==="checking"||undefined} onClick={()=>void checkDuplicates()}><ScanSearch size={20} aria-hidden="true"/>{t.runCheck}</button></div>
    <div aria-live="polite">
@@ -206,6 +215,6 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   <FormError message={failure}/>
   {dup===null&&!done&&<p className="form-note" role="note">{t.dupFirst}</p>}
   <FormActions primary={t.submit} primaryClassName={ps.primary} icon={<UserPlus size={20} aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!v.cleared}
-   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{dupRun.current++;setDup(null);setV(EMPTY);setErrors({});setFailure("");setDone(null);command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
+   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{dupRun.current++;setDup(null);setV(EMPTY);setErrors({});setFailure("");setDone(null);setCareConsent(false);command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
  </form>;
 }

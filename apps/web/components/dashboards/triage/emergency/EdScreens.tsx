@@ -109,6 +109,15 @@ export function ArrivalView(){
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
   <Card id="em-arr"><p className="note">{t.arrivalNote}</p><EmergencyIntakeWorkbench embedded/></Card>
+  {/* 10-emergency New arrival fields the intake service does not take yet: drawn, disabled, with the reason (18 Dec 2026 guide audit). */}
+  <Card id="em-arr-more" title={tr("More about the arrival","Plus sur l’arrivée")}>
+   <div className="cx-bar fil">
+    <label className="fsel">{tr("Already registered? Choose the record","Déjà enregistré ? Choisir le dossier")}<select disabled title={tr("Not connected: choosing an existing record at arrival needs the intake service to accept a record.","Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.")}><option>—</option></select></label>
+    <label className="fsel">{tr("Sex (leave empty until examined)","Sexe (laisser vide avant l’examen)")}<select disabled title={tr("Not connected: the intake service does not take the sex yet; it is recorded at triage.","Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.")}><option value="">—</option><option>{tr("Male","Masculin")}</option><option>{tr("Female","Féminin")}</option></select></label>
+    <label className="fsel">{tr("Accompanying person","Accompagnant")}<input type="text" disabled title={tr("Not connected: the intake service does not store an accompanying person yet.","Non relié : le service d’admission n’enregistre pas encore d’accompagnant.")}/></label>
+   </div>
+   <p className="note">{tr("Not connected: these fields are not stored by the intake service yet.","Non relié : ces champs ne sont pas encore enregistrés par le service d’admission.")}</p>
+  </Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert")}/>}>
    <NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={t.ambulanceNone}/>
   </Card>

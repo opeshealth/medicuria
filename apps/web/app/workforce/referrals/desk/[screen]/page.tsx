@@ -2,7 +2,7 @@ import {notFound} from "next/navigation";
 import {RegisterExtraRoute,pageTitle} from "../../../../../components/drawn-support/register/RegisterPage";
 
 /** Reports, Settings and Help of the referral workspace (drawing 17). The registers keep their catalogue addresses. */
-const EXTRA=["reports","settings","help"] as const;
+const EXTRA=["reports","settings","help","notifications"] as const;
 type Extra=typeof EXTRA[number];
 export const dynamic="force-dynamic";
 export function generateStaticParams(){return EXTRA.map(screen=>({screen}));}

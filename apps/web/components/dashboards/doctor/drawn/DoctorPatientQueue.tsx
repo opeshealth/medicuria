@@ -24,14 +24,16 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from "./DoctorTriageForms";
-import {Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
-import {ArrowRight} from "lucide-react";
+import {Acts,Btn,Drawer,Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
+import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from "lucide-react";
 
 const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
-  noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting"},
+  noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting",more:"More",triageSummary:"View triage summary",handTo:"Hand over to a colleague",dna:"Mark as did not attend",
+  triageNc:"Not connected: the queue entry does not carry its triage answers to the doctor yet.",dnaNc:"Not connected: no queue command records a did-not-attend yet."},
  fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Avec le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
-  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente"},
+  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente",more:"Plus",triageSummary:"Voir le tri",handTo:"Transférer à un collègue",dna:"Marquer absent",
+  triageNc:"Pas encore relié : l’entrée de file ne transmet pas encore ses réponses de tri au médecin.",dnaNc:"Pas encore relié : aucune commande de file n’enregistre encore une absence."},
 } as const;
 /** G["Patient queue"] of the drawing, in the drawn order. */
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
@@ -63,7 +65,9 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
  const who=usePatientIdentities([...(queue.data??[]).map(e=>e.patientId),...(visits.data??[]).map(v=>v.patientId)]);
- const open=(patient:string,encounter:string|null)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink></span>;
+ const [more,setMore]=useState<string|null>(null);
+ const open=(patient:string,encounter:string|null)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
+  <Btn icon={MoreHorizontal} onClick={()=>setMore(patient)} label={t.more}>{t.more}</Btn></span>;
  const state=(x:string)=>x==="WAITING"?<Pill tone="warn">{t.waitingW}</Pill>:x==="CALLED"?<Pill tone="rou">{t.calledW}</Pill>:x==="IN_CONSULTATION"?<Pill tone="ok">{t.withDoctor}</Pill>
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
  const wired={
@@ -81,6 +85,12 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
    <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
    <Chart icon={PieChart} title={t.acuity}><Ring word={t.waiting} label={t.acuity} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:waiting.length-urgent,tone:"blue"}]}/></Chart>
   </Charts>}
+  {more&&<Drawer title={t.more} onClose={()=>setMore(null)} lang={lang}>
+   <Acts>
+    <Btn icon={ClipboardList} why={t.triageNc}>{t.triageSummary}</Btn>
+    <PatientTaskLink screen="M10-S04" patient={more} className={cx.sm}><Ic icon={ArrowRightLeft}/>{t.handTo}</PatientTaskLink>
+    <Btn icon={UserRoundX} why={t.dnaNc}>{t.dna}</Btn>
+   </Acts></Drawer>}
   <div className={cx.end}/>
  </Page>;
 }

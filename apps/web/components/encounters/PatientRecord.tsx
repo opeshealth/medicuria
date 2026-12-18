@@ -8,7 +8,7 @@
  * Summary tab's "More for this patient" list with this patient and visit handed over; each is listed only when the signed-in menu can open it. A tab with no service behind it says "Not connected" and why. "View" on a consultation opens its detail page.
  */
 import {Fragment,useEffect,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
-import {Activity,BedDouble,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck} from "lucide-react";
+import {Activity,BedDouble,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck,Plus,Send,FilePen} from "lucide-react";
 import {Dw2} from "../drawn/Dw2";
 import {allergyCall} from "../../lib/allergies/client";
 import {showDate,showTime} from "../../lib/facility-profile";
@@ -47,7 +47,8 @@ const T={
   billsWhy:"no read lists a patient's bills and payments for the doctor's role",docsWhy:"no read lists the documents issued to a patient for the doctor's role",
   notAdmitted:"Not admitted: this visit has no bed.",checkCode:"Check code",checkWhy:"no service issues a patient-record check code yet",
   actions:"Record actions",vitalsAct:"Record vitals",lab:"Order lab",img:"Order imaging",rx:"Prescribe",refer:"Refer",follow:"Follow-up",admit:"Admit",
-  more:"More for this patient",completeRecord:"Complete patient record",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read."},
+  more:"More for this patient",completeRecord:"Complete patient record",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read.",
+  triageAnswers:"Triage answers",question:"Question asked at triage",answer:"Answer",addDx:"Add diagnosis",addAllergy:"Add allergy",signSend:"Sign and send to pharmacy",addAmend:"Add amendment"},
  fr:{tabs:{summary:"Résumé",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et prescriptions",problems:"Problèmes et allergies",notes:"Notes",
    visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
   record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le résumé",view:"Voir",consult:"Consulter",wardRound:"Tournée",transfer:"Transfert",
@@ -59,8 +60,17 @@ const T={
   billsWhy:"aucune lecture ne liste les factures et paiements d’un patient pour le rôle du médecin",docsWhy:"aucune lecture ne liste les documents délivrés à un patient pour le rôle du médecin",
   notAdmitted:"Non hospitalisé : cette visite n’a pas de lit.",checkCode:"Code de contrôle",checkWhy:"aucun service ne délivre encore de code de contrôle du dossier patient",
   actions:"Actions du dossier",vitalsAct:"Enregistrer les constantes",lab:"Demander une analyse",img:"Demander une imagerie",rx:"Prescrire",refer:"Orienter",follow:"Suivi",admit:"Hospitaliser",
-  more:"Plus pour ce patient",completeRecord:"Dossier complet du patient",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu."},
+  more:"Plus pour ce patient",completeRecord:"Dossier complet du patient",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu.",
+  triageAnswers:"Réponses du triage",question:"Question posée au triage",answer:"Réponse",addDx:"Ajouter un diagnostic",addAllergy:"Ajouter une allergie",signSend:"Signer et envoyer à la pharmacie",addAmend:"Ajouter un amendement"},
 } as const;
+
+/** The drawn names of the "More for this patient" screens (2-doctor.html G.Consultations), where they differ from the catalog. */
+const DRAWN_LABEL:Record<string,{en:string;fr:string}>={
+ "M05-S05":{en:"Signed notes and amendments",fr:"Notes signées et amendements"},
+ "M17-S01":{en:"Specialty worklist",fr:"Liste de travail spécialisée"},
+ "M17-S02":{en:"Specialty enrolment",fr:"Inscription en spécialité"},
+ "M17-S03":{en:"Specialty overview",fr:"Vue d’ensemble spécialisée"},
+};
 
 type Allergy={substance:string;reaction:string;status:string};
 
@@ -138,22 +148,28 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    {moreCount>0&&<details className={m.more} data-patient-more="">
     <summary>{t.more+" ("+moreCount+")"}</summary>
     <div className={m.moreGrid}>{moreCols.map(({g,ids})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
-     <ul>{ids.map(id=><li key={id}><PatientTaskLink {...go(id)} className={m.otherLink}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</PatientTaskLink></li>)}</ul></div>)}</div>
+     <ul>{ids.map(id=><li key={id}><PatientTaskLink {...go(id)} className={m.otherLink}><ChevronRight aria-hidden="true"/>{DRAWN_LABEL[id]?.[lang]??screenLabel(id,lang)}</PatientTaskLink></li>)}</ul></div>)}</div>
    </details>}</>,
-  triage:()=>nc(t.triageWhy),
+  triage:()=><><h2>{t.triageAnswers}</h2><div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.question}</th><th>{t.answer}</th></tr></thead><tbody><tr><td colSpan={2}>—</td></tr></tbody></table></div>{nc(t.triageWhy)}</>,
   consultations:()=>visitsTable(true),
   vitals:()=>e?guard(vitalsPhase,()=>table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
    <td>{v.sys||v.dia?(v.sys||"—")+"/"+(v.dia||"—"):"—"}</td><td>{v.pulse||"—"}</td><td>{v.spo2||"—"}</td><td>{v.weight||"—"}</td></tr>),!vitals.length)):<p className={r.state}>{t.noVisit}</p>,
   results:()=><>
    {guard(labs.phase,()=>table([t.test,t.status,t.requested],(labs.data??[]).map(o=><tr key={o.orderId}><td>{o.tests}</td><td>{o.status||"—"}</td><td>{when(o.at)}</td></tr>),!(labs.data??[]).length))}
    {base1[IR]&&base1[IS]&&(imaging?table([t.study,t.status],imaging.map(i=><tr key={i.requestId} data-state={i.critical?"critical":undefined}><td>{i.study}</td><td>{i.state||"—"}</td></tr>),!imaging.length):<p className={r.state}>{ph(base1[IR].phase==="reading"?"reading":"failed")}</p>)}</>,
-  orders:()=>guard(meds.phase,()=>table([t.medicine,t.status,t.prescribedAt],(meds.data??[]).map(m=><tr key={m.orderId}><td>{m.medication}</td><td>{m.status||"—"}</td><td>{when(m.at)}</td></tr>),!(meds.data??[]).length)),
+  orders:()=><>{guard(meds.phase,()=>table([t.medicine,t.status,t.prescribedAt],(meds.data??[]).map(m=><tr key={m.orderId}><td>{m.medication}</td><td>{m.status||"—"}</td><td>{when(m.at)}</td></tr>),!(meds.data??[]).length))}
+   <div className={r.acts}><PatientTaskLink {...go("M08-S03")} className="sm p"><Send size={14} aria-hidden="true"/>{t.signSend}</PatientTaskLink></div></>,
   problems:()=><>
    <h2>{t.allergies}</h2>
    {allergies.phase!=="ready"?<p className={r.state}>{ph(allergies.phase)}</p>:table([t.allergy,t.reaction],allergyRows.map((a,i)=><tr key={i}><td>{a.substance}</td><td>{a.reaction||"—"}</td></tr>),!allergyRows.length)}
    <h2>{t.activeDx}</h2>
-   {e?guard(dx.phase,()=>table([t.problem,t.status],activeDx.map(d=><tr key={d.id}><td>{(d.code?d.code+" ":"")+d.display}</td><td>{d.status}</td></tr>),!activeDx.length)):<p className={r.state}>{t.noVisit}</p>}</>,
-  notes:()=>e?guard(notes.phase,()=>table([t.title,t.status],(notes.data??[]).filter(n=>!n.confidential).map(n=><tr key={n.id}><td>{n.title||"—"}</td><td>{n.status}</td></tr>),!(notes.data??[]).length)):<p className={r.state}>{t.noVisit}</p>,
+   {e?guard(dx.phase,()=>table([t.problem,t.status],activeDx.map(d=><tr key={d.id}><td>{(d.code?d.code+" ":"")+d.display}</td><td>{d.status}</td></tr>),!activeDx.length)):<p className={r.state}>{t.noVisit}</p>}
+   <div className={r.acts}>
+    <PatientTaskLink {...go("M05-S03")} className="sm"><Plus size={14} aria-hidden="true"/>{t.addDx}</PatientTaskLink>
+    <PatientTaskLink {...go("M07-S02")} className="sm"><Plus size={14} aria-hidden="true"/>{t.addAllergy}</PatientTaskLink>
+   </div></>,
+  notes:()=><>{e?guard(notes.phase,()=>table([t.title,t.status],(notes.data??[]).filter(n=>!n.confidential).map(n=><tr key={n.id}><td>{n.title||"—"}</td><td>{n.status}</td></tr>),!(notes.data??[]).length)):<p className={r.state}>{t.noVisit}</p>}
+   <div className={r.acts}><PatientTaskLink {...go("M05-S05")} className="sm"><FilePen size={14} aria-hidden="true"/>{t.addAmend}</PatientTaskLink></div></>,
   visits:()=>visitsTable(false),
   documents:()=><>
    {guard(referrals.phase,()=>table([t.urgency,t.side,t.status,t.updated],(referrals.data??[]).map((x,i)=><tr key={i}><td>{str(x.urgency)||"—"}</td><td>{str(x.owner_side)||str(x.ownerSide)||"—"}</td><td>{str(x.status)||"—"}</td>

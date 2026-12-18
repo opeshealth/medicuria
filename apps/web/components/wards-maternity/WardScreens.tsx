@@ -12,6 +12,7 @@ import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
 import type {WardView} from "./ward-routes";
+import {PrintListButton,WardFormButton} from "./WardDialogs";
 
 const fr=(t:PageText):PageText=>{
  const m=(s:string)=>w14("fr",s);
@@ -20,7 +21,9 @@ const fr=(t:PageText):PageText=>{
 };
 const make=(icon:PageSpec["icon"],actionIcons:PageSpec["actionIcons"],en:PageText,frMissing:string,frSub?:string):PageSpec=>{const f=fr(en);return {icon,actionIcons,en,fr:{...f,sub:frSub??f.sub,missing:frMissing}};};
 
-const SPECS:Record<"handover"|"orders"|"registers",PageSpec>={
+const SPECS:Record<"handover"|"orders"|"registers"|"stock",PageSpec>={
+ stock:make(FileText,[Plus],{title:"Stock requests",sub:"What the ward asks the stock office for.",actions:["New request"],lists:[{cols:["Request","Item","State",""]}],
+  missing:"ward stock requests are not yet listed here."},"les demandes de stock du service ne sont pas encore listées ici.","Ce que le service demande au magasin."),
  handover:make(FileText,[Plus],{title:"Ward handover",sub:"Risks, pending work and changes, written at the end of a shift.",actions:["Write handover"],lists:[{cols:["Ward","From","State",""]}],cards:["Patients on this ward"],
   missing:"no service stores or lists ward handovers yet."},"aucun service n'enregistre ni ne liste encore les transmissions de service.","Risques, travail en attente et changements, écrits en fin de poste."),
  orders:make(FlaskConical,[Plus],{title:"Tests, imaging and blood",sub:"Ordered from the ward, with the result and its files.",actions:["New order"],lists:[{cols:["What","Where","State",""]}],
@@ -29,10 +32,13 @@ const SPECS:Record<"handover"|"orders"|"registers",PageSpec>={
   missing:"no ward register or report service exists yet."},"aucun service de registre ou de rapport de service n'existe encore.","Documents d'abord, puis chiffres."),
 };
 
-export function WardViewScreen({view}:{view:"handover"|"orders"|"registers"|"newborn"}){
+export function WardViewScreen({view}:{view:"handover"|"orders"|"registers"|"newborn"|"stock"}){
  const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
  if(view==="newborn")return <MaternityDrawn view="newborn"/>;
- return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."} extra={view==="handover"?<HandoverDetail l={l}/>:undefined}/></WardShell></div>;
+ return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."} extra={<>{view==="handover"&&<><p className="cx-row"><WardFormButton k="handover" l={l}/></p><HandoverDetail l={l}/></>}
+  {view==="orders"&&<p className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></p>}
+  {view==="stock"&&<p className="cx-row"><WardFormButton k="stock" l={l}/></p>}
+  {view==="registers"&&<p className="cx-row"><PrintListButton l={l} title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p>}</>}/></WardShell></div>;
 }
 
 /** Drawn handover record (Accept by another person, Print, Message, Patients on this ward). No handover service yet: the buttons stay off. */

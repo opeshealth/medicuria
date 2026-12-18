@@ -10,9 +10,8 @@
  *  - licence: the credentials sent with me/profile, POST me/credentials (pending until a second person verifies), POST me/credentials/{id}/withdraw.
  * What no service sends (blood group, card validity, duty names and places, payslips, training list) is "—" with the reason; nothing is invented.
  */
-import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import qrcode from "qrcode-generator";
-import {BadgeCheck,Building2,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
+import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
 import {call,HIDDEN_AMOUNT,newKey,shiftHours,shownAmount,uniqueShifts,weekDates,type Failure,type Result} from "../../../../lib/hr/client";
 import {enumLabel} from "../../../../lib/hr/i18n";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -21,6 +20,7 @@ import type {Pay} from "../../../profile/MyPay";
 import {useSubmit} from "../../../profile/use-submit";
 import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
 import p from "./profile.module.css";
+import {StaffIdCardFaces} from "../../../profile/StaffIdCard";
 
 const T={
  en:{cardTitle:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
@@ -40,7 +40,8 @@ const T={
   licTitle:"Licence and qualifications",add:"Add an entry",kind:"Type",title:"Title",number:"Number",issuer:"Issued by",issuedOn:"Issue date",expiresOn:"Expiry date",docRef:"Where the original is filed",
   withdraw:"Withdraw",expiredW:"Expired",noCreds:"No entry recorded yet.",credNote:"A new entry stays pending until a second authorised person verifies it. It never grants a clinical privilege by itself.",
   required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not connected yet: the training and posts history has no read.",
-  addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add"},
+  addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add",askHr:"Ask HR about my pay",viewPayslip:"View payslip",askHrWhy:"Not connected: there is no pay-query service for staff yet. Ask human resources in person.",trainingPost:"Training or post",where:"Where",when:"When",
+  docs:"Documents",docsWhy:"Not connected: signed staff documents (contracts, letters, agreements, licences, training, reviews) have no read for staff yet.",docAll:"All",docContract:"Contract",docPay:"Pay",docAgreements:"Agreements",docLicences:"Licences",docTraining:"Training",docReviews:"Reviews",docKinds:"Document types"},
  fr:{cardTitle:"Carte d’identité professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte d’identité professionnelle",staffId:"Matricule",blood:"Groupe sanguin",validTo:"Valable jusqu’au",
   verify:"Scanner pour vérifier",qrOnly:"Le code contient uniquement le matricule ; la vérification qu’une carte est encore valide n’est pas encore disponible.",council:"Ordre des médecins",department:"Service",
   issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistré",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
@@ -58,7 +59,8 @@ const T={
   licTitle:"Autorisation et diplômes",add:"Ajouter une entrée",kind:"Type",title:"Intitulé",number:"Numéro",issuer:"Délivré par",issuedOn:"Date de délivrance",expiresOn:"Date d’expiration",docRef:"Classement de l’original",
   withdraw:"Retirer",expiredW:"Expiré",noCreds:"Aucune entrée enregistrée.",credNote:"Une nouvelle entrée reste en attente jusqu’à sa vérification par une seconde personne autorisée. Elle n’accorde jamais à elle seule un privilège clinique.",
   required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore relié : l’historique des formations et postes n’a pas de lecture.",
-  addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter"}
+  addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter",askHr:"Interroger les RH sur ma paie",viewPayslip:"Voir le bulletin",askHrWhy:"Non connecté : il n’existe pas encore de service de questions sur la paie pour le personnel. Adressez-vous aux ressources humaines.",trainingPost:"Formation ou poste",where:"Lieu",when:"Date",
+  docs:"Documents",docsWhy:"Non connecté : les documents signés du personnel (contrats, lettres, accords, autorisations, formations, évaluations) n’ont pas encore de lecture pour le personnel.",docAll:"Tous",docContract:"Contrat",docPay:"Paie",docAgreements:"Accords",docLicences:"Autorisations",docTraining:"Formation",docReviews:"Évaluations",docKinds:"Types de documents"}
 } as const;
 type W=(typeof T)[keyof typeof T];
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
@@ -76,43 +78,8 @@ function FailLine({failure,lang,what,onRetry}:{failure:Failure;lang:Lang;what:st
 /* ---------- Staff ID card ---------- */
 export function DrawnIdCard({lang,employment,profile,credentials}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials:Credential[]}){
  const t:W=T[lang];
- const hospital=useFacilityProfile().values;
- const staffId=employment.staffId??employment.staffNumber;
- const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(staffId);q.make();return q.createDataURL(3,2);},[staffId]);
- const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
- const licence=credentials.find(c=>(c.kind==="LICENCE"||c.kind==="REGISTRATION")&&c.status!=="WITHDRAWN");
- const contact=[hospital.address,hospital.city,hospital.phone].filter(Boolean).join(" · ");
  return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn>}>
-  <div className={p.cards} data-print-card="">
-   <article className={p.face} aria-label={t.card}>
-    <div className={p.band}><Building2 aria-hidden="true"/><b>{hospital.hospitalName??t.noHospital}</b><span>{t.card}</span></div>
-    <div className={p.cardPhoto} role="img" aria-label={t.photo}><User aria-hidden="true"/></div>
-    {seal&&<img className={p.seal} src={seal} alt=""/>}
-    <div className={p.cardName}><b>{employment.givenName} {employment.familyName}</b><span>{employment.departmentName||t.notRecorded}</span></div>
-    <div className={p.roleBand}>{employment.positionTitle||t.notRecorded}</div>
-    <div className={p.chips}>
-     <div>{t.staffId}<b>{staffId}</b></div>
-     <div>{t.blood}<b><Dash why={t.notSent}/></b></div>
-     <div>{t.validTo}<b>{licence?.expiresOn?day(licence.expiresOn):<Dash why={t.notSent}/>}</b></div>
-    </div>
-   </article>
-   <article className={p.face} aria-label={t.card}>
-    <div className={p.backBar}/>
-    <div className={p.backBody}>
-     <div className={p.qrRow}><img src={qr} alt={t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={p.note}>{t.qrOnly}</span></div></div>
-     <dl className={p.cardFacts}>
-      <dt>{t.council}</dt><dd>{licence?.number??<Dash why={t.notSent}/>}</dd>
-      <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
-      <dt>{t.issued}</dt><dd><Dash why={t.notSent}/></dd>
-      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
-     </dl>
-     <div className={p.sigLine}/><div className={p.note}>{t.holder}</div>
-     <div className={p.sigLine}/><div className={p.note}>{t.director}</div>
-     <p className={p.belongs}>{fill(t.belongs,{h:hospital.hospitalName??t.theHospital})}</p>
-    </div>
-    {contact&&<div className={p.cardFoot}>{contact}</div>}
-   </article>
-  </div>
+  <StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/>
  </Sheet>;
 }
 
@@ -235,7 +202,10 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
     <Facts rows={[[t.employer,c.employerCode],[t.effective,day(c.effectiveFrom)],[t.until,c.effectiveTo?day(c.effectiveTo):"—"]]}/>
    </>:<p>{t.noContract}</p>}
   </Sheet>
-  <Sheet icon={FileText} title={t.payslips} id="dp-payslips"><p className={p.note}>{t.payslipsWhy}</p></Sheet>
+  <Sheet icon={FileText} title={t.payslips} id="dp-payslips" actions={<Btn icon={Send} why={t.askHrWhy}>{t.askHr}</Btn>}>
+   <p className={p.note}>{t.payslipsWhy}</p>
+   <Btn icon={Eye} why={t.payslipsWhy}>{t.viewPayslip}</Btn>
+  </Sheet>
  </div>;
 }
 
@@ -264,7 +234,11 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
    {withdraw.failure&&<p role="alert" className={p.note}>{errorText(withdraw.failure,lang)}</p>}
    <small className={p.small}>{t.credNote}</small>
   </Sheet>
-  <Sheet icon={MapPin} title={t.training} id="dp-training"><p className={p.note}>{t.trainingWhy}</p></Sheet>
+  <Sheet icon={MapPin} title={t.training} id="dp-training">
+   <table className={"list-rows"}><caption className={p.note}>{t.trainingWhy}</caption>
+    <thead><tr><th scope="col">{t.trainingPost}</th><th scope="col">{t.where}</th><th scope="col">{t.when}</th></tr></thead>
+    <tbody><tr><td colSpan={3}>—</td></tr></tbody></table>
+  </Sheet>
   {adding&&<Drawer title={t.addTitle} onClose={()=>setAdding(false)} lang={lang}>
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
     <Field label={t.kind+" *"} id="dp-cr-kind"><select id="dp-cr-kind" className={cx.in} value={draft.kind} onChange={set("kind")}>{Object.entries(KIND_LABEL).map(([k,v])=><option key={k} value={k}>{v[lang]}</option>)}</select></Field>
@@ -279,4 +253,15 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
    </form>
   </Drawer>}
  </div>;
+}
+
+/* ---------- Employment contract: the drawn document list (All, Contract, Pay, Agreements, Licences, Training, Reviews) ---------- */
+export function DrawnDocuments({lang}:{lang:Lang}){
+ const t:W=T[lang];
+ const kinds=[t.docAll,t.docContract,t.docPay,t.docAgreements,t.docLicences,t.docTraining,t.docReviews];
+ const [kind,setKind]=useState(0);
+ return <Sheet icon={FileText} title={t.docs} id="dp-docs">
+  <div className={p.links} role="group" aria-label={t.docKinds}>{kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===i} onClick={()=>setKind(i)}>{k}</button>)}</div>
+  <p className={p.note}>{t.docsWhy}</p>
+ </Sheet>;
 }

@@ -91,7 +91,9 @@
   "R18K": "M18",
   "R29M": "M22",
   "R29D": "M22",
-  "R29A": "M22"
+  "R29A": "M22",
+  "R22R": "M14",
+  "R22S": "M14"
  },
  "personas": {
   "clinician": "R01",
@@ -291,8 +293,8 @@
   "portalstaffphone": "R18S",
   "selfcheckin": "R18K",
   "midwife": "R06",
-  "recoverynurse": "R22",
-  "sterilisationtech": "R22",
+  "recoverynurse": "R22R",
+  "sterilisationtech": "R22S",
   "imagingreception": "R18",
   "staffselfservice": "R58"
  },
@@ -300,6 +302,22 @@
   [
    "R46",
    "patient.self"
+  ],
+  [
+   "R22R",
+   "m14:handover",
+   "!m14:readiness",
+   "!m14:checklist",
+   "!m14:perform",
+   "!m14:intraop"
+  ],
+  [
+   "R22S",
+   "m14:readiness",
+   "!m14:handover",
+   "!m14:checklist",
+   "!m14:perform",
+   "!m14:intraop"
   ],
   [
    "R22",
@@ -4745,6 +4763,44 @@
      ]
     }
    ]
+  },
+  "R22R": {
+   "name": "Recovery nurse",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    },
+    {
+     "en": "Theatre schedule",
+     "fr": "Programme opératoire",
+     "ids": [
+      "M14-S01"
+     ]
+    },
+    {
+     "en": "Recovery and handover",
+     "fr": "Réveil et transmission",
+     "ids": [
+      "M14-S06"
+     ]
+    }
+   ]
+  },
+  "R22S": {
+   "name": "Sterilisation technician",
+   "groups": [
+    {
+     "en": "My work",
+     "fr": "Mon travail",
+     "ids": [
+      "G-S04"
+     ]
+    }
+   ]
   }
  },
  "sections": {
@@ -8460,7 +8516,7 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Package",
-       "href": "/workforce/stock-requests"
+       "href": "/workforce/wards/views/stock"
       },
       {
        "en": "Registers and reports",
@@ -8730,7 +8786,7 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Package",
-       "href": "/workforce/stock-requests"
+       "href": "/workforce/wards/views/stock"
       },
       {
        "en": "Registers and reports",
@@ -13100,6 +13156,136 @@
        "icon": "CircleHelp",
        "href": "/workforce/stores/help",
        "area": "M22"
+      }
+     ]
+    }
+   ]
+  },
+  "R22R": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Réveil",
+       "icon": "Bed",
+       "ids": [
+        "M14-S06"
+       ]
+      },
+      {
+       "en": "Anaesthesia chart",
+       "fr": "Feuille d’anesthésie",
+       "icon": "ChartLine",
+       "ids": [
+        "M14-S04"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R22S": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Instrument sets",
+       "fr": "Boîtes",
+       "icon": "Box",
+       "href": "/workforce/surgery/instrument-sets",
+       "area": "M14"
+      },
+      {
+       "en": "Steriliser cycles",
+       "fr": "Cycles",
+       "icon": "Flame",
+       "href": "/workforce/surgery/steriliser-cycles",
+       "area": "M14"
+      },
+      {
+       "en": "Sterilisers",
+       "fr": "Stérilisateurs",
+       "icon": "Wrench",
+       "href": "/workforce/surgery/sterilisers",
+       "area": "M14"
+      },
+      {
+       "en": "Registers and reports",
+       "fr": "Registres",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ],
+       "href": "/workforce/surgery/registers",
+       "area": "M14"
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "href": "/workforce/stock-requests"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
       }
      ]
     }

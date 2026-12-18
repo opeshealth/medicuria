@@ -138,6 +138,7 @@ export function ConsultationDrawers({
 
  // Diagnosis state
  const [dxSearch,setDxSearch]=useState("");
+ const [labQuery,setLabQuery]=useState("");
  const [dxCode,setDxCode]=useState("");
  const [dxDisplay,setDxDisplay]=useState("");
  const [dxCertainty,setDxCertainty]=useState("CONFIRMED");
@@ -389,10 +390,10 @@ export function ConsultationDrawers({
 
     {kind==="note"&&<form className="cvw-form" onSubmit={submitNote}>
      <label>{fr?"Titre de la note":"Note title"}<input type="text" value={noteTitle} onChange={e=>setNoteTitle(e.target.value)} placeholder={fr?"Note de consultation clinique":"Clinical Consultation Note"} required/></label>
-     <label>{fr?"Subjectif (Motif, histoire de la maladie)":"Subjective (Chief complaint & HPI)"}<textarea rows={3} value={subjective} onChange={e=>setSubjective(e.target.value)} placeholder={fr?"Symptômes rapportés, durée, évolution…":"Reported symptoms, onset, severity…"} required/></label>
+     <label>{fr?"Anamnèse — part des réponses du triage":"History — starts from the triage answers"}<textarea rows={3} value={subjective} onChange={e=>setSubjective(e.target.value)} placeholder={fr?"Symptômes rapportés, durée, évolution…":"Reported symptoms, onset, severity…"} required/></label>
      <label>{fr?"Objectif (Examen clinique & constantes)":"Objective (Physical exam & key vitals)"}<textarea rows={3} value={objective} onChange={e=>setObjective(e.target.value)} placeholder={fr?"Auscultation, abdomen, examen neurologique…":"Cardiopulmonary exam, abdominal findings, vitals review…"}/></label>
      <label>{fr?"Évaluation (Hypothèses & synthèse)":"Assessment (Clinical impression)"}<textarea rows={2} value={assessment} onChange={e=>setAssessment(e.target.value)} placeholder={fr?"Synthèse diagnostique et gravité…":"Working diagnosis & severity assessment…"}/></label>
-     <label>{fr?"Plan (Examens, traitement, suivi)":"Plan (Workup, therapy, follow-up)"}<textarea rows={3} value={plan} onChange={e=>setPlan(e.target.value)} placeholder={fr?"Traitement prescrit, surveillance, consignes de retour…":"Orders, medications, discharge or admission plan…"}/></label>
+     <label>{fr?"Conduite à tenir et conseils au patient":"Plan and advice to the patient"}<textarea rows={3} value={plan} onChange={e=>setPlan(e.target.value)} placeholder={fr?"Traitement prescrit, surveillance, consignes de retour…":"Orders, medications, discharge or admission plan…"}/></label>
      <label className="cvw-check"><input type="checkbox" checked={confidential} onChange={e=>setConfidential(e.target.checked)}/>{fr?"Marquer comme note confidentielle (accès restreint)":"Mark as confidential clinical note (restricted access)"}</label>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
@@ -432,7 +433,7 @@ export function ConsultationDrawers({
     {kind==="rx"&&<form className="cvw-form" noValidate onSubmit={submitRx}>
      {/* Owner's drug-allergy guard box. The allergy and interaction decision is the medication service's (it sets reviewRequired); no cross-reactivity rule is built into the page. */}
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Le service des médicaments vérifie allergies et interactions avant l’autorisation.":"The medication service checks allergies and interactions before authorisation."}</p></div></div>}
-     <FormularyPicker id="cvw-rx-f" lang={locale} required entry={rx.entry} version={rx.version} onChange={(entry,version)=>setRx(x=>({...x,entry,version}))}/>
+     <FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version)=>setRx(x=>({...x,entry,version}))}/>
      <div className="cvw-form-row">
       <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
       <label>{fr?"Priorité":"Priority"}<select value={rx.priority} onChange={e=>setRxField("priority")(e.target.value)}>
@@ -467,12 +468,15 @@ export function ConsultationDrawers({
       </select></label>
       <label className="cvw-check cvw-check-end"><input type="checkbox" checked={labFasting} onChange={e=>setLabFasting(e.target.checked)}/>{fr?"Patient à jeun requis":"Fasting specimen required"}</label>
      </div>
+     <label>{fr?"Sang":"Blood"}<input type="search" disabled aria-describedby="cvw-blood-why" placeholder={fr?"Commander du sang ou un test de compatibilité…":"Order blood or cross-match…"}/></label>
+     <small id="cvw-blood-why">{fr?"Non connecté : la demande de sang passe par le formulaire Demande de sang.":"Not connected: blood is requested from the Blood request form."}</small>
      {labCatalog===null?<p role="status">{fr?"Chargement du catalogue d’analyses…":"Loading the test catalogue…"}</p>
       :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span></p>
       :!labCatalog.length?<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucune analyse n’est encore approuvée dans le catalogue du laboratoire.":"No test has been approved in the laboratory catalogue yet."}</span></p>
       :<fieldset className="cvw-panel-checks">
        <legend>{fr?"Analyses du catalogue de l’hôpital":"Tests from the hospital catalogue"}</legend>
-       {labCatalog.map(p=>{
+       <input type="search" value={labQuery} maxLength={100} onChange={e=>setLabQuery(e.target.value)} placeholder={fr?"Rechercher des analyses de laboratoire…":"Search laboratory tests…"} aria-label={fr?"Rechercher des analyses de laboratoire":"Search laboratory tests"}/>
+       {labCatalog.filter(p=>labSelected.includes(p.testCode)||!labQuery.trim()||((p.display??"")+" "+p.testCode).toLowerCase().includes(labQuery.trim().toLowerCase())).map(p=>{
         const checked=labSelected.includes(p.testCode);
         return <label key={p.testCode} className={checked?"cvw-check-card cvw-check-card-on":"cvw-check-card"}>
          <input type="checkbox" checked={checked} onChange={()=>setLabSelected(prev=>checked?prev.filter(x=>x!==p.testCode):[...prev,p.testCode])}/>
@@ -483,12 +487,12 @@ export function ConsultationDrawers({
      <label>{fr?"Indication clinique":"Clinical indication"}<input type="text" value={labIndication} onChange={e=>setLabIndication(e.target.value)} placeholder={fr?"Ex: Fièvre persistante 72h, suspicion paludisme…":"e.g. Persistent fever 72h, rule out anaemia/infection…"}/></label>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
-      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!labSelected.length}><TestTube2 size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Ordering…"):(fr?`Envoyer au laboratoire (${labSelected.length})`:`Send to the laboratory (${labSelected.length})`)}</button>
+      <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy||!labSelected.length}><TestTube2 size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Ordering…"):(fr?`Envoyer les demandes (${labSelected.length})`:`Send requests (${labSelected.length})`)}</button>
      </div>
     </form>}
 
     {kind==="img"&&<form className="cvw-form" onSubmit={submitImg}>
-     <OfferedImagingPicker lang={locale} value={imgExam?.exam.refCode??""} onPick={(exam,display)=>{setImgExam({exam,display});setScrAnswers({});setScrOutcome("");}}/>
+     <OfferedImagingPicker lang={locale} placeholder={fr?"Rechercher des examens et radiographies…":"Search scans and X-rays…"} value={imgExam?.exam.refCode??""} onPick={(exam,display)=>{setImgExam({exam,display});setScrAnswers({});setScrOutcome("");}}/>
      <label>{fr?"Priorité":"Priority"}
       <select value={imgPriority} onChange={e=>setImgPriority(e.target.value)}>
        {["ROUTINE","URGENT","STAT"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v][locale]}</option>)}

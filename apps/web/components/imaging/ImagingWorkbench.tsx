@@ -37,7 +37,8 @@ import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
-import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup} from "../imaging-drawn/ReportKit";
+import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts} from "../imaging-drawn/ReportKit";
+import {NcField,NO_STORE_WHY,OrderExtras} from "../imaging-drawn/DrawnExtras";
 import {Card as DwCard,Head as DwHead} from "../drawn-work/DrawnWork";
 /** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
 const COL_ICON:Record<string,LucideIcon>={patient:User,exam:ScanLine,number:Hash,modality:LayoutDashboard,priority:CircleAlert,screening:ShieldCheck,state:ListChecks,action:MousePointerClick,time:Clock};
@@ -96,7 +97,7 @@ const dict={
   viewerReady:"Open the study in the viewer (new tab)",viewerShort:"The link is for you and this study only and expires within minutes. Ask for it again if it has expired.",
   settingsTab:"Administrator settings",settingsDenied:"Your role cannot open the imaging settings.",
   technique:"Technique",comparison:"Comparison",findings:"Findings",impression:"Impression",template:"Report template",noTemplate:"No template",
-  critical:"This report contains a critical finding",criticalNote:"When the report is signed the requesting clinician is alerted at once and must acknowledge the finding after reading it back. If nobody acknowledges it in time it is escalated.",criticalDef:"Type of critical finding",none:"None",recorded:"Recorded type",
+  critical:"Critical finding: the doctor must be telephoned",criticalNote:"When the report is signed the requesting clinician is alerted at once and must acknowledge the finding after reading it back. If nobody acknowledges it in time it is escalated.",criticalDef:"Type of critical finding",none:"None",recorded:"Recorded type",
   amend:"Amendment",amendOf:"Amends verified version",amendReason:"Reason for the amendment",
   saveDraft:"Save draft",sign:"Sign and send for verification",saveFirst:"Save the draft before signing it.",draftOpen:"Draft in progress, version",
   signTitle:"Sign this report?",signBody:"You sign the report of {study} for {patient} and send it for verification.",signCritical:" It is flagged as a critical finding.",
@@ -137,13 +138,13 @@ const dict={
   study:"Référence de l'étude envoyée au scanner",studyNote:"Reprise de la liste de travail du scanner : le scanner enregistre les images sous cette référence.",outcome:"Résultat",
   contrastGiven:"Produit de contraste administré",contrastRequiredNote:"Cette demande exige un produit de contraste : indiquez s'il a été administré.",contrastAgent:"Produit de contraste (nom et concentration)",contrastVolume:"Volume de contraste (mL)",
   dose:"Dose de rayonnement (telle qu'affichée par le scanner)",doseNote:"Recopiez les valeurs du rapport de dose du scanner. Laissez vide si l'examen n'utilise pas de rayonnement ionisant.",ctdi:"CTDIvol (mGy)",dlp:"PDL (mGy·cm)",dap:"Produit dose-surface (Gy·cm²)",fluoro:"Durée de scopie (secondes)",
-  numberHint:"Un nombre, jusqu'à 4 décimales.",notAnswered:"Non renseigné",series:"Nombre de séries",instances:"Nombre d'images",performed:"Réalisé le",identity:"J'ai vérifié l'identité du patient au scanner",confirmAcquisition:"Confirmer l'acquisition",acquisition:"Acquisition",
+  numberHint:"Un nombre, jusqu'à 4 décimales.",notAnswered:"Non renseigné",series:"Nombre de séries",instances:"Nombre d'images",performed:"Réalisé le",identity:"J'ai vérifié à nouveau l'identité du patient à l'appareil",confirmAcquisition:"Confirmer l'acquisition",acquisition:"Acquisition",
   launch:"Ouvrir les images dans la visionneuse",noImages:"Aucune image n'est encore enregistrée pour cet examen.",pacsUnavailable:"PACS indisponible. Les métadonnées de l'étude ci-dessous sont conservées ; Medicuria ne détient ni n'affiche aucune image.",pacsNote:"Le visualiseur PACS externe est une surface d'intégration ; Medicuria ne revendique aucune interprétation d'image certifiée.",
   launchUsed:"Ce lien de la visionneuse a déjà été émis et ne peut pas l'être de nouveau. Sélectionnez encore Ouvrir les images dans la visionneuse pour obtenir un nouveau lien.",
   viewerReady:"Ouvrir l'étude dans la visionneuse (nouvel onglet)",viewerShort:"Le lien est réservé à vous et à cette étude et expire en quelques minutes. Redemandez-le s'il a expiré.",
   settingsTab:"Paramètres administrateur",settingsDenied:"Votre rôle ne permet pas d’ouvrir les paramètres d’imagerie.",
   technique:"Technique",comparison:"Comparaison",findings:"Constatations",impression:"Conclusion",template:"Modèle de compte rendu",noTemplate:"Aucun modèle",
-  critical:"Ce compte rendu contient une découverte critique",criticalNote:"À la signature du compte rendu, le clinicien demandeur est alerté aussitôt et doit accuser réception de la découverte après l'avoir relue. Sans accusé de réception à temps, elle est escaladée.",criticalDef:"Type de découverte critique",none:"Aucun",recorded:"Type enregistré",
+  critical:"Découverte critique : le médecin doit être appelé",criticalNote:"À la signature du compte rendu, le clinicien demandeur est alerté aussitôt et doit accuser réception de la découverte après l'avoir relue. Sans accusé de réception à temps, elle est escaladée.",criticalDef:"Type de découverte critique",none:"Aucun",recorded:"Type enregistré",
   amend:"Rectificatif",amendOf:"Rectifie la version vérifiée",amendReason:"Motif du rectificatif",
   saveDraft:"Enregistrer le brouillon",sign:"Signer et envoyer pour vérification",saveFirst:"Enregistrez le brouillon avant de le signer.",draftOpen:"Brouillon en cours, version",
   signTitle:"Signer ce compte rendu ?",signBody:"Vous signez le compte rendu de {study} pour {patient} et l'envoyez pour vérification.",signCritical:" Il est signalé comme découverte critique.",
@@ -494,7 +495,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {detail.acquisition&&<div><dt>{t.acquisition}</dt><dd>{stateLabel(detail.acquisition.outcome,lang)} · {t.series}: {detail.acquisition.numberOfSeries} · {t.instances}: {detail.acquisition.numberOfInstances}</dd></div>}
   {detail.acquisition&&<div><dt>{t.contrastGiven}</dt><dd>{detail.acquisition.contrastGiven==null?t.notAnswered:detail.acquisition.contrastGiven?[t.yes,detail.acquisition.contrastAgent,detail.acquisition.contrastVolumeMl&&detail.acquisition.contrastVolumeMl+" mL"].filter(Boolean).join(" · "):t.no}</dd></div>}
   {detail.acquisition&&<div><dt>{t.dose}</dt><dd>{[detail.acquisition.ctdiVolMgy&&t.ctdi+": "+detail.acquisition.ctdiVolMgy,detail.acquisition.dlpMgyCm&&t.dlp+": "+detail.acquisition.dlpMgyCm,detail.acquisition.dapGyCm2&&t.dap+": "+detail.acquisition.dapGyCm2,detail.acquisition.fluoroSeconds!=null&&t.fluoro+": "+detail.acquisition.fluoroSeconds].filter(Boolean).join(" · ")||t.notAnswered}</dd></div>}</dl>;
- const reportText=(r:Report)=><article key={r.versionId} className={styles.version}><h3>{t.version} {r.versionNo}<Badge tone={r.status==="VERIFIED"?"good":"info"}>{stateLabel(r.status,lang)}</Badge>{r.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}</Badge>}{r.criticalFinding&&criticalBadge}</h3>
+ const reportText=(r:Report)=><article key={r.versionId} className={styles.version}><h3>{t.version} {r.versionNo}: {lang==="fr"?"Compte rendu":"Report"} <Badge tone={r.status==="VERIFIED"?"good":"info"}>{stateLabel(r.status,lang)}</Badge>{r.kind==="AMENDMENT"&&<Badge tone="warning">{t.amended}</Badge>}{r.criticalFinding&&criticalBadge}</h3>
   <dl className="kv"><div className={styles.wide}><dt>{t.comparison}</dt><dd>{r.comparison||"—"}</dd></div><div className={styles.wide}><dt>{t.findings}</dt><dd>{r.findings||"—"}</dd></div><div className={styles.wide}><dt>{t.impression}</dt><dd>{r.impression||"—"}</dd></div>
    <div><dt>{t.author}</dt><dd>{staff(r.authorId)}</dd></div>{r.verifiedBy&&<div><dt>{t.verifiedBy}</dt><dd>{staff(r.verifiedBy)}</dd></div>}
    {r.amendmentReasonCode&&<div><dt>{t.amendReason}</dt><dd>{reasonWords(r.amendmentReasonCode,lang)}</dd></div>}{r.returnReasonCode&&<div><dt>{t.returnReason}</dt><dd>{reasonWords(r.returnReasonCode,lang)}</dd></div>}</dl></article>;
@@ -580,6 +581,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {sheet(screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
     {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"} · {b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
+   <OrderExtras lang={lang} verified={detail.reports.some(r=>r.status==="VERIFIED")} cancelled={!!detail.cancelledAt}/>
+   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")}/>
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
   {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
@@ -590,6 +593,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.day} lang={lang}><input id="im-day" type="date" value={f.day} onChange={e=>void loadSlots(e.target.value,chosen.patientId.toLowerCase())}/></Field>
      <Field label={t.slot} lang={lang} required error={need("book",uuid.test(f.appointment.trim()))}><select id="im-slot" value={slots?.some(x=>x.appointmentId===f.appointment)?f.appointment:""} disabled={!slots?.length} onChange={e=>set("appointment")(e.target.value)}><option value="">—</option>
       {slots?.map(x=><option key={x.appointmentId} value={x.appointmentId}>{showTime(x.startsAt)} · {x.resourceCode} · {stateLabel(x.status,lang)}</option>)}</select></Field>
+     <NcField lang={lang} kind="check" label={["Preparation explained to the patient","Préparation expliquée au patient"]} why={NO_STORE_WHY}/>
      {f.day&&!slots&&!slotsFailure&&<StateMessage kind="loading" message={t.loading}/>}{slots&&!slots.length&&<StateMessage kind="empty" message={t.noSlot}/>}
      {slotsFailure&&<StateMessage kind={isOutage(slotsFailure)?"unavailable":"error"} message={t.slotsFailed} action={<button type="button" className={secondary} onClick={()=>void loadSlots(f.day,chosen.patientId.toLowerCase())}><RefreshCw {...I}/>{t.tryAgain}</button>}/>}
     </FormSection>
@@ -610,6 +614,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
      <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
      <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>
+     <NcField lang={lang} label={["Machine used","Appareil utilisé"]} why={NO_STORE_WHY}/>
+     <NcField lang={lang} label={["Consumable used","Consommable utilisé"]} why={["record it on Contrast and consumables","enregistrez-le dans Contraste et consommables"]}/>
     </FormSection>
     <FormSection legend={t.contrastGiven} columns={2} note={chosen.contrastRequired?t.contrastRequiredNote:undefined}>
      <Field label={t.contrastGiven} lang={lang} required={!!chosen.contrastRequired} error={need("acquire",!chosen.contrastRequired||!!f.contrastGiven)}><select id="im-cg" value={f.contrastGiven} onChange={e=>set("contrastGiven")(e.target.value)}><option value="">{t.notAnswered}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select></Field>
@@ -658,7 +664,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
      <h3>{t.screening}</h3><dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
-    <FormSection legend={t.reviewTitle}>{reasonField("im-rc",t.reasonText,"review",true)}</FormSection>
+    <FormSection legend={t.reviewTitle}><NcField lang={lang} kind="check" label={["Allergy (contrast, drugs, latex)","Allergie (contraste, médicaments, latex)"]} why={["allergies are read from the patient record (banner above)","les allergies sont lues dans le dossier du patient (bandeau ci-dessus)"]}/>{reasonField("im-rc",lang==="fr"?"Motif et précautions":"Reason and precautions","review",true)}</FormSection>
     <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>,closeDetail,detail)}</>}
 
   {settingsView&&(settingsAllowed===null?<StateMessage kind="loading" message={t.loading}/>:settingsAllowed?<ImagingSettings lang={lang}/>:<StateMessage kind="denied" message={t.settingsDenied}/>)}
@@ -681,6 +687,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <AttachImages lang={lang}/>
    <DrawnSection legend={t.criticalShort} note={t.criticalNote}>
     <DrawnCheck id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
+    <NcField lang={lang} kind="check" label={["Sign and send for verification (leave unticked to keep a draft)","Signer et envoyer pour vérification (laisser décoché pour garder un brouillon)"]} why={["use the Sign and send for verification button below","utilisez le bouton Signer et envoyer pour vérification ci-dessous"]}/>
     {f.critical&&<DrawnField label={t.criticalDef} lang={lang} error={need("report",reportValid())}><select id="im-cd" value={f.criticalDef} onChange={e=>set("criticalDef")(e.target.value)}><option value="">{t.none}</option>
      {f.criticalDef&&!definitions?.some(d=>d.configId===f.criticalDef)&&<option value={f.criticalDef}>{t.recorded}</option>}
      {definitions?.map(d=><option key={d.configId} value={d.configId}>{configName(d)}</option>)}</select></DrawnField>}
@@ -705,6 +712,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
       {key:"action",label:t.action,render:v=><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>}]}/></TabPanel></Panel>
    {sheet(detail&&verifying&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}{detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}</Panel>
+    <NcField lang={lang} kind="check" label={["I have reviewed the images and the report","J’ai revu les images et le compte rendu"]} why={NO_STORE_WHY}/>
     <DrawnSection legend={t.returnReport}>{reasonField("im-vr",t.returnReason,"return",false)}
      <div className={"row "+styles.actions}><button type="button" className="b s" disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button></div></DrawnSection>
     <DrawnActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>,closeDetail,detail)}</>}

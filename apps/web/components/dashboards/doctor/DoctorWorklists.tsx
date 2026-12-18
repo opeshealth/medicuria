@@ -170,6 +170,8 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
     {key:"patient",label:t.patient,render:c=><PatientCell id={c.patientId} data={data} t={t} screen="M14-S03"/>},
     {key:"procedure",label:t.procedure,render:c=>[c.procedure,c.laterality].filter(Boolean).join(" · ")||"—"},
     {key:"room",label:t.room,render:c=>c.room??"—"},
+    // Drawn column "Safety checklist" with its "Checklist" action: the doctor's list carries only the sign-in time; the three steps are kept and ticked in the case's WHO checklist.
+    {key:"safety",label:lang==="fr"?"Liste de sécurité":"Safety checklist",render:c=><span className={styles.flags}><Badge tone={c.signIn?undefined:"warning"}>{c.signIn?(lang==="fr"?"Accueil fait":"Sign in done"):(lang==="fr"?"Accueil à faire":"Sign in not done")}</Badge><ScreenLink screen="M14-S03">{lang==="fr"?"Liste":"Checklist"}</ScreenLink></span>},
     {key:"status",label:t.status,render:c=><span className={styles.flags}><Badge>{codeLabel(c.state,lang)}</Badge>{!c.ready&&c.state!=="COMPLETED"&&<Badge tone="warning">{t.notReady}</Badge>}</span>},
    ]}/>,
   triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} onRetry={data.refresh} phase={ph("triage")} rows={fTriage}

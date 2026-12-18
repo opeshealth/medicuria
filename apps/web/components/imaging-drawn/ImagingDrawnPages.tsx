@@ -16,7 +16,7 @@ import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartC
  History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityCurrencyCode,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {recordPath} from "../record-detail/detail-routes.mjs";
@@ -32,6 +32,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
 import {FormDialog} from "../drawn-work/DrawnKit";
+import {ChartExtras,DrawnBtn,HomeExtras,JumpBtn,PRINT_WHY,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
 
@@ -341,6 +342,7 @@ function Patients(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  return <ImagingShell>
   <Head variant="imaging" icon={Users} title={title} sub={sub}/>
+  <PatientExtras lang={lang}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
@@ -513,6 +515,7 @@ function MachinesPage(){
     <MachineStateForm machineId={picked.machineId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
+  <div className="row"><JumpBtn lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Monitor} anchor="machine-add"/></div>
   <Card id="machine-add" icon={Monitor} title={t.addMachine}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></Card>
  </ImagingShell>;
 }
@@ -561,6 +564,7 @@ function MaintenancePage(){
     {!terminal(picked)&&<MaintenanceUpdateForm recordId={picked.recordId} kind={picked.kind} lang={lang} t={t} onDone={()=>void load()}/>}
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
+  <div className="row"><JumpBtn lang={lang} label={["Record result","Enregistrer le résultat"]} icon={Wrench} anchor="maint-add"/></div>
   <Card id="maint-add" icon={Wrench} title={t.reportRecord}><MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<div className={css.grid}>
    <Card id="maint-state" icon={ChartColumn} title={t.byState}><Bars label={t.byState} data={count(all,r=>stateLabel(r.stateCode,lang))}/></Card>
@@ -598,6 +602,7 @@ function BadgesPage(){
       b.stateCode==="WORN"?pickButton(t.sendForReading,Send,()=>void send(b),"s"):"—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
+  <div className="row"><JumpBtn lang={lang} label={["Enter readings","Saisir les lectures"]} icon={IdCard} anchor="badge-add"/><DrawnBtn lang={lang} label={["Print statement","Imprimer le relevé"]} icon={Printer} why={PRINT_WHY}/></div>
   <Card id="badge-add" icon={IdCard} title={t.enterBadge}><BadgeForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="badge-year" icon={ChartColumn} title={t.yearMsv}><Bars label={t.yearMsv} data={[...new Map(all.map(b=>[b.wearerId,[staffName(staff,b.wearerId,lang),Number(b.yearMsv)||0] as [string,number]])).values()]}/></Card>}
  </ImagingShell>;
@@ -637,6 +642,7 @@ function ContrastPage(){
     <StockMovementForm itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
+  <div className="row"><DrawnBtn lang={lang} label={["Print stock sheet","Imprimer la fiche de stock"]} icon={Printer} why={PRINT_WHY}/></div>
   <Card id="stock-add" icon={Droplet} title={t.addStockItem}><StockItemForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="stock-onhand" icon={ChartColumn} title={t.onHandLabel}><Bars label={t.onHandLabel} data={all.map(s=>[s.name,s.onHand])}/></Card>}
  </ImagingShell>;
@@ -668,7 +674,7 @@ function TariffsPage(){
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   {ask&&<FormDialog title={(lang==="fr"?"Demander aux finances un changement de prix":"Ask finance for a price change")+" · "+ask} ok={lang==="fr"?"Envoyer":"Send"} lang={lang} close={lang==="fr"?"Fermer":"Close"}
-   fields={[{name:"p",label:lang==="fr"?"Prix comptant proposé":"Proposed cash price",type:"number",required:true,min:0},{name:"why",label:lang==="fr"?"Motif":"Reason",type:"textarea",required:true}]}
+   fields={[{name:"p",label:(lang==="fr"?"Prix comptant proposé":"Proposed cash price")+" ("+(facilityCurrencyCode()??"—")+")",type:"number",required:true,min:0},{name:"why",label:lang==="fr"?"Motif":"Reason",type:"textarea",required:true}]}
    notConnected={lang==="fr"?"aucun service ne transmet encore une demande de prix aux finances.":"no service sends a price request to finance yet."} onClose={()=>setAsk(null)}/>}
  </ImagingShell>;
 }
@@ -828,6 +834,7 @@ function SettingsPage(){
   {settings===undefined?<Line>{t.loading}</Line>
    :settings===null?unreadLine(lang,t,()=>void load())
    :<>
+   <SettingsExtras lang={lang}/>
    <Card id="set-workflow" icon={Settings} title={t.workflowRules}>
     <dl className={css.kv}>
      <div><dt>{t.currentVersion}</dt><dd>{settings.version}</dd></div>
@@ -877,7 +884,7 @@ type Doc={head:string[];printHead:string[];rows:DocRow[];note?:string};
 
 function Registers(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].registers;
- const {lists,gate,load}=useImaging(["requests","dose","repeats","badges","stock","machines","maintenance","audit","alerts"]);
+ const {lists,gate,load}=useImaging(["requests","dose","repeats","badges","stock","machines","maintenance","audit","alerts","screening"]);
  const staff=useStaffNames();
  const {tariffs}=useTariffs();
  const orders=lists.requests?lists.requests.map(fromRow):null;
@@ -958,6 +965,8 @@ function Registers(){
  const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
  return <ImagingShell>
   <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
+  <RegisterExtras lang={lang}/>
+  <ChartExtras lang={lang} orders={orders} repeats={lists.repeats??null} screening={lists.screening??null} dose={lists.dose??null}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
@@ -976,7 +985,7 @@ function Registers(){
 
 function Reports(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].reports;
- const {lists,gate,load}=useImaging(["requests","audit","repeats","dose","alerts"]);
+ const {lists,gate,load}=useImaging(["requests","audit","repeats","dose","alerts","screening"]);
  const staff=useStaffNames();
  const {tariffs}=useTariffs();
  const [tab,setTab]=useState(t.reportTabs[0]);
@@ -1012,6 +1021,7 @@ function Reports(){
  return <ImagingShell>
   <Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/>
   <Tiles label={title} items={tiles}/>
+  <ChartExtras lang={lang} orders={orders} repeats={lists.repeats??null} screening={lists.screening??null} dose={lists.dose??null}/>
   <Tabs label={title} active={tab} onChange={setTab} items={t.reportTabs.map(k=>({key:k,label:k}))}/>
   <Card id="rep-docs" icon={FileText} title={t.documents}><Table caption={t.documents} cols={[t.documents,t.action]} rows={docs.map((d,i)=>({key:d.name,cells:[d.name,
    <span key="p" className={css.actions}>{pickButton(t.preview,Eye,()=>setDocIdx(docIdx===i?null:i),"p")}</span>]}))}/></Card>
@@ -1117,6 +1127,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    <button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>
   </div>
   {critOpen&&<div className={css.crit} role="alert"><TriangleAlert aria-hidden="true"/>{t.critWaiting}<GoButton row href={imagingHref("critical-findings")} icon={Eye} label={t.open}/></div>}
+  <HomeExtras lang={lang}/>
   <Tiles label={t.myQueue} items={HOME_QUEUES[role].map(p=>({key:p,icon:PAGE_ICON[p],label:TITLES[lang][p][0],value:counts[p]??"—",href:imagingHref(p)}))}/>
   <div className={css.split}>
    <Card flush id="home-queue" icon={ClipboardCheck} title={t.myQueue}>

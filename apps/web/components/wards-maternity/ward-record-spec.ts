@@ -42,7 +42,7 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  tasknew:{key:"tasknew",title:["New task","Nouvelle tâche"],fields:[{name:"text",label:["Task","Tâche"],required:true},{name:"due",label:["Due","Heure"],type:"time",required:true}]},
  taskdone:{key:"taskdone",title:["Task result","Résultat"],fields:[
   {name:"v",label:["Outcome","Issue"],type:"select",required:true,options:opts([["Done","Fait"],["Not done","Non fait"]])},{name:"n",label:["Result or reason","Résultat ou motif"],type:"textarea",required:true}]},
- note:{key:"note",title:["Ward round","Visite"],fields:[{name:"n",label:["Findings and plan","Constatations et conduite à tenir"],type:"textarea",required:true}]},
+ note:{key:"note",title:["Note","Note"],fields:[{name:"n",label:["Findings and plan","Constatations et conduite à tenir"],type:"textarea",required:true}]},
  fluid:{key:"fluid",title:["Fluid","Entrée ou sortie de liquide"],fields:[
   {name:"dir",label:["Way","Sens"],type:"select",required:true,options:opts([["In","Entrée"],["Out","Sortie"]])},{name:"what",label:["What","Nature"],required:true},
   {name:"ml",label:["mL","mL"],type:"number",required:true,min:1,max:5000}]},
