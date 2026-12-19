@@ -80,7 +80,7 @@ const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","
 /** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
  * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
  * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,
- * payment receipts and supplier documents read supplier-returns, supplier-payments (V620), supplier-documents (V620) and contracts.
+ * payment receipts and supplier documents read supplier-returns, supplier-payments (V620), supplier-documents (V021 supplier document register) and contracts.
  * "In stock" per product stays "—": pharmacy stock is held by pharmacy-core, not procurement. */
 /** `accounts`: the viewer holds the head-of-pharmacy permission (pharmacy.stock.approve), checked on the server by the page that renders this. */
 type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[];returns:Row[];payments:Row[];docs:Row[];contracts:Row[]}|"denied"|"failed"|null;

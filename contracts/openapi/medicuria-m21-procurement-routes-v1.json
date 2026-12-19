@@ -1241,7 +1241,7 @@
     "x-required-permission": "m21:read",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
-    "description": "Supplier documents with validity state (VALID, EXPIRING_SOON, EXPIRED, NO_EXPIRY).",
+    "description": "Supplier documents from the M21 supplier document register (V021 procurement_supplier_documents, shared with the supplier-qualification routes) with validity state (VALID, EXPIRING_SOON, EXPIRED). supplierRef is the supplier id.",
     "responses": {
      "200": {
       "description": "Authorized response."
@@ -1301,10 +1301,10 @@
     "x-required-permission": "m21:qualify",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
-    "description": "Record a supplier document (append-only; a newer row supersedes). Audited in the same transaction.",
+    "description": "Record a supplier document in the existing M21 register (V021; one row per supplier and documentRef, never edited). Office kinds map to register kinds: LICENCE and QUALITY_CERTIFICATE to QUALIFICATION, TAX_CERTIFICATE to TAX, CONTRACT to OTHER; register kinds are also accepted. The kind must be allowed by the facility setting M21 supplier_document_kinds. Re-sending the same supplier, documentRef, kind and validUntil returns the existing row; a different kind or date for that documentRef is 409 document_conflict. Audited in the same transaction.",
     "responses": {
      "201": {
-      "description": "Recorded (or the earlier record for the same commandId)."
+      "description": "Recorded (or the existing record for the same supplier and documentRef)."
      },
      "400": {
       "description": "Malformed."
@@ -1334,13 +1334,14 @@
         "required": [
          "supplierRef",
          "kind",
-         "title",
+         "documentRef",
+         "validUntil",
          "commandId"
         ],
         "properties": {
          "supplierRef": {
           "type": "string",
-          "maxLength": 80
+          "format": "uuid"
          },
          "kind": {
           "type": "string",
@@ -1350,25 +1351,27 @@
            "CONTRACT",
            "REGISTRATION",
            "QUALITY_CERTIFICATE",
-           "OTHER"
+           "OTHER",
+           "TAX",
+           "QUALIFICATION",
+           "INSURANCE",
+           "CONTACT"
           ]
          },
          "title": {
-          "type": "string",
-          "maxLength": 200
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 200,
+          "description": "Accepted for compatibility; not stored (the register has no title column)."
          },
          "documentRef": {
-          "type": [
-           "string",
-           "null"
-          ],
-          "maxLength": 120
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$"
          },
          "validUntil": {
-          "type": [
-           "string",
-           "null"
-          ],
+          "type": "string",
           "format": "date"
          },
          "commandId": {
