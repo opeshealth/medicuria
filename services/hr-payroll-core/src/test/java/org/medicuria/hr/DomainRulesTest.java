@@ -58,9 +58,9 @@ class DomainRulesTest {
   UUID p=UUID.randomUUID(),s=UUID.randomUUID(),c=UUID.randomUUID();
   BigDecimal g=new BigDecimal("1000.0000"),n=new BigDecimal("900.0000");
   String old=Domain.batchHash(p,"h",List.<String[]>of(new String[]{s.toString(),c.toString(),"1000.0000","900.0000"}));
-  assertEquals(old,Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,BigDecimal.ZERO))),"a run with no employer charges hashes as before V505");
-  assertNotEquals(old,Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))));
-  assertNotEquals(Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))),Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("101.0000")))));
+  assertEquals(old,Domain.batchHash(p,"h",List.<String[]>of(PayrollService.hashRow(s,c,g,n,BigDecimal.ZERO))),"a run with no employer charges hashes as before V505");
+  assertNotEquals(old,Domain.batchHash(p,"h",List.<String[]>of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))));
+  assertNotEquals(Domain.batchHash(p,"h",List.<String[]>of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))),Domain.batchHash(p,"h",List.<String[]>of(PayrollService.hashRow(s,c,g,n,new BigDecimal("101.0000")))));
  }
  @Test void configuredRoundingModeAndScaleAreApplied(){
   var half=rules("XAF","HALF_UP",0,"160",comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.025"));
