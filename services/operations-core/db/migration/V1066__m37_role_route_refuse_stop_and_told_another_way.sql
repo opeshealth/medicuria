@@ -68,7 +68,7 @@ BEGIN
   WHERE conrelid='medicuria_operations.notification_settings_audit'::regclass AND conname='notification_settings_audit_event_check';
  SELECT array_agg(DISTINCT v ORDER BY v) INTO vals FROM (
   SELECT r.m[1] AS v FROM regexp_matches(def,'''([A-Z0-9_]+)''','g') AS r(m)
-  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z_,]*)\}'),','))
+  UNION SELECT unnest(string_to_array(substring(def from '\{([A-Z0-9_,]*)\}'),','))
   UNION SELECT unnest(ARRAY['M37_ROLE_ROUTE_REJECTED','M37_ROLE_ROUTE_RETIRED','M37_TOLD_ANOTHER_WAY'])) s WHERE v IS NOT NULL AND v<>'';
  IF NOT ('M37_SETTINGS_CHANGED'=ANY(vals) AND 'M37_ROLE_ROUTE_ACTIVATED'=ANY(vals)) THEN RAISE EXCEPTION 'm37_audit_events_lost'; END IF;
  ALTER TABLE medicuria_operations.notification_settings_audit DROP CONSTRAINT notification_settings_audit_event_check;
