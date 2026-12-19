@@ -237,7 +237,7 @@ portalsupport|clinical|care|patient:read,patient:search
 labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit,m22:request
 # Menu entries each role exists for (tests/role_menu_grants.test.mjs): the narrowest permission the server checks, one side of every two-person step only.
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
-clinician|scheduling||m02:read,m02:read_patient
+clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
 clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox
 # Surgeon: drafts, signs and prints operation letters and certificates.
