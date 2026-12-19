@@ -74,6 +74,8 @@ class HrPgIntegrationTest {
   pos=id(body(ok(staff.createPosition(officer,k(),new PositionRequest("NURSE","Nurse",dept)))));
  }
  Actor a(UUID id,String...p){return new Actor(id,cell,facility,Set.copyOf(Arrays.stream(p).filter(Objects::nonNull).toList()));}
+ /** requestSwap needs m24:self_profile (contract, 8e21bc3a7): the same person also holding self-service. */
+ Actor swapper(Actor x){Set<String> g=new HashSet<>(x.grants());g.add(Perm.SELF_PROFILE);return new Actor(x.id(),x.cell(),x.facility(),Set.copyOf(g));}
  static UUID k(){return UUID.randomUUID();}
  @SuppressWarnings("unchecked") Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
  Reply ok(Reply r){assertTrue(r.status()<300,r.status()+" "+r.body());return r;}
@@ -141,6 +143,8 @@ class HrPgIntegrationTest {
   admin.update("INSERT INTO medicuria_hr.gate_authorities VALUES (?,?,?,?)",cell,facility,"https://gate.synthetic.test",
    Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()));
   UUID staffId=activeStaff("NOAPP","1000");
+  // owner decision 2026-12-19: HR staff readers see confidential files by default; this test covers the hospital that switches it off
+  hideConfidentialFromHr();
   admin.update("UPDATE medicuria_hr.staff SET classification='CONFIDENTIAL',user_ref=NULL WHERE id=?",staffId);
   assertEquals("not_found",code(()->staff.issueBadge(officer,k(),staffId)));
   Actor guard=a(k(),Perm.GATE_RECORD);
@@ -307,6 +311,12 @@ class HrPgIntegrationTest {
  }
  String st(String table,UUID id){return admin.queryForObject("SELECT status FROM medicuria_hr."+table+" WHERE id=?",String.class,id);}
  long count(String sql,Object...args){return admin.queryForObject(sql,Long.class,args);}
+ /** The hospital switches hr_occupational_health_visible_to_hr off (owner default is on, 2026-12-19). */
+ void hideConfidentialFromHr(){
+  new FacilitySettings(db).change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
+ }
+ /** Current version of a facility setting (0 when never set): a change must name the version it replaces. */
+ long settingVersion(String key){return count("SELECT COALESCE(max(version),0) FROM medicuria_hr.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key=?",cell,facility,key);}
 
  // ---------------------------------------------------------------- workforce, lifecycle, security of records
  @Test void lifecycleIsDatedMakerCheckerAndEndsContractsOnTermination(){
@@ -369,6 +379,8 @@ class HrPgIntegrationTest {
   assertFalse(page.toString().contains("400000"),"directory never shows pay");
   assertFalse(db.encode(admin.queryForList("SELECT details::text FROM medicuria_hr.audit_events")).contains("400000"),"amounts never reach audit/outbox");
   assertFalse(db.encode(admin.queryForList("SELECT payload::text FROM medicuria_hr.outbox")).contains("400000"));
+  // owner decision 2026-12-19: HR staff readers see confidential files by default; this test covers the hospital that switches it off
+  hideConfidentialFromHr();
   // confidential classification
   assertEquals("permission_denied",code(()->staff.onboard(officer,k(),new OnboardRequest("EXEC1","A","B",dept,pos,HIRE,"CONFIDENTIAL",null))));
   Map<String,Object> ex=body(ok(staff.onboard(officerConf,k(),new OnboardRequest("EXEC1","Exec","Utive",dept,pos,HIRE,"CONFIDENTIAL",null))));
@@ -1233,7 +1245,7 @@ class HrPgIntegrationTest {
   Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"medicuria_hr_runtime","UTC");
   assertEquals("database_role_denied",code(()->new StaffService(bad).organisation(officer)));
   assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres","UTC"));
-  assertEquals(0L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_hr' AND column_name ~* '(iban|account_number|card|pan|password)'"),"no raw financial identifiers in the schema");
+  assertEquals(0L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_hr' AND column_name ~* '(iban|account_number|card_number|^pan$|password)'"),"no raw financial identifiers in the schema"); // identity_card / id_card (V536, V801) are identity papers, not payment cards
  }
  @Test void idempotentReplayAndKeyReuseWithDifferentPayload(){
   UUID key=k();DeptRequest r=new DeptRequest("LAB","Laboratory");
@@ -1435,14 +1447,14 @@ class HrPgIntegrationTest {
   Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d,d))));
   UUID shift=id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,s1,d,false)))));
   assertEquals("permission_denied",code(()->time.requestSwap(rosterRev,k(),new SwapRequest(s1,shift,s2,"synthetic reason"))));
-  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s2,"no"))),"a reason is required");
-  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s1,"synthetic reason"))),"not with oneself");
-  assertEquals("invalid_swap",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s2,shift,s1,"synthetic reason"))),"only the rostered person can give a shift away");
+  assertEquals("invalid_swap",code(()->time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift,s2,"no"))),"a reason is required");
+  assertEquals("invalid_swap",code(()->time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift,s1,"synthetic reason"))),"not with oneself");
+  assertEquals("invalid_swap",code(()->time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s2,shift,s1,"synthetic reason"))),"only the rostered person can give a shift away");
   UUID key=k();
-  Map<String,Object> req=body(ok(time.requestSwap(rosterMgr,key,new SwapRequest(s1,shift,s2,"synthetic reason"))));
+  Map<String,Object> req=body(ok(time.requestSwap(swapper(rosterMgr),key,new SwapRequest(s1,shift,s2,"synthetic reason"))));
   assertEquals("REQUESTED",req.get("status"));
-  assertEquals(id(req),id(body(time.requestSwap(rosterMgr,key,new SwapRequest(s1,shift,s2,"synthetic reason")))),"retry after a lost reply");
-  assertEquals("duplicate_record",code(()->time.requestSwap(rosterMgr,k(),new SwapRequest(s1,shift,s2,"synthetic reason"))),"one open request per shift");
+  assertEquals(id(req),id(body(time.requestSwap(swapper(rosterMgr),key,new SwapRequest(s1,shift,s2,"synthetic reason")))),"retry after a lost reply");
+  assertEquals("duplicate_record",code(()->time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift,s2,"synthetic reason"))),"one open request per shift");
   assertEquals(1,((List<?>)time.listSwaps(rosterRev,s2,"REQUESTED",0,25).get("items")).size(),"the colleague sees it too");
   Actor both=a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ);
   assertEquals("decider_must_be_independent",code(()->time.decideSwap(both,k(),id(req),new TimeService.Decision(ver(req),true,null))));
@@ -1592,7 +1604,7 @@ class HrPgIntegrationTest {
  @Test void healthSafetyAndWelfareRecordsKeepOccupationalHealthConfidential(){
   StaffRecordService records=new StaffRecordService(db);
   // this test covers the confidential rule, so the HR-visibility setting is put at 0 (tests share one database)
-  new FacilitySettings(db).change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,null,"Test: confidential rule"));
+  new FacilitySettings(db).change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Test: confidential rule"));
   UUID s=activeStaff("SR530","400000");
   Actor clerk=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ);
   Actor health=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.CONFIDENTIAL_READ);
@@ -1663,7 +1675,7 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->reg.proposeLayout(reader,k(),new PayRegisters.LayoutRequest("Afriland",List.of("ACCOUNT","AMOUNT"),"SEMICOLON",true))));
   UUID cmd=k();
   Map<String,Object> l=body(ok(reg.proposeLayout(prep,cmd,new PayRegisters.LayoutRequest("Afriland",List.of("STAFF_NUMBER","ACCOUNT","AMOUNT"),"SEMICOLON",true))));
-  assertEquals(l.get("id"),body(ok(reg.proposeLayout(prep,cmd,new PayRegisters.LayoutRequest("Afriland",List.of("STAFF_NUMBER","ACCOUNT","AMOUNT"),"SEMICOLON",true)))).get("id"),"a retry after a lost reply makes no duplicate");
+  assertEquals(id(l),id(body(ok(reg.proposeLayout(prep,cmd,new PayRegisters.LayoutRequest("Afriland",List.of("STAFF_NUMBER","ACCOUNT","AMOUNT"),"SEMICOLON",true))))),"a retry after a lost reply makes no duplicate");
   assertEquals("duplicate_record",code(()->reg.proposeLayout(prep,k(),new PayRegisters.LayoutRequest("afriland ",List.of("ACCOUNT"),"COMMA",true))));
   assertEquals("PROPOSED",l.get("status"));assertEquals(true,l.get("requiresBankTest"),"the facility setting is stamped on the row");
   Actor prepApprover=a(prepId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
@@ -1775,9 +1787,11 @@ class HrPgIntegrationTest {
   assertEquals("invalid_kind",code(()->records.createMine(me,k(),new StaffRecordService.RecordRequest("promotions",null,Map.of()))),"only letters and data requests are self-service");
   assertEquals("permission_denied",code(()->records.createMine(reader,k(),new StaffRecordService.RecordRequest("letters",null,Map.of("kind","WORK","for","B")))));
   UUID key=k();
-  Map<String,Object> mine=body(ok(records.createMine(me,key,new StaffRecordService.RecordRequest("letters",UUID.randomUUID(),Map.of("kind","WORK","for","Embassy")))));
+  // a retry sends the same body again (a different body under the same key is an idempotency_collision)
+  var myLetter=new StaffRecordService.RecordRequest("letters",UUID.randomUUID(),Map.of("kind","WORK","for","Embassy"));
+  Map<String,Object> mine=body(ok(records.createMine(me,key,myLetter)));
   assertEquals(s.toString(),String.valueOf(mine.get("staffId")),"a staff id in the body is ignored");
-  assertEquals(id(mine),id(body(ok(records.createMine(me,key,new StaffRecordService.RecordRequest("letters",UUID.randomUUID(),Map.of("kind","WORK","for","Embassy")))))),"a retry replays");
+  assertEquals(id(mine),id(body(ok(records.createMine(me,key,myLetter)))),"a retry replays");
   assertEquals(1,((List<?>)records.listMine(me).get("items")).size());
   assertEquals(0,((List<?>)records.listMine(stranger).get("items")).size());
   assertEquals("decider_must_be_independent",code(()->records.step(a(me.id(),Perm.STAFF_APPROVE),k(),id(mine),new StaffRecordService.StepRequest(1,"approve",null,null))));
@@ -1823,7 +1837,7 @@ class HrPgIntegrationTest {
  @Test void hrSeesOccupationalHealthByDefaultAndEveryReadIsAudited(){
   StaffRecordService records=new StaffRecordService(db);
   FacilitySettings fs=new FacilitySettings(db);
-  fs.change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(1,null,"Test: owner default"));
+  fs.change(a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(1,settingVersion("hr_occupational_health_visible_to_hr"),"Test: owner default"));
   UUID s=activeStaff("OH01","300000");
   Actor health=a(k(),Perm.STAFF_MANAGE,Perm.CONFIDENTIAL_READ,Perm.STAFF_READ);
   ok(records.create(health,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-03","what","Needlestick"))));
@@ -1883,7 +1897,7 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->reg.proposeGradeAssignment(reader,k(),s,new PayRegisters.GradeAssignmentRequest(id(g),1,from,"Promotion"))));
   UUID cmd=k();
   Map<String,Object> p1=body(ok(reg.proposeGradeAssignment(prep,cmd,s,new PayRegisters.GradeAssignmentRequest(id(g),2,from,"Appointment"))));
-  assertEquals(p1.get("id"),body(ok(reg.proposeGradeAssignment(prep,cmd,s,new PayRegisters.GradeAssignmentRequest(id(g),2,from,"Appointment")))).get("id"),"a retry makes no duplicate");
+  assertEquals(id(p1),id(body(ok(reg.proposeGradeAssignment(prep,cmd,s,new PayRegisters.GradeAssignmentRequest(id(g),2,from,"Appointment"))))),"a retry makes no duplicate");
   assertEquals(0,new BigDecimal("104000").compareTo((BigDecimal)p1.get("monthlyBase")));
   assertEquals("duplicate_record",code(()->reg.proposeGradeAssignment(prep,k(),s,new PayRegisters.GradeAssignmentRequest(id(g),3,from,"Again"))));
   assertEquals("approver_must_be_independent",code(()->reg.decideGradeAssignment(a(prepId,Perm.PAYROLL_APPROVE),k(),id(p1),new PayRegisters.Decision(ver(p1),true,null))));
@@ -1944,8 +1958,8 @@ class HrPgIntegrationTest {
   assertEquals("invalid_field",code(()->prof.chooseWorkspace(self,k(),new ProfileService.WorkspaceChoice(k(),pos,tpl))),"another facility is refused");
   assertEquals("invalid_field",code(()->prof.chooseWorkspace(self,k(),new ProfileService.WorkspaceChoice(facility,k(),tpl))),"another job is refused");
   UUID cmd=k();
-  Object first=body(ok(prof.chooseWorkspace(self,cmd,new ProfileService.WorkspaceChoice(facility,pos,tpl)))).get("id");
-  assertEquals(first,body(ok(prof.chooseWorkspace(self,cmd,new ProfileService.WorkspaceChoice(facility,pos,tpl)))).get("id"),"a retry makes no duplicate");
+  UUID first=id(body(ok(prof.chooseWorkspace(self,cmd,new ProfileService.WorkspaceChoice(facility,pos,tpl)))));
+  assertEquals(first,id(body(ok(prof.chooseWorkspace(self,cmd,new ProfileService.WorkspaceChoice(facility,pos,tpl))))),"a retry makes no duplicate");
   assertEquals(tpl,((Map<?,?>)prof.myWorkspace(self).get("current")).get("shiftTemplateId"));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_workspace_choices"));
   assertEquals("staff_record_not_linked",code(()->prof.myWorkspace(a(k(),Perm.SELF_PROFILE))));
@@ -2202,8 +2216,10 @@ class HrPgIntegrationTest {
   // licence renewed as a new PENDING credential, verified by someone else
   ProfileService profile=new ProfileService(db);
   UUID lic=k();
-  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,decided_by,decided_at,version) "+
-   "VALUES (?,?,?,?,'LICENCE','Nursing licence','N-1','Council','2026-12-31','VERIFIED',?,?,clock_timestamp(),2)",lic,cell,facility,s,k(),k());
+  // V365: a credential starts PENDING and a second person verifies it
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) "+
+   "VALUES (?,?,?,?,'LICENCE','Nursing licence','N-1','Council','2026-12-31','PENDING',?,1)",lic,cell,facility,s,k());
+  admin.update("UPDATE medicuria_hr.staff_credentials SET status='VERIFIED',decided_by=?,decided_at=clock_timestamp(),version=2 WHERE id=?",k(),lic);
   assertEquals("invalid_credential",code(()->profile.renewCredential(officer,k(),lic,new ProfileService.RenewCredential(null,null,LocalDate.parse("2026-06-30"),null))),"must run later than the old one");
   Map<String,Object> renewed=body(ok(profile.renewCredential(officer,k(),lic,new ProfileService.RenewCredential("N-2",LocalDate.parse("2027-01-01"),LocalDate.parse("2029-12-31"),"File 3"))));
   assertEquals("PENDING",renewed.get("status"));
@@ -2230,7 +2246,7 @@ class HrPgIntegrationTest {
   LocalDate d2=LocalDate.parse("2026-12-14");
   Map<String,Object> ro2=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d2,d2))));
   UUID sh2=id(body(ok(time.addShift(rosterMgr,k(),id(ro2),new ShiftRequest(tpl,s1,d2,false)))));
-  Map<String,Object> req=body(ok(time.requestSwap(rosterMgr,k(),new SwapRequest(s1,sh2,s2,"synthetic reason"))));
+  Map<String,Object> req=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,sh2,s2,"synthetic reason"))));
   Actor colleague=a(k(),Perm.SELF_PROFILE),stranger=a(k(),Perm.SELF_PROFILE);
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",colleague.id(),s2);
   assertEquals("permission_denied",code(()->time.acceptSwap(stranger,k(),id(req),new TimeService.SwapAccept(ver(req)))));
@@ -2248,7 +2264,7 @@ class HrPgIntegrationTest {
   assertEquals("invalid_status",code(()->payroll.listPayments(prep,"failed;")));
   UUID cmd=k();
   Map<String,Object> again=body(ok(payroll.resendPayment(instructor,cmd,id(i1),new PayrollService.Transition(ver(failed)))));
-  assertEquals(again.get("id"),body(ok(payroll.resendPayment(instructor,cmd,id(i1),new PayrollService.Transition(ver(failed))))).get("id"),"a retry makes no second instruction");
+  assertEquals(id(again),id(body(ok(payroll.resendPayment(instructor,cmd,id(i1),new PayrollService.Transition(ver(failed)))))),"a retry makes no second instruction");
   assertEquals("FAILED",st("payment_instructions",id(i1)));
   assertEquals("INSTRUCTED",st("payment_instructions",id(again)));
   assertEquals("invalid_transition",code(()->payroll.resendPayment(instructor,k(),id(again),new PayrollService.Transition(1))));

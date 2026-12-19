@@ -1,7 +1,6 @@
 package org.medicuria.wardlist;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Clock;
@@ -22,7 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/adt/encounters/{encounterId}/transfer-details   {commandId,reason,careDuringMove,escortNeeded,destinationWardId?}
  * Mounted through {@link WardListSettingsHttpHandler} so both composition roots serve it.
  */
-public final class TransferDetailsHttpHandler implements HttpHandler {
+public final class TransferDetailsHttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern PATH=Pattern.compile("^/api/v1/clinical/adt/encounters/("+U+")/transfer-details$");
  public static boolean handles(String raw){return raw!=null&&PATH.matcher(raw).matches();}
@@ -43,9 +42,9 @@ public final class TransferDetailsHttpHandler implements HttpHandler {
   try{var p=new BedOccupancyJdbc(connections.forActor(a)).placementOf(a,encounter);return UUID.fromString(String.valueOf(p.get("patientId")));}
   catch(BedOccupancyJdbc.Refused r){throw new StayDetails.Refused("permission_denied".equals(r.code())?"permission_denied":"not_found".equals(r.code())?"encounter_not_in_bed":"unavailable");}
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();

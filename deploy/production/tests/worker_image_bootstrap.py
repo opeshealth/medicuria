@@ -108,7 +108,10 @@ def exercise(workload, db, root, password, reader_password):
     try:
         docker("run", "-d", "--name", process, *opts, *prefix, *command[1:])
         table = "medicuria_analytics_feed.cursors" if feed else "medicuria_audit_relay.streams"
-        healthy = " AND last_success_at IS NOT NULL AND last_error IS NULL" if feed else ""
+        # Since M28 became the source registry (asked before every pass), a feed with no M28 reachable stores its scoped cursor
+        # with the coded error M28_UNREACHABLE and sends nothing: fail closed. This test has no M28 (analytics.invalid), so that
+        # stored, coded row is the expected start-up proof.
+        healthy = " AND last_success_at IS NULL AND last_error = 'M28_UNREACHABLE'" if feed else ""
         try:
             wait_for(lambda: sql("SELECT count(*) FROM " + table + " WHERE source_key='m32.privacy'" + healthy) == "1",
                      name + " did not store scoped progress")
@@ -117,8 +120,11 @@ def exercise(workload, db, root, password, reader_password):
             print(name + " stored: " + sql("SELECT row_to_json(t) FROM " + table + " t WHERE source_key='m32.privacy'")[:600], file=sys.stderr)
             print(name + " said: " + docker("logs", "--tail", "25", process, check=False).stderr[-2500:], file=sys.stderr, flush=True)
             raise
-        status = docker("exec", process, *container["livenessProbe"]["exec"]["command"])
+        # The feed's status exits 2 while a source carries an error (here M28_UNREACHABLE), and still prints its rows.
+        status = docker("exec", process, *container["livenessProbe"]["exec"]["command"], check=not feed)
         rows = json.loads(status.stdout)
+        if feed and (status.returncode != 2 or rows[0].get("lastError") != "M28_UNREACHABLE"):
+            raise RuntimeError(name + " did not report its M28 registry error in its status")
         if len(rows) != 1 or (not feed and rows[0].get("captureBlockedCode") is not None):
             raise RuntimeError(name + " did not expose the expected status")
         if trust_password in docker("exec", process, "cat", "/proc/1/cmdline").stdout:

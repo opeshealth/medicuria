@@ -460,6 +460,8 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      await c.fits("on the triage card");
     });
     await visit(syntheticHospital({stage:"ASSESSED",queuedAt:ROOM1}),{...view,pathname:"/drawn"},async c=>{
+     // A triaged case in the address reopens its repeat triage (M03-S04), so the queue is opened with no case in the address.
+     await c.reopen();
      await c.sees(t.triagedToday);
      await c.sees(t.room1);
      assert.equal(await c.ask("!!__t.find('button,a',"+JSON.stringify(t.waitingAt)+")"),false,"a state, not a button");

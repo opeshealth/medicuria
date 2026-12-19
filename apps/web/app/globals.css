@@ -140,7 +140,7 @@ summary{min-block-size:var(--control-height);cursor:pointer}
    ========================================================================== */
 button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-control);border:1px solid var(--control-border);gap:var(--space-2);white-space:normal;overflow-wrap:break-word;min-width:0}
 /* Secondary by default (zero specificity: any component style still wins). */
-:where(button:not([class],[hidden]),input[type="submit"]:not([class])){display:inline-flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
+:where(button:not([class],[hidden]),input[type="submit"]:not([class])){display:inline-flex;align-items:center;justify-content:center;max-inline-size:100%;font-weight:600;cursor:pointer}
 :where(button:not(:disabled),input[type="submit"]:not(:disabled)){background-color:var(--surface);color:var(--navy);border-color:var(--control-border)}
 :where(button:not([class]):not(:disabled):hover){background-color:var(--surface-hover);border-color:var(--navy)}
 :where(button:not([class])[aria-pressed="true"]:not(:disabled)){background-color:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg)}

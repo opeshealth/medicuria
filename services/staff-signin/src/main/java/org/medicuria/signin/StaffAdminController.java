@@ -2,7 +2,6 @@ package org.medicuria.signin;
 
 import java.sql.Array;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -86,7 +85,7 @@ class StaffAdminController {
 
   /** One transaction under the screens runtime role, scoped to the cell and the caller's facility. */
   String inTx(UUID facility, Work work) throws SQLException {
-    try (Connection c = DriverManager.getConnection(url, user, password)) {
+    try (Connection c = JdbcSource.open(url, user, password, 0)) {
       c.setAutoCommit(false);
       try {
         try (var s = c.createStatement()) { s.execute("SET LOCAL ROLE " + ROLE); }

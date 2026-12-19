@@ -148,7 +148,7 @@ final class ProcurementFormsPgTest {
 
  @Test void requisitionIsRecordedWithItsLinesAndARetryMakesNoDuplicate(){
   ready();var s=svc();
-  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-1\",\"unit\":\"box\",\"stockClass\":\"CONSUMABLE\"}");
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-1\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   var cmd=UUID.randomUUID();
   var r=new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF",cmd);
   assertThrows(WorkflowViolation.class,()->s.newRequisition(actor(maker,"m21:create"),

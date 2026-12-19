@@ -1,6 +1,5 @@
 package org.medicuria.signin;
 
-import java.sql.DriverManager;
 import java.util.*;
 
 /**
@@ -28,10 +27,7 @@ final class AccountStatusReader implements CredentialStore.AccountStatus {
   }
 
   @Override public Optional<String> of(UUID cell, UUID userRef) {
-    var props = new Properties();
-    props.setProperty("user", user); props.setProperty("password", password);
-    props.setProperty("loginTimeout", String.valueOf(timeoutSeconds)); props.setProperty("socketTimeout", String.valueOf(timeoutSeconds));
-    try (var c = DriverManager.getConnection(url, props)) {
+    try (var c = JdbcSource.open(url, user, password, timeoutSeconds)) {
       c.setAutoCommit(false);
       c.setReadOnly(true);
       try (var s = c.createStatement()) { s.execute("SET LOCAL ROLE medicuria_identity_m33_screens_runtime"); }

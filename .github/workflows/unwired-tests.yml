@@ -35,6 +35,8 @@ jobs:
         run: python3 tests/test_every_test_wired.py
       - name: Recovery DDL checks
         run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
+      - name: Install web dependencies (tests import modules that use qrcode-generator)
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
           node --test             tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/adt_commands_bff.test.mjs \

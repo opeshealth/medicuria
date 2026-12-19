@@ -1,7 +1,11 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,7 +23,16 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/triage/patient-calls                       {commandId,patientId,outcome,message?,regarding?,numberDialled?}
  *                                                           (triage:receive or triage:queue); 201, 200 for a replay of the same command
  */
-public final class PatientCallHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/triage/patient-calls","/api/v1/triage/patient-calls/patients/{patientId}"})
+public final class PatientCallHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  public static final String READ="triage:read";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/patient-calls(?:/patients/("+U+"))?$");
@@ -50,12 +63,12 @@ public final class PatientCallHttpHandler implements HttpHandler {
   m.put("numberDialled",k.numberDialled());m.put("calledBy",k.calledBy());m.put("calledAt",k.calledAt());
   return m;
  }
- private static void send(HttpExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,ConsultationHttpHandler.json(body),rid);}
- private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static void send(ClinicalExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,ConsultationHttpHandler.json(body),rid);}
+ private static void refuse(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static String opt(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

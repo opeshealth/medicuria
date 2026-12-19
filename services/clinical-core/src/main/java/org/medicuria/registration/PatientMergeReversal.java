@@ -31,7 +31,7 @@ public final class PatientMergeReversal {
   new Source("lab_results","result_id::text","entered_at"),new Source("lab_reports","report_id::text","released_at"),
   new Source("lab_critical_notifications","notification_id::text","created_at"),new Source("m03_emergency_intakes","command_id::text","created_at"),
   new Source("medication_orders","order_id::text","created_at"),new Source("medication_order_doses","dose_id::text","issued_at"),
-  new Source("medication_dose_records","dose_id::text","recorded_at"),new Source("medication_dose_corrections","correction_id::text","recorded_at"),
+  new Source("medication_dose_records","dose_id::text","recorded_at"),new Source("medication_dose_corrections","correction_id::text","recorded_at"),new Source("medication_dose_correction_countersigns","countersign_id::text","countersigned_at"),
   new Source("medication_dose_witness_attestations","attestation_id::text","attested_at"),new Source("medication_reconciliations","reconciliation_id::text","prepared_at"),
   new Source("medication_safety_assessments","assessment_id::text","recorded_at"),new Source("note_attachment_refs","attachment_id::text","registered_at"),
   new Source("nursing_care_plans","plan_id::text","created_at"),new Source("nursing_tasks","task_id::text","created_at"),new Source("nursing_handovers","handover_id::text","submitted_at"),
@@ -91,7 +91,10 @@ public final class PatientMergeReversal {
   // A safety incident report: a governance record about an event, reviewed by the safety team, not a record of care.
   "incident_reports",
   // A queue of observation corrections waiting for a second person; the observation and its approved correction are the record.
-  "observation_correction_queue");
+  "observation_correction_queue",
+  // The patient's portal care-team choice, mirrored from portal events (the portal holds the record), and the audit of chart openings
+  // made while it was withdrawn: consent and audit, not records of care.
+  "portal_care_team_choices","chart_openings_against_portal_choice");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
 

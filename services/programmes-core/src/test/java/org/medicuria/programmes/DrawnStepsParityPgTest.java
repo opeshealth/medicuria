@@ -127,7 +127,7 @@ class DrawnStepsParityPgTest {
   UUID cmd=k();
   var r=b(g.resumePolicy(checker,cmd,id,new Governance.Revise(3L,"District asked to resume")));
   assertEquals("ACTIVE",r.get("status"));assertEquals(2,((Number)r.get("revision")).intValue());
-  assertEquals(r.get("id"),b(g.resumePolicy(checker,cmd,id,new Governance.Revise(3L,"District asked to resume"))).get("id"),"replay makes no duplicate");
+  assertEquals(String.valueOf(r.get("id")),String.valueOf(b(g.resumePolicy(checker,cmd,id,new Governance.Revise(3L,"District asked to resume"))).get("id")),"replay makes no duplicate");
   assertEquals("RETIRED",admin.queryForObject("SELECT status FROM "+T+"sharing_policies WHERE id=?",String.class,id),"the retired revision stays retired");
   assertEquals("invalid_transition",code(()->g.resumePolicy(checker,k(),id,new Governance.Revise(3L,"again"))));
  }
@@ -175,7 +175,7 @@ class DrawnStepsParityPgTest {
    UUID cmd=k();
    var made=b(reg.create(maker,cmd,d.name(),new Registers.RegisterEntry(v)));
    assertEquals(d.start(),made.get("status"),d.name());
-   assertEquals(made.get("id"),b(reg.create(maker,cmd,d.name(),new Registers.RegisterEntry(v))).get("id"),d.name()+": replay makes no duplicate");
+   assertEquals(String.valueOf(made.get("id")),String.valueOf(b(reg.create(maker,cmd,d.name(),new Registers.RegisterEntry(v))).get("id")),d.name()+": replay makes no duplicate");
    UUID id=UUID.fromString(String.valueOf(made.get("id")));
    assertEquals(1L,items(reg.list(maker,d.name(),null,0,100)).size(),d.name()+": reload");
    var first=d.steps().values().stream().filter(x->x.from().contains(d.start())).findFirst().orElseThrow();

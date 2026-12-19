@@ -1,7 +1,6 @@
 package org.medicuria.wardlist;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Clock;
@@ -17,7 +16,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET /api/v1/clinical/adt/ward-register-counts[?days=1..90]   counts per ward, bed states, admission stages, confirmed outcomes (bed:read)
  * Mounted through {@link WardListSettingsHttpHandler}.
  */
-public final class WardRegisterCountsHttpHandler implements HttpHandler {
+public final class WardRegisterCountsHttpHandler {
  public static final String PATH="/api/v1/clinical/adt/ward-register-counts";
  public static boolean handles(String raw){return PATH.equals(raw);}
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -30,8 +29,8 @@ public final class WardRegisterCountsHttpHandler implements HttpHandler {
   if(!query.matches("days=[1-9][0-9]?"))throw new IllegalArgumentException("query");
   return Integer.parseInt(query.substring(5));
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
- @Override public void handle(HttpExchange x)throws IOException{
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

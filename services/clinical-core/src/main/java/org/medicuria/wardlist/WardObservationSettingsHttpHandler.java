@@ -1,7 +1,6 @@
 package org.medicuria.wardlist;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Clock;
@@ -21,7 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/adt/ward-observation-settings/{version}/decision    {commandId,decision:APPROVE|DECLINE,reasonCode}  another person
  * All writes need clinical:workflow_rules. Mounted through {@link WardListSettingsHttpHandler}.
  */
-public final class WardObservationSettingsHttpHandler implements HttpHandler {
+public final class WardObservationSettingsHttpHandler {
  public static final String PATH="/api/v1/clinical/adt/ward-observation-settings";
  private static final Pattern DECISION=Pattern.compile("^"+Pattern.quote(PATH)+"/([1-9][0-9]{0,8})/decision$");
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -46,9 +45,9 @@ public final class WardObservationSettingsHttpHandler implements HttpHandler {
    catch(java.sql.SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();

@@ -337,7 +337,8 @@ class SignInHttpPgTest {
 
       var settings = http.send(HttpRequest.newBuilder(URI.create(b + "/internal/screen-lock-settings")).header("Authorization", "Bearer " + UNLOCK).GET().build(), HttpResponse.BodyHandlers.ofString());
       assertEquals(200, settings.statusCode());
-      assertEquals("{\"unlockTries\":3,\"idleMinutes\":5}", settings.body());
+      // V432 adds the emergency-access PIN re-check setting, on by default.
+      assertEquals("{\"unlockTries\":3,\"idleMinutes\":5,\"emergencyAccessPinRecheck\":true}", settings.body());
       assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(b + "/internal/screen-lock-settings")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
     } finally {
       locking.stop();

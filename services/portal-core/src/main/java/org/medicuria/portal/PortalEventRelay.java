@@ -85,7 +85,7 @@ public class PortalEventRelay implements SmartLifecycle {
   if(config.isEmpty()||running)return;
   Config c=config.get();
   PortalOutboxDispatcher d=new PortalOutboxDispatcher(()->{
-   Connection x=DriverManager.getConnection(c.jdbcUrl(),placements.connect(c.user(),readSecret(c.passwordFile())));x.setAutoCommit(false);return x;
+   Connection x=pool(c).getConnection();x.setAutoCommit(false);return x;
   },12,Duration.ofSeconds(5),Duration.ofMinutes(30));
   HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
   PortalOutboxDispatcher.Sink sink=sink(client,c);UUID worker=UUID.randomUUID();
@@ -97,9 +97,18 @@ public class PortalEventRelay implements SmartLifecycle {
   },5,5,TimeUnit.SECONDS);
   running=true;
  }
+ private com.zaxxer.hikari.HikariDataSource pool;
+ /** A small pool for the relay's own role, created on first use so an unreadable secret is retried on the next tick; same credentials and M39 options as placements.connect. */
+ private synchronized javax.sql.DataSource pool(Config c)throws SQLException{
+  if(pool!=null)return pool;
+  com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
+  h.setJdbcUrl(c.jdbcUrl());h.setDataSourceProperties(placements.connect(c.user(),readSecret(c.passwordFile())));
+  h.setUsername(c.user());h.setMaximumPoolSize(2);h.setMinimumIdle(0);h.setInitializationFailTimeout(-1);h.setPoolName("portal-event-relay");
+  pool=new com.zaxxer.hikari.HikariDataSource(h);return pool;
+ }
  private static String readSecret(Path p)throws SQLException{
   try{return Files.readString(p,StandardCharsets.UTF_8).strip();}catch(IOException e){throw new SQLException("dispatcher_password_unreadable");}
  }
- @Override public synchronized void stop(){if(timer!=null)timer.shutdownNow();running=false;}
+ @Override public synchronized void stop(){if(timer!=null)timer.shutdownNow();if(pool!=null){pool.close();pool=null;}running=false;}
  @Override public boolean isRunning(){return running;}
 }

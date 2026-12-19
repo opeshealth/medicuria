@@ -1,7 +1,11 @@
 package org.medicuria.nursing;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -17,7 +21,16 @@ import org.medicuria.nursing.NursingDb.Refused;
  * until MEDICURIA_M10_ENABLED=true AND a well-formed authorization ref are configured. Scope comes only from the verified bearer;
  * bodies are closed JSON (unknown fields refused). Contract: contracts/openapi/medicuria-maternity-v1.json.
  */
-public final class MaternityHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/maternity/**"})
+public final class MaternityHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return rawPath!=null&&rawPath.startsWith(B+"/");}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  static final String B="/api/v1/clinical/maternity";
  private static final int MAX_BYTES=32768;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -72,9 +85,9 @@ public final class MaternityHttpHandler implements HttpHandler {
   Set<String> all=new HashSet<>(required);all.addAll(optional);
   if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    Optional<String> authRef=gate.authorizationRef();

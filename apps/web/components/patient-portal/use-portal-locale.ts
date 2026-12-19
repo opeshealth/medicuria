@@ -17,5 +17,6 @@ export function usePortalLocale(initial:Locale="en"){
   return()=>{window.removeEventListener("popstate",sync);window.removeEventListener("medicuria:navigation-change",sync);};
  },[initial]);
  useEffect(()=>{document.documentElement.lang=locale;},[locale]);
- return locale;
+ // Only the two known words ever reach a link or the page (CodeQL js/xss-through-dom).
+ return locale==="fr"?"fr":"en";
 }

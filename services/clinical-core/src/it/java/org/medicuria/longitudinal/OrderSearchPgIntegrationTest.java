@@ -1,6 +1,7 @@
 package org.medicuria.longitudinal;
 
-import com.sun.net.httpserver.HttpServer;
+import org.medicuria.boot.ClinicalCoreApplication;
+import org.medicuria.boot.ClinicalMvc;
 import java.net.*;
 import java.net.http.*;
 import java.sql.*;
@@ -28,7 +29,7 @@ final class OrderSearchPgIntegrationTest {
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID();
  private final UUID doctor=UUID.randomUUID(),p1=UUID.randomUUID(),hidden=UUID.randomUUID();
  private final UUID rx=UUID.randomUUID(),lab=UUID.randomUUID(),img=UUID.randomUUID(),hiddenRx=UUID.randomUUID();
- private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
+ private ClinicalCoreApplication.Listening server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private final Map<String,TrustedAccessContext> people=new ConcurrentHashMap<>();
  private volatile boolean imagingOn=true;
 
@@ -73,18 +74,18 @@ final class OrderSearchPgIntegrationTest {
   people.put(tok("NOSCOPE"),ctx(fac,CAPS,Set.of()));
   people.put(tok("ELSEWHERE"),ctx(fac2,CAPS,Set.of(p1)));
   Instant now=Instant.now();
-  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",x->{
-   String raw=x.getRequestHeaders().getFirst("Authorization");
-   var who=raw==null?null:people.get(raw.substring("Bearer ".length()));
-   var bearer=new BearerAdmission(new TrustedSessionAdmission(tk->Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",doctor,tenant,who==null?fac:who.facilityId(),now.minusSeconds(60),now.plusSeconds(900),true,false)),
-     id->who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.Privileges(who.capabilities(),who.permittedPatientIds(),true,true)),"synthetic-issuer","medicuria-tests"));
-   new OrderSearchHttpHandler(bearer,a->()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},
-    new OrderSearchHttpHandler.Gates(()->true,()->true,()->imagingOn),Clock.systemUTC()).handle(x);
-  });
-  server.start();base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+  // Served as production serves it: Spring Boot, the legacy servlet handing the path to Spring MVC, and the ported controller.
+  ThreadLocal<TrustedAccessContext> caller=new ThreadLocal<>();
+  var bearer=new BearerAdmission(new TrustedSessionAdmission(tk->{var who=people.get(tk);caller.set(who);
+     return Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",doctor,tenant,who==null?fac:who.facilityId(),now.minusSeconds(60),now.plusSeconds(900),true,false));},
+   id->{var who=caller.get();return who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.Privileges(who.capabilities(),who.permittedPatientIds(),true,true));},"synthetic-issuer","medicuria-tests"));
+  var search=new OrderSearchHttpHandler(bearer,a->()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},
+   new OrderSearchHttpHandler.Gates(()->true,()->true,()->imagingOn),Clock.systemUTC());
+  server=ClinicalCoreApplication.serve(ClinicalCoreApplication.class,x->{throw new AssertionError("legacy router reached for "+x.getRequestURI());},
+   new ClinicalMvc.Ported(OrderSearchHttpHandler::owns,List.of(search),Map.of()),"127.0.0.1",0,4,0);
+  base=URI.create("http://127.0.0.1:"+server.port());
  }
- @AfterEach void down(){if(server!=null)server.stop(0);}
+ @AfterEach void down(){if(server!=null)server.close();}
  private HttpResponse<String> get(String query,String token)throws Exception{
   var b=HttpRequest.newBuilder(base.resolve(OrderSearchHttpHandler.PATH+query));
   if(token!=null)b.header("Authorization","Bearer "+token);

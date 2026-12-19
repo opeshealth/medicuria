@@ -60,7 +60,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("medicuria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
+ public record Assembly(HttpHandler router,org.medicuria.boot.ClinicalMvc.Ported mvc,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -393,21 +393,28 @@ public final class ProductionCompositionRoot {
    ClinicalResponse.send(x,200,"{\"status\":\"ready\",\"bedProjection\":"+projection.readinessJson()+"}");
   };
 
+  // Endpoints served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). Each owns() is the predicate its route had here; the legacy servlet hands
+  // those paths to the dispatcher before this router sees them, so the order of the routes below no longer matters for them.
+  var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock);
+  org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
+    org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
+    ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
+    ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
+    ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
+    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
+    emergencyCaseEvents,preAlerts,incidents,maternity),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
-    route("ward-list-settings",u->org.medicuria.wardlist.WardListSettingsHttpHandler.handles(u.getRawPath()),new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
-    route("death-confirmations",u->startsWith(u,"/api/v1/clinical/death-confirmations"),deathConfirmations),
     route("statistics",u->org.medicuria.statistics.StatisticsHttpHandler.handles(u.getRawPath()),statistics),
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
-    route("portal-consent-events",u->org.medicuria.consent.PortalConsentEventsHttpHandler.handles(u.getRawPath()),portalConsentEvents),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
-    route("order-search",u->org.medicuria.longitudinal.OrderSearchHttpHandler.handles(u.getRawPath()),orderSearch),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
-    route("consultation-summary",u->org.medicuria.longitudinal.ConsultationSummaryHttpHandler.handles(u.getRawPath()),consultationSummary),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     // Specified-but-unbuilt M01 identity extensions answer 401/403/501 not_implemented_fail_closed as their contract says, never 404.
@@ -423,11 +430,6 @@ public final class ProductionCompositionRoot {
     route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),consultationHandler),
     route("triage-consultation-patients",u->org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(u.getRawPath()),consultationPatients),
     route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
-    route("triage-resuscitation",u->org.medicuria.triage.ResuscitationHttpHandler.handles(u.getRawPath()),resuscitations),
-    route("triage-shift-handover",u->org.medicuria.triage.ShiftHandoverHttpHandler.handles(u.getRawPath()),shiftHandovers),
-    route("triage-patient-calls",u->org.medicuria.triage.PatientCallHttpHandler.handles(u.getRawPath()),patientCalls),
-    route("triage-emergency-case-events",u->org.medicuria.triage.EmergencyCaseEventHttpHandler.handles(u.getRawPath()),emergencyCaseEvents),
-    route("triage-emergency-pre-alerts",u->org.medicuria.triage.PreAlertHttpHandler.handles(u.getRawPath()),preAlerts),
     route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
@@ -437,8 +439,6 @@ public final class ProductionCompositionRoot {
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
-    route("incidents",u->startsWith(u,"/api/v1/clinical/incidents"),incidents),
-    route("maternity",u->startsWith(u,"/api/v1/clinical/maternity/"),maternity),
     route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
@@ -465,7 +465,7 @@ public final class ProductionCompositionRoot {
    ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
-  return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
+  return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),mvc,verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
  }
  /**
   * Representative request paths handed to the router at start-up: it refuses to be built when two mounted routes claim the same one (dispatch is first-match).
@@ -566,7 +566,7 @@ public final class ProductionCompositionRoot {
  }
  /** Opens the port on Spring Boot: 32 request threads, and requests in flight get 5 seconds to finish when the process is told to stop. */
  static org.medicuria.boot.ClinicalCoreApplication.Listening serve(ProductionConfig cfg,Assembly a){
-  return org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),cfg.bindHost(),cfg.port(),32,5);
+  return org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),a.mvc(),cfg.bindHost(),cfg.port(),32,5);
  }
 
  /**

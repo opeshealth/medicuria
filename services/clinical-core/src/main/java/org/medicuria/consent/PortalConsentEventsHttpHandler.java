@@ -1,7 +1,11 @@
 package org.medicuria.consent;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,7 +22,16 @@ import org.medicuria.security.TrustedAccessContext;
  * The caller is the relay's service principal: an admitted bearer holding portal.consent.feed, in the facility the event names.
  * Idempotent on the portal event id. Contract: contracts/openapi/medicuria-clinical-portal-consent-events-v1.yaml.
  */
-public final class PortalConsentEventsHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/portal-consent-events"})
+public final class PortalConsentEventsHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  public static final String PATH="/api/v1/clinical/portal-consent-events";
  public static final String CAPABILITY="portal.consent.feed";
  private final BearerAdmission bearer;private final PortalCareTeamChoices choices;private final Clock clock;
@@ -26,7 +39,7 @@ public final class PortalConsentEventsHttpHandler implements HttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.choices=Objects.requireNonNull(choices);this.clock=Objects.requireNonNull(clock);
  }
  public static boolean handles(String rawPath){return PATH.equals(rawPath);}
- private static void problem(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
 
  /** A CARE_TEAM_READ choice parsed from the relay body, or null for a well-formed consent event about another consent. */
  public record Choice(UUID eventId,UUID tenant,UUID facility,UUID patient,boolean given,Instant chosenAt){}
@@ -48,7 +61,7 @@ public final class PortalConsentEventsHttpHandler implements HttpHandler {
   catch(IllegalArgumentException e){throw new IllegalArgumentException("invalid_request");}
  }
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    if(!PATH.equals(x.getRequestURI().getRawPath())||x.getRequestURI().getRawQuery()!=null){problem(x,404,"not_found",rid);return;}

@@ -121,7 +121,7 @@ public final class NursingHttpHandler implements HttpHandler {
      try{
       if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
-       else if(p[0].equals("scope")&&p[1].matches("[a-z]+"))scopeQ=p[1];
+       else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
        else if(p[0].equals("from"))fromQ=Instant.parse(p[1]);
        else if(p[0].equals("to"))toQ=Instant.parse(p[1]);

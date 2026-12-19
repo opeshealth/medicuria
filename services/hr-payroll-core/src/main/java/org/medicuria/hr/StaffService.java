@@ -220,7 +220,7 @@ public class StaffService {
   String sex=opt(r.sex(),6,"sex"),marital=opt(r.maritalStatus(),12,"maritalStatus");
   if(sex!=null&&!SEXES.contains(sex))throw new Violation("invalid_field",List.of("sex"));
   if(marital!=null&&!MARITAL.contains(marital))throw new Violation("invalid_field",List.of("maritalStatus"));
-  if(r.birthDate()!=null&&(r.birthDate().isAfter(today())||r.birthDate().isBefore(LocalDate.of(1900,1,1))))throw new Violation("invalid_field",List.of("birthDate"));
+  if(r.birthDate()!=null&&(r.birthDate().isAfter(LocalDate.ofInstant(db.clock.instant(),db.zone(a)))||r.birthDate().isBefore(LocalDate.of(1900,1,1))))throw new Violation("invalid_field",List.of("birthDate"));
   return db.command(a,cmd,"STAFF_DETAILS|"+staffId,r,()->{
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
    if(rows.isEmpty())throw new Violation("not_found");
@@ -701,7 +701,7 @@ public class StaffService {
      List<Map<String,Object>> c=db.rows("SELECT c.status,s.user_ref FROM medicuria_hr.contracts c JOIN medicuria_hr.staff s ON s.id=c.staff_id WHERE c.id=? FOR UPDATE OF c",target);
      if(c.isEmpty()||!"ACTIVE".equals(c.getFirst().get("status")))throw new Violation("invalid_transition");
      if(a.id().equals(c.getFirst().get("userRef")))throw new Violation("approver_must_be_independent");
-     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE id=?",s.get("effectiveDate"),target);
+     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?::date,version=version+1 WHERE id=?",s.get("effectiveDate"),target);
      db.audit(a,cmd,"CONTRACT",target,"END","ACTIVE","ENDED",1,m("step",id.toString()));
     }else{
      db.jdbc.update("UPDATE medicuria_hr.departments SET closed=true WHERE id=? AND NOT closed",target);

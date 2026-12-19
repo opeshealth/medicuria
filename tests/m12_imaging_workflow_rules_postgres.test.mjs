@@ -37,7 +37,7 @@ test("setup: reduced V509 tables, then V870",()=>{
 });
 
 test("an old row takes the catalogue defaults; the functions read the version in force",()=>{
- assert.equal(run(`${S}SELECT concat_ws('|',risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports) FROM imaging_settings WHERE version=1`),"true|false|false|true");
+ assert.equal(run(`${S}SELECT concat_ws('|',risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports) FROM imaging_settings WHERE version=1`),"t|f|f|t");
  assert.equal(run(`${S}SELECT imaging_only_ordering_doctor_acknowledges('${t}','${f}')`),"f");
  assert.equal(run(`${S}SELECT imaging_payment_before_scan('${t}','${f}')`),"f");
  assert.equal(run(`${S}SELECT imaging_only_ordering_doctor_acknowledges(gen_random_uuid(),gen_random_uuid())`),"f");

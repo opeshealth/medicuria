@@ -34,7 +34,10 @@ final class PatientReferenceIntegrityPgIntegrationTest {
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine",
   // The index of the triage case store above (open cases per patient): bound when those tables are, never before, so the index
   // cannot refuse a case the store accepted.
-  "medicuria_triage_open_patients");
+  "medicuria_triage_open_patients",
+  // V1140: the portal CARE_TEAM_READ choice arrives from the portal outbox relay and must be stored even before (or without) a local
+  // index row, or a withdrawal could be lost; the chart-opening audit inherits the choice's patient. Bound when the relay maps ids.
+  "portal_care_team_choices","chart_openings_against_portal_choice");
 
  private void exec(Connection c,String sql,Object...args)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)s.setObject(i+1,args[i]);s.executeUpdate();}}
  private void fixtures()throws SQLException{

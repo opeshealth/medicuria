@@ -84,7 +84,10 @@ class PayRegistersPgIntegrationTest {
   UUID cmd=k();
   AdvanceRequest req=new AdvanceRequest(s,"ADVANCE","100000","40000",may,null,"school fees");
   Map<String,Object> adv=body(ok(regs.requestAdvance(prep,cmd,req)));
-  assertEquals(adv,body(ok(regs.requestAdvance(prep,cmd,req))),"a retry after a lost reply makes no duplicate");
+  Map<String,Object> replay=body(ok(regs.requestAdvance(prep,cmd,req)));
+  // the replay is the stored JSON reply (ids and dates as text), so compare values, not Java types
+  assertEquals(String.valueOf(adv.get("id")),String.valueOf(replay.get("id")),"a retry after a lost reply makes no duplicate");
+  assertEquals(String.valueOf(adv.get("status")),String.valueOf(replay.get("status")));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.pay_advances",Long.class));
   UUID id=id(adv);
   assertEquals("REQUESTED",adv.get("status"));assertEquals("100000",adv.get("leftAmount"));

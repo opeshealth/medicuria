@@ -25,7 +25,7 @@ try{
  await root.locator("input[type=search]").fill("specimen label");
  assert.match(await root.locator(".syn-library-results").innerText(),/matching forms/);
  await root.locator(".syn-library-reset").click();
- await root.getByLabel("Only 18 canonical outputs (P01–P18)").check();
+ await root.getByLabel("Only 18 canonical outputs").check();
  assert.match(await root.locator(".syn-library-results").innerText(),/18\s+matching forms/);
  await root.close();
  for(const doc of representative){

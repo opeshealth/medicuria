@@ -318,10 +318,12 @@ public final class NursingTaskJdbc {
   UUID nextCommand=UUID.nameUUIDFromBytes((command+"|repeat|"+(t.repeatIndex+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
   Instant nextDue=t.dueAt.plus(repeatGap(t.repeatInterval));
   boolean assigned=assignedTo!=null;
-  NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'"+(assigned?"ASSIGNED":"PLANNED")+"',?,?,?,?,?,?,?,"+(assigned?"2":"1")+",?,?,?,?,?,?,?,?,?,?,?,?,?)",
+  NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),nextId,nextCommand,patient,encounter,carePlan,catSys,catCode,catDisp,description,priority,nextDue,
-   policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,assignedTo,assignedBy,assignedAt,assignShift);
+   policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,null,null,null,null);
   event(c,a,nextId,nextCommand,"CREATED",now,null,null,null);
+  // inserted PLANNED (R082 m10_task_insert admits only PLANNED rows) and assigned in the same transaction, as create() does
+  if(assigned)bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?",1,nextId,assignedTo,assignedBy,assignedAt,assignShift);
   NursingDb.outbox(c,a,"nursing_task",nextId,1,"nursing_task.created",nextCommand,authRef,"\"categoryCode\":"+NursingJson.quote(catCode));
   if(assigned){
    event(c,a,nextId,UUID.randomUUID(),"ASSIGNED",now,assignShift,assignedTo,null);

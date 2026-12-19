@@ -369,11 +369,11 @@ public final class StockControlService {
    UUID tid=UUID.randomUUID();
    if(twoStep)jdbc.update("INSERT INTO medicuria_operations.stock_transfers (transfer_id,cell_id,facility_id,item_id,lot_code,from_bin,to_bin,"
     +"quantity,reference_code,actor_id,command_id,request_hash,state,dispatched_by,dispatched_at) "
-    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp())",
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp())",
     tid,actor.cell(),actor.facility(),itemId,lot,from,to,req.quantity(),ref,actor.actor(),req.commandId(),hash,"IN_TRANSIT",actor.actor());
    else jdbc.update("INSERT INTO medicuria_operations.stock_transfers (transfer_id,cell_id,facility_id,item_id,lot_code,from_bin,to_bin,"
     +"quantity,reference_code,actor_id,command_id,request_hash,state,dispatched_by,dispatched_at,received_by,received_at) "
-    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp(),?,clock_timestamp())",
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp(),?,clock_timestamp())",
     tid,actor.cell(),actor.facility(),itemId,lot,from,to,req.quantity(),ref,actor.actor(),req.commandId(),hash,"RECEIVED",actor.actor(),actor.actor());
    boolean fromOk=jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand-?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",req.quantity(),itemId,lot,from,num(src.get("version")))==1;

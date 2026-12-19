@@ -74,7 +74,7 @@ final class ApprovalsTwoSignaturesPgTest {
   two().firstSignature(as(first,fac,"m21:approve"),id,Map.<String,Object>of("commandId",UUID.randomUUID()));
   denied("same_person_cannot_sign_twice",()->st.scoped(as(first,fac),()->{ProcurementGuards.requireTwoSignatures(j,byFirst);return null;}));
   var bySecond=new OperationWorkflow.Item(id,cell,fac,"M21","REQUISITION","APPROVED",3,requester,second,Map.<String,Object>of("amountMinor",2_500_000L,"currency","XAF"));
-  st.scoped(as(second,fac),()->{ProcurementGuards.requireTwoSignatures(j,bySecond);return null;});
+  st.scoped(as(second,fac),()->{ProcurementGuards.requireTwoSignatures(j,bySecond);return Boolean.TRUE;});
   assertEquals(1_000_000L,admin().queryForObject("SELECT threshold_minor FROM medicuria_operations.m21_approval_stamps WHERE item_id=?",Long.class,id),"the limit in force is stamped");
  }
 
@@ -94,7 +94,7 @@ final class ApprovalsTwoSignaturesPgTest {
   denied("second_signature_not_needed",()->two().firstSignature(as(first,fac,"m21:approve"),big,Map.<String,Object>of("commandId",UUID.randomUUID())));
   var byFirst=new OperationWorkflow.Item(big,cell,fac,"M21","REQUISITION","APPROVED",3,requester,first,Map.<String,Object>of("amountMinor",2_500_000L,"currency","XAF"));
   var j=new JdbcTemplate(ds);
-  store().scoped(as(first,fac),()->{ProcurementGuards.requireTwoSignatures(j,byFirst);return null;});
+  store().scoped(as(first,fac),()->{ProcurementGuards.requireTwoSignatures(j,byFirst);return Boolean.TRUE;});
   assertEquals(0L,admin().queryForObject("SELECT threshold_minor FROM medicuria_operations.m21_approval_stamps WHERE item_id=?",Long.class,big),"off is stamped as 0");
  }
 

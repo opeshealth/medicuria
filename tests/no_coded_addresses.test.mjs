@@ -62,7 +62,7 @@ const publicEntries=routes=>Object.entries(routes).flatMap(([kind,group])=>Objec
 const PAGE_ROOT=/^\/(?!api\/|_next\/)[A-Za-z]/;
 const CODED_FAMILY="/workforce/clinical/|/workforce/printables/|/portal/documents/|/documents/|/ui/printables/|/ui/catalog/";
 const SELECTOR="screen|area|module|template|templateId|screenId|docId|doc";
-const esc=s=>s.replace(/[/]/g,"\\/");
+const esc=s=>s.replace(/[\\/]/g,c=>"\\"+c);
 /** An address assembled from an identifier: a coded family prefix, or a selector query key, joined to a value. */
 const ASSEMBLED=[
  new RegExp("[\"'`](?:"+esc(CODED_FAMILY)+")[\"'`]\\s*\\+"),

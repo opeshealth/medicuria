@@ -35,6 +35,7 @@ import org.springframework.boot.servlet.autoconfigure.MultipartAutoConfiguration
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -48,7 +49,10 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * clinical-core on the Spring Boot runtime (stage 1 of docs/engineering/clinical-core-spring-boot-migration.md). Spring Boot supplies the web server and the
  * process lifecycle only: the router and every handler behind it are the objects the existing assembly built, and they answer every request through
- * {@link LegacyHandlerServlet}. No Spring MVC dispatcher, Spring filter, message converter, error page, security chain or data source is created.
+ * {@link LegacyHandlerServlet}. No Spring filter, error page, security chain or data source is created.
+ *
+ * <p>Since 2026-12-19 (ADR-clinical-core-spring-mvc-2026-12-19) a Spring MVC dispatcher ({@link ClinicalMvc}) runs beside the legacy servlet. It has no URL
+ * mapping: the legacy servlet hands it the paths of the endpoints ported to controllers, and keeps every other path. Paths move to MVC one by one.
  *
  * <p>The assembly runs first, in {@code ProductionCompositionRoot.run}: a start-up refusal still exits 78 before Spring starts and before any port is opened.
  * This is the only web server of the service. The JDK HTTP server it replaced was removed on 2026-12-12, after the signed-in triage to consultation
@@ -63,7 +67,7 @@ public class ClinicalCoreApplication {
  public static final String RUNTIME_SETTING="MEDICURIA_CLINICAL_RUNTIME";
 
  /**
-  * Auto-configurations switched off for this service: Spring MVC and its error pages, filters that would read or mark a request before the handlers do, and
+  * Auto-configurations switched off for this service: Spring MVC's own dispatcher and configuration (the dispatcher here is built by {@link ClinicalMvc}) and its error pages, filters that would read or mark a request before the handlers do, and
   * machinery nothing here uses. What stays is the embedded Tomcat, settings binding and the shutdown lifecycle.
   */
  private static final String EXCLUDED=Stream.of(
@@ -99,7 +103,16 @@ public class ClinicalCoreApplication {
   * @param shutdownGraceSeconds how long in-flight requests may finish at shutdown; 0 stops at once
   */
  public static Listening serve(Class<?> application,HttpHandler router,String bindHost,int port,int threads,int shutdownGraceSeconds){
-  Objects.requireNonNull(application);Objects.requireNonNull(router);Objects.requireNonNull(bindHost);
+  return serve(application,router,ClinicalMvc.Ported.none(),bindHost,port,threads,shutdownGraceSeconds);
+ }
+
+ /**
+  * As {@link #serve(Class,HttpHandler,String,int,int,int)}, with the endpoints served by Spring MVC.
+  *
+  * @param ported the controllers MVC serves and the raw paths they own; every other path goes to {@code router}
+  */
+ public static Listening serve(Class<?> application,HttpHandler router,ClinicalMvc.Ported ported,String bindHost,int port,int threads,int shutdownGraceSeconds){
+  Objects.requireNonNull(application);Objects.requireNonNull(router);Objects.requireNonNull(ported);Objects.requireNonNull(bindHost);
   Map<String,Object> fixed=new LinkedHashMap<>();
   fixed.put("server.address",bindHost);
   fixed.put("server.port",port);
@@ -132,7 +145,17 @@ public class ClinicalCoreApplication {
   spring.addInitializers(context->{
    context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("medicuria-clinical-host",fixed));
    GenericApplicationContext beans=(GenericApplicationContext)context;
-   beans.registerBean("legacyHandlerServlet",ServletRegistrationBean.class,()->registration(router));
+   int n=0;
+   for(Object controller:ported.controllers())registerController(beans,"clinicalEndpoint"+(n++),controller);
+   beans.registerBean("clinicalRequestMappings",ClinicalMvc.Mappings.class,ClinicalMvc.Mappings::new);
+   beans.registerBean("clinicalMvcErrors",ClinicalMvc.Errors.class,ClinicalMvc.Errors::new);
+   ClinicalMvc.Dispatcher mvc=new ClinicalMvc.Dispatcher((WebApplicationContext)context,ported.responseHeaders());
+   beans.registerBean("clinicalMvcServletInitializer",ServletContextInitializer.class,()->servlets->{
+    // Registered without a URL mapping: the container starts and stops it, and only the legacy servlet sends it requests.
+    var dynamic=servlets.addServlet(ClinicalMvc.SERVLET_NAME,mvc);
+    dynamic.setLoadOnStartup(1);
+   });
+   beans.registerBean("legacyHandlerServlet",ServletRegistrationBean.class,()->registration(router,ported,mvc));
    beans.registerBean("clinicalTomcatHost",TomcatHost.class,TomcatHost::new);
   });
   ConfigurableApplicationContext context=spring.run();
@@ -142,8 +165,13 @@ public class ClinicalCoreApplication {
   }catch(RuntimeException e){context.close();throw e;}
  }
 
- private static ServletRegistrationBean<LegacyHandlerServlet> registration(HttpHandler router){
-  ServletRegistrationBean<LegacyHandlerServlet> registration=new ServletRegistrationBean<>(new LegacyHandlerServlet(router),"/*");
+ @SuppressWarnings("unchecked")
+ private static <T> void registerController(GenericApplicationContext beans,String name,T controller){
+  beans.registerBean(name,(Class<T>)controller.getClass(),()->controller);
+ }
+
+ private static ServletRegistrationBean<LegacyHandlerServlet> registration(HttpHandler router,ClinicalMvc.Ported ported,ClinicalMvc.Dispatcher mvc){
+  ServletRegistrationBean<LegacyHandlerServlet> registration=new ServletRegistrationBean<>(new LegacyHandlerServlet(router,ported.owns(),mvc),"/*");
   registration.setName(SERVLET_NAME);
   registration.setLoadOnStartup(1);
   return registration;
@@ -151,7 +179,8 @@ public class ClinicalCoreApplication {
  private static final String SERVLET_NAME="legacyHandlerServlet";
 
  /**
-  * R1 of the migration plan: nothing but the adapter may answer or touch a request. A new dependency that adds a servlet or a filter stops the start-up here.
+  * R1 of the migration plan: nothing but the adapter and the Spring MVC dispatcher it hands ported paths to may answer or touch a request. A new
+  * dependency that adds a servlet or a filter stops the start-up here.
   * One filter is tolerated: Tomcat's WebSocket filter, which Spring Boot's Tomcat module installs whenever the starter's WebSocket jar is present. No
   * endpoint is registered here, and without one that filter hands every request on unchanged.
   */
@@ -159,8 +188,11 @@ public class ClinicalCoreApplication {
   Set<String> registered=servlets.getServletRegistrations().keySet();
   List<String> filters=servlets.getFilterRegistrations().values().stream().map(filter->String.valueOf(filter.getClassName()))
    .filter(name->!name.equals(WEBSOCKET_FILTER)).sorted().toList();
-  if(!filters.isEmpty()||!registered.equals(Set.of(SERVLET_NAME)))
-   throw new IllegalStateException("clinical-core Spring host must serve only "+SERVLET_NAME+"; found servlets "+registered+" and filters "+filters);
+  if(!filters.isEmpty()||!registered.equals(Set.of(SERVLET_NAME,ClinicalMvc.SERVLET_NAME)))
+   throw new IllegalStateException("clinical-core Spring host must serve only "+SERVLET_NAME+" and "+ClinicalMvc.SERVLET_NAME+"; found servlets "+registered+" and filters "+filters);
+  // The dispatcher has no URL mapping of its own: every request reaches it through the legacy servlet.
+  if(!servlets.getServletRegistration(ClinicalMvc.SERVLET_NAME).getMappings().isEmpty())
+   throw new IllegalStateException(ClinicalMvc.SERVLET_NAME+" must have no URL mapping");
  }
  private static final String WEBSOCKET_FILTER="org.apache.tomcat.websocket.server.WsFilter";
 

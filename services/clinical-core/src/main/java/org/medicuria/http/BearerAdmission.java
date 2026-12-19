@@ -12,7 +12,14 @@ public final class BearerAdmission {
  public BearerAdmission(org.medicuria.security.ProductionAdmissionBoundary sessions){this.admitVerified=Objects.requireNonNull(sessions)::admit;}
  public Optional<TrustedAccessContext> admit(Headers headers,Instant now) {
   if(headers==null||now==null)return Optional.empty();
-  var values=headers.get("Authorization");
+  return admitValues(headers.get("Authorization"),now);
+ }
+ /** The same admission for an endpoint served by Spring MVC. */
+ public Optional<TrustedAccessContext> admit(ClinicalExchange.Headers headers,Instant now) {
+  if(headers==null||now==null)return Optional.empty();
+  return admitValues(headers.get("Authorization"),now);
+ }
+ private Optional<TrustedAccessContext> admitValues(List<String> values,Instant now) {
   if(values==null||values.size()!=1)return Optional.empty();
   String raw=values.get(0);
   if(raw==null||!raw.startsWith("Bearer ")||raw.length()>8200)return Optional.empty();

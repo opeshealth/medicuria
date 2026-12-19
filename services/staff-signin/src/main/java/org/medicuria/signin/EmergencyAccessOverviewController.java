@@ -1,7 +1,6 @@
 package org.medicuria.signin;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.*;
@@ -79,7 +78,7 @@ class EmergencyAccessOverviewController {
   }
 
   Map<String, Object> read(UUID viewer, UUID facility, int limit) throws SQLException {
-    try (Connection c = DriverManager.getConnection(url, user, password)) {
+    try (Connection c = JdbcSource.open(url, user, password, 0)) {
       c.setReadOnly(true);
       c.setAutoCommit(false);
       try {

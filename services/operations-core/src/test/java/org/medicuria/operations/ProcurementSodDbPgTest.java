@@ -43,6 +43,11 @@ final class ProcurementSodDbPgTest {
    "VALUES(?,?,?,'M21',?,?,1,?,?,'{}'::jsonb)",id,cell,facility,type,status,createdBy,createdBy);
   return id;
  }
+ /** V1020: a legitimate M21 approval carries the approver's stamp (limit off, one signature enough). */
+ private void stamp(UUID id,UUID approver) throws SQLException{
+  run("INSERT INTO medicuria_operations.m21_approval_stamps(cell_id,facility_id,item_id,approver,amount_minor,threshold_minor) VALUES(?,?,?,?,0,0)",
+   cell,facility,id,approver);
+ }
  private void move(UUID id,String status,UUID actor) throws SQLException{
   run("UPDATE medicuria_operations.items SET status=?,version=version+1,last_actor=? WHERE id=? AND cell_id=?",
    status,actor,id,cell);
@@ -60,6 +65,7 @@ final class ProcurementSodDbPgTest {
   UUID a=item("REQUISITION","SUBMITTED",maker);
   denied("m21_maker_checker","UPDATE medicuria_operations.items SET status='APPROVED',last_actor=? WHERE id=? AND cell_id=?",maker,a,cell);
   denied("m21_maker_checker","UPDATE medicuria_operations.items SET status='REJECTED',last_actor=? WHERE id=? AND cell_id=?",maker,a,cell);
+  stamp(a,checker);
   move(a,"APPROVED",checker); // legitimate independent approver
   UUID r=item("REQUISITION","RECEIVED",maker);
   denied("m21_maker_checker","UPDATE medicuria_operations.items SET status='MATCHED',last_actor=? WHERE id=? AND cell_id=?",maker,r,cell);
@@ -93,6 +99,7 @@ final class ProcurementSodDbPgTest {
   run("INSERT INTO medicuria_operations.procurement_conflict_declarations(declaration_id,cell_id,facility_id,item_id,declarant,conflict,note) "+
    "VALUES(?,?,?,?,?,false,'')",UUID.randomUUID(),cell,facility,a,other);
   denied("m21_conflict_of_interest","UPDATE medicuria_operations.items SET status='APPROVED',last_actor=? WHERE id=? AND cell_id=?",checker,a,cell);
+  stamp(a,other);
   move(a,"APPROVED",other); // declared no-conflict approver passes
  }
 

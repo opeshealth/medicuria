@@ -8,7 +8,7 @@ const U="16200000-0000-4000-8000-000000000001";
 const pattern=name=>{
  const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
  const m14Case="^M14/cases/"+uuid;
- const source=slot.match(new RegExp("const "+name+"=new RegExp\((.*)\);"))[1];
+ const source=slot.match(new RegExp("const "+name+"=new RegExp\\((.*)\\);"))[1];
  return new RegExp(new Function("uuid","m14Case","return "+source)(uuid,m14Case));
 };
 test("M14 mounts its workbench on the canonical routes",()=>{

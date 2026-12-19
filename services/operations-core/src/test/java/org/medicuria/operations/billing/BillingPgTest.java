@@ -482,7 +482,9 @@ final class BillingPgTest {
   // a discount is requested by one person and decided by another (V444)
   code("no_discount_request",()->f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE")));
   code("discount_exceeds_charge",()->f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",1000,"basisRef","TEST-POLICY")));
-  code("capability_denied",()->f.billing.requestDiscount(f.c(f.discounter),id,f.m("discountMinor",100,"basisRef","TEST-POLICY")));
+  // the permission check refuses with the shared WorkflowViolation (Actor.require), not a BillingException
+  assertEquals("capability_denied",assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,
+   ()->f.billing.requestDiscount(f.c(f.discounter),id,f.m("discountMinor",100,"basisRef","TEST-POLICY"))).getMessage());
   f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",300,"basisRef","TEST-POLICY"));
   code("discount_already_requested",()->f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",200,"basisRef","TEST-POLICY")));
   code("discount_decision_pending",()->f.billing.post(f.c(f.clerk),id,f.m()));
@@ -599,7 +601,8 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  assertEquals(34L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  // 51 M19 tables since the round-2/3 billing additions (expenses, deposits, folios, prints, ...); every one is FORCE RLS (checked above)
+  assertEquals(51L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='medicuria_operations_runtime'",Boolean.class));

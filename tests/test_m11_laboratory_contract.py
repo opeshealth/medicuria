@@ -119,7 +119,8 @@ class NoClinicalContent(unittest.TestCase):
                 self.assertEqual(name, "LabConfigService", "only the maker-checker proposal path may write configuration")
 
     def test_no_vocabulary_threshold_or_timeout_literals_in_the_services(self):
-        code = re.sub(r"//[^\n]*|/\*.*?\*/", "", ALL_JAVA, flags=re.S)
+        # Strip comments file by file: a "*/*" media type in one file must not open a comment that swallows the next file.
+        code = "\n".join(re.sub(r"//[^\n]*|/\*.*?\*/", "", t, flags=re.S) for t in SERVICES.values())
         for word in ("mmol", "mg/dL", "g/L", "mEq", "potassium", "glucose", "haemoglobin", "hemoglobin", "creatinine", "sodium", "LOINC", "10*3/uL"):
             self.assertNotIn(word.lower(), code.lower(), word)
         # LabNotificationRelay and LabProgrammeRelay hold only outbox delivery lease and retry delays, not a clinical timer.

@@ -41,9 +41,10 @@ try{
   await page.close();
  }
  const sample=await browser.newPage();
- await sample.goto(base+"/ui/catalog/reliability/service-health-and-capacity",{waitUntil:"domcontentloaded"});
+ const sampleResponse=await sample.goto(base+"/ui/catalog/reliability/service-health-and-capacity",{waitUntil:"load"});
+ await sample.locator('a[href^="/documents/"]').first().waitFor({timeout:15000}).catch(()=>{});
  const links=await sample.locator('a[href^="/documents/"]').count();
- if(links<1)report.failures.push({problem:"M40 screen has no linked PDF forms",links});
+ if(links<1)report.failures.push({problem:"M40 screen has no linked PDF forms",links,status:sampleResponse?.status(),url:sample.url(),heading:(await sample.locator("h1").first().textContent().catch(()=>""))?.slice(0,120)});
  await sample.close();
 }finally{await browser.close();}
 writeFileSync(out+"/audit.json",JSON.stringify(report,null,2)+"\n");

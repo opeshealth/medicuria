@@ -1,7 +1,11 @@
 package org.medicuria.incidents;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,7 +23,16 @@ import org.medicuria.nursing.NursingModuleGate;
  * request refused 503 module_not_authorized until MEDICURIA_M10_ENABLED=true AND a well-formed authorization ref are configured.
  * Scope comes only from the verified bearer; bodies are closed JSON. Contract: contracts/openapi/medicuria-incidents-v1.json.
  */
-public final class IncidentHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/incidents","/api/v1/clinical/incidents/**"})
+public final class IncidentHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return rawPath!=null&&rawPath.startsWith(B);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  private static final String B="/api/v1/clinical/incidents";
  private static final int MAX_BYTES=32768;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -59,10 +72,10 @@ public final class IncidentHttpHandler implements HttpHandler {
    default->503;
   };
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String ok(Object o){return NursingJson.render(o);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    Optional<String> authRef=gate.authorizationRef();

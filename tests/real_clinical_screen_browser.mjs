@@ -11,10 +11,11 @@ const screens=["G-S03","G-S06","G-S10","G-S11","G-S12","M01-S01","M01-S03","M03-
 // Registry completeness belongs to the canonical register, not a user-facing table.
 const canonical=JSON.parse(readFileSync(new URL("../registers/canonical-screens.json",import.meta.url),"utf8")).screen_register;
 const registered=JSON.parse(readFileSync(new URL("../registers/screen-routes.json",import.meta.url),"utf8")).screens;
-assert.equal(canonical.length,261);
-assert.equal(registered.length,261);
-assert.equal(new Set(canonical.map(screen=>screen.id)).size,261);
-assert.equal(new Set(registered.map(screen=>screen.route)).size,261);
+// 261 original screens plus later registrations; both registers must stay in step.
+assert.ok(canonical.length>=261);
+assert.equal(registered.length,canonical.length);
+assert.equal(new Set(canonical.map(screen=>screen.id)).size,canonical.length);
+assert.equal(new Set(registered.map(screen=>screen.route)).size,canonical.length);
 for(const screen of canonical){
  const matches=registered.filter(route=>route.screen_id===screen.id);
  assert.equal(matches.length,1,"one canonical route per screen");

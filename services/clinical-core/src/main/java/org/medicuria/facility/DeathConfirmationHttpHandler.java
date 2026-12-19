@@ -1,7 +1,11 @@
 package org.medicuria.facility;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,7 +22,16 @@ import org.medicuria.security.TrustedAccessContext;
  * JSON. Contract: contracts/openapi/medicuria-clinical-death-confirmations-v1.json. Mounted at
  * /api/v1/clinical/death-confirmations. No witness PIN is taken or stored: the witness confirms in person.
  */
-public final class DeathConfirmationHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/death-confirmations","/api/v1/clinical/death-confirmations/**"})
+public final class DeathConfirmationHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return rawPath!=null&&rawPath.startsWith("/api/v1/clinical/death-confirmations");}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  private static final String PATH="/api/v1/clinical/death-confirmations";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private final BearerAdmission bearer;
@@ -50,7 +63,7 @@ public final class DeathConfirmationHttpHandler implements HttpHandler {
    default->503;
   };
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String json(String s){
   if(s==null)return "null";
   StringBuilder b=new StringBuilder("\"");
@@ -60,7 +73,7 @@ public final class DeathConfirmationHttpHandler implements HttpHandler {
  }
 
  /** GET: the deaths register, the last 90 days, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
- private void register(HttpExchange x,UUID rid)throws IOException{
+ private void register(ClinicalExchange x,UUID rid)throws IOException{
   var h=x.getRequestHeaders();
   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
@@ -80,7 +93,7 @@ public final class DeathConfirmationHttpHandler implements HttpHandler {
   }catch(BedOccupancyJdbc.Refused rf){int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);}
  }
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

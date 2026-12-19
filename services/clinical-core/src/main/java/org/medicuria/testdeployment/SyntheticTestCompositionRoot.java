@@ -38,7 +38,7 @@ public final class SyntheticTestCompositionRoot {
  private SyntheticTestCompositionRoot(){}
  public static final String HEADER="X-Medicuria-Synthetic-Data-Only";
 
- public record Assembly(Map<String,HttpHandler> routes,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes){}
+ public record Assembly(Map<String,HttpHandler> routes,org.medicuria.boot.ClinicalMvc.Ported mvc,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes){}
 
  public static List<String> banner(SyntheticDeploymentConfig cfg){
   List<String> l=new ArrayList<>();
@@ -101,8 +101,9 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
   var adtHandler=new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients);
   var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,scoped,clock);
-  routes.put("/api/v1/clinical/adt",marked(x->{if(org.medicuria.wardlist.WardListSettingsHttpHandler.handles(x.getRequestURI().getRawPath()))wardListSettings.handle(x);else adtHandler.handle(x);}));
-  routes.put("/api/v1/clinical/death-confirmations",marked(new org.medicuria.facility.DeathConfirmationHttpHandler(bearer,scoped,clock,gateway,patients)));
+  // The ward-list paths under /api/v1/clinical/adt and the death confirmations are served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19).
+  routes.put("/api/v1/clinical/adt",marked(adtHandler));
+  var deathConfirmations=new org.medicuria.facility.DeathConfirmationHttpHandler(bearer,scoped,clock,gateway,patients);
   // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the capability statistics:read.
   routes.put(org.medicuria.statistics.StatisticsHttpHandler.PATH,marked(new org.medicuria.statistics.StatisticsHttpHandler(bearer,scoped,clock,org.medicuria.statistics.StatisticsAreas.all())));
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
@@ -171,8 +172,6 @@ public final class SyntheticTestCompositionRoot {
   var imaging=new org.medicuria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
     connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,imagingAppointments,new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
   routes.put("/api/v1/clinical/nursing/",marked(nursing));
-  routes.put("/api/v1/clinical/incidents",marked(incidents));
-  routes.put("/api/v1/clinical/maternity/",marked(maternity));
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));
@@ -248,11 +247,6 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.ConsultationHttpHandler.handles(p))consultationHandler.handle(x);
    else if(org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(p))consultationPatients.handle(x);
    else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
-   else if(org.medicuria.triage.ResuscitationHttpHandler.handles(p))resuscitations.handle(x);
-   else if(org.medicuria.triage.ShiftHandoverHttpHandler.handles(p))shiftHandovers.handle(x);
-   else if(org.medicuria.triage.PatientCallHttpHandler.handles(p))patientCalls.handle(x);
-   else if(org.medicuria.triage.EmergencyCaseEventHttpHandler.handles(p))emergencyCaseEvents.handle(x);
-   else if(org.medicuria.triage.PreAlertHttpHandler.handles(p))preAlerts.handle(x);
    else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
@@ -263,7 +257,7 @@ public final class SyntheticTestCompositionRoot {
    routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock).withPaymentClearance(clearance)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put(org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.PATH,marked(new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,scoped,clock)));
-  routes.put(org.medicuria.longitudinal.ConsultationSummaryHttpHandler.PATH,marked(new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.forActor(a).open(),facilityZone::of,clock)));
+  var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.forActor(a).open(),facilityZone::of,clock);
   var projection=new org.medicuria.facility.BedProjectionStatus(clock);
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
   // V494 nurse shift assignments, as ProductionCompositionRoot wires them (ward manager assigns; "my patients" reads the assigned beds' occupants).
@@ -314,7 +308,16 @@ public final class SyntheticTestCompositionRoot {
    if(cell!=null&&tenant!=null){var taskReminders=org.medicuria.nursing.NursingTaskReminderRelay.configured(reminders,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(taskReminders!=null)taskReminders.start(java.time.Duration.ofSeconds(5));}
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
-  return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
+  // Endpoints served by Spring MVC, with the same synthetic marking as marked() (ADR-clinical-core-spring-mvc-2026-12-19).
+  var mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
+    org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||org.medicuria.facility.DeathConfirmationHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
+    ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
+    ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
+    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity),
+   MARKING);
+  return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
  }
 
  /** A command that can add a patient to the registry: afterwards the kept registry read is dropped, so the patient is in the caller's scope for the very next request. */
@@ -331,6 +334,8 @@ public final class SyntheticTestCompositionRoot {
   return m;
  }
 
+ /** The marking every synthetic answer carries; {@link #marked} adds it to legacy answers, Spring MVC to the ported ones. */
+ static final Map<String,String> MARKING=Map.of(HEADER,"true","X-Medicuria-Deployment-Mode","synthetic-test-only");
  private static HttpHandler marked(HttpHandler delegate){
   return x->{x.getResponseHeaders().set(HEADER,"true");x.getResponseHeaders().set("X-Medicuria-Deployment-Mode","synthetic-test-only");delegate.handle(x);};
  }
@@ -371,7 +376,7 @@ public final class SyntheticTestCompositionRoot {
   * The server stops at once when the process is told to stop.
   */
  static org.medicuria.boot.ClinicalCoreApplication.Listening serve(SyntheticDeploymentConfig cfg,Assembly a){
-  return org.medicuria.boot.ClinicalCoreApplication.serve(SyntheticClinicalCoreApplication.class,new org.medicuria.boot.PrefixRouter(a.routes()),cfg.bindHost(),cfg.port(),requestThreads(System.getenv("MEDICURIA_HTTP_THREADS")),0);
+  return org.medicuria.boot.ClinicalCoreApplication.serve(SyntheticClinicalCoreApplication.class,new org.medicuria.boot.PrefixRouter(a.routes()),a.mvc(),cfg.bindHost(),cfg.port(),requestThreads(System.getenv("MEDICURIA_HTTP_THREADS")),0);
  }
 
  /** patientScope=facility-registered: the registry is read under the caller's own tenant and facility scope, and kept for five seconds. */

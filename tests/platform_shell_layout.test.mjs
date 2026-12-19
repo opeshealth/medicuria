@@ -140,7 +140,7 @@ test("language events synchronize screens when preference storage is blocked",()
   const compiled=ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const module={exports:{}};
   new Function("require","module","exports",compiled)(name=>{
-   if(name==="./display-language")return load("apps/web/lib/app-shell/display-language.ts");
+   if(name==="./display-language"||name==="./display-language.ts")return load("apps/web/lib/app-shell/display-language.ts");
    assert.equal(name,"react");
    return {...React,useEffect(effect){cleanup.push(effect());}};
   },module,module.exports);

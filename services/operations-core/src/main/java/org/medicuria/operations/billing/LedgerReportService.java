@@ -146,20 +146,22 @@ public class LedgerReportService {
    out.put("currency",cur);out.put("asOf",day.toString());
    if(cur==null){out.put("payableSummary",zero);out.put("payableRows",List.of());out.put("patientSummary",zero);out.put("insurerSummary",zero);out.put("receivableRows",List.of());out.put("truncated",false);return out;}
    // Supplier payables (fault 3 side): approved-but-unpaid bills age by due date (bill date when no due date was recorded).
-   String payAge="(?::date-coalesce(e.due_date,e.bill_date,e.created_at AT TIME ZONE 'UTC')::date)";
+   // The as-of date is bound once per query: the age is computed in a lateral and reused by every bucket.
+   String payAge="d.pdays";
+   String payFrom=S+"m19_expenses e CROSS JOIN LATERAL (SELECT (?::date-coalesce(e.due_date,e.bill_date,e.created_at AT TIME ZONE 'UTC')::date) AS pdays) d";
    out.put("payableSummary",core.jdbc.queryForMap(
     "SELECT coalesce(sum(e.net_minor+e.tax_minor),0) AS total,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+"<=30),0) AS d0_30,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+" BETWEEN 31 AND 60),0) AS d31_60,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+" BETWEEN 61 AND 90),0) AS d61_90,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+">90),0) AS d90p,count(*) AS count "+
-    "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=?",
+    "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=?",
     day.toString(),a.cell(),a.facility(),cur));
    out.put("payableRows",core.jdbc.queryForList(
     "SELECT e.expense_id::text AS \"expenseId\",e.vendor_name AS \"vendorName\",coalesce(e.bill_number,'EXP-'||e.voucher_number) AS \"billNumber\","+
     "e.due_date::text AS \"dueDate\",e.bill_date::text AS \"billDate\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.currency,"+
     payAge+" AS \"daysOutstanding\",CASE WHEN "+payAge+"<=30 THEN 'd0_30' WHEN "+payAge+"<=60 THEN 'd31_60' WHEN "+payAge+"<=90 THEN 'd61_90' ELSE 'd90p' END AS bucket "+
-    "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=? ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
+    "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=? ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
     day.toString(),a.cell(),a.facility(),cur));
    Object[] p={day.toString(),a.cell(),a.facility(),cur,day.toString()};
    out.put("patientSummary",core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums("pd")+" FROM o",p));
