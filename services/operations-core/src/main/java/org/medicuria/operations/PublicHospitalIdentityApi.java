@@ -22,6 +22,7 @@ public final class PublicHospitalIdentityApi {
  private final FacilityProfileService service;
  private final Optional<UUID[]> scope;
 
+ @org.springframework.beans.factory.annotation.Autowired
  public PublicHospitalIdentityApi(FacilityProfileService service){this(service,System.getenv());}
  PublicHospitalIdentityApi(FacilityProfileService service,Map<String,String> env){this.service=service;this.scope=scope(env);}
 
